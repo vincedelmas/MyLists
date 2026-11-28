@@ -49,7 +49,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                     completed: count(moviesList.mediaId),
                     longCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.duration} >= 150 THEN 1 ELSE 0 END), 0)`,
                     shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.duration} > 0 AND ${movies.duration} <= 89 THEN 1 ELSE 0 END), 0)`,
-                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${movies.releaseDate} < '1975-01-01' THEN 1 ELSE 0 END), 0)`,
+                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${movies.releaseDate} < '1975' THEN 1 ELSE 0 END), 0)`,
                     indieCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.voteCount} > 0 AND ${movies.voteCount} <= 500 THEN 1 ELSE 0 END), 0)`,
                     languageCount: sql<number>`COUNT(DISTINCT NULLIF(${movies.originalLanguage}, ''))`,
                     targetDirectorCount: directorMatchExpr,

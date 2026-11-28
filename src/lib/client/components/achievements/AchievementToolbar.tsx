@@ -23,6 +23,7 @@ interface AchievementToolbarProps {
     isOwner: boolean;
     canCompare: boolean;
     compareMode: boolean;
+    isPinnedTab: boolean;
     showCollapseAll: boolean;
     revealAllSecrets: boolean;
     allGroupsCollapsed: boolean;
@@ -44,10 +45,13 @@ export function AchievementToolbar(props: AchievementToolbarProps) {
     const {
         toolbarRef, search, onSearchChange, sortMode, sortItems, onSortChange, statusFilter, onStatusChange,
         canCompare, compareMode, onCompareChange, visibleHiddenLockedCount, revealAllSecrets,
-        onToggleRevealSecrets, showCollapseAll, allGroupsCollapsed, onToggleAllCollapsed, isOwner,
+        onToggleRevealSecrets, showCollapseAll, allGroupsCollapsed, onToggleAllCollapsed, isOwner, isPinnedTab,
     } = props;
 
     const soundMuted = useAchievementSoundMuted();
+    const statusOptions = isPinnedTab
+        ? STATUS_OPTIONS.filter((option) => option.id === "all" || option.id === "rare")
+        : STATUS_OPTIONS;
 
     return (
         <div ref={toolbarRef} className="mt-4 flex flex-wrap items-center gap-3">
@@ -89,7 +93,7 @@ export function AchievementToolbar(props: AchievementToolbarProps) {
                     if (next) onStatusChange(next);
                 }}
             >
-                {STATUS_OPTIONS.map((option) =>
+                {statusOptions.map((option) =>
                     <ToggleGroupItem key={option.id} value={option.id}>
                         {option.label}
                     </ToggleGroupItem>

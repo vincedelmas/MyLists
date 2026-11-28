@@ -78,8 +78,7 @@ export const postUnlockClientAchievement = createServerFn({ method: "POST" })
     .validator(z.object({ codeName: z.enum(CLIENT_EVENT_ACHIEVEMENT_CODES) }))
     .handler(async ({ data: { codeName }, context: { currentUser } }) => {
         const container = await getContainer();
-        const unlocked = container.services.achievements.unlockEventAchievement(currentUser.id, codeName);
-        return { unlocked };
+        return container.services.achievements.unlockEventAchievement(currentUser.id, codeName);
     });
 
 

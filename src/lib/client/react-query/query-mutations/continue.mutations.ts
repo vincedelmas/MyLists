@@ -25,7 +25,9 @@ export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: Cont
         },
         onSuccess: async ({ item, completed }) => {
             captureEvent("media_updated", { media_type: mediaType, source: "continue" });
-            maybeTriggerNightOwl(queryClient, currentUser?.id);
+            if (item || completed) {
+                maybeTriggerNightOwl(queryClient, currentUser?.id);
+            }
             const queryKey = ["continue", currentUser!.name];
 
             // Refetching started during save must not overwrite result

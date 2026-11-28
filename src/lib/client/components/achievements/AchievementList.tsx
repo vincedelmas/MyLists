@@ -25,6 +25,7 @@ interface AchievementListProps {
     flatHiddenItems: AchCard[];
     highlightedCode: string | null;
     shouldGroupByCategory: boolean;
+    visibleHiddenLockedCount: number;
     statusFilter: AchievementStatusFilter;
     effectiveSortMode: AchievementSortMode;
     onTogglePin: (codeName: string) => void;
@@ -40,7 +41,7 @@ export function AchievementList(props: AchievementListProps) {
     const {
         isEmpty, isOwner, search, compareMode, pinPending, revealAllSecrets, highlightedCode, pinnedCodeNames,
         pinnedSet, statusFilter, currentCategory, effectiveSortMode, shouldGroupByCategory, groupedCategories,
-        collapsedCategories, flatMainItems, flatHiddenItems, onToggleCategoryCollapsed, onTogglePin, onMovePin,
+        collapsedCategories, flatMainItems, flatHiddenItems, visibleHiddenLockedCount, onToggleCategoryCollapsed, onTogglePin, onMovePin,
     } = props;
 
     const query = search.trim();
@@ -119,8 +120,8 @@ export function AchievementList(props: AchievementListProps) {
                 <section aria-label="Hidden achievements" className={cn(flatMainItems.length > 0 && "mt-7")}>
                     <div className="mb-3 flex items-center gap-2 border-t pt-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                         <Lock className="size-3.5 text-fuchsia-400"/>
-                        {flatHiddenItems.length} hidden{" "}
-                        {flatHiddenItems.length === 1 ? "achievement" : "achievements"} remaining
+                        {visibleHiddenLockedCount} hidden{" "}
+                        {visibleHiddenLockedCount === 1 ? "achievement" : "achievements"} remaining
                     </div>
                     <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
                         {flatHiddenItems.map((achievement) =>

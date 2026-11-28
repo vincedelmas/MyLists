@@ -21,13 +21,15 @@ const toastedThisSession = new Set<string>();
 
 let activeSessionUserId: number | null = null;
 let lastSyncAt = 0;
-let syncInFlight = false;
+let sessionGeneration = 0;
+let syncInFlightGeneration: number | null = null;
 let sharedAudioContext: AudioContext | null = null;
 
 
 const ensureSessionUser = (userId: number) => {
     if (activeSessionUserId === userId) return;
     activeSessionUserId = userId;
+    sessionGeneration += 1;
     lastSyncAt = 0;
     toastedThisSession.clear();
 };
@@ -35,6 +37,7 @@ const ensureSessionUser = (userId: number) => {
 
 export const resetAchievementSession = () => {
     activeSessionUserId = null;
+    sessionGeneration += 1;
     lastSyncAt = 0;
     toastedThisSession.clear();
 };
@@ -129,7 +132,7 @@ const writeLastSeenAt = (userId: number, timestamp: string) => {
 };
 
 
-export const isAchievementSoundMuted = () => {
+const isAchievementSoundMuted = () => {
     if (typeof window === "undefined") return false;
     try {
         return window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY) === "1";
@@ -170,6 +173,7 @@ export const useAchievementSoundMuted = () => {
 
 export const playAchievementUnlockSound = (isSpecial: boolean) => {
     if (typeof window === "undefined" || isAchievementSoundMuted()) return;
+    if ("userActivation" in navigator && !navigator.userActivation.hasBeenActive) return;
 
     try {
         const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -234,7 +238,9 @@ export const playAchievementUnlockSound = (isSpecial: boolean) => {
         };
 
         if (ctx.state === "suspended") {
-            void ctx.resume().then(playNotes).catch(() => {
+            void ctx.resume().then(() => {
+                if (ctx.state === "running") playNotes();
+            }).catch(() => {
             });
         }
         else {
@@ -340,13 +346,15 @@ export const enqueueAchievementToasts = (items: UnlockedAchievementToast[], over
 
 
 export const syncRecentAchievements = async (userId: number, queryClient: QueryClient, force = false) => {
-    if (typeof window === "undefined" || syncInFlight) return;
+    if (typeof window === "undefined") return;
     ensureSessionUser(userId);
+    const generation = sessionGeneration;
+    if (syncInFlightGeneration === generation) return;
 
     const now = Date.now();
     if (!force && now - lastSyncAt < SYNC_COOLDOWN_MS) return;
 
-    syncInFlight = true;
+    syncInFlightGeneration = generation;
     lastSyncAt = now;
 
     try {
@@ -361,16 +369,9 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
                 : {},
         });
 
-        writeLastSeenAt(userId, serverNow);
-        if (excludeCodes.length > 0) {
-            const sentSet = new Set(excludeCodes);
-            const remaining = readPersistedToastedCodes(userId);
-            for (const code of sentSet) {
-                remaining.delete(code);
-            }
-            writePersistedToastedCodes(userId, remaining);
-        }
+        if (generation !== sessionGeneration || activeSessionUserId !== userId) return;
 
+        writeLastSeenAt(userId, serverNow);
         if (!since || items.length === 0) return;
 
         const unseen = items.filter((item) => !toastedThisSession.has(item.codeName));
@@ -384,7 +385,9 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
         // Non-critical background sync, retry on next focus
     }
     finally {
-        syncInFlight = false;
+        if (syncInFlightGeneration === generation) {
+            syncInFlightGeneration = null;
+        }
     }
 };
 
@@ -400,6 +403,8 @@ export const maybeTriggerNightOwl = (queryClient: QueryClient, userId?: number) 
 
 export const triggerClientAchievement = async (codeName: ClientEventAchievementCode, queryClient?: QueryClient, userId?: number) => {
     if (!userId) return;
+    ensureSessionUser(userId);
+    const generation = sessionGeneration;
 
     const completed = readCompletedClientCodes(userId);
     if (completed.has(codeName)) return;
@@ -410,8 +415,12 @@ export const triggerClientAchievement = async (codeName: ClientEventAchievementC
     inFlightRequests.add(sessionKey);
 
     try {
-        const { unlocked } = await postUnlockClientAchievement({ data: { codeName } });
-        markCompletedClientCode(userId, codeName);
+        const { unlocked, recorded } = await postUnlockClientAchievement({ data: { codeName } });
+        if (generation !== sessionGeneration || activeSessionUserId !== userId) return;
+
+        if (recorded) {
+            markCompletedClientCode(userId, codeName);
+        }
 
         if (unlocked) {
             enqueueAchievementToasts([unlocked], 0, userId);

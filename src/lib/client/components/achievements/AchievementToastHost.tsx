@@ -71,7 +71,7 @@ export function AchievementToastHost() {
             prevUserIdRef.current = userId;
             setQueue([]);
             setOverflowCount(0);
-            if (!userId) resetAchievementSession();
+            resetAchievementSession();
         }
 
         if (!userId) return;

@@ -24,7 +24,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                     userId: gamesList.userId,
                     completed: count(gamesList.mediaId),
                     shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${gamesList.playtime} > 0 AND ${gamesList.playtime} <= 300 THEN 1 ELSE 0 END), 0)`,
-                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${games.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${games.releaseDate} < '2005-01-01' THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${games.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${games.releaseDate} < '2005' THEN 1 ELSE 0 END), 0)`,
                 })
                 .from(gamesList)
                 .innerJoin(games, eq(gamesList.mediaId, games.id))
@@ -126,7 +126,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
     const developer: AchievementCalculation = (userId, scope) => {
         if (userId !== undefined && scope?.mediaId !== undefined) {
             const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
-                SELECT gl.user_id AS userId, gc.name AS label, COUNT(gl.media_id) AS value
+                SELECT gl.user_id AS userId, gc.name AS label, COUNT(DISTINCT gl.media_id) AS value
                 FROM games_companies target_gc
                 CROSS JOIN games_companies gc ON gc.name = target_gc.name AND gc.developer = 1
                 CROSS JOIN games_list gl ON gl.media_id = gc.media_id
@@ -142,7 +142,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
         }
 
-        const countCol = count(gamesList.mediaId);
+        const countCol = countDistinct(gamesList.mediaId);
         const base = getDbClient()
             .select({
                 userId: gamesList.userId,

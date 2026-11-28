@@ -61,7 +61,7 @@ export function getRaritySortValue(rarity: number | null | undefined) {
 export function formatAchievementCount(count: number, floorFraction = false) {
     if (Number.isInteger(count)) return formatNumber(count);
     const displayValue = floorFraction ? Math.floor(count * 10) / 10 : count;
-    return formatNumber(displayValue, { fractionDigits: 1 });
+    return formatNumber(displayValue, { fractionDigits: 1, locale: "en" });
 }
 
 

@@ -1,5 +1,5 @@
 import {Status} from "@/lib/utils/enums";
-import {and, count, countDistinct, eq, SQL} from "drizzle-orm";
+import {and, countDistinct, eq, SQL} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {AnyMediaRepositoryDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import type {AchievementCalculation, AchievementCalculationRow, AchievementEvaluationScope} from "@/lib/server/domain/achievements/achievement-catalog";
@@ -53,17 +53,6 @@ export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>
 
     const userFilter = (userId?: number) => (userId !== undefined ? eq(listTable.userId, userId) : undefined);
 
-    const countList = (condition: SQL): AchievementCalculation => (userId) => {
-        return getDbClient()
-            .select({
-                userId: listTable.userId,
-                value: count(listTable.mediaId),
-            }).from(listTable)
-            .where(and(condition, userFilter(userId)))
-            .groupBy(listTable.userId)
-            .all();
-    };
-
     const countDistinctGenres = (statusCondition: SQL = eq(listTable.status, Status.COMPLETED)): AchievementCalculation => (userId) => {
         return getDbClient()
             .select({
@@ -77,7 +66,6 @@ export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>
     };
 
     return {
-        countList,
         userFilter,
         countDistinctGenres,
     };

@@ -27,7 +27,6 @@ export type AchievementIconKey =
     | "katana"
     | "punch"
     | "bridge"
-    | "microphone"
     | "gamepad"
     | "controller"
     | "joystick"

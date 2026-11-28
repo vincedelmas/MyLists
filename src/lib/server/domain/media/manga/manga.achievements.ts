@@ -22,7 +22,7 @@ export const createMangaAchievementCatalog = (definition: MangaServerDefinition)
                     completed: count(mangaList.mediaId),
                     shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.volumes} > 0 AND ${manga.volumes} <= 5 THEN 1 ELSE 0 END), 0)`,
                     longCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.volumes} >= 30 THEN 1 ELSE 0 END), 0)`,
-                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${manga.releaseDate} < '2000-01-01' THEN 1 ELSE 0 END), 0)`,
+                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${manga.releaseDate} < '2000' THEN 1 ELSE 0 END), 0)`,
                 })
                 .from(mangaList)
                 .innerJoin(manga, eq(mangaList.mediaId, manga.id))

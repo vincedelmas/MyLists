@@ -6,6 +6,7 @@ export type AchievementEvaluationScope = {
     mediaId?: number;
     loggedAt?: string;
     mediaType?: MediaType;
+    activeMediaTypes?: readonly MediaType[];
     memo?: Map<unknown, unknown>;
 };
 
@@ -94,7 +95,8 @@ export const defineAchievementCatalog = <
                 return false;
             }
 
-            if (!activeTriggers || activeTriggers.length === 0) return true;
+            if (activeTriggers === undefined) return true;
+            if (activeTriggers.length === 0) return false;
             if (!entry.triggers || entry.triggers.length === 0) return true;
             return entry.triggers.some((trigger) => activeTriggers.includes(trigger));
         },

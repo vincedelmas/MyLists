@@ -4,12 +4,11 @@ import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import {achievement, user, userAchievement, userMediaSettings} from "@/lib/server/database/schema";
 import type {AchievementCalculationRow} from "@/lib/server/domain/achievements/achievement-catalog";
 import {getRaritySortValue, RARE_RARITY_THRESHOLD, RARITY_MIN_LEVEL} from "@/lib/utils/achievements";
-import {and, asc, count, desc, eq, gt, gte, inArray, isNull, notInArray, or, sql} from "drizzle-orm";
+import {and, asc, count, eq, gte, inArray, isNull, notInArray, or, sql} from "drizzle-orm";
 import type {
     Achievement,
     AchievementMetadata,
     AchievementSeedData,
-    ProfileAchievementItem,
     UnlockedAchievementToast,
     UserAchievementItem,
 } from "@/lib/types/achievements.types";
@@ -191,39 +190,6 @@ export class AchievementsRepository {
             .all();
 
         return new Map(rows.map((row) => [row.achievementId, row]));
-    }
-
-    static getUnlockedAchievementsForProfile(userId: number): ProfileAchievementItem[] {
-        const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
-
-        const visibilityCondition = activeMediaTypes.length > 0
-            ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
-            : isNull(achievement.mediaType);
-
-        return getDbClient()
-            .select({
-                id: achievement.id,
-                name: achievement.name,
-                icon: achievement.icon,
-                shape: achievement.shape,
-                secret: achievement.secret,
-                rarity: achievement.rarity,
-                pattern: achievement.pattern,
-                codeName: achievement.codeName,
-                category: achievement.category,
-                mediaType: achievement.mediaType,
-                metadata: userAchievement.metadata,
-                description: achievement.description,
-                completedAt: userAchievement.completedAt,
-            }).from(userAchievement)
-            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
-            .where(and(
-                visibilityCondition,
-                eq(userAchievement.userId, userId),
-                eq(userAchievement.completed, true),
-            )).orderBy(desc(userAchievement.completedAt), asc(achievement.id))
-            .all()
-            .map((row) => ({ ...row, completedAt: row.completedAt! }));
     }
 
     static countUnlockedAndRareAchievements(userId?: number): { unlocked: number; rare: number } {
@@ -553,7 +519,7 @@ export class AchievementsRepository {
                 visibilityCondition,
                 eq(userAchievement.userId, userId),
                 eq(userAchievement.completed, true),
-                gt(userAchievement.completedAt, since),
+                gte(userAchievement.completedAt, since),
                 excludeCodes && excludeCodes.length > 0 ? notInArray(achievement.codeName, excludeCodes) : undefined,
             )).all();
 

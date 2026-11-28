@@ -208,18 +208,23 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
         : activeTab !== "all" && activeTab !== "pinned" && availableCategories.includes(activeTab)
             ? activeTab : "all";
 
-    const allowedSortModes = currentCategory === "pinned" ? PINNED_SORT_MODES : SORT_MODES_BY_STATUS[statusFilter];
+    const effectiveStatusFilter: AchievementStatusFilter = currentCategory === "pinned"
+        && (statusFilter === "locked" || statusFilter === "unlocked")
+        ? "all"
+        : statusFilter;
+
+    const allowedSortModes = currentCategory === "pinned" ? PINNED_SORT_MODES : SORT_MODES_BY_STATUS[effectiveStatusFilter];
     const effectiveSortMode: AchievementSortMode = allowedSortModes.includes(sortMode) ? sortMode : allowedSortModes[0];
     const sortItems = allowedSortModes.map((mode) => ALL_SORT_ITEMS[mode]);
 
     const { orderedItems, shouldGroupByCategory, shouldSplitHiddenFlat } = buildOrderedAchievements({
         search,
-        statusFilter,
         revealAllSecrets,
         availableCategories,
         items: apiData.items,
         category: currentCategory,
         sortMode: effectiveSortMode,
+        statusFilter: effectiveStatusFilter,
         pinnedCodeNames: apiData.pinnedCodeNames,
     });
 
@@ -232,25 +237,25 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
 
     const latestNavContextRef = useRef({
         search,
-        statusFilter,
         currentCategory,
         revealAllSecrets,
         effectiveSortMode,
         availableCategories,
         onNavigateCategory,
         items: apiData.items,
+        statusFilter: effectiveStatusFilter,
         pinnedCodeNames: apiData.pinnedCodeNames,
     });
 
     latestNavContextRef.current = {
         search,
-        statusFilter,
         currentCategory,
         revealAllSecrets,
         effectiveSortMode,
         availableCategories,
         onNavigateCategory,
         items: apiData.items,
+        statusFilter: effectiveStatusFilter,
         pinnedCodeNames: apiData.pinnedCodeNames,
     };
 
@@ -395,7 +400,7 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
     const handleCategoryChange = (next: AchievementCategoryFilter) => {
         setPage(1);
         if (next === "pinned") {
-            if (statusFilter === "locked") setStatusFilter("all");
+            if (statusFilter === "locked" || statusFilter === "unlocked") setStatusFilter("all");
             if (!PINNED_SORT_MODES.includes(sortMode)) setSortMode(PINNED_SORT_MODES[0]);
         }
         onNavigateCategory(next);
@@ -452,7 +457,6 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
         canCompare,
         totalPages,
         compareMode,
-        statusFilter,
         flatMainItems,
         handleMovePin,
         categoryStats,
@@ -477,6 +481,7 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
         toggleCategoryCollapsed,
         visibleHiddenLockedCount,
         toggleAllGroupsCollapsed,
+        statusFilter: effectiveStatusFilter,
         isEmpty: orderedItems.length === 0,
         highlightedCode: highlight?.code ?? null,
     };

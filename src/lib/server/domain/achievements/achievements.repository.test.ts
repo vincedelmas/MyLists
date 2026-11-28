@@ -702,4 +702,89 @@ describe("flat achievements & permanent unlocks", () => {
         expect(filteredRecent.totalNew).toBe(allRecent.totalNew - 1);
         expect(filteredRecent.items.map((item) => item.codeName)).not.toContain(excludedCode);
     });
+
+    it("excludes Status.RANDOM from series networks, deduplicates game developers, handles boundary release years, triggers sunk_cost on progress, and matches same-second recent unlocks", () => {
+        const mediaModule = setupMediaModule();
+        const service = new AchievementsService(AchievementsRepository, mediaModule.registries.mediaAchievements);
+        service.seedAllAchievements();
+
+        dbContext.db.insert(schema.userMediaSettings).values([
+            { userId: 1, mediaType: MediaType.SERIES, active: true, totalEntries: 1, timeSpent: 600 },
+            { userId: 1, mediaType: MediaType.GAMES, active: true, totalEntries: 1, timeSpent: 600 },
+        ]).run();
+
+        // 1. Status.RANDOM must not count toward series_networks_20 or evaluate triggers
+        dbContext.db.insert(schema.series).values({
+            id: 801, apiId: 801, name: "Random Show", duration: 45, totalSeasons: 1, totalEpisodes: 10, imageCover: "s801.jpg",
+        }).run();
+        dbContext.db.insert(schema.seriesNetwork).values({ mediaId: 801, name: "HBO" }).run();
+        dbContext.db.insert(schema.seriesList).values({
+            id: 801, userId: 1, mediaId: 801, status: Status.RANDOM, currentSeason: 1, currentEpisode: 0, total: 0,
+        }).run();
+        expect(service.evaluateUserMediaUpdate(1, MediaType.SERIES, UpdateType.STATUS, Status.RANDOM, { mediaId: 801 })).toEqual([]);
+        service.evaluateUserCategories(1, [AchievementCategory.SERIES]);
+        const networksAch = AchievementsRepository.getAchievementByCodeName("series_networks_20")!;
+        expect(progressFor(networksAch.id, 1)).toBeUndefined();
+
+        // 2. Duplicate games_companies rows for the same developer must count as 1 game (both scoped and unscoped)
+        dbContext.db.insert(schema.games).values({
+            id: 802, apiId: 802, name: "Elden Ring", releaseDate: "2005", imageCover: "g802.jpg",
+        }).run();
+        dbContext.db.insert(schema.gamesCompanies).values([
+            { mediaId: 802, name: "FromSoftware", developer: true, publisher: false },
+            { mediaId: 802, name: "FromSoftware", developer: true, publisher: true },
+        ]).run();
+        dbContext.db.insert(schema.gamesList).values({
+            id: 802, userId: 1, mediaId: 802, status: Status.COMPLETED, playtime: 1200,
+        }).run();
+        service.evaluateUserMediaUpdate(1, MediaType.GAMES, UpdateType.STATUS, Status.COMPLETED, { mediaId: 802 });
+        const devAch = AchievementsRepository.getAchievementByCodeName("games_developer_5")!;
+        const retroGameAch = AchievementsRepository.getAchievementByCodeName("games_retro_5")!;
+        expect(progressFor(devAch.id, 1)).toMatchObject({ count: 1, metadata: { label: "FromSoftware" } });
+        // Boundary year "2005" must NOT be counted as < 2005
+        expect(progressFor(retroGameAch.id, 1)).toBeUndefined();
+
+        service.evaluateUserCategories(1, [AchievementCategory.GAMES]);
+        expect(progressFor(devAch.id, 1)).toMatchObject({ count: 1, metadata: { label: "FromSoftware" } });
+
+        // 3. Boundary year-only movie release dates ("1975" excluded, "1974" included)
+        dbContext.db.insert(schema.movies).values([
+            { id: 803, apiId: 803, name: "Jaws", duration: 124, releaseDate: "1975", imageCover: "m803.jpg" },
+            { id: 804, apiId: 804, name: "Chinatown", duration: 130, releaseDate: "1974", imageCover: "m804.jpg" },
+        ]).run();
+        dbContext.db.insert(schema.moviesList).values([
+            { id: 803, userId: 1, mediaId: 803, status: Status.COMPLETED },
+            { id: 804, userId: 1, mediaId: 804, status: Status.COMPLETED },
+        ]).run();
+        service.evaluateUserCategories(1, [AchievementCategory.MOVIES]);
+        const classicMovieAch = AchievementsRepository.getAchievementByCodeName("movies_classic_10")!;
+        expect(progressFor(classicMovieAch.id, 1)).toMatchObject({ count: 1, completed: false });
+
+        // 4. secret_sunk_cost unlocks when progress is raised on an already-dropped series
+        dbContext.db.update(schema.seriesList)
+            .set({ status: Status.DROPPED, currentEpisode: 8, total: 8 })
+            .where(eq(schema.seriesList.id, 801))
+            .run();
+        const sunkUnlock = service.evaluateUserMediaUpdate(1, MediaType.SERIES, UpdateType.TV, Status.DROPPED, { mediaId: 801 });
+        expect(sunkUnlock.map((a) => a.codeName)).toContain("secret_sunk_cost");
+
+        // 5. Same-second recent unlocks are included via >= and deduplicated by excludeCodes
+        const exactTs = "2026-11-28 15:00:00";
+        const sunkAch = AchievementsRepository.getAchievementByCodeName("secret_sunk_cost")!;
+        dbContext.db.update(schema.userAchievement)
+            .set({ completedAt: exactTs })
+            .where(and(eq(schema.userAchievement.userId, 1), eq(schema.userAchievement.achievementId, sunkAch.id)))
+            .run();
+        const sameSecond = service.getRecentUnlockedAchievements(1, exactTs, 10);
+        expect(sameSecond.items.map((item) => item.codeName)).toContain("secret_sunk_cost");
+        const sameSecondExcluded = service.getRecentUnlockedAchievements(1, exactTs, 10, ["secret_sunk_cost"]);
+        expect(sameSecondExcluded.items.map((item) => item.codeName)).not.toContain("secret_sunk_cost");
+
+        // 6. unlockEventAchievement distinguishes recorded vs missing achievement
+        expect(service.unlockEventAchievement(1, "nonexistent_code")).toEqual({ unlocked: null, recorded: false });
+        const firstEvent = service.unlockEventAchievement(1, "secret_konami_code");
+        expect(firstEvent.recorded).toBe(true);
+        expect(firstEvent.unlocked?.codeName).toBe("secret_konami_code");
+        expect(service.unlockEventAchievement(1, "secret_konami_code")).toEqual({ unlocked: null, recorded: true });
+    });
 });

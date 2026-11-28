@@ -10,14 +10,9 @@ import {createBooksMatcher} from "@/lib/server/domain/media/books/books.matcher"
 import {createMangaMatcher} from "@/lib/server/domain/media/manga/manga.matcher";
 import {createMoviesMatcher} from "@/lib/server/domain/media/movies/movies.matcher";
 import {ImportJobProcessor} from "@/lib/server/domain/imports/import-job.processor";
-import type {AchievementsService} from "@/lib/server/domain/achievements/achievements.service";
 
 
-export function setupImportModule(
-    mediaModule: MediaModule,
-    providerModule: ProviderModule,
-    achievementsService?: AchievementsService,
-) {
+export function setupImportModule(mediaModule: MediaModule, providerModule: ProviderModule) {
     const externalProviderRegistry = providerModule.registries.externalProviders;
     const ingestionServiceRegistry = providerModule.registries.ingestionServices;
 
@@ -58,7 +53,7 @@ export function setupImportModule(
         ),
     });
 
-    const importProcessor = new ImportJobProcessor(importService, importMatcher, achievementsService);
+    const importProcessor = new ImportJobProcessor(importService, importMatcher);
 
     return {
         repositories: {

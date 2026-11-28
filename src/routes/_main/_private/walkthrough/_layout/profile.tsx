@@ -136,11 +136,11 @@ function ProfileOnboarding() {
 
             <OnboardingSubSection
                 icon={Award}
-                title="Recent Achievements"
+                title="Achievements Showcase"
                 description={
-                    "Track your progress and showcase your latest achievements. " +
-                    "Every achievement features four tiers: Bronze, Silver, Gold, and Platinum, earned through " +
-                    "total time spent, genre mastery, 'devotion' (e.g. completing multiple media from the same creator), etc..."
+                    "Earn achievements across your media libraries, minigames, community activity, and hidden secrets. " +
+                    "Each badge tracks live community rarity — pin your favorite unlocks to feature them on your profile, " +
+                    "or let your rarest trophies take the spotlight automatically."
                 }
             >
                 <OnboardingDemoBox>

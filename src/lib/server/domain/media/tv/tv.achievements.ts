@@ -29,7 +29,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalEpisodes} > 0 AND ${mediaTable.totalEpisodes} <= ${shortEpisodeCap} THEN 1 ELSE 0 END), 0)`,
                     longCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalEpisodes} >= 150 THEN 1 ELSE 0 END), 0)`,
                     multiSeasonCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalSeasons} >= ${multiSeasonMin} THEN 1 ELSE 0 END), 0)`,
-                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${mediaTable.releaseDate} < '2000-01-01' THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${mediaTable.releaseDate} < '2000' THEN 1 ELSE 0 END), 0)`,
                     countryCount: sql<number>`COUNT(DISTINCT NULLIF(${mediaTable.originCountry}, ''))`,
                 })
                 .from(listTable)
@@ -50,7 +50,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
             .select({ userId: listTable.userId, value: countDistinct(networkTable.name) })
             .from(listTable)
             .innerJoin(networkTable, eq(listTable.mediaId, networkTable.mediaId))
-            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED]), queries.userFilter(userId)))
+            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED, Status.RANDOM]), queries.userFilter(userId)))
             .groupBy(listTable.userId)
             .all();
     };

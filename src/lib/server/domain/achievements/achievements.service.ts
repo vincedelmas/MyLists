@@ -93,14 +93,15 @@ export class AchievementsService {
         triggers?: readonly AchievementTrigger[],
         scope?: Omit<AchievementEvaluationScope, "memo">,
     ): UnlockedAchievementToast[] {
-        if (categories.length === 0) return [];
+        if (categories.length === 0 || (triggers !== undefined && triggers.length === 0)) return [];
 
         try {
             const uniqueCategories = [...new Set(categories)];
             const hasMediaCategories = uniqueCategories.some(isMediaAchievementCategory);
-            const activeMediaSet = hasMediaCategories
-                ? new Set(this.repository.getActiveMediaTypesForUser(userId))
-                : null;
+            const activeMediaTypes = hasMediaCategories
+                ? this.repository.getActiveMediaTypesForUser(userId)
+                : undefined;
+            const activeMediaSet = activeMediaTypes ? new Set(activeMediaTypes) : null;
             const eligibleCategories = activeMediaSet
                 ? uniqueCategories.filter((cat) => !isMediaAchievementCategory(cat) || activeMediaSet.has(cat))
                 : uniqueCategories;
@@ -112,7 +113,7 @@ export class AchievementsService {
 
             const progressMap = this.repository.getUserProgressMap(userId);
             const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
-            const evalScope: AchievementEvaluationScope = { ...scope, memo: new Map() };
+            const evalScope: AchievementEvaluationScope = { ...scope, activeMediaTypes, memo: new Map() };
             const pendingWrites: Array<{
                 ach: Achievement;
                 rows: AchievementCalculationRow[];
@@ -199,21 +200,24 @@ export class AchievementsService {
         return this.repository.getRecentUnlockedAchievements(userId, since, limit, excludeCodes);
     }
 
-    unlockEventAchievement(userId: number, codeName: string, metadata: AchievementMetadata = null): UnlockedAchievementToast | null {
+    unlockEventAchievement(userId: number, codeName: string, metadata: AchievementMetadata = null): {
+        recorded: boolean;
+        unlocked: UnlockedAchievementToast | null;
+    } {
         try {
             const ach = this.repository.getAchievementByCodeName(codeName);
-            if (!ach) return null;
+            if (!ach) return { unlocked: null, recorded: false };
 
             const unlocked = withTransaction(() => this.repository.unlockEventAchievement(userId, ach, metadata));
             if (unlocked) {
                 void this.cacheManager?.del(getUserStatsCacheKey(userId, "overview"));
             }
 
-            return unlocked;
+            return { unlocked, recorded: true };
         }
         catch (err) {
             logger.warn({ err, userId, codeName }, "Failed to unlock event achievement");
-            return null;
+            return { unlocked: null, recorded: false };
         }
     }
 
@@ -322,14 +326,6 @@ export class AchievementsService {
             },
         };
     }
-
-    getAchievementCatalogMap(): ReadonlyMap<AchievementCategory, AchievementCatalog> {
-        return this.catalogsByCategory;
-    }
-
-    getAllAchievements(): Achievement[] {
-        return this.repository.getAllAchievements();
-    }
 }
 
 
@@ -360,6 +356,7 @@ export function getTriggersForStatus(status?: Status, mediaType?: MediaType): Ac
     if (status === Status.COMPLETED) return isTv ? ["completed", "active-status", "progress"] : ["completed", "active-status"];
     if (status === Status.PLANNED) return ["planned"];
     if (status === Status.DROPPED) return ["dropped"];
+    if (status === Status.RANDOM) return [];
     return isTv ? ["active-status", "progress"] : ["active-status"];
 }
 

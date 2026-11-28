@@ -124,7 +124,7 @@ async function initContainer(): Promise<AppContainer> {
     const achievementsService = new AchievementsService(repositories.achievements, mediaModule.registries.mediaAchievements, cacheManager);
 
     const providerModule = setupProviderModule(mediaModule, apiClients);
-    const importModule = setupImportModule(mediaModule, providerModule, achievementsService);
+    const importModule = setupImportModule(mediaModule, providerModule);
 
     return {
         apiClients,

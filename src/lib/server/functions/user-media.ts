@@ -163,7 +163,7 @@ export const postEditUserTag = createServerFn({ method: "POST" })
         const mediaService = container.registries.mediaService.get(mediaType);
 
         const savedTag = mediaService.editUserTag(currentUser.id, tag, action, mediaId);
-        const unlockedAchievements = action === TagAction.ADD
+        const unlockedAchievements = action === TagAction.ADD || action === TagAction.RENAME
             ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["tag"])
             : [];
 

@@ -41,7 +41,7 @@ const DOTS = [16, 28, 40, 52, 64].flatMap((x) =>
 );
 
 
-function roundedPolygonPath(sides: number, radius: number, cornerRadius: number, offsetAngle: number) {
+const roundedPolygonPath = (sides: number, radius: number, cornerRadius: number, offsetAngle: number) => {
     const pts = Array.from({ length: sides }, (_, i) => {
         const angle = ((Math.PI * 2) / sides) * i + offsetAngle;
         return { x: 40 + radius * Math.cos(angle), y: 40 + radius * Math.sin(angle) };
@@ -71,7 +71,7 @@ function roundedPolygonPath(sides: number, radius: number, cornerRadius: number,
     }
     parts.push("Z");
     return parts.join(" ");
-}
+};
 
 
 const BADGE_SHAPES = {
@@ -98,13 +98,13 @@ const BADGE_SHAPES = {
 } as const;
 
 
-function BadgeFramePath({ shape, variant = "outer" }: { shape: AchievementBadgeShape; variant?: "outer" | "clip" | "inner" }) {
+const BadgeFramePath = ({ shape, variant = "outer" }: { shape: AchievementBadgeShape; variant?: "outer" | "clip" | "inner" }) => {
     if (shape === "circle") {
         const r = variant === "outer" ? 34.5 : variant === "clip" ? 32.5 : 29.5;
         return <circle cx="40" cy="40" r={r}/>;
     }
     return <path d={BADGE_SHAPES[shape][variant]}/>;
-}
+};
 
 
 export function AchievementBadge(props: AchievementBadgeProps) {

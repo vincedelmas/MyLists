@@ -84,14 +84,13 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
     const mediaTypeFilters = createMediaSelectItems(apiData.mediaTypes, { leading: "all", leadingLabel: "All types" });
 
     const { page, view, display, sort, activeTab, hiddenOnly, activityKind, year, month, search = "" } = filters;
-    const hasFilters = search !== "" || activityKind !== ActivityKind.ALL || hiddenOnly || activeTab !== "all";
 
     const activeMediaTypes = currentUser
         ? getActiveMediaTypes(currentUser.settings)
         : apiData.mediaTypes;
 
     const handleFilterChange = (next: Partial<MonthlyActivitySearch>) => {
-        updateFilters({ page: 1, ...next });
+        void updateFilters({ page: 1, ...next });
     };
 
     const handleOccurrenceSelect = (occurrence: MonthlyActivityOccurrence) => {

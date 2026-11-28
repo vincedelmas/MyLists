@@ -23,7 +23,7 @@ export const summarizeLabeledRows = (rows: { userId: number; label: string | nul
 };
 
 
-export const memoizeEvaluation = <T>(scope: AchievementEvaluationScope | undefined, key: Symbol, compute: () => T): T => {
+export const memoizeEvaluation = <T>(scope: AchievementEvaluationScope | undefined, key: symbol, compute: () => T): T => {
     if (!scope?.memo) return compute();
     if (scope.memo.has(key)) return scope.memo.get(key) as T;
 

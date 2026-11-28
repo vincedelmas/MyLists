@@ -14,6 +14,7 @@ interface AchievementSummaryProps {
 
 
 export const AchievementSummary = ({ summary }: AchievementSummaryProps) => {
+    const isAllComplete = summary.totalAvailable > 0 && summary.totalUnlocked === summary.totalAvailable;
     const rarestHasValue = Boolean(summary.rarestUnlocked?.rarity && summary.rarestUnlocked.rarity > 0);
     const rarestTier = summary.rarestUnlocked ? getAchievementRarityTier(summary.rarestUnlocked.rarity) : "common";
 
@@ -33,15 +34,15 @@ export const AchievementSummary = ({ summary }: AchievementSummaryProps) => {
                                 Overall
                             </span>
                         </div>
-                        <span className="text-sm font-bold tabular-nums text-brand">
+                        <span className={cn("text-sm font-bold tabular-nums", isAllComplete ? "text-achievement" : "text-brand")}>
                             {formatPercent(summary.completionPercent, { fractionDigits: 0 })}
                         </span>
                     </div>
 
                     <Progress
-                        color="var(--brand)"
                         value={summary.completionPercent}
                         aria-label="Overall achievement completion"
+                        color={isAllComplete ? "var(--achievement)" : "var(--brand)"}
                     />
 
                     {summary.perfectCategories.length > 0 &&
@@ -51,7 +52,7 @@ export const AchievementSummary = ({ summary }: AchievementSummaryProps) => {
                                 100%:
                             </span>
                             {summary.perfectCategories.map((category) =>
-                                <Badge variant="outline">
+                                <Badge key={category} variant="outline">
                                     {ACHIEVEMENT_CATEGORY_LABELS[category]}
                                 </Badge>
                             )}

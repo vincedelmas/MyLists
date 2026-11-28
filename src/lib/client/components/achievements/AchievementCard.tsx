@@ -1,6 +1,8 @@
 import {useState} from "react";
 import {cn} from "@/lib/utils/classnames";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {AchCard} from "@/lib/types/query.options.types";
+import {Button} from "@/lib/client/components/ui/button";
 import {Progress} from "@/lib/client/components/ui/progress";
 import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
@@ -97,18 +99,15 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                 {isRedacted ? "Hidden Achievement" : name}
                             </h3>
                             {secret &&
-                                <span className="shrink-0 rounded border border-fuchsia-500/35 bg-fuchsia-500/10 px-1.5 py-px text-[9.5px]
-                                font-semibold uppercase tracking-wider text-fuchsia-600 dark:text-fuchsia-400">
+                                <Badge variant="outline" className="h-4 rounded border-fuchsia-500/35 bg-fuchsia-500/10 px-1.5
+                                text-[9.5px] font-semibold uppercase tracking-wider text-fuchsia-400">
                                     Secret
-                                </span>
+                                </Badge>
                             }
                         </div>
                         {showCategory &&
                             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                                <span
-                                    className="size-1.5 rounded-full"
-                                    style={{ backgroundColor: palette.accent }}
-                                />
+                                <span className="size-1.5 rounded-full" style={{ backgroundColor: palette.accent }}/>
                                 <span>
                                     {ACHIEVEMENT_CATEGORY_LABELS[category]}
                                 </span>
@@ -119,24 +118,26 @@ export const AchievementCard = (props: AchievementCardProps) => {
                     <div className="flex shrink-0 items-center gap-1.5">
                         {isOwner && isPinned && onMovePin &&
                             <div className="flex items-center">
-                                <button
-                                    type="button"
+                                <Button
+                                    size="icon-xs"
+                                    variant="hover"
+                                    className="text-muted-foreground"
                                     disabled={pinPending || !canMovePrev}
                                     onClick={() => onMovePin("prev")}
                                     aria-label={`Move ${name} earlier in showcase`}
-                                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
                                 >
                                     <ChevronLeft className="size-3.5"/>
-                                </button>
-                                <button
-                                    type="button"
+                                </Button>
+                                <Button
+                                    size="icon-xs"
+                                    variant="hover"
+                                    className="text-muted-foreground"
                                     disabled={pinPending || !canMoveNext}
-                                    onClick={() => onMovePin("next")}
                                     aria-label={`Move ${name} later in showcase`}
-                                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+                                    onClick={() => onMovePin("next")}
                                 >
                                     <ChevronRight className="size-3.5"/>
-                                </button>
+                                </Button>
                             </div>
                         }
 
@@ -144,14 +145,15 @@ export const AchievementCard = (props: AchievementCardProps) => {
                             <Tooltip>
                                 <TooltipTrigger
                                     render={
-                                        <button
-                                            type="button"
+                                        <Button
+                                            size="icon-xs"
+                                            variant="hover"
                                             disabled={pinPending}
                                             onClick={() => onTogglePin(achievement.codeName)}
                                             aria-label={isPinned ? `Unpin ${name} from profile` : `Pin ${name} to profile`}
-                                            className={cn("rounded-md p-1 transition-colors", isPinned
-                                                ? "bg-brand/15 text-brand hover:bg-brand/25"
-                                                : "text-muted-foreground/60 hover:bg-muted hover:text-foreground",
+                                            className={cn(isPinned
+                                                ? "bg-brand/15 text-brand hover:bg-brand/25 hover:text-brand"
+                                                : "text-muted-foreground/60",
                                             )}
                                         />
                                     }
@@ -159,10 +161,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                     <Pin className={cn("size-3.5", isPinned && "fill-current")}/>
                                 </TooltipTrigger>
                                 <TooltipContent variant="popover">
-                                    {isPinned
-                                        ? "Pinned on profile"
-                                        : "Pin to profile showcase"
-                                    }
+                                    {isPinned ? "Pinned on profile" : "Pin to profile showcase"}
                                 </TooltipContent>
                             </Tooltip>
                         }
@@ -208,17 +207,17 @@ export const AchievementCard = (props: AchievementCardProps) => {
                         </div>
                     ) : secret ? (
                         <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-[11px]">
-                            <button
-                                type="button"
+                            <Button
+                                size="bare"
+                                variant="ghost"
                                 onClick={() => setRevealed((prev) => !prev)}
-                                className="inline-flex items-center gap-1.5 font-medium text-fuchsia-600 transition-opacity
-                                hover:opacity-80 dark:text-fuchsia-400"
+                                className="gap-1.5 text-[11px] font-medium text-fuchsia-400 hover:text-fuchsia-300"
                             >
                                 {isRedacted
                                     ? <><Eye className="size-3.5"/> Reveal spoiler</>
                                     : <><EyeOff className="size-3.5"/> Hide spoiler</>
                                 }
-                            </button>
+                            </Button>
                             <span className="text-muted-foreground/75">
                                 Locked
                             </span>
@@ -258,7 +257,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                         <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 pt-2 text-[11px]">
                             <Users className="size-3 text-muted-foreground"/>
                             {completed && viewerProgress.completed ?
-                                <span className="font-medium text-brand">
+                                <span className="font-medium text-achievement">
                                     Both unlocked
                                 </span>
                                 : viewerProgress.completed ?
@@ -292,10 +291,11 @@ function RarityPill({ rarity, unlocked }: { rarity: number | null; unlocked: boo
     const label = hasRarity ? formatPercent(rarity) : "New";
 
     return (
-        <span
+        <Badge
+            variant="outline"
             title={hasRarity ? `${label} of active users (Lvl ${RARITY_MIN_LEVEL}+) unlocked this` : "Recently unlocked, rarity updates daily"}
             className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold tabular-nums",
+                "text-[10px] font-bold tabular-nums",
                 tier === "ultra" && unlocked && hasRarity
                     ? "border-platinum/55 bg-platinum/12 text-platinum"
                     : tier === "rare" && unlocked && hasRarity
@@ -304,14 +304,14 @@ function RarityPill({ rarity, unlocked }: { rarity: number | null; unlocked: boo
             )}
         >
             {tier === "ultra" && hasRarity &&
-                <Gem className="size-2.5"/>
+                <Gem className="size-2.5!"/>
             }
 
             {tier === "rare" && hasRarity &&
-                <Star className="size-2.5 fill-current"/>
+                <Star className="size-2.5! fill-current"/>
             }
 
             {label}
-        </span>
+        </Badge>
     );
 }

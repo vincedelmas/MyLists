@@ -1,5 +1,6 @@
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {Award, Gem, Pin, Star, Trophy} from "lucide-react";
 import {Progress} from "@/lib/client/components/ui/progress";
 import {buttonVariants} from "@/lib/client/components/ui/button";
@@ -19,6 +20,7 @@ interface AchievementsProps {
 
 
 export const AchievementsCard = ({ username, achievements }: AchievementsProps) => {
+    const isAllComplete = achievements.totalAvailable > 0 && achievements.totalUnlocked === achievements.totalAvailable;
     const completionPercent = achievements.totalAvailable > 0 ? (achievements.totalUnlocked / achievements.totalAvailable) * 100 : 0;
 
     return (
@@ -33,11 +35,10 @@ export const AchievementsCard = ({ username, achievements }: AchievementsProps) 
 
                 {achievements.perfectCategories.length > 0 &&
                     <CardAction>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-brand/35 bg-brand/10
-                        px-2 py-0.5 text-[11px] font-semibold text-brand">
-                            <Star className="size-3 fill-current"/>
+                        <Badge variant="achievement" className="text-[11px] font-semibold">
+                            <Star className="fill-current"/>
                             {achievements.perfectCategories.length} Perfect
-                        </span>
+                        </Badge>
                     </CardAction>
                 }
             </CardHeader>
@@ -127,14 +128,16 @@ export const AchievementsCard = ({ username, achievements }: AchievementsProps) 
                                     {formatNumber(achievements.totalUnlocked)}/{formatNumber(achievements.totalAvailable)} unlocked
                                 </span>
                                 <span className="text-muted-foreground tabular-nums">
-                                    {formatPercent(completionPercent, { fractionDigits: 0 })}
+                                    <span className={cn(isAllComplete && "font-semibold text-achievement")}>
+                                        {formatPercent(completionPercent, { fractionDigits: 0 })}
+                                    </span>
                                     {achievements.rareUnlocked > 0 && ` · ${formatNumber(achievements.rareUnlocked)} rare`}
                                 </span>
                             </div>
                             <Progress
-                                color="var(--brand)"
                                 value={completionPercent}
                                 aria-label="Achievement completion"
+                                color={isAllComplete ? "var(--achievement)" : "var(--brand)"}
                             />
                         </div>
                     </>

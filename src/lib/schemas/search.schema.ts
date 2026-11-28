@@ -243,7 +243,7 @@ export const mediaTabSearchSchema = z.object({
 
 
 export const achievementTabSearchSchema = z.object({
-    activeTab: z.union([z.literal("all"), z.enum(AchievementCategory)]).optional().default("all").catch("all"),
+    activeTab: z.union([z.literal("all"), z.literal("pinned"), z.enum(AchievementCategory)]).optional().default("all").catch("all"),
 });
 
 

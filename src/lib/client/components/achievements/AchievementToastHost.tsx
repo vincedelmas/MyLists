@@ -4,6 +4,8 @@ import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "@tanstack/react-router";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useQueryClient} from "@tanstack/react-query";
+import {Badge} from "@/lib/client/components/ui/badge";
+import {Button} from "@/lib/client/components/ui/button";
 import {formatPercent} from "@/lib/utils/formatting/number";
 import {getAchievementRarityTier} from "@/lib/utils/achievements";
 import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
@@ -280,10 +282,9 @@ export function AchievementToastHost() {
                             {eyebrow}
                         </span>
                         {extraCount > 0 &&
-                            <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 py-px text-[10px]
-                            font-semibold tabular-nums text-muted-foreground">
+                            <Badge variant="secondary" className="h-4 border-border px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
                                 +{extraCount}
-                            </span>
+                            </Badge>
                         }
                     </div>
                     <div className="mt-0.5 truncate text-sm font-semibold text-foreground">
@@ -295,29 +296,31 @@ export function AchievementToastHost() {
                 </div>
 
                 <div className="flex shrink-0 flex-col items-center gap-1 self-start">
-                    <button
-                        type="button"
+                    <Button
+                        size="icon-xs"
+                        variant="hover"
                         aria-label="Dismiss achievement notification"
-                        className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="text-muted-foreground"
                         onClick={(ev) => {
                             ev.stopPropagation();
                             dismissCurrent();
                         }}
                     >
                         <X className="size-3.5"/>
-                    </button>
-                    <button
-                        type="button"
+                    </Button>
+                    <Button
+                        size="icon-xs"
+                        variant="hover"
                         title={soundMuted ? "Unmute unlock sound" : "Mute unlock sound"}
                         aria-label={soundMuted ? "Unmute achievement unlock sound" : "Mute achievement unlock sound"}
-                        className="rounded-md p-1 text-muted-foreground/75 transition-colors hover:bg-muted hover:text-foreground"
+                        className="text-muted-foreground/75"
                         onClick={(ev) => {
                             ev.stopPropagation();
                             toggleAchievementSoundMuted();
                         }}
                     >
                         {soundMuted ? <VolumeX className="size-3.5"/> : <Volume2 className="size-3.5"/>}
-                    </button>
+                    </Button>
                 </div>
 
                 <div

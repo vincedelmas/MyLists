@@ -1,8 +1,10 @@
 import {cn} from "@/lib/utils/classnames";
 import {useEffect, useRef, useState} from "react";
 import {AchievementCategory} from "@/lib/utils/enums";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {Label} from "@/lib/client/components/ui/label";
 import {useSuspenseQuery} from "@tanstack/react-query";
+import {Button} from "@/lib/client/components/ui/button";
 import {AchCard} from "@/lib/types/query.options.types";
 import {achievementTabSearchSchema} from "@/lib/schemas";
 import {Switch} from "@/lib/client/components/ui/switch";
@@ -18,19 +20,12 @@ import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {achievementOptions} from "@/lib/client/react-query/query-options";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/lib/types/profile-custom.types";
 import {AchievementCard} from "@/lib/client/components/achievements/AchievementCard";
-import {AchievementBadge} from "@/lib/client/components/achievements/AchievementBadge";
+import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {AchievementSummary} from "@/lib/client/components/achievements/AchievementSummary";
 import {toggleAchievementSoundMuted, useAchievementSoundMuted} from "@/lib/client/achievements/achievement-toasts";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
-import {
-    ACHIEVEMENT_CATEGORY_LABELS,
-    formatAchievementRemaining,
-    getRaritySortValue,
-    isMediaAchievementCategory,
-    isRareAchievement,
-    NON_MEDIA_ACHIEVEMENT_CATEGORIES,
-} from "@/lib/utils/achievements";
+import {ACHIEVEMENT_CATEGORY_LABELS, getRaritySortValue, isMediaAchievementCategory, isRareAchievement, NON_MEDIA_ACHIEVEMENT_CATEGORIES} from "@/lib/utils/achievements";
 import {
     Award,
     Check,
@@ -45,17 +40,15 @@ import {
     LayoutGrid,
     Lock,
     Pin,
-    Target,
     Trophy,
     Users,
     Volume2,
     VolumeX,
 } from "lucide-react";
-import {Button} from "@/lib/client/components/ui/button";
 
 
-type CategoryFilter = "all" | AchievementCategory;
-type StatusFilter = "all" | "unlocked" | "locked" | "rare" | "pinned";
+type StatusFilter = "all" | "unlocked" | "locked" | "rare";
+type CategoryFilter = "all" | "pinned" | AchievementCategory;
 type SortMode = "default" | "closest" | "rarest" | "recent" | "common";
 
 
@@ -76,8 +69,10 @@ const SORT_MODES_BY_STATUS: Record<StatusFilter, readonly SortMode[]> = {
     unlocked: ["recent", "rarest", "common", "default"],
     locked: ["closest", "default", "rarest", "common"],
     rare: ["rarest", "recent", "closest", "default"],
-    pinned: ["default", "rarest", "recent", "common"],
 };
+
+
+const PINNED_SORT_MODES: readonly SortMode[] = ["default", "rarest", "recent", "common"];
 
 
 export const Route = createFileRoute("/_main/_viewer/achievements/$username/_header/")({
@@ -94,6 +89,7 @@ export const Route = createFileRoute("/_main/_viewer/achievements/$username/_hea
 
 function getCategoryIcon(category: CategoryFilter) {
     if (category === "all") return <LayoutGrid className="size-3.5 text-muted-foreground"/>;
+    if (category === "pinned") return <Pin className="size-3.5 text-brand"/>;
     if (isMediaAchievementCategory(category)) return <MainThemeIcon type={category} size={15}/>;
     if (category === AchievementCategory.GENERAL) return <Compass className="size-3.5 text-brand"/>;
     if (category === AchievementCategory.MINIGAMES) return <Gamepad2 className="size-3.5 text-series"/>;
@@ -145,19 +141,23 @@ function buildOrderedAchievements(params: {
     availableCategories: AchievementCategory[];
 }) {
     const { items, availableCategories, pinnedCodeNames, category, statusFilter, sortMode, search, revealAllSecrets } = params;
+    const isPinnedCategory = category === "pinned";
     const pinnedSet = new Set(pinnedCodeNames);
-    const pinnedIndex = statusFilter === "pinned"
+    const pinnedIndex = isPinnedCategory
         ? new Map(pinnedCodeNames.map((code, index) => [code, index]))
         : undefined;
 
     const query = search.trim().toLowerCase();
-    const categoryItems = items.filter((item) => category === "all" || item.category === category);
+    const categoryItems = items.filter((item) => {
+        if (category === "all") return true;
+        if (isPinnedCategory) return pinnedSet.has(item.codeName);
+        return item.category === category;
+    });
 
     const filteredItems = categoryItems.filter((item) => {
         if (statusFilter === "unlocked" && !item.completed) return false;
         if (statusFilter === "locked" && item.completed) return false;
         if (statusFilter === "rare" && !isRareAchievement(item.rarity)) return false;
-        if (statusFilter === "pinned" && !pinnedSet.has(item.codeName)) return false;
 
         if (!query) return true;
         const searchable = item.secret && !item.completed && !revealAllSecrets
@@ -167,7 +167,7 @@ function buildOrderedAchievements(params: {
         return searchable.toLowerCase().includes(query);
     });
 
-    const shouldGroupByCategory = category === "all" && sortMode === "default" && !query && statusFilter !== "pinned";
+    const shouldGroupByCategory = category === "all" && sortMode === "default" && !query;
 
     if (shouldGroupByCategory) {
         const nonSecret = availableCategories
@@ -184,7 +184,7 @@ function buildOrderedAchievements(params: {
     }
 
     const sorted = sortAchievements(filteredItems, sortMode, pinnedIndex);
-    const shouldSplitHiddenFlat = sortMode === "default" && statusFilter !== "unlocked" && statusFilter !== "pinned";
+    const shouldSplitHiddenFlat = sortMode === "default" && statusFilter !== "unlocked" && !isPinnedCategory;
 
     if (!shouldSplitHiddenFlat) {
         return {
@@ -237,11 +237,13 @@ function AchievementPage() {
         ...NON_MEDIA_ACHIEVEMENT_CATEGORIES,
     ];
 
-    const currentCategory: CategoryFilter = activeTab !== "all" && availableCategories.includes(activeTab)
-        ? activeTab
-        : "all";
+    const currentCategory: CategoryFilter = activeTab === "pinned" && apiData.isOwner
+        ? "pinned"
+        : activeTab !== "all" && activeTab !== "pinned" && availableCategories.includes(activeTab)
+            ? activeTab
+            : "all";
 
-    const allowedSortModes = SORT_MODES_BY_STATUS[statusFilter];
+    const allowedSortModes = currentCategory === "pinned" ? PINNED_SORT_MODES : SORT_MODES_BY_STATUS[statusFilter];
     const effectiveSortMode: SortMode = allowedSortModes.includes(sortMode) ? sortMode : allowedSortModes[0];
     const sortItems = allowedSortModes.map((mode) => ALL_SORT_ITEMS[mode]);
 
@@ -347,6 +349,10 @@ function AchievementPage() {
 
     const setCategory = (next: CategoryFilter) => {
         setPage(1);
+        if (next === "pinned") {
+            if (statusFilter === "locked") setStatusFilter("all");
+            if (!PINNED_SORT_MODES.includes(sortMode)) setSortMode(PINNED_SORT_MODES[0]);
+        }
         void navigate({
             resetScroll: false,
             search: { activeTab: next === "all" ? undefined : next },
@@ -357,63 +363,15 @@ function AchievementPage() {
         setStatusFilter(nextStatus);
         setPage(1);
 
-        const nextAllowed = SORT_MODES_BY_STATUS[nextStatus];
+        const nextAllowed = currentCategory === "pinned" ? PINNED_SORT_MODES : SORT_MODES_BY_STATUS[nextStatus];
         if (!nextAllowed.includes(sortMode)) {
             setSortMode(nextAllowed[0]);
-        }
-
-        // Pinned is a cross-category showcase: reset category to "all" so pinned items are never hidden
-        if (nextStatus === "pinned" && currentCategory !== "all") {
-            setCategory("all");
         }
     };
 
     const handlePageChange = (nextPage: number) => {
         setPage(nextPage);
         toolbarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    };
-
-    const handleJumpToNextUp = (codeName: string, category: AchievementCategory) => {
-        const nextStatus: StatusFilter = statusFilter === "unlocked" || statusFilter === "pinned" || statusFilter === "rare"
-            ? "all"
-            : statusFilter;
-        const nextAllowedSort = SORT_MODES_BY_STATUS[nextStatus];
-        const nextSort = nextAllowedSort.includes(effectiveSortMode) ? effectiveSortMode : nextAllowedSort[0];
-        const nextCategory: CategoryFilter = currentCategory !== "all" && currentCategory !== category
-            ? category
-            : currentCategory;
-
-        if (nextStatus !== statusFilter) setStatusFilter(nextStatus);
-        if (nextSort !== sortMode) setSortMode(nextSort);
-        if (search) setSearch("");
-        setCollapsedCategories((prev) => {
-            if (!prev.has(category)) return prev;
-            const next = new Set(prev);
-            next.delete(category);
-            return next;
-        });
-        if (nextCategory !== currentCategory) {
-            void navigate({
-                resetScroll: false,
-                search: { activeTab: nextCategory === "all" ? undefined : nextCategory },
-            });
-        }
-
-        const nextOrdered = buildOrderedAchievements({
-            items: apiData.items,
-            availableCategories,
-            pinnedCodeNames: apiData.pinnedCodeNames,
-            category: nextCategory,
-            statusFilter: nextStatus,
-            sortMode: nextSort,
-            search: "",
-            revealAllSecrets,
-        });
-        const idx = nextOrdered.orderedItems.findIndex((item) => item.codeName === codeName);
-        setPage(nextOrdered.shouldGroupByCategory || idx < 0 ? 1 : Math.floor(idx / PAGE_SIZE) + 1);
-
-        pendingScrollCodeRef.current = codeName;
-        setHighlight((prev) => ({ code: codeName, seq: (prev?.seq ?? 0) + 1 }));
     };
 
     const handleMovePin = (codeName: string, direction: "prev" | "next") => {
@@ -428,11 +386,7 @@ function AchievementPage() {
         reorderPins.mutate(nextOrder);
     };
 
-    // Global Next Up strip (above the filter toolbar, never shifts or disappears when filtering)
-    const globalNextUp = apiData.items
-        .filter((item) => !item.completed && !item.secret && item.target > 1 && item.progress > 0)
-        .sort((a, b) => b.progress - a.progress || (a.target - a.count) - (b.target - b.count))
-        .slice(0, 3);
+    const isAllComplete = apiData.summary.totalAvailable > 0 && apiData.summary.totalUnlocked === apiData.summary.totalAvailable;
 
     const categoryStats = new Map(
         availableCategories.map((category) => {
@@ -449,9 +403,6 @@ function AchievementPage() {
         { id: "unlocked", label: "Unlocked" },
         { id: "locked", label: "Locked" },
         { id: "rare", label: "Rare" },
-        ...(apiData.isOwner
-            ? [{ id: "pinned" as const, label: `Pinned (${apiData.pinnedCodeNames.length}/${PROFILE_MAX_PINNED_ACHIEVEMENTS})` }]
-            : []),
     ];
 
     const query = search.trim();
@@ -504,6 +455,7 @@ function AchievementPage() {
         : !shouldGroupByCategory
             ? pageItems
             : [];
+
     const flatHiddenItems = !shouldGroupByCategory && shouldSplitHiddenFlat
         ? pageItems.filter((item) => item.secret && !item.completed)
         : [];
@@ -526,64 +478,10 @@ function AchievementPage() {
                 summary={apiData.summary}
             />
 
-            <nav aria-label="Achievement categories" className="mt-6">
-                <div className="flex flex-wrap justify-center items-center gap-1.5 pb-3 max-w-3xl mx-auto max-sm:w-full">
-                    <button
-                        type="button"
-                        aria-pressed={currentCategory === "all"}
-                        onClick={() => setCategory("all")}
-                        className={cn(
-                            "inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
-                            currentCategory === "all"
-                                ? "border-brand/50 bg-brand/12 text-foreground shadow-xs"
-                                : "border-border/70 bg-card/40 text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-                        )}
-                    >
-                        {getCategoryIcon("all")}
-                        <span>All</span>
-                        <span className="text-[11px] tabular-nums text-muted-foreground">
-                            {formatNumber(apiData.summary.totalUnlocked)}/{formatNumber(apiData.summary.totalAvailable)}
-                        </span>
-                    </button>
-
-                    {availableCategories.map((category) => {
-                        const isPerfect = perfectSet.has(category);
-                        const isActive = currentCategory === category;
-                        const stats = categoryStats.get(category) ?? { unlocked: 0, total: 0 };
-
-                        return (
-                            <button
-                                type="button"
-                                key={category}
-                                aria-pressed={isActive}
-                                onClick={() => setCategory(category)}
-                                className={cn("inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs " +
-                                    "font-medium transition-colors", isActive
-                                    ? "border-brand/50 bg-brand/12 text-foreground shadow-xs"
-                                    : "border-border/70 bg-card/40 text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-                                )}
-                            >
-                                {getCategoryIcon(category)}
-                                <span>
-                                    {ACHIEVEMENT_CATEGORY_LABELS[category]}
-                                </span>
-                                <span className={cn("inline-flex items-center gap-1 text-[11px] tabular-nums",
-                                    isPerfect ? "font-semibold text-achievement" : "text-muted-foreground")}
-                                >
-                                    {isPerfect && <Check className="size-3"/>}
-                                    {stats.unlocked}/{stats.total}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </nav>
-
-            <div ref={toolbarRef} className="mt-3 flex scroll-mt-18 flex-wrap items-center justify-between gap-3 border-b pb-4">
+            <div ref={toolbarRef} className="mt-4 flex items-center gap-3">
                 <SearchInput
                     value={search}
                     placeholder="Search..."
-                    className="w-100 max-sm:w-full"
                     aria-label="Search achievements"
                     onChange={(ev) => {
                         setSearch(ev.target.value);
@@ -591,96 +489,149 @@ function AchievementPage() {
                     }}
                 />
 
-                <div className="flex flex-wrap items-center gap-3 max-sm:w-full">
-                    <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-muted/45 p-0.5 border">
-                        {statusOptions.map((option) =>
-                            <button
-                                type="button"
-                                key={option.id}
-                                onClick={() => handleStatusChange(option.id)}
-                                className={cn(
-                                    "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                                    statusFilter === option.id
-                                        ? "bg-card text-foreground shadow-xs ring-1 ring-border/70"
-                                        : "text-muted-foreground hover:text-foreground",
-                                )}
-                            >
-                                {option.id === "pinned" && <Pin className="size-3"/>}
-                                {option.label}
-                            </button>
-                        )}
+                <ToggleGroup
+                    spacing={0}
+                    variant="outline"
+                    value={[statusFilter]}
+                    onValueChange={(values) => {
+                        const [next] = values as StatusFilter[];
+                        if (next) handleStatusChange(next);
+                    }}
+                >
+                    {statusOptions.map((option) =>
+                        <ToggleGroupItem key={option.id} value={option.id}>
+                            {option.label}
+                        </ToggleGroupItem>
+                    )}
+                </ToggleGroup>
+
+                <Select
+                    items={sortItems}
+                    value={effectiveSortMode}
+                    onValueChange={(value) => {
+                        if (value) {
+                            setSortMode(value as SortMode);
+                            setPage(1);
+                        }
+                    }}
+                >
+                    <SelectTrigger className="w-72">
+                        <SelectValue/>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectGroup>
+                            {sortItems.map((item) =>
+                                <SelectItem key={item.value} value={item.value}>
+                                    {item.label}
+                                </SelectItem>
+                            )}
+                        </SelectGroup>
+                    </SelectContent>
+                </Select>
+
+                {canCompare &&
+                    <div className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
+                        <Switch
+                            checked={compareMode}
+                            id="compare-achievements"
+                            onCheckedChange={setCompareMode}
+                        />
+                        <Label htmlFor="compare-achievements" className="cursor-pointer whitespace-nowrap">
+                            Compare
+                        </Label>
                     </div>
+                }
 
-                    <Select
-                        items={sortItems}
-                        value={effectiveSortMode}
-                        onValueChange={(value) => {
-                            if (value) {
-                                setSortMode(value as SortMode);
-                                setPage(1);
-                            }
-                        }}
+                {visibleHiddenLockedCount > 0 &&
+                    <Button variant="outline" onClick={() => setRevealAllSecrets((prev) => !prev)}>
+                        {revealAllSecrets ? <EyeOff/> : <Eye/>}
+                        {revealAllSecrets ? "Hide spoilers" : `Spoilers (${visibleHiddenLockedCount})`}
+                    </Button>
+                }
+
+                {visibleGroupedCategoryKeys.length > 1 &&
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={toggleAllGroupsCollapsed}
+                        title={allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
+                        aria-label={allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
                     >
-                        <SelectTrigger aria-label="Sort achievements" className="w-42 max-sm:flex-1">
-                            <SelectValue/>
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {sortItems.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
+                        {allGroupsCollapsed ? <ChevronsUpDown/> : <ChevronsDownUp/>}
+                    </Button>
+                }
 
-                    {canCompare &&
-                        <div className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
-                            <Switch
-                                checked={compareMode}
-                                id="compare-achievements"
-                                onCheckedChange={setCompareMode}
-                            />
-                            <Label htmlFor="compare-achievements" className="cursor-pointer whitespace-nowrap text-xs">
-                                Compare
-                            </Label>
-                        </div>
-                    }
+                {apiData.isOwner &&
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        onClick={() => toggleAchievementSoundMuted()}
+                        title={soundMuted ? "Unlock sound muted — click to unmute" : "Mute achievement unlock sound"}
+                        aria-label={soundMuted ? "Unmute achievement unlock sound" : "Mute achievement unlock sound"}
+                    >
+                        {soundMuted ? <VolumeX/> : <Volume2/>}
+                    </Button>
+                }
+            </div>
 
-                    {visibleHiddenLockedCount > 0 &&
-                        <Button variant="outline" onClick={() => setRevealAllSecrets((prev) => !prev)}>
-                            {revealAllSecrets ? <EyeOff/> : <Eye/>}
-                            {revealAllSecrets ? "Hide spoilers" : `Spoilers (${visibleHiddenLockedCount})`}
-                        </Button>
-                    }
+            <nav className="mt-6 pb-3 border-b">
+                <ToggleGroup
+                    spacing={2}
+                    variant="outline"
+                    className="flex-wrap"
+                    value={[currentCategory]}
+                    onValueChange={(values) => {
+                        const [next] = values as CategoryFilter[];
+                        if (next) setCategory(next);
+                    }}
+                >
+                    <ToggleGroupItem value="all" className="gap-2 text-muted-foreground">
+                        {getCategoryIcon("all")}
+                        <span>All</span>
+                        <span className={cn("inline-flex items-center gap-1 tabular-nums",
+                            isAllComplete ? "font-semibold text-achievement" : "text-muted-foreground")}
+                        >
+                            {isAllComplete && <Check className="size-3"/>}
+                            {formatNumber(apiData.summary.totalUnlocked)}/{formatNumber(apiData.summary.totalAvailable)}
+                        </span>
+                    </ToggleGroupItem>
 
-                    {visibleGroupedCategoryKeys.length > 1 &&
-                        <Button variant="outline" onClick={toggleAllGroupsCollapsed}>
-                            {allGroupsCollapsed
-                                ? <><ChevronsUpDown/> </>
-                                : <><ChevronsDownUp/> </>
-                            }
-                        </Button>
-                    }
+                    {availableCategories.map((category) => {
+                        const isPerfect = perfectSet.has(category);
+                        const stats = categoryStats.get(category) ?? { unlocked: 0, total: 0 };
+
+                        return (
+                            <ToggleGroupItem key={category} value={category} className="gap-2 text-muted-foreground">
+                                {getCategoryIcon(category)}
+                                <span>{ACHIEVEMENT_CATEGORY_LABELS[category]}</span>
+                                <span className={cn("inline-flex items-center gap-1 tabular-nums",
+                                    isPerfect ? "font-semibold text-achievement" : "text-muted-foreground")}
+                                >
+                                    {isPerfect && <Check className="size-3"/>}
+                                    {stats.unlocked}/{stats.total}
+                                </span>
+                            </ToggleGroupItem>
+                        );
+                    })}
 
                     {apiData.isOwner &&
-                        <Button variant="outline" onClick={() => toggleAchievementSoundMuted()}>
-                            {soundMuted
-                                ? <><VolumeX/> </>
-                                : <><Volume2/> </>
-                            }
-                        </Button>
+                        <ToggleGroupItem value="pinned" className="gap-2 text-muted-foreground">
+                            {getCategoryIcon("pinned")}
+                            <span>Pinned</span>
+                            <span className="tabular-nums text-muted-foreground">
+                                {apiData.pinnedCodeNames.length}/{PROFILE_MAX_PINNED_ACHIEVEMENTS}
+                            </span>
+                        </ToggleGroupItem>
                     }
-                </div>
-            </div>
+                </ToggleGroup>
+            </nav>
 
             {orderedItems.length === 0 ? (
                 <EmptyState
                     icon={Award}
                     className="mt-6 min-h-60 rounded-xl border"
                     message={
-                        statusFilter === "pinned"
+                        currentCategory === "pinned" && !query && statusFilter === "all"
                             ? "You haven't pinned any achievements yet. Click the pin icon on an unlocked achievement to feature it on your profile."
                             : query
                                 ? `No achievements match "${search}".`
@@ -688,7 +639,7 @@ function AchievementPage() {
                     }
                 />
             ) : shouldGroupByCategory ? (
-                <div className="mt-6 space-y-8">
+                <div className="mt-4 space-y-8">
                     {groupedCategories.map((group) => {
                         const pct = group.totalCount > 0 ? (group.unlockedCount / group.totalCount) * 100 : 0;
                         const isPerfected = group.totalCount > 0 && group.unlockedCount === group.totalCount;
@@ -696,12 +647,12 @@ function AchievementPage() {
 
                         return (
                             <section key={group.category} aria-label={`${ACHIEVEMENT_CATEGORY_LABELS[group.category]} achievements`}>
-                                <button
-                                    type="button"
+                                <Button
+                                    size="bare"
+                                    variant="ghost"
                                     aria-expanded={!isCollapsed}
                                     onClick={() => toggleCategoryCollapsed(group.category)}
-                                    className="group/cat-hdr mb-3.5 flex w-full flex-wrap items-center justify-between
-                                     gap-3 rounded-lg py-1 text-left transition-colors hover:text-brand"
+                                    className="group/cat-hdr mb-3.5 flex w-full flex-wrap items-center justify-between gap-3 py-1 text-left"
                                 >
                                     <div className="flex items-center gap-2.5">
                                         {isCollapsed
@@ -715,25 +666,26 @@ function AchievementPage() {
                                         </span>
 
                                         {isPerfected &&
-                                            <span className="inline-flex items-center gap-1 rounded-full border
-                                            border-brand/40 bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
-                                                <Trophy className="size-2.5"/>
+                                            <Badge variant="achievement" className="h-4.5 px-1.5 text-[10px] font-semibold">
+                                                <Trophy className="size-2.5!"/>
                                                 100%
-                                            </span>
+                                            </Badge>
                                         }
                                     </div>
                                     <div className="flex items-center gap-2.5">
                                         <Progress
                                             value={pct}
-                                            color="var(--brand)"
                                             className="w-24 max-sm:hidden"
+                                            color={isPerfected ? "var(--achievement)" : "var(--brand)"}
                                             aria-label={`${ACHIEVEMENT_CATEGORY_LABELS[group.category]} progress`}
                                         />
-                                        <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                                        <span className={cn("text-xs font-medium tabular-nums",
+                                            isPerfected ? "font-semibold text-achievement" : "text-muted-foreground")}
+                                        >
                                             {group.unlockedCount}/{group.totalCount}
                                         </span>
                                     </div>
-                                </button>
+                                </Button>
 
                                 {!isCollapsed && (
                                     <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
@@ -758,14 +710,18 @@ function AchievementPage() {
 
                     {secretCategoryItems.length > 0 && (() => {
                         const isSecretsCollapsed = collapsedCategories.has(AchievementCategory.SECRETS);
+                        const isSecretsPerfected = secretStats.total > 0 && secretStats.unlocked === secretStats.total;
+                        const secretPct = secretStats.total > 0 ? (secretStats.unlocked / secretStats.total) * 100 : 0;
+
                         return (
                             <section aria-label="Secret achievements">
-                                <button
-                                    type="button"
+                                <Button
+                                    size="bare"
+                                    variant="ghost"
                                     aria-expanded={!isSecretsCollapsed}
                                     onClick={() => toggleCategoryCollapsed(AchievementCategory.SECRETS)}
                                     className={cn(
-                                        "group/cat-hdr mb-3.5 flex w-full items-center justify-between gap-3 py-1 text-left",
+                                        "group/cat-hdr mb-3.5 flex w-full flex-wrap items-center justify-between gap-3 py-1 text-left",
                                         groupedCategories.length > 0 && "border-t pt-6",
                                     )}
                                 >
@@ -778,11 +734,27 @@ function AchievementPage() {
                                         <span className="text-sm font-semibold tracking-tight text-foreground transition-colors group-hover/cat-hdr:text-brand">
                                             Secrets
                                         </span>
-                                        <span className="text-xs tabular-nums text-muted-foreground">
+                                        {isSecretsPerfected &&
+                                            <Badge variant="achievement" className="h-4.5 px-1.5 text-[10px] font-semibold">
+                                                <Trophy className="size-2.5!"/>
+                                                100%
+                                            </Badge>
+                                        }
+                                    </div>
+                                    <div className="flex items-center gap-2.5">
+                                        <Progress
+                                            value={secretPct}
+                                            className="w-24 max-sm:hidden"
+                                            color={isSecretsPerfected ? "var(--achievement)" : "var(--brand)"}
+                                            aria-label="Secrets progress"
+                                        />
+                                        <span className={cn("text-xs font-medium tabular-nums",
+                                            isSecretsPerfected ? "font-semibold text-achievement" : "text-muted-foreground")}
+                                        >
                                             {secretStats.unlocked}/{secretStats.total}
                                         </span>
                                     </div>
-                                </button>
+                                </Button>
                                 {!isSecretsCollapsed && (
                                     <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
                                         {secretCategoryItems.map((achievement) => (
@@ -810,7 +782,7 @@ function AchievementPage() {
                         <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
                             {flatMainItems.map((achievement) => {
                                 const pinnedPos = apiData.pinnedCodeNames.indexOf(achievement.codeName);
-                                const allowReorder = statusFilter === "pinned" && effectiveSortMode === "default" && !query && pinnedPos >= 0;
+                                const allowReorder = currentCategory === "pinned" && effectiveSortMode === "default" && statusFilter === "all" && !query && pinnedPos >= 0;
 
                                 return (
                                     <AchievementCard
@@ -818,7 +790,7 @@ function AchievementPage() {
                                         achievement={achievement}
                                         isOwner={apiData.isOwner}
                                         compareMode={compareMode}
-                                        showCategory={currentCategory === "all"}
+                                        showCategory={currentCategory === "all" || currentCategory === "pinned"}
                                         revealAllSecrets={revealAllSecrets}
                                         pinPending={pinMutationPending}
                                         highlighted={highlight?.code === achievement.codeName}

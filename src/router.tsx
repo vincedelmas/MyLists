@@ -6,6 +6,7 @@ import {toast} from "@/lib/client/components/ui/toast";
 import {NotFound} from "@/lib/client/components/general/NotFound";
 import {NavLoader} from "./lib/client/components/general/NavLoader";
 import {FormattedError, ValidationError} from "@/lib/utils/error-classes";
+import {authOptions} from "@/lib/client/react-query/query-options";
 import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
 import {enqueueAchievementToasts, invalidateAchievementQueries} from "@/lib/client/achievements/achievement-toasts";
 import {setupCoreRouterSsrQueryIntegration} from "@tanstack/router-ssr-query-core";
@@ -49,10 +50,15 @@ export function getRouter() {
                     && typeof data === "object"
                     && "unlockedAchievements" in data
                     && Array.isArray(data.unlockedAchievements)
-                    && data.unlockedAchievements.length > 0
                 ) {
-                    enqueueAchievementToasts(data.unlockedAchievements as UnlockedAchievementToast[]);
-                    invalidateAchievementQueries(queryClient);
+                    if (data.unlockedAchievements.length > 0) {
+                        const currentUserId = queryClient.getQueryData(authOptions.queryKey)?.id;
+                        enqueueAchievementToasts(data.unlockedAchievements as UnlockedAchievementToast[], 0, currentUserId);
+                        invalidateAchievementQueries(queryClient);
+                    }
+                    else {
+                        void queryClient.invalidateQueries({ queryKey: ["achievementPage"], refetchType: "none" });
+                    }
                 }
             }
         }),

@@ -7,6 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
 import {AchievementsRepository} from "./achievements.repository";
 import {AchievementsService} from "./achievements.service";
+import {formatAchievementCount} from "@/lib/utils/achievements";
 import {setupMediaModule} from "@/lib/server/core/container/media.module";
 
 
@@ -786,5 +787,21 @@ describe("flat achievements & permanent unlocks", () => {
         expect(firstEvent.recorded).toBe(true);
         expect(firstEvent.unlocked?.codeName).toBe("secret_konami_code");
         expect(service.unlockEventAchievement(1, "secret_konami_code")).toEqual({ unlocked: null, recorded: true });
+
+        // 7. games_long_5 counts 100h+ ON_HOLD games consistently with other active-play game achievements
+        dbContext.db.insert(schema.games).values({
+            id: 805, apiId: 805, name: "Persona 5", imageCover: "g805.jpg",
+        }).run();
+        dbContext.db.insert(schema.gamesList).values({
+            id: 805, userId: 1, mediaId: 805, status: Status.ON_HOLD, playtime: 6600,
+        }).run();
+        service.evaluateUserMediaUpdate(1, MediaType.GAMES, UpdateType.STATUS, Status.ON_HOLD, { mediaId: 805 });
+        const longGamesAch = AchievementsRepository.getAchievementByCodeName("games_long_5")!;
+        expect(progressFor(longGamesAch.id, 1)).toMatchObject({ count: 1, completed: false });
+
+        // 8. formatAchievementCount keeps consistent space grouping with dot decimals and strips floored .0
+        expect(formatAchievementCount(1234.56, true)).toBe("1\u202f234.5");
+        expect(formatAchievementCount(499.05, true)).toBe("499");
+        expect(formatAchievementCount(999.99, false)).toBe("1\u202f000");
     });
 });

@@ -195,11 +195,13 @@ export function AchievementToastHost() {
     return (
         <div
             aria-live="polite"
-            onMouseEnter={() => {
+            onPointerEnter={(ev) => {
+                if (ev.pointerType !== "mouse") return;
                 isHoveredRef.current = true;
                 setPaused(true);
             }}
-            onMouseLeave={() => {
+            onPointerLeave={(ev) => {
+                if (ev.pointerType !== "mouse") return;
                 isHoveredRef.current = false;
                 setPaused(false);
             }}

@@ -88,12 +88,45 @@ function buildActiveMediaBranch(mediaType: MediaType, userId?: number, mediaId?:
 }
 
 
-function buildActiveMediaSource(userId?: number, scope?: AchievementEvaluationScope): SQL {
-    const mediaTypes = scope?.mediaType ? [scope.mediaType] : ALL_MEDIA_TYPES;
+function getUserActiveMediaTypes(userId: number, scope?: AchievementEvaluationScope): readonly MediaType[] {
+    if (scope?.activeMediaTypes) return scope.activeMediaTypes;
+    return memoizeEvaluation(scope, ACTIVE_MEDIA_TYPES_MEMO_KEY, () =>
+        getDbClient()
+            .select({ mediaType: userMediaSettings.mediaType })
+            .from(userMediaSettings)
+            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+            .all()
+            .map((row) => row.mediaType),
+    );
+}
+
+
+function resolveTargetMediaTypes(
+    eligible: readonly MediaType[],
+    userId?: number,
+    scope?: AchievementEvaluationScope,
+): readonly MediaType[] {
+    const allowed = userId !== undefined
+        ? eligible.filter((mt) => getUserActiveMediaTypes(userId, scope).includes(mt))
+        : eligible;
+
+    if (scope?.mediaType) {
+        return allowed.includes(scope.mediaType) ? [scope.mediaType] : [];
+    }
+    return allowed;
+}
+
+
+function buildActiveMediaSource(userId?: number, scope?: AchievementEvaluationScope): SQL | null {
+    const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
+    if (mediaTypes.length === 0) return null;
+
     const union = sql.join(
         mediaTypes.map((mt) => buildActiveMediaBranch(mt, userId, scope?.mediaId)),
         sql` UNION ALL `,
     );
+
+    if (userId !== undefined) return union;
 
     return sql`
         SELECT raw.*
@@ -121,18 +154,6 @@ function finishSingleTargetSecret(
 
 
 export function createAppAchievementCatalogs(): AchievementCatalog[] {
-    const getUserActiveMediaTypes = (userId: number, scope?: AchievementEvaluationScope): readonly MediaType[] => {
-        if (scope?.activeMediaTypes) return scope.activeMediaTypes;
-        return memoizeEvaluation(scope, ACTIVE_MEDIA_TYPES_MEMO_KEY, () =>
-            getDbClient()
-                .select({ mediaType: userMediaSettings.mediaType })
-                .from(userMediaSettings)
-                .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-                .all()
-                .map((row) => row.mediaType),
-        );
-    };
-
     const getUserMediaSettingsSummary = (userId?: number, scope?: AchievementEvaluationScope) => {
         return memoizeEvaluation(scope, USER_MEDIA_SETTINGS_MEMO_KEY, () => {
             const completedExpr = sql`CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Completed'), 0) AS INTEGER)`;
@@ -1008,6 +1029,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
 
     const harshCritic: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1025,6 +1047,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
 
     const backlogSlayer: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1052,12 +1075,14 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
         const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
 
-        const targetTypes: MediaType[] = scope?.mediaType
-            ? (scope.mediaType === MediaType.GAMES ? [] : [scope.mediaType])
-            : [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA];
+        const targetTypes = resolveTargetMediaTypes(
+            [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
+            userId,
+            scope,
+        );
 
         if (targetTypes.length === 0) {
-            return userId !== undefined && scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+            return finishSingleTargetSecret([], userId, scope);
         }
 
         const branches = targetTypes.map((mt) => {
@@ -1104,14 +1129,14 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                     return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, 0 AS max_redo, '' AS added_at, '' AS last_updated WHERE 0`;
             }
         });
+        const activeJoin = userId !== undefined
+            ? sql``
+            : sql`INNER JOIN user_media_settings ums ON ums.user_id = repeats.user_id AND ums.media_type = repeats.media_type AND ums.active = 1`;
 
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT repeats.user_id AS userId, repeats.title AS label
             FROM (${sql.join(branches, sql` UNION ALL `)}) AS repeats
-            INNER JOIN user_media_settings ums
-                ON ums.user_id = repeats.user_id
-               AND ums.media_type = repeats.media_type
-               AND ums.active = 1
+            ${activeJoin}
             ORDER BY repeats.max_redo DESC, COALESCE(repeats.last_updated, repeats.added_at) DESC, repeats.title ASC
             ${limitClause}
         `);
@@ -1121,6 +1146,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
 
     const loveLetter: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1138,6 +1164,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
 
     const dayOne: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1165,13 +1192,14 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
         const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
 
-        const eligible: MediaType[] = [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA];
-        const targetTypes = scope?.mediaType
-            ? (eligible.includes(scope.mediaType) ? [scope.mediaType] : [])
-            : eligible;
+        const targetTypes = resolveTargetMediaTypes(
+            [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
+            userId,
+            scope,
+        );
 
         if (targetTypes.length === 0) {
-            return userId !== undefined && scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+            return finishSingleTargetSecret([], userId, scope);
         }
 
         const branches = targetTypes.map((mt) => {
@@ -1241,13 +1269,14 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             }
         });
 
+        const activeJoin = userId !== undefined
+            ? sql``
+            : sql`INNER JOIN user_media_settings ums ON ums.user_id = dropped.user_id AND ums.media_type = dropped.media_type AND ums.active = 1`;
+
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT dropped.user_id AS userId, dropped.title AS label
             FROM (${sql.join(branches, sql` UNION ALL `)}) AS dropped
-            INNER JOIN user_media_settings ums
-                ON ums.user_id = dropped.user_id
-               AND ums.media_type = dropped.media_type
-               AND ums.active = 1
+            ${activeJoin}
             ORDER BY COALESCE(dropped.last_updated, dropped.added_at) DESC, dropped.title ASC
             ${limitClause}
         `);
@@ -1257,6 +1286,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
 
     const changeOfHeart: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1354,7 +1384,8 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
         const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
         const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const mediaTypes = scope?.mediaType ? [scope.mediaType] : ALL_MEDIA_TYPES;
+        const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
+        if (mediaTypes.length === 0) return finishSingleTargetSecret([], userId, scope);
 
         const branches = mediaTypes.map((mt) => {
             const titleExpr = mt === MediaType.BOOKS
@@ -1363,15 +1394,15 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             const listTable = sql.raw(`${mt}_list`);
             const mediaTable = sql.raw(mt);
             const genreTable = sql.raw(`${mt}_genre`);
+            const activeJoin = userId !== undefined
+                ? sql``
+                : sql`INNER JOIN user_media_settings ums ON ums.user_id = l.user_id AND ums.media_type = ${mt} AND ums.active = 1`;
 
             return sql`
                 SELECT l.user_id, ${titleExpr} AS title, u.timestamp
                 FROM ${listTable} l
                 INNER JOIN ${mediaTable} m ON m.id = l.media_id
-                INNER JOIN user_media_settings ums
-                    ON ums.user_id = l.user_id
-                   AND ums.media_type = ${mt}
-                   AND ums.active = 1
+                ${activeJoin}
                 INNER JOIN user_media_update u
                     ON u.user_id = l.user_id
                    AND u.media_type = ${mt}
@@ -1441,6 +1472,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
 
     const customTouch: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label

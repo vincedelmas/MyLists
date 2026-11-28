@@ -91,7 +91,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             .from(gamesList)
             .where(and(
                 gte(gamesList.playtime, 6000),
-                inArray(gamesList.status, [Status.IN_PROGRESS, Status.COMPLETED, Status.ENDLESS, Status.MULTIPLAYER]),
+                notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
                 queries.userFilter(userId),
             ))
             .groupBy(gamesList.userId)

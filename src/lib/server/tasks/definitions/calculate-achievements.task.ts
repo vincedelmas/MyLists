@@ -2,6 +2,7 @@ import {z} from "zod";
 import {AchievementCategory} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
+import {getPlatformStatsCacheKey} from "@/lib/server/core/cache-keys";
 
 
 export const calculateAchievementsTask = defineTask({
@@ -34,6 +35,7 @@ export const calculateAchievementsTask = defineTask({
 
         await ctx.step("calculate-rarity", async () => {
             achievementsService.calculateAllAchievementsRarity();
+            await container.cacheManager.del(getPlatformStatsCacheKey("overview"));
         });
     },
 });

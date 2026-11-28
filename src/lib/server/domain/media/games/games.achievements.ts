@@ -9,6 +9,7 @@ import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCat
 
 
 const GAMES_STATS_MEMO_KEY = Symbol("gamesCompletedStats");
+const GAMES_PERFECT_MEMO_KEY = Symbol("gamesPerfectGames");
 
 
 export const createGamesAchievementCatalog = (definition: GamesServerDefinition) => {
@@ -165,25 +166,30 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
         return pickTopPerUser(base.all());
     };
 
-    const perfectGames: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                label: games.name,
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id))
-            .where(and(
-                isNotNull(gamesList.achievementsTotal),
-                gte(gamesList.achievementsTotal, 1),
-                eq(gamesList.achievementsUnlocked, gamesList.achievementsTotal),
-                queries.userFilter(userId),
-            ))
-            .orderBy(desc(gamesList.lastUpdated), asc(games.name))
-            .all();
+    const perfectGames: AchievementCalculation = (userId, scope) => {
+        return memoizeEvaluation(scope, GAMES_PERFECT_MEMO_KEY, () => {
+            const rows = getDbClient()
+                .select({
+                    userId: gamesList.userId,
+                    label: games.name,
+                })
+                .from(gamesList)
+                .innerJoin(games, eq(gamesList.mediaId, games.id))
+                .where(and(
+                    isNotNull(gamesList.achievementsTotal),
+                    gte(gamesList.achievementsTotal, 1),
+                    eq(gamesList.achievementsUnlocked, gamesList.achievementsTotal),
+                    queries.userFilter(userId),
+                ))
+                .orderBy(desc(gamesList.lastUpdated), asc(games.name))
+                .all();
 
-        return summarizeLabeledRows(rows);
+            return summarizeLabeledRows(rows);
+        });
     };
+
+    const perfectGamesCount: AchievementCalculation = (userId, scope) =>
+        perfectGames(userId, scope).map(({ userId: uid, value }) => ({ userId: uid, value }));
 
     return defineAchievementCatalog({
         category: AchievementCategory.GAMES,
@@ -347,7 +353,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 pattern: "rays",
                 target: 10,
                 triggers: ["game-achievements"],
-                calculate: perfectGames,
+                calculate: perfectGamesCount,
             },
         },
     });

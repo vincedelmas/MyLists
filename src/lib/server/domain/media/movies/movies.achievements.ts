@@ -8,6 +8,7 @@ import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCat
 
 
 const MOVIE_STATS_MEMO_KEY = Symbol("movieCompletedStats");
+const MOVIE_TARGET_META_MEMO_KEY = Symbol("movieTargetMeta");
 
 
 export const createMoviesAchievementCatalog = (definition: MovieServerDefinition) => {
@@ -16,7 +17,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
 
     const getTargetMovieMeta = (scope?: AchievementEvaluationScope) => {
         if (scope?.mediaId === undefined) return null;
-        return memoizeEvaluation(scope, "movieTargetMeta", () => {
+        return memoizeEvaluation(scope, MOVIE_TARGET_META_MEMO_KEY, () => {
             return getDbClient()
                 .select({
                     directorName: movies.directorName,

@@ -190,9 +190,3 @@ export type ProfileAchievementsShowcase = {
     items: ProfileAchievementItem[];
     perfectCategories: AchievementCategory[];
 };
-
-
-export type AdminAchievementRow = Achievement & {
-    unlockedCount: number;
-    eligibleUsers: number;
-};

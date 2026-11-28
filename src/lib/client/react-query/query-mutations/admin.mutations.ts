@@ -4,7 +4,7 @@ import {toast} from "@/lib/client/components/ui/toast";
 import type {AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import {mediaDetailsOptions} from "@/lib/client/react-query/query-options/media.options";
-import {adminAchievementsOptions, adminArchivedTasksOptions, adminYearRecapReleasesOptions, userAdminOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {adminArchivedTasksOptions, adminYearRecapReleasesOptions, userAdminOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
     postAdminDeleteArchivedTask,
     postAdminDismissBookMergeSuggestion,
@@ -141,11 +141,8 @@ export const useAdminTriggerTaskMutation = (meta?: MutationMeta) => {
         onSuccess: (_data, { data: { taskName } }) => {
             toast.add({ title: `Task ${taskName} completed`, type: "success" });
         },
-        onSettled: async (_data, _error, { data: { taskName } }) => {
+        onSettled: async () => {
             await queryClient.invalidateQueries({ queryKey: adminArchivedTasksOptions.queryKey });
-            if (taskName === "seed-achievements" || taskName === "calculate-achievements") {
-                await queryClient.invalidateQueries({ queryKey: adminAchievementsOptions.queryKey });
-            }
         },
     });
 };

@@ -61,7 +61,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
     const isUltra = completed && rarityTier === "ultra";
     const isRedacted = secret && !completed && !revealed;
 
-    const displayCount = formatAchievementCount(count);
+    const displayCount = formatAchievementCount(count, !completed);
     const remaining = Math.max(0, Math.ceil(target - count));
 
     return (
@@ -121,6 +121,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                 <Button
                                     size="icon-xs"
                                     variant="hover"
+                                    aria-label="Move pinned achievement left"
                                     className="text-muted-foreground"
                                     disabled={pinPending || !canMovePrev}
                                     onClick={() => onMovePin("prev")}
@@ -130,6 +131,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                 <Button
                                     size="icon-xs"
                                     variant="hover"
+                                    aria-label="Move pinned achievement right"
                                     className="text-muted-foreground"
                                     disabled={pinPending || !canMoveNext}
                                     onClick={() => onMovePin("next")}
@@ -147,6 +149,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                             size="icon-xs"
                                             variant="hover"
                                             disabled={pinPending}
+                                            aria-label={isPinned ? "Unpin achievement from profile" : "Pin achievement to profile"}
                                             onClick={() => onTogglePin(achievement.codeName)}
                                             className={cn(isPinned ? "text-brand hover:bg-brand/25 hover:text-brand" : "text-muted-foreground")}
                                         />
@@ -261,11 +264,11 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                     : completed ?
                                         <span className="text-muted-foreground">
                                             Not yet unlocked by you
-                                            {target > 1 ? ` (${formatAchievementCount(viewerProgress.count)}/${formatNumber(target)})` : ""}
+                                            {target > 1 ? ` (${formatAchievementCount(viewerProgress.count, true)}/${formatNumber(target)})` : ""}
                                             </span>
                                         :
                                         <span className="text-muted-foreground tabular-nums">
-                                            You: {formatAchievementCount(viewerProgress.count)}/{formatNumber(target)}
+                                            You: {formatAchievementCount(viewerProgress.count, true)}/{formatNumber(target)}
                                         </span>
                             }
                         </div>
@@ -287,7 +290,9 @@ function RarityPill({ rarity, unlocked }: { rarity: number | null; unlocked: boo
     return (
         <Badge
             variant="outline"
-            title={hasRarity ? `${label} of active users (Lvl ${RARITY_MIN_LEVEL}+) unlocked this` : "Recently unlocked, rarity updates daily"}
+            title={hasRarity
+                ? `${label} of active users (Lvl ${RARITY_MIN_LEVEL}+) unlocked this`
+                : `Rarity updates daily (Lvl ${RARITY_MIN_LEVEL}+ active users)`}
             className={cn(
                 "text-[10px] font-bold tabular-nums",
                 tier === "ultra" && unlocked && hasRarity

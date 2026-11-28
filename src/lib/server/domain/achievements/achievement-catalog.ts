@@ -4,6 +4,7 @@ import type {AchievementSeedData} from "@/lib/types/achievements.types";
 
 export type AchievementEvaluationScope = {
     mediaId?: number;
+    loggedAt?: string;
     mediaType?: MediaType;
     memo?: Map<unknown, unknown>;
 };
@@ -31,10 +32,14 @@ export type AchievementTrigger =
     | "game-achievements"
     | "book-details"
     | "custom-cover"
+    | "monthly-activity"
     | "moviedle"
-    | "wcf"
+    | "wcf-score"
+    | "wcf-photo-finish"
+    | "wcf-run-end"
     | "collection"
-    | "collection-like"
+    | "collection-like-received"
+    | "collection-like-given"
     | "dynamic-list"
     | "tag"
     | "follow"

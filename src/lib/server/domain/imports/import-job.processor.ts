@@ -1,5 +1,5 @@
 import {logger} from "@/lib/server/core/logger";
-import type {MediaType} from "@/lib/utils/enums";
+import {AchievementCategory, type MediaType} from "@/lib/utils/enums";
 import {ImportService} from "@/lib/server/domain/imports/import.service";
 import type {MediaRegistry} from "@/lib/server/domain/media/media.registries";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
@@ -45,7 +45,13 @@ export class ImportJobProcessor {
                 throw new Error(`Import job ${job.id} could not be finalized because it still has unfinished items`);
             }
 
-            this.achievementsService?.evaluateUserAll(job.userId);
+            if (groups.size > 0) {
+                this.achievementsService?.evaluateUserCategories(job.userId, [
+                    ...groups.keys(),
+                    AchievementCategory.GENERAL,
+                    AchievementCategory.SECRETS,
+                ]);
+            }
 
             return finalizedJob;
         }

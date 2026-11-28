@@ -33,7 +33,7 @@ export const postAddMediaToList = createServerFn({ method: "POST" })
         const container = await getContainer();
 
         const newState = container.services.mediaTracking.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
-        const triggers = getTriggersForStatus(newState.status);
+        const triggers = getTriggersForStatus(newState.status, mediaType);
 
         const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
             mediaType,
@@ -63,7 +63,11 @@ export const postUpdateUserMedia = createServerFn({ method: "POST" })
                 data.mediaType,
                 data.payload.type,
                 saved.userMedia.status,
-                data.mediaId,
+                {
+                    mediaId: data.mediaId,
+                    loggedAt: data.payload.loggedAt,
+                    statusChanged: saved.statusChanged,
+                },
             );
 
             return {

@@ -60,7 +60,12 @@ const SORT_MODES_BY_STATUS: Record<AchievementStatusFilter, readonly Achievement
 const PINNED_SORT_MODES: readonly AchievementSortMode[] = ["default", "rarest", "recent", "common"];
 
 
-const sortAchievements = (list: AchCard[], sortMode: AchievementSortMode, pinnedIndex?: Map<string, number>) => [...list].sort((a, b) => {
+const sortAchievements = (
+    list: AchCard[],
+    sortMode: AchievementSortMode,
+    pinnedIndex?: Map<string, number>,
+    categoryOrder?: Map<AchievementCategory, number>,
+) => [...list].sort((a, b) => {
     if (sortMode === "default" && pinnedIndex) {
         return (pinnedIndex.get(a.codeName) ?? Number.MAX_SAFE_INTEGER) - (pinnedIndex.get(b.codeName) ?? Number.MAX_SAFE_INTEGER);
     }
@@ -84,6 +89,11 @@ const sortAchievements = (list: AchCard[], sortMode: AchievementSortMode, pinned
     }
 
     if (a.completed !== b.completed) return a.completed ? -1 : 1;
+
+    if (categoryOrder && a.category !== b.category) {
+        return (categoryOrder.get(a.category) ?? Number.MAX_SAFE_INTEGER)
+            - (categoryOrder.get(b.category) ?? Number.MAX_SAFE_INTEGER);
+    }
 
     return a.sortOrder - b.sortOrder;
 });
@@ -132,7 +142,10 @@ function buildOrderedAchievements(params: BuildOrderParams) {
         };
     }
 
-    const sorted = sortAchievements(filteredItems, sortMode, pinnedIndex);
+    const categoryOrder = category === "all"
+        ? new Map(availableCategories.map((cat, index) => [cat, index]))
+        : undefined;
+    const sorted = sortAchievements(filteredItems, sortMode, pinnedIndex, categoryOrder);
     const shouldSplitHiddenFlat = sortMode === "default" && statusFilter !== "unlocked" && !isPinnedCategory;
 
     if (!shouldSplitHiddenFlat) {
@@ -224,6 +237,7 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
         revealAllSecrets,
         effectiveSortMode,
         availableCategories,
+        onNavigateCategory,
         items: apiData.items,
         pinnedCodeNames: apiData.pinnedCodeNames,
     });
@@ -235,6 +249,7 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
         revealAllSecrets,
         effectiveSortMode,
         availableCategories,
+        onNavigateCategory,
         items: apiData.items,
         pinnedCodeNames: apiData.pinnedCodeNames,
     };
@@ -258,6 +273,19 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
             const target = ctx.items.find((item) => item.codeName === codeName);
             if (!target) return;
 
+            const targetInCurrentCategory = ctx.currentCategory === "all"
+                || (ctx.currentCategory === "pinned"
+                    ? ctx.pinnedCodeNames.includes(codeName)
+                    : ctx.currentCategory === target.category);
+
+            const nextCategory: AchievementCategoryFilter = targetInCurrentCategory
+                ? ctx.currentCategory
+                : target.category;
+
+            if (!targetInCurrentCategory) {
+                ctx.onNavigateCategory(target.category);
+            }
+
             setCollapsedCategories((prev) => {
                 if (!prev.has(target.category)) return prev;
                 const next = new Set(prev);
@@ -272,7 +300,7 @@ export function useAchievementsPage({ username, apiData, activeTab, onNavigateCa
                 search: "",
                 items: ctx.items,
                 statusFilter: "all",
-                category: ctx.currentCategory,
+                category: nextCategory,
                 sortMode: ctx.effectiveSortMode,
                 pinnedCodeNames: ctx.pinnedCodeNames,
                 revealAllSecrets: ctx.revealAllSecrets,

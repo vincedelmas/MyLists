@@ -2,6 +2,7 @@ import {createServerFn} from "@tanstack/react-start";
 import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {createBookSchema, updateUserBookDetailsSchema} from "@/lib/schemas/books.schema";
+import {getTriggersForStatus} from "@/lib/server/domain/achievements/achievements.service";
 import {requiredMediaWriteMiddleware} from "@/lib/server/middlewares/media-authentication";
 
 
@@ -10,7 +11,8 @@ export const postCreateBook = createServerFn({ method: "POST" })
     .validator(createBookSchema)
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
-        const result = await container.services.mediaTracking.createManualBook(currentUser.id, data);
+        const { mediaId, status } = await container.services.mediaTracking.createManualBook(currentUser.id, data);
+        const triggers = getTriggersForStatus(status, MediaType.BOOKS);
         const unlockedAchievements = container.services.achievements.evaluateUserCategories(
             currentUser.id,
             [
@@ -18,11 +20,11 @@ export const postCreateBook = createServerFn({ method: "POST" })
                 AchievementCategory.GENERAL,
                 AchievementCategory.SECRETS,
             ],
-            ["planned", "completed", "book-details"],
-            { mediaType: MediaType.BOOKS },
+            triggers,
+            { mediaType: MediaType.BOOKS, mediaId },
         );
 
-        return { ...result, unlockedAchievements };
+        return { mediaId, unlockedAchievements };
     });
 
 

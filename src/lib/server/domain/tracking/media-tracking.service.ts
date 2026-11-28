@@ -41,9 +41,9 @@ export class MediaTrackingService {
 
         return withTransaction(() => {
             const mediaId = store();
-            this.addMediaToList({ userId, mediaId, mediaType: MediaType.BOOKS });
+            const newState = this.addMediaToList({ userId, mediaId, mediaType: MediaType.BOOKS });
 
-            return { mediaId };
+            return { mediaId, status: newState.status };
         });
     }
 
@@ -130,7 +130,7 @@ export class MediaTrackingService {
                 });
             }
 
-            return { userMedia: newState, activityCorrection: correction };
+            return { userMedia: newState, activityCorrection: correction, statusChanged: Boolean(statusLogPayload) };
         });
     }
 

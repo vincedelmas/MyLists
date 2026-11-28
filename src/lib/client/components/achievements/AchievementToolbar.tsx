@@ -50,11 +50,12 @@ export function AchievementToolbar(props: AchievementToolbarProps) {
     const soundMuted = useAchievementSoundMuted();
 
     return (
-        <div ref={toolbarRef} className="mt-4 flex items-center gap-3">
+        <div ref={toolbarRef} className="mt-4 flex flex-wrap items-center gap-3">
             <SearchInput
                 value={search}
                 placeholder="Search..."
                 aria-label="Search achievements"
+                className="w-full sm:min-w-48 sm:flex-1"
                 onChange={(ev) => onSearchChange(ev.target.value)}
             />
 
@@ -65,7 +66,7 @@ export function AchievementToolbar(props: AchievementToolbarProps) {
                     if (value) onSortChange(value as AchievementSortMode);
                 }}
             >
-                <SelectTrigger className="w-72">
+                <SelectTrigger className="w-full sm:w-52">
                     <SelectValue/>
                 </SelectTrigger>
                 <SelectContent>
@@ -120,6 +121,7 @@ export function AchievementToolbar(props: AchievementToolbarProps) {
                     size="icon"
                     variant="outline"
                     onClick={onToggleAllCollapsed}
+                    aria-label={allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
                     title={allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
                 >
                     {allGroupsCollapsed ? <ChevronsUpDown/> : <ChevronsDownUp/>}
@@ -131,6 +133,7 @@ export function AchievementToolbar(props: AchievementToolbarProps) {
                     size="icon"
                     variant="outline"
                     onClick={() => toggleAchievementSoundMuted()}
+                    aria-label={soundMuted ? "Unmute achievement unlock sound" : "Mute achievement unlock sound"}
                     title={soundMuted ? "Unlock sound muted — click to unmute" : "Mute achievement unlock sound"}
                 >
                     {soundMuted ? <VolumeX/> : <Volume2/>}

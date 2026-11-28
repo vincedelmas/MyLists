@@ -29,8 +29,10 @@ export const postToggleFeatureVote = createServerFn({ method: "POST" })
     .validator(postFeatureVoteSchema)
     .handler(async ({ data: { featureId }, context: { currentUser } }) => {
         const container = await getContainer();
-        container.services.featureVotes.toggleFeatureVote(featureId, currentUser.id);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"]);
+        const { voted } = container.services.featureVotes.toggleFeatureVote(featureId, currentUser.id);
+        const unlockedAchievements = voted
+            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"])
+            : [];
         return { unlockedAchievements };
     });
 

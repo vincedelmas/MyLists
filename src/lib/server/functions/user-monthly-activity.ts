@@ -1,4 +1,5 @@
 import {createServerFn} from "@tanstack/react-start";
+import {AchievementCategory} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
@@ -44,8 +45,15 @@ export const postUpdateMonthlyActivity = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(updateMonthlyActivitySchema)
     .handler(async ({ data: { activityId, payload }, context: { currentUser } }) => {
-        const activityService = await getContainer().then(c => c.services.activity);
-        return activityService.updateMonthlyActivity(currentUser.id, activityId, payload);
+        const container = await getContainer();
+        const updated = container.services.activity.updateMonthlyActivity(currentUser.id, activityId, payload);
+        if (!updated) return null;
+
+        const unlockedAchievements = !updated.hidden
+            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"])
+            : [];
+
+        return { ...updated, unlockedAchievements };
     });
 
 
@@ -53,8 +61,11 @@ export const postAddMonthlyActivity = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(addMonthlyActivitySchema)
     .handler(async ({ data, context: { currentUser } }) => {
-        const activityService = await getContainer().then(c => c.services.activity);
-        activityService.addMonthlyActivity(currentUser.id, data);
+        const container = await getContainer();
+        container.services.activity.addMonthlyActivity(currentUser.id, data);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"]);
+
+        return { unlockedAchievements };
     });
 
 

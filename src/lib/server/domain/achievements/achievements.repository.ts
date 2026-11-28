@@ -4,12 +4,11 @@ import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import {achievement, user, userAchievement, userMediaSettings} from "@/lib/server/database/schema";
 import type {AchievementCalculationRow} from "@/lib/server/domain/achievements/achievement-catalog";
 import {getRaritySortValue, RARE_RARITY_THRESHOLD, RARITY_MIN_LEVEL} from "@/lib/utils/achievements";
-import {and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, notInArray, or, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, gt, gte, inArray, isNull, notInArray, or, sql} from "drizzle-orm";
 import type {
     Achievement,
     AchievementMetadata,
     AchievementSeedData,
-    AdminAchievementRow,
     ProfileAchievementItem,
     UnlockedAchievementToast,
     UserAchievementItem,
@@ -110,6 +109,41 @@ export class AchievementsRepository {
             .map((row) => row.mediaType);
     }
 
+    static getActiveUserIdsForMediaType(mediaType: MediaType): Set<number> {
+        const rows = getDbClient()
+            .select({ userId: userMediaSettings.userId })
+            .from(userMediaSettings)
+            .where(and(eq(userMediaSettings.mediaType, mediaType), eq(userMediaSettings.active, true)))
+            .all();
+
+        return new Set(rows.map((row) => row.userId));
+    }
+
+    static getUserUnlockedCodeNames(userId: number): { active: Set<string>; all: Set<string> } {
+        const activeMediaTypes = new Set(this.getActiveMediaTypesForUser(userId));
+        const rows = getDbClient()
+            .select({
+                codeName: achievement.codeName,
+                mediaType: achievement.mediaType,
+            })
+            .from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .where(and(eq(userAchievement.userId, userId), eq(userAchievement.completed, true)))
+            .all();
+
+        const all = new Set<string>();
+        const active = new Set<string>();
+
+        for (const row of rows) {
+            all.add(row.codeName);
+            if (row.mediaType === null || activeMediaTypes.has(row.mediaType)) {
+                active.add(row.codeName);
+            }
+        }
+
+        return { active, all };
+    }
+
     static getUserAchievements(userId: number): UserAchievementItem[] {
         const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
 
@@ -194,6 +228,7 @@ export class AchievementsRepository {
 
     static countUnlockedAndRareAchievements(userId?: number): { unlocked: number; rare: number } {
         const db = getDbClient();
+        const rareExpr = sql<number>`COALESCE(SUM(CASE WHEN ${achievement.rarity} > 0 AND ${achievement.rarity} < ${RARE_RARITY_THRESHOLD} THEN 1 ELSE 0 END), 0)`;
 
         if (userId !== undefined) {
             const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
@@ -202,29 +237,18 @@ export class AchievementsRepository {
                 ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
                 : isNull(achievement.mediaType);
 
-            const unlocked = db
-                .select({ count: count() })
+            const row = db
+                .select({ unlocked: count(), rare: rareExpr })
                 .from(userAchievement)
                 .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
                 .where(and(
                     eq(userAchievement.userId, userId),
                     eq(userAchievement.completed, true),
                     visibilityCondition,
-                )).get()?.count ?? 0;
+                ))
+                .get();
 
-            const rare = db
-                .select({ count: count() })
-                .from(userAchievement)
-                .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
-                .where(and(
-                    visibilityCondition,
-                    gt(achievement.rarity, 0),
-                    eq(userAchievement.userId, userId),
-                    eq(userAchievement.completed, true),
-                    lt(achievement.rarity, RARE_RARITY_THRESHOLD),
-                )).get()?.count ?? 0;
-
-            return { unlocked, rare };
+            return { unlocked: row?.unlocked ?? 0, rare: row?.rare ?? 0 };
         }
 
         const activeMediaCondition = sql`(
@@ -237,25 +261,14 @@ export class AchievementsRepository {
             )
         )`;
 
-        const unlocked = db
-            .select({ count: count() })
+        const row = db
+            .select({ unlocked: count(), rare: rareExpr })
             .from(userAchievement)
             .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
             .where(and(eq(userAchievement.completed, true), activeMediaCondition))
-            .get()?.count ?? 0;
+            .get();
 
-        const rare = db
-            .select({ count: count() })
-            .from(userAchievement)
-            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
-            .where(and(
-                activeMediaCondition,
-                gt(achievement.rarity, 0),
-                eq(userAchievement.completed, true),
-                lt(achievement.rarity, RARE_RARITY_THRESHOLD),
-            )).get()?.count ?? 0;
-
-        return { unlocked, rare };
+        return { unlocked: row?.unlocked ?? 0, rare: row?.rare ?? 0 };
     }
 
     static upsertAchievementProgress(
@@ -263,6 +276,7 @@ export class AchievementsRepository {
         rows: AchievementCalculationRow[],
         scopedUserId?: number,
         preloadedUserProgress?: { count: number; completed: boolean; metadata: AchievementMetadata } | null,
+        activeUserIds?: Set<number>,
     ): UnlockedAchievementToast[] {
         const db = getDbClient();
         const now = sql`datetime('now')`;
@@ -287,6 +301,7 @@ export class AchievementsRepository {
 
         for (const row of rows) {
             if (scopedUserId !== undefined && row.userId !== scopedUserId) continue;
+            if (activeUserIds && !activeUserIds.has(row.userId)) continue;
             seenUsers.add(row.userId);
 
             const existing = existingByUser.get(row.userId);
@@ -312,7 +327,7 @@ export class AchievementsRepository {
 
             const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
 
-            db.insert(userAchievement)
+            const saved = db.insert(userAchievement)
                 .values({
                     progress,
                     metadata,
@@ -322,40 +337,52 @@ export class AchievementsRepository {
                     achievementId: ach.id,
                     lastCalculatedAt: now as unknown as string,
                     completedAt: completed ? (now as unknown as string) : null,
-                }).onConflictDoUpdate({
-                target: [userAchievement.userId, userAchievement.achievementId],
-                set: {
-                    lastCalculatedAt: excludedLastCalculated(),
-                    completed: sql`CASE WHEN ${userAchievement.completed} = 1 THEN 1 ELSE excluded.completed END`,
-                    count: sql`CASE WHEN ${userAchievement.completed} = 1 THEN ${userAchievement.count} ELSE excluded.count END`,
-                    progress: sql`CASE WHEN ${userAchievement.completed} = 1 THEN ${userAchievement.progress} ELSE excluded.progress END`,
-                    metadata: sql`CASE WHEN ${userAchievement.completed} = 1 THEN ${userAchievement.metadata} ELSE excluded.metadata END`,
-                    completedAt: sql`CASE WHEN ${userAchievement.completed} = 1 THEN ${userAchievement.completedAt} ELSE excluded.completed_at END`,
-                },
-            }).run();
+                })
+                .onConflictDoUpdate({
+                    target: [userAchievement.userId, userAchievement.achievementId],
+                    setWhere: eq(userAchievement.completed, false),
+                    set: {
+                        count: sql`excluded.count`,
+                        progress: sql`excluded.progress`,
+                        metadata: sql`excluded.metadata`,
+                        completed: sql`excluded.completed`,
+                        completedAt: sql`excluded.completed_at`,
+                        lastCalculatedAt: excludedLastCalculated(),
+                    },
+                })
+                .returning({ completed: userAchievement.completed })
+                .get();
 
-            if (completed) {
+            if (completed && saved?.completed) {
                 newlyUnlocked.push(toUnlockedToast(ach, metadata));
             }
         }
 
         // Reset locked rows whose value dropped to 0 (no longer returned by calculation)
         const lockedToZero = existingRows
-            .filter((row) => !row.completed && !seenUsers.has(row.userId) && (row.count > 0 || row.metadata !== null))
+            .filter((row) =>
+                !row.completed
+                && (!activeUserIds || activeUserIds.has(row.userId))
+                && !seenUsers.has(row.userId)
+                && (row.count > 0 || row.metadata !== null),
+            )
             .map((row) => row.userId);
 
-        if (lockedToZero.length > 0) {
+        for (let offset = 0; offset < lockedToZero.length; offset += 500) {
+            const chunk = lockedToZero.slice(offset, offset + 500);
             db.update(userAchievement)
                 .set({
                     count: 0,
                     progress: 0,
                     metadata: null,
                     lastCalculatedAt: now as unknown as string,
-                }).where(and(
-                eq(userAchievement.achievementId, ach.id),
-                eq(userAchievement.completed, false),
-                inArray(userAchievement.userId, lockedToZero),
-            )).run();
+                })
+                .where(and(
+                    eq(userAchievement.achievementId, ach.id),
+                    eq(userAchievement.completed, false),
+                    inArray(userAchievement.userId, chunk),
+                ))
+                .run();
         }
 
         return newlyUnlocked;
@@ -374,7 +401,7 @@ export class AchievementsRepository {
 
         const now = sql`datetime('now')`;
 
-        db.insert(userAchievement)
+        const saved = db.insert(userAchievement)
             .values({
                 userId,
                 metadata,
@@ -387,6 +414,7 @@ export class AchievementsRepository {
             })
             .onConflictDoUpdate({
                 target: [userAchievement.userId, userAchievement.achievementId],
+                setWhere: eq(userAchievement.completed, false),
                 set: {
                     progress: 100,
                     completed: true,
@@ -395,12 +423,14 @@ export class AchievementsRepository {
                     metadata: sql`COALESCE(${userAchievement.metadata}, excluded.metadata)`,
                     completedAt: sql`COALESCE(${userAchievement.completedAt}, datetime('now'))`,
                 },
-            }).run();
+            })
+            .returning({ completed: userAchievement.completed })
+            .get();
 
-        return toUnlockedToast(ach, metadata);
+        return saved ? toUnlockedToast(ach, metadata) : null;
     }
 
-    private static getEligibleRarityStats() {
+    static calculateAllAchievementsRarity() {
         const db = getDbClient();
         const minTimeMinutes = timeRequiredForLevel(RARITY_MIN_LEVEL);
 
@@ -474,15 +504,7 @@ export class AchievementsRepository {
             unlockedByAchievement.set(row.achievementId, row.count);
         }
 
-        return { eligibleGlobalCount, eligibleUsersByMedia, unlockedByAchievement };
-    }
-
-    static calculateAllAchievementsRarity() {
-        const db = getDbClient();
-
         const allAchievements = this.getAllAchievements();
-        const { eligibleGlobalCount, eligibleUsersByMedia, unlockedByAchievement } = this.getEligibleRarityStats();
-
         for (const ach of allAchievements) {
             const eligibleUsers = ach.mediaType
                 ? (eligibleUsersByMedia.get(ach.mediaType) ?? 0)
@@ -494,7 +516,9 @@ export class AchievementsRepository {
             }
 
             const completedCount = unlockedByAchievement.get(ach.id) ?? 0;
-            const rarity = Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2)));
+            const rarity = completedCount === 0
+                ? 0
+                : Math.max(0.01, Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2))));
 
             db.update(achievement)
                 .set({ rarity })
@@ -503,17 +527,7 @@ export class AchievementsRepository {
         }
     }
 
-    static getAdminAchievementsOverview(): AdminAchievementRow[] {
-        const { eligibleGlobalCount, eligibleUsersByMedia, unlockedByAchievement } = this.getEligibleRarityStats();
-
-        return this.getAllAchievements().map((ach) => ({
-            ...ach,
-            unlockedCount: unlockedByAchievement.get(ach.id) ?? 0,
-            eligibleUsers: ach.mediaType ? (eligibleUsersByMedia.get(ach.mediaType) ?? 0) : eligibleGlobalCount,
-        }));
-    }
-
-    static getRecentUnlockedAchievements(userId: number, since?: string, limit = 3): {
+    static getRecentUnlockedAchievements(userId: number, since?: string, limit = 3, excludeCodes?: string[]): {
         totalNew: number;
         serverNow: string;
         items: UnlockedAchievementToast[];
@@ -540,6 +554,7 @@ export class AchievementsRepository {
                 eq(userAchievement.userId, userId),
                 eq(userAchievement.completed, true),
                 gt(userAchievement.completedAt, since),
+                excludeCodes && excludeCodes.length > 0 ? notInArray(achievement.codeName, excludeCodes) : undefined,
             )).all();
 
         const sorted = rows.sort((a, b) =>

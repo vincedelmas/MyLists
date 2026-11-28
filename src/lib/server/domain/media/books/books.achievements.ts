@@ -24,7 +24,7 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
                     completed: count(booksList.mediaId),
                     shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${booksList.customPages} > 0 AND ${booksList.customPages} <= 150 THEN 1 ELSE 0 END), 0)`,
                     longCount: sql<number>`COALESCE(SUM(CASE WHEN ${booksList.customPages} >= 800 THEN 1 ELSE 0 END), 0)`,
-                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN substr(${releaseDateExpr}, 1, 4) GLOB '[0-9][0-9][0-9][0-9]' AND CAST(substr(${releaseDateExpr}, 1, 4) AS INTEGER) < 1950 THEN 1 ELSE 0 END), 0)`,
+                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN substr(${releaseDateExpr}, 1, 4) GLOB '[0-9][0-9][0-9][0-9]' AND CAST(substr(${releaseDateExpr}, 1, 4) AS INTEGER) > 0 AND CAST(substr(${releaseDateExpr}, 1, 4) AS INTEGER) < 1950 THEN 1 ELSE 0 END), 0)`,
                     languageCount: sql<number>`COUNT(DISTINCT ${langExpr})`,
                 })
                 .from(booksList)

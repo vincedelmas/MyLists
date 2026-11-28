@@ -1,12 +1,14 @@
 import {logger} from "@/lib/server/core/logger";
+import type {CacheManager} from "@/lib/server/core/cache-manager";
+import {getUserStatsCacheKey} from "@/lib/server/core/cache-keys";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaRegistry} from "@/lib/server/domain/media/media.registries";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/lib/types/profile-custom.types";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
 import {AchievementsRepository} from "@/lib/server/domain/achievements/achievements.repository";
 import {createAppAchievementCatalogs} from "@/lib/server/domain/achievements/app-achievements.catalog";
-import {getRaritySortValue, isRareAchievement, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
-import {Achievement, AchievementMetadata, ProfileAchievementsShowcase, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
+import {getRaritySortValue, isMediaAchievementCategory, isRareAchievement, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
+import {Achievement, AchievementMetadata, ProfileAchievementItem, ProfileAchievementsShowcase, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
 import {
     AchievementCalculation,
     AchievementCalculationRow,
@@ -22,6 +24,7 @@ export class AchievementsService {
     constructor(
         private repository: typeof AchievementsRepository,
         mediaAchievementsRegistry: MediaRegistry<Record<MediaType, AchievementCatalog>>,
+        private cacheManager?: CacheManager,
     ) {
         this.catalogsByCategory = new Map<AchievementCategory, AchievementCatalog>();
 
@@ -54,6 +57,9 @@ export class AchievementsService {
         if (!catalog) return { processed: 0, total: 0 };
 
         const achievements = this.repository.getAchievementsByCategories([category]);
+        const activeUserIds = catalog.mediaType !== null
+            ? this.repository.getActiveUserIdsForMediaType(catalog.mediaType)
+            : undefined;
         const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
         const scope: AchievementEvaluationScope = { memo: new Map() };
         let processed = 0;
@@ -68,7 +74,7 @@ export class AchievementsService {
                 calcCache.set(calculator, rows);
             }
 
-            withTransaction(() => this.repository.upsertAchievementProgress(ach, rows));
+            withTransaction(() => this.repository.upsertAchievementProgress(ach, rows, undefined, undefined, activeUserIds));
             processed += 1;
         }
 
@@ -91,7 +97,17 @@ export class AchievementsService {
 
         try {
             const uniqueCategories = [...new Set(categories)];
-            const achievements = this.repository.getAchievementsByCategories(uniqueCategories);
+            const hasMediaCategories = uniqueCategories.some(isMediaAchievementCategory);
+            const activeMediaSet = hasMediaCategories
+                ? new Set(this.repository.getActiveMediaTypesForUser(userId))
+                : null;
+            const eligibleCategories = activeMediaSet
+                ? uniqueCategories.filter((cat) => !isMediaAchievementCategory(cat) || activeMediaSet.has(cat))
+                : uniqueCategories;
+
+            if (eligibleCategories.length === 0) return [];
+
+            const achievements = this.repository.getAchievementsByCategories(eligibleCategories);
             if (achievements.length === 0) return [];
 
             const progressMap = this.repository.getUserProgressMap(userId);
@@ -147,6 +163,10 @@ export class AchievementsService {
                 }
             });
 
+            if (newlyUnlocked.length > 0) {
+                void this.cacheManager?.del(getUserStatsCacheKey(userId, "overview"));
+            }
+
             return newlyUnlocked;
         }
         catch (err) {
@@ -160,14 +180,14 @@ export class AchievementsService {
         mediaType: MediaType,
         updateType: UpdateType,
         status?: Status,
-        mediaId?: number,
+        options?: { mediaId?: number; statusChanged?: boolean; loggedAt?: string },
     ): UnlockedAchievementToast[] {
-        const triggers = getTriggersForMediaUpdate(updateType, status);
+        const triggers = getTriggersForMediaUpdate(updateType, status, mediaType, options?.statusChanged);
         return this.evaluateUserCategories(
             userId,
             [mediaType, AchievementCategory.GENERAL, AchievementCategory.SECRETS],
             triggers,
-            { mediaType, mediaId },
+            { mediaType, mediaId: options?.mediaId, loggedAt: options?.loggedAt },
         );
     }
 
@@ -175,8 +195,8 @@ export class AchievementsService {
         return this.evaluateUserCategories(userId, this.getAllCatalogCategories());
     }
 
-    getRecentUnlockedAchievements(userId: number, since?: string, limit = 3) {
-        return this.repository.getRecentUnlockedAchievements(userId, since, limit);
+    getRecentUnlockedAchievements(userId: number, since?: string, limit = 3, excludeCodes?: string[]) {
+        return this.repository.getRecentUnlockedAchievements(userId, since, limit, excludeCodes);
     }
 
     unlockEventAchievement(userId: number, codeName: string, metadata: AchievementMetadata = null): UnlockedAchievementToast | null {
@@ -184,7 +204,12 @@ export class AchievementsService {
             const ach = this.repository.getAchievementByCodeName(codeName);
             if (!ach) return null;
 
-            return withTransaction(() => this.repository.unlockEventAchievement(userId, ach, metadata));
+            const unlocked = withTransaction(() => this.repository.unlockEventAchievement(userId, ach, metadata));
+            if (unlocked) {
+                void this.cacheManager?.del(getUserStatsCacheKey(userId, "overview"));
+            }
+
+            return unlocked;
         }
         catch (err) {
             logger.warn({ err, userId, codeName }, "Failed to unlock event achievement");
@@ -194,14 +219,27 @@ export class AchievementsService {
 
     // --- Queries & View Models ------------------------------------------------
 
-    getAdminAchievementsOverview() {
-        return this.repository.getAdminAchievementsOverview();
-    }
-
     getProfileShowcase(userId: number, pinnedCodeNames: string[] = []): ProfileAchievementsShowcase {
         const allItems = this.repository.getUserAchievements(userId);
-        const unlockedItems = this.repository.getUnlockedAchievementsForProfile(userId);
         const perfectCategories = computePerfectCategories(allItems);
+
+        const unlockedItems: ProfileAchievementItem[] = allItems
+            .filter((item): item is UserAchievementItem & { completedAt: string } => item.completed && item.completedAt !== null)
+            .map((item) => ({
+                id: item.id,
+                name: item.name,
+                icon: item.icon,
+                shape: item.shape,
+                secret: item.secret,
+                rarity: item.rarity,
+                pattern: item.pattern,
+                codeName: item.codeName,
+                category: item.category,
+                mediaType: item.mediaType,
+                metadata: item.metadata,
+                description: item.description,
+                completedAt: item.completedAt,
+            }));
 
         const unlockedByCode = new Map(unlockedItems.map((item) => [item.codeName, item]));
         const pinnedItems = pinnedCodeNames
@@ -229,7 +267,9 @@ export class AchievementsService {
 
         const unlocked = items.filter((item) => item.completed);
         const unlockedCodeSet = new Set(unlocked.map((item) => item.codeName));
-        const visiblePinnedCodeNames = pinnedCodeNames.filter((code) => unlockedCodeSet.has(code));
+        const visiblePinnedCodeNames = pinnedCodeNames
+            .filter((code) => unlockedCodeSet.has(code))
+            .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
         const rareUnlocked = unlocked.filter((item) => isRareAchievement(item.rarity)).length;
 
         const ultraRareUnlocked = unlocked.filter((item) => item.rarity !== null && item.rarity > 0
@@ -315,15 +355,21 @@ function computePerfectCategories(items: UserAchievementItem[]): AchievementCate
 }
 
 
-export function getTriggersForStatus(status?: Status): AchievementTrigger[] {
-    if (status === Status.COMPLETED) return ["completed", "active-status"];
+export function getTriggersForStatus(status?: Status, mediaType?: MediaType): AchievementTrigger[] {
+    const isTv = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
+    if (status === Status.COMPLETED) return isTv ? ["completed", "active-status", "progress"] : ["completed", "active-status"];
     if (status === Status.PLANNED) return ["planned"];
     if (status === Status.DROPPED) return ["dropped"];
-    return ["active-status"];
+    return isTv ? ["active-status", "progress"] : ["active-status"];
 }
 
 
-function getTriggersForMediaUpdate(updateType: UpdateType, status?: Status): AchievementTrigger[] {
+function getTriggersForMediaUpdate(
+    updateType: UpdateType,
+    status?: Status,
+    mediaType?: MediaType,
+    statusChanged?: boolean,
+): AchievementTrigger[] {
     switch (updateType) {
         case UpdateType.RATING:
             return ["rating"];
@@ -338,13 +384,13 @@ function getTriggersForMediaUpdate(updateType: UpdateType, status?: Status): Ach
         case UpdateType.ACHIEVEMENTS:
             return ["game-achievements"];
         case UpdateType.STATUS:
-            return getTriggersForStatus(status);
+            return getTriggersForStatus(status, mediaType);
+        case UpdateType.PLAYTIME:
+            return ["progress"];
         case UpdateType.TV:
         case UpdateType.PAGE:
         case UpdateType.CHAPTER:
-        case UpdateType.PLAYTIME:
-            if (status === Status.COMPLETED) return ["progress", "completed", "active-status"];
-            if (status === Status.DROPPED) return ["progress", "dropped"];
+            if (status === Status.COMPLETED && statusChanged !== false) return ["progress", "completed", "active-status"];
             return ["progress"];
     }
 }

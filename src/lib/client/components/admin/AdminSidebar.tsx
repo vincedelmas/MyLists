@@ -13,7 +13,6 @@ import {
 } from "@/lib/client/components/ui/sidebar";
 import {
     Archive,
-    Award,
     CalendarRange,
     CircleX,
     FolderKanban,
@@ -44,7 +43,6 @@ const navigation = [
         title: "Users & community", items: [
             { title: "Users", to: "/admin/users", icon: Users },
             { title: "Inactive accounts", to: "/admin/inactive-accounts", icon: UserRoundX },
-            { title: "Achievements", to: "/admin/achievements", icon: Award },
             { title: "Year recaps", to: "/admin/year-recaps", icon: CalendarRange },
         ]
     },

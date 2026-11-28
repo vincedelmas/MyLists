@@ -556,7 +556,7 @@ describe("flat achievements & permanent unlocks", () => {
             { mediaId: 102, name: "Lead Actor" },
             { mediaId: 103, name: "Lead Actor" },
         ]).run();
-        service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, 103);
+        service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, { mediaId: 103 });
         const actorAch = AchievementsRepository.getAchievementByCodeName("movies_actor_12")!;
         expect(progressFor(actorAch.id, 1)).toMatchObject({ count: 3, completed: false, metadata: { label: "Lead Actor" } });
 
@@ -571,10 +571,135 @@ describe("flat achievements & permanent unlocks", () => {
         }).run();
         dbContext.db.insert(schema.moviesActors).values({ mediaId: 104, name: "One-Off Actor" }).run();
         dbContext.db.insert(schema.moviesList).values({ id: 104, userId: 1, mediaId: 104, status: Status.COMPLETED }).run();
-        service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, 104);
+        service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, { mediaId: 104 });
 
         expect(progressFor(actorAch.id, 1)).toMatchObject({ count: 3, completed: false, metadata: { label: "Lead Actor" } });
         const classicAch = AchievementsRepository.getAchievementByCodeName("movies_classic_10")!;
         expect(progressFor(classicAch.id, 1)).toBeUndefined();
+    });
+
+    it("enforces self-like exclusion, backdated triple feature, book classic guard, game perfect label stripping, disabled-media isolation, and recent unlock exclusions", () => {
+        const mediaModule = setupMediaModule();
+        const service = new AchievementsService(AchievementsRepository, mediaModule.registries.mediaAchievements);
+        service.seedAllAchievements();
+
+        // 1. Self-likes must not count toward community_collection_liked (even if likeCount is incremented)
+        dbContext.db.insert(schema.collections).values({
+            id: 1,
+            ownerId: 1,
+            title: "My List",
+            likeCount: 1,
+        }).run();
+        dbContext.db.insert(schema.collectionLikes).values({
+            id: 1,
+            collectionId: 1,
+            userId: 1,
+        }).run();
+        service.evaluateUserCategories(1, [AchievementCategory.COMMUNITY], ["collection-like-received"]);
+        const likedAch = AchievementsRepository.getAchievementByCodeName("community_collection_liked")!;
+        expect(progressFor(likedAch.id, 1)).toBeUndefined();
+
+        dbContext.db.insert(schema.collectionLikes).values({
+            id: 2,
+            collectionId: 1,
+            userId: 2,
+        }).run();
+        service.evaluateUserCategories(1, [AchievementCategory.COMMUNITY], ["collection-like-received"]);
+        expect(progressFor(likedAch.id, 1)).toMatchObject({ count: 1, completed: false });
+
+        // 2. Backdated Triple Feature honors scope.loggedAt when scoped to a single movie update
+        dbContext.db.insert(schema.movies).values([
+            { id: 501, apiId: 501, name: "Backdated 1", duration: 100, imageCover: "m501.jpg" },
+            { id: 502, apiId: 502, name: "Backdated 2", duration: 100, imageCover: "m502.jpg" },
+            { id: 503, apiId: 503, name: "Backdated 3", duration: 100, imageCover: "m503.jpg" },
+        ]).run();
+        dbContext.db.insert(schema.moviesList).values([
+            { id: 501, userId: 1, mediaId: 501, status: Status.COMPLETED },
+            { id: 502, userId: 1, mediaId: 502, status: Status.COMPLETED },
+            { id: 503, userId: 1, mediaId: 503, status: Status.COMPLETED },
+        ]).run();
+        dbContext.db.insert(schema.userMediaUpdate).values([
+            { userId: 1, mediaId: 501, mediaName: "Backdated 1", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: null, new_value: Status.COMPLETED }, timestamp: "2024-06-15 12:00:00" },
+            { userId: 1, mediaId: 502, mediaName: "Backdated 2", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: null, new_value: Status.COMPLETED }, timestamp: "2024-06-15 12:00:00" },
+            { userId: 1, mediaId: 503, mediaName: "Backdated 3", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: null, new_value: Status.COMPLETED }, timestamp: "2024-06-15 12:00:00" },
+        ]).run();
+        const backdatedTriple = service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, {
+            mediaId: 503,
+            loggedAt: "2024-06-15",
+            statusChanged: true,
+        });
+        expect(backdatedTriple.map((a) => a.codeName)).toContain("secret_triple_feature");
+
+        // 3. Books with "0000-00-00" release date must NOT count as classics, and blank custom_title falls back to book name
+        dbContext.db.insert(schema.books).values({
+            id: 601,
+            apiId: "b601",
+            name: "Unknown Year Book",
+            pages: 250,
+            releaseDate: "0000-00-00",
+            imageCover: "b601.jpg",
+        }).run();
+        dbContext.db.insert(schema.booksList).values({
+            id: 601,
+            userId: 1,
+            mediaId: 601,
+            status: Status.COMPLETED,
+            customTitle: "   ",
+            customPages: 250,
+            rating: 1,
+            comment: "Nope",
+        }).run();
+        const bookUnlocks = service.evaluateUserCategories(1, [AchievementCategory.BOOKS, AchievementCategory.SECRETS]);
+        const bookClassicAch = AchievementsRepository.getAchievementByCodeName("books_classic_5")!;
+        expect(progressFor(bookClassicAch.id, 1)).toBeUndefined();
+        expect(bookUnlocks.find((a) => a.codeName === "secret_harsh_critic")?.metadata).toEqual({ label: "Unknown Year Book" });
+
+        // 4. games_perfect_1 keeps the game label while games_perfect_10 strips it
+        dbContext.db.insert(schema.userMediaSettings).values({
+            userId: 1,
+            mediaType: MediaType.GAMES,
+            active: true,
+            totalEntries: 1,
+            timeSpent: 600,
+        }).run();
+        dbContext.db.insert(schema.games).values({
+            id: 701,
+            apiId: 701,
+            name: "Hades",
+            imageCover: "g701.jpg",
+        }).run();
+        dbContext.db.insert(schema.gamesList).values({
+            id: 701,
+            userId: 1,
+            mediaId: 701,
+            status: Status.COMPLETED,
+            achievementsUnlocked: 49,
+            achievementsTotal: 49,
+        }).run();
+        service.evaluateUserCategories(1, [AchievementCategory.GAMES], ["game-achievements"]);
+        const perfect1 = AchievementsRepository.getAchievementByCodeName("games_perfect_1")!;
+        const perfect10 = AchievementsRepository.getAchievementByCodeName("games_perfect_10")!;
+        expect(progressFor(perfect1.id, 1)).toMatchObject({ completed: true, metadata: { label: "Hades" } });
+        expect(progressFor(perfect10.id, 1)).toMatchObject({ count: 1, completed: false, metadata: null });
+
+        // 5. Batch calculateCategory and evaluateUserAll skip disabled media types (user 3 has Movies disabled)
+        dbContext.db.insert(schema.moviesList).values({
+            id: 504,
+            userId: 3,
+            mediaId: 501,
+            status: Status.COMPLETED,
+        }).run();
+        service.calculateCategory(AchievementCategory.MOVIES);
+        const moviesFirst = AchievementsRepository.getAchievementByCodeName("movies_first")!;
+        expect(progressFor(moviesFirst.id, 3)).toBeUndefined();
+        expect(service.evaluateUserAll(3).map((a) => a.codeName)).not.toContain("movies_first");
+
+        // 6. getRecentUnlockedAchievements filters excludeCodes BEFORE computing totalNew and slicing
+        const allRecent = service.getRecentUnlockedAchievements(1, "2020-01-01 00:00:00", 3);
+        expect(allRecent.totalNew).toBeGreaterThanOrEqual(3);
+        const excludedCode = allRecent.items[0]!.codeName;
+        const filteredRecent = service.getRecentUnlockedAchievements(1, "2020-01-01 00:00:00", 3, [excludedCode]);
+        expect(filteredRecent.totalNew).toBe(allRecent.totalNew - 1);
+        expect(filteredRecent.items.map((item) => item.codeName)).not.toContain(excludedCode);
     });
 });

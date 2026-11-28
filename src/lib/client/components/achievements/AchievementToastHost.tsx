@@ -12,6 +12,7 @@ import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
 import {AchievementBadge} from "@/lib/client/components/achievements/AchievementBadge";
 import {
     playAchievementUnlockSound,
+    resetAchievementSession,
     subscribeAchievementToasts,
     syncRecentAchievements,
     toggleAchievementSoundMuted,
@@ -41,6 +42,7 @@ export function AchievementToastHost() {
     const [paused, setPaused] = useState(false);
     const [queue, setQueue] = useState<QueuedToast[]>([]);
     const lastKeyRef = useRef<string | null>(null);
+    const prevUserIdRef = useRef<number | null>(currentUser?.id ?? null);
     const [overflowCount, setOverflowCount] = useState(0);
 
     const current = queue[0] ?? null;
@@ -48,8 +50,7 @@ export function AchievementToastHost() {
     const extraCount = Math.max(0, queue.length - 1) + overflowCount;
 
     const currentTier = current ? getAchievementRarityTier(current.item.rarity) : "common";
-    const isFirstUnlock = Boolean(current && current.item.rarity === 0);
-    const isSpecialSound = Boolean(current && (current.item.secret || currentTier === "rare" || currentTier === "ultra" || isFirstUnlock));
+    const isSpecialSound = Boolean(current && (current.item.secret || currentTier === "rare" || currentTier === "ultra"));
 
     useEffect(() => {
         return subscribeAchievementToasts((items, extra) => {
@@ -65,7 +66,14 @@ export function AchievementToastHost() {
     }, []);
 
     useEffect(() => {
-        const userId = currentUser?.id;
+        const userId = currentUser?.id ?? null;
+        if (prevUserIdRef.current !== userId) {
+            prevUserIdRef.current = userId;
+            setQueue([]);
+            setOverflowCount(0);
+            if (!userId) resetAchievementSession();
+        }
+
         if (!userId) return;
 
         void syncRecentAchievements(userId, queryClient, true);
@@ -113,20 +121,16 @@ export function AchievementToastHost() {
 
     const { item } = current;
     const isRare = currentTier === "rare";
-    const isUltra = currentTier === "ultra" || isFirstUnlock;
+    const isUltra = currentTier === "ultra";
     const hasRarity = item.rarity !== null && item.rarity > 0;
 
     const eyebrow = item.secret
-        ? isFirstUnlock
-            ? "Secret · First to unlock!"
-            : `Secret unlocked${hasRarity ? ` · ${formatPercent(item.rarity)}` : ""}`
-        : isFirstUnlock
-            ? "First to unlock!"
-            : currentTier === "ultra" && hasRarity
-                ? `Ultra rare · ${formatPercent(item.rarity)}`
-                : isRare && hasRarity
-                    ? `Rare achievement · ${formatPercent(item.rarity)}`
-                    : "Achievement unlocked";
+        ? `Secret unlocked${hasRarity ? ` · ${formatPercent(item.rarity)}` : ""}`
+        : isUltra && hasRarity
+            ? `Ultra rare · ${formatPercent(item.rarity)}`
+            : isRare && hasRarity
+                ? `Rare achievement · ${formatPercent(item.rarity)}`
+                : "Achievement unlocked";
 
     const dismissCurrent = () => {
         setPaused(isHoveredRef.current);
@@ -147,6 +151,47 @@ export function AchievementToastHost() {
         });
     };
 
+    const toastBody = (
+        <>
+            <AchievementBadge
+                size="sm"
+                unlocked={true}
+                icon={item.icon}
+                shape={item.shape}
+                rarity={item.rarity}
+                pattern={item.pattern}
+                category={item.category}
+            />
+
+            <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                    <span className={cn("truncate text-[10px] font-bold uppercase tracking-[0.14em]",
+                        isUltra
+                            ? "text-platinum"
+                            : isRare
+                                ? "text-gold"
+                                : item.secret
+                                    ? "text-fuchsia-400"
+                                    : "text-brand")}
+                    >
+                        {eyebrow}
+                    </span>
+                    {extraCount > 0 &&
+                        <Badge variant="secondary" className="h-4 border-border px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                            +{extraCount}
+                        </Badge>
+                    }
+                </div>
+                <div className="mt-0.5 truncate text-sm font-semibold text-foreground">
+                    {item.name}
+                </div>
+                <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                    {item.metadata?.label ? `${item.metadata.label} · ${item.description}` : item.description}
+                </p>
+            </div>
+        </>
+    );
+
     return (
         <div
             aria-live="polite"
@@ -162,60 +207,28 @@ export function AchievementToastHost() {
         >
             <div
                 key={current.key}
-                onClick={handleOpen}
-                tabIndex={currentUser ? 0 : undefined}
-                role={currentUser ? "button" : "status"}
-                onKeyDown={(ev) => {
-                    if (currentUser && (ev.key === "Enter" || ev.key === " ")) {
-                        ev.preventDefault();
-                        handleOpen();
-                    }
-                }}
+                role="status"
                 className={cn("group/ach-toast pointer-events-auto relative flex items-center gap-3.5 overflow-hidden rounded-xl " +
                     "border bg-card/95 p-3.5 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-3 duration-300",
-                    currentUser && "cursor-pointer",
                     isUltra && "achievement-shimmer-live achievement-shimmer-ultra border-platinum/65 shadow-[0_12px_32px_-12px_rgba(56,189,248,0.42)]",
                     isRare && "achievement-shimmer-live border-gold/60 shadow-[0_12px_32px_-12px_rgba(234,185,73,0.45)]",
                     !isRare && !isUltra && item.secret && "border-fuchsia-500/50 shadow-[0_12px_28px_-12px_rgba(232,121,197,0.35)]",
                     !isRare && !isUltra && !item.secret && "border-brand/45 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.75)]",
                 )}
             >
-                <AchievementBadge
-                    size="sm"
-                    unlocked={true}
-                    icon={item.icon}
-                    shape={item.shape}
-                    rarity={isFirstUnlock ? 1 : item.rarity}
-                    pattern={item.pattern}
-                    category={item.category}
-                />
-
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                        <span className={cn("truncate text-[10px] font-bold uppercase tracking-[0.14em]",
-                            isUltra
-                                ? "text-platinum"
-                                : isRare
-                                    ? "text-gold"
-                                    : item.secret
-                                        ? "text-fuchsia-400"
-                                        : "text-brand")}
-                        >
-                            {eyebrow}
-                        </span>
-                        {extraCount > 0 &&
-                            <Badge variant="secondary" className="h-4 border-border px-1.5 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                                +{extraCount}
-                            </Badge>
-                        }
+                {currentUser ? (
+                    <button
+                        type="button"
+                        onClick={handleOpen}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        {toastBody}
+                    </button>
+                ) : (
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5 text-left">
+                        {toastBody}
                     </div>
-                    <div className="mt-0.5 truncate text-sm font-semibold text-foreground">
-                        {item.name}
-                    </div>
-                    <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                        {item.metadata?.label ? `${item.metadata.label} · ${item.description}` : item.description}
-                    </p>
-                </div>
+                )}
 
                 <div className="flex shrink-0 flex-col items-center gap-1 self-start">
                     <Button
@@ -223,10 +236,7 @@ export function AchievementToastHost() {
                         variant="hover"
                         aria-label="Dismiss achievement notification"
                         className="text-muted-foreground"
-                        onClick={(ev) => {
-                            ev.stopPropagation();
-                            dismissCurrent();
-                        }}
+                        onClick={dismissCurrent}
                     >
                         <X className="size-3.5"/>
                     </Button>
@@ -236,10 +246,7 @@ export function AchievementToastHost() {
                         title={soundMuted ? "Unmute unlock sound" : "Mute unlock sound"}
                         aria-label={soundMuted ? "Unmute achievement unlock sound" : "Mute achievement unlock sound"}
                         className="text-muted-foreground/75"
-                        onClick={(ev) => {
-                            ev.stopPropagation();
-                            toggleAchievementSoundMuted();
-                        }}
+                        onClick={() => toggleAchievementSoundMuted()}
                     >
                         {soundMuted ? <VolumeX className="size-3.5"/> : <Volume2 className="size-3.5"/>}
                     </Button>

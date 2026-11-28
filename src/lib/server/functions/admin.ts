@@ -213,14 +213,6 @@ export const getAdminInactiveAccountDeletions = createServerFn({ method: "GET" }
     });
 
 
-export const getAdminAchievements = createServerFn({ method: "GET" })
-    .middleware([requiredAuthAndAdminTokenMiddleware])
-    .handler(async () => {
-        const achievementService = await getContainer().then((c) => c.services.achievements);
-        return achievementService.getAdminAchievementsOverview();
-    });
-
-
 export const postAdminUpdateUser = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminPostUpdateUserSchema)

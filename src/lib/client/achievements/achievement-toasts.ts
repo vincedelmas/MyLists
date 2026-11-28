@@ -12,6 +12,7 @@ const SYNC_COOLDOWN_MS = 60_000;
 const CLIENT_ACH_STORAGE_PREFIX = "mylists:client-achievements:";
 const SOUND_MUTED_STORAGE_KEY = "mylists:achievement-sound-muted";
 const LAST_SEEN_STORAGE_PREFIX = "mylists:achievements-last-seen:";
+const TOASTED_CODES_STORAGE_PREFIX = "mylists:achievements-toasted:";
 
 const listeners = new Set<Listener>();
 const inFlightRequests = new Set<string>();
@@ -29,6 +30,53 @@ const ensureSessionUser = (userId: number) => {
     activeSessionUserId = userId;
     lastSyncAt = 0;
     toastedThisSession.clear();
+};
+
+
+export const resetAchievementSession = () => {
+    activeSessionUserId = null;
+    lastSyncAt = 0;
+    toastedThisSession.clear();
+};
+
+
+export const invalidateAchievementQueries = (queryClient: QueryClient) => {
+    void queryClient.invalidateQueries({ queryKey: ["achievementPage"] });
+    void queryClient.invalidateQueries({ queryKey: ["userStats"] });
+    void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] === "profile" && query.queryKey.length === 2,
+    });
+};
+
+
+const readPersistedToastedCodes = (userId: number): Set<string> => {
+    if (typeof window === "undefined") return new Set();
+    try {
+        const raw = window.localStorage.getItem(`${TOASTED_CODES_STORAGE_PREFIX}${userId}`);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? new Set(parsed.filter((item): item is string => typeof item === "string")) : new Set();
+    }
+    catch {
+        return new Set();
+    }
+};
+
+
+const writePersistedToastedCodes = (userId: number, codes: Set<string>) => {
+    if (typeof window === "undefined") return;
+    try {
+        const key = `${TOASTED_CODES_STORAGE_PREFIX}${userId}`;
+        if (codes.size === 0) {
+            window.localStorage.removeItem(key);
+        }
+        else {
+            window.localStorage.setItem(key, JSON.stringify([...codes].slice(-200)));
+        }
+    }
+    catch {
+        // Ignore storage quota / private mode errors
+    }
 };
 
 
@@ -247,6 +295,7 @@ export const useKonamiCodeAchievement = () => {
                 return;
             }
 
+            if (!ev.key) return;
             const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
             if (key === KONAMI_SEQUENCE[index]) {
                 index += 1;
@@ -269,11 +318,21 @@ export const useKonamiCodeAchievement = () => {
 };
 
 
-export const enqueueAchievementToasts = (items: UnlockedAchievementToast[], overflowCount = 0) => {
+export const enqueueAchievementToasts = (items: UnlockedAchievementToast[], overflowCount = 0, userId?: number) => {
     if (items.length === 0) return;
+
+    const targetUserId = userId ?? activeSessionUserId;
+    const persisted = targetUserId !== null ? readPersistedToastedCodes(targetUserId) : null;
+
     for (const item of items) {
         toastedThisSession.add(item.codeName);
+        persisted?.add(item.codeName);
     }
+
+    if (targetUserId !== null && persisted) {
+        writePersistedToastedCodes(targetUserId, persisted);
+    }
+
     for (const listener of listeners) {
         listener(items, overflowCount);
     }
@@ -292,20 +351,34 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
 
     try {
         const since = readLastSeenAt(userId);
+        const excludeCodes = since
+            ? [...new Set([...toastedThisSession, ...readPersistedToastedCodes(userId)])].slice(-200)
+            : [];
+
         const { serverNow, items, totalNew } = await getRecentUnlockedAchievements({
-            data: since ? { since } : {},
+            data: since
+                ? { since, excludeCodes: excludeCodes.length > 0 ? excludeCodes : undefined }
+                : {},
         });
 
         writeLastSeenAt(userId, serverNow);
+        if (excludeCodes.length > 0) {
+            const sentSet = new Set(excludeCodes);
+            const remaining = readPersistedToastedCodes(userId);
+            for (const code of sentSet) {
+                remaining.delete(code);
+            }
+            writePersistedToastedCodes(userId, remaining);
+        }
+
         if (!since || items.length === 0) return;
 
         const unseen = items.filter((item) => !toastedThisSession.has(item.codeName));
         if (unseen.length === 0) return;
 
         const overflowCount = Math.max(0, totalNew - items.length);
-        enqueueAchievementToasts(unseen, overflowCount);
-        void queryClient.invalidateQueries({ queryKey: ["profile"] });
-        void queryClient.invalidateQueries({ queryKey: ["achievementPage"] });
+        enqueueAchievementToasts(unseen, overflowCount, userId);
+        invalidateAchievementQueries(queryClient);
     }
     catch {
         // Non-critical background sync, retry on next focus
@@ -341,10 +414,9 @@ export const triggerClientAchievement = async (codeName: ClientEventAchievementC
         markCompletedClientCode(userId, codeName);
 
         if (unlocked) {
-            enqueueAchievementToasts([unlocked]);
+            enqueueAchievementToasts([unlocked], 0, userId);
             if (queryClient) {
-                void queryClient.invalidateQueries({ queryKey: ["profile"] });
-                void queryClient.invalidateQueries({ queryKey: ["achievementPage"] });
+                invalidateAchievementQueries(queryClient);
             }
         }
     }

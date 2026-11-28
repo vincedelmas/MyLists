@@ -2,6 +2,7 @@ import {createServerFn} from "@tanstack/react-start";
 import {AchievementCategory} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
+import type {AchievementTrigger} from "@/lib/server/domain/achievements/achievement-catalog";
 import {abandonWhichCameFirstRunSchema, answerWhichCameFirstRoundSchema, startWhichCameFirstRunSchema} from "@/lib/schemas";
 
 
@@ -29,10 +30,21 @@ export const postAnswerWhichCameFirstRound = createServerFn({ method: "POST" })
         const container = await getContainer();
         const result = container.services.whichCameFirst.answerRound(currentUser.id, data.runId, data.roundId, data.selectedSide);
 
+        const triggers: AchievementTrigger[] = [];
         const categories: AchievementCategory[] = [AchievementCategory.MINIGAMES];
-        if (result.runEnded) categories.push(AchievementCategory.SECRETS);
-        
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, categories, ["wcf"]);
+
+        if (result.correct) {
+            triggers.push("wcf-score");
+            if (result.dateDifferenceDays < 180) triggers.push("wcf-photo-finish");
+        }
+        if (result.runEnded) {
+            triggers.push("wcf-run-end");
+            categories.push(AchievementCategory.SECRETS);
+        }
+
+        const unlockedAchievements = triggers.length > 0
+            ? container.services.achievements.evaluateUserCategories(currentUser.id, categories, triggers)
+            : [];
 
         return { ...result, unlockedAchievements };
     });

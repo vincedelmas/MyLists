@@ -139,6 +139,8 @@ export class CollectionsService {
                 mediaType: params.mediaType,
                 collectionId: params.collectionId,
             });
+
+            return { ownerId: collection.ownerId };
         });
     }
 
@@ -214,6 +216,8 @@ export class CollectionsService {
                 collectionId: params.collectionId,
                 annotation: item.annotation ?? null,
             })));
+
+            return { ownerId: collection.ownerId };
         });
     }
 

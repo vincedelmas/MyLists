@@ -81,6 +81,10 @@ export const postMediaListSettings = createServerFn({ method: "POST" })
             autoMoveCompletedTvToOnHold: data.autoMoveCompletedTvToOnHold,
         }
 
+        const previousActiveMediaTypes = new Set(
+            container.repositories.achievements.getActiveMediaTypesForUser(currentUser.id),
+        );
+
         withTransaction(() => {
             accountService.updateUserSettings(currentUser.id, toUpdateInUser);
             statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, data.releaseNotificationsEnabled);
@@ -89,15 +93,18 @@ export const postMediaListSettings = createServerFn({ method: "POST" })
         // Re compute user's overview stats
         await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"));
 
-        const enabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
-            .filter(([, enabled]) => enabled === true)
+        const newlyEnabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
+            .filter(([mediaType, enabled]) => enabled === true && !previousActiveMediaTypes.has(mediaType))
             .map(([mediaType]) => mediaType);
 
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
-            AchievementCategory.GENERAL,
-            AchievementCategory.SECRETS,
-            ...enabledMediaTypes,
-        ]);
+        const unlockedAchievements = newlyEnabledMediaTypes.length > 0
+            ? container.services.achievements.evaluateUserCategories(currentUser.id, [
+                AchievementCategory.GENERAL,
+                AchievementCategory.COMMUNITY,
+                AchievementCategory.SECRETS,
+                ...newlyEnabledMediaTypes,
+            ])
+            : [];
 
         return { unlockedAchievements };
     });

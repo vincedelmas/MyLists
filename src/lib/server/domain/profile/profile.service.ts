@@ -13,7 +13,6 @@ import {
     HighlightedMediaSettings,
     HighlightedMediaTab,
     PROFILE_MAX_HIGHLIGHTED_MEDIA,
-    PROFILE_MAX_PINNED_ACHIEVEMENTS,
     ProfileCustomizationSettings,
 } from "@/lib/types/profile-custom.types";
 
@@ -71,11 +70,11 @@ export class ProfileService {
 
     async getPinnedAchievements(userId: number): Promise<string[]> {
         const saved = await this.repository.getProfileCustomSetting(userId, "pinnedAchievements");
-        return Array.isArray(saved) ? saved.slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS) : [];
+        return Array.isArray(saved) ? saved : [];
     }
 
     savePinnedAchievements(userId: number, pinnedCodeNames: string[]): string[] {
-        const deduped = [...new Set(pinnedCodeNames)].slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
+        const deduped = [...new Set(pinnedCodeNames)];
         withTransaction(() => {
             this.repository.upsertProfileCustomSetting(userId, "pinnedAchievements", deduped);
         });

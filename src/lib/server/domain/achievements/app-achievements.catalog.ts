@@ -33,6 +33,7 @@ import {
 const ALL_MEDIA_TYPES = Object.values(MediaType);
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
+const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 
 
 function buildActiveMediaBranch(mediaType: MediaType, userId?: number, mediaId?: number): SQL {
@@ -1308,67 +1309,51 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
+    const getGamesHltbCandidates = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, GAMES_HLTB_SECRETS_MEMO_KEY, () => {
+            return getDbClient()
+                .select({
+                    userId: gamesList.userId,
+                    label: games.name,
+                    playtime: gamesList.playtime,
+                    hltbMainTime: games.hltbMainTime,
+                    lastUpdated: gamesList.lastUpdated,
+                })
+                .from(gamesList)
+                .innerJoin(games, eq(gamesList.mediaId, games.id))
+                .innerJoin(userMediaSettings, and(
+                    eq(userMediaSettings.userId, gamesList.userId),
+                    eq(userMediaSettings.mediaType, MediaType.GAMES),
+                    eq(userMediaSettings.active, true),
+                ))
+                .where(and(
+                    eq(gamesList.status, Status.COMPLETED),
+                    gte(games.hltbMainTime, 5),
+                    or(
+                        and(gt(gamesList.playtime, 0), sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) < (${games.hltbMainTime} * 0.6)`),
+                        sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) >= (${games.hltbMainTime} * 2.5)`,
+                    ),
+                    userId !== undefined ? eq(gamesList.userId, userId) : undefined,
+                    scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
+                ))
+                .all();
+        });
+    };
+
     const speedrunner: AchievementCalculation = (userId, scope) => {
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                label: games.name,
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id))
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, gamesList.userId),
-                eq(userMediaSettings.mediaType, MediaType.GAMES),
-                eq(userMediaSettings.active, true),
-            ))
-            .where(and(
-                eq(gamesList.status, Status.COMPLETED),
-                gte(games.hltbMainTime, 5),
-                gt(gamesList.playtime, 0),
-                sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) < (${games.hltbMainTime} * 0.6)`,
-                userId !== undefined ? eq(gamesList.userId, userId) : undefined,
-                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
-            ))
-            .orderBy(desc(gamesList.lastUpdated), asc(games.name));
+        const rows = getGamesHltbCandidates(userId, scope)
+            .filter((row) => (row.playtime ?? 0) > 0 && row.hltbMainTime !== null && ((row.playtime ?? 0) / 60) < row.hltbMainTime * 0.6)
+            .sort((a, b) => (b.lastUpdated ?? "").localeCompare(a.lastUpdated ?? "") || a.label.localeCompare(b.label));
 
-        if (userId !== undefined) {
-            const match = query.limit(1).get();
-            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
-            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
-        }
-
-        return summarizeLabeledRows(query.all());
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const scenicRoute: AchievementCalculation = (userId, scope) => {
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                label: games.name,
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id))
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, gamesList.userId),
-                eq(userMediaSettings.mediaType, MediaType.GAMES),
-                eq(userMediaSettings.active, true),
-            ))
-            .where(and(
-                eq(gamesList.status, Status.COMPLETED),
-                gte(games.hltbMainTime, 5),
-                sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) >= (${games.hltbMainTime} * 2.5)`,
-                userId !== undefined ? eq(gamesList.userId, userId) : undefined,
-                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
-            ))
-            .orderBy(desc(gamesList.playtime), asc(games.name));
+        const rows = getGamesHltbCandidates(userId, scope)
+            .filter((row) => row.hltbMainTime !== null && ((row.playtime ?? 0) / 60) >= row.hltbMainTime * 2.5)
+            .sort((a, b) => (b.playtime ?? 0) - (a.playtime ?? 0) || a.label.localeCompare(b.label));
 
-        if (userId !== undefined) {
-            const match = query.limit(1).get();
-            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
-            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
-        }
-
-        return summarizeLabeledRows(query.all());
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const spookySeason: AchievementCalculation = (userId, scope) => {

@@ -50,7 +50,7 @@ export const postUpdateMonthlyActivity = createServerFn({ method: "POST" })
         if (!updated) return null;
 
         const unlockedAchievements = !updated.hidden
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"])
+            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"])
             : [];
 
         return { ...updated, unlockedAchievements };
@@ -63,7 +63,7 @@ export const postAddMonthlyActivity = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         container.services.activity.addMonthlyActivity(currentUser.id, data);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"]);
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"]);
 
         return { unlockedAchievements };
     });

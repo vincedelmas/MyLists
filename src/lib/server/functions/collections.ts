@@ -2,6 +2,7 @@ import {toActor} from "@/lib/server/authorization";
 import {AchievementCategory} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
+import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
 import {publicAuthMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     collectionDetailsReadSchema,
@@ -90,7 +91,7 @@ export const postCreateCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const collectionId = collectionService.createCollection({ ...data, ownerId: currentUser.id });
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
 
         return { id: collectionId, unlockedAchievements };
     });
@@ -103,7 +104,7 @@ export const postUpdateCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const { ownerId } = collectionService.updateCollection({ ...data, actor: toActor(currentUser) });
-        const evaluated = container.services.achievements.evaluateUserCategories(ownerId, [AchievementCategory.COMMUNITY], ["collection"]);
+        const evaluated = await container.services.achievements.evaluateUserCategories(ownerId, [AchievementCategory.COMMUNITY], ["collection"]);
         const unlockedAchievements = ownerId === currentUser.id ? evaluated : [];
 
         return { unlockedAchievements };
@@ -117,7 +118,7 @@ export const postAddMediaToCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const { ownerId } = collectionService.addMediaToCollection({ ...data, actor: toActor(currentUser) });
-        const evaluated = container.services.achievements.evaluateUserCategories(ownerId, [AchievementCategory.COMMUNITY], ["collection"]);
+        const evaluated = await container.services.achievements.evaluateUserCategories(ownerId, [AchievementCategory.COMMUNITY], ["collection"]);
         const unlockedAchievements = ownerId === currentUser.id ? evaluated : [];
 
         return { unlockedAchievements };
@@ -151,12 +152,12 @@ export const postToggleCollectionLike = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const result = collectionService.toggleLike(collectionId, toActor(currentUser));
-        let unlockedAchievements: ReturnType<typeof container.services.achievements.evaluateUserCategories> = [];
+        let unlockedAchievements: UnlockedAchievementToast[] = [];
         if (result.isLiked) {
             const collection = container.repositories.collections.getCollectionById(collectionId);
             if (collection && collection.ownerId !== currentUser.id) {
-                container.services.achievements.evaluateUserCategories(collection.ownerId, [AchievementCategory.COMMUNITY], ["collection-like-received"]);
-                unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection-like-given"]);
+                await container.services.achievements.evaluateUserCategories(collection.ownerId, [AchievementCategory.COMMUNITY], ["collection-like-received"]);
+                unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection-like-given"]);
             }
         }
         return { ...result, unlockedAchievements };
@@ -170,7 +171,7 @@ export const postCopyCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const result = collectionService.copyCollection(collectionId, toActor(currentUser));
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
 
         return { ...result, unlockedAchievements };
     });

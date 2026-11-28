@@ -29,7 +29,7 @@ export const postContinueMedia = createServerFn({ method: "POST" })
         const container = await getContainer();
         const result = container.services.mediaTracking.continueUserMedia({ ...data, userId: currentUser.id });
         const unlockedAchievements = result.completed || result.item !== null
-            ? container.services.achievements.evaluateUserCategories(
+            ? await container.services.achievements.evaluateUserCategories(
                 currentUser.id,
                 [
                     data.mediaType,

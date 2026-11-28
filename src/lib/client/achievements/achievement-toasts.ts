@@ -324,20 +324,32 @@ export const useKonamiCodeAchievement = () => {
 };
 
 
-export const enqueueAchievementToasts = (items: UnlockedAchievementToast[], overflowCount = 0, userId?: number) => {
-    if (items.length === 0) return;
-
+export const enqueueAchievementToasts = (
+    items: UnlockedAchievementToast[],
+    overflowCount = 0,
+    userId?: number,
+    extraSeenCodes?: string[],
+) => {
     const targetUserId = userId ?? activeSessionUserId;
-    const persisted = targetUserId !== null ? readPersistedToastedCodes(targetUserId) : null;
+    const codesToRecord = [
+        ...items.map((item) => item.codeName),
+        ...(extraSeenCodes ?? []),
+    ];
 
-    for (const item of items) {
-        toastedThisSession.add(item.codeName);
-        persisted?.add(item.codeName);
+    if (codesToRecord.length > 0) {
+        const persisted = targetUserId !== null ? readPersistedToastedCodes(targetUserId) : null;
+
+        for (const codeName of codesToRecord) {
+            toastedThisSession.add(codeName);
+            persisted?.add(codeName);
+        }
+
+        if (targetUserId !== null && persisted) {
+            writePersistedToastedCodes(targetUserId, persisted);
+        }
     }
 
-    if (targetUserId !== null && persisted) {
-        writePersistedToastedCodes(targetUserId, persisted);
-    }
+    if (items.length === 0) return;
 
     for (const listener of listeners) {
         listener(items, overflowCount);
@@ -354,6 +366,7 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
     const now = Date.now();
     if (!force && now - lastSyncAt < SYNC_COOLDOWN_MS) return;
 
+    const previousSyncAt = lastSyncAt;
     syncInFlightGeneration = generation;
     lastSyncAt = now;
 
@@ -363,7 +376,7 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
             ? [...new Set([...toastedThisSession, ...readPersistedToastedCodes(userId)])].slice(-200)
             : [];
 
-        const { serverNow, items, totalNew } = await getRecentUnlockedAchievements({
+        const { serverNow, items, totalNew, seenCodes } = await getRecentUnlockedAchievements({
             data: since
                 ? { since, excludeCodes: excludeCodes.length > 0 ? excludeCodes : undefined }
                 : {},
@@ -375,14 +388,19 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
         if (!since || items.length === 0) return;
 
         const unseen = items.filter((item) => !toastedThisSession.has(item.codeName));
-        if (unseen.length === 0) return;
+        if (unseen.length === 0) {
+            enqueueAchievementToasts([], 0, userId, seenCodes);
+            return;
+        }
 
         const overflowCount = Math.max(0, totalNew - items.length);
-        enqueueAchievementToasts(unseen, overflowCount, userId);
+        enqueueAchievementToasts(unseen, overflowCount, userId, seenCodes);
         invalidateAchievementQueries(queryClient);
     }
     catch {
-        // Non-critical background sync, retry on next focus
+        if (generation === sessionGeneration) {
+            lastSyncAt = previousSyncAt;
+        }
     }
     finally {
         if (syncInFlightGeneration === generation) {

@@ -96,15 +96,22 @@ export const postMediaListSettings = createServerFn({ method: "POST" })
         const newlyEnabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
             .filter(([mediaType, enabled]) => enabled === true && !previousActiveMediaTypes.has(mediaType))
             .map(([mediaType]) => mediaType);
+        const hasDisabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
+            .some(([mediaType, enabled]) => enabled === false && previousActiveMediaTypes.has(mediaType));
 
         const unlockedAchievements = newlyEnabledMediaTypes.length > 0
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [
+            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [
                 AchievementCategory.GENERAL,
                 AchievementCategory.COMMUNITY,
                 AchievementCategory.SECRETS,
                 ...newlyEnabledMediaTypes,
             ])
-            : [];
+            : hasDisabledMediaTypes
+                ? await container.services.achievements.evaluateUserCategories(currentUser.id, [
+                    AchievementCategory.GENERAL,
+                    AchievementCategory.COMMUNITY,
+                ])
+                : [];
 
         return { unlockedAchievements };
     });

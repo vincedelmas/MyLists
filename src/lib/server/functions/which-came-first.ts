@@ -43,7 +43,7 @@ export const postAnswerWhichCameFirstRound = createServerFn({ method: "POST" })
         }
 
         const unlockedAchievements = triggers.length > 0
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, categories, triggers)
+            ? await container.services.achievements.evaluateUserCategories(currentUser.id, categories, triggers)
             : [];
 
         return { ...result, unlockedAchievements };

@@ -13,7 +13,7 @@ export const postCreateBook = createServerFn({ method: "POST" })
         const container = await getContainer();
         const { mediaId, status } = await container.services.mediaTracking.createManualBook(currentUser.id, data);
         const triggers = getTriggersForStatus(status, MediaType.BOOKS);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(
             currentUser.id,
             [
                 AchievementCategory.BOOKS,
@@ -34,7 +34,7 @@ export const postUpdateUserBookDetails = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         const result = container.services.mediaTracking.updateUserBookCustomDetails(currentUser.id, data);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(
             currentUser.id,
             [
                 AchievementCategory.BOOKS,

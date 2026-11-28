@@ -62,7 +62,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
     const isRedacted = secret && !completed && !revealed;
 
     const displayCount = formatAchievementCount(count, !completed);
-    const remaining = Math.max(0, Math.ceil(target - count));
+    const remaining = Math.max(0, target - (Math.floor(count * 10) / 10));
 
     return (
         <article

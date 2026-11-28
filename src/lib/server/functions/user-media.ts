@@ -35,7 +35,7 @@ export const postAddMediaToList = createServerFn({ method: "POST" })
         const newState = container.services.mediaTracking.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
         const triggers = getTriggersForStatus(newState.status, mediaType);
 
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [
             mediaType,
             AchievementCategory.GENERAL,
             AchievementCategory.SECRETS,
@@ -58,7 +58,7 @@ export const postUpdateUserMedia = createServerFn({ method: "POST" })
                 ? container.registries.mediaService.get(data.mediaType).getUserSeasons(currentUser.id, data.mediaId)
                 : undefined;
 
-            const unlockedAchievements = container.services.achievements.evaluateUserMediaUpdate(
+            const unlockedAchievements = await container.services.achievements.evaluateUserMediaUpdate(
                 currentUser.id,
                 data.mediaType,
                 data.payload.type,
@@ -114,7 +114,7 @@ export const postUpdateUserCustomCover = createServerFn({ method: "POST" })
 
         const updated = await mediaService.updateUserCustomCover(currentUser.id, data);
         const unlockedAchievements = updated.customCover
-            ? container.services.achievements.evaluateUserCategories(
+            ? await container.services.achievements.evaluateUserCategories(
                 currentUser.id,
                 [AchievementCategory.SECRETS],
                 ["custom-cover"],
@@ -164,7 +164,7 @@ export const postEditUserTag = createServerFn({ method: "POST" })
 
         const savedTag = mediaService.editUserTag(currentUser.id, tag, action, mediaId);
         const unlockedAchievements = action === TagAction.ADD || action === TagAction.RENAME
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["tag"])
+            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["tag"])
             : [];
 
         return { tag: savedTag, tagNames: await mediaService.getTagNames(currentUser.id), unlockedAchievements };

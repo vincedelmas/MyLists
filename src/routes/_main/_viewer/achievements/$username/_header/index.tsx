@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_main/_viewer/achievements/$username/_hea
         achievementQueryOptions: achievementOptions(username),
     }),
     loader: ({ context }) => {
-        return context.queryClient.query({ ...context.achievementQueryOptions, staleTime: "static" });
+        return context.queryClient.query({ ...context.achievementQueryOptions, staleTime: Infinity });
     },
     component: AchievementPage,
 });

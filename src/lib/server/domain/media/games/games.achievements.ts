@@ -3,12 +3,12 @@ import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {games, gamesCompanies, gamesList} from "@/lib/server/database/schema";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {GamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
-import {and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, ne, notInArray, sql} from "drizzle-orm";
+import {and, asc, countDistinct, desc, eq, gte, inArray, isNotNull, notInArray, sql} from "drizzle-orm";
 import {createAchievementQueries, memoizeEvaluation, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
-const GAMES_STATS_MEMO_KEY = Symbol("gamesCompletedStats");
+const GAMES_STATS_MEMO_KEY = Symbol("gamesStats");
 const GAMES_PERFECT_MEMO_KEY = Symbol("gamesPerfectGames");
 
 
@@ -17,86 +17,38 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
     const queries = createAchievementQueries(repository);
 
-    const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+    const getGameStats = (userId?: number, scope?: AchievementEvaluationScope) => {
         return memoizeEvaluation(scope, GAMES_STATS_MEMO_KEY, () => {
+            const completedCond = sql`${gamesList.status} = ${Status.COMPLETED}`;
+            const activeStatusCond = sql`${gamesList.status} NOT IN (${Status.DROPPED}, ${Status.PLANNED})`;
+
             return getDbClient()
                 .select({
                     userId: gamesList.userId,
-                    completed: count(gamesList.mediaId),
-                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${gamesList.playtime} > 0 AND ${gamesList.playtime} <= 300 THEN 1 ELSE 0 END), 0)`,
-                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${games.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${games.releaseDate} < '2005' THEN 1 ELSE 0 END), 0)`,
+                    completed: sql<number>`COALESCE(SUM(CASE WHEN ${completedCond} THEN 1 ELSE 0 END), 0)`,
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${completedCond} AND ${gamesList.playtime} > 0 AND ${gamesList.playtime} <= 300 THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${completedCond} AND ${games.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${games.releaseDate} < '2005' THEN 1 ELSE 0 END), 0)`,
+                    hours: sql<number>`CAST(COALESCE(SUM(${gamesList.playtime}), 0) AS REAL) / ${minutesPerInputUnit}`,
+                    platforms: sql<number>`COUNT(DISTINCT CASE WHEN ${activeStatusCond} THEN ${gamesList.platform} END)`,
+                    perspectives: sql<number>`COUNT(DISTINCT CASE WHEN ${activeStatusCond} THEN NULLIF(${games.playerPerspective}, '') END)`,
+                    longCount: sql<number>`COALESCE(SUM(CASE WHEN ${activeStatusCond} AND ${gamesList.playtime} >= 6000 THEN 1 ELSE 0 END), 0)`,
                 })
                 .from(gamesList)
                 .innerJoin(games, eq(gamesList.mediaId, games.id))
-                .where(and(eq(gamesList.status, Status.COMPLETED), queries.userFilter(userId)))
+                .where(queries.userFilter(userId))
                 .groupBy(gamesList.userId)
                 .all();
         });
     };
 
-    const pickStat = (field: "completed" | "shortCount" | "retroCount"): AchievementCalculation =>
-        (userId, scope) => getCompletedStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
+    const pickStat = (field: "completed" | "shortCount" | "retroCount" | "hours" | "platforms" | "perspectives" | "longCount"): AchievementCalculation =>
+        (userId, scope) => getGameStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
 
     const completedGames = pickStat("completed");
-
-    const timeSpentHours: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: sql<number>`CAST(COALESCE(SUM(${gamesList.playtime}), 0) AS REAL) / ${minutesPerInputUnit}`,
-            })
-            .from(gamesList)
-            .where(queries.userFilter(userId))
-            .groupBy(gamesList.userId)
-            .all();
-    };
-
-    const platforms: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: countDistinct(gamesList.platform),
-            })
-            .from(gamesList)
-            .where(and(
-                isNotNull(gamesList.platform),
-                notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-                queries.userFilter(userId),
-            ))
-            .groupBy(gamesList.userId)
-            .all();
-    };
-
-    const perspectives: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: countDistinct(games.playerPerspective),
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id))
-            .where(and(
-                isNotNull(games.playerPerspective),
-                ne(games.playerPerspective, ""),
-                notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-                queries.userFilter(userId),
-            ))
-            .groupBy(gamesList.userId)
-            .all();
-    };
-
-    const longGames: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: gamesList.userId, value: count(gamesList.mediaId) })
-            .from(gamesList)
-            .where(and(
-                gte(gamesList.playtime, 6000),
-                notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-                queries.userFilter(userId),
-            ))
-            .groupBy(gamesList.userId)
-            .all();
-    };
+    const timeSpentHours = pickStat("hours");
+    const platforms = pickStat("platforms");
+    const perspectives = pickStat("perspectives");
+    const longGames = pickStat("longCount");
 
     const foreverGames: AchievementCalculation = (userId, scope) => {
         const query = getDbClient()

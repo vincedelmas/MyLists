@@ -24,7 +24,7 @@ export const postFollow = createServerFn({ method: "POST" })
 
         const status = socialService.follow(currentUser.id, targetUserId, targetUser.privacy === PrivacyType.PRIVATE);
         const unlockedAchievements = status === SocialState.ACCEPTED
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["follow"])
+            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["follow"])
             : [];
 
         return { status, unlockedAchievements };
@@ -59,7 +59,7 @@ export const postRespondToFollowRequest = createServerFn({ method: "POST" })
 
         if (action === "accept") {
             socialService.acceptFollowRequest(followerId, currentUser.id);
-            container.services.achievements.evaluateUserCategories(followerId, [AchievementCategory.COMMUNITY], ["follow"]);
+            await container.services.achievements.evaluateUserCategories(followerId, [AchievementCategory.COMMUNITY], ["follow"]);
         }
         else {
             socialService.declineFollowRequest(followerId, currentUser.id);

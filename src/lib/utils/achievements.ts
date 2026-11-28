@@ -101,9 +101,10 @@ const UNIT_RULES: Array<[RegExp, [singular: string, plural: string]]> = [
 
 
 export function formatAchievementRemaining(codeName: string, remaining: number) {
-    const safeRemaining = Math.max(1, remaining);
+    const rounded = Number(remaining.toFixed(1));
+    const safeRemaining = rounded > 0 ? rounded : 0.1;
     const match = UNIT_RULES.find(([pattern]) => pattern.test(codeName));
     const [singular, plural] = match ? match[1] : ["title", "titles"];
 
-    return `${formatNumber(safeRemaining)} ${safeRemaining === 1 ? singular : plural}`;
+    return `${formatAchievementCount(safeRemaining)} ${safeRemaining === 1 ? singular : plural}`;
 }

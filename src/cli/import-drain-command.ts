@@ -41,7 +41,7 @@ export const runImportDrainCommand = async (databaseUrl: string) => {
             if (result.userIds.length > 0) {
                 logger.info({ userCount: result.userIds.length }, "Evaluating user achievements after import drain");
                 for (const userId of result.userIds) {
-                    container.services.achievements.evaluateUserAll(userId);
+                    await container.services.achievements.evaluateUserAll(userId);
                 }
             }
         }

@@ -19,7 +19,7 @@ export const postCreateFeatureRequest = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         container.services.featureVotes.createFeatureRequest(currentUser.id, data);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"]);
+        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"]);
         return { unlockedAchievements };
     });
 
@@ -31,7 +31,7 @@ export const postToggleFeatureVote = createServerFn({ method: "POST" })
         const container = await getContainer();
         const { voted } = container.services.featureVotes.toggleFeatureVote(featureId, currentUser.id);
         const unlockedAchievements = voted
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"])
+            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"])
             : [];
         return { unlockedAchievements };
     });

@@ -87,12 +87,12 @@ export class AchievementsService {
 
     // --- Real-Time Single-User Evaluation & Event Unlocks ---------------------
 
-    evaluateUserCategories(
+    async evaluateUserCategories(
         userId: number,
         categories: AchievementCategory[],
         triggers?: readonly AchievementTrigger[],
         scope?: Omit<AchievementEvaluationScope, "memo">,
-    ): UnlockedAchievementToast[] {
+    ): Promise<UnlockedAchievementToast[]> {
         if (categories.length === 0 || (triggers !== undefined && triggers.length === 0)) return [];
 
         try {
@@ -117,7 +117,7 @@ export class AchievementsService {
             const pendingWrites: Array<{
                 ach: Achievement;
                 rows: AchievementCalculationRow[];
-                existing: { count: number; completed: boolean; metadata: AchievementMetadata } | null;
+                existing: { count: number; progress: number; completed: boolean; metadata: AchievementMetadata } | null;
             }> = [];
 
             for (const ach of achievements) {
@@ -147,8 +147,17 @@ export class AchievementsService {
                     if (userRow.monotonic && !completed && (safeValue === 0 || (existing !== null && safeValue <= existing.count))) {
                         continue;
                     }
+                    const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
                     if (!completed && !existing && safeValue === 0 && !newLabel) continue;
-                    if (!completed && existing && existing.count === safeValue && (existing.metadata?.label ?? null) === newLabel) continue;
+                    if (
+                        !completed
+                        && existing
+                        && existing.count === safeValue
+                        && Math.abs(existing.progress - progress) < 0.001
+                        && (existing.metadata?.label ?? null) === newLabel
+                    ) {
+                        continue;
+                    }
                 }
 
                 pendingWrites.push({ ach, rows, existing });
@@ -165,7 +174,7 @@ export class AchievementsService {
             });
 
             if (newlyUnlocked.length > 0) {
-                void this.cacheManager?.del(getUserStatsCacheKey(userId, "overview"));
+                await this.invalidateOverviewStatsCache(userId);
             }
 
             return newlyUnlocked;
@@ -182,7 +191,7 @@ export class AchievementsService {
         updateType: UpdateType,
         status?: Status,
         options?: { mediaId?: number; statusChanged?: boolean; loggedAt?: string },
-    ): UnlockedAchievementToast[] {
+    ): Promise<UnlockedAchievementToast[]> {
         const triggers = getTriggersForMediaUpdate(updateType, status, mediaType, options?.statusChanged);
         return this.evaluateUserCategories(
             userId,
@@ -192,7 +201,7 @@ export class AchievementsService {
         );
     }
 
-    evaluateUserAll(userId: number): UnlockedAchievementToast[] {
+    evaluateUserAll(userId: number): Promise<UnlockedAchievementToast[]> {
         return this.evaluateUserCategories(userId, this.getAllCatalogCategories());
     }
 
@@ -200,17 +209,17 @@ export class AchievementsService {
         return this.repository.getRecentUnlockedAchievements(userId, since, limit, excludeCodes);
     }
 
-    unlockEventAchievement(userId: number, codeName: string, metadata: AchievementMetadata = null): {
+    async unlockEventAchievement(userId: number, codeName: string, metadata: AchievementMetadata = null): Promise<{
         recorded: boolean;
         unlocked: UnlockedAchievementToast | null;
-    } {
+    }> {
         try {
             const ach = this.repository.getAchievementByCodeName(codeName);
             if (!ach) return { unlocked: null, recorded: false };
 
             const unlocked = withTransaction(() => this.repository.unlockEventAchievement(userId, ach, metadata));
             if (unlocked) {
-                void this.cacheManager?.del(getUserStatsCacheKey(userId, "overview"));
+                await this.invalidateOverviewStatsCache(userId);
             }
 
             return { unlocked, recorded: true };
@@ -218,6 +227,16 @@ export class AchievementsService {
         catch (err) {
             logger.warn({ err, userId, codeName }, "Failed to unlock event achievement");
             return { unlocked: null, recorded: false };
+        }
+    }
+
+    private async invalidateOverviewStatsCache(userId: number) {
+        if (!this.cacheManager) return;
+        try {
+            await this.cacheManager.del(getUserStatsCacheKey(userId, "overview"));
+        }
+        catch (err) {
+            logger.warn({ err, userId }, "Failed to invalidate user overview stats cache");
         }
     }
 
@@ -286,9 +305,13 @@ export class AchievementsService {
         const viewerProgressMap = viewerUserId && viewerUserId !== targetUserId
             ? this.repository.getUserProgressMap(viewerUserId)
             : null;
+        const viewerActiveMediaTypes = viewerProgressMap && viewerUserId
+            ? new Set(this.repository.getActiveMediaTypesForUser(viewerUserId))
+            : null;
 
         const itemsWithComparison = items.map((item) => {
-            const viewerEntry = viewerProgressMap?.get(item.id);
+            const viewerAllowed = item.mediaType === null || viewerActiveMediaTypes?.has(item.mediaType);
+            const viewerEntry = viewerAllowed ? viewerProgressMap?.get(item.id) : undefined;
             return {
                 ...item,
                 viewerProgress: viewerProgressMap

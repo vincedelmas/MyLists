@@ -241,7 +241,7 @@ export class AchievementsRepository {
         ach: Achievement,
         rows: AchievementCalculationRow[],
         scopedUserId?: number,
-        preloadedUserProgress?: { count: number; completed: boolean; metadata: AchievementMetadata } | null,
+        preloadedUserProgress?: { count: number; progress: number; completed: boolean; metadata: AchievementMetadata } | null,
         activeUserIds?: Set<number>,
     ): UnlockedAchievementToast[] {
         const db = getDbClient();
@@ -253,6 +253,7 @@ export class AchievementsRepository {
                 .select({
                     userId: userAchievement.userId,
                     count: userAchievement.count,
+                    progress: userAchievement.progress,
                     metadata: userAchievement.metadata,
                     completed: userAchievement.completed,
                 }).from(userAchievement)
@@ -283,15 +284,20 @@ export class AchievementsRepository {
                 if (existing && safeValue <= existing.count) continue;
             }
 
+            const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
             const metadata: AchievementMetadata = row.label ? { label: row.label } : null;
-            if (!completed && existing && existing.count === safeValue && (existing.metadata?.label ?? null) === (metadata?.label ?? null)) {
+            if (
+                !completed
+                && existing
+                && existing.count === safeValue
+                && Math.abs(existing.progress - progress) < 0.001
+                && (existing.metadata?.label ?? null) === (metadata?.label ?? null)
+            ) {
                 continue;
             }
             if (!completed && !existing && safeValue === 0 && !metadata) {
                 continue;
             }
-
-            const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
 
             const saved = db.insert(userAchievement)
                 .values({
@@ -476,18 +482,17 @@ export class AchievementsRepository {
                 ? (eligibleUsersByMedia.get(ach.mediaType) ?? 0)
                 : eligibleGlobalCount;
 
-            if (eligibleUsers === 0) {
-                db.update(achievement).set({ rarity: null }).where(eq(achievement.id, ach.id)).run();
-                continue;
-            }
-
             const completedCount = unlockedByAchievement.get(ach.id) ?? 0;
-            const rarity = completedCount === 0
-                ? 0
-                : Math.max(0.01, Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2))));
+            const nextRarity = eligibleUsers === 0
+                ? null
+                : completedCount === 0
+                    ? 0
+                    : Math.max(0.01, Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2))));
+
+            if (ach.rarity === nextRarity) continue;
 
             db.update(achievement)
-                .set({ rarity })
+                .set({ rarity: nextRarity })
                 .where(eq(achievement.id, ach.id))
                 .run();
         }
@@ -496,12 +501,13 @@ export class AchievementsRepository {
     static getRecentUnlockedAchievements(userId: number, since?: string, limit = 3, excludeCodes?: string[]): {
         totalNew: number;
         serverNow: string;
+        seenCodes: string[];
         items: UnlockedAchievementToast[];
     } {
         const db = getDbClient();
 
         const serverNow = db.get<{ now: string }>(sql`SELECT datetime('now') AS now`)!.now;
-        if (!since) return { serverNow, totalNew: 0, items: [] };
+        if (!since) return { serverNow, totalNew: 0, seenCodes: [], items: [] };
 
         const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
         const visibilityCondition = activeMediaTypes.length > 0
@@ -531,6 +537,7 @@ export class AchievementsRepository {
         return {
             serverNow,
             totalNew: sorted.length,
+            seenCodes: sorted.map((row) => row.achievement.codeName),
             items: sorted.slice(0, limit).map((row) => toUnlockedToast(row.achievement, row.metadata ?? null)),
         };
     }

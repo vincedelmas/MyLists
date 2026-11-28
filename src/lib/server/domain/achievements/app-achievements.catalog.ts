@@ -1,6 +1,8 @@
+import {getDbClient} from "@/lib/server/database/async-storage";
+import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, max, ne, or, SQL, sql} from "drizzle-orm";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
-import {getDbClient} from "@/lib/server/database/async-storage";
+import {AchievementCalculation, AchievementCatalog, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 import {
     collectionItems,
     collectionLikes,
@@ -21,22 +23,15 @@ import {
     whichCameFirstRounds,
     whichCameFirstRuns,
 } from "@/lib/server/database/schema";
-import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
-import {
-    AchievementCalculation,
-    AchievementCatalog,
-    AchievementEvaluationScope,
-    defineAchievementCatalog,
-} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
 const ALL_MEDIA_TYPES = Object.values(MediaType);
+const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
-const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 
 
-function buildActiveMediaBranch(mediaType: MediaType, userId?: number, mediaId?: number): SQL {
+const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?: number): SQL => {
     const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
     const mediaClause = mediaId !== undefined ? sql`AND l.media_id = ${mediaId}` : sql``;
 
@@ -86,27 +81,24 @@ function buildActiveMediaBranch(mediaType: MediaType, userId?: number, mediaId?:
                 WHERE 1 = 1 ${userClause} ${mediaClause}
             `;
     }
-}
+};
 
 
-function getUserActiveMediaTypes(userId: number, scope?: AchievementEvaluationScope): readonly MediaType[] {
+const getUserActiveMediaTypes = (userId: number, scope?: AchievementEvaluationScope): readonly MediaType[] => {
     if (scope?.activeMediaTypes) return scope.activeMediaTypes;
-    return memoizeEvaluation(scope, ACTIVE_MEDIA_TYPES_MEMO_KEY, () =>
-        getDbClient()
+
+    return memoizeEvaluation(scope, ACTIVE_MEDIA_TYPES_MEMO_KEY, () => {
+        return getDbClient()
             .select({ mediaType: userMediaSettings.mediaType })
             .from(userMediaSettings)
             .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
             .all()
-            .map((row) => row.mediaType),
-    );
-}
+            .map((row) => row.mediaType);
+    });
+};
 
 
-function resolveTargetMediaTypes(
-    eligible: readonly MediaType[],
-    userId?: number,
-    scope?: AchievementEvaluationScope,
-): readonly MediaType[] {
+const resolveTargetMediaTypes = (eligible: readonly MediaType[], userId?: number, scope?: AchievementEvaluationScope): readonly MediaType[] => {
     const allowed = userId !== undefined
         ? eligible.filter((mt) => getUserActiveMediaTypes(userId, scope).includes(mt))
         : eligible;
@@ -114,19 +106,16 @@ function resolveTargetMediaTypes(
     if (scope?.mediaType) {
         return allowed.includes(scope.mediaType) ? [scope.mediaType] : [];
     }
+
     return allowed;
-}
+};
 
 
-function buildActiveMediaSource(userId?: number, scope?: AchievementEvaluationScope): SQL | null {
+const buildActiveMediaSource = (userId?: number, scope?: AchievementEvaluationScope): SQL | null => {
     const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
     if (mediaTypes.length === 0) return null;
 
-    const union = sql.join(
-        mediaTypes.map((mt) => buildActiveMediaBranch(mt, userId, scope?.mediaId)),
-        sql` UNION ALL `,
-    );
-
+    const union = sql.join(mediaTypes.map((mt) => buildActiveMediaBranch(mt, userId, scope?.mediaId)), sql` UNION ALL `);
     if (userId !== undefined) return union;
 
     return sql`
@@ -137,79 +126,76 @@ function buildActiveMediaSource(userId?: number, scope?: AchievementEvaluationSc
            AND ums.media_type = raw.media_type
            AND ums.active = 1
     `;
-}
+};
 
 
-function finishSingleTargetSecret(
-    rows: { userId: number; label: string | null }[],
-    userId?: number,
-    scope?: AchievementEvaluationScope,
-) {
+const finishSingleTargetSecret = (rows: { userId: number; label: string | null }[], userId?: number, scope?: AchievementEvaluationScope) => {
     if (userId !== undefined) {
         const first = rows[0];
         if (first) return [{ userId: first.userId, value: 1, label: first.label }];
+
         return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
     }
+
     return summarizeLabeledRows(rows);
-}
+};
 
 
-export function createAppAchievementCatalogs(): AchievementCatalog[] {
+export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     const getUserMediaSettingsSummary = (userId?: number, scope?: AchievementEvaluationScope) => {
         return memoizeEvaluation(scope, USER_MEDIA_SETTINGS_MEMO_KEY, () => {
-            const completedExpr = sql`CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Completed'), 0) AS INTEGER)`;
             const plannedExpr = sql`CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Planned'), 0) AS INTEGER)`;
             const droppedExpr = sql`CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Dropped'), 0) AS INTEGER)`;
+            const completedExpr = sql`CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Completed'), 0) AS INTEGER)`;
 
             return getDbClient()
                 .select({
                     userId: userMediaSettings.userId,
-                    polymath: sql<number>`COALESCE(SUM(CASE WHEN ${completedExpr} >= 1 THEN 1 ELSE 0 END), 0)`,
-                    completed: sql<number>`COALESCE(SUM(${completedExpr}), 0)`,
-                    rated: sql<number>`COALESCE(SUM(${userMediaSettings.entriesRated}), 0)`,
-                    commented: sql<number>`COALESCE(SUM(${userMediaSettings.entriesCommented}), 0)`,
-                    favorites: sql<number>`COALESCE(SUM(${userMediaSettings.entriesFavorites}), 0)`,
-                    redo: sql<number>`COALESCE(SUM(${userMediaSettings.totalRedo}), 0)`,
-                    hours: sql<number>`COALESCE(SUM(${userMediaSettings.timeSpent}), 0) / 60.0`,
                     planned: sql<number>`COALESCE(SUM(${plannedExpr}), 0)`,
                     dropped: sql<number>`COALESCE(SUM(${droppedExpr}), 0)`,
-                })
-                .from(userMediaSettings)
+                    completed: sql<number>`COALESCE(SUM(${completedExpr}), 0)`,
+                    redo: sql<number>`COALESCE(SUM(${userMediaSettings.totalRedo}), 0)`,
+                    rated: sql<number>`COALESCE(SUM(${userMediaSettings.entriesRated}), 0)`,
+                    hours: sql<number>`COALESCE(SUM(${userMediaSettings.timeSpent}), 0) / 60.0`,
+                    commented: sql<number>`COALESCE(SUM(${userMediaSettings.entriesCommented}), 0)`,
+                    favorites: sql<number>`COALESCE(SUM(${userMediaSettings.entriesFavorites}), 0)`,
+                    polymath: sql<number>`COALESCE(SUM(CASE WHEN ${completedExpr} >= 1 THEN 1 ELSE 0 END), 0)`,
+                }).from(userMediaSettings)
                 .where(and(
                     eq(userMediaSettings.active, true),
                     userId !== undefined ? eq(userMediaSettings.userId, userId) : undefined,
-                ))
-                .groupBy(userMediaSettings.userId)
+                )).groupBy(userMediaSettings.userId)
                 .all();
         });
     };
 
-    const pickSettingsStat = (field: "polymath" | "completed" | "rated" | "commented" | "favorites" | "redo" | "hours"): AchievementCalculation =>
-        (userId, scope) => getUserMediaSettingsSummary(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
+    const pickSettingsStat = (field: "polymath" | "completed" | "rated" | "commented" | "favorites" | "redo" | "hours"): AchievementCalculation => {
+        return (userId, scope) => {
+            return getUserMediaSettingsSummary(userId, scope).map(row => ({ userId: row.userId, value: row[field] }));
+        }
+    }
 
     // --- General / Cross-Media ------------------------------------------------
 
+    const totalRedo = pickSettingsStat("redo");
+    const totalRated = pickSettingsStat("rated");
+    const totalHours = pickSettingsStat("hours");
     const polymath = pickSettingsStat("polymath");
     const totalCompleted = pickSettingsStat("completed");
-    const totalRated = pickSettingsStat("rated");
     const totalCommented = pickSettingsStat("commented");
     const totalFavorites = pickSettingsStat("favorites");
-    const totalRedo = pickSettingsStat("redo");
-    const totalHours = pickSettingsStat("hours");
 
     const activeMonths: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({
                 userId: userMediaMonthlyActivity.userId,
                 value: countDistinct(userMediaMonthlyActivity.monthBucket),
-            })
-            .from(userMediaMonthlyActivity)
+            }).from(userMediaMonthlyActivity)
             .innerJoin(userMediaSettings, and(
                 eq(userMediaSettings.userId, userMediaMonthlyActivity.userId),
                 eq(userMediaSettings.mediaType, userMediaMonthlyActivity.mediaType),
                 eq(userMediaSettings.active, true),
-            ))
-            .where(and(
+            )).where(and(
                 eq(userMediaMonthlyActivity.hidden, false),
                 or(
                     sql`${userMediaMonthlyActivity.progressGained} > 0`,
@@ -217,8 +203,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                     eq(userMediaMonthlyActivity.hadCompletion, true),
                 ),
                 userId !== undefined ? eq(userMediaMonthlyActivity.userId, userId) : undefined,
-            ))
-            .groupBy(userMediaMonthlyActivity.userId)
+            )).groupBy(userMediaMonthlyActivity.userId)
             .all();
     };
 
@@ -228,27 +213,23 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 userId: userMediaMonthlyActivity.userId,
                 monthBucket: userMediaMonthlyActivity.monthBucket,
                 mediaCount: countDistinct(userMediaMonthlyActivity.mediaType).as("media_count"),
-            })
-            .from(userMediaMonthlyActivity)
+            }).from(userMediaMonthlyActivity)
             .innerJoin(userMediaSettings, and(
                 eq(userMediaSettings.userId, userMediaMonthlyActivity.userId),
                 eq(userMediaSettings.mediaType, userMediaMonthlyActivity.mediaType),
                 eq(userMediaSettings.active, true),
-            ))
-            .where(and(
+            )).where(and(
                 eq(userMediaMonthlyActivity.hidden, false),
                 eq(userMediaMonthlyActivity.hadCompletion, true),
                 userId !== undefined ? eq(userMediaMonthlyActivity.userId, userId) : undefined,
-            ))
-            .groupBy(userMediaMonthlyActivity.userId, userMediaMonthlyActivity.monthBucket)
+            )).groupBy(userMediaMonthlyActivity.userId, userMediaMonthlyActivity.monthBucket)
             .as("monthly_distinct");
 
         return getDbClient()
             .select({
                 userId: monthlyDistinct.userId,
                 value: sql<number>`COALESCE(MAX(${monthlyDistinct.mediaCount}), 0)`,
-            })
-            .from(monthlyDistinct)
+            }).from(monthlyDistinct)
             .groupBy(monthlyDistinct.userId)
             .all();
     };
@@ -268,31 +249,35 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                       AND COALESCE(NULLIF(trim(l.custom_release_date), ''), NULLIF(trim(m.release_date), '')) GLOB '[12][0-9][0-9][0-9]*' ${userClause}
                 `;
             }
+
             const listTable = sql.raw(`${mt}_list`);
             const mediaTable = sql.raw(mt);
+
             return sql`
                 SELECT l.user_id, ${mt} AS media_type, m.release_date
                 FROM ${listTable} l INNER JOIN ${mediaTable} m ON m.id = l.media_id
                 WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
             `;
         });
+
         const activeJoin = userId !== undefined
             ? sql``
             : sql`INNER JOIN user_media_settings ums ON ums.user_id = raw.user_id AND ums.media_type = raw.media_type AND ums.active = 1`;
 
-        return getDbClient().all<{ userId: number; value: number }>(sql`
-            SELECT
-                raw.user_id AS userId,
-                COUNT(DISTINCT (CAST(substr(raw.release_date, 1, 4) AS INTEGER) / 10)) AS value
-            FROM (${sql.join(branches, sql` UNION ALL `)}) AS raw
-            ${activeJoin}
-            GROUP BY raw.user_id
-        `);
+        return getDbClient()
+            .all<{ userId: number; value: number }>(sql`
+                SELECT
+                    raw.user_id AS userId,
+                    COUNT(DISTINCT (CAST(substr(raw.release_date, 1, 4) AS INTEGER) / 10)) AS value
+                FROM (${sql.join(branches, sql` UNION ALL `)}) AS raw
+                ${activeJoin}
+                GROUP BY raw.user_id
+            `);
     };
 
     const generalCatalog = defineAchievementCatalog({
-        category: AchievementCategory.GENERAL,
         mediaType: null,
+        category: AchievementCategory.GENERAL,
         entries: {
             general_polymath_3: {
                 name: "Media Polymath",
@@ -474,13 +459,11 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: mediadleStats.userId,
                 value: sql<number>`COALESCE(SUM(${mediadleStats.totalWon}), 0)`,
-            })
-            .from(mediadleStats)
+            }).from(mediadleStats)
             .where(and(
                 eq(mediadleStats.mediaType, MediaType.MOVIES),
                 userId !== undefined ? eq(mediadleStats.userId, userId) : undefined,
-            ))
-            .groupBy(mediadleStats.userId)
+            )).groupBy(mediadleStats.userId)
             .all();
     };
 
@@ -489,13 +472,11 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: mediadleStats.userId,
                 value: sql<number>`COALESCE(MAX(${mediadleStats.bestStreak}), 0)`,
-            })
-            .from(mediadleStats)
+            }).from(mediadleStats)
             .where(and(
                 eq(mediadleStats.mediaType, MediaType.MOVIES),
                 userId !== undefined ? eq(mediadleStats.userId, userId) : undefined,
-            ))
-            .groupBy(mediadleStats.userId)
+            )).groupBy(mediadleStats.userId)
             .all();
     };
 
@@ -504,8 +485,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: userMediadleProgress.userId,
                 label: movies.name,
-            })
-            .from(userMediadleProgress)
+            }).from(userMediadleProgress)
             .innerJoin(dailyMediadle, eq(userMediadleProgress.dailyMediadleId, dailyMediadle.id))
             .innerJoin(movies, eq(dailyMediadle.mediaId, movies.id))
             .where(and(
@@ -513,8 +493,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 eq(userMediadleProgress.succeeded, true),
                 eq(userMediadleProgress.attempts, 1),
                 userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
-            ))
-            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
+            )).orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
 
         if (userId !== undefined) {
             const match = query.limit(1).get();
@@ -529,8 +508,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: whichCameFirstRuns.userId,
                 value: sql<number>`COALESCE(${max(whichCameFirstRuns.score)}, 0)`,
-            })
-            .from(whichCameFirstRuns)
+            }).from(whichCameFirstRuns)
             .where(userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined)
             .groupBy(whichCameFirstRuns.userId)
             .all();
@@ -541,13 +519,11 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: whichCameFirstRuns.userId,
                 value: sql<number>`COALESCE(${max(whichCameFirstRuns.score)}, 0)`,
-            })
-            .from(whichCameFirstRuns)
+            }).from(whichCameFirstRuns)
             .where(and(
                 sql`json_array_length(${whichCameFirstRuns.selectedMediaTypes}) >= 4`,
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
-            ))
-            .groupBy(whichCameFirstRuns.userId)
+            )).groupBy(whichCameFirstRuns.userId)
             .all();
     };
 
@@ -556,15 +532,13 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: whichCameFirstRuns.userId,
                 value: count(whichCameFirstRounds.id),
-            })
-            .from(whichCameFirstRounds)
+            }).from(whichCameFirstRounds)
             .innerJoin(whichCameFirstRuns, eq(whichCameFirstRounds.runId, whichCameFirstRuns.id))
             .where(and(
                 eq(whichCameFirstRounds.correct, true),
                 sql`ABS(julianday(${whichCameFirstRounds.leftReleaseDate}) - julianday(${whichCameFirstRounds.rightReleaseDate})) < 180`,
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
-            ))
-            .groupBy(whichCameFirstRuns.userId)
+            )).groupBy(whichCameFirstRuns.userId)
             .all();
     };
 
@@ -573,19 +547,17 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: whichCameFirstRuns.userId,
                 value: count(whichCameFirstRuns.id),
-            })
-            .from(whichCameFirstRuns)
+            }).from(whichCameFirstRuns)
             .where(and(
                 inArray(whichCameFirstRuns.status, ["won", "lost", "exhausted"]),
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
-            ))
-            .groupBy(whichCameFirstRuns.userId)
+            )).groupBy(whichCameFirstRuns.userId)
             .all();
     };
 
     const minigamesCatalog = defineAchievementCatalog({
-        category: AchievementCategory.MINIGAMES,
         mediaType: null,
+        category: AchievementCategory.MINIGAMES,
         entries: {
             minigames_moviedle_first: {
                 name: "Pixel Detective",
@@ -718,8 +690,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .where(and(
                 eq(collections.privacy, PrivacyType.PUBLIC),
                 userId !== undefined ? eq(collections.ownerId, userId) : undefined,
-            ))
-            .groupBy(collections.ownerId)
+            )).groupBy(collections.ownerId)
             .all();
     };
 
@@ -728,14 +699,12 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: collections.ownerId,
                 value: count(collectionLikes.id),
-            })
-            .from(collectionLikes)
+            }).from(collectionLikes)
             .innerJoin(collections, eq(collectionLikes.collectionId, collections.id))
             .where(and(
                 ne(collections.ownerId, collectionLikes.userId),
                 userId !== undefined ? eq(collections.ownerId, userId) : undefined,
-            ))
-            .groupBy(collections.ownerId)
+            )).groupBy(collections.ownerId)
             .all();
     };
 
@@ -744,14 +713,12 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: collections.ownerId,
                 value: count(collectionItems.id),
-            })
-            .from(collectionItems)
+            }).from(collectionItems)
             .innerJoin(collections, eq(collectionItems.collectionId, collections.id))
             .where(and(
                 sql`${collectionItems.annotation} IS NOT NULL AND trim(${collectionItems.annotation}) <> ''`,
                 userId !== undefined ? eq(collections.ownerId, userId) : undefined,
-            ))
-            .groupBy(collections.ownerId)
+            )).groupBy(collections.ownerId)
             .all();
     };
 
@@ -761,8 +728,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 userId: collections.ownerId,
                 collectionId: collectionItems.collectionId,
                 typeCount: countDistinct(collectionItems.mediaType).as("type_count"),
-            })
-            .from(collectionItems)
+            }).from(collectionItems)
             .innerJoin(collections, eq(collectionItems.collectionId, collections.id))
             .where(userId !== undefined ? eq(collections.ownerId, userId) : undefined)
             .groupBy(collections.ownerId, collectionItems.collectionId)
@@ -772,8 +738,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: perCollection.userId,
                 value: sql<number>`COALESCE(MAX(${perCollection.typeCount}), 0)`,
-            })
-            .from(perCollection)
+            }).from(perCollection)
             .groupBy(perCollection.userId)
             .all();
     };
@@ -783,14 +748,12 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: collectionLikes.userId,
                 value: count(collectionLikes.id),
-            })
-            .from(collectionLikes)
+            }).from(collectionLikes)
             .innerJoin(collections, eq(collectionLikes.collectionId, collections.id))
             .where(and(
                 ne(collections.ownerId, collectionLikes.userId),
                 userId !== undefined ? eq(collectionLikes.userId, userId) : undefined,
-            ))
-            .groupBy(collectionLikes.userId)
+            )).groupBy(collectionLikes.userId)
             .all();
     };
 
@@ -811,8 +774,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 eq(userMediaSettings.userId, mediaTags.userId),
                 eq(userMediaSettings.mediaType, mediaTags.mediaType),
                 eq(userMediaSettings.active, true),
-            ))
-            .where(userId !== undefined ? eq(mediaTags.userId, userId) : undefined)
+            )).where(userId !== undefined ? eq(mediaTags.userId, userId) : undefined)
             .groupBy(mediaTags.userId)
             .all();
     };
@@ -830,6 +792,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 FROM ${tagsTable} t INNER JOIN ${listTable} l ON l.id = t.list_id ${userClause}
             `;
         });
+
         const activeJoin = userId !== undefined
             ? sql``
             : sql`INNER JOIN user_media_settings ums ON ums.user_id = tagged.user_id AND ums.media_type = tagged.media_type AND ums.active = 1`;
@@ -849,13 +812,13 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .where(and(
                 eq(followers.status, SocialState.ACCEPTED),
                 userId !== undefined ? eq(followers.followerId, userId) : undefined,
-            ))
-            .groupBy(followers.followerId)
+            )).groupBy(followers.followerId)
             .all();
     };
 
     const featureEngagement: AchievementCalculation = (userId) => {
         const userFilterVotes = userId !== undefined ? sql`WHERE user_id = ${userId}` : sql``;
+
         const userFilterReqs = userId !== undefined
             ? sql`WHERE created_by = ${userId}`
             : sql`WHERE created_by IS NOT NULL`;
@@ -872,8 +835,8 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     };
 
     const communityCatalog = defineAchievementCatalog({
-        category: AchievementCategory.COMMUNITY,
         mediaType: null,
+        category: AchievementCategory.COMMUNITY,
         entries: {
             community_collection_first: {
                 name: "Curator in the Making",
@@ -998,8 +961,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 eq(whichCameFirstRuns.status, "lost"),
                 eq(whichCameFirstRuns.score, 0),
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
-            ))
-            .groupBy(whichCameFirstRuns.userId)
+            )).groupBy(whichCameFirstRuns.userId)
             .all();
     };
 
@@ -1008,8 +970,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: userMediadleProgress.userId,
                 label: movies.name,
-            })
-            .from(userMediadleProgress)
+            }).from(userMediadleProgress)
             .innerJoin(dailyMediadle, eq(userMediadleProgress.dailyMediadleId, dailyMediadle.id))
             .innerJoin(movies, eq(dailyMediadle.mediaId, movies.id))
             .where(and(
@@ -1017,8 +978,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 eq(userMediadleProgress.succeeded, true),
                 eq(userMediadleProgress.attempts, dailyMediadle.pixelationLevels),
                 userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
-            ))
-            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
+            )).orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
 
         if (userId !== undefined) {
             const match = query.limit(1).get();
@@ -1031,17 +991,20 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     const harshCritic: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
         if (!source) return finishSingleTargetSecret([], userId, scope);
+
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${source}) AS all_media
-            WHERE all_media.rating IS NOT NULL
-              AND all_media.rating <= 2
-              AND all_media.comment IS NOT NULL
-              AND trim(all_media.comment) <> ''
-            ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
-            ${limitClause}
-        `);
+
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT all_media.user_id AS userId, all_media.title AS label
+                FROM (${source}) AS all_media
+                WHERE all_media.rating IS NOT NULL
+                  AND all_media.rating <= 2
+                  AND all_media.comment IS NOT NULL
+                  AND trim(all_media.comment) <> ''
+                ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
@@ -1049,37 +1012,38 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     const backlogSlayer: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
         if (!source) return finishSingleTargetSecret([], userId, scope);
+
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${source}) AS all_media
-            INNER JOIN user_media_update u
-                ON u.user_id = all_media.user_id
-               AND u.media_type = all_media.media_type
-               AND u.media_id = all_media.media_id
-            WHERE all_media.status = ${Status.COMPLETED}
-              AND all_media.added_at IS NOT NULL
-              AND u.update_type = ${UpdateType.STATUS}
-              AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
-              AND json_extract(u.payload, '$.old_value') IS NOT NULL
-              AND json_extract(u.payload, '$.old_value') <> ${Status.COMPLETED}
-              AND (julianday(u.timestamp) - julianday(all_media.added_at)) >= 365
-            ORDER BY u.timestamp DESC, all_media.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT all_media.user_id AS userId, all_media.title AS label
+                FROM (${source}) AS all_media
+                INNER JOIN user_media_update u
+                    ON u.user_id = all_media.user_id
+                   AND u.media_type = all_media.media_type
+                   AND u.media_id = all_media.media_id
+                WHERE all_media.status = ${Status.COMPLETED}
+                  AND all_media.added_at IS NOT NULL
+                  AND u.update_type = ${UpdateType.STATUS}
+                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+                  AND json_extract(u.payload, '$.old_value') IS NOT NULL
+                  AND json_extract(u.payload, '$.old_value') <> ${Status.COMPLETED}
+                  AND (julianday(u.timestamp) - julianday(all_media.added_at)) >= 365
+                ORDER BY u.timestamp DESC, all_media.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const superfan: AchievementCalculation = (userId, scope) => {
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
         const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
 
         const targetTypes = resolveTargetMediaTypes(
             [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
-            userId,
-            scope,
+            userId, scope,
         );
 
         if (targetTypes.length === 0) {
@@ -1130,17 +1094,19 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                     return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, 0 AS max_redo, '' AS added_at, '' AS last_updated WHERE 0`;
             }
         });
+
         const activeJoin = userId !== undefined
             ? sql``
             : sql`INNER JOIN user_media_settings ums ON ums.user_id = repeats.user_id AND ums.media_type = repeats.media_type AND ums.active = 1`;
 
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT repeats.user_id AS userId, repeats.title AS label
-            FROM (${sql.join(branches, sql` UNION ALL `)}) AS repeats
-            ${activeJoin}
-            ORDER BY repeats.max_redo DESC, COALESCE(repeats.last_updated, repeats.added_at) DESC, repeats.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT repeats.user_id AS userId, repeats.title AS label
+                FROM (${sql.join(branches, sql` UNION ALL `)}) AS repeats
+                ${activeJoin}
+                ORDER BY repeats.max_redo DESC, COALESCE(repeats.last_updated, repeats.added_at) DESC, repeats.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
@@ -1148,17 +1114,19 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     const loveLetter: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
         if (!source) return finishSingleTargetSecret([], userId, scope);
+
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${source}) AS all_media
-            WHERE all_media.rating = 10
-              AND all_media.favorite = 1
-              AND all_media.comment IS NOT NULL
-              AND trim(all_media.comment) <> ''
-            ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT all_media.user_id AS userId, all_media.title AS label
+                FROM (${source}) AS all_media
+                WHERE all_media.rating = 10
+                  AND all_media.favorite = 1
+                  AND all_media.comment IS NOT NULL
+                  AND trim(all_media.comment) <> ''
+                ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
@@ -1166,37 +1134,38 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     const dayOne: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
         if (!source) return finishSingleTargetSecret([], userId, scope);
+
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${source}) AS all_media
-            INNER JOIN user_media_update u
-                ON u.user_id = all_media.user_id
-               AND u.media_type = all_media.media_type
-               AND u.media_id = all_media.media_id
-            WHERE all_media.status = ${Status.COMPLETED}
-              AND u.update_type = ${UpdateType.STATUS}
-              AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
-              AND all_media.release_date IS NOT NULL
-              AND substr(all_media.release_date, 1, 10) GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]'
-              AND (julianday(substr(u.timestamp, 1, 10)) - julianday(substr(all_media.release_date, 1, 10))) BETWEEN -1 AND 3
-              AND (all_media.added_at IS NULL OR julianday(substr(u.timestamp, 1, 10)) >= julianday(substr(all_media.added_at, 1, 10)) - 1)
-            ORDER BY u.timestamp DESC, all_media.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT all_media.user_id AS userId, all_media.title AS label
+                FROM (${source}) AS all_media
+                INNER JOIN user_media_update u
+                    ON u.user_id = all_media.user_id
+                   AND u.media_type = all_media.media_type
+                   AND u.media_id = all_media.media_id
+                WHERE all_media.status = ${Status.COMPLETED}
+                  AND u.update_type = ${UpdateType.STATUS}
+                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+                  AND all_media.release_date IS NOT NULL
+                  AND substr(all_media.release_date, 1, 10) GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]'
+                  AND (julianday(substr(u.timestamp, 1, 10)) - julianday(substr(all_media.release_date, 1, 10))) BETWEEN -1 AND 3
+                  AND (all_media.added_at IS NULL OR julianday(substr(u.timestamp, 1, 10)) >= julianday(substr(all_media.added_at, 1, 10)) - 1)
+                ORDER BY u.timestamp DESC, all_media.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const sunkCost: AchievementCalculation = (userId, scope) => {
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
         const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
 
         const targetTypes = resolveTargetMediaTypes(
             [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
-            userId,
-            scope,
+            userId, scope,
         );
 
         if (targetTypes.length === 0) {
@@ -1274,13 +1243,14 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             ? sql``
             : sql`INNER JOIN user_media_settings ums ON ums.user_id = dropped.user_id AND ums.media_type = dropped.media_type AND ums.active = 1`;
 
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT dropped.user_id AS userId, dropped.title AS label
-            FROM (${sql.join(branches, sql` UNION ALL `)}) AS dropped
-            ${activeJoin}
-            ORDER BY COALESCE(dropped.last_updated, dropped.added_at) DESC, dropped.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT dropped.user_id AS userId, dropped.title AS label
+                FROM (${sql.join(branches, sql` UNION ALL `)}) AS dropped
+                ${activeJoin}
+                ORDER BY COALESCE(dropped.last_updated, dropped.added_at) DESC, dropped.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
@@ -1288,23 +1258,25 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     const changeOfHeart: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
         if (!source) return finishSingleTargetSecret([], userId, scope);
+
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${source}) AS all_media
-            INNER JOIN user_media_update u
-                ON u.user_id = all_media.user_id
-               AND u.media_type = all_media.media_type
-               AND u.media_id = all_media.media_id
-            WHERE all_media.status = ${Status.COMPLETED}
-              AND u.update_type = ${UpdateType.STATUS}
-              AND (
-                  json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
-                  OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
-              )
-            ORDER BY u.timestamp DESC, all_media.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT all_media.user_id AS userId, all_media.title AS label
+                FROM (${source}) AS all_media
+                INNER JOIN user_media_update u
+                    ON u.user_id = all_media.user_id
+                   AND u.media_type = all_media.media_type
+                   AND u.media_id = all_media.media_id
+                WHERE all_media.status = ${Status.COMPLETED}
+                  AND u.update_type = ${UpdateType.STATUS}
+                  AND (
+                      json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
+                      OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
+                  )
+                ORDER BY u.timestamp DESC, all_media.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
@@ -1313,20 +1285,18 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
         return memoizeEvaluation(scope, GAMES_HLTB_SECRETS_MEMO_KEY, () => {
             return getDbClient()
                 .select({
-                    userId: gamesList.userId,
                     label: games.name,
+                    userId: gamesList.userId,
                     playtime: gamesList.playtime,
                     hltbMainTime: games.hltbMainTime,
                     lastUpdated: gamesList.lastUpdated,
-                })
-                .from(gamesList)
+                }).from(gamesList)
                 .innerJoin(games, eq(gamesList.mediaId, games.id))
                 .innerJoin(userMediaSettings, and(
                     eq(userMediaSettings.userId, gamesList.userId),
                     eq(userMediaSettings.mediaType, MediaType.GAMES),
                     eq(userMediaSettings.active, true),
-                ))
-                .where(and(
+                )).where(and(
                     eq(gamesList.status, Status.COMPLETED),
                     gte(games.hltbMainTime, 5),
                     or(
@@ -1335,8 +1305,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                     ),
                     userId !== undefined ? eq(gamesList.userId, userId) : undefined,
                     scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
-                ))
-                .all();
+                )).all();
         });
     };
 
@@ -1361,14 +1330,16 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             const month = scope.loggedAt
                 ? scope.loggedAt.slice(5, 7)
                 : String(new Date().getUTCMonth() + 1).padStart(2, "0");
+
             if (month !== "10") {
                 return [{ userId, value: 0, monotonic: true }];
             }
         }
 
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
         const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
         const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
         if (mediaTypes.length === 0) return finishSingleTargetSecret([], userId, scope);
 
@@ -1376,9 +1347,11 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             const titleExpr = mt === MediaType.BOOKS
                 ? sql.raw("COALESCE(NULLIF(trim(l.custom_title), ''), m.name)")
                 : sql.raw("m.name");
-            const listTable = sql.raw(`${mt}_list`);
+
             const mediaTable = sql.raw(mt);
+            const listTable = sql.raw(`${mt}_list`);
             const genreTable = sql.raw(`${mt}_genre`);
+
             const activeJoin = userId !== undefined
                 ? sql``
                 : sql`INNER JOIN user_media_settings ums ON ums.user_id = l.user_id AND ums.media_type = ${mt} AND ums.active = 1`;
@@ -1405,75 +1378,84 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             `;
         });
 
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT matches.user_id AS userId, matches.title AS label
-            FROM (${sql.join(branches, sql` UNION ALL `)}) AS matches
-            ORDER BY matches.timestamp DESC, matches.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT matches.user_id AS userId, matches.title AS label
+                FROM (${sql.join(branches, sql` UNION ALL `)}) AS matches
+                ORDER BY matches.timestamp DESC, matches.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const tripleFeature: AchievementCalculation = (userId, scope) => {
         const userClause = userId !== undefined ? sql`AND u.user_id = ${userId}` : sql``;
+
         const recentClause = userId !== undefined && scope?.mediaId !== undefined
             ? scope.loggedAt
                 ? sql`AND u.timestamp >= ${`${scope.loggedAt} 00:00:00`} AND u.timestamp <= ${`${scope.loggedAt} 23:59:59`}`
                 : sql`AND u.timestamp >= datetime('now', '-2 days')`
             : sql``;
 
-        const rows = getDbClient().all<{ userId: number; value: number }>(sql`
-            SELECT day_counts.user_id AS userId, 1 AS value
-            FROM (
-                SELECT u.user_id, substr(u.timestamp, 1, 10) AS day
-                FROM user_media_update u
-                INNER JOIN user_media_settings ums
-                    ON ums.user_id = u.user_id
-                   AND ums.media_type = 'movies'
-                   AND ums.active = 1
-                WHERE u.media_type = 'movies'
-                  AND u.update_type = ${UpdateType.STATUS}
-                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
-                  ${userClause}
-                  ${recentClause}
-                GROUP BY u.user_id, substr(u.timestamp, 1, 10)
-                HAVING COUNT(DISTINCT u.media_id) >= 3
-            ) AS day_counts
-            GROUP BY day_counts.user_id
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; value: number }>(sql`
+                SELECT day_counts.user_id AS userId, 1 AS value
+                FROM (
+                    SELECT u.user_id, substr(u.timestamp, 1, 10) AS day
+                    FROM user_media_update u
+                    INNER JOIN user_media_settings ums
+                        ON ums.user_id = u.user_id
+                       AND ums.media_type = 'movies'
+                       AND ums.active = 1
+                    WHERE u.media_type = 'movies'
+                      AND u.update_type = ${UpdateType.STATUS}
+                      AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+                      ${userClause}
+                      ${recentClause}
+                    GROUP BY u.user_id, substr(u.timestamp, 1, 10)
+                    HAVING COUNT(DISTINCT u.media_id) >= 3
+                ) AS day_counts
+                GROUP BY day_counts.user_id
+            `);
 
         if (rows.length === 0 && userId !== undefined && scope?.mediaId !== undefined) {
             return [{ userId, value: 0, monotonic: true }];
         }
+
         return rows;
     };
 
-    const backlogHoarder: AchievementCalculation = (userId, scope) =>
-        getUserMediaSettingsSummary(userId, scope).map((row) => ({ userId: row.userId, value: row.planned >= 100 ? 1 : 0 }));
+    const backlogHoarder: AchievementCalculation = (userId, scope) => {
+        return getUserMediaSettingsSummary(userId, scope).map(row => ({ userId: row.userId, value: row.planned >= 100 ? 1 : 0 }));
+    }
 
-    const lifesTooShort: AchievementCalculation = (userId, scope) =>
-        getUserMediaSettingsSummary(userId, scope).map((row) => ({ userId: row.userId, value: row.dropped >= 15 ? 1 : 0 }));
+    const lifesTooShort: AchievementCalculation = (userId, scope) => {
+        return getUserMediaSettingsSummary(userId, scope).map(row => ({ userId: row.userId, value: row.dropped >= 15 ? 1 : 0 }));
+
+    }
 
     const customTouch: AchievementCalculation = (userId, scope) => {
         const source = buildActiveMediaSource(userId, scope);
         if (!source) return finishSingleTargetSecret([], userId, scope);
+
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
-            SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${source}) AS all_media
-            WHERE all_media.custom_cover IS NOT NULL
-              AND trim(all_media.custom_cover) <> ''
-            ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
-            ${limitClause}
-        `);
+        const rows = getDbClient()
+            .all<{ userId: number; label: string | null }>(sql`
+                SELECT all_media.user_id AS userId, all_media.title AS label
+                FROM (${source}) AS all_media
+                WHERE all_media.custom_cover IS NOT NULL
+                  AND trim(all_media.custom_cover) <> ''
+                ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+                ${limitClause}
+            `);
 
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const secretsCatalog = defineAchievementCatalog({
-        category: AchievementCategory.SECRETS,
         mediaType: null,
+        category: AchievementCategory.SECRETS,
         entries: {
             secret_privacy_policy: {
                 name: "Wait, Someone Actually Read It?",
@@ -1705,4 +1687,4 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     });
 
     return [generalCatalog, minigamesCatalog, communityCatalog, secretsCatalog];
-}
+};

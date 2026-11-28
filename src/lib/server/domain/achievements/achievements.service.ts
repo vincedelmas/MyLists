@@ -258,8 +258,8 @@ export class AchievementsService {
                 pattern: item.pattern,
                 codeName: item.codeName,
                 category: item.category,
-                mediaType: item.mediaType,
                 metadata: item.metadata,
+                mediaType: item.mediaType,
                 description: item.description,
                 completedAt: item.completedAt,
             }));
@@ -290,10 +290,11 @@ export class AchievementsService {
 
         const unlocked = items.filter((item) => item.completed);
         const unlockedCodeSet = new Set(unlocked.map((item) => item.codeName));
+        const rareUnlocked = unlocked.filter((item) => isRareAchievement(item.rarity)).length;
+
         const visiblePinnedCodeNames = pinnedCodeNames
             .filter((code) => unlockedCodeSet.has(code))
             .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
-        const rareUnlocked = unlocked.filter((item) => isRareAchievement(item.rarity)).length;
 
         const ultraRareUnlocked = unlocked.filter((item) => item.rarity !== null && item.rarity > 0
             && item.rarity < ULTRA_RARE_RARITY_THRESHOLD).length;

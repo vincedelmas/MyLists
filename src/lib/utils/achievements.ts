@@ -10,6 +10,9 @@ export const RARE_RARITY_THRESHOLD = 10;
 export const ULTRA_RARE_RARITY_THRESHOLD = 3;
 
 
+const MEDIA_TYPE_SET = new Set<string>(Object.values(MediaType));
+
+
 export const NON_MEDIA_ACHIEVEMENT_CATEGORIES = [
     AchievementCategory.GENERAL,
     AchievementCategory.MINIGAMES,
@@ -30,40 +33,6 @@ export const ACHIEVEMENT_CATEGORY_LABELS: Record<AchievementCategory, string> = 
     [AchievementCategory.COMMUNITY]: "Community",
     [AchievementCategory.SECRETS]: "Secrets",
 };
-
-
-const MEDIA_TYPE_SET = new Set<string>(Object.values(MediaType));
-
-
-export function isMediaAchievementCategory(category: AchievementCategory): category is MediaType {
-    return MEDIA_TYPE_SET.has(category);
-}
-
-
-export function getAchievementRarityTier(rarity: number | null | undefined): AchievementRarityTier {
-    if (rarity === null || rarity === undefined || rarity <= 0) return "common";
-    if (rarity < ULTRA_RARE_RARITY_THRESHOLD) return "ultra";
-    if (rarity < RARE_RARITY_THRESHOLD) return "rare";
-    return "common";
-}
-
-
-export function isRareAchievement(rarity: number | null | undefined) {
-    return rarity !== null && rarity !== undefined && rarity > 0 && rarity < RARE_RARITY_THRESHOLD;
-}
-
-
-export function getRaritySortValue(rarity: number | null | undefined) {
-    return rarity !== null && rarity !== undefined && rarity > 0 ? rarity : 101;
-}
-
-
-export function formatAchievementCount(count: number, floorFraction = false) {
-    const displayValue = floorFraction ? Math.floor(count * 10) / 10 : count;
-    if (Number.isInteger(displayValue)) return formatNumber(displayValue);
-    const [intPart, fracPart] = displayValue.toFixed(1).split(".");
-    return fracPart === "0" ? formatNumber(Number(intPart)) : `${formatNumber(Number(intPart))}.${fracPart}`;
-}
 
 
 const UNIT_RULES: Array<[RegExp, [singular: string, plural: string]]> = [
@@ -100,11 +69,46 @@ const UNIT_RULES: Array<[RegExp, [singular: string, plural: string]]> = [
 ];
 
 
-export function formatAchievementRemaining(codeName: string, remaining: number) {
+export const isMediaAchievementCategory = (category: AchievementCategory): category is MediaType => {
+    return MEDIA_TYPE_SET.has(category);
+}
+
+
+export const getAchievementRarityTier = (rarity: number | null | undefined): AchievementRarityTier => {
+    if (rarity === null || rarity === undefined || rarity <= 0) return "common";
+    if (rarity < ULTRA_RARE_RARITY_THRESHOLD) return "ultra";
+    if (rarity < RARE_RARITY_THRESHOLD) return "rare";
+
+    return "common";
+};
+
+
+export const isRareAchievement = (rarity: number | null | undefined) => {
+    return rarity !== null && rarity !== undefined && rarity > 0 && rarity < RARE_RARITY_THRESHOLD;
+}
+
+
+export const getRaritySortValue = (rarity: number | null | undefined) => {
+    return rarity !== null && rarity !== undefined && rarity > 0 ? rarity : 101;
+}
+
+
+export const formatAchievementCount = (count: number, floorFraction = false) => {
+    const displayValue = floorFraction ? Math.floor(count * 10) / 10 : count;
+
+    if (Number.isInteger(displayValue)) return formatNumber(displayValue);
+    const [intPart, fracPart] = displayValue.toFixed(1).split(".");
+
+    return fracPart === "0" ? formatNumber(Number(intPart)) : `${formatNumber(Number(intPart))}.${fracPart}`;
+};
+
+
+export const formatAchievementRemaining = (codeName: string, remaining: number) => {
     const rounded = Number(remaining.toFixed(1));
     const safeRemaining = rounded > 0 ? rounded : 0.1;
+
     const match = UNIT_RULES.find(([pattern]) => pattern.test(codeName));
     const [singular, plural] = match ? match[1] : ["title", "titles"];
 
     return `${formatAchievementCount(safeRemaining)} ${safeRemaining === 1 ? singular : plural}`;
-}
+};

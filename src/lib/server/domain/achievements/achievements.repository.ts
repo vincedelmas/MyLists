@@ -1,17 +1,11 @@
 import {timeRequiredForLevel} from "@/lib/utils/media/level";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AchievementCategory, MediaType} from "@/lib/utils/enums";
+import {and, asc, count, eq, gte, inArray, isNull, notInArray, or, sql} from "drizzle-orm";
 import {achievement, user, userAchievement, userMediaSettings} from "@/lib/server/database/schema";
 import type {AchievementCalculationRow} from "@/lib/server/domain/achievements/achievement-catalog";
 import {getRaritySortValue, RARE_RARITY_THRESHOLD, RARITY_MIN_LEVEL} from "@/lib/utils/achievements";
-import {and, asc, count, eq, gte, inArray, isNull, notInArray, or, sql} from "drizzle-orm";
-import type {
-    Achievement,
-    AchievementMetadata,
-    AchievementSeedData,
-    UnlockedAchievementToast,
-    UserAchievementItem,
-} from "@/lib/types/achievements.types";
+import {Achievement, AchievementMetadata, AchievementSeedData, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
 
 
 const toUnlockedToast = (ach: Achievement, metadata: AchievementMetadata): UnlockedAchievementToast => ({
@@ -47,22 +41,21 @@ export class AchievementsRepository {
                     mediaType: def.mediaType,
                     secret: def.secret ?? false,
                     description: def.description,
-                })
-                .onConflictDoUpdate({
-                    target: achievement.codeName,
-                    set: {
-                        name: def.name,
-                        icon: def.icon,
-                        shape: def.shape,
-                        target: def.target,
-                        pattern: def.pattern,
-                        category: def.category,
-                        mediaType: def.mediaType,
-                        sortOrder: def.sortOrder,
-                        secret: def.secret ?? false,
-                        description: def.description,
-                    },
-                }).run();
+                }).onConflictDoUpdate({
+                target: achievement.codeName,
+                set: {
+                    name: def.name,
+                    icon: def.icon,
+                    shape: def.shape,
+                    target: def.target,
+                    pattern: def.pattern,
+                    category: def.category,
+                    mediaType: def.mediaType,
+                    sortOrder: def.sortOrder,
+                    secret: def.secret ?? false,
+                    description: def.description,
+                },
+            }).run();
         }
 
         const validCodeNames = definitions.map((def) => def.codeName);
@@ -124,8 +117,7 @@ export class AchievementsRepository {
             .select({
                 codeName: achievement.codeName,
                 mediaType: achievement.mediaType,
-            })
-            .from(userAchievement)
+            }).from(userAchievement)
             .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
             .where(and(eq(userAchievement.userId, userId), eq(userAchievement.completed, true)))
             .all();
@@ -151,10 +143,8 @@ export class AchievementsRepository {
             : isNull(achievement.mediaType);
 
         const rows = getDbClient()
-            .select({
-                achievement,
-                progress: userAchievement,
-            }).from(achievement)
+            .select({ achievement, progress: userAchievement })
+            .from(achievement)
             .leftJoin(userAchievement, and(eq(userAchievement.achievementId, achievement.id), eq(userAchievement.userId, userId)))
             .where(visibilityCondition)
             .orderBy(asc(achievement.category), asc(achievement.sortOrder), asc(achievement.id))
@@ -189,12 +179,16 @@ export class AchievementsRepository {
             .where(eq(userAchievement.userId, userId))
             .all();
 
-        return new Map(rows.map((row) => [row.achievementId, row]));
+        return new Map(rows.map(row => [row.achievementId, row]));
     }
 
     static countUnlockedAndRareAchievements(userId?: number): { unlocked: number; rare: number } {
         const db = getDbClient();
-        const rareExpr = sql<number>`COALESCE(SUM(CASE WHEN ${achievement.rarity} > 0 AND ${achievement.rarity} < ${RARE_RARITY_THRESHOLD} THEN 1 ELSE 0 END), 0)`;
+
+        const rareExpr = sql<number>`
+            COALESCE(SUM(CASE WHEN ${achievement.rarity} > 0 
+            AND ${achievement.rarity} < ${RARE_RARITY_THRESHOLD} THEN 1 ELSE 0 END), 0)
+        `;
 
         if (userId !== undefined) {
             const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
@@ -211,10 +205,12 @@ export class AchievementsRepository {
                     eq(userAchievement.userId, userId),
                     eq(userAchievement.completed, true),
                     visibilityCondition,
-                ))
-                .get();
+                )).get();
 
-            return { unlocked: row?.unlocked ?? 0, rare: row?.rare ?? 0 };
+            return {
+                rare: row?.rare ?? 0,
+                unlocked: row?.unlocked ?? 0,
+            };
         }
 
         const activeMediaCondition = sql`(
@@ -234,7 +230,10 @@ export class AchievementsRepository {
             .where(and(eq(userAchievement.completed, true), activeMediaCondition))
             .get();
 
-        return { unlocked: row?.unlocked ?? 0, rare: row?.rare ?? 0 };
+        return {
+            rare: row?.rare ?? 0,
+            unlocked: row?.unlocked ?? 0,
+        };
     }
 
     static upsertAchievementProgress(

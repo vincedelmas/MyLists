@@ -2,22 +2,22 @@ import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import type {AchievementSeedData} from "@/lib/types/achievements.types";
 
 
-export type AchievementEvaluationScope = {
-    mediaId?: number;
-    loggedAt?: string;
-    mediaType?: MediaType;
-    activeMediaTypes?: readonly MediaType[];
-    memo?: Map<unknown, unknown>;
-};
+export type AchievementCalculation = (userId?: number, scope?: AchievementEvaluationScope) => AchievementCalculationRow[];
 
 export type AchievementCalculationRow = {
     value: number;
     userId: number;
-    label?: string | null;
     monotonic?: boolean;
+    label?: string | null;
 };
 
-export type AchievementCalculation = (userId?: number, scope?: AchievementEvaluationScope) => AchievementCalculationRow[];
+export type AchievementEvaluationScope = {
+    mediaId?: number;
+    loggedAt?: string;
+    mediaType?: MediaType;
+    memo?: Map<unknown, unknown>;
+    activeMediaTypes?: readonly MediaType[];
+};
 
 export type AchievementTrigger =
     | "completed"
@@ -48,9 +48,9 @@ export type AchievementTrigger =
 
 
 type AchievementEntry = Omit<AchievementSeedData, "codeName" | "category" | "mediaType" | "sortOrder"> & {
+    mediaTypes?: readonly MediaType[];
     calculate?: AchievementCalculation;
     triggers?: readonly AchievementTrigger[];
-    mediaTypes?: readonly MediaType[];
 };
 
 
@@ -98,6 +98,7 @@ export const defineAchievementCatalog = <
             if (activeTriggers === undefined) return true;
             if (activeTriggers.length === 0) return false;
             if (!entry.triggers || entry.triggers.length === 0) return true;
+
             return entry.triggers.some((trigger) => activeTriggers.includes(trigger));
         },
     };

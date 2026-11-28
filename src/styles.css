@@ -211,7 +211,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
     --bronze: oklch(0.68 0.11 55);
     --silver: oklch(0.76 0.02 255);
     --gold: oklch(0.80 0.14 85);
-    --platinum: oklch(0.84 0.085 232);
+    --platinum: oklch(0.81 0.125 228);
 
     --background: oklch(0.15 0 0);
     --foreground: oklch(0.985 0 0);
@@ -456,8 +456,8 @@ input[type="search"]::-webkit-search-cancel-button:hover {
         background: linear-gradient(
             90deg,
             transparent 0%,
-            color-mix(in oklch, var(--platinum) 34%, white 28%) 48%,
-            rgba(224, 231, 255, 0.24) 62%,
+            color-mix(in oklch, var(--platinum) 38%, white 20%) 48%,
+            rgba(125, 211, 252, 0.26) 62%,
             transparent 100%
         );
     }

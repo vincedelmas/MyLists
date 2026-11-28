@@ -252,7 +252,7 @@ export function AchievementToastHost() {
                 className={cn("group/ach-toast pointer-events-auto relative flex items-center gap-3.5 overflow-hidden rounded-xl " +
                     "border bg-card/95 p-3.5 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-3 duration-300",
                     currentUser && "cursor-pointer",
-                    isUltra && "achievement-shimmer-live achievement-shimmer-ultra border-platinum/65 shadow-[0_12px_32px_-12px_rgba(186,230,253,0.42)]",
+                    isUltra && "achievement-shimmer-live achievement-shimmer-ultra border-platinum/65 shadow-[0_12px_32px_-12px_rgba(56,189,248,0.42)]",
                     isRare && "achievement-shimmer-live border-gold/60 shadow-[0_12px_32px_-12px_rgba(234,185,73,0.45)]",
                     !isRare && !isUltra && item.secret && "border-fuchsia-500/50 shadow-[0_12px_28px_-12px_rgba(232,121,197,0.35)]",
                     !isRare && !isUltra && !item.secret && "border-brand/45 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.75)]",

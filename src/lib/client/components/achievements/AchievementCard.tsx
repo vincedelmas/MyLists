@@ -115,7 +115,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                         }
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1">
                         {isOwner && isPinned && onMovePin &&
                             <div className="flex items-center">
                                 <Button
@@ -124,7 +124,6 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                     className="text-muted-foreground"
                                     disabled={pinPending || !canMovePrev}
                                     onClick={() => onMovePin("prev")}
-                                    aria-label={`Move ${name} earlier in showcase`}
                                 >
                                     <ChevronLeft className="size-3.5"/>
                                 </Button>
@@ -133,7 +132,6 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                     variant="hover"
                                     className="text-muted-foreground"
                                     disabled={pinPending || !canMoveNext}
-                                    aria-label={`Move ${name} later in showcase`}
                                     onClick={() => onMovePin("next")}
                                 >
                                     <ChevronRight className="size-3.5"/>
@@ -150,15 +148,11 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                             variant="hover"
                                             disabled={pinPending}
                                             onClick={() => onTogglePin(achievement.codeName)}
-                                            aria-label={isPinned ? `Unpin ${name} from profile` : `Pin ${name} to profile`}
-                                            className={cn(isPinned
-                                                ? "bg-brand/15 text-brand hover:bg-brand/25 hover:text-brand"
-                                                : "text-muted-foreground/60",
-                                            )}
+                                            className={cn(isPinned ? "text-brand hover:bg-brand/25 hover:text-brand" : "text-muted-foreground")}
                                         />
                                     }
                                 >
-                                    <Pin className={cn("size-3.5", isPinned && "fill-current")}/>
+                                    <Pin className={cn("size-3.5", isPinned && "fill-brand")}/>
                                 </TooltipTrigger>
                                 <TooltipContent variant="popover">
                                     {isPinned ? "Pinned on profile" : "Pin to profile showcase"}
@@ -257,7 +251,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                         <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 pt-2 text-[11px]">
                             <Users className="size-3 text-muted-foreground"/>
                             {completed && viewerProgress.completed ?
-                                <span className="font-medium text-achievement">
+                                <span className="font-medium text-brand">
                                     Both unlocked
                                 </span>
                                 : viewerProgress.completed ?

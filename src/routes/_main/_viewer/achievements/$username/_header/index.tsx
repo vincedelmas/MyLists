@@ -489,22 +489,6 @@ function AchievementPage() {
                     }}
                 />
 
-                <ToggleGroup
-                    spacing={0}
-                    variant="outline"
-                    value={[statusFilter]}
-                    onValueChange={(values) => {
-                        const [next] = values as StatusFilter[];
-                        if (next) handleStatusChange(next);
-                    }}
-                >
-                    {statusOptions.map((option) =>
-                        <ToggleGroupItem key={option.id} value={option.id}>
-                            {option.label}
-                        </ToggleGroupItem>
-                    )}
-                </ToggleGroup>
-
                 <Select
                     items={sortItems}
                     value={effectiveSortMode}
@@ -528,6 +512,22 @@ function AchievementPage() {
                         </SelectGroup>
                     </SelectContent>
                 </Select>
+
+                <ToggleGroup
+                    spacing={0}
+                    variant="outline"
+                    value={[statusFilter]}
+                    onValueChange={(values) => {
+                        const [next] = values as StatusFilter[];
+                        if (next) handleStatusChange(next);
+                    }}
+                >
+                    {statusOptions.map((option) =>
+                        <ToggleGroupItem key={option.id} value={option.id}>
+                            {option.label}
+                        </ToggleGroupItem>
+                    )}
+                </ToggleGroup>
 
                 {canCompare &&
                     <div className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
@@ -574,7 +574,7 @@ function AchievementPage() {
                 }
             </div>
 
-            <nav className="mt-6 pb-3 border-b">
+            <nav className="mt-5 pb-5 border-b">
                 <ToggleGroup
                     spacing={2}
                     variant="outline"

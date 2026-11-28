@@ -55,6 +55,22 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             .all();
     };
 
+    const indieMovies: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({ userId: moviesList.userId, value: count(moviesList.mediaId) })
+            .from(moviesList)
+            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
+            .where(and(
+                eq(moviesList.status, Status.COMPLETED),
+                isNotNull(movies.voteCount),
+                gt(movies.voteCount, 0),
+                lte(movies.voteCount, 500),
+                queries.userFilter(userId),
+            ))
+            .groupBy(moviesList.userId)
+            .all();
+    };
+
     const director: AchievementCalculation = (userId) => {
         const rows = getDbClient()
             .select({
@@ -90,6 +106,54 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             .all();
 
         return pickTopPerUser(rows);
+    };
+
+    const composer: AchievementCalculation = (userId) => {
+        const rows = getDbClient()
+            .select({
+                userId: moviesList.userId,
+                label: movies.compositorName,
+                count: count(moviesList.mediaId),
+            })
+            .from(moviesList)
+            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
+            .where(and(
+                eq(moviesList.status, Status.COMPLETED),
+                isNotNull(movies.compositorName),
+                ne(movies.compositorName, ""),
+                queries.userFilter(userId),
+            ))
+            .groupBy(moviesList.userId, movies.compositorName)
+            .all();
+
+        return pickTopPerUser(rows);
+    };
+
+    const franchises: AchievementCalculation = (userId) => {
+        const completedFranchises = getDbClient()
+            .select({
+                userId: moviesList.userId,
+                collectionId: movies.collectionId,
+            })
+            .from(moviesList)
+            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
+            .where(and(
+                eq(moviesList.status, Status.COMPLETED),
+                isNotNull(movies.collectionId),
+                queries.userFilter(userId),
+            ))
+            .groupBy(moviesList.userId, movies.collectionId)
+            .having(sql`COUNT(${moviesList.mediaId}) >= 3`)
+            .as("completed_franchises");
+
+        return getDbClient()
+            .select({
+                userId: completedFranchises.userId,
+                value: count(completedFranchises.collectionId),
+            })
+            .from(completedFranchises)
+            .groupBy(completedFranchises.userId)
+            .all();
     };
 
     const language: AchievementCalculation = (userId) => {
@@ -176,26 +240,6 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 triggers: ["status"],
                 calculate: completedMovies,
             },
-            movies_rated_50: {
-                name: "Certified Movie Critic",
-                description: "Rate 50 movies, because slapping stars on films is harder than it looks.",
-                icon: "stars",
-                shape: "circle",
-                pattern: "dots",
-                target: 50,
-                triggers: ["rating"],
-                calculate: queries.countList(isNotNull(listTable.rating)),
-            },
-            movies_commented_25: {
-                name: "Couch Commentator",
-                description: "Comment on 25 movies, because every film deserves your unsolicited director's cut.",
-                icon: "chat",
-                shape: "circle",
-                pattern: "dots",
-                target: 25,
-                triggers: ["comment"],
-                calculate: queries.countNonEmptyComment(),
-            },
             movies_director_8: {
                 name: "Director Devotee",
                 description: "Complete 8 movies from the same director. You're practically their biographer.",
@@ -208,13 +252,33 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             },
             movies_actor_12: {
                 name: "Typecast Connoisseur",
-                description: "Complete 12 movies featuring the same actor, watching them save the world all over again.",
+                description: "Complete 12 movies with the same actor, watching them save the world all over again.",
                 icon: "masks",
                 shape: "hex",
                 pattern: "dots",
                 target: 12,
                 triggers: ["status"],
                 calculate: actor,
+            },
+            movies_composer_6: {
+                name: "Soundtrack Aficionado",
+                description: "Complete 6 movies scored by the same composer. You could hum the theme in your sleep.",
+                icon: "musical-notes",
+                shape: "hex",
+                pattern: "rings",
+                target: 6,
+                triggers: ["status"],
+                calculate: composer,
+            },
+            movies_franchises_3: {
+                name: "Franchise Finisher",
+                description: "Complete at least 3 movies from the same franchise across 3 different film series.",
+                icon: "stack",
+                shape: "octagon",
+                pattern: "dots",
+                target: 3,
+                triggers: ["status"],
+                calculate: franchises,
             },
             movies_languages_6: {
                 name: "World Tour",
@@ -245,6 +309,16 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 target: 15,
                 triggers: ["status"],
                 calculate: shortMovies,
+            },
+            movies_indie_10: {
+                name: "Indie Hunter",
+                description: "Complete 10 under-the-radar movies with 500 or fewer TMDB votes.",
+                icon: "binoculars",
+                shape: "hex",
+                pattern: "dots",
+                target: 10,
+                triggers: ["status"],
+                calculate: indieMovies,
             },
             movies_genres_10: {
                 name: "Genre Hopper",

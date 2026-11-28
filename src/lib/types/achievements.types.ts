@@ -73,6 +73,24 @@ export type AchievementIconKey =
     | "rocket"
     | "love-letter"
     | "infinity"
+    | "musical-notes"
+    | "stack"
+    | "binoculars"
+    | "tv-remote"
+    | "passport"
+    | "retro-controller"
+    | "eyeball"
+    | "scroll-quill"
+    | "finish-line"
+    | "notebook"
+    | "heart-plus"
+    | "sprint"
+    | "snail"
+    | "checkered-flag"
+    | "pumpkin"
+    | "backpack"
+    | "paint-brush"
+    | "maze"
     | "question";
 
 
@@ -85,6 +103,8 @@ export const CLIENT_EVENT_ACHIEVEMENT_CODES = [
     "secret_privacy_policy",
     "secret_command_palette",
     "secret_night_owl",
+    "secret_not_found",
+    "secret_konami_code",
 ] as const;
 export type ClientEventAchievementCode = (typeof CLIENT_EVENT_ACHIEVEMENT_CODES)[number];
 

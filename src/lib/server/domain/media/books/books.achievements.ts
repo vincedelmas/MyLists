@@ -1,7 +1,7 @@
 import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {booksAuthors, booksList} from "@/lib/server/database/schema";
-import {and, count, eq, gt, gte, isNotNull, lte, sql} from "drizzle-orm";
+import {books, booksAuthors, booksList} from "@/lib/server/database/schema";
+import {and, count, eq, gt, gte, lte, sql} from "drizzle-orm";
 import {BookServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 import {createAchievementQueries, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
@@ -36,6 +36,40 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
                 gte(booksList.customPages, 800),
                 queries.userFilter(userId),
             )).groupBy(booksList.userId)
+            .all();
+    };
+
+    const classicBooks: AchievementCalculation = (userId) => {
+        const releaseDateExpr = sql`COALESCE(NULLIF(trim(${booksList.customReleaseDate}), ''), NULLIF(trim(${books.releaseDate}), ''))`;
+        return getDbClient()
+            .select({ userId: booksList.userId, value: count(booksList.mediaId) })
+            .from(booksList)
+            .innerJoin(books, eq(booksList.mediaId, books.id))
+            .where(and(
+                eq(booksList.status, Status.COMPLETED),
+                sql`substr(${releaseDateExpr}, 1, 4) GLOB '[0-9][0-9][0-9][0-9]'`,
+                sql`CAST(substr(${releaseDateExpr}, 1, 4) AS INTEGER) < 1950`,
+                queries.userFilter(userId),
+            ))
+            .groupBy(booksList.userId)
+            .all();
+    };
+
+    const languages: AchievementCalculation = (userId) => {
+        const langExpr = sql`lower(COALESCE(NULLIF(trim(${booksList.customLanguage}), ''), NULLIF(trim(${books.language}), '')))`;
+        return getDbClient()
+            .select({
+                userId: booksList.userId,
+                value: sql<number>`COUNT(DISTINCT ${langExpr})`,
+            })
+            .from(booksList)
+            .innerJoin(books, eq(booksList.mediaId, books.id))
+            .where(and(
+                eq(booksList.status, Status.COMPLETED),
+                sql`${langExpr} IS NOT NULL`,
+                queries.userFilter(userId),
+            ))
+            .groupBy(booksList.userId)
             .all();
     };
 
@@ -109,26 +143,6 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
                 triggers: ["status"],
                 calculate: completedBooks,
             },
-            books_rated_25: {
-                name: "Rating Wizard",
-                description: "Rate 25 books, turning hidden gems into personal recommendations.",
-                icon: "stars",
-                shape: "circle",
-                pattern: "dots",
-                target: 25,
-                triggers: ["rating"],
-                calculate: queries.countList(isNotNull(listTable.rating)),
-            },
-            books_commented_15: {
-                name: "Commentary Bard",
-                description: "Write notes or reviews on 15 books.",
-                icon: "quill",
-                shape: "circle",
-                pattern: "dots",
-                target: 15,
-                triggers: ["comment"],
-                calculate: queries.countNonEmptyComment(),
-            },
             books_author_5: {
                 name: "Author Aficionado",
                 description: "Complete 5 books by the same author. Devoted to their literary magic.",
@@ -146,6 +160,16 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
                 shape: "octagon",
                 pattern: "rings",
                 target: 10000,
+                triggers: ["progress", "status", "redo", "book-details"],
+                calculate: pagesRead,
+            },
+            books_pages_50000: {
+                name: "Fifty Thousand Pages",
+                description: "Read 50,000 total pages across your book library. An entire personal archive.",
+                icon: "crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 50000,
                 triggers: ["progress", "status", "redo", "book-details"],
                 calculate: pagesRead,
             },
@@ -168,6 +192,26 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
                 target: 3,
                 triggers: ["status", "book-details"],
                 calculate: longBooks,
+            },
+            books_classic_5: {
+                name: "Literary Classic",
+                description: "Complete 5 classic books published before 1950. Timeless ink on paper.",
+                icon: "scroll-quill",
+                shape: "octagon",
+                pattern: "rays",
+                target: 5,
+                triggers: ["status", "book-details"],
+                calculate: classicBooks,
+            },
+            books_languages_2: {
+                name: "Bilingual Reader",
+                description: "Complete books in 2 different languages.",
+                icon: "globe",
+                shape: "hex",
+                pattern: "rings",
+                target: 2,
+                triggers: ["status", "book-details"],
+                calculate: languages,
             },
             books_genres_6: {
                 name: "Genre Wanderer",

@@ -341,7 +341,7 @@ describe("flat achievements & permanent unlocks", () => {
         const mediaModule = setupMediaModule();
         const service = new AchievementsService(AchievementsRepository, mediaModule.registries.mediaAchievements);
         const totalSeeded = service.seedAllAchievements();
-        expect(totalSeeded).toBe(108);
+        expect(totalSeeded).toBe(141);
 
         // Activate series for user 1
         dbContext.db.insert(schema.userMediaSettings).values({
@@ -448,5 +448,106 @@ describe("flat achievements & permanent unlocks", () => {
         const recentSinceOld = service.getRecentUnlockedAchievements(1, "2020-01-01 00:00:00");
         expect(recentSinceOld.totalNew).toBeGreaterThanOrEqual(2);
         expect(recentSinceOld.items.length).toBeLessThanOrEqual(3);
+    });
+
+    it("evaluates new medium-specific, minigame, and secret SQL achievements accurately", () => {
+        const mediaModule = setupMediaModule();
+        const service = new AchievementsService(AchievementsRepository, mediaModule.registries.mediaAchievements);
+        service.seedAllAchievements();
+
+        // Activate games for user 1
+        dbContext.db.insert(schema.userMediaSettings).values({
+            userId: 1,
+            mediaType: MediaType.GAMES,
+            active: true,
+            totalEntries: 2,
+            timeSpent: 3000,
+        }).run();
+
+        // 3 horror movies completed on the same October day, one previously dropped + custom cover, all in same franchise
+        dbContext.db.insert(schema.movies).values([
+            { id: 101, apiId: 101, name: "Scream", duration: 111, collectionId: 900, releaseDate: "1996-12-20", imageCover: "m101.jpg" },
+            { id: 102, apiId: 102, name: "Scream 2", duration: 120, collectionId: 900, releaseDate: "1997-12-12", imageCover: "m102.jpg" },
+            { id: 103, apiId: 103, name: "Scream 3", duration: 116, collectionId: 900, releaseDate: "2000-02-04", imageCover: "m103.jpg" },
+        ]).run();
+        dbContext.db.insert(schema.moviesGenre).values({ mediaId: 101, name: "Horror" }).run();
+        dbContext.db.insert(schema.moviesList).values([
+            { id: 101, userId: 1, mediaId: 101, status: Status.COMPLETED, customCover: "custom-scream.jpg" },
+            { id: 102, userId: 1, mediaId: 102, status: Status.COMPLETED },
+            { id: 103, userId: 1, mediaId: 103, status: Status.COMPLETED },
+        ]).run();
+        dbContext.db.insert(schema.userMediaUpdate).values([
+            { userId: 1, mediaId: 101, mediaName: "Scream", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: Status.DROPPED, new_value: Status.COMPLETED }, timestamp: "2026-10-31 18:00:00" },
+            { userId: 1, mediaId: 102, mediaName: "Scream 2", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: Status.PLANNED, new_value: Status.COMPLETED }, timestamp: "2026-10-31 20:00:00" },
+            { userId: 1, mediaId: 103, mediaName: "Scream 3", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: Status.PLANNED, new_value: Status.COMPLETED }, timestamp: "2026-10-31 22:00:00" },
+        ]).run();
+
+        // Speedrunner (4h on 10h HLTB = 40%) + Scenic Route (30h on 10h HLTB = 300%)
+        dbContext.db.insert(schema.games).values([
+            { id: 201, apiId: 201, name: "Fast Game", hltbMainTime: 10, imageCover: "g201.jpg" },
+            { id: 202, apiId: 202, name: "Slow Game", hltbMainTime: 10, imageCover: "g202.jpg" },
+        ]).run();
+        dbContext.db.insert(schema.gamesList).values([
+            { id: 201, userId: 1, mediaId: 201, status: Status.COMPLETED, playtime: 240 },
+            { id: 202, userId: 1, mediaId: 202, status: Status.COMPLETED, playtime: 1800 },
+        ]).run();
+
+        // WCF run with 4 media types, score 10, and a <180-day photo finish round
+        dbContext.db.insert(schema.whichCameFirstRuns).values({
+            id: 301,
+            userId: 1,
+            score: 10,
+            status: "lost",
+            selectedMediaTypes: [MediaType.MOVIES, MediaType.SERIES, MediaType.GAMES, MediaType.ANIME],
+        }).run();
+        dbContext.db.insert(schema.whichCameFirstRounds).values({
+            id: 301,
+            runId: 301,
+            roundNumber: 1,
+            leftMediaId: 101,
+            leftMediaType: MediaType.MOVIES,
+            leftReleaseDate: "2020-01-01",
+            rightMediaId: 102,
+            rightMediaType: MediaType.MOVIES,
+            rightReleaseDate: "2020-04-01",
+            correct: true,
+            selectedSide: "left",
+            answeredAt: "2026-10-31 12:00:00",
+        }).run();
+
+        // Moviedle buzzer beater (5th guess on 5-level daily puzzle)
+        dbContext.db.insert(schema.dailyMediadle).values({
+            id: 401,
+            mediaType: MediaType.MOVIES,
+            mediaId: 101,
+            date: "2026-10-31",
+            pixelationLevels: 5,
+        }).run();
+        dbContext.db.insert(schema.userMediadleProgress).values({
+            id: 401,
+            userId: 1,
+            dailyMediadleId: 401,
+            attempts: 5,
+            completed: true,
+            succeeded: true,
+            completionTime: "2026-10-31 12:05:00",
+        }).run();
+
+        const unlockedCodes = service.evaluateUserAll(1).map((a) => a.codeName);
+        expect(unlockedCodes).toEqual(expect.arrayContaining([
+            "secret_change_of_heart",
+            "secret_spooky_season",
+            "secret_triple_feature",
+            "secret_custom_touch",
+            "secret_speedrunner",
+            "secret_scenic_route",
+            "secret_moviedle_buzzer",
+            "minigames_wcf_photo_finish",
+            "minigames_wcf_mixed_10",
+        ]));
+
+        // Franchise progress should be 1/3 (not unlocked yet)
+        const franchiseAch = AchievementsRepository.getAchievementByCodeName("movies_franchises_3")!;
+        expect(progressFor(franchiseAch.id, 1)).toMatchObject({ count: 1, completed: false });
     });
 });

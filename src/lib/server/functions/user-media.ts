@@ -106,7 +106,12 @@ export const postUpdateUserCustomCover = createServerFn({ method: "POST" })
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);
 
-        return mediaService.updateUserCustomCover(currentUser.id, data);
+        const updated = await mediaService.updateUserCustomCover(currentUser.id, data);
+        const unlockedAchievements = updated.customCover
+            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.SECRETS], ["custom-cover"])
+            : [];
+
+        return { ...updated, unlockedAchievements };
     });
 
 

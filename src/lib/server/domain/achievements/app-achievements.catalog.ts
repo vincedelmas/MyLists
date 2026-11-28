@@ -1,19 +1,24 @@
-import {and, asc, count, countDistinct, desc, eq, inArray, max, or, sql, sum} from "drizzle-orm";
-import {AchievementCategory, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
+import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, max, ne, or, sql, sum} from "drizzle-orm";
+import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {
+    collectionItems,
+    collectionLikes,
     collections,
     dailyMediadle,
     dynamicLists,
     featureRequests,
     featureVotes,
     followers,
+    games,
+    gamesList,
     mediadleStats,
     mediaTags,
     movies,
     userMediaMonthlyActivity,
     userMediadleProgress,
     userMediaSettings,
+    whichCameFirstRounds,
     whichCameFirstRuns,
 } from "@/lib/server/database/schema";
 import {summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
@@ -24,28 +29,28 @@ const ACTIVE_MEDIA_UNION = sql`
     SELECT raw.*
     FROM (
         SELECT l.user_id, 'movies' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.added_at, l.last_updated
+               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
         FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
         UNION ALL
         SELECT l.user_id, 'series' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.added_at, l.last_updated
+               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
         FROM series_list l INNER JOIN series m ON m.id = l.media_id
         UNION ALL
         SELECT l.user_id, 'anime' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.added_at, l.last_updated
+               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
         FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
         UNION ALL
         SELECT l.user_id, 'games' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, 0 AS redo, l.comment, l.added_at, l.last_updated
+               l.status, l.rating, l.favorite, 0 AS redo, l.comment, l.custom_cover, l.added_at, l.last_updated
         FROM games_list l INNER JOIN games m ON m.id = l.media_id
         UNION ALL
         SELECT l.user_id, 'books' AS media_type, l.media_id, COALESCE(l.custom_title, m.name) AS title,
                COALESCE(l.custom_release_date, m.release_date) AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.added_at, l.last_updated
+               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
         FROM books_list l INNER JOIN books m ON m.id = l.media_id
         UNION ALL
         SELECT l.user_id, 'manga' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.added_at, l.last_updated
+               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
         FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
     ) AS raw
     INNER JOIN user_media_settings ums
@@ -79,6 +84,36 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .select({
                 userId: userMediaSettings.userId,
                 value: sql<number>`COALESCE(SUM(CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Completed'), 0) AS INTEGER)), 0)`,
+            })
+            .from(userMediaSettings)
+            .where(and(
+                eq(userMediaSettings.active, true),
+                userId !== undefined ? eq(userMediaSettings.userId, userId) : undefined,
+            ))
+            .groupBy(userMediaSettings.userId)
+            .all();
+    };
+
+    const totalRated: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: userMediaSettings.userId,
+                value: sql<number>`COALESCE(SUM(${userMediaSettings.entriesRated}), 0)`,
+            })
+            .from(userMediaSettings)
+            .where(and(
+                eq(userMediaSettings.active, true),
+                userId !== undefined ? eq(userMediaSettings.userId, userId) : undefined,
+            ))
+            .groupBy(userMediaSettings.userId)
+            .all();
+    };
+
+    const totalCommented: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: userMediaSettings.userId,
+                value: sql<number>`COALESCE(SUM(${userMediaSettings.entriesCommented}), 0)`,
             })
             .from(userMediaSettings)
             .where(and(
@@ -223,11 +258,71 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 name: "Century Club",
                 description: "Complete 100 titles across all your active lists.",
                 icon: "laurel-crown",
-                shape: "shield",
+                shape: "octagon",
                 pattern: "rays",
                 target: 100,
                 triggers: ["status"],
                 calculate: totalCompleted,
+            },
+            general_completed_500: {
+                name: "Living Library",
+                description: "Complete 500 titles across all your active lists.",
+                icon: "bookshelf",
+                shape: "octagon",
+                pattern: "rays",
+                target: 500,
+                triggers: ["status"],
+                calculate: totalCompleted,
+            },
+            general_completed_1000: {
+                name: "Grand Archivist",
+                description: "Complete 1,000 titles across all your active lists. Legendary dedication.",
+                icon: "diamond-trophy",
+                shape: "shield",
+                pattern: "rays",
+                target: 1000,
+                triggers: ["status"],
+                calculate: totalCompleted,
+            },
+            general_rated_100: {
+                name: "Opinionated",
+                description: "Rate 100 titles across all your active lists.",
+                icon: "stars",
+                shape: "circle",
+                pattern: "dots",
+                target: 100,
+                triggers: ["rating", "status"],
+                calculate: totalRated,
+            },
+            general_rated_500: {
+                name: "Master Critic",
+                description: "Rate 500 titles across all your active lists. Every entry weighed and scored.",
+                icon: "stars",
+                shape: "shield",
+                pattern: "rays",
+                target: 500,
+                triggers: ["rating", "status"],
+                calculate: totalRated,
+            },
+            general_commented_25: {
+                name: "Armchair Reviewer",
+                description: "Write comments or notes on 25 titles across your active lists.",
+                icon: "chat",
+                shape: "circle",
+                pattern: "dots",
+                target: 25,
+                triggers: ["comment", "status"],
+                calculate: totalCommented,
+            },
+            general_commented_100: {
+                name: "Essayist",
+                description: "Write comments or notes on 100 titles. Your personal archive of hot takes.",
+                icon: "scroll-quill",
+                shape: "octagon",
+                pattern: "rays",
+                target: 100,
+                triggers: ["comment", "status"],
+                calculate: totalCommented,
             },
             general_favorites_15: {
                 name: "Hall of Favorites",
@@ -259,6 +354,16 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 triggers: ["status", "book-details"],
                 calculate: decadeHopper,
             },
+            general_decades_8: {
+                name: "Time Traveler",
+                description: "Complete titles released across 8 different decades. Spanning generations.",
+                icon: "hourglass",
+                shape: "shield",
+                pattern: "rays",
+                target: 8,
+                triggers: ["status", "book-details"],
+                calculate: decadeHopper,
+            },
             general_active_months_6: {
                 name: "Steady Habit",
                 description: "Stay active tracking media across 6 distinct months.",
@@ -269,13 +374,33 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 triggers: ["status", "progress", "redo"],
                 calculate: activeMonths,
             },
+            general_active_months_24: {
+                name: "Two-Year Veteran",
+                description: "Stay active tracking media across 24 distinct months.",
+                icon: "flame",
+                shape: "shield",
+                pattern: "rays",
+                target: 24,
+                triggers: ["status", "progress", "redo"],
+                calculate: activeMonths,
+            },
             general_time_1000: {
                 name: "A Thousand Hours",
                 description: "Track 1,000 total hours of movies, shows, games, books, anime, and manga.",
                 icon: "medal",
-                shape: "shield",
+                shape: "octagon",
                 pattern: "rays",
                 target: 1000,
+                triggers: ["status", "progress", "redo", "book-details"],
+                calculate: totalHours,
+            },
+            general_time_5000: {
+                name: "Five Thousand Hours",
+                description: "Track 5,000 total hours across your entire media library.",
+                icon: "crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 5000,
                 triggers: ["status", "progress", "redo", "book-details"],
                 calculate: totalHours,
             },
@@ -350,15 +475,32 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .all();
     };
 
-    const wcfWon: AchievementCalculation = (userId) => {
+    const wcfMixedMaxScore: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({
                 userId: whichCameFirstRuns.userId,
-                value: count(whichCameFirstRuns.id),
+                value: sql<number>`COALESCE(${max(whichCameFirstRuns.score)}, 0)`,
             })
             .from(whichCameFirstRuns)
             .where(and(
-                eq(whichCameFirstRuns.status, "won"),
+                sql`json_array_length(${whichCameFirstRuns.selectedMediaTypes}) >= 4`,
+                userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
+            ))
+            .groupBy(whichCameFirstRuns.userId)
+            .all();
+    };
+
+    const wcfPhotoFinish: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: whichCameFirstRuns.userId,
+                value: count(whichCameFirstRounds.id),
+            })
+            .from(whichCameFirstRounds)
+            .innerJoin(whichCameFirstRuns, eq(whichCameFirstRounds.runId, whichCameFirstRuns.id))
+            .where(and(
+                eq(whichCameFirstRounds.correct, true),
+                sql`ABS(julianday(${whichCameFirstRounds.leftReleaseDate}) - julianday(${whichCameFirstRounds.rightReleaseDate})) < 180`,
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
             ))
             .groupBy(whichCameFirstRuns.userId)
@@ -391,6 +533,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "rings",
                 target: 1,
+                triggers: ["moviedle"],
                 calculate: moviedleWins,
             },
             minigames_moviedle_sniper: {
@@ -400,6 +543,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "shield",
                 pattern: "rays",
                 target: 1,
+                triggers: ["moviedle"],
                 calculate: moviedleSniper,
             },
             minigames_moviedle_streak_7: {
@@ -409,15 +553,37 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 7,
+                triggers: ["moviedle"],
+                calculate: moviedleBestStreak,
+            },
+            minigames_moviedle_streak_30: {
+                name: "Monthly Cine-Streak",
+                description: "Reach a 30-day winning streak in Moviedle.",
+                icon: "flame",
+                shape: "shield",
+                pattern: "rays",
+                target: 30,
+                triggers: ["moviedle"],
                 calculate: moviedleBestStreak,
             },
             minigames_moviedle_wins_30: {
                 name: "Moviedle Veteran",
                 description: "Win 30 daily Moviedle puzzles.",
                 icon: "bullseye",
-                shape: "shield",
+                shape: "octagon",
                 pattern: "rings",
                 target: 30,
+                triggers: ["moviedle"],
+                calculate: moviedleWins,
+            },
+            minigames_moviedle_wins_100: {
+                name: "Moviedle Legend",
+                description: "Win 100 daily Moviedle puzzles.",
+                icon: "laurel-crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 100,
+                triggers: ["moviedle"],
                 calculate: moviedleWins,
             },
             minigames_wcf_score_10: {
@@ -427,25 +593,38 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "rings",
                 target: 10,
+                triggers: ["wcf"],
                 calculate: wcfMaxScore,
             },
             minigames_wcf_score_20: {
                 name: "Timeline Master",
                 description: "Reach a streak of 20 in a Which Came First run.",
                 icon: "clockwork",
-                shape: "octagon",
-                pattern: "rays",
-                target: 20,
-                calculate: wcfMaxScore,
-            },
-            minigames_wcf_won: {
-                name: "Master of Time",
-                description: "Win a complete 30-round run of Which Came First.",
-                icon: "laurel-crown",
                 shape: "shield",
                 pattern: "rays",
+                target: 20,
+                triggers: ["wcf"],
+                calculate: wcfMaxScore,
+            },
+            minigames_wcf_photo_finish: {
+                name: "Photo Finish",
+                description: "Correctly answer a Which Came First round where the two releases were under 180 days apart.",
+                icon: "finish-line",
+                shape: "octagon",
+                pattern: "rays",
                 target: 1,
-                calculate: wcfWon,
+                triggers: ["wcf"],
+                calculate: wcfPhotoFinish,
+            },
+            minigames_wcf_mixed_10: {
+                name: "Cross-Media Chaos",
+                description: "Reach a streak of 10 in a Which Came First run mixing 4 or more media types.",
+                icon: "card-random",
+                shape: "hex",
+                pattern: "dots",
+                target: 10,
+                triggers: ["wcf"],
+                calculate: wcfMixedMaxScore,
             },
             minigames_wcf_runs_10: {
                 name: "History Repeats Itself",
@@ -454,6 +633,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "dots",
                 target: 10,
+                triggers: ["wcf"],
                 calculate: wcfCompletedRuns,
             },
         },
@@ -494,6 +674,61 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .all();
     };
 
+    const annotatedCollectionItems: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: collections.ownerId,
+                value: count(collectionItems.id),
+            })
+            .from(collectionItems)
+            .innerJoin(collections, eq(collectionItems.collectionId, collections.id))
+            .where(and(
+                sql`${collectionItems.annotation} IS NOT NULL AND trim(${collectionItems.annotation}) <> ''`,
+                userId !== undefined ? eq(collections.ownerId, userId) : undefined,
+            ))
+            .groupBy(collections.ownerId)
+            .all();
+    };
+
+    const crossoverCollection: AchievementCalculation = (userId) => {
+        const perCollection = getDbClient()
+            .select({
+                userId: collections.ownerId,
+                collectionId: collectionItems.collectionId,
+                typeCount: countDistinct(collectionItems.mediaType).as("type_count"),
+            })
+            .from(collectionItems)
+            .innerJoin(collections, eq(collectionItems.collectionId, collections.id))
+            .where(userId !== undefined ? eq(collections.ownerId, userId) : undefined)
+            .groupBy(collections.ownerId, collectionItems.collectionId)
+            .as("collection_type_counts");
+
+        return getDbClient()
+            .select({
+                userId: perCollection.userId,
+                value: sql<number>`COALESCE(MAX(${perCollection.typeCount}), 0)`,
+            })
+            .from(perCollection)
+            .groupBy(perCollection.userId)
+            .all();
+    };
+
+    const collectionsLikedGiven: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: collectionLikes.userId,
+                value: count(collectionLikes.id),
+            })
+            .from(collectionLikes)
+            .innerJoin(collections, eq(collectionLikes.collectionId, collections.id))
+            .where(and(
+                ne(collections.ownerId, collectionLikes.userId),
+                userId !== undefined ? eq(collectionLikes.userId, userId) : undefined,
+            ))
+            .groupBy(collectionLikes.userId)
+            .all();
+    };
+
     const dynamicListCount: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({ userId: dynamicLists.userId, value: count(dynamicLists.id) })
@@ -515,6 +750,38 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .where(userId !== undefined ? eq(mediaTags.userId, userId) : undefined)
             .groupBy(mediaTags.userId)
             .all();
+    };
+
+    const taggedTitlesCount: AchievementCalculation = (userId) => {
+        const userClause = userId !== undefined ? sql`AND tagged.user_id = ${userId}` : sql``;
+        return getDbClient().all<{ userId: number; value: number }>(sql`
+            SELECT tagged.user_id AS userId, COUNT(*) AS value
+            FROM (
+                SELECT DISTINCT l.user_id, 'movies' AS media_type, t.list_id
+                FROM movies_tags t INNER JOIN movies_list l ON l.id = t.list_id
+                UNION ALL
+                SELECT DISTINCT l.user_id, 'series' AS media_type, t.list_id
+                FROM series_tags t INNER JOIN series_list l ON l.id = t.list_id
+                UNION ALL
+                SELECT DISTINCT l.user_id, 'anime' AS media_type, t.list_id
+                FROM anime_tags t INNER JOIN anime_list l ON l.id = t.list_id
+                UNION ALL
+                SELECT DISTINCT l.user_id, 'games' AS media_type, t.list_id
+                FROM games_tags t INNER JOIN games_list l ON l.id = t.list_id
+                UNION ALL
+                SELECT DISTINCT l.user_id, 'books' AS media_type, t.list_id
+                FROM books_tags t INNER JOIN books_list l ON l.id = t.list_id
+                UNION ALL
+                SELECT DISTINCT l.user_id, 'manga' AS media_type, t.list_id
+                FROM manga_tags t INNER JOIN manga_list l ON l.id = t.list_id
+            ) AS tagged
+            INNER JOIN user_media_settings ums
+                ON ums.user_id = tagged.user_id
+               AND ums.media_type = tagged.media_type
+               AND ums.active = 1
+            WHERE 1 = 1 ${userClause}
+            GROUP BY tagged.user_id
+        `);
     };
 
     const followCount: AchievementCalculation = (userId) => {
@@ -577,6 +844,33 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 target: 5,
                 calculate: collectionLikesReceived,
             },
+            community_collection_annotated: {
+                name: "Annotated Archive",
+                description: "Write notes or annotations on 10 collection items.",
+                icon: "notebook",
+                shape: "hex",
+                pattern: "dots",
+                target: 10,
+                calculate: annotatedCollectionItems,
+            },
+            community_collection_crossover: {
+                name: "Crossover Curator",
+                description: "Build a collection spanning 3 or more different media types.",
+                icon: "compass",
+                shape: "octagon",
+                pattern: "rings",
+                target: 3,
+                calculate: crossoverCollection,
+            },
+            community_collection_supporter: {
+                name: "Community Supporter",
+                description: "Like 3 collections created by other MyLists members.",
+                icon: "hearts",
+                shape: "circle",
+                pattern: "rings",
+                target: 3,
+                calculate: collectionsLikedGiven,
+            },
             community_dynamic_list: {
                 name: "Spreadsheet Brain",
                 description: "Create your first dynamic list with custom filters.",
@@ -594,6 +888,15 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "dots",
                 target: 10,
                 calculate: tagCount,
+            },
+            community_tagged_50: {
+                name: "Tag Power User",
+                description: "Apply custom tags to 50 titles across your active lists.",
+                icon: "tag",
+                shape: "octagon",
+                pattern: "rays",
+                target: 50,
+                calculate: taggedTitlesCount,
             },
             community_follow_first: {
                 name: "Social Butterfly",
@@ -629,6 +932,26 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             ))
             .groupBy(whichCameFirstRuns.userId)
             .all();
+    };
+
+    const moviedleBuzzerBeater: AchievementCalculation = (userId) => {
+        const rows = getDbClient()
+            .select({
+                userId: userMediadleProgress.userId,
+                label: movies.name,
+            })
+            .from(userMediadleProgress)
+            .innerJoin(dailyMediadle, eq(userMediadleProgress.dailyMediadleId, dailyMediadle.id))
+            .innerJoin(movies, eq(dailyMediadle.mediaId, movies.id))
+            .where(and(
+                eq(userMediadleProgress.succeeded, true),
+                eq(userMediadleProgress.attempts, dailyMediadle.pixelationLevels),
+                userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
+            ))
+            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id))
+            .all();
+
+        return summarizeLabeledRows(rows);
     };
 
     const harshCritic: AchievementCalculation = (userId) => {
@@ -825,6 +1148,176 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
         return summarizeLabeledRows(rows);
     };
 
+    const changeOfHeart: AchievementCalculation = (userId) => {
+        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
+            SELECT all_media.user_id AS userId, all_media.title AS label
+            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            INNER JOIN user_media_update u
+                ON u.user_id = all_media.user_id
+               AND u.media_type = all_media.media_type
+               AND u.media_id = all_media.media_id
+            WHERE all_media.status = ${Status.COMPLETED}
+              AND u.update_type = ${UpdateType.STATUS}
+              AND (
+                  json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
+                  OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
+              )
+              ${userClause}
+            ORDER BY u.timestamp DESC, all_media.title ASC
+        `);
+
+        return summarizeLabeledRows(rows);
+    };
+
+    const speedrunner: AchievementCalculation = (userId) => {
+        const rows = getDbClient()
+            .select({
+                userId: gamesList.userId,
+                label: games.name,
+            })
+            .from(gamesList)
+            .innerJoin(games, eq(gamesList.mediaId, games.id))
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, gamesList.userId),
+                eq(userMediaSettings.mediaType, MediaType.GAMES),
+                eq(userMediaSettings.active, true),
+            ))
+            .where(and(
+                eq(gamesList.status, Status.COMPLETED),
+                gte(games.hltbMainTime, 5),
+                gt(gamesList.playtime, 0),
+                sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) < (${games.hltbMainTime} * 0.6)`,
+                userId !== undefined ? eq(gamesList.userId, userId) : undefined,
+            ))
+            .orderBy(desc(gamesList.lastUpdated), asc(games.name))
+            .all();
+
+        return summarizeLabeledRows(rows);
+    };
+
+    const scenicRoute: AchievementCalculation = (userId) => {
+        const rows = getDbClient()
+            .select({
+                userId: gamesList.userId,
+                label: games.name,
+            })
+            .from(gamesList)
+            .innerJoin(games, eq(gamesList.mediaId, games.id))
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, gamesList.userId),
+                eq(userMediaSettings.mediaType, MediaType.GAMES),
+                eq(userMediaSettings.active, true),
+            ))
+            .where(and(
+                eq(gamesList.status, Status.COMPLETED),
+                gte(games.hltbMainTime, 5),
+                sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) >= (${games.hltbMainTime} * 2.5)`,
+                userId !== undefined ? eq(gamesList.userId, userId) : undefined,
+            ))
+            .orderBy(desc(gamesList.playtime), asc(games.name))
+            .all();
+
+        return summarizeLabeledRows(rows);
+    };
+
+    const spookySeason: AchievementCalculation = (userId) => {
+        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
+            SELECT all_media.user_id AS userId, all_media.title AS label
+            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            INNER JOIN user_media_update u
+                ON u.user_id = all_media.user_id
+               AND u.media_type = all_media.media_type
+               AND u.media_id = all_media.media_id
+            INNER JOIN (
+                SELECT 'movies' AS media_type, media_id, name FROM movies_genre
+                UNION ALL SELECT 'series' AS media_type, media_id, name FROM series_genre
+                UNION ALL SELECT 'anime' AS media_type, media_id, name FROM anime_genre
+                UNION ALL SELECT 'games' AS media_type, media_id, name FROM games_genre
+                UNION ALL SELECT 'books' AS media_type, media_id, name FROM books_genre
+                UNION ALL SELECT 'manga' AS media_type, media_id, name FROM manga_genre
+            ) AS g
+                ON g.media_type = all_media.media_type
+               AND g.media_id = all_media.media_id
+            WHERE all_media.status = ${Status.COMPLETED}
+              AND u.update_type = ${UpdateType.STATUS}
+              AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+              AND substr(u.timestamp, 6, 2) = '10'
+              AND lower(g.name) LIKE '%horror%'
+              ${userClause}
+            ORDER BY u.timestamp DESC, all_media.title ASC
+        `);
+
+        return summarizeLabeledRows(rows);
+    };
+
+    const tripleFeature: AchievementCalculation = (userId) => {
+        const userClause = userId !== undefined ? sql`AND u.user_id = ${userId}` : sql``;
+        return getDbClient().all<{ userId: number; value: number }>(sql`
+            SELECT day_counts.user_id AS userId, 1 AS value
+            FROM (
+                SELECT u.user_id, substr(u.timestamp, 1, 10) AS day
+                FROM user_media_update u
+                INNER JOIN user_media_settings ums
+                    ON ums.user_id = u.user_id
+                   AND ums.media_type = 'movies'
+                   AND ums.active = 1
+                WHERE u.media_type = 'movies'
+                  AND u.update_type = ${UpdateType.STATUS}
+                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+                  ${userClause}
+                GROUP BY u.user_id, substr(u.timestamp, 1, 10)
+                HAVING COUNT(DISTINCT u.media_id) >= 3
+            ) AS day_counts
+            GROUP BY day_counts.user_id
+        `);
+    };
+
+    const backlogHoarder: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: userMediaSettings.userId,
+                value: sql<number>`CASE WHEN COALESCE(SUM(CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Planned'), 0) AS INTEGER)), 0) >= 100 THEN 1 ELSE 0 END`,
+            })
+            .from(userMediaSettings)
+            .where(and(
+                eq(userMediaSettings.active, true),
+                userId !== undefined ? eq(userMediaSettings.userId, userId) : undefined,
+            ))
+            .groupBy(userMediaSettings.userId)
+            .all();
+    };
+
+    const lifesTooShort: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: userMediaSettings.userId,
+                value: sql<number>`CASE WHEN COALESCE(SUM(CAST(COALESCE(json_extract(${userMediaSettings.statusCounts}, '$.Dropped'), 0) AS INTEGER)), 0) >= 15 THEN 1 ELSE 0 END`,
+            })
+            .from(userMediaSettings)
+            .where(and(
+                eq(userMediaSettings.active, true),
+                userId !== undefined ? eq(userMediaSettings.userId, userId) : undefined,
+            ))
+            .groupBy(userMediaSettings.userId)
+            .all();
+    };
+
+    const customTouch: AchievementCalculation = (userId) => {
+        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
+            SELECT all_media.user_id AS userId, all_media.title AS label
+            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            WHERE all_media.custom_cover IS NOT NULL
+              AND trim(all_media.custom_cover) <> ''
+              ${userClause}
+            ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+        `);
+
+        return summarizeLabeledRows(rows);
+    };
+
     const secretsCatalog = defineAchievementCatalog({
         category: AchievementCategory.SECRETS,
         mediaType: null,
@@ -856,6 +1349,24 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 secret: true,
                 target: 1,
             },
+            secret_not_found: {
+                name: "Lost in the Archives",
+                description: "Wander onto a 404 page that doesn't exist.",
+                icon: "maze",
+                shape: "diamond",
+                pattern: "rings",
+                secret: true,
+                target: 1,
+            },
+            secret_konami_code: {
+                name: "Up, Up, Down, Down...",
+                description: "Enter the Konami Code anywhere on MyLists.",
+                icon: "retro-controller",
+                shape: "diamond",
+                pattern: "rays",
+                secret: true,
+                target: 1,
+            },
             secret_wcf_round1_loss: {
                 name: "Time Is a Flat Circle",
                 description: "Lose a Which Came First run on the very first round.",
@@ -866,6 +1377,17 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 target: 1,
                 triggers: ["wcf"],
                 calculate: wcfRoundOneLoss,
+            },
+            secret_moviedle_buzzer: {
+                name: "Buzzer Beater",
+                description: "Solve a daily Moviedle on your very last guess.",
+                icon: "checkered-flag",
+                shape: "diamond",
+                pattern: "rays",
+                secret: true,
+                target: 1,
+                triggers: ["moviedle"],
+                calculate: moviedleBuzzerBeater,
             },
             secret_harsh_critic: {
                 name: "Professional Hater",
@@ -932,6 +1454,94 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 target: 1,
                 triggers: ["dropped", "book-details"],
                 calculate: sunkCost,
+            },
+            secret_change_of_heart: {
+                name: "Change of Heart",
+                description: "Complete a title you had previously dropped. Second chances pay off.",
+                icon: "heart-plus",
+                shape: "diamond",
+                pattern: "rays",
+                secret: true,
+                target: 1,
+                triggers: ["status"],
+                calculate: changeOfHeart,
+            },
+            secret_speedrunner: {
+                name: "Speedrunner",
+                description: "Complete a game (5h+ on HowLongToBeat) in under 60% of its main story time.",
+                icon: "sprint",
+                shape: "diamond",
+                pattern: "rays",
+                secret: true,
+                target: 1,
+                triggers: ["status", "progress"],
+                calculate: speedrunner,
+            },
+            secret_scenic_route: {
+                name: "Took the Scenic Route",
+                description: "Spend at least 2.5x the HowLongToBeat main story time on a completed game (5h+ HLTB).",
+                icon: "snail",
+                shape: "diamond",
+                pattern: "rings",
+                secret: true,
+                target: 1,
+                triggers: ["status", "progress"],
+                calculate: scenicRoute,
+            },
+            secret_spooky_season: {
+                name: "Spooky Season",
+                description: "Complete a Horror title during October.",
+                icon: "pumpkin",
+                shape: "diamond",
+                pattern: "dots",
+                secret: true,
+                target: 1,
+                triggers: ["status"],
+                calculate: spookySeason,
+            },
+            secret_triple_feature: {
+                name: "Triple Feature",
+                description: "Complete 3 movies on the same day. Cinema marathon mode.",
+                icon: "popcorn",
+                shape: "diamond",
+                pattern: "rays",
+                secret: true,
+                target: 1,
+                triggers: ["status"],
+                calculate: tripleFeature,
+            },
+            secret_backlog_hoarder: {
+                name: "Backlog Hoarder",
+                description: "Have 100 or more titles sitting in Planned at once. You'll get to them eventually.",
+                icon: "backpack",
+                shape: "diamond",
+                pattern: "dots",
+                secret: true,
+                target: 1,
+                triggers: ["status"],
+                calculate: backlogHoarder,
+            },
+            secret_lifes_too_short: {
+                name: "Life's Too Short",
+                description: "Drop 15 titles across your active lists. No shame in moving on.",
+                icon: "broken-heart",
+                shape: "diamond",
+                pattern: "dots",
+                secret: true,
+                target: 1,
+                triggers: ["dropped"],
+                calculate: lifesTooShort,
+            },
+            secret_custom_touch: {
+                name: "Custom Touch",
+                description: "Set a custom cover image on any title in your library.",
+                icon: "paint-brush",
+                shape: "diamond",
+                pattern: "rings",
+                secret: true,
+                target: 1,
+                triggers: ["custom-cover"],
+                calculate: customTouch,
             },
         },
     });

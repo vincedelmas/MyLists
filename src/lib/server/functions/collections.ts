@@ -116,6 +116,9 @@ export const postAddMediaToCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         collectionService.addMediaToCollection({ ...data, actor: toActor(currentUser) });
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
+
+        return { unlockedAchievements };
     });
 
 
@@ -146,13 +149,15 @@ export const postToggleCollectionLike = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const result = collectionService.toggleLike(collectionId, toActor(currentUser));
+        let unlockedAchievements: ReturnType<typeof container.services.achievements.evaluateUserCategories> = [];
         if (result.isLiked) {
             const collection = container.repositories.collections.getCollectionById(collectionId);
             if (collection) {
                 container.services.achievements.evaluateUserCategories(collection.ownerId, [AchievementCategory.COMMUNITY]);
             }
+            unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
         }
-        return result;
+        return { ...result, unlockedAchievements };
     });
 
 

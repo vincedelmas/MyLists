@@ -16,6 +16,7 @@ import {
     syncRecentAchievements,
     toggleAchievementSoundMuted,
     useAchievementSoundMuted,
+    useKonamiCodeAchievement,
 } from "@/lib/client/achievements/achievement-toasts";
 
 
@@ -32,6 +33,7 @@ export function AchievementToastHost() {
     const navigate = useNavigate();
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
+    useKonamiCodeAchievement();
     const isHoveredRef = useRef(false);
     const soundMuted = useAchievementSoundMuted();
     const startedAtRef = useRef<number>(0);

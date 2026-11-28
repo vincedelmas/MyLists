@@ -3,7 +3,7 @@ import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {games, gamesCompanies, gamesList} from "@/lib/server/database/schema";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {GamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
-import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql} from "drizzle-orm";
+import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, notInArray, sql} from "drizzle-orm";
 import {createAchievementQueries, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
@@ -44,6 +44,24 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             .all();
     };
 
+    const perspectives: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: gamesList.userId,
+                value: countDistinct(games.playerPerspective),
+            })
+            .from(gamesList)
+            .innerJoin(games, eq(gamesList.mediaId, games.id))
+            .where(and(
+                isNotNull(games.playerPerspective),
+                ne(games.playerPerspective, ""),
+                notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
+                queries.userFilter(userId),
+            ))
+            .groupBy(gamesList.userId)
+            .all();
+    };
+
     const shortGames: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({ userId: gamesList.userId, value: count(gamesList.mediaId) })
@@ -65,6 +83,41 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             .where(and(
                 gte(gamesList.playtime, 6000),
                 inArray(gamesList.status, [Status.IN_PROGRESS, Status.COMPLETED, Status.ENDLESS, Status.MULTIPLAYER]),
+                queries.userFilter(userId),
+            ))
+            .groupBy(gamesList.userId)
+            .all();
+    };
+
+    const foreverGames: AchievementCalculation = (userId) => {
+        const rows = getDbClient()
+            .select({
+                userId: gamesList.userId,
+                label: games.name,
+            })
+            .from(gamesList)
+            .innerJoin(games, eq(gamesList.mediaId, games.id))
+            .where(and(
+                gte(gamesList.playtime, 6000),
+                inArray(gamesList.status, [Status.ENDLESS, Status.MULTIPLAYER]),
+                queries.userFilter(userId),
+            ))
+            .orderBy(desc(gamesList.playtime), asc(games.name))
+            .all();
+
+        return summarizeLabeledRows(rows);
+    };
+
+    const retroGames: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({ userId: gamesList.userId, value: count(gamesList.mediaId) })
+            .from(gamesList)
+            .innerJoin(games, eq(gamesList.mediaId, games.id))
+            .where(and(
+                eq(gamesList.status, Status.COMPLETED),
+                isNotNull(games.releaseDate),
+                ne(games.releaseDate, ""),
+                lt(games.releaseDate, "2005-01-01"),
                 queries.userFilter(userId),
             ))
             .groupBy(gamesList.userId)
@@ -155,26 +208,6 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 triggers: ["status"],
                 calculate: completedGames,
             },
-            games_rated_25: {
-                name: "Critique Commander",
-                description: "Rate 25 games, because everyone needs to know that boss fight was unfair.",
-                icon: "stars",
-                shape: "circle",
-                pattern: "dots",
-                target: 25,
-                triggers: ["rating"],
-                calculate: queries.countList(isNotNull(listTable.rating)),
-            },
-            games_commented_15: {
-                name: "Hot Take Hero",
-                description: "Comment on 15 games. Your opinions on frame rates and endings can't be contained.",
-                icon: "chat",
-                shape: "circle",
-                pattern: "dots",
-                target: 15,
-                triggers: ["comment"],
-                calculate: queries.countNonEmptyComment(),
-            },
             games_hours_500: {
                 name: "Time Sink Extraordinaire",
                 description: "Log 500 hours of total playtime across your gaming library.",
@@ -215,6 +248,16 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 triggers: ["platform", "status"],
                 calculate: platforms,
             },
+            games_perspectives_4: {
+                name: "Point of View",
+                description: "Play games across 4 different player perspectives, from first-person to isometric.",
+                icon: "eyeball",
+                shape: "hex",
+                pattern: "dots",
+                target: 4,
+                triggers: ["status"],
+                calculate: perspectives,
+            },
             games_short_8: {
                 name: "Bite-Sized Quest",
                 description: "Complete 8 games with 5 hours or less logged. Short adventures that pack a punch.",
@@ -234,6 +277,26 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 target: 5,
                 triggers: ["progress", "status"],
                 calculate: longGames,
+            },
+            games_forever_1: {
+                name: "Forever Game",
+                description: "Log 100+ hours in an Endless or Multiplayer game. No credits screen in sight.",
+                icon: "infinity",
+                shape: "octagon",
+                pattern: "rings",
+                target: 1,
+                triggers: ["progress", "status"],
+                calculate: foreverGames,
+            },
+            games_retro_5: {
+                name: "Retro Gamer",
+                description: "Complete 5 games released before 2005. Blowing on cartridges optional.",
+                icon: "retro-controller",
+                shape: "hex",
+                pattern: "rays",
+                target: 5,
+                triggers: ["status"],
+                calculate: retroGames,
             },
             games_genres_8: {
                 name: "All-Rounder",

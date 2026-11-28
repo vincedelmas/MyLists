@@ -1,9 +1,9 @@
 import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {and, count, eq, gt, gte, isNotNull, lte, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, gt, gte, isNotNull, lt, lte, ne, sql} from "drizzle-orm";
 import {manga, mangaAuthors, mangaList} from "@/lib/server/database/schema";
 import {MangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
-import {createAchievementQueries, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
@@ -43,6 +43,44 @@ export const createMangaAchievementCatalog = (definition: MangaServerDefinition)
             ))
             .groupBy(mangaList.userId)
             .all();
+    };
+
+    const classicManga: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({ userId: mangaList.userId, value: count(mangaList.mediaId) })
+            .from(mangaList)
+            .innerJoin(manga, eq(mangaList.mediaId, manga.id))
+            .where(and(
+                eq(mangaList.status, Status.COMPLETED),
+                isNotNull(manga.releaseDate),
+                ne(manga.releaseDate, ""),
+                lt(manga.releaseDate, "2000-01-01"),
+                queries.userFilter(userId),
+            ))
+            .groupBy(mangaList.userId)
+            .all();
+    };
+
+    const decadeSpanManga: AchievementCalculation = (userId) => {
+        const spanExpr = sql<number>`CAST(substr(${manga.endDate}, 1, 4) AS INTEGER) - CAST(substr(${manga.releaseDate}, 1, 4) AS INTEGER)`;
+        const rows = getDbClient()
+            .select({
+                userId: mangaList.userId,
+                label: manga.name,
+            })
+            .from(mangaList)
+            .innerJoin(manga, eq(mangaList.mediaId, manga.id))
+            .where(and(
+                eq(mangaList.status, Status.COMPLETED),
+                sql`substr(${manga.releaseDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
+                sql`substr(${manga.endDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
+                sql`${spanExpr} >= 10`,
+                queries.userFilter(userId),
+            ))
+            .orderBy(desc(spanExpr), asc(manga.name))
+            .all();
+
+        return summarizeLabeledRows(rows);
     };
 
     const authors: AchievementCalculation = (userId) => {
@@ -117,26 +155,6 @@ export const createMangaAchievementCatalog = (definition: MangaServerDefinition)
                 triggers: ["status"],
                 calculate: completedManga,
             },
-            manga_rated_25: {
-                name: "Opinionated Otaku",
-                description: "Rate 25 manga with your totally objective 2 AM judgment calls.",
-                icon: "stars",
-                shape: "circle",
-                pattern: "dots",
-                target: 25,
-                triggers: ["rating"],
-                calculate: queries.countList(isNotNull(listTable.rating)),
-            },
-            manga_commented_15: {
-                name: "Keyboard Warrior Sensei",
-                description: "Comment on 15 manga, because screaming about plot twists counts as criticism.",
-                icon: "chat",
-                shape: "circle",
-                pattern: "dots",
-                target: 15,
-                triggers: ["comment"],
-                calculate: queries.countNonEmptyComment(),
-            },
             manga_author_3: {
                 name: "Career Follower",
                 description: "Complete 3 manga by the same author. Following their entire bibliography.",
@@ -154,6 +172,16 @@ export const createMangaAchievementCatalog = (definition: MangaServerDefinition)
                 shape: "octagon",
                 pattern: "rings",
                 target: 1000,
+                triggers: ["progress", "status", "redo"],
+                calculate: chaptersRead,
+            },
+            manga_chapters_10000: {
+                name: "Ten Thousand Chapters",
+                description: "Read 10,000 manga chapters across your library. Endless panels conquered.",
+                icon: "laurel-crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 10000,
                 triggers: ["progress", "status", "redo"],
                 calculate: chaptersRead,
             },
@@ -176,6 +204,26 @@ export const createMangaAchievementCatalog = (definition: MangaServerDefinition)
                 target: 2,
                 triggers: ["status"],
                 calculate: longManga,
+            },
+            manga_classic_5: {
+                name: "Golden Age of Manga",
+                description: "Complete 5 manga whose serialization began before 2000.",
+                icon: "dragon",
+                shape: "octagon",
+                pattern: "rays",
+                target: 5,
+                triggers: ["status"],
+                calculate: classicManga,
+            },
+            manga_decade_span_1: {
+                name: "Decade-Long Serialization",
+                description: "Complete a manga whose original serialization spanned 10 or more years.",
+                icon: "calendar",
+                shape: "hex",
+                pattern: "rings",
+                target: 1,
+                triggers: ["status"],
+                calculate: decadeSpanManga,
             },
             manga_genres_6: {
                 name: "Genre Collector",

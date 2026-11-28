@@ -198,6 +198,20 @@ export const subscribeAchievementToasts = (listener: Listener) => {
 };
 
 
+const KONAMI_SEQUENCE = [
+    "ArrowUp",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowLeft",
+    "ArrowRight",
+    "b",
+    "a",
+] as const;
+
+
 export const useClientAchievement = (codeName: ClientEventAchievementCode) => {
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
@@ -206,6 +220,43 @@ export const useClientAchievement = (codeName: ClientEventAchievementCode) => {
         if (!currentUser?.id) return;
         void triggerClientAchievement(codeName, queryClient, currentUser.id);
     }, [codeName, currentUser?.id, queryClient]);
+};
+
+
+export const useKonamiCodeAchievement = () => {
+    const { currentUser } = useAuth();
+    const queryClient = useQueryClient();
+
+    useEffect(() => {
+        const userId = currentUser?.id;
+        if (!userId) return;
+
+        let index = 0;
+        const onKeyDown = (ev: KeyboardEvent) => {
+            const target = ev.target as HTMLElement | null;
+            if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+                return;
+            }
+
+            const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+            if (key === KONAMI_SEQUENCE[index]) {
+                index += 1;
+                if (index === KONAMI_SEQUENCE.length) {
+                    index = 0;
+                    void triggerClientAchievement("secret_konami_code", queryClient, userId);
+                }
+            }
+            else if (index === 2 && key === KONAMI_SEQUENCE[0]) {
+                index = 2;
+            }
+            else {
+                index = key === KONAMI_SEQUENCE[0] ? 1 : 0;
+            }
+        };
+
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [currentUser?.id, queryClient]);
 };
 
 

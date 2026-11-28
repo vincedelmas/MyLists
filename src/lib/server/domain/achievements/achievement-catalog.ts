@@ -21,6 +21,8 @@ export type AchievementTrigger =
     | "platform"
     | "game-achievements"
     | "book-details"
+    | "custom-cover"
+    | "moviedle"
     | "wcf";
 
 

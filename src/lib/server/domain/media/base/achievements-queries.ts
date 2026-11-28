@@ -1,5 +1,5 @@
 import {Status} from "@/lib/utils/enums";
-import {and, count, countDistinct, eq, isNotNull, ne, SQL} from "drizzle-orm";
+import {and, count, countDistinct, eq, SQL} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {AnyMediaRepositoryDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import type {AchievementCalculation, AchievementCalculationRow} from "@/lib/server/domain/achievements/achievement-catalog";
@@ -68,12 +68,9 @@ export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>
             .all();
     };
 
-    const countNonEmptyComment = (): AchievementCalculation => countList(and(isNotNull(listTable.comment), ne(listTable.comment, ""))!);
-
     return {
         countList,
         userFilter,
         countDistinctGenres,
-        countNonEmptyComment,
     };
 };

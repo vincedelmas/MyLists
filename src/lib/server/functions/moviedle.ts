@@ -43,7 +43,11 @@ export const postAddMediadleGuess = createServerFn({ method: "POST" })
         const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
         const result = mediadleService.addMediadleGuess(currentUser.id, guess, moviesService);
         const unlockedAchievements = result.completed
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.MINIGAMES])
+            ? container.services.achievements.evaluateUserCategories(
+                currentUser.id,
+                [AchievementCategory.MINIGAMES, AchievementCategory.SECRETS],
+                ["moviedle"],
+            )
             : [];
 
         return { ...result, unlockedAchievements };

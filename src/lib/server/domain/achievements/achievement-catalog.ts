@@ -2,16 +2,25 @@ import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import type {AchievementSeedData} from "@/lib/types/achievements.types";
 
 
-export type AchievementCalculation = (userId?: number) => AchievementCalculationRow[];
+export type AchievementEvaluationScope = {
+    mediaId?: number;
+    mediaType?: MediaType;
+    memo?: Map<unknown, unknown>;
+};
 
 export type AchievementCalculationRow = {
     value: number;
     userId: number;
     label?: string | null;
+    monotonic?: boolean;
 };
 
+export type AchievementCalculation = (userId?: number, scope?: AchievementEvaluationScope) => AchievementCalculationRow[];
+
 export type AchievementTrigger =
-    | "status"
+    | "completed"
+    | "planned"
+    | "active-status"
     | "dropped"
     | "rating"
     | "comment"
@@ -23,12 +32,19 @@ export type AchievementTrigger =
     | "book-details"
     | "custom-cover"
     | "moviedle"
-    | "wcf";
+    | "wcf"
+    | "collection"
+    | "collection-like"
+    | "dynamic-list"
+    | "tag"
+    | "follow"
+    | "feature-vote";
 
 
 type AchievementEntry = Omit<AchievementSeedData, "codeName" | "category" | "mediaType" | "sortOrder"> & {
     calculate?: AchievementCalculation;
     triggers?: readonly AchievementTrigger[];
+    mediaTypes?: readonly MediaType[];
 };
 
 
@@ -44,7 +60,7 @@ export const defineAchievementCatalog = <
     TEntries extends Record<string, AchievementEntry>,
 >({ category, mediaType, entries }: AchievementCatalogOptions<TCategory, TEntries>) => {
     const definitions: AchievementSeedData[] = Object.entries(entries).map(([codeName, entry], index) => {
-        const { calculate: _calculate, triggers: _triggers, ...definition } = entry;
+        const { calculate: _calculate, triggers: _triggers, mediaTypes: _mediaTypes, ...definition } = entry;
 
         return {
             ...definition,
@@ -65,10 +81,16 @@ export const defineAchievementCatalog = <
             if (!entry) throw new Error(`Invalid achievement codeName: ${codeName}`);
             return entry.calculate ?? null;
         },
-        matchesTriggers(codeName: string, activeTriggers?: readonly AchievementTrigger[]): boolean {
-            if (!activeTriggers || activeTriggers.length === 0) return true;
+        matchesTriggers(codeName: string, activeTriggers?: readonly AchievementTrigger[], activeMediaType?: MediaType): boolean {
             const entry = entries[codeName];
-            if (!entry?.triggers || entry.triggers.length === 0) return true;
+            if (!entry) return false;
+
+            if (activeMediaType && entry.mediaTypes && entry.mediaTypes.length > 0 && !entry.mediaTypes.includes(activeMediaType)) {
+                return false;
+            }
+
+            if (!activeTriggers || activeTriggers.length === 0) return true;
+            if (!entry.triggers || entry.triggers.length === 0) return true;
             return entry.triggers.some((trigger) => activeTriggers.includes(trigger));
         },
     };

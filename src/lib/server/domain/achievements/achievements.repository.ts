@@ -101,16 +101,6 @@ export class AchievementsRepository {
             .get();
     }
 
-    static getUserCompletedAchievementIds(userId: number): Set<number> {
-        const rows = getDbClient()
-            .select({ achievementId: userAchievement.achievementId })
-            .from(userAchievement)
-            .where(and(eq(userAchievement.userId, userId), eq(userAchievement.completed, true)))
-            .all();
-
-        return new Set(rows.map((r) => r.achievementId));
-    }
-
     static getActiveMediaTypesForUser(userId: number): MediaType[] {
         return getDbClient()
             .select({ mediaType: userMediaSettings.mediaType })
@@ -147,11 +137,18 @@ export class AchievementsRepository {
         }));
     }
 
-    static getUserProgressMap(userId: number): Map<number, { completed: boolean; count: number; progress: number; completedAt: string | null }> {
+    static getUserProgressMap(userId: number): Map<number, {
+        count: number;
+        progress: number;
+        completed: boolean;
+        completedAt: string | null;
+        metadata: AchievementMetadata;
+    }> {
         const rows = getDbClient()
             .select({
                 count: userAchievement.count,
                 progress: userAchievement.progress,
+                metadata: userAchievement.metadata,
                 completed: userAchievement.completed,
                 completedAt: userAchievement.completedAt,
                 achievementId: userAchievement.achievementId,
@@ -261,35 +258,58 @@ export class AchievementsRepository {
         return { unlocked, rare };
     }
 
-    static upsertAchievementProgress(ach: Achievement, rows: AchievementCalculationRow[], scopedUserId?: number): UnlockedAchievementToast[] {
+    static upsertAchievementProgress(
+        ach: Achievement,
+        rows: AchievementCalculationRow[],
+        scopedUserId?: number,
+        preloadedUserProgress?: { count: number; completed: boolean; metadata: AchievementMetadata } | null,
+    ): UnlockedAchievementToast[] {
         const db = getDbClient();
         const now = sql`datetime('now')`;
 
-        const existingRows = db
-            .select({
-                userId: userAchievement.userId,
-                completed: userAchievement.completed,
-            }).from(userAchievement)
-            .where(and(
-                eq(userAchievement.achievementId, ach.id),
-                scopedUserId !== undefined ? eq(userAchievement.userId, scopedUserId) : undefined,
-            )).all();
+        const existingRows = scopedUserId !== undefined && preloadedUserProgress !== undefined
+            ? (preloadedUserProgress ? [{ userId: scopedUserId, ...preloadedUserProgress }] : [])
+            : db
+                .select({
+                    userId: userAchievement.userId,
+                    count: userAchievement.count,
+                    metadata: userAchievement.metadata,
+                    completed: userAchievement.completed,
+                }).from(userAchievement)
+                .where(and(
+                    eq(userAchievement.achievementId, ach.id),
+                    scopedUserId !== undefined ? eq(userAchievement.userId, scopedUserId) : undefined,
+                )).all();
 
         const seenUsers = new Set<number>();
         const newlyUnlocked: UnlockedAchievementToast[] = [];
-        const existingByUser = new Map(existingRows.map((row) => [row.userId, row.completed]));
+        const existingByUser = new Map(existingRows.map((row) => [row.userId, row]));
 
         for (const row of rows) {
             if (scopedUserId !== undefined && row.userId !== scopedUserId) continue;
             seenUsers.add(row.userId);
 
+            const existing = existingByUser.get(row.userId);
             // Permanent unlock: once earned, never overwrite completedAt, progress, or snapshot metadata.
-            if (existingByUser.get(row.userId)) continue;
+            if (existing?.completed) continue;
 
             const safeValue = Math.max(0, Number(row.value) || 0);
-
             const completed = safeValue >= ach.target;
+
+            // Narrow single-item checks only advance progress; never regress locked counts or write zeros.
+            if (row.monotonic && !completed) {
+                if (safeValue === 0) continue;
+                if (existing && safeValue <= existing.count) continue;
+            }
+
             const metadata: AchievementMetadata = row.label ? { label: row.label } : null;
+            if (!completed && existing && existing.count === safeValue && (existing.metadata?.label ?? null) === (metadata?.label ?? null)) {
+                continue;
+            }
+            if (!completed && !existing && safeValue === 0 && !metadata) {
+                continue;
+            }
+
             const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
 
             db.insert(userAchievement)
@@ -321,7 +341,7 @@ export class AchievementsRepository {
 
         // Reset locked rows whose value dropped to 0 (no longer returned by calculation)
         const lockedToZero = existingRows
-            .filter((row) => !row.completed && !seenUsers.has(row.userId))
+            .filter((row) => !row.completed && !seenUsers.has(row.userId) && (row.count > 0 || row.metadata !== null))
             .map((row) => row.userId);
 
         if (lockedToZero.length > 0) {

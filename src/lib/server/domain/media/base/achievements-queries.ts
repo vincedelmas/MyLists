@@ -2,7 +2,16 @@ import {Status} from "@/lib/utils/enums";
 import {and, count, countDistinct, eq, SQL} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {AnyMediaRepositoryDefinition} from "@/lib/media-definitions/base/media.definition.server";
-import type {AchievementCalculation, AchievementCalculationRow} from "@/lib/server/domain/achievements/achievement-catalog";
+import type {AchievementCalculation, AchievementCalculationRow, AchievementEvaluationScope} from "@/lib/server/domain/achievements/achievement-catalog";
+
+
+export function memoizeEvaluation<T>(scope: AchievementEvaluationScope | undefined, key: unknown, compute: () => T): T {
+    if (!scope?.memo) return compute();
+    if (scope.memo.has(key)) return scope.memo.get(key) as T;
+    const result = compute();
+    scope.memo.set(key, result);
+    return result;
+}
 
 
 export function pickTopPerUser(rows: { userId: number; label: string | null; count: number }[]): AchievementCalculationRow[] {
@@ -40,7 +49,7 @@ export function summarizeLabeledRows(rows: { userId: number; label: string | nul
 
 
 export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>(definition: T) => {
-    const { mediaTable, listTable, genreTable } = definition.tables;
+    const { listTable, genreTable } = definition.tables;
 
     const userFilter = (userId?: number) => (userId !== undefined ? eq(listTable.userId, userId) : undefined);
 
@@ -61,8 +70,7 @@ export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>
                 userId: listTable.userId,
                 value: countDistinct(genreTable.name),
             }).from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .innerJoin(genreTable, eq(mediaTable.id, genreTable.mediaId))
+            .innerJoin(genreTable, eq(listTable.mediaId, genreTable.mediaId))
             .where(and(statusCondition, userFilter(userId)))
             .groupBy(listTable.userId)
             .all();

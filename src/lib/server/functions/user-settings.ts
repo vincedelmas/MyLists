@@ -89,9 +89,14 @@ export const postMediaListSettings = createServerFn({ method: "POST" })
         // Re compute user's overview stats
         await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"));
 
+        const enabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
+            .filter(([, enabled]) => enabled === true)
+            .map(([mediaType]) => mediaType);
+
         const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
             AchievementCategory.GENERAL,
             AchievementCategory.SECRETS,
+            ...enabledMediaTypes,
         ]);
 
         return { unlockedAchievements };

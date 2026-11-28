@@ -549,5 +549,32 @@ describe("flat achievements & permanent unlocks", () => {
         // Franchise progress should be 1/3 (not unlocked yet)
         const franchiseAch = AchievementsRepository.getAchievementByCodeName("movies_franchises_3")!;
         expect(progressFor(franchiseAch.id, 1)).toMatchObject({ count: 1, completed: false });
+
+        // Monotonic single-item check must never regress locked actor progress or count malformed release dates as classic
+        dbContext.db.insert(schema.moviesActors).values([
+            { mediaId: 101, name: "Lead Actor" },
+            { mediaId: 102, name: "Lead Actor" },
+            { mediaId: 103, name: "Lead Actor" },
+        ]).run();
+        service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, 103);
+        const actorAch = AchievementsRepository.getAchievementByCodeName("movies_actor_12")!;
+        expect(progressFor(actorAch.id, 1)).toMatchObject({ count: 3, completed: false, metadata: { label: "Lead Actor" } });
+
+        // Completing a movie with a different actor (count=1) and malformed release_date must keep count=3 and classic=0
+        dbContext.db.insert(schema.movies).values({
+            id: 104,
+            apiId: 104,
+            name: "Bad Date Film",
+            duration: 100,
+            releaseDate: "0000-00-00",
+            imageCover: "m104.jpg",
+        }).run();
+        dbContext.db.insert(schema.moviesActors).values({ mediaId: 104, name: "One-Off Actor" }).run();
+        dbContext.db.insert(schema.moviesList).values({ id: 104, userId: 1, mediaId: 104, status: Status.COMPLETED }).run();
+        service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, 104);
+
+        expect(progressFor(actorAch.id, 1)).toMatchObject({ count: 3, completed: false, metadata: { label: "Lead Actor" } });
+        const classicAch = AchievementsRepository.getAchievementByCodeName("movies_classic_10")!;
+        expect(progressFor(classicAch.id, 1)).toBeUndefined();
     });
 });

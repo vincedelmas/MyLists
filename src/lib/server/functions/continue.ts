@@ -28,11 +28,16 @@ export const postContinueMedia = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         const result = container.services.mediaTracking.continueUserMedia({ ...data, userId: currentUser.id });
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
-            data.mediaType,
-            AchievementCategory.GENERAL,
-            AchievementCategory.SECRETS,
-        ], result.completed ? ["progress", "status"] : ["progress"]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(
+            currentUser.id,
+            [
+                data.mediaType,
+                AchievementCategory.GENERAL,
+                AchievementCategory.SECRETS,
+            ],
+            result.completed ? ["progress", "completed", "active-status"] : ["progress"],
+            { mediaType: data.mediaType, mediaId: data.mediaId },
+        );
 
         return { ...result, unlockedAchievements };
     });

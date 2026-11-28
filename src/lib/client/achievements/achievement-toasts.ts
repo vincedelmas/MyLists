@@ -18,9 +18,18 @@ const inFlightRequests = new Set<string>();
 const soundListeners = new Set<() => void>();
 const toastedThisSession = new Set<string>();
 
+let activeSessionUserId: number | null = null;
 let lastSyncAt = 0;
 let syncInFlight = false;
 let sharedAudioContext: AudioContext | null = null;
+
+
+const ensureSessionUser = (userId: number) => {
+    if (activeSessionUserId === userId) return;
+    activeSessionUserId = userId;
+    lastSyncAt = 0;
+    toastedThisSession.clear();
+};
 
 
 const readCompletedClientCodes = (userId: number): Set<string> => {
@@ -273,6 +282,7 @@ export const enqueueAchievementToasts = (items: UnlockedAchievementToast[], over
 
 export const syncRecentAchievements = async (userId: number, queryClient: QueryClient, force = false) => {
     if (typeof window === "undefined" || syncInFlight) return;
+    ensureSessionUser(userId);
 
     const now = Date.now();
     if (!force && now - lastSyncAt < SYNC_COOLDOWN_MS) return;

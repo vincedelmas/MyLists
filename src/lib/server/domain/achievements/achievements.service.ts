@@ -7,7 +7,13 @@ import {AchievementsRepository} from "@/lib/server/domain/achievements/achieveme
 import {createAppAchievementCatalogs} from "@/lib/server/domain/achievements/app-achievements.catalog";
 import {getRaritySortValue, isRareAchievement, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
 import {Achievement, AchievementMetadata, ProfileAchievementsShowcase, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
-import {AchievementCalculation, AchievementCalculationRow, AchievementCatalog, AchievementTrigger} from "@/lib/server/domain/achievements/achievement-catalog";
+import {
+    AchievementCalculation,
+    AchievementCalculationRow,
+    AchievementCatalog,
+    AchievementEvaluationScope,
+    AchievementTrigger,
+} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
 export class AchievementsService {
@@ -49,6 +55,7 @@ export class AchievementsService {
 
         const achievements = this.repository.getAchievementsByCategories([category]);
         const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
+        const scope: AchievementEvaluationScope = { memo: new Map() };
         let processed = 0;
 
         for (const ach of achievements) {
@@ -57,7 +64,7 @@ export class AchievementsService {
 
             let rows = calcCache.get(calculator);
             if (!rows) {
-                rows = calculator();
+                rows = calculator(undefined, scope);
                 calcCache.set(calculator, rows);
             }
 
@@ -74,7 +81,12 @@ export class AchievementsService {
 
     // --- Real-Time Single-User Evaluation & Event Unlocks ---------------------
 
-    evaluateUserCategories(userId: number, categories: AchievementCategory[], triggers?: readonly AchievementTrigger[]): UnlockedAchievementToast[] {
+    evaluateUserCategories(
+        userId: number,
+        categories: AchievementCategory[],
+        triggers?: readonly AchievementTrigger[],
+        scope?: Omit<AchievementEvaluationScope, "memo">,
+    ): UnlockedAchievementToast[] {
         if (categories.length === 0) return [];
 
         try {
@@ -82,34 +94,55 @@ export class AchievementsService {
             const achievements = this.repository.getAchievementsByCategories(uniqueCategories);
             if (achievements.length === 0) return [];
 
-            const alreadyCompletedIds = this.repository.getUserCompletedAchievementIds(userId);
+            const progressMap = this.repository.getUserProgressMap(userId);
             const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
-            const evaluations: Array<{ ach: Achievement; rows: AchievementCalculationRow[] }> = [];
+            const evalScope: AchievementEvaluationScope = { ...scope, memo: new Map() };
+            const pendingWrites: Array<{
+                ach: Achievement;
+                rows: AchievementCalculationRow[];
+                existing: { count: number; completed: boolean; metadata: AchievementMetadata } | null;
+            }> = [];
 
             for (const ach of achievements) {
-                if (alreadyCompletedIds.has(ach.id)) continue;
+                const existing = progressMap.get(ach.id) ?? null;
+                if (existing?.completed) continue;
 
                 const catalog = this.catalogsByCategory.get(ach.category);
-                if (!catalog?.matchesTriggers(ach.codeName, triggers)) continue;
+                if (!catalog?.matchesTriggers(ach.codeName, triggers, evalScope.mediaType)) continue;
 
                 const calculator = catalog.getCalculator(ach.codeName);
                 if (!calculator) continue;
 
                 let rows = calcCache.get(calculator);
                 if (!rows) {
-                    rows = calculator(userId);
+                    rows = calculator(userId, evalScope);
                     calcCache.set(calculator, rows);
                 }
 
-                evaluations.push({ ach, rows });
+                const userRow = rows.find((row) => row.userId === userId);
+                if (!userRow) {
+                    if (!existing || (existing.count === 0 && existing.metadata === null)) continue;
+                }
+                else {
+                    const safeValue = Math.max(0, Number(userRow.value) || 0);
+                    const completed = safeValue >= ach.target;
+                    const newLabel = userRow.label || null;
+                    if (userRow.monotonic && !completed && (safeValue === 0 || (existing !== null && safeValue <= existing.count))) {
+                        continue;
+                    }
+                    if (!completed && !existing && safeValue === 0 && !newLabel) continue;
+                    if (!completed && existing && existing.count === safeValue && (existing.metadata?.label ?? null) === newLabel) continue;
+                }
+
+                pendingWrites.push({ ach, rows, existing });
             }
 
-            if (evaluations.length === 0) return [];
+            if (pendingWrites.length === 0) return [];
 
             const newlyUnlocked: UnlockedAchievementToast[] = [];
             withTransaction(() => {
-                for (const { ach, rows } of evaluations) {
-                    const unlocked = this.repository.upsertAchievementProgress(ach, rows, userId);
+                for (const { ach, rows, existing } of pendingWrites) {
+                    const unlocked = this.repository.upsertAchievementProgress(ach, rows, userId, existing);
                     newlyUnlocked.push(...unlocked);
                 }
             });
@@ -117,14 +150,25 @@ export class AchievementsService {
             return newlyUnlocked;
         }
         catch (err) {
-            logger.warn({ err, userId, categories, triggers }, "Failed to evaluate user achievements");
+            logger.warn({ err, userId, categories, triggers, scope }, "Failed to evaluate user achievements");
             return [];
         }
     }
 
-    evaluateUserMediaUpdate(userId: number, mediaType: MediaType, updateType: UpdateType, status?: Status): UnlockedAchievementToast[] {
+    evaluateUserMediaUpdate(
+        userId: number,
+        mediaType: MediaType,
+        updateType: UpdateType,
+        status?: Status,
+        mediaId?: number,
+    ): UnlockedAchievementToast[] {
         const triggers = getTriggersForMediaUpdate(updateType, status);
-        return this.evaluateUserCategories(userId, [mediaType, AchievementCategory.GENERAL, AchievementCategory.SECRETS], triggers);
+        return this.evaluateUserCategories(
+            userId,
+            [mediaType, AchievementCategory.GENERAL, AchievementCategory.SECRETS],
+            triggers,
+            { mediaType, mediaId },
+        );
     }
 
     evaluateUserAll(userId: number): UnlockedAchievementToast[] {
@@ -271,6 +315,14 @@ function computePerfectCategories(items: UserAchievementItem[]): AchievementCate
 }
 
 
+export function getTriggersForStatus(status?: Status): AchievementTrigger[] {
+    if (status === Status.COMPLETED) return ["completed", "active-status"];
+    if (status === Status.PLANNED) return ["planned"];
+    if (status === Status.DROPPED) return ["dropped"];
+    return ["active-status"];
+}
+
+
 function getTriggersForMediaUpdate(updateType: UpdateType, status?: Status): AchievementTrigger[] {
     switch (updateType) {
         case UpdateType.RATING:
@@ -286,12 +338,12 @@ function getTriggersForMediaUpdate(updateType: UpdateType, status?: Status): Ach
         case UpdateType.ACHIEVEMENTS:
             return ["game-achievements"];
         case UpdateType.STATUS:
-            return status === Status.DROPPED ? ["status", "dropped"] : ["status"];
+            return getTriggersForStatus(status);
         case UpdateType.TV:
         case UpdateType.PAGE:
         case UpdateType.CHAPTER:
         case UpdateType.PLAYTIME:
-            if (status === Status.COMPLETED) return ["progress", "status"];
+            if (status === Status.COMPLETED) return ["progress", "completed", "active-status"];
             if (status === Status.DROPPED) return ["progress", "dropped"];
             return ["progress"];
     }

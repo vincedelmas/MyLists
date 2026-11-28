@@ -90,7 +90,7 @@ export const postCreateCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         const collectionId = collectionService.createCollection({ ...data, ownerId: currentUser.id });
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
 
         return { id: collectionId, unlockedAchievements };
     });
@@ -103,7 +103,7 @@ export const postUpdateCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         collectionService.updateCollection({ ...data, actor: toActor(currentUser) });
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
 
         return { unlockedAchievements };
     });
@@ -116,7 +116,7 @@ export const postAddMediaToCollection = createServerFn({ method: "POST" })
         const container = await getContainer();
         const collectionService = container.services.collections;
         collectionService.addMediaToCollection({ ...data, actor: toActor(currentUser) });
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection"]);
 
         return { unlockedAchievements };
     });
@@ -153,9 +153,9 @@ export const postToggleCollectionLike = createServerFn({ method: "POST" })
         if (result.isLiked) {
             const collection = container.repositories.collections.getCollectionById(collectionId);
             if (collection) {
-                container.services.achievements.evaluateUserCategories(collection.ownerId, [AchievementCategory.COMMUNITY]);
+                container.services.achievements.evaluateUserCategories(collection.ownerId, [AchievementCategory.COMMUNITY], ["collection-like"]);
             }
-            unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
+            unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["collection-like"]);
         }
         return { ...result, unlockedAchievements };
     });

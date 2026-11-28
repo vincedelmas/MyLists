@@ -1,5 +1,5 @@
 import {createServerFn} from "@tanstack/react-start";
-import {AchievementCategory} from "@/lib/utils/enums";
+import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {createBookSchema, updateUserBookDetailsSchema} from "@/lib/schemas/books.schema";
 import {requiredMediaWriteMiddleware} from "@/lib/server/middlewares/media-authentication";
@@ -11,11 +11,16 @@ export const postCreateBook = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         const result = await container.services.mediaTracking.createManualBook(currentUser.id, data);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
-            AchievementCategory.BOOKS,
-            AchievementCategory.GENERAL,
-            AchievementCategory.SECRETS,
-        ], ["status", "book-details"]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(
+            currentUser.id,
+            [
+                AchievementCategory.BOOKS,
+                AchievementCategory.GENERAL,
+                AchievementCategory.SECRETS,
+            ],
+            ["planned", "completed", "book-details"],
+            { mediaType: MediaType.BOOKS },
+        );
 
         return { ...result, unlockedAchievements };
     });
@@ -27,11 +32,16 @@ export const postUpdateUserBookDetails = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         const result = container.services.mediaTracking.updateUserBookCustomDetails(currentUser.id, data);
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
-            AchievementCategory.BOOKS,
-            AchievementCategory.GENERAL,
-            AchievementCategory.SECRETS,
-        ], ["book-details"]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(
+            currentUser.id,
+            [
+                AchievementCategory.BOOKS,
+                AchievementCategory.GENERAL,
+                AchievementCategory.SECRETS,
+            ],
+            ["book-details"],
+            { mediaType: MediaType.BOOKS, mediaId: data.mediaId },
+        );
 
         return { ...result, unlockedAchievements };
     });

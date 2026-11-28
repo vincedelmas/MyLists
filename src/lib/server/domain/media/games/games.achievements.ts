@@ -3,18 +3,40 @@ import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {games, gamesCompanies, gamesList} from "@/lib/server/database/schema";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {GamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
-import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, isNotNull, lt, lte, ne, notInArray, sql} from "drizzle-orm";
-import {createAchievementQueries, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
-import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {and, asc, count, countDistinct, desc, eq, gte, inArray, isNotNull, ne, notInArray, sql} from "drizzle-orm";
+import {createAchievementQueries, memoizeEvaluation, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
+import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+
+
+const GAMES_STATS_MEMO_KEY = Symbol("gamesCompletedStats");
 
 
 export const createGamesAchievementCatalog = (definition: GamesServerDefinition) => {
     const { identity, repository } = definition;
-    const { listTable } = repository.tables;
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
     const queries = createAchievementQueries(repository);
 
-    const completedGames = queries.countList(eq(listTable.status, Status.COMPLETED));
+    const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, GAMES_STATS_MEMO_KEY, () => {
+            return getDbClient()
+                .select({
+                    userId: gamesList.userId,
+                    completed: count(gamesList.mediaId),
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${gamesList.playtime} > 0 AND ${gamesList.playtime} <= 300 THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${games.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${games.releaseDate} < '2005-01-01' THEN 1 ELSE 0 END), 0)`,
+                })
+                .from(gamesList)
+                .innerJoin(games, eq(gamesList.mediaId, games.id))
+                .where(and(eq(gamesList.status, Status.COMPLETED), queries.userFilter(userId)))
+                .groupBy(gamesList.userId)
+                .all();
+        });
+    };
+
+    const pickStat = (field: "completed" | "shortCount" | "retroCount"): AchievementCalculation =>
+        (userId, scope) => getCompletedStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
+
+    const completedGames = pickStat("completed");
 
     const timeSpentHours: AchievementCalculation = (userId) => {
         return getDbClient()
@@ -62,20 +84,6 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             .all();
     };
 
-    const shortGames: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: gamesList.userId, value: count(gamesList.mediaId) })
-            .from(gamesList)
-            .where(and(
-                eq(gamesList.status, Status.COMPLETED),
-                gt(gamesList.playtime, 0),
-                lte(gamesList.playtime, 300),
-                queries.userFilter(userId),
-            ))
-            .groupBy(gamesList.userId)
-            .all();
-    };
-
     const longGames: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({ userId: gamesList.userId, value: count(gamesList.mediaId) })
@@ -89,8 +97,8 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             .all();
     };
 
-    const foreverGames: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+    const foreverGames: AchievementCalculation = (userId, scope) => {
+        const query = getDbClient()
             .select({
                 userId: gamesList.userId,
                 label: games.name,
@@ -101,35 +109,44 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 gte(gamesList.playtime, 6000),
                 inArray(gamesList.status, [Status.ENDLESS, Status.MULTIPLAYER]),
                 queries.userFilter(userId),
+                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
             ))
-            .orderBy(desc(gamesList.playtime), asc(games.name))
-            .all();
+            .orderBy(desc(gamesList.playtime), asc(games.name));
 
-        return summarizeLabeledRows(rows);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
+            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
-    const retroGames: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: gamesList.userId, value: count(gamesList.mediaId) })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id))
-            .where(and(
-                eq(gamesList.status, Status.COMPLETED),
-                isNotNull(games.releaseDate),
-                ne(games.releaseDate, ""),
-                lt(games.releaseDate, "2005-01-01"),
-                queries.userFilter(userId),
-            ))
-            .groupBy(gamesList.userId)
-            .all();
-    };
+    const developer: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
+                SELECT gl.user_id AS userId, gc.name AS label, COUNT(gl.media_id) AS value
+                FROM games_companies target_gc
+                CROSS JOIN games_companies gc ON gc.name = target_gc.name AND gc.developer = 1
+                CROSS JOIN games_list gl ON gl.media_id = gc.media_id
+                    AND gl.user_id = ${userId}
+                    AND gl.status NOT IN (${Status.DROPPED}, ${Status.PLANNED})
+                WHERE target_gc.media_id = ${scope.mediaId}
+                  AND target_gc.developer = 1
+                GROUP BY gl.user_id, gc.name
+                ORDER BY value DESC, gc.name ASC
+                LIMIT 1
+            `);
 
-    const developer: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
+        }
+
+        const countCol = count(gamesList.mediaId);
+        const base = getDbClient()
             .select({
                 userId: gamesList.userId,
                 label: gamesCompanies.name,
-                count: count(gamesList.mediaId),
+                count: countCol,
             })
             .from(gamesList)
             .innerJoin(gamesCompanies, eq(gamesList.mediaId, gamesCompanies.mediaId))
@@ -138,10 +155,14 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 eq(gamesCompanies.developer, true),
                 queries.userFilter(userId),
             ))
-            .groupBy(gamesList.userId, gamesCompanies.name)
-            .all();
+            .groupBy(gamesList.userId, gamesCompanies.name);
 
-        return pickTopPerUser(rows);
+        if (userId !== undefined) {
+            const top = base.orderBy(desc(countCol), asc(gamesCompanies.name)).limit(1).get();
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
     const perfectGames: AchievementCalculation = (userId) => {
@@ -175,7 +196,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "circle",
                 pattern: "rings",
                 target: 1,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedGames,
             },
             games_10: {
@@ -185,7 +206,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "circle",
                 pattern: "rings",
                 target: 10,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedGames,
             },
             games_25: {
@@ -195,7 +216,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "octagon",
                 pattern: "rays",
                 target: 25,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedGames,
             },
             games_100: {
@@ -205,7 +226,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "shield",
                 pattern: "rays",
                 target: 100,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedGames,
             },
             games_hours_500: {
@@ -215,7 +236,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "octagon",
                 pattern: "rings",
                 target: 500,
-                triggers: ["progress", "status"],
+                triggers: ["progress", "completed", "active-status"],
                 calculate: timeSpentHours,
             },
             games_hours_2500: {
@@ -225,7 +246,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "shield",
                 pattern: "rays",
                 target: 2500,
-                triggers: ["progress", "status"],
+                triggers: ["progress", "completed", "active-status"],
                 calculate: timeSpentHours,
             },
             games_developer_5: {
@@ -235,7 +256,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "hex",
                 pattern: "rays",
                 target: 5,
-                triggers: ["status"],
+                triggers: ["completed", "active-status"],
                 calculate: developer,
             },
             games_platforms_5: {
@@ -245,7 +266,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "hex",
                 pattern: "rings",
                 target: 5,
-                triggers: ["platform", "status"],
+                triggers: ["platform", "completed", "active-status"],
                 calculate: platforms,
             },
             games_perspectives_4: {
@@ -255,7 +276,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "hex",
                 pattern: "dots",
                 target: 4,
-                triggers: ["status"],
+                triggers: ["completed", "active-status"],
                 calculate: perspectives,
             },
             games_short_8: {
@@ -265,8 +286,8 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "circle",
                 pattern: "rings",
                 target: 8,
-                triggers: ["progress", "status"],
-                calculate: shortGames,
+                triggers: ["progress", "completed"],
+                calculate: pickStat("shortCount"),
             },
             games_long_5: {
                 name: "100-Hour Club",
@@ -275,7 +296,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "octagon",
                 pattern: "rays",
                 target: 5,
-                triggers: ["progress", "status"],
+                triggers: ["progress", "completed", "active-status"],
                 calculate: longGames,
             },
             games_forever_1: {
@@ -285,7 +306,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "octagon",
                 pattern: "rings",
                 target: 1,
-                triggers: ["progress", "status"],
+                triggers: ["progress", "completed", "active-status"],
                 calculate: foreverGames,
             },
             games_retro_5: {
@@ -295,8 +316,8 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "hex",
                 pattern: "rays",
                 target: 5,
-                triggers: ["status"],
-                calculate: retroGames,
+                triggers: ["completed"],
+                calculate: pickStat("retroCount"),
             },
             games_genres_8: {
                 name: "All-Rounder",
@@ -305,7 +326,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
                 shape: "hex",
                 pattern: "dots",
                 target: 8,
-                triggers: ["status"],
+                triggers: ["completed", "active-status"],
                 calculate: queries.countDistinctGenres(notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED])),
             },
             games_perfect_1: {

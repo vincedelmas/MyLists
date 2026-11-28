@@ -93,7 +93,7 @@ export const postCreateDynamicList = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const created = dynamicListsRepository.create(currentUser.id, data);
         const container = await getContainer();
-        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY]);
+        const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["dynamic-list"]);
 
         return { ...created, unlockedAchievements };
     });

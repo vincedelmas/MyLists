@@ -1,82 +1,88 @@
 import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {movies, moviesActors, moviesList} from "@/lib/server/database/schema";
-import {and, count, countDistinct, eq, gt, gte, isNotNull, lt, lte, ne, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, isNotNull, ne, sql} from "drizzle-orm";
 import {MovieServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
-import {createAchievementQueries, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
-import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {createAchievementQueries, memoizeEvaluation, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
+import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+
+
+const MOVIE_STATS_MEMO_KEY = Symbol("movieCompletedStats");
 
 
 export const createMoviesAchievementCatalog = (definition: MovieServerDefinition) => {
     const { identity, repository } = definition;
-    const { listTable } = repository.tables;
     const queries = createAchievementQueries(repository);
 
-    const completedMovies = queries.countList(eq(listTable.status, Status.COMPLETED));
-
-    const longMovies: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: moviesList.userId, value: count(moviesList.mediaId) })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(eq(moviesList.status, Status.COMPLETED), gte(movies.duration, 150), queries.userFilter(userId)))
-            .groupBy(moviesList.userId)
-            .all();
+    const getTargetMovieMeta = (scope?: AchievementEvaluationScope) => {
+        if (scope?.mediaId === undefined) return null;
+        return memoizeEvaluation(scope, "movieTargetMeta", () => {
+            return getDbClient()
+                .select({
+                    directorName: movies.directorName,
+                    compositorName: movies.compositorName,
+                    collectionId: movies.collectionId,
+                })
+                .from(movies)
+                .where(eq(movies.id, scope.mediaId!))
+                .get() ?? null;
+        });
     };
 
-    const shortMovies: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: moviesList.userId, value: count(moviesList.mediaId) })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(
-                eq(moviesList.status, Status.COMPLETED),
-                gt(movies.duration, 0),
-                lte(movies.duration, 89),
-                queries.userFilter(userId),
-            ))
-            .groupBy(moviesList.userId)
-            .all();
+    const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, MOVIE_STATS_MEMO_KEY, () => {
+            const target = userId !== undefined ? getTargetMovieMeta(scope) : null;
+            const directorMatchExpr = target?.directorName
+                ? sql<number>`COALESCE(SUM(CASE WHEN ${movies.directorName} = ${target.directorName} THEN 1 ELSE 0 END), 0)`
+                : sql<number>`0`;
+            const composerMatchExpr = target?.compositorName
+                ? sql<number>`COALESCE(SUM(CASE WHEN ${movies.compositorName} = ${target.compositorName} THEN 1 ELSE 0 END), 0)`
+                : sql<number>`0`;
+            const collectionMatchExpr = target?.collectionId != null
+                ? sql<number>`COALESCE(SUM(CASE WHEN ${movies.collectionId} = ${target.collectionId} THEN 1 ELSE 0 END), 0)`
+                : sql<number>`0`;
+
+            return getDbClient()
+                .select({
+                    userId: moviesList.userId,
+                    completed: count(moviesList.mediaId),
+                    longCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.duration} >= 150 THEN 1 ELSE 0 END), 0)`,
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.duration} > 0 AND ${movies.duration} <= 89 THEN 1 ELSE 0 END), 0)`,
+                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${movies.releaseDate} < '1975-01-01' THEN 1 ELSE 0 END), 0)`,
+                    indieCount: sql<number>`COALESCE(SUM(CASE WHEN ${movies.voteCount} > 0 AND ${movies.voteCount} <= 500 THEN 1 ELSE 0 END), 0)`,
+                    languageCount: sql<number>`COUNT(DISTINCT NULLIF(${movies.originalLanguage}, ''))`,
+                    targetDirectorCount: directorMatchExpr,
+                    targetComposerCount: composerMatchExpr,
+                    targetCollectionCount: collectionMatchExpr,
+                })
+                .from(moviesList)
+                .innerJoin(movies, eq(moviesList.mediaId, movies.id))
+                .where(and(eq(moviesList.status, Status.COMPLETED), queries.userFilter(userId)))
+                .groupBy(moviesList.userId)
+                .all();
+        });
     };
 
-    const classicMovies: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: moviesList.userId, value: count(moviesList.mediaId) })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(
-                eq(moviesList.status, Status.COMPLETED),
-                isNotNull(movies.releaseDate),
-                ne(movies.releaseDate, ""),
-                lt(movies.releaseDate, "1975-01-01"),
-                queries.userFilter(userId),
-            ))
-            .groupBy(moviesList.userId)
-            .all();
-    };
+    const pickStat = (field: "completed" | "longCount" | "shortCount" | "classicCount" | "indieCount" | "languageCount"): AchievementCalculation =>
+        (userId, scope) => getCompletedStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
 
-    const indieMovies: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: moviesList.userId, value: count(moviesList.mediaId) })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(
-                eq(moviesList.status, Status.COMPLETED),
-                isNotNull(movies.voteCount),
-                gt(movies.voteCount, 0),
-                lte(movies.voteCount, 500),
-                queries.userFilter(userId),
-            ))
-            .groupBy(moviesList.userId)
-            .all();
-    };
+    const completedMovies = pickStat("completed");
 
-    const director: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+    const director: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const target = getTargetMovieMeta(scope);
+            if (!target?.directorName) return [{ userId, value: 0, monotonic: true }];
+
+            const row = getCompletedStats(userId, scope)[0];
+            return [{ userId, value: row?.targetDirectorCount ?? 0, label: target.directorName, monotonic: true }];
+        }
+
+        const countCol = count(moviesList.mediaId);
+        const base = getDbClient()
             .select({
                 userId: moviesList.userId,
                 label: movies.directorName,
-                count: count(moviesList.mediaId),
+                count: countCol,
             })
             .from(moviesList)
             .innerJoin(movies, eq(moviesList.mediaId, movies.id))
@@ -86,34 +92,69 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 ne(movies.directorName, ""),
                 queries.userFilter(userId),
             ))
-            .groupBy(moviesList.userId, movies.directorName)
-            .all();
+            .groupBy(moviesList.userId, movies.directorName);
 
-        return pickTopPerUser(rows);
+        if (userId !== undefined) {
+            const top = base.orderBy(desc(countCol), asc(movies.directorName)).limit(1).get();
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
-    const actor: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+    const actor: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
+                SELECT ml.user_id AS userId, ma.name AS label, COUNT(ml.media_id) AS value
+                FROM movies_actors target_ma
+                CROSS JOIN movies_actors ma ON ma.name = target_ma.name
+                CROSS JOIN movies_list ml ON ml.media_id = ma.media_id
+                    AND ml.user_id = ${userId}
+                    AND ml.status = ${Status.COMPLETED}
+                WHERE target_ma.media_id = ${scope.mediaId}
+                GROUP BY ml.user_id, ma.name
+                ORDER BY value DESC, ma.name ASC
+                LIMIT 1
+            `);
+
+            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
+        }
+
+        const countCol = count(moviesList.mediaId);
+        const base = getDbClient()
             .select({
                 userId: moviesList.userId,
                 label: moviesActors.name,
-                count: count(moviesList.mediaId),
+                count: countCol,
             })
             .from(moviesList)
             .innerJoin(moviesActors, eq(moviesList.mediaId, moviesActors.mediaId))
             .where(and(eq(moviesList.status, Status.COMPLETED), queries.userFilter(userId)))
-            .groupBy(moviesList.userId, moviesActors.name)
-            .all();
+            .groupBy(moviesList.userId, moviesActors.name);
 
-        return pickTopPerUser(rows);
+        if (userId !== undefined) {
+            const top = base.orderBy(desc(countCol), asc(moviesActors.name)).limit(1).get();
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
-    const composer: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+    const composer: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const target = getTargetMovieMeta(scope);
+            if (!target?.compositorName) return [{ userId, value: 0, monotonic: true }];
+
+            const row = getCompletedStats(userId, scope)[0];
+            return [{ userId, value: row?.targetComposerCount ?? 0, label: target.compositorName, monotonic: true }];
+        }
+
+        const countCol = count(moviesList.mediaId);
+        const base = getDbClient()
             .select({
                 userId: moviesList.userId,
                 label: movies.compositorName,
-                count: count(moviesList.mediaId),
+                count: countCol,
             })
             .from(moviesList)
             .innerJoin(movies, eq(moviesList.mediaId, movies.id))
@@ -123,13 +164,28 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 ne(movies.compositorName, ""),
                 queries.userFilter(userId),
             ))
-            .groupBy(moviesList.userId, movies.compositorName)
-            .all();
+            .groupBy(moviesList.userId, movies.compositorName);
 
-        return pickTopPerUser(rows);
+        if (userId !== undefined) {
+            const top = base.orderBy(desc(countCol), asc(movies.compositorName)).limit(1).get();
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
-    const franchises: AchievementCalculation = (userId) => {
+    const franchises: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const target = getTargetMovieMeta(scope);
+            if (target?.collectionId == null) {
+                return [{ userId, value: 0, monotonic: true }];
+            }
+            const stats = getCompletedStats(userId, scope)[0];
+            if ((stats?.targetCollectionCount ?? 0) < 3) {
+                return [{ userId, value: 0, monotonic: true }];
+            }
+        }
+
         const completedFranchises = getDbClient()
             .select({
                 userId: moviesList.userId,
@@ -156,24 +212,6 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             .all();
     };
 
-    const language: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: moviesList.userId,
-                value: countDistinct(movies.originalLanguage),
-            })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(
-                eq(moviesList.status, Status.COMPLETED),
-                isNotNull(movies.originalLanguage),
-                ne(movies.originalLanguage, ""),
-                queries.userFilter(userId),
-            ))
-            .groupBy(moviesList.userId)
-            .all();
-    };
-
     const rewatches: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({
@@ -197,7 +235,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "circle",
                 pattern: "rings",
                 target: 1,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedMovies,
             },
             movies_10: {
@@ -207,7 +245,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "circle",
                 pattern: "rings",
                 target: 10,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedMovies,
             },
             movies_50: {
@@ -217,7 +255,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "circle",
                 pattern: "rays",
                 target: 50,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedMovies,
             },
             movies_250: {
@@ -227,7 +265,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "octagon",
                 pattern: "rays",
                 target: 250,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedMovies,
             },
             movies_750: {
@@ -237,7 +275,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "shield",
                 pattern: "rays",
                 target: 750,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedMovies,
             },
             movies_director_8: {
@@ -247,7 +285,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "hex",
                 pattern: "rays",
                 target: 8,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: director,
             },
             movies_actor_12: {
@@ -257,7 +295,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "hex",
                 pattern: "dots",
                 target: 12,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: actor,
             },
             movies_composer_6: {
@@ -267,7 +305,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "hex",
                 pattern: "rings",
                 target: 6,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: composer,
             },
             movies_franchises_3: {
@@ -277,7 +315,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "octagon",
                 pattern: "dots",
                 target: 3,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: franchises,
             },
             movies_languages_6: {
@@ -287,8 +325,8 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "hex",
                 pattern: "rings",
                 target: 6,
-                triggers: ["status"],
-                calculate: language,
+                triggers: ["completed"],
+                calculate: pickStat("languageCount"),
             },
             movies_long_12: {
                 name: "Epic Endurance",
@@ -297,8 +335,8 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "octagon",
                 pattern: "rings",
                 target: 12,
-                triggers: ["status"],
-                calculate: longMovies,
+                triggers: ["completed"],
+                calculate: pickStat("longCount"),
             },
             movies_short_15: {
                 name: "Short Attention Span",
@@ -307,8 +345,8 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "circle",
                 pattern: "rings",
                 target: 15,
-                triggers: ["status"],
-                calculate: shortMovies,
+                triggers: ["completed"],
+                calculate: pickStat("shortCount"),
             },
             movies_indie_10: {
                 name: "Indie Hunter",
@@ -317,8 +355,8 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "hex",
                 pattern: "dots",
                 target: 10,
-                triggers: ["status"],
-                calculate: indieMovies,
+                triggers: ["completed"],
+                calculate: pickStat("indieCount"),
             },
             movies_genres_10: {
                 name: "Genre Hopper",
@@ -327,7 +365,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "hex",
                 pattern: "dots",
                 target: 10,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: queries.countDistinctGenres(),
             },
             movies_rewatch_5: {
@@ -337,7 +375,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "circle",
                 pattern: "rings",
                 target: 5,
-                triggers: ["redo", "status"],
+                triggers: ["redo"],
                 calculate: rewatches,
             },
             movies_classic_10: {
@@ -347,8 +385,8 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 shape: "octagon",
                 pattern: "rays",
                 target: 10,
-                triggers: ["status"],
-                calculate: classicMovies,
+                triggers: ["completed"],
+                calculate: pickStat("classicCount"),
             },
         },
     });

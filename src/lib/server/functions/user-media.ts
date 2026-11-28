@@ -1,7 +1,8 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
-import {AchievementCategory, MediaType, Status, TagAction} from "@/lib/utils/enums";
+import {AchievementCategory, MediaType, TagAction} from "@/lib/utils/enums";
+import {getTriggersForStatus} from "@/lib/server/domain/achievements/achievements.service";
 import {ActivityCorrectionRequired} from "@/lib/server/domain/tracking/monthly-activity.service";
 import {requiredMediaReadMiddleware, requiredMediaWriteMiddleware} from "@/lib/server/middlewares/media-authentication";
 import {
@@ -32,13 +33,13 @@ export const postAddMediaToList = createServerFn({ method: "POST" })
         const container = await getContainer();
 
         const newState = container.services.mediaTracking.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
-        const triggers = newState.status === Status.DROPPED ? (["status", "dropped"] as const) : (["status"] as const);
+        const triggers = getTriggersForStatus(newState.status);
 
         const unlockedAchievements = container.services.achievements.evaluateUserCategories(currentUser.id, [
             mediaType,
             AchievementCategory.GENERAL,
             AchievementCategory.SECRETS,
-        ], triggers);
+        ], triggers, { mediaType, mediaId });
 
         return { ...newState, unlockedAchievements };
     });
@@ -62,6 +63,7 @@ export const postUpdateUserMedia = createServerFn({ method: "POST" })
                 data.mediaType,
                 data.payload.type,
                 saved.userMedia.status,
+                data.mediaId,
             );
 
             return {
@@ -108,7 +110,12 @@ export const postUpdateUserCustomCover = createServerFn({ method: "POST" })
 
         const updated = await mediaService.updateUserCustomCover(currentUser.id, data);
         const unlockedAchievements = updated.customCover
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.SECRETS], ["custom-cover"])
+            ? container.services.achievements.evaluateUserCategories(
+                currentUser.id,
+                [AchievementCategory.SECRETS],
+                ["custom-cover"],
+                { mediaType, mediaId: data.mediaId },
+            )
             : [];
 
         return { ...updated, unlockedAchievements };
@@ -120,9 +127,8 @@ export const postRemoveMediaFromList = createServerFn({ method: "POST" })
     .validator(mediaTypeMediaIdSchema)
     .handler(async ({ data: { mediaType, mediaId }, context: { currentUser } }) => {
         const container = await getContainer();
-        
+
         container.services.mediaTracking.removeMediaFromList({ mediaType, mediaId, userId: currentUser.id });
-        container.services.achievements.evaluateUserCategories(currentUser.id, [mediaType, AchievementCategory.GENERAL]);
     });
 
 
@@ -154,7 +160,7 @@ export const postEditUserTag = createServerFn({ method: "POST" })
 
         const savedTag = mediaService.editUserTag(currentUser.id, tag, action, mediaId);
         const unlockedAchievements = action === TagAction.ADD
-            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY])
+            ? container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["tag"])
             : [];
 
         return { tag: savedTag, tagNames: await mediaService.getTagNames(currentUser.id), unlockedAchievements };

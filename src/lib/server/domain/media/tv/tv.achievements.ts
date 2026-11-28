@@ -1,10 +1,10 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AchievementCategory, MediaType, Status} from "@/lib/utils/enums";
-import {and, count, countDistinct, eq, gt, gte, isNotNull, lt, lte, ne, sql} from "drizzle-orm";
+import {and, count, countDistinct, eq, isNotNull, notInArray, sql} from "drizzle-orm";
 import {AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
-import {createAchievementQueries} from "@/lib/server/domain/media/base/achievements-queries";
-import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {createAchievementQueries, memoizeEvaluation} from "@/lib/server/domain/media/base/achievements-queries";
+import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
 type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
@@ -14,89 +14,43 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
     const { identity, repository } = definition;
     const { mediaTable, listTable, networkTable, seasonStateTable } = repository.tables;
     const queries = createAchievementQueries(repository);
+    const isAnime = identity.mediaType === MediaType.ANIME;
+    const statsMemoKey = Symbol(`${identity.mediaType}CompletedStats`);
 
-    const completedShows = queries.countList(eq(listTable.status, Status.COMPLETED));
+    const shortEpisodeCap = isAnime ? 13 : 8;
+    const multiSeasonMin = isAnime ? 3 : 5;
 
-    const shortShows = (maxEpisodes: number): AchievementCalculation => (userId) => {
-        return getDbClient()
-            .select({ userId: listTable.userId, value: count(listTable.mediaId) })
-            .from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(
-                eq(listTable.status, Status.COMPLETED),
-                gt(mediaTable.totalEpisodes, 0),
-                lte(mediaTable.totalEpisodes, maxEpisodes),
-                queries.userFilter(userId),
-            ))
-            .groupBy(listTable.userId)
-            .all();
+    const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, statsMemoKey, () => {
+            return getDbClient()
+                .select({
+                    userId: listTable.userId,
+                    completed: count(listTable.mediaId),
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalEpisodes} > 0 AND ${mediaTable.totalEpisodes} <= ${shortEpisodeCap} THEN 1 ELSE 0 END), 0)`,
+                    longCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalEpisodes} >= 150 THEN 1 ELSE 0 END), 0)`,
+                    multiSeasonCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalSeasons} >= ${multiSeasonMin} THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${mediaTable.releaseDate} < '2000-01-01' THEN 1 ELSE 0 END), 0)`,
+                    countryCount: sql<number>`COUNT(DISTINCT NULLIF(${mediaTable.originCountry}, ''))`,
+                })
+                .from(listTable)
+                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
+                .where(and(eq(listTable.status, Status.COMPLETED), queries.userFilter(userId)))
+                .groupBy(listTable.userId)
+                .all();
+        });
     };
 
-    const longShows = (minEpisodes: number): AchievementCalculation => (userId) => {
-        return getDbClient()
-            .select({ userId: listTable.userId, value: count(listTable.mediaId) })
-            .from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(
-                eq(listTable.status, Status.COMPLETED),
-                gte(mediaTable.totalEpisodes, minEpisodes),
-                queries.userFilter(userId),
-            ))
-            .groupBy(listTable.userId)
-            .all();
-    };
+    const pickStat = (field: "completed" | "shortCount" | "longCount" | "multiSeasonCount" | "retroCount" | "countryCount"): AchievementCalculation =>
+        (userId, scope) => getCompletedStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
 
-    const multiSeasonShows = (minSeasons: number): AchievementCalculation => (userId) => {
-        return getDbClient()
-            .select({ userId: listTable.userId, value: count(listTable.mediaId) })
-            .from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(
-                eq(listTable.status, Status.COMPLETED),
-                gte(mediaTable.totalSeasons, minSeasons),
-                queries.userFilter(userId),
-            ))
-            .groupBy(listTable.userId)
-            .all();
-    };
-
-    const retroShows = (beforeDate: string): AchievementCalculation => (userId) => {
-        return getDbClient()
-            .select({ userId: listTable.userId, value: count(listTable.mediaId) })
-            .from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(
-                eq(listTable.status, Status.COMPLETED),
-                isNotNull(mediaTable.releaseDate),
-                ne(mediaTable.releaseDate, ""),
-                lt(mediaTable.releaseDate, beforeDate),
-                queries.userFilter(userId),
-            ))
-            .groupBy(listTable.userId)
-            .all();
-    };
-
-    const originCountries: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: listTable.userId, value: countDistinct(mediaTable.originCountry) })
-            .from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(
-                eq(listTable.status, Status.COMPLETED),
-                isNotNull(mediaTable.originCountry),
-                ne(mediaTable.originCountry, ""),
-                queries.userFilter(userId),
-            ))
-            .groupBy(listTable.userId)
-            .all();
-    };
+    const completedShows = pickStat("completed");
 
     const networks: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({ userId: listTable.userId, value: countDistinct(networkTable.name) })
             .from(listTable)
             .innerJoin(networkTable, eq(listTable.mediaId, networkTable.mediaId))
-            .where(and(ne(listTable.status, Status.PLANNED), queries.userFilter(userId)))
+            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED]), queries.userFilter(userId)))
             .groupBy(listTable.userId)
             .all();
     };
@@ -123,7 +77,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
             .all();
     };
 
-    if (identity.mediaType === MediaType.ANIME) {
+    if (isAnime) {
         return defineAchievementCatalog({
             category: AchievementCategory.ANIME,
             mediaType: identity.mediaType,
@@ -135,7 +89,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "circle",
                     pattern: "rings",
                     target: 1,
-                    triggers: ["status"],
+                    triggers: ["completed"],
                     calculate: completedShows,
                 },
                 anime_10: {
@@ -145,7 +99,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "circle",
                     pattern: "rings",
                     target: 10,
-                    triggers: ["status"],
+                    triggers: ["completed"],
                     calculate: completedShows,
                 },
                 anime_30: {
@@ -155,7 +109,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "octagon",
                     pattern: "rays",
                     target: 30,
-                    triggers: ["status"],
+                    triggers: ["completed"],
                     calculate: completedShows,
                 },
                 anime_120: {
@@ -165,7 +119,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "shield",
                     pattern: "rays",
                     target: 120,
-                    triggers: ["status"],
+                    triggers: ["completed"],
                     calculate: completedShows,
                 },
                 anime_short_12: {
@@ -175,8 +129,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "circle",
                     pattern: "rings",
                     target: 12,
-                    triggers: ["status"],
-                    calculate: shortShows(13),
+                    triggers: ["completed"],
+                    calculate: pickStat("shortCount"),
                 },
                 anime_long_3: {
                     name: "Filler Arc Survivor",
@@ -185,8 +139,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "octagon",
                     pattern: "rays",
                     target: 3,
-                    triggers: ["status"],
-                    calculate: longShows(150),
+                    triggers: ["completed"],
+                    calculate: pickStat("longCount"),
                 },
                 anime_multiseason_5: {
                     name: "Beyond Season One",
@@ -195,8 +149,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "hex",
                     pattern: "rings",
                     target: 5,
-                    triggers: ["status"],
-                    calculate: multiSeasonShows(3),
+                    triggers: ["completed"],
+                    calculate: pickStat("multiSeasonCount"),
                 },
                 anime_retro_5: {
                     name: "90s Nostalgia",
@@ -205,8 +159,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "octagon",
                     pattern: "rays",
                     target: 5,
-                    triggers: ["status"],
-                    calculate: retroShows("2000-01-01"),
+                    triggers: ["completed"],
+                    calculate: pickStat("retroCount"),
                 },
                 anime_genres_8: {
                     name: "Seasonal Explorer",
@@ -215,7 +169,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "hex",
                     pattern: "rays",
                     target: 8,
-                    triggers: ["status"],
+                    triggers: ["completed"],
                     calculate: queries.countDistinctGenres(),
                 },
                 anime_season_rated_15: {
@@ -235,7 +189,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "octagon",
                     pattern: "rings",
                     target: 1000,
-                    triggers: ["progress", "status", "redo"],
+                    triggers: ["progress", "completed", "redo"],
                     calculate: episodesWatched,
                 },
                 anime_episodes_5000: {
@@ -245,7 +199,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     shape: "shield",
                     pattern: "rays",
                     target: 5000,
-                    triggers: ["progress", "status", "redo"],
+                    triggers: ["progress", "completed", "redo"],
                     calculate: episodesWatched,
                 },
             },
@@ -263,7 +217,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "circle",
                 pattern: "rings",
                 target: 1,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedShows,
             },
             series_10: {
@@ -273,7 +227,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "circle",
                 pattern: "rings",
                 target: 10,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedShows,
             },
             series_25: {
@@ -283,7 +237,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "octagon",
                 pattern: "rays",
                 target: 25,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedShows,
             },
             series_100: {
@@ -293,7 +247,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "shield",
                 pattern: "rays",
                 target: 100,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: completedShows,
             },
             series_short_10: {
@@ -303,8 +257,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "circle",
                 pattern: "rings",
                 target: 10,
-                triggers: ["status"],
-                calculate: shortShows(8),
+                triggers: ["completed"],
+                calculate: pickStat("shortCount"),
             },
             series_long_3: {
                 name: "Marathon Maverick",
@@ -313,8 +267,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "octagon",
                 pattern: "rays",
                 target: 3,
-                triggers: ["status"],
-                calculate: longShows(150),
+                triggers: ["completed"],
+                calculate: pickStat("longCount"),
             },
             series_multiseason_5: {
                 name: "Long-Haul Loyalist",
@@ -323,8 +277,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "octagon",
                 pattern: "rings",
                 target: 5,
-                triggers: ["status"],
-                calculate: multiSeasonShows(5),
+                triggers: ["completed"],
+                calculate: pickStat("multiSeasonCount"),
             },
             series_countries_5: {
                 name: "Passport Stamped",
@@ -333,8 +287,8 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "hex",
                 pattern: "rings",
                 target: 5,
-                triggers: ["status"],
-                calculate: originCountries,
+                triggers: ["completed"],
+                calculate: pickStat("countryCount"),
             },
             series_networks_20: {
                 name: "Channel Surfer",
@@ -343,7 +297,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "hex",
                 pattern: "rings",
                 target: 20,
-                triggers: ["status"],
+                triggers: ["completed", "active-status"],
                 calculate: networks,
             },
             series_genres_8: {
@@ -353,7 +307,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "hex",
                 pattern: "dots",
                 target: 8,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: queries.countDistinctGenres(),
             },
             series_season_rated_15: {
@@ -373,7 +327,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "octagon",
                 pattern: "rings",
                 target: 1000,
-                triggers: ["progress", "status", "redo"],
+                triggers: ["progress", "completed", "redo"],
                 calculate: episodesWatched,
             },
             series_episodes_5000: {
@@ -383,7 +337,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                 shape: "shield",
                 pattern: "rays",
                 target: 5000,
-                triggers: ["progress", "status", "redo"],
+                triggers: ["progress", "completed", "redo"],
                 calculate: episodesWatched,
             },
         },

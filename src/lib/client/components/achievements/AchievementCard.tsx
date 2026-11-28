@@ -251,7 +251,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                         <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 pt-2 text-[11px]">
                             <Users className="size-3 text-muted-foreground"/>
                             {completed && viewerProgress.completed ?
-                                <span className="font-medium text-brand">
+                                <span className="font-medium text-achievement">
                                     Both unlocked
                                 </span>
                                 : viewerProgress.completed ?

@@ -1,4 +1,4 @@
-import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, max, ne, or, sql, sum} from "drizzle-orm";
+import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, max, ne, or, SQL, sql, sum} from "drizzle-orm";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {
@@ -22,42 +22,117 @@ import {
     whichCameFirstRuns,
 } from "@/lib/server/database/schema";
 import {summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
-import {AchievementCalculation, AchievementCatalog, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {
+    AchievementCalculation,
+    AchievementCatalog,
+    AchievementEvaluationScope,
+    defineAchievementCatalog,
+} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
-const ACTIVE_MEDIA_UNION = sql`
-    SELECT raw.*
-    FROM (
-        SELECT l.user_id, 'movies' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-        FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
-        UNION ALL
-        SELECT l.user_id, 'series' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-        FROM series_list l INNER JOIN series m ON m.id = l.media_id
-        UNION ALL
-        SELECT l.user_id, 'anime' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-        FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
-        UNION ALL
-        SELECT l.user_id, 'games' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, 0 AS redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-        FROM games_list l INNER JOIN games m ON m.id = l.media_id
-        UNION ALL
-        SELECT l.user_id, 'books' AS media_type, l.media_id, COALESCE(l.custom_title, m.name) AS title,
-               COALESCE(l.custom_release_date, m.release_date) AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-        FROM books_list l INNER JOIN books m ON m.id = l.media_id
-        UNION ALL
-        SELECT l.user_id, 'manga' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-               l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-        FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
-    ) AS raw
-    INNER JOIN user_media_settings ums
-        ON ums.user_id = raw.user_id
-       AND ums.media_type = raw.media_type
-       AND ums.active = 1
-`;
+const ALL_MEDIA_TYPES = Object.values(MediaType);
+
+
+function buildActiveMediaBranch(mediaType: MediaType, userId?: number, mediaId?: number): SQL {
+    const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
+    const mediaClause = mediaId !== undefined ? sql`AND l.media_id = ${mediaId}` : sql``;
+
+    switch (mediaType) {
+        case MediaType.MOVIES:
+            return sql`
+                SELECT l.user_id, 'movies' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
+                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
+                FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
+                WHERE 1 = 1 ${userClause} ${mediaClause}
+            `;
+        case MediaType.SERIES:
+            return sql`
+                SELECT l.user_id, 'series' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
+                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
+                FROM series_list l INNER JOIN series m ON m.id = l.media_id
+                WHERE 1 = 1 ${userClause} ${mediaClause}
+            `;
+        case MediaType.ANIME:
+            return sql`
+                SELECT l.user_id, 'anime' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
+                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
+                FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
+                WHERE 1 = 1 ${userClause} ${mediaClause}
+            `;
+        case MediaType.GAMES:
+            return sql`
+                SELECT l.user_id, 'games' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
+                       l.status, l.rating, l.favorite, 0 AS redo, l.comment, l.custom_cover, l.added_at, l.last_updated
+                FROM games_list l INNER JOIN games m ON m.id = l.media_id
+                WHERE 1 = 1 ${userClause} ${mediaClause}
+            `;
+        case MediaType.BOOKS:
+            return sql`
+                SELECT l.user_id, 'books' AS media_type, l.media_id, COALESCE(l.custom_title, m.name) AS title,
+                       COALESCE(l.custom_release_date, m.release_date) AS release_date,
+                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
+                FROM books_list l INNER JOIN books m ON m.id = l.media_id
+                WHERE 1 = 1 ${userClause} ${mediaClause}
+            `;
+        case MediaType.MANGA:
+            return sql`
+                SELECT l.user_id, 'manga' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
+                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
+                FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
+                WHERE 1 = 1 ${userClause} ${mediaClause}
+            `;
+    }
+}
+
+
+function buildActiveMediaSource(userId?: number, scope?: AchievementEvaluationScope): SQL {
+    const mediaTypes = scope?.mediaType ? [scope.mediaType] : ALL_MEDIA_TYPES;
+    const union = sql.join(
+        mediaTypes.map((mt) => buildActiveMediaBranch(mt, userId, scope?.mediaId)),
+        sql` UNION ALL `,
+    );
+
+    return sql`
+        SELECT raw.*
+        FROM (${union}) AS raw
+        INNER JOIN user_media_settings ums
+            ON ums.user_id = raw.user_id
+           AND ums.media_type = raw.media_type
+           AND ums.active = 1
+    `;
+}
+
+
+function buildGenreSource(mediaType?: MediaType): SQL {
+    const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;
+    return sql.join(
+        mediaTypes.map((mt) => {
+            switch (mt) {
+                case MediaType.MOVIES: return sql`SELECT 'movies' AS media_type, media_id, name FROM movies_genre`;
+                case MediaType.SERIES: return sql`SELECT 'series' AS media_type, media_id, name FROM series_genre`;
+                case MediaType.ANIME: return sql`SELECT 'anime' AS media_type, media_id, name FROM anime_genre`;
+                case MediaType.GAMES: return sql`SELECT 'games' AS media_type, media_id, name FROM games_genre`;
+                case MediaType.BOOKS: return sql`SELECT 'books' AS media_type, media_id, name FROM books_genre`;
+                case MediaType.MANGA: return sql`SELECT 'manga' AS media_type, media_id, name FROM manga_genre`;
+            }
+        }),
+        sql` UNION ALL `,
+    );
+}
+
+
+function finishSingleTargetSecret(
+    rows: { userId: number; label: string | null }[],
+    userId?: number,
+    scope?: AchievementEvaluationScope,
+) {
+    if (userId !== undefined) {
+        const first = rows[0];
+        if (first) return [{ userId: first.userId, value: 1, label: first.label }];
+        return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+    }
+    return summarizeLabeledRows(rows);
+}
 
 
 export function createAppAchievementCatalogs(): AchievementCatalog[] {
@@ -226,17 +301,37 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     };
 
     const decadeHopper: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
         return getDbClient().all<{ userId: number; value: number }>(sql`
             SELECT
-                all_media.user_id AS userId,
-                COUNT(DISTINCT (CAST(substr(all_media.release_date, 1, 4) AS INTEGER) / 10)) AS value
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
-            WHERE all_media.status = ${Status.COMPLETED}
-              AND all_media.release_date IS NOT NULL
-              AND substr(all_media.release_date, 1, 4) GLOB '[12][0-9][0-9][0-9]'
-              ${userClause}
-            GROUP BY all_media.user_id
+                raw.user_id AS userId,
+                COUNT(DISTINCT (CAST(substr(raw.release_date, 1, 4) AS INTEGER) / 10)) AS value
+            FROM (
+                SELECT l.user_id, 'movies' AS media_type, m.release_date FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
+                WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+                UNION ALL
+                SELECT l.user_id, 'series' AS media_type, m.release_date FROM series_list l INNER JOIN series m ON m.id = l.media_id
+                WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+                UNION ALL
+                SELECT l.user_id, 'anime' AS media_type, m.release_date FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
+                WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+                UNION ALL
+                SELECT l.user_id, 'games' AS media_type, m.release_date FROM games_list l INNER JOIN games m ON m.id = l.media_id
+                WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+                UNION ALL
+                SELECT l.user_id, 'books' AS media_type, COALESCE(NULLIF(l.custom_release_date, ''), m.release_date) AS release_date
+                FROM books_list l INNER JOIN books m ON m.id = l.media_id
+                WHERE l.status = ${Status.COMPLETED}
+                  AND COALESCE(NULLIF(l.custom_release_date, ''), m.release_date) GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+                UNION ALL
+                SELECT l.user_id, 'manga' AS media_type, m.release_date FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
+                WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+            ) AS raw
+            INNER JOIN user_media_settings ums
+                ON ums.user_id = raw.user_id
+               AND ums.media_type = raw.media_type
+               AND ums.active = 1
+            GROUP BY raw.user_id
         `);
     };
 
@@ -251,7 +346,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "rings",
                 target: 3,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: polymath,
             },
             general_completed_100: {
@@ -261,7 +356,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 100,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: totalCompleted,
             },
             general_completed_500: {
@@ -271,7 +366,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 500,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: totalCompleted,
             },
             general_completed_1000: {
@@ -281,7 +376,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "shield",
                 pattern: "rays",
                 target: 1000,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: totalCompleted,
             },
             general_rated_100: {
@@ -291,7 +386,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "dots",
                 target: 100,
-                triggers: ["rating", "status"],
+                triggers: ["rating"],
                 calculate: totalRated,
             },
             general_rated_500: {
@@ -301,7 +396,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "shield",
                 pattern: "rays",
                 target: 500,
-                triggers: ["rating", "status"],
+                triggers: ["rating"],
                 calculate: totalRated,
             },
             general_commented_25: {
@@ -311,7 +406,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "dots",
                 target: 25,
-                triggers: ["comment", "status"],
+                triggers: ["comment"],
                 calculate: totalCommented,
             },
             general_commented_100: {
@@ -321,7 +416,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 100,
-                triggers: ["comment", "status"],
+                triggers: ["comment"],
                 calculate: totalCommented,
             },
             general_favorites_15: {
@@ -331,7 +426,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "dots",
                 target: 15,
-                triggers: ["favorite", "status"],
+                triggers: ["favorite"],
                 calculate: totalFavorites,
             },
             general_redo_10: {
@@ -341,7 +436,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "rings",
                 target: 10,
-                triggers: ["redo", "status"],
+                triggers: ["redo"],
                 calculate: totalRedo,
             },
             general_decades_6: {
@@ -351,7 +446,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "rays",
                 target: 6,
-                triggers: ["status", "book-details"],
+                triggers: ["completed", "book-details"],
                 calculate: decadeHopper,
             },
             general_decades_8: {
@@ -361,7 +456,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "shield",
                 pattern: "rays",
                 target: 8,
-                triggers: ["status", "book-details"],
+                triggers: ["completed", "book-details"],
                 calculate: decadeHopper,
             },
             general_active_months_6: {
@@ -371,7 +466,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rings",
                 target: 6,
-                triggers: ["status", "progress", "redo"],
+                triggers: ["completed", "progress", "redo"],
                 calculate: activeMonths,
             },
             general_active_months_24: {
@@ -381,7 +476,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "shield",
                 pattern: "rays",
                 target: 24,
-                triggers: ["status", "progress", "redo"],
+                triggers: ["completed", "progress", "redo"],
                 calculate: activeMonths,
             },
             general_time_1000: {
@@ -391,7 +486,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 1000,
-                triggers: ["status", "progress", "redo", "book-details"],
+                triggers: ["completed", "progress", "redo", "book-details"],
                 calculate: totalHours,
             },
             general_time_5000: {
@@ -401,7 +496,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "shield",
                 pattern: "rays",
                 target: 5000,
-                triggers: ["status", "progress", "redo", "book-details"],
+                triggers: ["completed", "progress", "redo", "book-details"],
                 calculate: totalHours,
             },
             general_full_house: {
@@ -411,7 +506,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "dots",
                 target: 3,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: fullHouseMonth,
             },
         },
@@ -444,7 +539,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     };
 
     const moviedleSniper: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+        const query = getDbClient()
             .select({
                 userId: userMediadleProgress.userId,
                 label: movies.name,
@@ -457,10 +552,14 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 eq(userMediadleProgress.attempts, 1),
                 userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
             ))
-            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id))
-            .all();
+            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
 
-        return summarizeLabeledRows(rows);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            return match ? [{ userId: match.userId, value: 1, label: match.label }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
     const wcfMaxScore: AchievementCalculation = (userId) => {
@@ -753,33 +852,32 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     };
 
     const taggedTitlesCount: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND tagged.user_id = ${userId}` : sql``;
+        const userClause = userId !== undefined ? sql`WHERE l.user_id = ${userId}` : sql``;
         return getDbClient().all<{ userId: number; value: number }>(sql`
             SELECT tagged.user_id AS userId, COUNT(*) AS value
             FROM (
                 SELECT DISTINCT l.user_id, 'movies' AS media_type, t.list_id
-                FROM movies_tags t INNER JOIN movies_list l ON l.id = t.list_id
+                FROM movies_tags t INNER JOIN movies_list l ON l.id = t.list_id ${userClause}
                 UNION ALL
                 SELECT DISTINCT l.user_id, 'series' AS media_type, t.list_id
-                FROM series_tags t INNER JOIN series_list l ON l.id = t.list_id
+                FROM series_tags t INNER JOIN series_list l ON l.id = t.list_id ${userClause}
                 UNION ALL
                 SELECT DISTINCT l.user_id, 'anime' AS media_type, t.list_id
-                FROM anime_tags t INNER JOIN anime_list l ON l.id = t.list_id
+                FROM anime_tags t INNER JOIN anime_list l ON l.id = t.list_id ${userClause}
                 UNION ALL
                 SELECT DISTINCT l.user_id, 'games' AS media_type, t.list_id
-                FROM games_tags t INNER JOIN games_list l ON l.id = t.list_id
+                FROM games_tags t INNER JOIN games_list l ON l.id = t.list_id ${userClause}
                 UNION ALL
                 SELECT DISTINCT l.user_id, 'books' AS media_type, t.list_id
-                FROM books_tags t INNER JOIN books_list l ON l.id = t.list_id
+                FROM books_tags t INNER JOIN books_list l ON l.id = t.list_id ${userClause}
                 UNION ALL
                 SELECT DISTINCT l.user_id, 'manga' AS media_type, t.list_id
-                FROM manga_tags t INNER JOIN manga_list l ON l.id = t.list_id
+                FROM manga_tags t INNER JOIN manga_list l ON l.id = t.list_id ${userClause}
             ) AS tagged
             INNER JOIN user_media_settings ums
                 ON ums.user_id = tagged.user_id
                AND ums.media_type = tagged.media_type
                AND ums.active = 1
-            WHERE 1 = 1 ${userClause}
             GROUP BY tagged.user_id
         `);
     };
@@ -824,6 +922,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "rings",
                 target: 1,
+                triggers: ["collection"],
                 calculate: collectionCount,
             },
             community_collection_public: {
@@ -833,6 +932,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "rays",
                 target: 1,
+                triggers: ["collection"],
                 calculate: publicCollectionCount,
             },
             community_collection_liked: {
@@ -842,6 +942,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 5,
+                triggers: ["collection-like"],
                 calculate: collectionLikesReceived,
             },
             community_collection_annotated: {
@@ -851,6 +952,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "dots",
                 target: 10,
+                triggers: ["collection"],
                 calculate: annotatedCollectionItems,
             },
             community_collection_crossover: {
@@ -860,6 +962,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rings",
                 target: 3,
+                triggers: ["collection"],
                 calculate: crossoverCollection,
             },
             community_collection_supporter: {
@@ -869,6 +972,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "rings",
                 target: 3,
+                triggers: ["collection-like"],
                 calculate: collectionsLikedGiven,
             },
             community_dynamic_list: {
@@ -878,6 +982,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "dots",
                 target: 1,
+                triggers: ["dynamic-list"],
                 calculate: dynamicListCount,
             },
             community_tags_10: {
@@ -887,6 +992,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "dots",
                 target: 10,
+                triggers: ["tag"],
                 calculate: tagCount,
             },
             community_tagged_50: {
@@ -896,6 +1002,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "octagon",
                 pattern: "rays",
                 target: 50,
+                triggers: ["tag"],
                 calculate: taggedTitlesCount,
             },
             community_follow_first: {
@@ -905,6 +1012,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "circle",
                 pattern: "rings",
                 target: 1,
+                triggers: ["follow"],
                 calculate: followCount,
             },
             community_feature_vote: {
@@ -914,6 +1022,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 shape: "hex",
                 pattern: "rings",
                 target: 1,
+                triggers: ["feature-vote"],
                 calculate: featureEngagement,
             },
         },
@@ -935,7 +1044,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
     };
 
     const moviedleBuzzerBeater: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+        const query = getDbClient()
             .select({
                 userId: userMediadleProgress.userId,
                 label: movies.name,
@@ -948,33 +1057,39 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 eq(userMediadleProgress.attempts, dailyMediadle.pixelationLevels),
                 userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
             ))
-            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id))
-            .all();
+            .orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
 
-        return summarizeLabeledRows(rows);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            return match ? [{ userId: match.userId, value: 1, label: match.label }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
-    const harshCritic: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const harshCritic: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             WHERE all_media.rating IS NOT NULL
               AND all_media.rating <= 2
               AND all_media.comment IS NOT NULL
               AND trim(all_media.comment) <> ''
-              ${userClause}
             ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const backlogSlayer: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const backlogSlayer: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             INNER JOIN user_media_update u
                 ON u.user_id = all_media.user_id
                AND u.media_type = all_media.media_type
@@ -986,77 +1101,108 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
               AND json_extract(u.payload, '$.old_value') IS NOT NULL
               AND json_extract(u.payload, '$.old_value') <> ${Status.COMPLETED}
               AND (julianday(u.timestamp) - julianday(all_media.added_at)) >= 365
-              ${userClause}
             ORDER BY u.timestamp DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const superfan: AchievementCalculation = (userId) => {
-        const listUserClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
+    const superfan: AchievementCalculation = (userId, scope) => {
+        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
+        const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
+        const targetTypes: MediaType[] = scope?.mediaType
+            ? (scope.mediaType === MediaType.GAMES ? [] : [scope.mediaType])
+            : [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA];
+
+        if (targetTypes.length === 0) {
+            return userId !== undefined && scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        const branches = targetTypes.map((mt) => {
+            switch (mt) {
+                case MediaType.MOVIES:
+                    return sql`
+                        SELECT l.user_id, 'movies' AS media_type, m.name AS title, l.redo AS max_redo, l.added_at, l.last_updated
+                        FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
+                        WHERE l.redo >= 3 ${userClause} ${mediaClause}
+                    `;
+                case MediaType.SERIES:
+                    return sql`
+                        SELECT l.user_id, 'series' AS media_type, m.name AS title, MAX(s.redo) AS max_redo, l.added_at, l.last_updated
+                        FROM series_list l
+                        INNER JOIN series m ON m.id = l.media_id
+                        INNER JOIN series_list_seasons s ON s.list_id = l.id
+                        WHERE 1 = 1 ${userClause} ${mediaClause}
+                        GROUP BY l.id
+                        HAVING MAX(s.redo) >= 3
+                    `;
+                case MediaType.ANIME:
+                    return sql`
+                        SELECT l.user_id, 'anime' AS media_type, m.name AS title, MAX(s.redo) AS max_redo, l.added_at, l.last_updated
+                        FROM anime_list l
+                        INNER JOIN anime m ON m.id = l.media_id
+                        INNER JOIN anime_list_seasons s ON s.list_id = l.id
+                        WHERE 1 = 1 ${userClause} ${mediaClause}
+                        GROUP BY l.id
+                        HAVING MAX(s.redo) >= 3
+                    `;
+                case MediaType.BOOKS:
+                    return sql`
+                        SELECT l.user_id, 'books' AS media_type, COALESCE(l.custom_title, m.name) AS title, l.redo AS max_redo, l.added_at, l.last_updated
+                        FROM books_list l INNER JOIN books m ON m.id = l.media_id
+                        WHERE l.redo >= 3 ${userClause} ${mediaClause}
+                    `;
+                case MediaType.MANGA:
+                    return sql`
+                        SELECT l.user_id, 'manga' AS media_type, m.name AS title, l.redo AS max_redo, l.added_at, l.last_updated
+                        FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
+                        WHERE l.redo >= 3 ${userClause} ${mediaClause}
+                    `;
+                default:
+                    return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, 0 AS max_redo, '' AS added_at, '' AS last_updated WHERE 0`;
+            }
+        });
+
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT repeats.user_id AS userId, repeats.title AS label
-            FROM (
-                SELECT l.user_id, 'movies' AS media_type, m.name AS title, l.redo AS max_redo, l.added_at, l.last_updated
-                FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
-                WHERE l.redo >= 3 ${listUserClause}
-                UNION ALL
-                SELECT l.user_id, 'series' AS media_type, m.name AS title, MAX(s.redo) AS max_redo, l.added_at, l.last_updated
-                FROM series_list l
-                INNER JOIN series m ON m.id = l.media_id
-                INNER JOIN series_list_seasons s ON s.list_id = l.id
-                WHERE 1 = 1 ${listUserClause}
-                GROUP BY l.id
-                HAVING MAX(s.redo) >= 3
-                UNION ALL
-                SELECT l.user_id, 'anime' AS media_type, m.name AS title, MAX(s.redo) AS max_redo, l.added_at, l.last_updated
-                FROM anime_list l
-                INNER JOIN anime m ON m.id = l.media_id
-                INNER JOIN anime_list_seasons s ON s.list_id = l.id
-                WHERE 1 = 1 ${listUserClause}
-                GROUP BY l.id
-                HAVING MAX(s.redo) >= 3
-                UNION ALL
-                SELECT l.user_id, 'books' AS media_type, COALESCE(l.custom_title, m.name) AS title, l.redo AS max_redo, l.added_at, l.last_updated
-                FROM books_list l INNER JOIN books m ON m.id = l.media_id
-                WHERE l.redo >= 3 ${listUserClause}
-                UNION ALL
-                SELECT l.user_id, 'manga' AS media_type, m.name AS title, l.redo AS max_redo, l.added_at, l.last_updated
-                FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
-                WHERE l.redo >= 3 ${listUserClause}
-            ) AS repeats
+            FROM (${sql.join(branches, sql` UNION ALL `)}) AS repeats
             INNER JOIN user_media_settings ums
                 ON ums.user_id = repeats.user_id
                AND ums.media_type = repeats.media_type
                AND ums.active = 1
             ORDER BY repeats.max_redo DESC, COALESCE(repeats.last_updated, repeats.added_at) DESC, repeats.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const loveLetter: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const loveLetter: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             WHERE all_media.rating = 10
               AND all_media.favorite = 1
               AND all_media.comment IS NOT NULL
               AND trim(all_media.comment) <> ''
-              ${userClause}
             ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const dayOne: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const dayOne: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             INNER JOIN user_media_update u
                 ON u.user_id = all_media.user_id
                AND u.media_type = all_media.media_type
@@ -1068,91 +1214,120 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
               AND substr(all_media.release_date, 1, 10) GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]'
               AND (julianday(substr(u.timestamp, 1, 10)) - julianday(substr(all_media.release_date, 1, 10))) BETWEEN -1 AND 3
               AND (all_media.added_at IS NULL OR julianday(substr(u.timestamp, 1, 10)) >= julianday(substr(all_media.added_at, 1, 10)) - 1)
-              ${userClause}
             ORDER BY u.timestamp DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const sunkCost: AchievementCalculation = (userId) => {
-        const listUserClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
+    const sunkCost: AchievementCalculation = (userId, scope) => {
+        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
+        const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
+        const eligible: MediaType[] = [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA];
+        const targetTypes = scope?.mediaType
+            ? (eligible.includes(scope.mediaType) ? [scope.mediaType] : [])
+            : eligible;
+
+        if (targetTypes.length === 0) {
+            return userId !== undefined && scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        const branches = targetTypes.map((mt) => {
+            switch (mt) {
+                case MediaType.SERIES:
+                    return sql`
+                        SELECT l.user_id, 'series' AS media_type, m.name AS title, l.added_at, l.last_updated
+                        FROM series_list l INNER JOIN series m ON m.id = l.media_id
+                        WHERE l.status = ${Status.DROPPED}
+                          AND m.total_episodes >= 4
+                          ${userClause} ${mediaClause}
+                          AND (l.total - COALESCE((
+                              SELECT SUM(s.redo * eps.episodes)
+                              FROM series_list_seasons s
+                              INNER JOIN series_episodes_per_season eps
+                                  ON eps.media_id = l.media_id AND eps.season = s.season
+                              WHERE s.list_id = l.id
+                          ), 0)) >= m.total_episodes * 0.75
+                          AND (l.total - COALESCE((
+                              SELECT SUM(s.redo * eps.episodes)
+                              FROM series_list_seasons s
+                              INNER JOIN series_episodes_per_season eps
+                                  ON eps.media_id = l.media_id AND eps.season = s.season
+                              WHERE s.list_id = l.id
+                          ), 0)) < m.total_episodes
+                    `;
+                case MediaType.ANIME:
+                    return sql`
+                        SELECT l.user_id, 'anime' AS media_type, m.name AS title, l.added_at, l.last_updated
+                        FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
+                        WHERE l.status = ${Status.DROPPED}
+                          AND m.total_episodes >= 4
+                          ${userClause} ${mediaClause}
+                          AND (l.total - COALESCE((
+                              SELECT SUM(s.redo * eps.episodes)
+                              FROM anime_list_seasons s
+                              INNER JOIN anime_episodes_per_season eps
+                                  ON eps.media_id = l.media_id AND eps.season = s.season
+                              WHERE s.list_id = l.id
+                          ), 0)) >= m.total_episodes * 0.75
+                          AND (l.total - COALESCE((
+                              SELECT SUM(s.redo * eps.episodes)
+                              FROM anime_list_seasons s
+                              INNER JOIN anime_episodes_per_season eps
+                                  ON eps.media_id = l.media_id AND eps.season = s.season
+                              WHERE s.list_id = l.id
+                          ), 0)) < m.total_episodes
+                    `;
+                case MediaType.BOOKS:
+                    return sql`
+                        SELECT l.user_id, 'books' AS media_type, COALESCE(l.custom_title, m.name) AS title, l.added_at, l.last_updated
+                        FROM books_list l INNER JOIN books m ON m.id = l.media_id
+                        WHERE l.status = ${Status.DROPPED}
+                          AND l.custom_pages >= 50
+                          AND l.actual_page IS NOT NULL
+                          AND l.actual_page >= l.custom_pages * 0.75
+                          AND l.actual_page < l.custom_pages
+                          ${userClause} ${mediaClause}
+                    `;
+                case MediaType.MANGA:
+                    return sql`
+                        SELECT l.user_id, 'manga' AS media_type, m.name AS title, l.added_at, l.last_updated
+                        FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
+                        WHERE l.status = ${Status.DROPPED}
+                          AND m.chapters IS NOT NULL
+                          AND m.chapters >= 10
+                          AND l.current_chapter >= m.chapters * 0.75
+                          AND l.current_chapter < m.chapters
+                          ${userClause} ${mediaClause}
+                    `;
+                default:
+                    return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, '' AS added_at, '' AS last_updated WHERE 0`;
+            }
+        });
+
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT dropped.user_id AS userId, dropped.title AS label
-            FROM (
-                SELECT l.user_id, 'series' AS media_type, m.name AS title, l.added_at, l.last_updated
-                FROM series_list l INNER JOIN series m ON m.id = l.media_id
-                WHERE l.status = ${Status.DROPPED}
-                  AND m.total_episodes >= 4
-                  ${listUserClause}
-                  AND (l.total - COALESCE((
-                      SELECT SUM(s.redo * eps.episodes)
-                      FROM series_list_seasons s
-                      INNER JOIN series_episodes_per_season eps
-                          ON eps.media_id = l.media_id AND eps.season = s.season
-                      WHERE s.list_id = l.id
-                  ), 0)) >= m.total_episodes * 0.75
-                  AND (l.total - COALESCE((
-                      SELECT SUM(s.redo * eps.episodes)
-                      FROM series_list_seasons s
-                      INNER JOIN series_episodes_per_season eps
-                          ON eps.media_id = l.media_id AND eps.season = s.season
-                      WHERE s.list_id = l.id
-                  ), 0)) < m.total_episodes
-                UNION ALL
-                SELECT l.user_id, 'anime' AS media_type, m.name AS title, l.added_at, l.last_updated
-                FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
-                WHERE l.status = ${Status.DROPPED}
-                  AND m.total_episodes >= 4
-                  ${listUserClause}
-                  AND (l.total - COALESCE((
-                      SELECT SUM(s.redo * eps.episodes)
-                      FROM anime_list_seasons s
-                      INNER JOIN anime_episodes_per_season eps
-                          ON eps.media_id = l.media_id AND eps.season = s.season
-                      WHERE s.list_id = l.id
-                  ), 0)) >= m.total_episodes * 0.75
-                  AND (l.total - COALESCE((
-                      SELECT SUM(s.redo * eps.episodes)
-                      FROM anime_list_seasons s
-                      INNER JOIN anime_episodes_per_season eps
-                          ON eps.media_id = l.media_id AND eps.season = s.season
-                      WHERE s.list_id = l.id
-                  ), 0)) < m.total_episodes
-                UNION ALL
-                SELECT l.user_id, 'books' AS media_type, COALESCE(l.custom_title, m.name) AS title, l.added_at, l.last_updated
-                FROM books_list l INNER JOIN books m ON m.id = l.media_id
-                WHERE l.status = ${Status.DROPPED}
-                  AND l.custom_pages >= 50
-                  AND l.actual_page IS NOT NULL
-                  AND l.actual_page >= l.custom_pages * 0.75
-                  AND l.actual_page < l.custom_pages
-                  ${listUserClause}
-                UNION ALL
-                SELECT l.user_id, 'manga' AS media_type, m.name AS title, l.added_at, l.last_updated
-                FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
-                WHERE l.status = ${Status.DROPPED}
-                  AND m.chapters IS NOT NULL
-                  AND m.chapters >= 10
-                  AND l.current_chapter >= m.chapters * 0.75
-                  AND l.current_chapter < m.chapters
-                  ${listUserClause}
-            ) AS dropped
+            FROM (${sql.join(branches, sql` UNION ALL `)}) AS dropped
             INNER JOIN user_media_settings ums
                 ON ums.user_id = dropped.user_id
                AND ums.media_type = dropped.media_type
                AND ums.active = 1
             ORDER BY COALESCE(dropped.last_updated, dropped.added_at) DESC, dropped.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const changeOfHeart: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const changeOfHeart: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             INNER JOIN user_media_update u
                 ON u.user_id = all_media.user_id
                AND u.media_type = all_media.media_type
@@ -1163,15 +1338,15 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                   json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
                   OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
               )
-              ${userClause}
             ORDER BY u.timestamp DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const speedrunner: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+    const speedrunner: AchievementCalculation = (userId, scope) => {
+        const query = getDbClient()
             .select({
                 userId: gamesList.userId,
                 label: games.name,
@@ -1189,15 +1364,21 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 gt(gamesList.playtime, 0),
                 sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) < (${games.hltbMainTime} * 0.6)`,
                 userId !== undefined ? eq(gamesList.userId, userId) : undefined,
+                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
             ))
-            .orderBy(desc(gamesList.lastUpdated), asc(games.name))
-            .all();
+            .orderBy(desc(gamesList.lastUpdated), asc(games.name));
 
-        return summarizeLabeledRows(rows);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
+            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
-    const scenicRoute: AchievementCalculation = (userId) => {
-        const rows = getDbClient()
+    const scenicRoute: AchievementCalculation = (userId, scope) => {
+        const query = getDbClient()
             .select({
                 userId: gamesList.userId,
                 label: games.name,
@@ -1214,30 +1395,31 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 gte(games.hltbMainTime, 5),
                 sql`(CAST(${gamesList.playtime} AS REAL) / 60.0) >= (${games.hltbMainTime} * 2.5)`,
                 userId !== undefined ? eq(gamesList.userId, userId) : undefined,
+                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
             ))
-            .orderBy(desc(gamesList.playtime), asc(games.name))
-            .all();
+            .orderBy(desc(gamesList.playtime), asc(games.name));
 
-        return summarizeLabeledRows(rows);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
+            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
-    const spookySeason: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const spookySeason: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const genreSource = buildGenreSource(scope?.mediaType);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             INNER JOIN user_media_update u
                 ON u.user_id = all_media.user_id
                AND u.media_type = all_media.media_type
                AND u.media_id = all_media.media_id
-            INNER JOIN (
-                SELECT 'movies' AS media_type, media_id, name FROM movies_genre
-                UNION ALL SELECT 'series' AS media_type, media_id, name FROM series_genre
-                UNION ALL SELECT 'anime' AS media_type, media_id, name FROM anime_genre
-                UNION ALL SELECT 'games' AS media_type, media_id, name FROM games_genre
-                UNION ALL SELECT 'books' AS media_type, media_id, name FROM books_genre
-                UNION ALL SELECT 'manga' AS media_type, media_id, name FROM manga_genre
-            ) AS g
+            INNER JOIN (${genreSource}) AS g
                 ON g.media_type = all_media.media_type
                AND g.media_id = all_media.media_id
             WHERE all_media.status = ${Status.COMPLETED}
@@ -1245,16 +1427,20 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
               AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
               AND substr(u.timestamp, 6, 2) = '10'
               AND lower(g.name) LIKE '%horror%'
-              ${userClause}
             ORDER BY u.timestamp DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const tripleFeature: AchievementCalculation = (userId) => {
+    const tripleFeature: AchievementCalculation = (userId, scope) => {
         const userClause = userId !== undefined ? sql`AND u.user_id = ${userId}` : sql``;
-        return getDbClient().all<{ userId: number; value: number }>(sql`
+        const recentClause = userId !== undefined && scope?.mediaId !== undefined
+            ? sql`AND u.timestamp >= datetime('now', '-2 days')`
+            : sql``;
+
+        const rows = getDbClient().all<{ userId: number; value: number }>(sql`
             SELECT day_counts.user_id AS userId, 1 AS value
             FROM (
                 SELECT u.user_id, substr(u.timestamp, 1, 10) AS day
@@ -1267,11 +1453,17 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                   AND u.update_type = ${UpdateType.STATUS}
                   AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
                   ${userClause}
+                  ${recentClause}
                 GROUP BY u.user_id, substr(u.timestamp, 1, 10)
                 HAVING COUNT(DISTINCT u.media_id) >= 3
             ) AS day_counts
             GROUP BY day_counts.user_id
         `);
+
+        if (rows.length === 0 && userId !== undefined && scope?.mediaId !== undefined) {
+            return [{ userId, value: 0, monotonic: true }];
+        }
+        return rows;
     };
 
     const backlogHoarder: AchievementCalculation = (userId) => {
@@ -1304,18 +1496,19 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
             .all();
     };
 
-    const customTouch: AchievementCalculation = (userId) => {
-        const userClause = userId !== undefined ? sql`AND all_media.user_id = ${userId}` : sql``;
+    const customTouch: AchievementCalculation = (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope);
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
         const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
             SELECT all_media.user_id AS userId, all_media.title AS label
-            FROM (${ACTIVE_MEDIA_UNION}) AS all_media
+            FROM (${source}) AS all_media
             WHERE all_media.custom_cover IS NOT NULL
               AND trim(all_media.custom_cover) <> ''
-              ${userClause}
             ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        return summarizeLabeledRows(rows);
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
     const secretsCatalog = defineAchievementCatalog({
@@ -1419,7 +1612,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rays",
                 secret: true,
                 target: 1,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: backlogSlayer,
             },
             secret_superfan: {
@@ -1430,6 +1623,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rings",
                 secret: true,
                 target: 1,
+                mediaTypes: [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
                 triggers: ["redo"],
                 calculate: superfan,
             },
@@ -1441,7 +1635,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rays",
                 secret: true,
                 target: 1,
-                triggers: ["status", "book-details"],
+                triggers: ["completed", "book-details"],
                 calculate: dayOne,
             },
             secret_sunk_cost: {
@@ -1452,6 +1646,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "dots",
                 secret: true,
                 target: 1,
+                mediaTypes: [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
                 triggers: ["dropped", "book-details"],
                 calculate: sunkCost,
             },
@@ -1463,7 +1658,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rays",
                 secret: true,
                 target: 1,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: changeOfHeart,
             },
             secret_speedrunner: {
@@ -1474,7 +1669,8 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rays",
                 secret: true,
                 target: 1,
-                triggers: ["status", "progress"],
+                mediaTypes: [MediaType.GAMES],
+                triggers: ["completed", "progress"],
                 calculate: speedrunner,
             },
             secret_scenic_route: {
@@ -1485,7 +1681,8 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rings",
                 secret: true,
                 target: 1,
-                triggers: ["status", "progress"],
+                mediaTypes: [MediaType.GAMES],
+                triggers: ["completed", "progress"],
                 calculate: scenicRoute,
             },
             secret_spooky_season: {
@@ -1496,7 +1693,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "dots",
                 secret: true,
                 target: 1,
-                triggers: ["status"],
+                triggers: ["completed"],
                 calculate: spookySeason,
             },
             secret_triple_feature: {
@@ -1507,7 +1704,8 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "rays",
                 secret: true,
                 target: 1,
-                triggers: ["status"],
+                mediaTypes: [MediaType.MOVIES],
+                triggers: ["completed"],
                 calculate: tripleFeature,
             },
             secret_backlog_hoarder: {
@@ -1518,7 +1716,7 @@ export function createAppAchievementCatalogs(): AchievementCatalog[] {
                 pattern: "dots",
                 secret: true,
                 target: 1,
-                triggers: ["status"],
+                triggers: ["planned"],
                 calculate: backlogHoarder,
             },
             secret_lifes_too_short: {

@@ -11,7 +11,7 @@ import {getAchievementRarityTier} from "@/lib/utils/achievements";
 import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
 import {AchievementBadge} from "@/lib/client/components/achievements/AchievementBadge";
 import {
-    isAchievementSoundMuted,
+    playAchievementUnlockSound,
     subscribeAchievementToasts,
     syncRecentAchievements,
     toggleAchievementSoundMuted,
@@ -26,86 +26,6 @@ type QueuedToast = {
 
 
 const TOAST_DURATION_MS = 5500;
-let sharedAudioContext: AudioContext | null = null;
-
-
-const playAchievementUnlockSound = (isSpecial: boolean) => {
-    if (typeof window === "undefined" || isAchievementSoundMuted()) return;
-
-    try {
-        const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!AudioCtx) return;
-
-        if (!sharedAudioContext) sharedAudioContext = new AudioCtx();
-        const ctx = sharedAudioContext;
-
-        const playNotes = () => {
-            const now = ctx.currentTime;
-            const filter = ctx.createBiquadFilter();
-
-            filter.type = "lowpass";
-            filter.connect(ctx.destination);
-            filter.frequency.setValueAtTime(3600, now);
-
-            const notes = isSpecial
-                ? [
-                    { freq: 587.33, offset: 0, duration: 0.42, peak: 0.09 },
-                    { freq: 739.99, offset: 0.075, duration: 0.45, peak: 0.095 },
-                    { freq: 880.0, offset: 0.15, duration: 0.55, peak: 0.105 },
-                    { freq: 1318.51, offset: 0.23, duration: 0.78, peak: 0.11 },
-                ]
-                : [
-                    { freq: 659.25, offset: 0, duration: 0.36, peak: 0.095 },
-                    { freq: 987.77, offset: 0.095, duration: 0.58, peak: 0.11 },
-                ];
-
-            for (const note of notes) {
-                const gain = ctx.createGain();
-                const start = now + note.offset;
-
-                gain.gain.setValueAtTime(0.0001, start);
-                gain.gain.linearRampToValueAtTime(note.peak, start + 0.014);
-                gain.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
-
-                gain.connect(filter);
-                const fundamental = ctx.createOscillator();
-
-                fundamental.type = "sine";
-                fundamental.frequency.setValueAtTime(note.freq, start);
-
-                fundamental.connect(gain);
-                fundamental.start(start);
-                fundamental.stop(start + note.duration + 0.02);
-
-                const overtoneGain = ctx.createGain();
-                overtoneGain.gain.setValueAtTime(0.0001, start);
-                overtoneGain.gain.linearRampToValueAtTime(note.peak * 0.22, start + 0.012);
-                overtoneGain.gain.exponentialRampToValueAtTime(0.0001, start + note.duration * 0.7);
-
-                overtoneGain.connect(filter);
-                const overtone = ctx.createOscillator();
-
-                overtone.type = "triangle";
-                overtone.frequency.setValueAtTime(note.freq * 2, start);
-
-                overtone.connect(overtoneGain);
-                overtone.start(start);
-                overtone.stop(start + note.duration + 0.02);
-            }
-        };
-
-        if (ctx.state === "suspended") {
-            void ctx.resume().then(playNotes).catch(() => {
-            });
-        }
-        else {
-            playNotes();
-        }
-    }
-    catch {
-        // Ignore audio playback errors when blocked by browser autoplay policy
-    }
-};
 
 
 export function AchievementToastHost() {

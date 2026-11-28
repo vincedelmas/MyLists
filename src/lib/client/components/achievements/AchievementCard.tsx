@@ -9,7 +9,7 @@ import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {AchievementBadge} from "@/lib/client/components/achievements/AchievementBadge";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/lib/client/components/ui/tooltip";
 import {Check, ChevronLeft, ChevronRight, Eye, EyeOff, Gem, Pin, Star, Users} from "lucide-react";
-import {ACHIEVEMENT_CATEGORY_PALETTE} from "@/lib/client/components/achievements/achievement-icons";
+import {ACHIEVEMENT_CATEGORY_COLORS} from "@/lib/client/components/achievements/achievement-icons";
 import {
     ACHIEVEMENT_CATEGORY_LABELS,
     formatAchievementCount,
@@ -26,9 +26,9 @@ interface AchievementCardProps {
     pinPending?: boolean;
     compareMode: boolean;
     highlighted?: boolean;
-    showCategory?: boolean;
     canMovePrev?: boolean;
     canMoveNext?: boolean;
+    showCategory?: boolean;
     revealAllSecrets: boolean;
     onTogglePin?: (codeName: string) => void;
     onMovePin?: (direction: "prev" | "next") => void;
@@ -55,7 +55,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
     } = achievement;
 
     const rarityTier = getAchievementRarityTier(rarity);
-    const palette = ACHIEVEMENT_CATEGORY_PALETTE[category];
+    const accentColor = ACHIEVEMENT_CATEGORY_COLORS[category];
 
     const isRare = completed && rarityTier === "rare";
     const isUltra = completed && rarityTier === "ultra";
@@ -107,7 +107,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                         </div>
                         {showCategory &&
                             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                                <span className="size-1.5 rounded-full" style={{ backgroundColor: palette.accent }}/>
+                                <span className="size-1.5 rounded-full" style={{ backgroundColor: accentColor }}/>
                                 <span>
                                     {ACHIEVEMENT_CATEGORY_LABELS[category]}
                                 </span>
@@ -183,7 +183,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                                     className="inline-flex max-w-[68%] items-center gap-1.5 truncate rounded-md border border-border/80
                                     bg-background/60 px-2 py-0.5 font-medium text-foreground"
                                 >
-                                    <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: palette.accent }}/>
+                                    <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: accentColor }}/>
                                     <span className="truncate">
                                         {metadata.label}
                                     </span>
@@ -221,7 +221,7 @@ export const AchievementCard = (props: AchievementCardProps) => {
                             <div className="flex items-center gap-2.5">
                                 <Progress
                                     value={progress}
-                                    color={palette.accent}
+                                    color={accentColor}
                                     className="min-w-0 flex-1"
                                     aria-label={`${name} progress`}
                                 />

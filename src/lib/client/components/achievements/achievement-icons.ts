@@ -143,15 +143,15 @@ export const ACHIEVEMENT_ICON_MAP: Record<AchievementIconKey, IconType> = {
 };
 
 
-export const ACHIEVEMENT_CATEGORY_PALETTE: Record<AchievementCategory, { accent: string; deep: string }> = {
-    [AchievementCategory.MOVIES]: { accent: "#d8bc5d", deep: "#423410" },
-    [AchievementCategory.SERIES]: { accent: "#5ec0d6", deep: "#133540" },
-    [AchievementCategory.ANIME]: { accent: "#df8666", deep: "#452116" },
-    [AchievementCategory.GAMES]: { accent: "#5ac46f", deep: "#153d1f" },
-    [AchievementCategory.BOOKS]: { accent: "#b68ee8", deep: "#372352" },
-    [AchievementCategory.MANGA]: { accent: "#e2726a", deep: "#471918" },
-    [AchievementCategory.GENERAL]: { accent: "#43d69e", deep: "#103a2c" },
-    [AchievementCategory.MINIGAMES]: { accent: "#5ce1e6", deep: "#182c4a" },
-    [AchievementCategory.COMMUNITY]: { accent: "#71b2f2", deep: "#172d4a" },
-    [AchievementCategory.SECRETS]: { accent: "#e879c5", deep: "#4a1942" },
+export const ACHIEVEMENT_CATEGORY_COLORS: Record<AchievementCategory, string> = {
+    [AchievementCategory.MOVIES]: "#d8bc5d",
+    [AchievementCategory.SERIES]: "#5ec0d6",
+    [AchievementCategory.ANIME]: "#df8666",
+    [AchievementCategory.GAMES]: "#5ac46f",
+    [AchievementCategory.BOOKS]: "#b68ee8",
+    [AchievementCategory.MANGA]: "#e2726a",
+    [AchievementCategory.GENERAL]: "#43d69e",
+    [AchievementCategory.MINIGAMES]: "#5ce1e6",
+    [AchievementCategory.COMMUNITY]: "#71b2f2",
+    [AchievementCategory.SECRETS]: "#e879c5",
 };

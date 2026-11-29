@@ -1,217 +1,244 @@
-import {AchievementDifficulty, Status} from "@/lib/utils/enums";
+import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {count, eq, gte, isNotNull, lte, max, sum} from "drizzle-orm";
+import {and, asc, count, desc, eq, sql} from "drizzle-orm";
 import {manga, mangaAuthors, mangaList} from "@/lib/server/database/schema";
 import {MangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
-import {createAchievementQueries} from "@/lib/server/domain/media/base/achievements-queries";
-import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {createAchievementQueries, memoizeEvaluation, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
+import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+
+
+const MANGA_STATS_MEMO_KEY = Symbol("mangaCompletedStats");
 
 
 export const createMangaAchievementCatalog = (definition: MangaServerDefinition) => {
     const { identity, repository } = definition;
-    const { listTable } = repository.tables;
     const queries = createAchievementQueries(repository);
 
-    const duration: AchievementCalculation = (achievement) => {
-        const value = Number(achievement.value);
-        const isLong = achievement.codeName.includes("long");
-        const condition = isLong ? gte(manga.chapters, value) : lte(manga.chapters, value);
+    const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, MANGA_STATS_MEMO_KEY, () => {
+            return getDbClient()
+                .select({
+                    userId: mangaList.userId,
+                    completed: count(mangaList.mediaId),
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.volumes} > 0 AND ${manga.volumes} <= 5 THEN 1 ELSE 0 END), 0)`,
+                    longCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.volumes} >= 30 THEN 1 ELSE 0 END), 0)`,
+                    classicCount: sql<number>`COALESCE(SUM(CASE WHEN ${manga.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${manga.releaseDate} < '2000' THEN 1 ELSE 0 END), 0)`,
+                })
+                .from(mangaList)
+                .innerJoin(manga, eq(mangaList.mediaId, manga.id))
+                .where(and(eq(mangaList.status, Status.COMPLETED), queries.userFilter(userId)))
+                .groupBy(mangaList.userId)
+                .all();
+        });
+    };
 
+    const pickStat = (field: "completed" | "shortCount" | "longCount" | "classicCount"): AchievementCalculation =>
+        (userId, scope) => getCompletedStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
+
+    const completedManga = pickStat("completed");
+
+    const decadeSpanManga: AchievementCalculation = (userId, scope) => {
+        const spanExpr = sql<number>`CAST(substr(${manga.endDate}, 1, 4) AS INTEGER) - CAST(substr(${manga.releaseDate}, 1, 4) AS INTEGER)`;
         const query = getDbClient()
             .select({
                 userId: mangaList.userId,
-                value: count(mangaList.mediaId).as("value"),
+                label: manga.name,
             })
             .from(mangaList)
-            .innerJoin(manga, eq(mangaList.mediaId, manga.id));
+            .innerJoin(manga, eq(mangaList.mediaId, manga.id))
+            .where(and(
+                eq(mangaList.status, Status.COMPLETED),
+                sql`substr(${manga.releaseDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
+                sql`substr(${manga.endDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
+                sql`${spanExpr} >= 10`,
+                queries.userFilter(userId),
+                scope?.mediaId !== undefined ? eq(mangaList.mediaId, scope.mediaId) : undefined,
+            ))
+            .orderBy(desc(spanExpr), asc(manga.name));
 
-        return queries.applyConditionsAndGroup(query, [eq(mangaList.status, Status.COMPLETED), condition]);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
+            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
-    const authors: AchievementCalculation = () => {
-        const authorCounts = getDbClient()
+    const authors: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
+                SELECT ml.user_id AS userId, ma.name AS label, COUNT(ml.media_id) AS value
+                FROM manga_authors target_ma
+                CROSS JOIN manga_authors ma ON ma.name = target_ma.name
+                CROSS JOIN manga_list ml ON ml.media_id = ma.media_id
+                    AND ml.user_id = ${userId}
+                    AND ml.status = ${Status.COMPLETED}
+                WHERE target_ma.media_id = ${scope.mediaId}
+                GROUP BY ml.user_id, ma.name
+                ORDER BY value DESC, ma.name ASC
+                LIMIT 1
+            `);
+
+            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
+        }
+
+        const countCol = count(mangaList.mediaId);
+        const base = getDbClient()
             .select({
                 userId: mangaList.userId,
-                count: count(mangaList.mediaId).as("count"),
+                label: mangaAuthors.name,
+                count: countCol,
             })
             .from(mangaList)
             .innerJoin(mangaAuthors, eq(mangaList.mediaId, mangaAuthors.mediaId))
-            .where(eq(mangaList.status, Status.COMPLETED))
-            .groupBy(mangaList.userId, mangaAuthors.name)
-            .as("author_counts");
+            .where(and(eq(mangaList.status, Status.COMPLETED), queries.userFilter(userId)))
+            .groupBy(mangaList.userId, mangaAuthors.name);
 
-        return getDbClient()
-            .select({
-                userId: authorCounts.userId,
-                value: max(authorCounts.count).as("value"),
-            })
-            .from(authorCounts)
-            .groupBy(authorCounts.userId)
-            .as("calculation");
+        if (userId !== undefined) {
+            const top = base.orderBy(desc(countCol), asc(mangaAuthors.name)).limit(1).get();
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
-    const publishers: AchievementCalculation = () => {
-        const publisherCounts = getDbClient()
+    const chaptersRead: AchievementCalculation = (userId) => {
+        return getDbClient()
             .select({
                 userId: mangaList.userId,
-                count: count(mangaList.mediaId).as("count"),
+                value: sql<number>`COALESCE(SUM(${mangaList.total}), 0)`,
             })
             .from(mangaList)
-            .innerJoin(manga, eq(manga.id, mangaList.mediaId))
-            .where(eq(mangaList.status, Status.COMPLETED))
-            .groupBy(mangaList.userId, manga.publishers)
-            .as("publisher_counts");
-
-        return getDbClient()
-            .select({
-                userId: publisherCounts.userId,
-                value: max(publisherCounts.count).as("value"),
-            })
-            .from(publisherCounts)
-            .groupBy(publisherCounts.userId)
-            .as("calculation");
-    };
-
-    const chapters: AchievementCalculation = () => {
-        const query = getDbClient()
-            .select({
-                userId: mangaList.userId,
-                value: sum(mangaList.total).as("value"),
-            })
-            .from(mangaList);
-
-        return queries.applyConditionsAndGroup(query, []);
+            .where(queries.userFilter(userId))
+            .groupBy(mangaList.userId)
+            .all();
     };
 
     return defineAchievementCatalog({
+        category: AchievementCategory.MANGA,
         mediaType: identity.mediaType,
         entries: {
-            completed_manga: {
+            manga_first: {
+                name: "First Volume",
+                description: "Complete your first manga. Right to left feels natural now.",
+                icon: "scroll",
+                shape: "circle",
+                pattern: "rings",
+                target: 1,
+                triggers: ["completed"],
+                calculate: completedManga,
+            },
+            manga_10: {
+                name: "Panel Regular",
+                description: "Complete 10 manga. Your reading speed has officially leveled up.",
+                icon: "open-book",
+                shape: "circle",
+                pattern: "rings",
+                target: 10,
+                triggers: ["completed"],
+                calculate: completedManga,
+            },
+            manga_25: {
                 name: "Finish Line Hero",
-                description: "Awarded for completing manga, because you have more commitment to them than your real-life relationships",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 80 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 150 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(eq(listTable.status, Status.COMPLETED)),
+                description: "Complete 25 manga. More commitment than most real-life hobbies.",
+                icon: "book-pile",
+                shape: "octagon",
+                pattern: "rays",
+                target: 25,
+                triggers: ["completed"],
+                calculate: completedManga,
             },
-            rated_manga: {
-                name: "Opinionated Otaku",
-                description: "Awarded for rating manga, because everyone needs to know your totally professional 2AM judgment calls.",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(isNotNull(listTable.rating)),
+            manga_100: {
+                name: "Mangaka's Muse",
+                description: "Complete 100 manga series from first chapter to epilogue.",
+                icon: "crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 100,
+                triggers: ["completed"],
+                calculate: completedManga,
             },
-            comment_manga: {
-                name: "Keyboard Warrior Sensei",
-                description: "Awarded for commenting manga, because typing 'OMG THAT PLOT TWIST!!1!' is literary criticism now.",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(isNotNull(listTable.comment)),
-            },
-            author_manga: {
-                name: "Stalker-san",
-                description: "Awarded for completing manga from the same author, because following someone's entire career isn't creepy at all.",
-                tiers: [
-                    { criteria: { count: 2 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 4 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
+            manga_author_3: {
+                name: "Career Follower",
+                description: "Complete 3 manga by the same author. Following their entire bibliography.",
+                icon: "quill",
+                shape: "hex",
+                pattern: "rays",
+                target: 3,
+                triggers: ["completed"],
                 calculate: authors,
             },
-            publisher_manga: {
-                name: "Corporate Loyalty",
-                description: "Awarded for completing manga from the same publisher, because brand loyalty is totally a personality trait.",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: publishers,
-            },
-            short_manga: {
-                name: "Commitment Issues",
-                description: "Awarded for completing manga with less than 5 volumes, because good things come in small packages (or you're just lazy).",
-                value: 5,
-                tiers: [
-                    { criteria: { count: 2 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 4 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: duration,
-            },
-            long_manga: {
-                name: "Marathon Masochist",
-                description: "Awarded for completing manga with more than 50 volumes, because who needs sleep when you have 1000+ chapters to read?",
-                value: 50,
-                tiers: [
-                    { criteria: { count: 1 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 2 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 4 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: duration,
-            },
-            chapter_manga: {
+            manga_chapters_1000: {
                 name: "Page Turner Pro",
-                description: "Awarded for reading LOTS of manga chapters, because who needs vitamin D when you have manga?",
-                tiers: [
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 500 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 1000 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 5000 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: chapters,
+                description: "Read 1,000 manga chapters across your library.",
+                icon: "open-book",
+                shape: "octagon",
+                pattern: "rings",
+                target: 1000,
+                triggers: ["progress", "completed", "redo"],
+                calculate: chaptersRead,
             },
-            hentai_manga: {
-                name: "Yamete Senpai",
-                description: "Awarded for completing hentai manga, because 'I read it for the plot' needed its own achievement.",
-                value: "Hentai",
-                tiers: [
-                    { criteria: { count: 1 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 2 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 4 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
+            manga_chapters_10000: {
+                name: "Ten Thousand Chapters",
+                description: "Read 10,000 manga chapters across your library. Endless panels conquered.",
+                icon: "laurel-crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 10000,
+                triggers: ["progress", "completed", "redo"],
+                calculate: chaptersRead,
             },
-            shounen_manga: {
-                name: "Power of Friendship",
-                description: "Awarded for completing shounen manga, because screaming makes you stronger and that's just science.",
-                value: "Shounen",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 6 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 9 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 15 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
+            manga_short_5: {
+                name: "Short & Sweet",
+                description: "Complete 5 manga with 5 or fewer volumes. Good things come in compact runs.",
+                icon: "stopwatch",
+                shape: "circle",
+                pattern: "rings",
+                target: 5,
+                triggers: ["completed"],
+                calculate: pickStat("shortCount"),
             },
-            seinen_manga: {
-                name: "Sophisticated Weeb",
-                description: "Awarded for completing seinen manga, because reading about existential crises makes you mature.",
-                value: "Seinen",
-                tiers: [
-                    { criteria: { count: 2 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 4 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 6 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
-            }
+            manga_long_2: {
+                name: "Marathon Masochist",
+                description: "Complete 2 manga with 30+ volumes. Who needs sleep when there are arcs to finish?",
+                icon: "hourglass",
+                shape: "octagon",
+                pattern: "rays",
+                target: 2,
+                triggers: ["completed"],
+                calculate: pickStat("longCount"),
+            },
+            manga_classic_5: {
+                name: "Golden Age of Manga",
+                description: "Complete 5 manga whose serialization began before 2000.",
+                icon: "dragon",
+                shape: "octagon",
+                pattern: "rays",
+                target: 5,
+                triggers: ["completed"],
+                calculate: pickStat("classicCount"),
+            },
+            manga_decade_span_1: {
+                name: "Decade-Long Serialization",
+                description: "Complete a manga whose original serialization spanned 10 or more years.",
+                icon: "calendar",
+                shape: "hex",
+                pattern: "rings",
+                target: 1,
+                triggers: ["completed"],
+                calculate: decadeSpanManga,
+            },
+            manga_genres_6: {
+                name: "Genre Collector",
+                description: "Complete manga across 6 different genres, from quiet slice-of-life to epic battles.",
+                icon: "katana",
+                shape: "hex",
+                pattern: "dots",
+                target: 6,
+                triggers: ["completed"],
+                calculate: queries.countDistinctGenres(),
+            },
         },
     });
 };

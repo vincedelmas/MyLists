@@ -16,8 +16,11 @@ export const postCreateFeatureRequest = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(postFeatureRequestSchema)
     .handler(async ({ data, context: { currentUser } }) => {
-        const featureVotesService = await getContainer().then((c) => c.services.featureVotes);
-        featureVotesService.createFeatureRequest(currentUser.id, data);
+        const container = await getContainer();
+        container.services.featureVotes.createFeatureRequest(currentUser.id, data);
+        const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote");
+
+        return { unlockedAchievements };
     });
 
 
@@ -25,8 +28,14 @@ export const postToggleFeatureVote = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(postFeatureVoteSchema)
     .handler(async ({ data: { featureId }, context: { currentUser } }) => {
-        const featureVotesService = await getContainer().then((c) => c.services.featureVotes);
-        featureVotesService.toggleFeatureVote(featureId, currentUser.id);
+        const container = await getContainer();
+        const { voted } = container.services.featureVotes.toggleFeatureVote(featureId, currentUser.id);
+
+        const unlockedAchievements = voted
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote")
+            : [];
+
+        return { unlockedAchievements };
     });
 
 

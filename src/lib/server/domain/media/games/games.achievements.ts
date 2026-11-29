@@ -1,288 +1,312 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
+import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {games, gamesCompanies, gamesList} from "@/lib/server/database/schema";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
-import {AchievementDifficulty, GamesPlatformsEnum, Status} from "@/lib/utils/enums";
 import {GamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
-import {createAchievementQueries} from "@/lib/server/domain/media/base/achievements-queries";
-import {and, count, countDistinct, eq, gte, inArray, isNotNull, like, lte, max, notInArray, sql} from "drizzle-orm";
-import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {and, asc, countDistinct, desc, eq, gte, inArray, isNotNull, notInArray, sql} from "drizzle-orm";
+import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {createAchievementQueries, memoizeEvaluation, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
+
+
+const GAMES_STATS_MEMO_KEY = Symbol("gamesStats");
+const GAMES_PERFECT_MEMO_KEY = Symbol("gamesPerfectGames");
 
 
 export const createGamesAchievementCatalog = (definition: GamesServerDefinition) => {
     const { identity, repository } = definition;
-    const { listTable } = repository.tables;
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
     const queries = createAchievementQueries(repository);
 
-    const gameMode: AchievementCalculation = (achievement) => {
+    const getGameStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, GAMES_STATS_MEMO_KEY, () => {
+            const completedCond = sql`${gamesList.status} = ${Status.COMPLETED}`;
+            const activeStatusCond = sql`${gamesList.status} NOT IN (${Status.DROPPED}, ${Status.PLANNED})`;
+
+            return getDbClient()
+                .select({
+                    userId: gamesList.userId,
+                    completed: sql<number>`COALESCE(SUM(CASE WHEN ${completedCond} THEN 1 ELSE 0 END), 0)`,
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${completedCond} AND ${gamesList.playtime} > 0 AND ${gamesList.playtime} <= 300 THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${completedCond} AND ${games.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${games.releaseDate} < '2005' THEN 1 ELSE 0 END), 0)`,
+                    hours: sql<number>`CAST(COALESCE(SUM(${gamesList.playtime}), 0) AS REAL) / ${minutesPerInputUnit}`,
+                    platforms: sql<number>`COUNT(DISTINCT CASE WHEN ${activeStatusCond} THEN ${gamesList.platform} END)`,
+                    perspectives: sql<number>`COUNT(DISTINCT CASE WHEN ${activeStatusCond} THEN NULLIF(${games.playerPerspective}, '') END)`,
+                    longCount: sql<number>`COALESCE(SUM(CASE WHEN ${activeStatusCond} AND ${gamesList.playtime} >= 6000 THEN 1 ELSE 0 END), 0)`,
+                })
+                .from(gamesList)
+                .innerJoin(games, eq(gamesList.mediaId, games.id))
+                .where(queries.userFilter(userId))
+                .groupBy(gamesList.userId)
+                .all();
+        });
+    };
+
+    const pickStat = (field: "completed" | "shortCount" | "retroCount" | "hours" | "platforms" | "perspectives" | "longCount"): AchievementCalculation =>
+        (userId, scope) => getGameStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
+
+    const completedGames = pickStat("completed");
+    const timeSpentHours = pickStat("hours");
+    const platforms = pickStat("platforms");
+    const perspectives = pickStat("perspectives");
+    const longGames = pickStat("longCount");
+
+    const foreverGames: AchievementCalculation = (userId, scope) => {
         const query = getDbClient()
             .select({
                 userId: gamesList.userId,
-                value: count(gamesList.id).as("value"),
+                label: games.name,
             })
             .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id));
+            .innerJoin(games, eq(gamesList.mediaId, games.id))
+            .where(and(
+                gte(gamesList.playtime, 6000),
+                inArray(gamesList.status, [Status.ENDLESS, Status.MULTIPLAYER]),
+                queries.userFilter(userId),
+                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
+            ))
+            .orderBy(desc(gamesList.playtime), asc(games.name));
 
-        return queries.applyConditionsAndGroup(query, [
-            like(games.gameModes, `%${achievement.value}%`),
-            notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-        ]);
+        if (userId !== undefined) {
+            const match = query.limit(1).get();
+            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
+            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
+        }
+
+        return summarizeLabeledRows(query.all());
     };
 
-    const timeSpent: AchievementCalculation = () => {
-        const query = getDbClient()
+    const developer: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
+                SELECT gl.user_id AS userId, gc.name AS label, COUNT(DISTINCT gl.media_id) AS value
+                FROM games_companies target_gc
+                CROSS JOIN games_companies gc ON gc.name = target_gc.name AND gc.developer = 1
+                CROSS JOIN games_list gl ON gl.media_id = gc.media_id
+                    AND gl.user_id = ${userId}
+                    AND gl.status NOT IN (${Status.DROPPED}, ${Status.PLANNED})
+                WHERE target_gc.media_id = ${scope.mediaId}
+                  AND target_gc.developer = 1
+                GROUP BY gl.user_id, gc.name
+                ORDER BY value DESC, gc.name ASC
+                LIMIT 1
+            `);
+
+            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
+        }
+
+        const countCol = countDistinct(gamesList.mediaId);
+        const base = getDbClient()
             .select({
                 userId: gamesList.userId,
-                value: sql`SUM(${gamesList.playtime}) / ${minutesPerInputUnit}`.as("value"),
-            })
-            .from(gamesList);
-
-        return queries.applyConditionsAndGroup(query, []);
-    };
-
-    const platform: AchievementCalculation = () => {
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: countDistinct(gamesList.platform).as("value"),
-            })
-            .from(gamesList);
-
-        return queries.applyConditionsAndGroup(
-            query,
-            [notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED])],
-        );
-    };
-
-    const specificPlatform: AchievementCalculation = (achievement) => {
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: count(gamesList.mediaId).as("value"),
-            })
-            .from(gamesList);
-
-        return queries.applyConditionsAndGroup(query, [
-            eq(gamesList.platform, achievement.value as GamesPlatformsEnum),
-            notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-        ]);
-    };
-
-    const duration: AchievementCalculation = (achievement) => {
-        const value = Number(achievement.value);
-        const isLong = achievement.codeName.includes("long");
-
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: count(gamesList.mediaId).as("value"),
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id));
-
-        return queries.applyConditionsAndGroup(query, [
-            isLong ? gte(gamesList.playtime, value) : lte(gamesList.playtime, value),
-            inArray(gamesList.status, [Status.IN_PROGRESS, Status.COMPLETED, Status.ENDLESS, Status.MULTIPLAYER]),
-        ]);
-    };
-
-    const company: AchievementCalculation = (achievement) => {
-        const isDeveloper = achievement.value === "developer";
-
-        const companyCounts = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                count: count(gamesList.mediaId).as("count"),
+                label: gamesCompanies.name,
+                count: countCol,
             })
             .from(gamesList)
             .innerJoin(gamesCompanies, eq(gamesList.mediaId, gamesCompanies.mediaId))
             .where(and(
                 notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-                isDeveloper ? eq(gamesCompanies.developer, true) : eq(gamesCompanies.publisher, true),
+                eq(gamesCompanies.developer, true),
+                queries.userFilter(userId),
             ))
-            .groupBy(gamesList.userId, gamesCompanies.name)
-            .as("company_counts");
+            .groupBy(gamesList.userId, gamesCompanies.name);
 
-        return getDbClient()
-            .select({
-                userId: companyCounts.userId,
-                value: max(companyCounts.count).as("value"),
-            })
-            .from(companyCounts)
-            .groupBy(companyCounts.userId)
-            .as("calculation");
+        if (userId !== undefined) {
+            const top = base.orderBy(desc(countCol), asc(gamesCompanies.name)).limit(1).get();
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
-    const perspective: AchievementCalculation = (achievement) => {
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                value: count(gamesList.mediaId).as("value"),
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id));
+    const perfectGames: AchievementCalculation = (userId, scope) => {
+        return memoizeEvaluation(scope, GAMES_PERFECT_MEMO_KEY, () => {
+            const rows = getDbClient()
+                .select({
+                    userId: gamesList.userId,
+                    label: games.name,
+                })
+                .from(gamesList)
+                .innerJoin(games, eq(gamesList.mediaId, games.id))
+                .where(and(
+                    isNotNull(gamesList.achievementsTotal),
+                    gte(gamesList.achievementsTotal, 1),
+                    eq(gamesList.achievementsUnlocked, gamesList.achievementsTotal),
+                    queries.userFilter(userId),
+                ))
+                .orderBy(desc(gamesList.lastUpdated), asc(games.name))
+                .all();
 
-        return queries.applyConditionsAndGroup(query, [
-            eq(games.playerPerspective, achievement.value as string),
-            notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-        ]);
+            return summarizeLabeledRows(rows);
+        });
     };
+
+    const perfectGamesCount: AchievementCalculation = (userId, scope) =>
+        perfectGames(userId, scope).map(({ userId: uid, value }) => ({ userId: uid, value }));
 
     return defineAchievementCatalog({
+        category: AchievementCategory.GAMES,
         mediaType: identity.mediaType,
         entries: {
-            completed_games: {
+            games_first: {
+                name: "Press Start",
+                description: "Complete your very first game. The tutorial is officially over.",
+                icon: "gamepad",
+                shape: "circle",
+                pattern: "rings",
+                target: 1,
+                triggers: ["completed"],
+                calculate: completedGames,
+            },
+            games_10: {
+                name: "Quest Log Clearing",
+                description: "Complete 10 games. Credits rolled, next adventure queued.",
+                icon: "joystick",
+                shape: "circle",
+                pattern: "rings",
+                target: 10,
+                triggers: ["completed"],
+                calculate: completedGames,
+            },
+            games_25: {
+                name: "Side-Quest Regular",
+                description: "Complete 25 games without getting permanently sidetracked by collectibles.",
+                icon: "controller",
+                shape: "octagon",
+                pattern: "rays",
+                target: 25,
+                triggers: ["completed"],
+                calculate: completedGames,
+            },
+            games_100: {
                 name: "Gaming Completionist",
-                description: "Awarded for completing games, because finishing a game is the only thing that counts in the endless cycle of gaming.",
-                tiers: [
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 150 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 250 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(eq(listTable.status, Status.COMPLETED)),
+                description: "Complete 100 games, conquering the endless backlog one boss fight at a time.",
+                icon: "crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 100,
+                triggers: ["completed"],
+                calculate: completedGames,
             },
-            rated_games: {
-                name: "Critique Commander",
-                description: "Awarded for rating games, because everyone needs to know that that boss fight was so unfair!",
-                tiers: [
-                    { criteria: { count: 20 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 40 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 80 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 120 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(isNotNull(listTable.rating)),
-            },
-            comment_games: {
-                name: "Commentary Crusader",
-                description: "Awarded for commenting games, because your opinions on loot boxes are too hot to keep to yourself!",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 20 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(isNotNull(listTable.comment)),
-            },
-            developer_games: {
-                name: "Devoted Fan",
-                description: "Awarded for playing games from the same developers, showing your unwavering loyalty to your favorite game creators!",
-                value: "developer",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: company,
-            },
-            publisher_games: {
-                name: "Publisher Pal",
-                description: "Awarded for playing games from the same publishers, because you've sworn an oath to defend their titles from all foes!",
-                value: "publisher",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: company,
-            },
-            first_person_games: {
-                name: "First-Person Pro",
-                description:
-                    "Awarded for playing First Person Perspective games, because you prefer to see the world through your character's eyes—and their shaky hands.",
-                value: "First person",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 20 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 40 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 60 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: perspective,
-            },
-            hack_slash_games: {
-                name: "Slash & Dash",
-                description: "Awarded for completing Hack & Slash games, because sometimes, mashing buttons is the best form of therapy!.",
-                value: "Hack and Slash",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 15 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: queries.countCompletedGenre,
-            },
-            multiplayer_games: {
-                name: "Multiplayer Maestro",
-                description: "Awarded for playing multiplayer games, because teamwork makes the dream work—until it doesn’t!",
-                value: "Multiplayer",
-                tiers: [
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 20 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 40 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: gameMode,
-            },
-            log_hours_games: {
+            games_hours_500: {
                 name: "Time Sink Extraordinaire",
-                description: "Awarded for logging hours, because you’ve officially become a time lord in the gaming universe!",
-                tiers: [
-                    { criteria: { count: 200 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 800 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 2000 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 5000 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: timeSpent,
+                description: "Log 500 hours of total playtime across your gaming library.",
+                icon: "clockwork",
+                shape: "octagon",
+                pattern: "rings",
+                target: 500,
+                triggers: ["progress", "completed", "active-status"],
+                calculate: timeSpentHours,
             },
-            platform_games: {
+            games_hours_2500: {
+                name: "No-Life Legend",
+                description: "Log 2,500 hours of playtime. That's over 100 full days in virtual worlds.",
+                icon: "castle",
+                shape: "shield",
+                pattern: "rays",
+                target: 2500,
+                triggers: ["progress", "completed", "active-status"],
+                calculate: timeSpentHours,
+            },
+            games_developer_5: {
+                name: "Devoted Fan",
+                description: "Play 5 games by the same developer. Unwavering studio loyalty.",
+                icon: "swords",
+                shape: "hex",
+                pattern: "rays",
+                target: 5,
+                triggers: ["completed", "active-status"],
+                calculate: developer,
+            },
+            games_platforms_5: {
                 name: "Platform Hopper",
-                description: "Awarded for playing games on different platforms, proving you're a true adventurer who leaves no console unturned!",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: platform,
+                description: "Play games across 5 different platforms, leaving no console unturned.",
+                icon: "joystick",
+                shape: "hex",
+                pattern: "rings",
+                target: 5,
+                triggers: ["platform", "completed", "active-status"],
+                calculate: platforms,
             },
-            pc_games: {
-                name: "PC Mastermind",
-                description: "Awarded for playing games on PC, because you like modding your way through every title!",
-                value: "PC",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 20 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: specificPlatform,
+            games_perspectives_4: {
+                name: "Point of View",
+                description: "Play games across 4 different player perspectives, from first-person to isometric.",
+                icon: "eyeball",
+                shape: "hex",
+                pattern: "dots",
+                target: 4,
+                triggers: ["completed", "active-status"],
+                calculate: perspectives,
             },
-            short_games: {
-                name: "Short Game Sage",
-                description: "Awarded for completing games under 5 hours, because you appreciate the beauty of bite-sized adventures that pack a punch!",
-                value: 300,
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 15 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: duration,
+            games_short_8: {
+                name: "Bite-Sized Quest",
+                description: "Complete 8 games with 5 hours or less logged. Short adventures that pack a punch.",
+                icon: "stopwatch",
+                shape: "circle",
+                pattern: "rings",
+                target: 8,
+                triggers: ["progress", "completed"],
+                calculate: pickStat("shortCount"),
             },
-            long_games: {
-                name: "Epic Adventurer",
-                description: "Awarded for completing games above 100 hours, because your gaming journey is basically an epic saga at this point!",
-                value: 6000,
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE, },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER, },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD, },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM, },
-                ],
-                calculate: duration,
-            }
+            games_long_5: {
+                name: "100-Hour Club",
+                description: "Put 100+ hours into 5 different games. Your save files are basically epics.",
+                icon: "hourglass",
+                shape: "octagon",
+                pattern: "rays",
+                target: 5,
+                triggers: ["progress", "completed", "active-status"],
+                calculate: longGames,
+            },
+            games_forever_1: {
+                name: "Forever Game",
+                description: "Log 100+ hours in an Endless or Multiplayer game. No credits screen in sight.",
+                icon: "infinity",
+                shape: "octagon",
+                pattern: "rings",
+                target: 1,
+                triggers: ["progress", "completed", "active-status"],
+                calculate: foreverGames,
+            },
+            games_retro_5: {
+                name: "Retro Gamer",
+                description: "Complete 5 games released before 2005. Blowing on cartridges optional.",
+                icon: "retro-controller",
+                shape: "hex",
+                pattern: "rays",
+                target: 5,
+                triggers: ["completed"],
+                calculate: pickStat("retroCount"),
+            },
+            games_genres_8: {
+                name: "All-Rounder",
+                description: "Play games across 8 different genres, from cozy indies to boss rushes.",
+                icon: "compass",
+                shape: "hex",
+                pattern: "dots",
+                target: 8,
+                triggers: ["completed", "active-status"],
+                calculate: queries.countDistinctGenres(notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED])),
+            },
+            games_perfect_1: {
+                name: "Achievement-ception",
+                description: "Reach 100% in-game achievements on a tracked game. An achievement for achievements.",
+                icon: "trophy",
+                shape: "octagon",
+                pattern: "rays",
+                target: 1,
+                triggers: ["game-achievements"],
+                calculate: perfectGames,
+            },
+            games_perfect_10: {
+                name: "Trophy Hunter",
+                description: "Reach 100% in-game achievements on 10 tracked games. Certified completionist.",
+                icon: "diamond-trophy",
+                shape: "shield",
+                pattern: "rays",
+                target: 10,
+                triggers: ["game-achievements"],
+                calculate: perfectGamesCount,
+            },
         },
     });
 };

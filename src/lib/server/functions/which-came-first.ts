@@ -25,8 +25,17 @@ export const postAnswerWhichCameFirstRound = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(answerWhichCameFirstRoundSchema)
     .handler(async ({ data, context: { currentUser } }) => {
-        const whichCameFirstService = await getContainer().then(c => c.services.whichCameFirst);
-        return whichCameFirstService.answerRound(currentUser.id, data.runId, data.roundId, data.selectedSide);
+        const container = await getContainer();
+        const result = container.services.whichCameFirst.answerRound(currentUser.id, data.runId, data.roundId, data.selectedSide);
+
+        const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+            type: "wcf-round",
+            correct: result.correct,
+            runEnded: result.runEnded,
+            dateDifferenceDays: result.dateDifferenceDays,
+        });
+
+        return { ...result, unlockedAchievements };
     });
 
 

@@ -20,7 +20,7 @@ export class StatsService {
     }
 
     updateUserMediaListSettings(userId: number, payload: Partial<Record<MediaType, boolean>>, notifications: Record<MediaType, boolean>) {
-        this.repository.updateUserMediaListSettings(userId, payload, notifications);
+        return this.repository.updateUserMediaListSettings(userId, payload, notifications);
     }
 
     updateUserPreComputedStatsWithDelta(userId: number, mediaType: MediaType, mediaId: number, delta: DeltaStats) {
@@ -78,6 +78,9 @@ export class StatsService {
                 image: row.image,
                 privacy: row.privacy,
                 totalTime: row.totalTime,
+                rareUnlocked: row.rareUnlocked,
+                totalUnlocked: row.totalUnlocked,
+                ultraRareUnlocked: row.ultraRareUnlocked,
                 settings: userSettingsMap.get(row.id) ?? [],
                 rank: (row[rankSelectionColName as keyof typeof row] as number) ?? null,
             }
@@ -152,10 +155,10 @@ export class StatsService {
 
     private async getAdvancedSummaryStats(userId?: number) {
         const activityScope = userId === undefined ? { excludeBulkImports: true } : { userId };
-        const [preComputedStats, activityByMonth, platinumAchievements, updateFingerprint] = await Promise.all([
+        const [preComputedStats, activityByMonth, achievementStats, updateFingerprint] = await Promise.all([
             this.getComputedStatsSummary({ userId }),
             this.activityService.getActivityStatsByMonth(activityScope),
-            this.achievementsRepository.countPlatinumAchievements(userId),
+            this.achievementsRepository.countUnlockedAndRareAchievements(userId),
             this.updateHistoryRepository.mediaUpdateFingerprint(activityScope),
         ]);
 
@@ -167,7 +170,8 @@ export class StatsService {
             ...preComputedStats,
             activityByMonth,
             updateFingerprint,
-            platinumAchievements,
+            unlockedAchievements: achievementStats.unlocked,
+            rareAchievements: achievementStats.rare,
             totalTags: tagCounts.reduce((sum, count) => sum + count, 0),
         };
     }

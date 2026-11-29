@@ -37,6 +37,13 @@ export const runImportDrainCommand = async (databaseUrl: string) => {
                 taskName: "compute-users-stats",
                 input: { userIds: result.userIds },
             });
+
+            if (result.userIds.length > 0) {
+                logger.info({ userCount: result.userIds.length }, "Evaluating user achievements after import drain");
+                for (const userId of result.userIds) {
+                    await container.services.achievements.evaluateUserAll(userId);
+                }
+            }
         }
 
         return result;

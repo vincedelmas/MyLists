@@ -1,195 +1,228 @@
+import {and, asc, count, desc, eq, sql} from "drizzle-orm";
+import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {AchievementDifficulty, Status} from "@/lib/utils/enums";
-import {booksAuthors, booksList} from "@/lib/server/database/schema";
-import {count, countDistinct, eq, gte, isNotNull, lte, max} from "drizzle-orm";
+import {books, booksAuthors, booksList} from "@/lib/server/database/schema";
 import {BookServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
-import {createAchievementQueries} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {createAchievementQueries, memoizeEvaluation, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
+
+
+const BOOKS_STATS_MEMO_KEY = Symbol("booksCompletedStats");
 
 
 export const createBooksAchievementCatalog = (definition: BookServerDefinition) => {
     const { identity, repository } = definition;
-    const { listTable } = repository.tables;
     const queries = createAchievementQueries(repository);
 
-    const duration: AchievementCalculation = (achievement) => {
-        const value = Number(achievement.value);
-        const isLong = achievement.codeName.includes("long");
-        const condition = isLong ? gte(booksList.customPages, value) : lte(booksList.customPages, value);
+    const pickStat = (field: "completed" | "shortCount" | "longCount" | "classicCount" | "languageCount"): AchievementCalculation => {
+        return (userId, scope) => {
+            return memoizeEvaluation(scope, BOOKS_STATS_MEMO_KEY, () => {
+                const langExpr = sql`lower(COALESCE(NULLIF(trim(${booksList.customLanguage}), ''), NULLIF(trim(${books.language}), '')))`;
+                const releaseDateExpr = sql`COALESCE(NULLIF(trim(${booksList.customReleaseDate}), ''), NULLIF(trim(${books.releaseDate}), ''))`;
 
-        const query = getDbClient()
+                return getDbClient()
+                    .select({
+                        userId: booksList.userId,
+                        completed: count(booksList.mediaId),
+                        languageCount: sql<number>`COUNT(DISTINCT ${langExpr})`,
+                        longCount: sql<number>`COALESCE(SUM(CASE WHEN ${booksList.customPages} >= 800 THEN 1 ELSE 0 END), 0)`,
+                        shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${booksList.customPages} > 0 AND ${booksList.customPages} <= 150 THEN 1 ELSE 0 END), 0)`,
+                        classicCount: sql<number>`
+                        COALESCE(SUM(CASE WHEN substr(${releaseDateExpr}, 1, 4) 
+                        GLOB '[0-9][0-9][0-9][0-9]' 
+                        AND CAST(substr(${releaseDateExpr}, 1, 4) AS INTEGER) > 0 
+                        AND CAST(substr(${releaseDateExpr}, 1, 4) AS INTEGER) < 1950 THEN 1 ELSE 0 END), 0)`,
+                    }).from(booksList)
+                    .innerJoin(books, eq(booksList.mediaId, books.id))
+                    .where(and(eq(booksList.status, Status.COMPLETED), queries.userFilter(userId)))
+                    .groupBy(booksList.userId)
+                    .all();
+            }).map(row => ({ userId: row.userId, value: row[field] }));
+        }
+    }
+
+    const completedBooks = pickStat("completed");
+
+    const authors: AchievementCalculation = (userId, scope) => {
+        if (userId !== undefined && scope?.mediaId !== undefined) {
+            const top = getDbClient()
+                .get<{ userId: number; label: string; value: number }>(sql`
+                    SELECT 
+                    bl.user_id AS userId, 
+                    ba.name AS label, 
+                    COUNT(bl.media_id) AS value
+                    FROM books_authors target_ba
+                    CROSS JOIN books_authors ba ON ba.name = target_ba.name
+                    CROSS JOIN books_list bl ON bl.media_id = ba.media_id AND bl.user_id = ${userId} AND bl.status = ${Status.COMPLETED}
+                    WHERE target_ba.media_id = ${scope.mediaId}
+                    GROUP BY bl.user_id, ba.name
+                    ORDER BY value DESC, ba.name ASC
+                    LIMIT 1
+                `);
+
+            return top
+                ? [{ ...top, monotonic: true }]
+                : [{ userId, value: 0, monotonic: true }];
+        }
+
+        const countCol = count(booksList.mediaId);
+        const base = getDbClient()
             .select({
+                count: countCol,
                 userId: booksList.userId,
-                value: count(booksList.mediaId).as("value"),
-            }).from(booksList);
+                label: booksAuthors.name,
+            }).from(booksList)
+            .innerJoin(booksAuthors, eq(booksList.mediaId, booksAuthors.mediaId))
+            .where(and(eq(booksList.status, Status.COMPLETED), queries.userFilter(userId)))
+            .groupBy(booksList.userId, booksAuthors.name);
 
-        return queries.applyConditionsAndGroup(query, [eq(booksList.status, Status.COMPLETED), condition]);
+        if (userId !== undefined) {
+            const top = base
+                .orderBy(desc(countCol), asc(booksAuthors.name))
+                .limit(1)
+                .get();
+
+            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+        }
+
+        return pickTopPerUser(base.all());
     };
 
-    const authors: AchievementCalculation = () => {
-        const authorCounts = getDbClient()
-            .select({
-                userId: booksList.userId,
-                count: count(booksList.mediaId).as("count"),
-            })
-            .from(booksList)
-            .innerJoin(booksAuthors, eq(booksList.mediaId, booksAuthors.mediaId))
-            .where(eq(booksList.status, Status.COMPLETED))
-            .groupBy(booksList.userId, booksAuthors.name)
-            .as("author_counts");
-
+    const pagesRead: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({
-                userId: authorCounts.userId,
-                value: max(authorCounts.count).as("value"),
-            })
-            .from(authorCounts)
-            .groupBy(authorCounts.userId)
-            .as("calculation");
-    };
-
-    const language: AchievementCalculation = () => {
-        const query = getDbClient()
-            .select({
                 userId: booksList.userId,
-                value: countDistinct(booksList.customLanguage).as("value"),
-            }).from(booksList);
-
-        return queries.applyConditionsAndGroup(query, [eq(booksList.status, Status.COMPLETED)]);
+                value: sql<number>`COALESCE(SUM(${booksList.total}), 0)`,
+            }).from(booksList)
+            .where(queries.userFilter(userId))
+            .groupBy(booksList.userId)
+            .all();
     };
 
     return defineAchievementCatalog({
         mediaType: identity.mediaType,
+        category: AchievementCategory.BOOKS,
         entries: {
-            completed_books: {
+            books_first: {
+                target: 1,
+                shape: "circle",
+                name: "Page One",
+                pattern: "rings",
+                icon: "open-book",
+                triggers: ["completed"],
+                calculate: completedBooks,
+                description: "Complete your first book. Every library starts with one spine.",
+            },
+            books_10: {
+                target: 10,
+                shape: "circle",
+                pattern: "rings",
+                icon: "book-cover",
+                name: "Shelf Starter",
+                triggers: ["completed"],
+                calculate: completedBooks,
+                description: "Complete 10 books. A proper reading streak is underway.",
+            },
+            books_25: {
+                target: 25,
+                pattern: "rays",
+                name: "Bookworm",
+                shape: "octagon",
+                icon: "book-pile",
+                triggers: ["completed"],
+                calculate: completedBooks,
+                description: "Complete 25 books. Your bedside table tower is mostly under control.",
+            },
+            books_100: {
                 name: "Bibliophile Conqueror",
-                description: "Awarded for completing books, because every finished book is a new world conquered in your literary journey!",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 80 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 150 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(eq(listTable.status, Status.COMPLETED)),
+                description: "Complete 100 books. A hundred new worlds conquered.",
+                icon: "bookshelf",
+                shape: "shield",
+                pattern: "rays",
+                target: 100,
+                triggers: ["completed"],
+                calculate: completedBooks,
             },
-            rated_books: {
-                name: "Rating Wizard",
-                description: "Awarded for rating books, because your insights can turn a hidden gem into a bestseller!",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(isNotNull(listTable.rating)),
-            },
-            comment_books: {
-                name: "Commentary Bard",
-                description: "Awarded for commenting books, because every opinion adds a new layer to the storytelling tapestry!",
-                tiers: [
-                    { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 50 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 100 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countList(isNotNull(listTable.comment)),
-            },
-            author_books: {
+            books_author_5: {
                 name: "Author Aficionado",
-                description: "Awarded for completing books from the same author, showing your unwavering devotion to their literary magic!",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
+                description: "Complete 5 books by the same author. Devoted to their literary magic.",
+                icon: "book-cover",
+                shape: "hex",
+                pattern: "dots",
+                target: 5,
+                triggers: ["completed"],
                 calculate: authors,
             },
-            lang_books: {
-                name: "Linguistic Explorer",
-                description: "Awarded for completing books in 2 different languages, because you’re mastering the art of storytelling across cultures!",
-                value: 2,
-                tiers: [
-                    { criteria: { count: 1 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: language,
+            books_pages_10000: {
+                name: "Ten Thousand Pages",
+                description: "Read 10,000 total pages across your book library.",
+                icon: "scroll",
+                shape: "octagon",
+                pattern: "rings",
+                target: 10000,
+                triggers: ["progress", "completed", "redo", "book-details"],
+                calculate: pagesRead,
             },
-            short_books: {
+            books_pages_50000: {
+                name: "Fifty Thousand Pages",
+                description: "Read 50,000 total pages across your book library. An entire personal archive.",
+                icon: "crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 50000,
+                triggers: ["progress", "completed", "redo", "book-details"],
+                calculate: pagesRead,
+            },
+            books_short_5: {
                 name: "Quick Read Guru",
-                description: "Awarded for completing books with less than 150 pages, because you appreciate the art of concise " +
-                    "storytelling that gets straight to the point!",
-                value: 150,
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: duration,
+                description: "Complete 5 books with 150 pages or fewer. Concise storytelling at its best.",
+                icon: "stopwatch",
+                shape: "circle",
+                pattern: "rings",
+                target: 5,
+                triggers: ["completed", "book-details"],
+                calculate: pickStat("shortCount"),
             },
-            long_books: {
-                name: "Epic Page Turner",
-                description: "Awarded for completing books with more than 800 pages, proving you have the stamina for literary marathon sessions!",
-                value: 800,
-                tiers: [
-                    { criteria: { count: 1 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 2 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 4 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: duration,
+            books_long_3: {
+                name: "Doorstopper",
+                description: "Complete 3 books of 800+ pages. True literary stamina.",
+                icon: "spell-book",
+                shape: "octagon",
+                pattern: "rays",
+                target: 3,
+                triggers: ["completed", "book-details"],
+                calculate: pickStat("longCount"),
             },
-            classic_books: {
-                name: "Classic Crusader",
-                description: "Awarded for completing Classic books, because you’re embracing the timeless tales that shaped literature!",
-                value: "Classic",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
+            books_classic_5: {
+                name: "Literary Classic",
+                description: "Complete 5 classic books published before 1950. Timeless ink on paper.",
+                icon: "scroll-quill",
+                shape: "octagon",
+                pattern: "rays",
+                target: 5,
+                triggers: ["completed", "book-details"],
+                calculate: pickStat("classicCount"),
             },
-            young_adult_books: {
-                name: "Young Adult Adventurer",
-                description: "Awarded for completing Young Adult books, because sometimes the journey to self-discovery is just as thrilling!",
-                value: "Young adult",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
+            books_languages_2: {
+                name: "Bilingual Reader",
+                description: "Complete books in 2 different languages.",
+                icon: "globe",
+                shape: "hex",
+                pattern: "rings",
+                target: 2,
+                triggers: ["completed", "book-details"],
+                calculate: pickStat("languageCount"),
             },
-            crime_books: {
-                name: "Serial Seeker",
-                description: "Awarded for completing Crime books, because you thrive on plot twists and heart-pounding suspense!",
-                value: "Crime",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
+            books_genres_6: {
+                name: "Genre Wanderer",
+                description: "Complete books across 6 different genres. Every shelf in the library explored.",
+                icon: "dragon",
+                shape: "hex",
+                pattern: "rays",
+                target: 6,
+                triggers: ["completed"],
+                calculate: queries.countDistinctGenres(),
             },
-            fantasy_books: {
-                name: "Fantasy Realm Adventurer",
-                description: "Awarded for completing Fantasy books, because you’ve traversed enchanted lands and battled mythical creatures like a true hero!",
-                value: "Fantasy",
-                tiers: [
-                    { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                    { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                    { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                    { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                ],
-                calculate: queries.countCompletedGenre,
-            }
         },
     });
 };

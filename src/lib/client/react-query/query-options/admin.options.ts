@@ -3,7 +3,6 @@ import {queryOptions} from "@tanstack/react-query";
 import type {AdminApiMonitoringParams, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
 import type {AdminBookMergeSearch, AdminImportsSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
 import {
-    getAdminAchievements,
     getAdminAllUpdatesHistory,
     getAdminBookMergePreview,
     getAdminBooksForMerge,
@@ -118,12 +117,6 @@ export const adminListsOverviewOptions = queryOptions({
 export const adminListsOptions = (search: AdminListsSearch) => queryOptions({
     queryKey: ["admin", "lists", search],
     queryFn: () => getAdminLists({ data: search }),
-});
-
-
-export const adminAchievementsOptions = queryOptions({
-    queryKey: ["admin", "achievements"],
-    queryFn: () => getAdminAchievements(),
 });
 
 

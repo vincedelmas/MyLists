@@ -68,6 +68,19 @@ export class ProfileService {
         return await this.repository.getProfileCustomSetting(userId, "showContinue") ?? true;
     }
 
+    async getPinnedAchievements(userId: number): Promise<string[]> {
+        const saved = await this.repository.getProfileCustomSetting(userId, "pinnedAchievements");
+        return Array.isArray(saved) ? saved : [];
+    }
+
+    savePinnedAchievements(userId: number, pinnedCodeNames: string[]): string[] {
+        const deduped = [...new Set(pinnedCodeNames)];
+        withTransaction(() => {
+            this.repository.upsertProfileCustomSetting(userId, "pinnedAchievements", deduped);
+        });
+        return deduped;
+    }
+
     saveProfileCustomSettings(userId: number, settings: ProfileCustomizationSettings) {
         const normalizedSettings = this._resolveSettingsDefaults(settings);
 

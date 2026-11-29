@@ -1,5 +1,5 @@
-import {MediaType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
+import {MediaType, TagAction} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {ActivityCorrectionRequired} from "@/lib/server/domain/tracking/monthly-activity.service";
@@ -29,8 +29,17 @@ export const postAddMediaToList = createServerFn({ method: "POST" })
     .middleware([requiredMediaWriteMiddleware])
     .validator(addMediaToListSchema)
     .handler(async ({ data: { mediaType, mediaId, status }, context: { currentUser } }) => {
-        const mediaTrackingService = await getContainer().then(c => c.services.mediaTracking);
-        return mediaTrackingService.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
+        const container = await getContainer();
+
+        const newState = container.services.mediaTracking.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
+        const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+            mediaId,
+            mediaType,
+            type: "media-added",
+            status: newState.status,
+        });
+
+        return { ...newState, unlockedAchievements };
     });
 
 
@@ -42,14 +51,26 @@ export const postUpdateUserMedia = createServerFn({ method: "POST" })
 
         try {
             const saved = container.services.mediaTracking.updateUserMedia({ ...data, userId: currentUser.id });
+
             const seasons = data.mediaType === MediaType.SERIES || data.mediaType === MediaType.ANIME
                 ? container.registries.mediaService.get(data.mediaType).getUserSeasons(currentUser.id, data.mediaId)
                 : undefined;
+
+            const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+                type: "media-updated",
+                mediaId: data.mediaId,
+                mediaType: data.mediaType,
+                updateType: data.payload.type,
+                status: saved.userMedia.status,
+                loggedAt: data.payload.loggedAt,
+                statusChanged: saved.statusChanged,
+            });
 
             return {
                 kind: "saved" as const,
                 ...saved,
                 seasons,
+                unlockedAchievements,
                 history: container.services.updateHistory.getUserMediaHistory(currentUser.id, data.mediaType, data.mediaId),
             };
         }
@@ -86,8 +107,17 @@ export const postUpdateUserCustomCover = createServerFn({ method: "POST" })
 
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);
+        const updated = await mediaService.updateUserCustomCover(currentUser.id, data);
 
-        return mediaService.updateUserCustomCover(currentUser.id, data);
+        const unlockedAchievements = updated.customCover
+            ? await container.services.achievements.evaluateTriggers(
+                currentUser.id,
+                "custom-cover",
+                { mediaType, mediaId: data.mediaId },
+            )
+            : [];
+
+        return { ...updated, unlockedAchievements };
     });
 
 
@@ -95,8 +125,8 @@ export const postRemoveMediaFromList = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(mediaTypeMediaIdSchema)
     .handler(async ({ data: { mediaType, mediaId }, context: { currentUser } }) => {
-        const mediaTrackingService = await getContainer().then(c => c.services.mediaTracking);
-        mediaTrackingService.removeMediaFromList({ mediaType, mediaId, userId: currentUser.id });
+        const container = await getContainer();
+        container.services.mediaTracking.removeMediaFromList({ mediaType, mediaId, userId: currentUser.id });
     });
 
 
@@ -127,5 +157,9 @@ export const postEditUserTag = createServerFn({ method: "POST" })
         const mediaService = container.registries.mediaService.get(mediaType);
 
         const savedTag = mediaService.editUserTag(currentUser.id, tag, action, mediaId);
-        return { tag: savedTag, tagNames: await mediaService.getTagNames(currentUser.id) };
+        const unlockedAchievements = action === TagAction.ADD || action === TagAction.RENAME
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "tag")
+            : [];
+
+        return { tag: savedTag, tagNames: await mediaService.getTagNames(currentUser.id), unlockedAchievements };
     });

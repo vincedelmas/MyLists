@@ -1,10 +1,11 @@
-import {Trophy} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
+import {Gem, Star, Trophy} from "lucide-react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Badge} from "@/lib/client/components/ui/badge";
-import {calculateMediaLevel} from "@/lib/utils/media/level";
+import {formatNumber} from "@/lib/utils/formatting/number";
 import {HofUserData} from "@/lib/types/query.options.types";
+import {calculateMediaLevel} from "@/lib/utils/media/level";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
@@ -27,7 +28,7 @@ export const HofCard = ({ userData }: HofCardProps) => {
             className={cn(
                 "grid grid-cols-[2.5rem_minmax(0,1fr)_5rem] items-center gap-2 border-b px-1 py-2.5 " +
                 "last:border-b-0 md:grid-cols-[2.5rem_minmax(8rem,0.7fr)_5rem_minmax(14rem,1.3fr)]",
-                userData.rank === 1 && "bg-gold/5 hover:bg-gold/10",
+                userData.rank === 1 && "bg-gold/8",
                 isCurrentUser && "bg-primary/5",
             )}
         >
@@ -38,25 +39,23 @@ export const HofCard = ({ userData }: HofCardProps) => {
                 userData.rank === 3 && "bg-bronze/15 text-bronze",
             )}>
                 {userData.rank && userData.rank <= 3
-                    ?
-                    <>
+                    ? <>
                         <Trophy className="size-3.5" aria-hidden="true"/>
                         <span className="sr-only">
                             Rank {userData.rank}
                         </span>
                     </>
-                    :
-                    userData.rank ?? <>{DEFAULT_DASH_FALLBACK}</>
+                    : userData.rank ?? <>{DEFAULT_DASH_FALLBACK}</>
                 }
             </div>
 
-            <div className="flex min-w-0 items-center gap-2.5">
-                <ProfileIcon
-                    fallbackSize="text-xs"
-                    className="size-9 shrink-0 border shadow-none"
-                    user={{ image: userData.image, name: userData.name }}
-                />
-                <div className="min-w-0">
+            <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                    <ProfileIcon
+                        fallbackSize="text-xs"
+                        className="size-9 shrink-0 border shadow-none"
+                        user={{ image: userData.image, name: userData.name }}
+                    />
                     <div className="flex min-w-0 items-center gap-2">
                         <Link
                             to="/profile/$username"
@@ -73,6 +72,25 @@ export const HofCard = ({ userData }: HofCardProps) => {
                         }
                     </div>
                 </div>
+                <Link
+                    to="/achievements/$username"
+                    params={{ username: userData.name }}
+                    className="flex w-fit flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium tabular-nums text-muted-foreground
+                    hover:text-foreground"
+                >
+                    <span className="inline-flex items-center gap-1" title="Total unlocked achievements">
+                        <Trophy className="size-3" aria-hidden="true"/>
+                        {formatNumber(userData.totalUnlocked)}
+                    </span>
+                    <span className="inline-flex items-center gap-1" title="Rare achievements">
+                        <Star className="size-3 text-gold" aria-hidden="true"/>
+                        {formatNumber(userData.rareUnlocked)}
+                    </span>
+                    <span className="inline-flex items-center gap-1" title="Ultra-rare achievements">
+                        <Gem className="size-3 text-platinum" aria-hidden="true"/>
+                        {formatNumber(userData.ultraRareUnlocked)}
+                    </span>
+                </Link>
             </div>
 
             <div className="text-right font-semibold tabular-nums">

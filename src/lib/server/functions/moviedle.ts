@@ -40,6 +40,13 @@ export const postAddMediadleGuess = createServerFn({ method: "POST" })
     .handler(async ({ data: { guess }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediadleService = container.services.mediadle;
+        
         const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
-        return mediadleService.addMediadleGuess(currentUser.id, guess, moviesService);
+        const result = mediadleService.addMediadleGuess(currentUser.id, guess, moviesService);
+
+        const unlockedAchievements = result.completed && result.correct
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "moviedle")
+            : [];
+
+        return { ...result, unlockedAchievements };
     });

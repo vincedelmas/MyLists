@@ -1,10 +1,10 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {AchievementDifficulty, MediaType, Status} from "@/lib/utils/enums";
-import {count, countDistinct, eq, gte, isNotNull, lte, max, ne} from "drizzle-orm";
-import {createAchievementQueries} from "@/lib/server/domain/media/base/achievements-queries";
+import {AchievementCategory, MediaType, Status} from "@/lib/utils/enums";
+import {and, count, countDistinct, eq, isNotNull, notInArray, sql} from "drizzle-orm";
 import {AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
-import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
+import {createAchievementQueries, memoizeEvaluation} from "@/lib/server/domain/media/base/achievements-queries";
+import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
 type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
@@ -12,262 +12,334 @@ type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
 
 export const createTvAchievementCatalog = (definition: TvDefinition) => {
     const { identity, repository } = definition;
-    const { listTable } = repository.tables;
+    const { mediaTable, listTable, networkTable, seasonStateTable } = repository.tables;
     const queries = createAchievementQueries(repository);
+    const isAnime = identity.mediaType === MediaType.ANIME;
+    const statsMemoKey = Symbol(`${identity.mediaType}CompletedStats`);
 
-    const duration: AchievementCalculation = (achievement) => {
-        const { mediaTable, listTable } = repository.tables;
+    const shortEpisodeCap = isAnime ? 13 : 8;
+    const multiSeasonMin = isAnime ? 3 : 5;
 
-        const value = Number(achievement.value);
-        const isLong = achievement.codeName.includes("long");
-        const condition = isLong ? gte(mediaTable.totalEpisodes, value) : lte(mediaTable.totalEpisodes, value);
-
-        const query = getDbClient()
-            .select({
-                userId: listTable.userId,
-                value: count(listTable.mediaId).as("value"),
-            })
-            .from(listTable)
-            .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id));
-
-        return queries.applyConditionsAndGroup(query, [eq(listTable.status, Status.COMPLETED), condition]);
+    const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
+        return memoizeEvaluation(scope, statsMemoKey, () => {
+            return getDbClient()
+                .select({
+                    userId: listTable.userId,
+                    completed: count(listTable.mediaId),
+                    shortCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalEpisodes} > 0 AND ${mediaTable.totalEpisodes} <= ${shortEpisodeCap} THEN 1 ELSE 0 END), 0)`,
+                    longCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalEpisodes} >= 150 THEN 1 ELSE 0 END), 0)`,
+                    multiSeasonCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.totalSeasons} >= ${multiSeasonMin} THEN 1 ELSE 0 END), 0)`,
+                    retroCount: sql<number>`COALESCE(SUM(CASE WHEN ${mediaTable.releaseDate} GLOB '[12][0-9][0-9][0-9]*' AND ${mediaTable.releaseDate} < '2000' THEN 1 ELSE 0 END), 0)`,
+                    countryCount: sql<number>`COUNT(DISTINCT NULLIF(${mediaTable.originCountry}, ''))`,
+                })
+                .from(listTable)
+                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
+                .where(and(eq(listTable.status, Status.COMPLETED), queries.userFilter(userId)))
+                .groupBy(listTable.userId)
+                .all();
+        });
     };
 
-    const network: AchievementCalculation = () => {
-        const { listTable, networkTable } = repository.tables;
+    const pickStat = (field: "completed" | "shortCount" | "longCount" | "multiSeasonCount" | "retroCount" | "countryCount"): AchievementCalculation =>
+        (userId, scope) => getCompletedStats(userId, scope).map((row) => ({ userId: row.userId, value: row[field] }));
 
-        const query = getDbClient()
-            .select({
-                userId: listTable.userId,
-                value: countDistinct(networkTable.name).as("value"),
-            })
+    const completedShows = pickStat("completed");
+
+    const networks: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({ userId: listTable.userId, value: countDistinct(networkTable.name) })
             .from(listTable)
-            .innerJoin(networkTable, eq(listTable.mediaId, networkTable.mediaId));
-
-        return queries.applyConditionsAndGroup(query, [ne(listTable.status, Status.PLANNED)]);
+            .innerJoin(networkTable, eq(listTable.mediaId, networkTable.mediaId))
+            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED, Status.RANDOM]), queries.userFilter(userId)))
+            .groupBy(listTable.userId)
+            .all();
     };
 
-    const actor: AchievementCalculation = () => {
-        const { listTable, actorTable } = repository.tables;
-
-        const actorCounts = getDbClient()
-            .select({
-                userId: listTable.userId,
-                count: count(listTable.mediaId).as("count"),
-            })
+    const seasonRatings: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({ userId: listTable.userId, value: count(seasonStateTable.season) })
             .from(listTable)
-            .innerJoin(actorTable, eq(listTable.mediaId, actorTable.mediaId))
-            .where(eq(listTable.status, Status.COMPLETED))
-            .groupBy(listTable.userId, actorTable.name)
-            .as("actor_counts");
+            .innerJoin(seasonStateTable, eq(seasonStateTable.listId, listTable.id))
+            .where(and(isNotNull(seasonStateTable.rating), queries.userFilter(userId)))
+            .groupBy(listTable.userId)
+            .all();
+    };
 
+    const episodesWatched: AchievementCalculation = (userId) => {
         return getDbClient()
             .select({
-                userId: actorCounts.userId,
-                value: max(actorCounts.count).as("value"),
+                userId: listTable.userId,
+                value: sql<number>`COALESCE(SUM(${listTable.total}), 0)`,
             })
-            .from(actorCounts)
-            .groupBy(actorCounts.userId)
-            .as("calculation");
+            .from(listTable)
+            .where(queries.userFilter(userId))
+            .groupBy(listTable.userId)
+            .all();
     };
 
-    if (identity.mediaType === MediaType.ANIME) {
+    if (isAnime) {
         return defineAchievementCatalog({
+            category: AchievementCategory.ANIME,
             mediaType: identity.mediaType,
             entries: {
-                completed_anime: {
-                    name: 'Binge No Jutsu!',
-                    description: "Awarded for completing anime, because who needs sleep when there's just one more episode?",
-                    tiers: [
-                        { criteria: { count: 20 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 50 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 120 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 200 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countList(eq(listTable.status, Status.COMPLETED)),
+                anime_first: {
+                    name: "Isekai'd",
+                    description: "Complete your first anime. Welcome to the rabbit hole.",
+                    icon: "bridge",
+                    shape: "circle",
+                    pattern: "rings",
+                    target: 1,
+                    triggers: ["completed"],
+                    calculate: completedShows,
                 },
-                rated_anime: {
-                    name: 'Rate My Waifu',
-                    description: 'Awarded for rating anime, because judging anime is serious business...',
-                    tiers: [
-                        { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 30 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 50 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 100 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countList(isNotNull(listTable.rating)),
+                anime_10: {
+                    name: "Subbed & Hooked",
+                    description: "Complete 10 anime. You've already got strong opinions on opening themes.",
+                    icon: "katana",
+                    shape: "circle",
+                    pattern: "rings",
+                    target: 10,
+                    triggers: ["completed"],
+                    calculate: completedShows,
                 },
-                comment_anime: {
-                    name: 'Weeb-splainer',
-                    description: 'Awarded for commenting anime, because sometimes a 3-paragraph rant about plot holes is necessary.',
-                    tiers: [
-                        { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 20 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 30 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 50 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countList(isNotNull(listTable.comment)),
+                anime_30: {
+                    name: "Binge No Jutsu",
+                    description: "Complete 30 anime, because who needs sleep when there's just one more episode?",
+                    icon: "ninja",
+                    shape: "octagon",
+                    pattern: "rays",
+                    target: 30,
+                    triggers: ["completed"],
+                    calculate: completedShows,
                 },
-                short_anime: {
-                    name: 'Short King',
-                    description: "Awarded for watching anime with less than 20 episodes, because this anime will never have another season!",
-                    value: 20,
-                    tiers: [
-                        { criteria: { count: 5 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 8 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 12 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 15 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: duration,
+                anime_120: {
+                    name: "Anime Sensei",
+                    description: "Complete 120 anime. You can recognize an opening theme in 0.4 seconds.",
+                    icon: "crown",
+                    shape: "shield",
+                    pattern: "rays",
+                    target: 120,
+                    triggers: ["completed"],
+                    calculate: completedShows,
                 },
-                long_anime: {
-                    name: 'Filler Arc Survivor',
-                    description: 'Awarded for watching anime with more than 200 episodes, because you powered through the 50 flashbacks and 20 beach episodes.',
-                    value: 200,
-                    tiers: [
-                        { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 7 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 9 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: duration,
+                anime_short_12: {
+                    name: "One-Cour Wonder",
+                    description: "Complete 12 anime with 13 or fewer episodes. Still praying for season 2.",
+                    icon: "stopwatch",
+                    shape: "circle",
+                    pattern: "rings",
+                    target: 12,
+                    triggers: ["completed"],
+                    calculate: pickStat("shortCount"),
                 },
-                shonen_anime: {
-                    name: 'Shonen Showdown!',
-                    description:
-                        "Awarded for watching Shonen anime, because power-ups and friendship speeches never get old.",
-                    value: 'Shounen',
-                    tiers: [
-                        { criteria: { count: 7 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 12 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 17 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 22 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countCompletedGenre,
+                anime_long_3: {
+                    name: "Filler Arc Survivor",
+                    description: "Complete 3 anime with 150+ episodes. You survived 50 flashbacks and 20 beach episodes.",
+                    icon: "hourglass",
+                    shape: "octagon",
+                    pattern: "rays",
+                    target: 3,
+                    triggers: ["completed"],
+                    calculate: pickStat("longCount"),
                 },
-                seinen_anime: {
-                    name: 'Seinen Sage!',
-                    description: "Awarded for completing Seinen anime, because you're too deep into complex plots to enjoy slice-of-life fluff.",
-                    value: 'Seinen',
-                    tiers: [
-                        { criteria: { count: 3 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 5 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 8 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 12 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countCompletedGenre,
+                anime_multiseason_5: {
+                    name: "Beyond Season One",
+                    description: "Complete 5 anime with 3 or more seasons. Proof that sequels actually happen.",
+                    icon: "stack",
+                    shape: "hex",
+                    pattern: "rings",
+                    target: 5,
+                    triggers: ["completed"],
+                    calculate: pickStat("multiSeasonCount"),
                 },
-                network_anime: {
-                    name: 'Network Lurker',
-                    description: 'Awarded for watching anime from different networks, because consistency is key, or maybe your subscription just auto-renewed.',
-                    tiers: [
-                        { criteria: { count: 8 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 16 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 20 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 30 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: network,
+                anime_retro_5: {
+                    name: "90s Nostalgia",
+                    description: "Complete 5 anime originally released before 2000. Cel animation supremacy.",
+                    icon: "film-strip",
+                    shape: "octagon",
+                    pattern: "rays",
+                    target: 5,
+                    triggers: ["completed"],
+                    calculate: pickStat("retroCount"),
                 },
-                actor_anime: {
-                    name: 'Seiyuu Sensei',
-                    description: 'Awarded for watching anime featuring the same voice actor, because now you can spot that voice faster than an anime power-up scream.',
-                    tiers: [
-                        { criteria: { count: 8 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 12 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 15 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 22 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: actor,
-                }
+                anime_genres_15: {
+                    name: "Seasonal Explorer",
+                    description: "Complete anime across 15 different genres. From slice-of-life to mecha and beyond.",
+                    icon: "punch",
+                    shape: "hex",
+                    pattern: "rays",
+                    target: 15,
+                    triggers: ["completed"],
+                    calculate: queries.countDistinctGenres(),
+                },
+                anime_season_rated_15: {
+                    name: "Arc Appraiser",
+                    description: "Rate 15 individual anime seasons. Every arc judged on its own merits.",
+                    icon: "stars",
+                    shape: "circle",
+                    pattern: "dots",
+                    target: 15,
+                    triggers: ["rating"],
+                    calculate: seasonRatings,
+                },
+                anime_episodes_1000: {
+                    name: "One Thousand Episodes",
+                    description: "Watch 1,000 anime episodes across your library.",
+                    icon: "katana",
+                    shape: "octagon",
+                    pattern: "rings",
+                    target: 1000,
+                    triggers: ["progress", "completed", "redo"],
+                    calculate: episodesWatched,
+                },
+                anime_episodes_5000: {
+                    name: "Grand Otaku",
+                    description: "Watch 5,000 anime episodes across your library. Fluent in subtitled hype.",
+                    icon: "laurel-crown",
+                    shape: "shield",
+                    pattern: "rays",
+                    target: 5000,
+                    triggers: ["progress", "completed", "redo"],
+                    calculate: episodesWatched,
+                },
             },
         });
     }
-    else {
-        return defineAchievementCatalog({
-            mediaType: identity.mediaType,
-            entries: {
-                completed_series: {
-                    name: "Couch Potato",
-                    description: "Awarded for completing series, because finishing what you started is a true feat!",
-                    tiers: [
-                        { criteria: { count: 30 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 100 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 175 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 250 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countList(eq(listTable.status, Status.COMPLETED)),
-                },
-                rated_series: {
-                    name: "TV Rater",
-                    description: "Awarded for rating series, sharing your opinions with the world.",
-                    tiers: [
-                        { criteria: { count: 20 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 50 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 100 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 150 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countList(isNotNull(listTable.rating)),
-                },
-                short_series: {
-                    name: "Episode Economist",
-                    description: "Awarded for completing series with less than 8 episodes, proving than good things come in small packages!",
-                    value: 8,
-                    tiers: [
-                        { criteria: { count: 5 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 15 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 30 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 50 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: duration,
-                },
-                long_series: {
-                    name: "Marathon Maverick",
-                    description: "Awarded for completing series with over 150 episodes, because who needs sleep anyway?",
-                    value: 150,
-                    tiers: [
-                        { criteria: { count: 1 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 3 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 7 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 15 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: duration,
-                },
-                comedy_series: {
-                    name: "Laugh Track Legend",
-                    description: "Awarded for completing comedy series, because laughter is the best medicine!",
-                    value: "Comedy",
-                    tiers: [
-                        { criteria: { count: 10 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 20 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 40 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 70 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countCompletedGenre,
-                },
-                drama_series: {
-                    name: "Drama Queen",
-                    description: "Awarded for completing drama series, embracing the emotional roller-coaster!",
-                    value: "Drama",
-                    tiers: [
-                        { criteria: { count: 15 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 35 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 60 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 80 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: queries.countCompletedGenre,
-                },
-                network_series: {
-                    name: "Channel Surfer",
-                    description: "Awarded for watching series from different networks, mastering the remote like a pro!",
-                    tiers: [
-                        { criteria: { count: 15 }, difficulty: AchievementDifficulty.BRONZE },
-                        { criteria: { count: 25 }, difficulty: AchievementDifficulty.SILVER },
-                        { criteria: { count: 40 }, difficulty: AchievementDifficulty.GOLD },
-                        { criteria: { count: 60 }, difficulty: AchievementDifficulty.PLATINUM },
-                    ],
-                    calculate: network,
-                }
+
+    return defineAchievementCatalog({
+        category: AchievementCategory.SERIES,
+        mediaType: identity.mediaType,
+        entries: {
+            series_first: {
+                name: "Pilot Episode",
+                description: "Complete your first TV series from pilot to finale.",
+                icon: "tv",
+                shape: "circle",
+                pattern: "rings",
+                target: 1,
+                triggers: ["completed"],
+                calculate: completedShows,
             },
-        });
-    }
+            series_10: {
+                name: "Seasoned Viewer",
+                description: "Complete 10 TV series. Just one more episode is officially a lifestyle.",
+                icon: "video-camera",
+                shape: "circle",
+                pattern: "rings",
+                target: 10,
+                triggers: ["completed"],
+                calculate: completedShows,
+            },
+            series_25: {
+                name: "Binge Watcher",
+                description: "Complete 25 series. 'Are you still watching?' is practically a personal insult.",
+                icon: "video-camera",
+                shape: "octagon",
+                pattern: "rays",
+                target: 25,
+                triggers: ["completed"],
+                calculate: completedShows,
+            },
+            series_100: {
+                name: "Couch Potato Supreme",
+                description: "Complete 100 series. Finishing what you started is a true feat.",
+                icon: "crown",
+                shape: "shield",
+                pattern: "rays",
+                target: 100,
+                triggers: ["completed"],
+                calculate: completedShows,
+            },
+            series_short_10: {
+                name: "Miniseries Connoisseur",
+                description: "Complete 10 limited series with 8 or fewer episodes. Tight storytelling wins.",
+                icon: "stopwatch",
+                shape: "circle",
+                pattern: "rings",
+                target: 10,
+                triggers: ["completed"],
+                calculate: pickStat("shortCount"),
+            },
+            series_long_3: {
+                name: "Marathon Maverick",
+                description: "Complete 3 series with 150+ episodes. True commitment to the long haul.",
+                icon: "hourglass",
+                shape: "octagon",
+                pattern: "rays",
+                target: 3,
+                triggers: ["completed"],
+                calculate: pickStat("longCount"),
+            },
+            series_multiseason_5: {
+                name: "Long-Haul Loyalist",
+                description: "Complete 5 TV series with 5 or more seasons. Committed through every cliffhanger.",
+                icon: "stack",
+                shape: "octagon",
+                pattern: "rings",
+                target: 5,
+                triggers: ["completed"],
+                calculate: pickStat("multiSeasonCount"),
+            },
+            series_countries_5: {
+                name: "Passport Stamped",
+                description: "Complete TV series from 5 different origin countries.",
+                icon: "passport",
+                shape: "hex",
+                pattern: "rings",
+                target: 5,
+                triggers: ["completed"],
+                calculate: pickStat("countryCount"),
+            },
+            series_networks_20: {
+                name: "Channel Surfer",
+                description: "Watch series from 20 different networks. Mastering the remote like a pro.",
+                icon: "radio-tower",
+                shape: "hex",
+                pattern: "rings",
+                target: 20,
+                triggers: ["completed", "active-status"],
+                calculate: networks,
+            },
+            series_genres_8: {
+                name: "Prime Time Variety",
+                description: "Complete TV series across 8 different genres. Every slot on the schedule covered.",
+                icon: "sparkles",
+                shape: "hex",
+                pattern: "dots",
+                target: 8,
+                triggers: ["completed"],
+                calculate: queries.countDistinctGenres(),
+            },
+            series_season_rated_15: {
+                name: "Season-by-Season Critic",
+                description: "Rate 15 individual seasons across your TV series.",
+                icon: "stars",
+                shape: "circle",
+                pattern: "dots",
+                target: 15,
+                triggers: ["rating"],
+                calculate: seasonRatings,
+            },
+            series_episodes_1000: {
+                name: "Remote Control Royalty",
+                description: "Watch 1,000 TV series episodes across your library.",
+                icon: "tv",
+                shape: "octagon",
+                pattern: "rings",
+                target: 1000,
+                triggers: ["progress", "completed", "redo"],
+                calculate: episodesWatched,
+            },
+            series_episodes_5000: {
+                name: "Television Historian",
+                description: "Watch 5,000 TV series episodes across your library. Peak television conquered.",
+                icon: "tv-remote",
+                shape: "shield",
+                pattern: "rays",
+                target: 5000,
+                triggers: ["progress", "completed", "redo"],
+                calculate: episodesWatched,
+            },
+        },
+    });
 };

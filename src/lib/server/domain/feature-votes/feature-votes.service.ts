@@ -76,10 +76,12 @@ export class FeatureVotesService {
             if (isLocked) throw new FormattedError("Voting is closed for this feature.");
 
             if (existingVote) {
-                return this.repository.deleteVoteById(existingVote.id);
+                this.repository.deleteVoteById(existingVote.id);
+                return { voted: false };
             }
 
             this.repository.insertVote({ featureId, userId });
+            return { voted: true };
         });
     }
 

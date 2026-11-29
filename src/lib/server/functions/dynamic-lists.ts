@@ -90,8 +90,13 @@ export const previewDynamicListSummary = createServerFn({ method: "GET" })
 export const postCreateDynamicList = createServerFn({ method: "POST" })
     .middleware([requiredMediaWriteMiddleware])
     .validator(dynamicListSpecSchema)
-    .handler(({ data, context: { currentUser } }) => {
-        return dynamicListsRepository.create(currentUser.id, data);
+    .handler(async ({ data, context: { currentUser } }) => {
+        const created = dynamicListsRepository.create(currentUser.id, data);
+
+        const container = await getContainer();
+        const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "dynamic-list");
+
+        return { ...created, unlockedAchievements };
     });
 
 

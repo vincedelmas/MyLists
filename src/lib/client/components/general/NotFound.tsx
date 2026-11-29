@@ -3,10 +3,13 @@ import {Link} from "@tanstack/react-router";
 import {ArrowLeft, Home, SearchX} from "lucide-react";
 import {Button, buttonVariants} from "@/lib/client/components/ui/button";
 import {ErrorPageLayout} from "@/lib/client/components/general/ErrorPageLayout";
+import {useClientAchievement} from "@/lib/client/achievements/achievement-toasts";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 
 
 export function NotFound() {
+    useClientAchievement("secret_not_found");
+
     return (
         <ErrorPageLayout>
             <Empty className="gap-7 border-0 p-0">

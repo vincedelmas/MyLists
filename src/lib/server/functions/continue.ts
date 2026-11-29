@@ -26,6 +26,17 @@ export const postContinueMedia = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(mediaTypeMediaIdSchema.extend({ mediaType: mediaTypeFieldSchema.exclude(["MOVIES"]) }))
     .handler(async ({ data, context: { currentUser } }) => {
-        const tracking = await getContainer().then(container => container.services.mediaTracking);
-        return tracking.continueUserMedia({ ...data, userId: currentUser.id });
+        const container = await getContainer();
+        const result = container.services.mediaTracking.continueUserMedia({ ...data, userId: currentUser.id });
+
+        const unlockedAchievements = result.completed || result.item !== null
+            ? await container.services.achievements.evaluateEvent(currentUser.id, {
+                mediaId: data.mediaId,
+                type: "media-continued",
+                mediaType: data.mediaType,
+                completed: result.completed,
+            })
+            : [];
+
+        return { ...result, unlockedAchievements };
     });

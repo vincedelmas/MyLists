@@ -7,7 +7,10 @@ import type {MediaMatcher} from "@/lib/server/domain/imports/matchers/media.matc
 
 
 export class ImportJobProcessor {
-    constructor(private importService: ImportService, private matcherRegistry: MediaRegistry<Record<MediaType, MediaMatcher>>) {
+    constructor(
+        private importService: ImportService,
+        private matcherRegistry: MediaRegistry<Record<MediaType, MediaMatcher>>,
+    ) {
     }
 
     requeueInterruptedJobs() {

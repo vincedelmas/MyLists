@@ -81,13 +81,21 @@ export const postMediaListSettings = createServerFn({ method: "POST" })
             autoMoveCompletedTvToOnHold: data.autoMoveCompletedTvToOnHold,
         }
 
-        withTransaction(() => {
+        const { enabledMediaTypes, disabledMediaTypes } = withTransaction(() => {
             accountService.updateUserSettings(currentUser.id, toUpdateInUser);
-            statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, data.releaseNotificationsEnabled);
+            return statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, data.releaseNotificationsEnabled);
         });
 
         // Re compute user's overview stats
-        await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"))
+        await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"));
+
+        const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+            enabledMediaTypes,
+            disabledMediaTypes,
+            type: "media-settings-changed",
+        });
+
+        return { unlockedAchievements };
     });
 
 

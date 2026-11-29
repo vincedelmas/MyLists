@@ -139,6 +139,8 @@ export class CollectionsService {
                 mediaType: params.mediaType,
                 collectionId: params.collectionId,
             });
+
+            return { ownerId: collection.ownerId };
         });
     }
 
@@ -214,6 +216,8 @@ export class CollectionsService {
                 collectionId: params.collectionId,
                 annotation: item.annotation ?? null,
             })));
+
+            return { ownerId: collection.ownerId };
         });
     }
 
@@ -244,6 +248,7 @@ export class CollectionsService {
 
                 return {
                     isLiked: false,
+                    ownerId: collection.ownerId,
                     likeCount: this.repository.decrementLikeCount(collectionId),
                 };
             }
@@ -251,6 +256,7 @@ export class CollectionsService {
                 this.repository.insertLike(actor.id, collectionId);
                 return {
                     isLiked: true,
+                    ownerId: collection.ownerId,
                     likeCount: this.repository.incrementLikeCount(collectionId),
                 };
             }

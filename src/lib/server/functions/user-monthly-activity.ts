@@ -44,8 +44,15 @@ export const postUpdateMonthlyActivity = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(updateMonthlyActivitySchema)
     .handler(async ({ data: { activityId, payload }, context: { currentUser } }) => {
-        const activityService = await getContainer().then(c => c.services.activity);
-        return activityService.updateMonthlyActivity(currentUser.id, activityId, payload);
+        const container = await getContainer();
+        const updated = container.services.activity.updateMonthlyActivity(currentUser.id, activityId, payload);
+        if (!updated) return null;
+
+        const unlockedAchievements = !updated.hidden
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "monthly-activity")
+            : [];
+
+        return { ...updated, unlockedAchievements };
     });
 
 
@@ -53,8 +60,11 @@ export const postAddMonthlyActivity = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
     .validator(addMonthlyActivitySchema)
     .handler(async ({ data, context: { currentUser } }) => {
-        const activityService = await getContainer().then(c => c.services.activity);
-        activityService.addMonthlyActivity(currentUser.id, data);
+        const container = await getContainer();
+        container.services.activity.addMonthlyActivity(currentUser.id, data);
+        const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "monthly-activity");
+
+        return { unlockedAchievements };
     });
 
 

@@ -1,310 +1,548 @@
-import {AchievementTier} from "@/lib/schemas";
-import {StatsCTE} from "@/lib/types/media-common.types";
-import {AchievementDifficulty, MediaType} from "@/lib/utils/enums";
-import {Achievement, AchievementSeedData} from "@/lib/types/achievements.types";
-import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
-import {and, count, desc, eq, getTableColumns, inArray, max, notInArray, sql} from "drizzle-orm";
-import {achievement, achievementTier, user, userAchievement, userMediaSettings} from "@/lib/server/database/schema";
+import {timeRequiredForLevel} from "@/lib/utils/media/level";
+import {getDbClient} from "@/lib/server/database/async-storage";
+import {AchievementCategory, MediaType} from "@/lib/utils/enums";
+import {and, asc, count, eq, gte, inArray, isNull, notInArray, or, sql} from "drizzle-orm";
+import {achievement, user, userAchievement, userMediaSettings} from "@/lib/server/database/schema";
+import type {AchievementCalculationRow} from "@/lib/server/domain/achievements/achievement-catalog";
+import {getRaritySortValue, RARE_RARITY_THRESHOLD, RARITY_MIN_LEVEL} from "@/lib/utils/achievements";
+import {Achievement, AchievementMetadata, AchievementSeedData, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
+
+
+const toUnlockedToast = (ach: Achievement, metadata: AchievementMetadata): UnlockedAchievementToast => ({
+    metadata,
+    id: ach.id,
+    name: ach.name,
+    icon: ach.icon,
+    shape: ach.shape,
+    rarity: ach.rarity,
+    secret: ach.secret,
+    pattern: ach.pattern,
+    codeName: ach.codeName,
+    category: ach.category,
+    description: ach.description,
+});
 
 
 export class AchievementsRepository {
-    static seedAchievements(mediaType: MediaType, achievementsDef: readonly AchievementSeedData[]) {
+    static seedAchievements(definitions: readonly AchievementSeedData[]) {
         const tx = getDbClient();
 
-        // Upsert achievements and tiers
-        achievementsDef.forEach((achievementData) => {
-            const [syncedAchievement] = tx
-                .insert(achievement)
+        for (const def of definitions) {
+            tx.insert(achievement)
                 .values({
-                    name: achievementData.name,
-                    codeName: achievementData.codeName,
-                    mediaType: achievementData.mediaType,
-                    value: achievementData.value?.toString(),
-                    description: achievementData.description,
+                    name: def.name,
+                    icon: def.icon,
+                    shape: def.shape,
+                    target: def.target,
+                    pattern: def.pattern,
+                    codeName: def.codeName,
+                    category: def.category,
+                    sortOrder: def.sortOrder,
+                    mediaType: def.mediaType,
+                    secret: def.secret ?? false,
+                    description: def.description,
                 }).onConflictDoUpdate({
-                    target: achievement.codeName,
-                    set: {
-                        name: achievementData.name,
-                        mediaType: achievementData.mediaType,
-                        value: achievementData.value?.toString(),
-                        description: achievementData.description,
-                    },
-                }).returning()
-                .all();
+                target: achievement.codeName,
+                set: {
+                    name: def.name,
+                    icon: def.icon,
+                    shape: def.shape,
+                    target: def.target,
+                    pattern: def.pattern,
+                    category: def.category,
+                    mediaType: def.mediaType,
+                    sortOrder: def.sortOrder,
+                    secret: def.secret ?? false,
+                    description: def.description,
+                },
+            }).run();
+        }
 
-            const tierDiffs = achievementData.tiers.map((tier) => tier.difficulty);
-
-            tx.delete(achievementTier)
-                .where(and(
-                    notInArray(achievementTier.difficulty, tierDiffs),
-                    eq(achievementTier.achievementId, syncedAchievement.id),
-                )).run();
-
-            tx.insert(achievementTier)
-                .values(achievementData.tiers.map((tierData) => ({
-                    criteria: tierData.criteria,
-                    difficulty: tierData.difficulty,
-                    achievementId: syncedAchievement.id,
-                })))
-                .onConflictDoUpdate({
-                    set: { criteria: sql`excluded.criteria` },
-                    target: [achievementTier.achievementId, achievementTier.difficulty],
-                }).run();
-        });
-
-        // Remove orphaned achievements and tiers
-        const achCodeNames = achievementsDef.map((ach) => ach.codeName);
-
-        const orphanedAchievementIds = tx
-            .select({ id: achievement.id })
-            .from(achievement)
-            .where(and(eq(achievement.mediaType, mediaType), notInArray(achievement.codeName, achCodeNames)))
-            .all().map((r) => r.id);
-
-        if (orphanedAchievementIds.length > 0) {
+        const validCodeNames = definitions.map((def) => def.codeName);
+        if (validCodeNames.length > 0) {
             tx.delete(achievement)
-                .where(inArray(achievement.id, orphanedAchievementIds))
+                .where(notInArray(achievement.codeName, validCodeNames))
                 .run();
         }
     }
 
-    static async updateAchievementForAdmin(achId: number, name: string, description: string) {
-        await getDbClient()
-            .update(achievement)
-            .set({ name, description })
-            .where(eq(achievement.id, achId));
+    static getAllAchievements(): Achievement[] {
+        return getDbClient()
+            .select()
+            .from(achievement)
+            .orderBy(asc(achievement.category), asc(achievement.sortOrder), asc(achievement.id))
+            .all();
     }
 
-    static updateTiersForAdmin(tiers: AchievementTier[]) {
-        return withTransaction((tx) => {
-            for (const tier of tiers) {
-                tx.update(achievementTier)
-                    .set({ criteria: tier.criteria })
-                    .where(eq(achievementTier.id, tier.id))
-                    .run();
-            }
-        });
+    static getAchievementsByCategories(categories: AchievementCategory[]): Achievement[] {
+        if (categories.length === 0) return [];
+        return getDbClient()
+            .select()
+            .from(achievement)
+            .where(inArray(achievement.category, categories))
+            .orderBy(asc(achievement.category), asc(achievement.sortOrder), asc(achievement.id))
+            .all();
     }
 
-    static async getAchievementsDetails(userId: number, limit = 3) {
-        const results = await getDbClient()
-            .select({
-                id: achievement.id,
-                name: achievement.name,
-                description: achievement.description,
-                difficulty: achievementTier.difficulty,
-                completedAt: userAchievement.completedAt,
-            }).from(userAchievement)
-            .innerJoin(achievementTier, eq(userAchievement.tierId, achievementTier.id))
-            .innerJoin(achievement, eq(achievementTier.achievementId, achievement.id))
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, userAchievement.userId),
-                eq(userMediaSettings.mediaType, achievement.mediaType),
-                eq(userMediaSettings.active, true),
-            )).where(and(eq(userAchievement.userId, userId), eq(userAchievement.completed, true)))
-            .orderBy(desc(userAchievement.completedAt))
-            .limit(limit);
-
-        return results;
+    static getAchievementByCodeName(codeName: string): Achievement | undefined {
+        return getDbClient()
+            .select()
+            .from(achievement)
+            .where(eq(achievement.codeName, codeName))
+            .get();
     }
 
-    static async countPlatinumAchievements(userId?: number) {
-        const forUser = userId ? eq(userAchievement.userId, userId) : undefined;
-
-        const result = getDbClient()
-            .select({ count: count() })
-            .from(userAchievement)
-            .innerJoin(achievementTier, eq(userAchievement.tierId, achievementTier.id))
-            .innerJoin(achievement, eq(achievementTier.achievementId, achievement.id))
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, userAchievement.userId),
-                eq(userMediaSettings.mediaType, achievement.mediaType),
-                eq(userMediaSettings.active, true),
-            )).where(and(
-                forUser,
-                eq(userAchievement.completed, true),
-                eq(achievementTier.difficulty, AchievementDifficulty.PLATINUM),
-            )).get();
-
-        return result?.count ?? 0;
-    }
-
-    static async getUserAchievementStats(userId: number) {
-        const tierOrder = this._getSQLTierOrdering();
-
-        const activeMediaTypes = await getDbClient()
+    static getActiveMediaTypesForUser(userId: number): MediaType[] {
+        return getDbClient()
             .select({ mediaType: userMediaSettings.mediaType })
             .from(userMediaSettings)
             .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-            .then((rows) => rows.map((r) => r.mediaType));
+            .all()
+            .map((row) => row.mediaType);
+    }
 
-        const subq = getDbClient()
+    static getActiveUserIdsForMediaType(mediaType: MediaType): Set<number> {
+        const rows = getDbClient()
+            .select({ userId: userMediaSettings.userId })
+            .from(userMediaSettings)
+            .where(and(eq(userMediaSettings.mediaType, mediaType), eq(userMediaSettings.active, true)))
+            .all();
+
+        return new Set(rows.map((row) => row.userId));
+    }
+
+    static getUserUnlockedCodeNames(userId: number): { active: Set<string>; all: Set<string> } {
+        const activeMediaTypes = new Set(this.getActiveMediaTypesForUser(userId));
+        const rows = getDbClient()
             .select({
+                codeName: achievement.codeName,
                 mediaType: achievement.mediaType,
-                achievementId: achievementTier.achievementId,
-                maxTierOrder: max(tierOrder).as("maxTierOrder"),
             }).from(userAchievement)
-            .innerJoin(achievementTier, eq(userAchievement.tierId, achievementTier.id))
-            .innerJoin(achievement, eq(achievementTier.achievementId, achievement.id))
-            .where(and(
-                eq(userAchievement.userId, userId),
-                eq(userAchievement.completed, true),
-                inArray(achievement.mediaType, activeMediaTypes),
-            )).groupBy(achievement.mediaType, achievementTier.achievementId)
-            .as("subq");
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .where(and(eq(userAchievement.userId, userId), eq(userAchievement.completed, true)))
+            .all();
 
-        const completedResult = await getDbClient()
-            .select({
-                mediaType: subq.mediaType,
-                count: count().as("count"),
-                difficulty: achievementTier.difficulty,
-            }).from(achievementTier)
-            .innerJoin(subq, and(
-                eq(tierOrder, subq.maxTierOrder),
-                eq(achievementTier.achievementId, subq.achievementId),
-            )).groupBy(subq.mediaType, achievementTier.difficulty)
-            .orderBy(subq.mediaType, tierOrder);
+        const all = new Set<string>();
+        const active = new Set<string>();
 
-        const totalAchievementsResult = await getDbClient()
-            .select({
-                total: count().as("total"),
-                mediaType: achievement.mediaType,
-            }).from(achievement)
-            .where(inArray(achievement.mediaType, activeMediaTypes))
-            .groupBy(achievement.mediaType);
+        for (const row of rows) {
+            all.add(row.codeName);
+            if (row.mediaType === null || activeMediaTypes.has(row.mediaType)) {
+                active.add(row.codeName);
+            }
+        }
 
-        return { completedResult, totalAchievementsResult };
+        return { active, all };
     }
 
-    static async getUserAchievements(userId: number) {
-        const tierOrder = this._getSQLTierOrdering();
+    static getUserAchievements(userId: number): UserAchievementItem[] {
+        const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
 
-        const results = await getDbClient()
-            .select({
-                tier: achievementTier,
-                achievement: achievement,
-                userProgress: userAchievement,
-            }).from(achievement)
-            .innerJoin(achievementTier, eq(achievement.id, achievementTier.achievementId))
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, userId),
-                eq(userMediaSettings.active, true),
-                eq(userMediaSettings.mediaType, achievement.mediaType),
-            )).leftJoin(userAchievement, and(eq(achievementTier.id, userAchievement.tierId), eq(userAchievement.userId, userId)))
-            .orderBy(achievement.id, tierOrder);
+        const visibilityCondition = activeMediaTypes.length > 0
+            ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
+            : isNull(achievement.mediaType);
 
-        return results;
+        const rows = getDbClient()
+            .select({ achievement, progress: userAchievement })
+            .from(achievement)
+            .leftJoin(userAchievement, and(eq(userAchievement.achievementId, achievement.id), eq(userAchievement.userId, userId)))
+            .where(visibilityCondition)
+            .orderBy(asc(achievement.category), asc(achievement.sortOrder), asc(achievement.id))
+            .all();
+
+        return rows.map(({ achievement: ach, progress }) => ({
+            ...ach,
+            count: progress?.count ?? 0,
+            progress: progress?.progress ?? 0,
+            metadata: progress?.metadata ?? null,
+            completed: progress?.completed ?? false,
+            completedAt: progress?.completedAt ?? null,
+        }));
     }
 
-    static async getAllAchievements() {
-        return getDbClient()
+    static getUserProgressMap(userId: number): Map<number, {
+        count: number;
+        progress: number;
+        completed: boolean;
+        completedAt: string | null;
+        metadata: AchievementMetadata;
+    }> {
+        const rows = getDbClient()
             .select({
-                ...getTableColumns(achievement),
-                tiers: sql`(
-                    SELECT json_group_array(json_object(
-                        'id', ${achievementTier.id},
-                        'rarity', ${achievementTier.rarity},
-                        'difficulty', ${achievementTier.difficulty},
-                        'criteria', json(${achievementTier.criteria}),
-                        'achievementId', ${achievementTier.achievementId}
-                    ) ORDER BY ${this._getSQLTierOrdering()})
-                    FROM ${achievementTier}
-                    WHERE ${achievementTier.achievementId} = ${achievement}.${sql.identifier(achievement.id.name)}
-                )`.mapWith((value): (typeof achievementTier.$inferSelect)[] => JSON.parse(String(value))),
-            }).from(achievement)
-            .orderBy(achievement.id);
+                count: userAchievement.count,
+                progress: userAchievement.progress,
+                metadata: userAchievement.metadata,
+                completed: userAchievement.completed,
+                completedAt: userAchievement.completedAt,
+                achievementId: userAchievement.achievementId,
+            }).from(userAchievement)
+            .where(eq(userAchievement.userId, userId))
+            .all();
+
+        return new Map(rows.map(row => [row.achievementId, row]));
     }
 
-    static async upsertAchievementProgress(achievementData: Achievement, calculation: StatsCTE) {
-        getDbClient().run(sql`
-            WITH candidate_progress(user_id, value) AS (
-                SELECT calculation.user_id, COALESCE(calculation.value, 0)
-                FROM ${calculation}
+    static countUnlockedAndRareAchievements(userId?: number): { unlocked: number; rare: number } {
+        const db = getDbClient();
 
-                UNION ALL
+        const rareExpr = sql<number>`
+            COALESCE(SUM(CASE WHEN ${achievement.rarity} > 0 
+            AND ${achievement.rarity} < ${RARE_RARITY_THRESHOLD} THEN 1 ELSE 0 END), 0)
+        `;
 
-                SELECT existing_progress.user_id, 0
-                FROM ${userAchievement} AS existing_progress
-                INNER JOIN ${achievementTier} ON ${achievementTier.id} = existing_progress.tier_id
-                WHERE ${achievementTier.achievementId} = ${achievementData.id}
-            ),
-            resolved_progress(user_id, value) AS (
-                SELECT user_id, MAX(value)
-                FROM candidate_progress
-                GROUP BY user_id
+        if (userId !== undefined) {
+            const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
+
+            const visibilityCondition = activeMediaTypes.length > 0
+                ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
+                : isNull(achievement.mediaType);
+
+            const row = db
+                .select({ unlocked: count(), rare: rareExpr })
+                .from(userAchievement)
+                .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+                .where(and(
+                    eq(userAchievement.userId, userId),
+                    eq(userAchievement.completed, true),
+                    visibilityCondition,
+                )).get();
+
+            return {
+                rare: row?.rare ?? 0,
+                unlocked: row?.unlocked ?? 0,
+            };
+        }
+
+        const activeMediaCondition = sql`(
+            ${achievement.mediaType} IS NULL
+            OR EXISTS (
+                SELECT 1 FROM ${userMediaSettings} ums
+                WHERE ums.user_id = ${userAchievement.userId}
+                  AND ums.media_type = ${achievement.mediaType}
+                  AND ums.active = 1
             )
-            INSERT INTO ${userAchievement} (
-                user_id,
-                tier_id,
-                count,
-                progress,
-                completed,
-                completed_at,
-                last_calculated_at
-            )
-            SELECT
-                resolved_progress.user_id,
-                ${achievementTier.id},
-                resolved_progress.value,
-                CASE
-                    WHEN resolved_progress.value >= CAST(json_extract(${achievementTier.criteria}, '$.count') AS REAL)
-                    THEN 100.0
-                    ELSE resolved_progress.value * 100.0 / CAST(json_extract(${achievementTier.criteria}, '$.count') AS REAL)
-                END,
-                resolved_progress.value >= CAST(json_extract(${achievementTier.criteria}, '$.count') AS REAL),
-                CASE
-                    WHEN resolved_progress.value >= CAST(json_extract(${achievementTier.criteria}, '$.count') AS REAL)
-                    THEN datetime('now')
-                    ELSE NULL
-                END,
-                datetime('now')
-            FROM resolved_progress
-            CROSS JOIN ${achievementTier}
-            WHERE ${achievementTier.achievementId} = ${achievementData.id}
-            ON CONFLICT (user_id, tier_id) DO UPDATE SET
-                count = excluded.count,
-                progress = excluded.progress,
-                completed = excluded.completed,
-                completed_at = CASE
-                    WHEN excluded.completed = 1 AND COALESCE(${userAchievement.completed}, 0) = 0
-                    THEN excluded.completed_at
-                    WHEN excluded.completed = 0
-                    THEN NULL
-                    ELSE ${userAchievement.completedAt}
-                END,
-                last_calculated_at = excluded.last_calculated_at
-        `);
-    }
+        )`;
 
-    static async calculateAllAchievementsRarity() {
-        const totalActiveUsers = getDbClient()
-            .select({ count: count() })
-            .from(user)
-            .where(eq(user.emailVerified, true))
+        const row = db
+            .select({ unlocked: count(), rare: rareExpr })
+            .from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .where(and(eq(userAchievement.completed, true), activeMediaCondition))
             .get();
 
-        await getDbClient()
-            .update(achievementTier)
-            .set({
-                rarity: totalActiveUsers?.count
-                    ? sql`COALESCE(
-                        100.0 * (
-                            SELECT COUNT(*)
-                            FROM ${userAchievement} AS completed_progress
-                            WHERE completed_progress.tier_id = ${achievementTier.id} AND completed_progress.completed = 1
-                        ) / ${totalActiveUsers.count}, 0
-                    )`
-                    : 0,
-            });
+        return {
+            rare: row?.rare ?? 0,
+            unlocked: row?.unlocked ?? 0,
+        };
     }
 
-    private static _getSQLTierOrdering() {
-        return sql<number>`CASE ${achievementTier.difficulty}
-            WHEN 'bronze' THEN 1
-            WHEN 'silver' THEN 2
-            WHEN 'gold' THEN 3
-            WHEN 'platinum' THEN 4
-            ELSE 0
-        END`;
+    static upsertAchievementProgress(
+        ach: Achievement,
+        rows: AchievementCalculationRow[],
+        scopedUserId?: number,
+        preloadedUserProgress?: { count: number; progress: number; completed: boolean; metadata: AchievementMetadata } | null,
+        activeUserIds?: Set<number>,
+    ): UnlockedAchievementToast[] {
+        const db = getDbClient();
+        const now = sql`datetime('now')`;
+
+        const existingRows = scopedUserId !== undefined && preloadedUserProgress !== undefined
+            ? (preloadedUserProgress ? [{ userId: scopedUserId, ...preloadedUserProgress }] : [])
+            : db
+                .select({
+                    userId: userAchievement.userId,
+                    count: userAchievement.count,
+                    progress: userAchievement.progress,
+                    metadata: userAchievement.metadata,
+                    completed: userAchievement.completed,
+                }).from(userAchievement)
+                .where(and(
+                    eq(userAchievement.achievementId, ach.id),
+                    scopedUserId !== undefined ? eq(userAchievement.userId, scopedUserId) : undefined,
+                )).all();
+
+        const seenUsers = new Set<number>();
+        const newlyUnlocked: UnlockedAchievementToast[] = [];
+        const existingByUser = new Map(existingRows.map((row) => [row.userId, row]));
+
+        for (const row of rows) {
+            if (scopedUserId !== undefined && row.userId !== scopedUserId) continue;
+            if (activeUserIds && !activeUserIds.has(row.userId)) continue;
+            seenUsers.add(row.userId);
+
+            const existing = existingByUser.get(row.userId);
+            // Permanent unlock: once earned, never overwrite completedAt, progress, or snapshot metadata.
+            if (existing?.completed) continue;
+
+            const safeValue = Math.max(0, Number(row.value) || 0);
+            const completed = safeValue >= ach.target;
+
+            // Narrow single-item checks only advance progress; never regress locked counts or write zeros.
+            if (row.monotonic && !completed) {
+                if (safeValue === 0) continue;
+                if (existing && safeValue <= existing.count) continue;
+            }
+
+            const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
+            const metadata: AchievementMetadata = row.label ? { label: row.label } : null;
+            if (
+                !completed
+                && existing
+                && existing.count === safeValue
+                && Math.abs(existing.progress - progress) < 0.001
+                && (existing.metadata?.label ?? null) === (metadata?.label ?? null)
+            ) {
+                continue;
+            }
+            if (!completed && !existing && safeValue === 0 && !metadata) {
+                continue;
+            }
+
+            const saved = db.insert(userAchievement)
+                .values({
+                    progress,
+                    metadata,
+                    completed,
+                    count: safeValue,
+                    userId: row.userId,
+                    achievementId: ach.id,
+                    lastCalculatedAt: now as unknown as string,
+                    completedAt: completed ? (now as unknown as string) : null,
+                })
+                .onConflictDoUpdate({
+                    target: [userAchievement.userId, userAchievement.achievementId],
+                    setWhere: eq(userAchievement.completed, false),
+                    set: {
+                        count: sql`excluded.count`,
+                        progress: sql`excluded.progress`,
+                        metadata: sql`excluded.metadata`,
+                        completed: sql`excluded.completed`,
+                        completedAt: sql`excluded.completed_at`,
+                        lastCalculatedAt: excludedLastCalculated(),
+                    },
+                })
+                .returning({ completed: userAchievement.completed })
+                .get();
+
+            if (completed && saved?.completed) {
+                newlyUnlocked.push(toUnlockedToast(ach, metadata));
+            }
+        }
+
+        // Reset locked rows whose value dropped to 0 (no longer returned by calculation)
+        const lockedToZero = existingRows
+            .filter((row) =>
+                !row.completed
+                && (!activeUserIds || activeUserIds.has(row.userId))
+                && !seenUsers.has(row.userId)
+                && (row.count > 0 || row.metadata !== null),
+            )
+            .map((row) => row.userId);
+
+        for (let offset = 0; offset < lockedToZero.length; offset += 500) {
+            const chunk = lockedToZero.slice(offset, offset + 500);
+            db.update(userAchievement)
+                .set({
+                    count: 0,
+                    progress: 0,
+                    metadata: null,
+                    lastCalculatedAt: now as unknown as string,
+                })
+                .where(and(
+                    eq(userAchievement.achievementId, ach.id),
+                    eq(userAchievement.completed, false),
+                    inArray(userAchievement.userId, chunk),
+                ))
+                .run();
+        }
+
+        return newlyUnlocked;
     }
+
+    static unlockEventAchievement(userId: number, ach: Achievement, metadata: AchievementMetadata = null): UnlockedAchievementToast | null {
+        const db = getDbClient();
+
+        const existing = db
+            .select({ completed: userAchievement.completed })
+            .from(userAchievement)
+            .where(and(eq(userAchievement.userId, userId), eq(userAchievement.achievementId, ach.id)))
+            .get();
+
+        if (existing?.completed) return null;
+
+        const now = sql`datetime('now')`;
+
+        const saved = db.insert(userAchievement)
+            .values({
+                userId,
+                metadata,
+                progress: 100,
+                completed: true,
+                count: ach.target,
+                achievementId: ach.id,
+                completedAt: now as unknown as string,
+                lastCalculatedAt: now as unknown as string,
+            })
+            .onConflictDoUpdate({
+                target: [userAchievement.userId, userAchievement.achievementId],
+                setWhere: eq(userAchievement.completed, false),
+                set: {
+                    progress: 100,
+                    completed: true,
+                    count: ach.target,
+                    lastCalculatedAt: excludedLastCalculated(),
+                    metadata: sql`COALESCE(${userAchievement.metadata}, excluded.metadata)`,
+                    completedAt: sql`COALESCE(${userAchievement.completedAt}, datetime('now'))`,
+                },
+            })
+            .returning({ completed: userAchievement.completed })
+            .get();
+
+        return saved ? toUnlockedToast(ach, metadata) : null;
+    }
+
+    static calculateAllAchievementsRarity() {
+        const db = getDbClient();
+        const minTimeMinutes = timeRequiredForLevel(RARITY_MIN_LEVEL);
+
+        const eligibleGlobalUsers = db
+            .select({ userId: user.id })
+            .from(user)
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, user.id),
+                eq(userMediaSettings.active, true),
+            )).where(eq(user.emailVerified, true))
+            .groupBy(user.id)
+            .having(sql`COALESCE(SUM(${userMediaSettings.timeSpent}), 0) >= ${minTimeMinutes}`)
+            .as("eligible_global_users");
+
+        const eligibleGlobalCount = db
+            .select({ count: count() })
+            .from(eligibleGlobalUsers)
+            .get()?.count ?? 0;
+
+        const eligibleUsersByMedia = new Map(
+            db.select({
+                count: count(),
+                mediaType: userMediaSettings.mediaType,
+            }).from(userMediaSettings)
+                .innerJoin(user, eq(userMediaSettings.userId, user.id))
+                .where(and(
+                    eq(userMediaSettings.active, true),
+                    gte(userMediaSettings.timeSpent, minTimeMinutes),
+                    eq(user.emailVerified, true),
+                )).groupBy(userMediaSettings.mediaType)
+                .all()
+                .map((row) => [row.mediaType, row.count]),
+        );
+
+        const unlockedByAchievement = new Map<number, number>();
+
+        const globalCompletedRows = db
+            .select({
+                count: count(),
+                achievementId: userAchievement.achievementId,
+            }).from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .innerJoin(eligibleGlobalUsers, eq(userAchievement.userId, eligibleGlobalUsers.userId))
+            .where(and(eq(userAchievement.completed, true), isNull(achievement.mediaType)))
+            .groupBy(userAchievement.achievementId)
+            .all();
+
+        for (const row of globalCompletedRows) {
+            unlockedByAchievement.set(row.achievementId, row.count);
+        }
+
+        const mediaCompletedRows = db
+            .select({
+                count: count(),
+                achievementId: userAchievement.achievementId,
+            }).from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .innerJoin(user, eq(userAchievement.userId, user.id))
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, userAchievement.userId),
+                eq(userMediaSettings.mediaType, achievement.mediaType),
+                eq(userMediaSettings.active, true),
+                gte(userMediaSettings.timeSpent, minTimeMinutes),
+            )).where(and(
+                eq(userAchievement.completed, true),
+                eq(user.emailVerified, true),
+            )).groupBy(userAchievement.achievementId)
+            .all();
+
+        for (const row of mediaCompletedRows) {
+            unlockedByAchievement.set(row.achievementId, row.count);
+        }
+
+        const allAchievements = this.getAllAchievements();
+        for (const ach of allAchievements) {
+            const eligibleUsers = ach.mediaType
+                ? (eligibleUsersByMedia.get(ach.mediaType) ?? 0)
+                : eligibleGlobalCount;
+
+            const completedCount = unlockedByAchievement.get(ach.id) ?? 0;
+            const nextRarity = eligibleUsers === 0
+                ? null
+                : completedCount === 0
+                    ? 0
+                    : Math.max(0.01, Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2))));
+
+            if (ach.rarity === nextRarity) continue;
+
+            db.update(achievement)
+                .set({ rarity: nextRarity })
+                .where(eq(achievement.id, ach.id))
+                .run();
+        }
+    }
+
+    static getRecentUnlockedAchievements(userId: number, since?: string, limit = 3, excludeCodes?: string[]): {
+        totalNew: number;
+        serverNow: string;
+        seenCodes: string[];
+        items: UnlockedAchievementToast[];
+    } {
+        const db = getDbClient();
+
+        const serverNow = db.get<{ now: string }>(sql`SELECT datetime('now') AS now`)!.now;
+        if (!since) return { serverNow, totalNew: 0, seenCodes: [], items: [] };
+
+        const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
+        const visibilityCondition = activeMediaTypes.length > 0
+            ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
+            : isNull(achievement.mediaType);
+
+        const rows = db
+            .select({
+                achievement,
+                metadata: userAchievement.metadata,
+                completedAt: userAchievement.completedAt,
+            }).from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .where(and(
+                visibilityCondition,
+                eq(userAchievement.userId, userId),
+                eq(userAchievement.completed, true),
+                gte(userAchievement.completedAt, since),
+                excludeCodes && excludeCodes.length > 0 ? notInArray(achievement.codeName, excludeCodes) : undefined,
+            )).all();
+
+        const sorted = rows.sort((a, b) =>
+            getRaritySortValue(a.achievement.rarity) - getRaritySortValue(b.achievement.rarity)
+            || (b.completedAt ?? "").localeCompare(a.completedAt ?? ""),
+        );
+
+        return {
+            serverNow,
+            totalNew: sorted.length,
+            seenCodes: sorted.map((row) => row.achievement.codeName),
+            items: sorted.slice(0, limit).map((row) => toUnlockedToast(row.achievement, row.metadata ?? null)),
+        };
+    }
+}
+
+
+function excludedLastCalculated() {
+    return sql`excluded.last_calculated_at`;
 }

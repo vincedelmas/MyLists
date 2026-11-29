@@ -23,7 +23,6 @@ const EXCLUDED_INVALIDATION_ROOTS = new Set([
     "advancedSearchOptions",
     "gameHltb",
     "gameCompatiblePlatforms",
-    "openLibraryCover",
     "activity-user-media-search",
     "mediadleSuggestions",
     "mediaFilterSearch",

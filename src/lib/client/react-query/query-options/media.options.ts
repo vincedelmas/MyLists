@@ -91,20 +91,3 @@ export const mediaCategoryDetailsOptions = (mediaType: MediaType, category: Medi
     queryKey: ["mediaCategoryDetails", mediaType, category, name, filters],
     queryFn: () => getMediaCategoryDetails({ data: { mediaType, category, name, filters } }),
 });
-
-
-export const suggestBookCoverOptions = (mediaName: string, coverUrl: string, enabled: boolean) => {
-    return queryOptions({
-        queryKey: ["openLibraryCover", mediaName, coverUrl] as const,
-        queryFn: () => {
-            return new Promise<"available" | "missing">((resolve) => {
-                const img = new Image();
-                img.onload = () => resolve("available");
-                img.onerror = () => resolve("missing");
-                img.src = coverUrl;
-            });
-        },
-        staleTime: 10 * 60 * 1000,
-        enabled: enabled && Boolean(coverUrl),
-    });
-};

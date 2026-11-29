@@ -1,20 +1,19 @@
-import {useId, useState} from "react";
+import {useState} from "react";
 import {Link} from "@tanstack/react-router";
 import {zodResolver} from "@hookform/resolvers/zod";
+import {ExternalLink, RefreshCw} from "lucide-react";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {handleServerFormErrors} from "@/lib/client/forms";
-import {BookOpen, ExternalLink, RefreshCw} from "lucide-react";
 import {Separator} from "@/lib/client/components/ui/separator";
 import {FormProvider, useForm, useWatch} from "react-hook-form";
+import {buttonVariants} from "@/lib/client/components/ui/button";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import type {AdminMissingCoverMedia} from "@/lib/types/admin.types";
-import {Button, buttonVariants} from "@/lib/client/components/ui/button";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {FieldGroup, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 import {CoverSourceFields} from "@/lib/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
-import {SuggestedBookCover} from "@/lib/client/components/media/base/SuggestedBookCover";
 import {useRefreshMediaMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
 import {adminUpdateMediaCoverSchema, type AdminUpdateMediaCoverInput} from "@/lib/schemas/admin.schema";
 import {useAdminUpdateMediaCoverMutation} from "@/lib/client/react-query/query-mutations/admin.mutations";
@@ -28,11 +27,9 @@ interface MissingCoverEditorProps {
 
 
 export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps) {
-    const suggestionsId = useId();
     const refreshMutation = useRefreshMediaMutation(onUpdated);
     const mutation = useAdminUpdateMediaCoverMutation(onUpdated);
     const [mode, setMode] = useState<"link" | "upload">("link");
-    const [showOpenLibrary, setShowOpenLibrary] = useState(false);
 
     const form = useForm<AdminUpdateMediaCoverInput>({
         resolver: zodResolver(adminUpdateMediaCoverSchema),
@@ -119,22 +116,6 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
                                 setMode("link");
                             }}
                         />
-
-                        {media.mediaType === "books" &&
-                            <Button
-                                size="lg"
-                                type="button"
-                                disabled={isPending}
-                                className="justify-start"
-                                aria-controls={suggestionsId}
-                                aria-expanded={showOpenLibrary}
-                                variant={showOpenLibrary ? "secondary" : "outline"}
-                                onClick={() => setShowOpenLibrary(!showOpenLibrary)}
-                            >
-                                <BookOpen data-icon="inline-start"/>
-                                Search Open Library
-                            </Button>
-                        }
                     </div>
 
                     {refreshMutation.isSuccess &&
@@ -142,29 +123,14 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
                             No cover was returned by the provider. Choose another source or add an image.
                         </p>
                     }
-
-                    {media.mediaType === "books" && showOpenLibrary &&
-                        <div id={suggestionsId} className="rounded-lg border bg-muted/30 p-4">
-                            <SuggestedBookCover
-                                disabled={isPending}
-                                open={showOpenLibrary}
-                                mediaName={media.name}
-                                onUseCover={url => {
-                                    form.clearErrors(["imageFile", "imageUrl"]);
-                                    form.setValue("imageFile", undefined);
-                                    form.setValue("imageUrl", url, { shouldDirty: true, shouldValidate: true });
-                                    setMode("link");
-                                    setShowOpenLibrary(false);
-                                }}
-                            />
-                        </div>
-                    }
                 </FieldSet>
                 <Separator/>
                 <FormProvider {...form}>
                     <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(onSubmit)}>
                         <FieldSet disabled={isPending}>
-                            <FieldLegend variant="label">Cover image</FieldLegend>
+                            <FieldLegend variant="label">
+                                Cover image
+                            </FieldLegend>
                             <FieldGroup>
                                 <CoverSourceFields
                                     mode={mode}

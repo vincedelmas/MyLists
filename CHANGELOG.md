@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.7.0](https://github.com/vincedelmas/MyLists/compare/v4.6.0...v4.7.0) (2026-11-29)
+
+
+### Features
+
+* **achievements:** revamp achievements system with flat catalog, SVG badges, live toasts, and trophy room UI ([438c826](https://github.com/vincedelmas/MyLists/commit/438c826487ad2c4800960bc8a7ac7e5b02c89ba8))
+
+
+### Performance Improvements
+
+* **types:** optimize TypeScript type inference and break circular imports ([dda72ab](https://github.com/vincedelmas/MyLists/commit/dda72abb9510c10960b82e3366017a8b06ddb6c9))
+
+
+### Code Refactoring
+
+* **query:** centralize mutation invalidation in MutationCache and raise default staleTime ([d530f38](https://github.com/vincedelmas/MyLists/commit/d530f3888d840305832760230921eb970e05548c))
+* **router:** drop unused SPA prerender mode and add root shell skeleton ([e4f7655](https://github.com/vincedelmas/MyLists/commit/e4f76552078a1d1b051351d9e02a9c6edeccf00b))
+
 ## [4.6.0](https://github.com/vincedelmas/MyLists/compare/v4.5.0...v4.6.0) (2026-11-27)
 
 

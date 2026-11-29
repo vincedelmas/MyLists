@@ -133,12 +133,12 @@ const writeLastSeenAt = (userId: number, timestamp: string) => {
 
 
 const isAchievementSoundMuted = () => {
-    if (typeof window === "undefined") return false;
+    if (typeof window === "undefined") return true;
     try {
-        return window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY) === "1";
+        return window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY) !== "0";
     }
     catch {
-        return false;
+        return true;
     }
 };
 
@@ -167,7 +167,7 @@ const subscribeSoundMuted = (listener: () => void) => {
 
 
 export const useAchievementSoundMuted = () => {
-    return useSyncExternalStore(subscribeSoundMuted, isAchievementSoundMuted, () => false);
+    return useSyncExternalStore(subscribeSoundMuted, isAchievementSoundMuted, () => true);
 };
 
 

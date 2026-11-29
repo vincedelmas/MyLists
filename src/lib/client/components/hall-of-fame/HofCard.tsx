@@ -82,11 +82,11 @@ export const HofCard = ({ userData }: HofCardProps) => {
                         <Trophy className="size-3" aria-hidden="true"/>
                         {formatNumber(userData.totalUnlocked)}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1" title="Rare achievements">
                         <Star className="size-3 text-gold" aria-hidden="true"/>
                         {formatNumber(userData.rareUnlocked)}
                     </span>
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1" title="Ultra-rare achievements">
                         <Gem className="size-3 text-platinum" aria-hidden="true"/>
                         {formatNumber(userData.ultraRareUnlocked)}
                     </span>

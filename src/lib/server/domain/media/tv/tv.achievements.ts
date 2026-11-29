@@ -162,7 +162,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
                     triggers: ["completed"],
                     calculate: pickStat("retroCount"),
                 },
-                anime_genres_8: {
+                anime_genres_15: {
                     name: "Seasonal Explorer",
                     description: "Complete anime across 15 different genres. From slice-of-life to mecha and beyond.",
                     icon: "punch",

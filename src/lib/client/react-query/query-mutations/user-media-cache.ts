@@ -3,8 +3,6 @@ import {type MediaType, TagAction} from "@/lib/utils/enums";
 import {hashKey, type Mutation, type QueryClient} from "@tanstack/react-query";
 import {mediaDetailsOptions} from "@/lib/client/react-query/query-options/media.options";
 import type {UserMedia, UserMediaItem, ListPagination} from "@/lib/types/query.options.types";
-import {profilePinsOptions} from "@/lib/client/react-query/query-options/profile-pins.options";
-import {profileHeaderOptions, profileRecentFeedOptions, profileSummaryOptions} from "@/lib/client/react-query/query-options";
 
 
 type MediaListData = {
@@ -108,7 +106,6 @@ export const createUserMediaCache = (queryClient: QueryClient, username: string,
 
         async remove() {
             await cancel(true);
-
             queryClient.setQueryData(detailsKey, oldData => oldData && ({ ...oldData, userMedia: null }));
 
             queryClient.setQueriesData<MediaListData>({ queryKey: listsKey }, (oldData) => {
@@ -137,12 +134,19 @@ export const createUserMediaCache = (queryClient: QueryClient, username: string,
                     },
                 }
             });
+
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: listsKey }),
+                queryClient.invalidateQueries({ queryKey: ["userList", "header", username, mediaType] }),
+            ]);
         },
 
         startEditing() {
             const mutations = queryClient.getMutationCache();
+
             const key = userMediaEditKey(mediaType, mediaId);
             const edits = new Set<Mutation>(mutations.findAll({ mutationKey: key, status: "pending" }));
+
             const stop = mutations.subscribe(event => {
                 if (event.type === "updated" && event.action.type === "pending"
                     && hashKey(event.mutation.options.mutationKey ?? []) === hashKey(key)) {
@@ -155,6 +159,7 @@ export const createUserMediaCache = (queryClient: QueryClient, username: string,
                 async finish() {
                     stop();
                     const pending = [...edits].filter(mutation => mutation.state.status === "pending");
+
                     if (pending.length) {
                         await new Promise<void>(resolve => {
                             const unsubscribe = mutations.subscribe(() => {
@@ -165,32 +170,19 @@ export const createUserMediaCache = (queryClient: QueryClient, username: string,
                             });
                         });
                     }
-                    // A cancelled activity correction resolves successfully with null, without saving.
+
+                    // A canceled activity correction resolves successfully with null, without saving.
                     const saved = [...edits].some(mutation => mutation.state.status === "success" && mutation.state.data !== null);
-                    if (saved) await queryClient.invalidateQueries({ queryKey: listsKey });
+                    if (saved) {
+                        await Promise.all([
+                            queryClient.invalidateQueries({ queryKey: listsKey }),
+                            queryClient.invalidateQueries({ queryKey: ["userList", "header", username, mediaType] }),
+                        ]);
+                    }
+
                     return saved;
                 },
             };
         },
     };
 };
-
-
-export const invalidateUserProgressQueries = (queryClient: QueryClient, username: string, { refetchContinue = true, refetchSecondary = true, progressChanged = true } = {}) => {
-    return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["collections", "details", "read"], refetchType: refetchSecondary ? "active" : "none" }),
-        queryClient.invalidateQueries({ queryKey: ["dynamic-lists"], refetchType: "none" }),
-        queryClient.invalidateQueries({ queryKey: ["dynamic-lists", "user", username], refetchType: refetchSecondary ? "active" : "none" }),
-        queryClient.invalidateQueries({ queryKey: profilePinsOptions(username).queryKey, refetchType: refetchSecondary ? "active" : "none" }),
-        progressChanged && queryClient.invalidateQueries({ queryKey: ["release-calendar", username], refetchType: refetchSecondary ? "active" : "none" }),
-
-        // Public header has its own level, including when profile content is hidden
-        progressChanged && queryClient.invalidateQueries({ queryKey: profileHeaderOptions(username).queryKey, refetchType: refetchSecondary ? "active" : "none" }),
-        progressChanged && queryClient.invalidateQueries({ queryKey: ["userList", "header", username], refetchType: refetchSecondary ? "active" : "none" }),
-
-        queryClient.invalidateQueries({ queryKey: ["allUpdates", username], refetchType: refetchSecondary ? "active" : "none" }),
-        queryClient.invalidateQueries({ queryKey: profileSummaryOptions(username).queryKey, refetchType: refetchSecondary ? "active" : "none" }),
-        queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(username).queryKey }),
-        progressChanged && queryClient.invalidateQueries({ queryKey: ["continue", username], refetchType: refetchContinue ? "active" : "none" }),
-    ]);
-}

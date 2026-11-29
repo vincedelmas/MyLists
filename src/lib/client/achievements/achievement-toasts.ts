@@ -414,6 +414,7 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
 export const maybeTriggerNightOwl = (queryClient: QueryClient, userId?: number) => {
     if (!userId || typeof window === "undefined") return;
     const hour = new Date().getHours();
+
     if (hour >= 2 && hour < 5) {
         void triggerClientAchievement("secret_night_owl", queryClient, userId);
     }

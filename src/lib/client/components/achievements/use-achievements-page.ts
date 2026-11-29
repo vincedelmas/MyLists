@@ -168,17 +168,16 @@ function buildOrderedAchievements(params: BuildOrderParams) {
 
 
 interface UseAchievementsPageParams {
-    username: string;
     apiData: AchPageData;
     activeTab: AchievementCategoryFilter;
     onNavigateCategory: (next: AchievementCategoryFilter) => void;
 }
 
 
-export function useAchievementsPage({ username, apiData, activeTab, onNavigateCategory }: UseAchievementsPageParams) {
-    const togglePin = useTogglePinnedAchievementMutation(username);
+export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: UseAchievementsPageParams) {
+    const togglePin = useTogglePinnedAchievementMutation();
+    const reorderPins = useReorderPinnedAchievementsMutation();
     const locationHash = useLocation({ select: (loc) => loc.hash });
-    const reorderPins = useReorderPinnedAchievementsMutation(username);
 
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");

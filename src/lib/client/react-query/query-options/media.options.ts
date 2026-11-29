@@ -43,7 +43,6 @@ export const mediaExternalOptions = (mediaType: MediaType, apiId: string) => que
 export const mediaDetailsOptions = (mediaType: MediaType, mediaId: number) => queryOptions({
     queryKey: ["details", mediaType, mediaId] as const,
     queryFn: () => getMediaDetails({ data: { mediaType, mediaId } }),
-    staleTime: 3 * 1000,
 });
 
 

@@ -4,15 +4,10 @@ import {importJobIssuesQueryKey, importJobQueryKey, importJobsQueryKey} from "@/
 
 
 export const useCreateImportJobMutation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationKey: ["imports", "create"],
         mutationFn: ({ data }: { data: FormData }) => postCreateImportJob({ data }),
-        onSuccess: async (job) => {
-            await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });
-            await queryClient.invalidateQueries({ queryKey: importJobQueryKey(job.jobId) });
-        },
+        meta: { invalidation: "active" },
     });
 };
 
@@ -33,9 +28,9 @@ export const useDeleteImportJobMutation = (jobId: number, meta?: MutationMeta) =
             ]);
         },
         onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });
             queryClient.removeQueries({ queryKey: importJobIssuesQueryKey(jobId) });
             queryClient.removeQueries({ queryKey: importJobQueryKey(jobId), exact: true });
+            await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });
         },
     });
 };

@@ -1,8 +1,7 @@
-import {disconnectApp} from "@/lib/server/functions/mcp";
-import {connectedAppsOptions} from "@/lib/client/react-query/query-options/auth.options";
 import authClient from "@/lib/client/auth-client";
+import {disconnectApp} from "@/lib/server/functions/mcp";
 import {ForgotPassword, Login, Register} from "@/lib/schemas";
-import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
+import {MutationMeta, useMutation} from "@tanstack/react-query";
 
 
 export type SocialProvider = "google" | "github";
@@ -21,7 +20,7 @@ export const useEmailLoginMutation = (meta?: MutationMeta) => {
             if (error) throw error;
             if (data && "url" in data && typeof data.url === "string") return data.url;
         },
-        meta: { noErrorToast: true, ...meta },
+        meta: { noErrorToast: true, invalidation: "none", ...meta },
     });
 };
 
@@ -38,7 +37,7 @@ export const useEmailRegistrationMutation = (callbackURL: string, meta?: Mutatio
 
             if (error) throw error;
         },
-        meta: { noErrorToast: true, ...meta },
+        meta: { noErrorToast: true, invalidation: "none", ...meta },
     });
 };
 
@@ -49,7 +48,7 @@ export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorC
             const { error } = await authClient.signIn.social({ provider, ...callbacks });
             if (error) throw error;
         },
-        meta,
+        meta: { invalidation: "none", ...meta },
     });
 };
 
@@ -61,6 +60,7 @@ export const useResendVerificationEmailMutation = (callbackURL: string, meta?: M
             if (error) throw error;
         },
         meta: {
+            invalidation: "none",
             successToastMessage: "If the account still needs verification, a new email is on its way.",
             ...meta,
         },
@@ -69,15 +69,13 @@ export const useResendVerificationEmailMutation = (callbackURL: string, meta?: M
 
 
 export const useDisconnectAppMutation = (meta?: MutationMeta) => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: (clientId: string) => disconnectApp({ data: { clientId } }),
         meta: {
+            invalidation: "active",
             successToastMessage: "App disconnected.",
             ...meta,
         },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: connectedAppsOptions.queryKey }),
     });
 };
 
@@ -95,6 +93,7 @@ export const useMcpConsentMutation = ({ oauthQuery, scopes, readOnly }: { oauthQ
 
             return data;
         },
+        meta: { invalidation: "none" },
         onSuccess: result => window.location.assign(result.url),
     });
 };

@@ -60,7 +60,7 @@ interface AchievementPageContentProps {
 
 
 function AchievementPageContent({ username, apiData, activeTab, onNavigateCategory }: AchievementPageContentProps) {
-    const view = useAchievementsPage({ username, apiData, activeTab, onNavigateCategory });
+    const view = useAchievementsPage({ apiData, activeTab, onNavigateCategory });
 
     return (
         <div className="mb-12 flex flex-col pt-8">

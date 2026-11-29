@@ -40,7 +40,7 @@ function CollectionEditPage() {
     const { fromCommunity } = Route.useSearch();
     const { collectionDetailsQueryOptions } = Route.useRouteContext();
     const apiData = useSuspenseQuery(collectionDetailsQueryOptions).data;
-    const updateMutation = useUpdateCollectionMutation(collectionId, { noErrorToast: true });
+    const updateMutation = useUpdateCollectionMutation({ noErrorToast: true });
     const form = useForm<CreateCollection>({
         resolver: zodResolver(createCollectionSchema),
         defaultValues: {

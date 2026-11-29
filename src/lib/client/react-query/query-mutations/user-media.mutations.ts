@@ -2,21 +2,21 @@ import {Tag} from "@/lib/types/media-common.types";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {captureEvent} from "@/lib/client/analytics";
 import {toast} from "@/lib/client/components/ui/toast";
+import {MediaType, TagAction} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {UpdatePayload} from "@/lib/types/user-media.types";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {toActivityDisplayValue} from "@/lib/utils/media/activity";
-import {MediaType, TagAction, UpdateType} from "@/lib/utils/enums";
 import {postUpdateUserBookDetails} from "@/lib/server/functions/books";
-import {maybeTriggerNightOwl} from "@/lib/client/achievements/achievement-toasts";
+import {invalidateAppQueries} from "@/lib/client/react-query/query-client";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
+import {loggedActivityUpdateTypes, updateUserMediaSchema} from "@/lib/schemas";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
+import {maybeTriggerNightOwl} from "@/lib/client/achievements/achievement-toasts";
 import {tvSeasonsOptions} from "@/lib/client/react-query/query-options/tv-seasons.options";
-import {loggedActivityUpdateTypes, SimpleSearch, updateUserMediaSchema} from "@/lib/schemas";
-import {profilePinsOptions} from "@/lib/client/react-query/query-options/profile-pins.options";
 import {requestActivityCorrection} from "@/lib/client/components/activity/MonthlyActivityCorrection";
-import {createUserMediaCache, userMediaEditKey, invalidateUserProgressQueries} from "@/lib/client/react-query/query-mutations/user-media-cache";
-import {allUpdatesOptions, historyOptions, profileOptions, profileRecentFeedOptions, tagNamesOptions} from "@/lib/client/react-query/query-options";
+import {createUserMediaCache, userMediaEditKey} from "@/lib/client/react-query/query-mutations/user-media-cache";
+import {historyOptions, profileRecentFeedOptions, tagNamesOptions} from "@/lib/client/react-query/query-options";
 import {
     postAddMediaToList,
     postDeleteUserUpdates,
@@ -40,7 +40,7 @@ export const useDeleteProfileUpdateMutation = (username: string) => {
 
     return useMutation({
         mutationFn: postDeleteUserUpdates,
-        onSuccess: async (data, variables) => {
+        onSuccess: (data, variables) => {
             queryClient.setQueryData(profileRecentFeedOptions(username).queryKey, (oldData) => {
                 if (!oldData) return;
 
@@ -51,44 +51,29 @@ export const useDeleteProfileUpdateMutation = (username: string) => {
 
                 return userUpdates;
             });
-
-            await queryClient.invalidateQueries({ queryKey: ["allUpdates", username] });
         },
     });
 };
 
 
-export const useDeleteAllUpdatesMutation = (username: string, filters: SimpleSearch) => {
-    const queryClient = useQueryClient();
-
+export const useDeleteAllUpdatesMutation = () => {
     return useMutation({
         mutationFn: postDeleteUserUpdates,
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(username).queryKey }),
-                queryClient.invalidateQueries({ queryKey: allUpdatesOptions(username, filters).queryKey }),
-            ]);
-        },
+        meta: { invalidation: "active" },
     });
 };
 
 
 export const useDeleteHistoryUpdatesMutation = (mediaType: MediaType, mediaId: number) => {
-    const { currentUser } = useAuth();
     const queryClient = useQueryClient();
 
     return useMutation({
         mutationFn: postDeleteUserUpdates,
-        onSuccess: async (_data, variables) => {
+        onSuccess: (_data, variables) => {
             queryClient.setQueryData(historyOptions(mediaType, mediaId).queryKey, (oldData) => {
                 if (!oldData) return;
-                return [...oldData.filter((history) => history.id !== variables.data.updateIds[0])];
+                return oldData.filter((history) => history.id !== variables.data.updateIds[0]);
             });
-
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(currentUser!.name).queryKey }),
-                queryClient.invalidateQueries({ queryKey: ["allUpdates", currentUser!.name] }),
-            ]);
         },
     });
 };
@@ -105,14 +90,6 @@ export const useAddMediaToListMutation = (source: "details" | "quick_add" = "det
             captureEvent("media_added", { media_type: variables.data.mediaType, source });
             maybeTriggerNightOwl(queryClient, currentUser?.id);
             await createUserMediaCache(queryClient, currentUser!.name, variables.data.mediaType, data.mediaId).add();
-
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: profileOptions(currentUser!.name).queryKey }),
-                invalidateUserProgressQueries(queryClient, currentUser!.name),
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-                queryClient.invalidateQueries({ queryKey: ["listFilters", variables.data.mediaType, currentUser!.name] }),
-            ]);
         }
     });
 };
@@ -128,21 +105,8 @@ export const useRemoveMediaFromListMutation = (mediaType: MediaType, mediaId: nu
         meta: {
             successToastMessage: "Media removed from your list!",
         },
-        onSuccess: async (_data, variables) => {
+        onSuccess: async () => {
             await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).remove();
-
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: profileOptions(currentUser!.name).queryKey }),
-                invalidateUserProgressQueries(queryClient, currentUser!.name),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["userList", variables.data.mediaType] }),
-                queryClient.invalidateQueries({ queryKey: ["listFilters", variables.data.mediaType, currentUser!.name] }),
-                queryClient.invalidateQueries({ queryKey: ["tagsView", variables.data.mediaType, currentUser!.name] }),
-                queryClient.invalidateQueries({ queryKey: tagNamesOptions(variables.data.mediaType, false).queryKey }),
-                queryClient.invalidateQueries({ queryKey: ["tvSeasons", variables.data.mediaType, variables.data.mediaId] }),
-                queryClient.invalidateQueries({ queryKey: ["achievementPage"], refetchType: "none" }),
-            ]);
         }
     });
 };
@@ -154,6 +118,7 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
 
     return useMutation({
         mutationKey: userMediaEditKey(mediaType, mediaId),
+        meta: { invalidation: "none" },
         mutationFn: async ({ payload }: UpdatePayload) => {
             const activityUpdate = loggedActivityUpdateTypes.has(payload.type);
 
@@ -206,43 +171,31 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
             queryClient.cancelQueries({ queryKey: historyOptions(mediaType, mediaId).queryKey }),
             queryClient.cancelQueries({ queryKey: ["tvSeasons", mediaType, mediaId, currentUser!.id] }),
         ]),
-        onSuccess: async (data, variables) => {
+        onSuccess: async (data) => {
             if (!data) return;
 
             captureEvent("media_updated", { media_type: mediaType, source: options.source ?? "details" });
             maybeTriggerNightOwl(queryClient, currentUser?.id);
 
-            const { payload } = variables;
-            const activityUpdate = loggedActivityUpdateTypes.has(payload.type);
-
-            // Cancel reads started during the save before installing the authoritative response.
+            // Mark derived screens stale first, then install authoritative editor caches as fresh.
             await Promise.all([
-                createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).update(data.userMedia),
+                invalidateAppQueries(queryClient, { refetchType: "none" }),
                 queryClient.cancelQueries({ queryKey: historyOptions(mediaType, mediaId).queryKey }),
                 queryClient.cancelQueries({ queryKey: ["tvSeasons", mediaType, mediaId, currentUser!.id] }),
             ]);
 
-            queryClient.setQueryData(historyOptions(mediaType, mediaId).queryKey, data.history);
+            await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).update(data.userMedia);
+
+            if (data.history) {
+                queryClient.setQueryData(historyOptions(mediaType, mediaId).queryKey, data.history);
+            }
 
             if ((mediaType === MediaType.SERIES || mediaType === MediaType.ANIME) && data.seasons) {
                 queryClient.setQueryData(tvSeasonsOptions(mediaType, mediaId, currentUser!.id).queryKey, data.seasons);
             }
 
-            // Secondary screens refresh on next visit, visible feed updates in background
-            void Promise.all([
-                invalidateUserProgressQueries(queryClient, currentUser!.name, {
-                    refetchContinue: false,
-                    refetchSecondary: false,
-                    progressChanged: activityUpdate,
-                }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"], refetchType: "none" }),
-                ...(payload.type === UpdateType.FAVORITE
-                    ? [queryClient.invalidateQueries({ queryKey: profileOptions(currentUser!.name).queryKey, refetchType: "none" })] : []),
-                ...(payload.type === UpdateType.PLATFORM
-                    ? [queryClient.invalidateQueries({ queryKey: ["listFilters", mediaType, currentUser!.name], refetchType: "none" })] : []),
-                ...(activityUpdate
-                    ? [queryClient.invalidateQueries({ queryKey: ["monthly-activity"], refetchType: "none" })] : []),
-            ]);
+            // Visible feed on profile updates in background without blocking consecutive edits.
+            void queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(currentUser!.name).queryKey });
         },
     });
 };
@@ -279,16 +232,9 @@ export const useUpdateCustomCoverMutation = (mediaType: MediaType, mediaId: numb
                 ...(data.customCover ? { imageCover: data.customCover } : {}),
             });
 
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: profileOptions(currentUser!.name).queryKey }),
-                queryClient.invalidateQueries({ queryKey: ["continue", currentUser!.name] }),
-                queryClient.invalidateQueries({ queryKey: ["dynamic-lists"], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: ["dynamic-lists", "user", currentUser!.name] }),
-                queryClient.invalidateQueries({ queryKey: profilePinsOptions(currentUser!.name).queryKey }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                ...(!data.customCover ? [queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] })] : []),
-            ]);
+            if (!data.customCover) {
+                await queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] });
+            }
         },
     });
 };
@@ -318,14 +264,6 @@ export const useUpdateUserBookDetailsMutation = (mediaId: number, meta?: Mutatio
                 customPublisher: data.customPublisher,
                 customReleaseDate: data.customReleaseDate,
             });
-
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: profileOptions(currentUser!.name).queryKey }),
-                invalidateUserProgressQueries(queryClient, currentUser!.name),
-                queryClient.invalidateQueries({ queryKey: ["listFilters", MediaType.BOOKS, currentUser!.name] }),
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-            ]);
         },
     });
 };
@@ -349,25 +287,14 @@ export const useEditTagMutation = (mediaType: MediaType, mediaId?: number, meta?
             if (mediaId !== undefined && (action === TagAction.ADD || action === TagAction.DELETE_ONE)) {
                 await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).editTag(tag, action);
             }
-
-            // Membership changes update the editor locally; other screens refresh on their next visit.
-            const refetchType = mediaId !== undefined ? "none" : "active";
-
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["tagsView", mediaType, currentUser!.name], refetchType }),
-                queryClient.invalidateQueries({ queryKey: ["dynamic-lists"], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: ["dynamic-lists", "user", currentUser!.name], refetchType }),
-                queryClient.invalidateQueries({ queryKey: profilePinsOptions(currentUser!.name).queryKey, refetchType }),
-                queryClient.invalidateQueries({ queryKey: ["listFilters", mediaType, currentUser!.name], refetchType }),
-
-                // Per-entry edits refresh when the media dialog closes, keeping the item available to edit.
-                queryClient.invalidateQueries({
-                    queryKey: ["userList", mediaType, currentUser!.name],
-                    refetchType: action === TagAction.ADD || action === TagAction.DELETE_ONE ? "none" : "active",
-                }),
-
-                queryClient.invalidateQueries({ queryKey: ["details", mediaType], refetchType }),
-            ]);
+            else {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["tagsView", mediaType, currentUser!.name] }),
+                    ...(action === TagAction.RENAME || action === TagAction.DELETE_ALL
+                        ? [queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] })]
+                        : []),
+                ]);
+            }
         }
     })
 };

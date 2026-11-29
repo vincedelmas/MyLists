@@ -15,5 +15,6 @@ export const notificationsOptions = (open: boolean, activeTab: NotifTab) => quer
     queryKey: ["notifications", activeTab],
     queryFn: () => getNotifications({ data: { type: activeTab } }),
     meta: { errorToastMessage: "An error occurred fetching the notifications." },
+    staleTime: 0,
     enabled: open,
 });

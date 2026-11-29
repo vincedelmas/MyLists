@@ -39,10 +39,10 @@ function AllUpdates() {
     const { currentUser } = useAuth();
     const filters = Route.useSearch();
     const { username } = Route.useParams();
+    const deleteUpdateMutation = useDeleteAllUpdatesMutation();
     const { allUpdatesQueryOptions } = Route.useRouteContext();
     const apiData = useSuspenseQuery(allUpdatesQueryOptions).data;
     const [rowSelected, setRowSelected] = useState<RowSelectionState>({});
-    const deleteUpdateMutation = useDeleteAllUpdatesMutation(username, filters);
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
 
     const isCurrent = (currentUser?.name === username);

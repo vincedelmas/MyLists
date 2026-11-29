@@ -22,7 +22,7 @@ interface CollectionActionsProps {
 export const CollectionActions = ({ collection, capabilities, fromCommunity, onDeleted }: CollectionActionsProps) => {
     const confirm = useConfirm();
     const { currentUser } = useAuth();
-    const deleteMutation = useDeleteCollectionMutation(collection.id);
+    const deleteMutation = useDeleteCollectionMutation();
 
     const isOwner = currentUser?.id === collection.ownerId;
     const loading = useDelayedLoading(deleteMutation.isPending);

@@ -33,9 +33,9 @@ function UserManagementPage() {
     const { completeSignIn } = useAuth();
     const { usersQueryOptions } = Route.useRouteContext();
 
+    const updateUserMutation = useAdminUpdateUserMutation();
     const apiData = useSuspenseQuery(usersQueryOptions).data;
     const impersonateMutation = useAdminImpersonateUserMutation();
-    const updateUserMutation = useAdminUpdateUserMutation(filters);
 
     const isPending = updateUserMutation.isPending || impersonateMutation.isPending;
     const globalPayload = updateUserMutation.isPending && updateUserMutation.variables?.data.userId === undefined

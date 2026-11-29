@@ -30,7 +30,7 @@ type AdminAuthForm = {
 
 function AdminStepUpPage() {
     const navigate = Route.useNavigate();
-    const adminAuthMutation = useMutation({ mutationFn: adminAuth, meta: { noErrorToast: true } });
+    const adminAuthMutation = useMutation({ mutationFn: adminAuth, meta: { noErrorToast: true, invalidation: "none" } });
     const form = useForm<AdminAuthForm>({
         defaultValues: {
             password: "",

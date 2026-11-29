@@ -34,7 +34,6 @@ export const listFiltersOptions = (mediaType: MediaType, username: string, metad
 export const historyOptions = (mediaType: MediaType, mediaId: number) => queryOptions({
     queryKey: ["onOpenHistory", mediaType, mediaId],
     queryFn: () => getUserMediaHistory({ data: { mediaType, mediaId } }),
-    staleTime: 10 * 1000,
     placeholderData: [],
 });
 

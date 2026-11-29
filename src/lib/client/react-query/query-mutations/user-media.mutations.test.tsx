@@ -1,6 +1,7 @@
 import {beforeEach, afterEach, describe, expect, it, vi} from "vitest";
-import {MutationObserver, QueryClient, QueryObserver} from "@tanstack/react-query";
+import {MutationObserver, type QueryClient, QueryObserver} from "@tanstack/react-query";
 import {MediaType, Status, TagAction, UpdateType} from "@/lib/utils/enums";
+import {createAppQueryClient} from "@/lib/client/react-query/query-client";
 import {createUserMediaCache} from "@/lib/client/react-query/query-mutations/user-media-cache";
 import {tagNamesOptions} from "@/lib/client/react-query/query-options/user-media.options";
 
@@ -39,6 +40,14 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 
 vi.mock("@/lib/client/hooks/use-auth", () => ({ useAuth: () => ({ currentUser: { id: 1, name: "alice" } }) }));
 vi.mock("@/lib/client/components/ui/toast", () => ({ toast: { add: server.toast } }));
+vi.mock("@/lib/client/achievements/achievement-toasts", () => ({
+    maybeTriggerNightOwl: vi.fn(),
+    enqueueAchievementToasts: vi.fn(),
+    invalidateAchievementQueries: vi.fn(),
+}));
+vi.mock("@/lib/client/react-query/query-options/auth.options", () => ({
+    authOptions: { queryKey: ["currentUser"] },
+}));
 vi.mock("@/lib/client/components/activity/MonthlyActivityCorrection", () => ({
     requestActivityCorrection: server.correction,
 }));
@@ -53,6 +62,7 @@ vi.mock("@/lib/server/functions/user-media", () => ({
     postEditUserTag: server.editTag,
     getUserTagNames: server.tagNames,
 }));
+vi.mock("@/lib/server/functions/books", () => ({ postUpdateUserBookDetails: vi.fn() }));
 vi.mock("@/lib/server/functions/tv-seasons", () => ({ getTvSeasons: vi.fn() }));
 vi.mock("@/lib/server/functions/user-monthly-activity", () => ({
     getMonthlyActivityStats: server.activityStats,
@@ -107,7 +117,7 @@ const closeDialog = async (onEdited?: () => Promise<void>) => {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    queryClient = createAppQueryClient({ queries: { staleTime: Infinity, retry: false } });
     editing = createUserMediaCache(queryClient, "alice", MediaType.SERIES, 1).startEditing();
     queryClient.setQueryData(queryKey, initialList);
     fetchList = vi.fn().mockResolvedValue(refreshedList);
@@ -122,88 +132,86 @@ afterEach(() => {
 });
 
 describe("list filter freshness", () => {
-    it("reloads tag names and counts after removing the last tagged title", async () => {
+    it("marks tag names and counts stale for next load after removing the last tagged title", async () => {
         const namesOptions = tagNamesOptions(MediaType.MOVIES, true);
         const tagsKey = ["tagsView", MediaType.MOVIES, "alice"];
-        const otherUserKey = ["tagsView", MediaType.MOVIES, "bob"];
-        const otherMediaKey = tagNamesOptions(MediaType.BOOKS, true).queryKey;
+        const excludedKey = ["currentUser"];
         queryClient.setQueryData(namesOptions.queryKey, [{ name: "Favorites" }]);
         queryClient.setQueryData(tagsKey, [{ tagName: "Favorites", totalCount: 1 }]);
-        for (const key of [otherUserKey, otherMediaKey]) queryClient.setQueryData(key, []);
+        queryClient.setQueryData(excludedKey, { id: 1, name: "alice" });
         const fetchTags = vi.fn().mockResolvedValue([]);
-        const observer = new QueryObserver(queryClient, { queryKey: tagsKey, queryFn: fetchTags });
-        const unsubscribeTags = observer.subscribe(() => {});
 
-        try {
-            server.remove.mockResolvedValueOnce(undefined);
-            server.tagNames.mockResolvedValueOnce([]);
-            await useRemoveMediaFromListMutation(MediaType.MOVIES, 3)
-                .mutateAsync({ data: { mediaType: MediaType.MOVIES, mediaId: 3 } });
+        server.remove.mockResolvedValueOnce(undefined);
+        server.tagNames.mockResolvedValueOnce([]);
+        await useRemoveMediaFromListMutation(MediaType.MOVIES, 3)
+            .mutateAsync({ data: { mediaType: MediaType.MOVIES, mediaId: 3 } });
 
-            expect(fetchTags).toHaveBeenCalledTimes(1);
-            expect(queryClient.getQueryData(tagsKey)).toEqual([]);
-            expect(await queryClient.query(namesOptions)).toEqual([]);
-            expect(server.tagNames).toHaveBeenCalledTimes(1);
-            expect(queryClient.getQueryState(otherUserKey)?.isInvalidated).toBe(false);
-            expect(queryClient.getQueryState(otherMediaKey)?.isInvalidated).toBe(false);
-        }
-        finally { unsubscribeTags(); }
+        expect(queryClient.getQueryState(tagsKey)?.isInvalidated).toBe(true);
+        expect(await queryClient.query({ queryKey: tagsKey, queryFn: fetchTags })).toEqual([]);
+        expect(fetchTags).toHaveBeenCalledTimes(1);
+        expect(await queryClient.query(namesOptions)).toEqual([]);
+        expect(server.tagNames).toHaveBeenCalledTimes(1);
+        expect(queryClient.getQueryState(excludedKey)?.isInvalidated).toBe(false);
     });
 
     it.each([TagAction.RENAME, TagAction.DELETE_ALL])("refreshes tracking tags and cached tag names after %s", async action => {
         const listKey = ["userList", MediaType.MOVIES, "alice", {}];
         const detailsKey = ["details", MediaType.MOVIES, 3];
-        const otherUserKey = ["userList", MediaType.MOVIES, "bob", {}];
-        const otherMediaKey = ["userList", MediaType.BOOKS, "alice", {}];
         const namesKey = ["tagNames", MediaType.MOVIES];
         const pinsKey = profilePinsOptions("alice").queryKey;
-        const otherPinsKey = profilePinsOptions("bob").queryKey;
+        const excludedKey = ["navSearch", "test"];
         const previous = [{ name: "Old name" }, { name: "Keep" }];
         const tags = action === TagAction.RENAME ? [{ name: "New name" }, { name: "Keep" }] : [{ name: "Keep" }];
         queryClient.setQueryData(namesKey, previous);
-        for (const key of [pinsKey, otherPinsKey]) queryClient.setQueryData(key, { items: [], activeMediaTypes: [] });
-        for (const key of [listKey, detailsKey, otherUserKey, otherMediaKey]) queryClient.setQueryData(key, { tags: previous });
+        queryClient.setQueryData(pinsKey, { items: [], activeMediaTypes: [] });
+        queryClient.setQueryData(excludedKey, { data: [] });
+        for (const key of [listKey, detailsKey]) queryClient.setQueryData(key, { tags: previous });
+        const fetchMoviesList = vi.fn().mockResolvedValue({ tags });
+        const stopMoviesList = new QueryObserver(queryClient, { queryKey: listKey, queryFn: fetchMoviesList }).subscribe(() => {});
         server.editTag.mockResolvedValueOnce({ tagNames: tags });
 
-        await useEditTagMutation(MediaType.MOVIES).mutateAsync({
-            action,
-            tag: action === TagAction.RENAME ? { name: "New name", oldName: "Old name" } : { name: "Old name" },
-        });
+        try {
+            await useEditTagMutation(MediaType.MOVIES).mutateAsync({
+                action,
+                tag: action === TagAction.RENAME ? { name: "New name", oldName: "Old name" } : { name: "Old name" },
+            });
 
-        expect(queryClient.getQueryData(namesKey)).toEqual(tags);
-        expect(server.tagNames).not.toHaveBeenCalled();
-        expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(detailsKey)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(otherUserKey)?.isInvalidated).toBe(false);
-        expect(queryClient.getQueryState(otherMediaKey)?.isInvalidated).toBe(false);
-        expect(queryClient.getQueryState(pinsKey)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(otherPinsKey)?.isInvalidated).toBe(false);
+            expect(queryClient.getQueryData(namesKey)).toEqual(tags);
+            expect(queryClient.getQueryState(namesKey)?.isInvalidated).toBe(false);
+            expect(server.tagNames).not.toHaveBeenCalled();
+            expect(fetchMoviesList).toHaveBeenCalledTimes(1);
+            expect(queryClient.getQueryState(detailsKey)?.isInvalidated).toBe(true);
+            expect(queryClient.getQueryState(pinsKey)?.isInvalidated).toBe(true);
+            expect(queryClient.getQueryState(excludedKey)?.isInvalidated).toBe(false);
+        }
+        finally { stopMoviesList(); }
     });
 
 });
 
 describe("profile progress refresh", () => {
-it.each([Status.IN_PROGRESS, Status.COMPLETED])("marks secondary progress stale and refreshes only the feed (%s)", async status => {
-        const progressKeys = [
+    it.each([Status.IN_PROGRESS, Status.COMPLETED])("marks derived views stale without refetching and refreshes only the feed (%s)", async status => {
+        const backgroundKeys = [
             ["continue", "alice"],
-            ["profile", "recent-feed", "alice"],
+            ["profile", "alice"],
             ["profile", "summary", "alice"],
             ["profile", "header", "alice"],
             ["userList", "header", "alice", MediaType.SERIES],
             ["allUpdates", "alice", {}],
             [...profilePinsOptions("alice").queryKey],
+            ["year-recap", "alice", 2026, "all"],
+            ["monthly-activity", "alice", "stats", {}],
         ];
-        const stableKeys = [
-            ["profile", "alice"],
-            ["profile", "bob"],
-            ["profile", "recent-feed", "bob"],
-            ["profile", "summary", "bob"],
-            ["profile", "header", "bob"],
-            ["userList", "header", "bob", MediaType.SERIES],
-            ["continue", "bob"],
-            [...profilePinsOptions("bob").queryKey],
+        const excludedKeys = [
+            ["currentUser"],
+            ["authMethods"],
+            ["navSearch", "test"],
+            ["gameHltb", 1, null],
+            ["admin", "tasks"],
         ];
-        const queries = [...progressKeys, ...stableKeys].map(key => {
+        const feedKey = ["profile", "recent-feed", "alice"];
+        const allKeys = [feedKey, ...backgroundKeys, ...excludedKeys];
+        const queries = allKeys.map(key => {
             queryClient.setQueryData(key, { version: "before" });
             const fetch = vi.fn().mockResolvedValue({ version: "after" });
             const observer = new QueryObserver(queryClient, { queryKey: key, queryFn: fetch });
@@ -215,16 +223,14 @@ it.each([Status.IN_PROGRESS, Status.COMPLETED])("marks secondary progress stale 
             await useUpdateUserMediaMutation(MediaType.SERIES, 1)
                 .mutateAsync({ payload: { type: UpdateType.TV, currentEpisode: 10 } });
 
-            for (const query of queries.slice(0, progressKeys.length)) {
-                if (query.key[1] === "recent-feed") {
-                    await vi.waitFor(() => expect(queryClient.getQueryData(query.key)).toEqual({ version: "after" }));
-                }
-                else {
-                    expect(query.fetch).not.toHaveBeenCalled();
-                    expect(queryClient.getQueryState(query.key)?.isInvalidated).toBe(true);
-                }
+            await vi.waitFor(() => expect(queryClient.getQueryData(feedKey)).toEqual({ version: "after" }));
+
+            for (const query of queries.slice(1, 1 + backgroundKeys.length)) {
+                expect(query.fetch).not.toHaveBeenCalled();
+                expect(queryClient.getQueryState(query.key)?.isInvalidated).toBe(true);
+                expect(queryClient.getQueryData(query.key)).toEqual({ version: "before" });
             }
-            for (const query of queries.slice(progressKeys.length)) {
+            for (const query of queries.slice(1 + backgroundKeys.length)) {
                 expect(query.fetch).not.toHaveBeenCalled();
                 expect(queryClient.getQueryState(query.key)?.isInvalidated).toBe(false);
                 expect(queryClient.getQueryData(query.key)).toEqual({ version: "before" });
@@ -323,17 +329,32 @@ describe("immediate saved media feedback", () => {
         }
     });
 
-    it("does not invalidate progress-only queries for a rating edit", async () => {
-        const stable = [["continue", "alice"], ["release-calendar", "alice"], ["profile", "header", "alice"],
-            ["userList", "header", "alice", MediaType.SERIES], ["monthly-activity", "alice"], ["tvSeasons", MediaType.SERIES, 1]];
-        for (const key of stable) queryClient.setQueryData(key, { before: true });
-        const summaryKey = ["profile", "summary", "alice"];
-        queryClient.setQueryData(summaryKey, { average: 4 });
-        server.update.mockResolvedValueOnce({ kind: "saved", userMedia: { ...item, rating: 8 } });
-        await useUpdateUserMediaMutation(MediaType.SERIES, 1)
-            .mutateAsync({ payload: { type: UpdateType.RATING, rating: 8 } });
-        for (const key of stable) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
-        expect(queryClient.getQueryState(summaryKey)?.isInvalidated).toBe(true);
+    it("marks derived queries stale in background without refetching and keeps excluded static queries fresh", async () => {
+        const backgroundKeys = [["continue", "alice"], ["release-calendar", "alice"], ["profile", "header", "alice"],
+            ["userList", "header", "alice", MediaType.SERIES], ["monthly-activity", "alice"], ["profile", "summary", "alice"]];
+        const excludedKeys = [["currentUser"], ["navSearch", "series"], ["authMethods"]];
+        const activeWatchers = [...backgroundKeys, ...excludedKeys].map(key => {
+            queryClient.setQueryData(key, { before: true });
+            const fetch = vi.fn().mockResolvedValue({ after: true });
+            const observer = new QueryObserver(queryClient, { queryKey: key, queryFn: fetch });
+            return { key, fetch, unsubscribe: observer.subscribe(() => {}) };
+        });
+
+        try {
+            server.update.mockResolvedValueOnce({ kind: "saved", userMedia: { ...item, rating: 8 } });
+            await useUpdateUserMediaMutation(MediaType.SERIES, 1)
+                .mutateAsync({ payload: { type: UpdateType.RATING, rating: 8 } });
+
+            for (const watcher of activeWatchers.slice(0, backgroundKeys.length)) {
+                expect(watcher.fetch).not.toHaveBeenCalled();
+                expect(queryClient.getQueryState(watcher.key)?.isInvalidated).toBe(true);
+            }
+            for (const watcher of activeWatchers.slice(backgroundKeys.length)) {
+                expect(watcher.fetch).not.toHaveBeenCalled();
+                expect(queryClient.getQueryState(watcher.key)?.isInvalidated).toBe(false);
+            }
+        }
+        finally { activeWatchers.forEach(watcher => watcher.unsubscribe()); }
     });
 });
 
@@ -425,6 +446,25 @@ describe("media identity cache synchronization", () => {
         expect(queryClient.getQueryData(detailsKey)).toEqual({ media: {}, userMedia: null });
     });
 
+    it("refetches a mounted tracking list and its header after removal so pagination and level stay fresh", async () => {
+        const headerKey = ["userList", "header", "alice", MediaType.SERIES];
+        queryClient.setQueryData(headerKey, { timeSpent: 120 });
+        const fetchHeader = vi.fn().mockResolvedValue({ timeSpent: 60 });
+        const stopHeader = new QueryObserver(queryClient, { queryKey: headerKey, queryFn: fetchHeader }).subscribe(() => {});
+        server.remove.mockResolvedValueOnce(undefined);
+
+        try {
+            await useRemoveMediaFromListMutation(MediaType.SERIES, 1)
+                .mutateAsync({ data: { mediaType: MediaType.SERIES, mediaId: 1 } });
+
+            expect(fetchList).toHaveBeenCalledTimes(1);
+            expect(fetchHeader).toHaveBeenCalledTimes(1);
+            expect(queryClient.getQueryData(queryKey)).toEqual(refreshedList);
+            expect(queryClient.getQueryData(headerKey)).toEqual({ timeSpent: 60 });
+        }
+        finally { stopHeader(); }
+    });
+
     it.each([TagAction.ADD, TagAction.DELETE_ONE])("updates editor tags after %s and preserves list tag IDs until close", async action => {
         const detailsKey = ["details", MediaType.SERIES, 1];
         const tag = { name: "Favorites" };
@@ -483,12 +523,15 @@ describe("editor refresh decisions", () => {
         expect(fetchList).not.toHaveBeenCalled();
     });
 
-    it("does not refresh after a cancelled correction", async () => {
+    it("does not refresh or invalidate after a cancelled correction", async () => {
+        const summaryKey = ["profile", "summary", "alice"];
+        queryClient.setQueryData(summaryKey, { average: 4 });
         server.update.mockResolvedValueOnce({ kind: "correction-required", preview: { version: "a".repeat(64) } });
         server.correction.mockResolvedValueOnce(null);
         await useUpdateUserMediaMutation(MediaType.SERIES, 1)
             .mutateAsync({ payload: { type: UpdateType.TV, currentEpisode: 3 } });
         expect(server.capture).not.toHaveBeenCalled();
+        expect(queryClient.getQueryState(summaryKey)?.isInvalidated).toBe(false);
         await closeDialog();
         expect(fetchList).not.toHaveBeenCalled();
     });

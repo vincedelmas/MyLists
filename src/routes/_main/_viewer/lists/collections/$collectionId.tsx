@@ -61,7 +61,7 @@ function CollectionViewer() {
     const { isAnonymous, currentUser } = useAuth();
     const { fromCommunity, ...filters } = Route.useSearch();
     const countedCollection = useRef<number | null>(null);
-    const { mutate: recordView } = useMutation({ mutationFn: postRecordCollectionView, meta: { noErrorToast: true } });
+    const { mutate: recordView } = useMutation({ mutationFn: postRecordCollectionView, meta: { noErrorToast: true, invalidation: "none" } });
 
     useEffect(() => {
         if (countedCollection.current === collectionId) return;
@@ -70,7 +70,7 @@ function CollectionViewer() {
     }, [collectionId, recordView]);
 
     const searchInput = useSearchNavigate(filters);
-    const copyMutation = useCopyCollectionMutation(collectionId);
+    const copyMutation = useCopyCollectionMutation();
     const [filtersOpen, setFiltersOpen] = useState(false);
 
     const { collectionDetailsQueryOptions } = Route.useRouteContext();

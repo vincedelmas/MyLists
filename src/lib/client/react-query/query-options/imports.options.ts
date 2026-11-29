@@ -4,13 +4,16 @@ import {getAllUserJobs, getImportJob, getImportJobIssues} from "@/lib/server/fun
 
 
 export const importJobsQueryKey = ["imports", "jobs"] as const;
+
 export const importJobQueryKey = (jobId: number) => ["imports", "job", jobId] as const;
+
 export const importJobIssuesQueryKey = (jobId: number) => ["imports", "job", jobId, "issues"] as const;
 
 
 export const allUserJobsOptions = (enabled = true) => queryOptions({
     queryKey: importJobsQueryKey,
     queryFn: () => getAllUserJobs(),
+    staleTime: 5 * 1000,
     enabled,
 });
 
@@ -18,6 +21,7 @@ export const allUserJobsOptions = (enabled = true) => queryOptions({
 export const importJobOptions = (jobId: number, enabled = true) => queryOptions({
     queryKey: importJobQueryKey(jobId),
     queryFn: () => getImportJob({ data: { jobId } }),
+    staleTime: 5 * 1000,
     enabled,
 });
 
@@ -31,5 +35,6 @@ export const importJobIssuesOptions = (jobId: number, pagination: Pagination = {
             perPage: pagination.perPage ?? 25,
         },
     }),
+    staleTime: 5 * 1000,
     enabled,
 });

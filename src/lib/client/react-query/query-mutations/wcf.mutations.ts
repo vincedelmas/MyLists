@@ -1,47 +1,35 @@
-import {useMutation, useQueryClient} from "@tanstack/react-query";
-import {whichCameFirstOptions} from "@/lib/client/react-query/query-options";
+import {useMutation} from "@tanstack/react-query";
 import {postAbandonWhichCameFirstRun, postAnswerWhichCameFirstRound, postResetWhichCameFirstStats, postStartWhichCameFirstRun} from "@/lib/server/functions/which-came-first";
 
 
 export const useStartWCFRunMutation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postStartWhichCameFirstRun,
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: whichCameFirstOptions.queryKey });
-        },
+        meta: { invalidation: "active" },
     });
 };
 
 
 export const useAnswerWCFRoundMutation = () => useMutation({
     mutationFn: postAnswerWhichCameFirstRound,
+    meta: { invalidation: "none" },
 });
 
 
 export const useAbandonWCFRunMutation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postAbandonWhichCameFirstRun,
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: whichCameFirstOptions.queryKey })
-        },
+        meta: { invalidation: "active" },
     });
 };
 
 
 export const useResetWCFStatsMutation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postResetWhichCameFirstStats,
         meta: {
+            invalidation: "active",
             successToastMessage: "Which Came First statistics reset.",
-        },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: whichCameFirstOptions.queryKey });
         },
     });
 };

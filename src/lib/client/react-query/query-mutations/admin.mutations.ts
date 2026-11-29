@@ -1,10 +1,7 @@
-import {SearchType} from "@/lib/schemas";
-import {MediaType} from "@/lib/utils/enums";
 import {toast} from "@/lib/client/components/ui/toast";
 import type {AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
-import {mediaDetailsOptions} from "@/lib/client/react-query/query-options/media.options";
-import {adminArchivedTasksOptions, adminYearRecapReleasesOptions, userAdminOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {adminArchivedTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
     postAdminDeleteArchivedTask,
     postAdminDismissBookMergeSuggestion,
@@ -20,25 +17,20 @@ import {
 export const useAdminImpersonateUserMutation = () => {
     return useMutation({
         mutationFn: postImpersonateUser,
+        meta: { invalidation: "none" },
     });
-}
+};
 
 
-export const useAdminUpdateMediaCoverMutation = (mediaType: MediaType, mediaId: number, onSuccess?: () => void) => {
-    const queryClient = useQueryClient();
-
+export const useAdminUpdateMediaCoverMutation = (onSuccess?: () => void) => {
     return useMutation({
         mutationFn: postAdminUpdateMediaCover,
-        meta: { noErrorToast: true, successToastMessage: "Cover saved." },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["release-calendar"] }),
-                queryClient.invalidateQueries({ queryKey: ["userList", mediaType] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "missing-covers"] }),
-                queryClient.invalidateQueries({ queryKey: mediaDetailsOptions(mediaType, mediaId).queryKey }),
-            ]);
-            onSuccess?.();
+        meta: {
+            noErrorToast: true,
+            invalidation: "active",
+            successToastMessage: "Cover saved.",
         },
+        onSuccess: () => onSuccess?.(),
     });
 };
 
@@ -61,18 +53,9 @@ export const useAdminMergeBooksMutation = (onSuccess?: (result: AdminBookMergeRe
                 title: `Merged ${result.mergedBookCount} ${result.mergedBookCount === 1 ? "book" : "books"} into #${result.targetBookId}`,
             });
 
+            // Clear selected sources before refreshing so the merge preview doesn't re-query deleted IDs.
             onSuccess?.(result);
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "book-merge-preview"], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "missing-covers"] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "media-overview"] }),
-                queryClient.invalidateQueries({ queryKey: ["details", MediaType.BOOKS] }),
-                queryClient.invalidateQueries({ queryKey: ["userList", MediaType.BOOKS] }),
-                queryClient.invalidateQueries({ queryKey: ["continue"] }),
-                queryClient.invalidateQueries({ queryKey: ["dynamic-lists"] }),
-                queryClient.invalidateQueries({ queryKey: ["collections"] }),
-            ]);
+            await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
         },
     });
 };
@@ -84,36 +67,27 @@ export const useAdminDismissBookMergeSuggestionMutation = () => {
     return useMutation({
         mutationFn: postAdminDismissBookMergeSuggestion,
         meta: { successToastMessage: "Suggestion dismissed." },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
-        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] }),
     });
 };
 
 
 export const useAdminUpdateYearRecapReleaseMutation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postAdminUpdateYearRecapRelease,
-        meta: { successToastMessage: "Year recap release updated." },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap-releases"] }),
-                queryClient.invalidateQueries({ queryKey: adminYearRecapReleasesOptions.queryKey }),
-            ]);
+        meta: {
+            invalidation: "active",
+            successToastMessage: "Year recap release updated.",
         },
     });
 };
 
 
-export const useAdminUpdateUserMutation = (filters: SearchType) => {
-    const queryClient = useQueryClient();
-
+export const useAdminUpdateUserMutation = () => {
     return useMutation({
         mutationFn: postAdminUpdateUser,
-        onSuccess: async (_data, variables) => {
+        meta: { invalidation: "active" },
+        onSuccess: (_data, variables) => {
             if (variables.data.userId) {
                 if (variables.data.payload.deleteUser) {
                     toast.add({ title: "User deleted successfully", type: "success" });
@@ -125,8 +99,6 @@ export const useAdminUpdateUserMutation = (filters: SearchType) => {
             else {
                 toast.add({ title: "Global flag updated successfully", type: "success" });
             }
-
-            return queryClient.invalidateQueries({ queryKey: userAdminOptions(filters).queryKey })
         },
     });
 };
@@ -149,12 +121,8 @@ export const useAdminTriggerTaskMutation = (meta?: MutationMeta) => {
 
 
 export const useAdminDeleteTaskMutation = () => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postAdminDeleteArchivedTask,
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: adminArchivedTasksOptions.queryKey });
-        },
+        meta: { invalidation: "active" },
     });
 };

@@ -1,4 +1,4 @@
-import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
+import {MutationMeta, useMutation} from "@tanstack/react-query";
 import {
     postAddMonthlyActivity,
     postBulkHideActivity,
@@ -8,73 +8,47 @@ import {
 
 
 export const useAddMonthlyActivityMutation = (meta?: MutationMeta) => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postAddMonthlyActivity,
         meta: {
+            invalidation: "active",
             successToastMessage: "Monthly activity added!",
             ...meta,
-        },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-            ]);
         },
     });
 };
 
 
 export const useUpdateMonthlyActivityMutation = (meta?: MutationMeta) => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postUpdateMonthlyActivity,
         meta: {
+            invalidation: "active",
             successToastMessage: "Monthly activity updated!",
             ...meta,
-        },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-            ]);
         },
     });
 };
 
 
 export const useRemoveMonthlyActivityMutation = (meta?: MutationMeta) => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postRemoveMonthlyActivity,
         meta: {
+            invalidation: "active",
             successToastMessage: "Media removed from the month!",
             ...meta,
-        },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-            ]);
         },
     });
 };
 
 
 export const useBulkHideActivityMutation = (meta?: MutationMeta) => {
-    const queryClient = useQueryClient();
-
     return useMutation({
         mutationFn: postBulkHideActivity,
-        meta: { ...meta },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"] }),
-                queryClient.invalidateQueries({ queryKey: ["year-recap"] }),
-            ]);
+        meta: {
+            invalidation: "active",
+            ...meta,
         },
     });
 };

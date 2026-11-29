@@ -22,17 +22,17 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/c
 
 
 interface MissingCoverEditorProps {
-    media: AdminMissingCoverMedia;
     onUpdated: () => void;
+    media: AdminMissingCoverMedia;
 }
 
 
 export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps) {
     const suggestionsId = useId();
+    const refreshMutation = useRefreshMediaMutation(onUpdated);
+    const mutation = useAdminUpdateMediaCoverMutation(onUpdated);
     const [mode, setMode] = useState<"link" | "upload">("link");
     const [showOpenLibrary, setShowOpenLibrary] = useState(false);
-    const refreshMutation = useRefreshMediaMutation(media.mediaType, media.mediaId, onUpdated);
-    const mutation = useAdminUpdateMediaCoverMutation(media.mediaType, media.mediaId, onUpdated);
 
     const form = useForm<AdminUpdateMediaCoverInput>({
         resolver: zodResolver(adminUpdateMediaCoverSchema),

@@ -23,7 +23,7 @@ export const RefreshAndEdit = ({ mediaType, mediaId, lastUpdate, isManual = fals
     const now = useNow(10_000);
     const { currentUser } = useAuth();
     const isBook = (mediaType === MediaType.BOOKS);
-    const refreshMutation = useRefreshMediaMutation(mediaType, mediaId);
+    const refreshMutation = useRefreshMediaMutation();
     const lastUpdateDate = lastUpdate ? dateFromUTCInput(lastUpdate) : null;
     const isManagerOrAbove = currentUser?.capabilities.editCatalog ?? false;
 

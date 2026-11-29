@@ -5,11 +5,11 @@ import {captureEvent} from "@/lib/client/analytics";
 import {toast} from "@/lib/client/components/ui/toast";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {getContinueMedia, postContinueMedia} from "@/lib/server/functions/continue";
+import {profileRecentFeedOptions} from "@/lib/client/react-query/query-options";
 import {maybeTriggerNightOwl} from "@/lib/client/achievements/achievement-toasts";
-import {historyOptions, mediaDetailsOptions} from "@/lib/client/react-query/query-options";
+import {getContinueMedia, postContinueMedia} from "@/lib/server/functions/continue";
+import {userMediaEditKey} from "@/lib/client/react-query/query-mutations/user-media-cache";
 import type {ContinueItem, continueOptions} from "@/lib/client/react-query/query-options/continue.options";
-import {invalidateUserProgressQueries, userMediaEditKey} from "@/lib/client/react-query/query-mutations/user-media-cache";
 
 
 export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: ContinueItem) => {
@@ -49,20 +49,11 @@ export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: Cont
                 });
             }
 
-            if (readyToComplete) {
-                void queryClient.invalidateQueries({ queryKey: [...queryKey, { preview: true }] });
-            }
-
-            // Refresh visible feed, secondary views reload their stale data when revisited
+            // Keep current page in place while clicking, nav reloads its stale ordering
             void Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["year-recap"], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: ["monthly-activity"], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: ["userList", mediaType], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: ["tvSeasons", mediaType, mediaId], refetchType: "none" }),
-                queryClient.invalidateQueries({ queryKey: historyOptions(mediaType, mediaId).queryKey, refetchType: "none" }),
-                // Keep the current page in place while clicking; navigation reloads its stale ordering.
-                invalidateUserProgressQueries(queryClient, currentUser!.name, { refetchContinue: completed, refetchSecondary: false }),
-                queryClient.invalidateQueries({ queryKey: mediaDetailsOptions(mediaType, mediaId).queryKey, refetchType: "none" }),
+                queryClient.invalidateQueries({ queryKey, refetchType: completed ? "active" : "none" }),
+                ...(readyToComplete ? [void queryClient.invalidateQueries({ queryKey: [...queryKey, { preview: true }] })] : []),
+                queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(currentUser!.name).queryKey }),
             ]);
 
             if (completed) {

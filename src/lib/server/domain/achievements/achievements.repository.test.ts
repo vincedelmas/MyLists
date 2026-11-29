@@ -1,5 +1,5 @@
 import Database from "bun:sqlite";
-import {and, eq} from "drizzle-orm";
+import {and, eq, sql} from "drizzle-orm";
 import * as schema from "@/lib/server/database/schema";
 import {migrate} from "drizzle-orm/bun-sqlite/migrator";
 import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
@@ -177,6 +177,82 @@ describe("flat achievements & permanent unlocks", () => {
 
         const stats = AchievementsRepository.countUnlockedAndRareAchievements(1);
         expect(stats).toEqual({ unlocked: 2, rare: 0 });
+    });
+
+    it("requires two years of membership and 12 updates in each rolling year for MyLists Veteran", async () => {
+        const mediaModule = setupMediaModule();
+        const service = new AchievementsService(AchievementsRepository, mediaModule.registries.mediaAchievements);
+        service.seedAllAchievements();
+        const veteran = AchievementsRepository.getAchievementByCodeName("general_veteran")!;
+
+        dbContext.db.update(schema.user).set({ createdAt: sql`datetime('now')` }).run();
+        dbContext.db.update(schema.user).set({ createdAt: "2019-05-31 21:08:45.307413" })
+            .where(eq(schema.user.id, 1)).run();
+        dbContext.db.update(schema.user).set({ createdAt: sql`datetime('now', '-2 years')` })
+            .where(eq(schema.user.id, 2)).run();
+        dbContext.db.update(schema.user).set({ createdAt: sql`datetime('now', '-3 years')` })
+            .where(eq(schema.user.id, 3)).run();
+        dbContext.db.update(schema.user).set({ createdAt: sql`datetime('now', '-2 years', '+1 day')` })
+            .where(eq(schema.user.id, 4)).run();
+        dbContext.db.update(schema.userMediaSettings).set({ timeSpent: 0 }).run();
+        for (const [userId, mediaType, offset, updateCount] of [
+            [1, MediaType.MOVIES, "-18 months", 6],
+            [1, MediaType.BOOKS, "-18 months", 6],
+            [1, MediaType.MOVIES, "-6 months", 6],
+            [1, MediaType.BOOKS, "-6 months", 6],
+            [2, MediaType.MOVIES, "-18 months", 12],
+            [2, MediaType.MOVIES, "-6 months", 12],
+            [3, MediaType.BOOKS, "-18 months", 12],
+            [3, MediaType.BOOKS, "-6 months", 11],
+            [3, MediaType.MOVIES, "-6 months", 12], // Disabled updates do not contribute.
+            [3, MediaType.BOOKS, "+1 month", 12], // Future-dated updates do not contribute.
+            [4, MediaType.MOVIES, "-18 months", 12],
+            [4, MediaType.MOVIES, "-6 months", 12],
+        ] as const) {
+            dbContext.db.insert(schema.userMediaUpdate).values(Array.from({ length: updateCount }, (_, index) => ({
+                userId,
+                mediaType,
+                mediaId: index + 1,
+                mediaName: "Veteran tracking history",
+                updateType: UpdateType.RATING,
+                timestamp: sql`datetime('now', ${offset})`,
+            }))).run();
+        }
+
+        const unlocked = await service.evaluateUserCategories(1, [AchievementCategory.GENERAL], ["rating"]);
+        expect(unlocked.map(item => item.codeName)).toContain(veteran.codeName);
+        expect(progressFor(veteran.id)).toMatchObject({ completed: true, progress: 100 });
+
+        service.calculateCategory(AchievementCategory.GENERAL);
+        expect(progressFor(veteran.id, 2)?.completed).toBe(true);
+        expect(progressFor(veteran.id, 3)?.completed ?? false).toBe(false);
+        expect(progressFor(veteran.id, 4)?.completed ?? false).toBe(false);
+
+        dbContext.db.insert(schema.userMediaUpdate).values({
+            userId: 3, mediaType: MediaType.BOOKS, mediaId: 99, mediaName: "Twelfth update", updateType: UpdateType.PAGE,
+        }).run();
+        const activityUnlock = await service.evaluateUserCategories(3, [AchievementCategory.GENERAL], ["progress"]);
+        expect(activityUnlock.map(item => item.codeName)).toContain(veteran.codeName);
+
+        dbContext.db.update(schema.user).set({ createdAt: sql`datetime('now', '-3 years')` })
+            .where(eq(schema.user.id, 4)).run();
+        dbContext.db.update(schema.userMediaUpdate).set({ timestamp: sql`datetime('now', '-6 months')` })
+            .where(eq(schema.userMediaUpdate.userId, 4)).run();
+        dbContext.db.insert(schema.userMediaUpdate).values(Array.from({ length: 12 }, (_, index) => ({
+            userId: 4, mediaType: MediaType.MOVIES, mediaId: index + 1, mediaName: "Older history", updateType: UpdateType.STATUS,
+            timestamp: sql`datetime('now', '-3 years')`,
+        }))).run();
+        service.calculateCategory(AchievementCategory.GENERAL);
+        expect(progressFor(veteran.id, 4)?.completed ?? false).toBe(false);
+        dbContext.db.delete(schema.userMediaUpdate).where(eq(schema.userMediaUpdate.userId, 4)).run();
+        service.calculateCategory(AchievementCategory.GENERAL);
+        expect(progressFor(veteran.id, 4)?.completed ?? false).toBe(false);
+
+        const earned = progressFor(veteran.id);
+        dbContext.db.delete(schema.userMediaUpdate).where(eq(schema.userMediaUpdate.userId, 1)).run();
+        service.seedAllAchievements();
+        service.calculateCategory(AchievementCategory.GENERAL);
+        expect(progressFor(veteran.id)).toEqual(earned);
     });
 
     it("seeds the full catalog and runs every state evaluator without SQL errors", async () => {

@@ -4,7 +4,7 @@ import {migrate} from "drizzle-orm/bun-sqlite/migrator";
 import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
-import {MediaType, Status, UpdateType} from "@/lib/utils/enums";
+import {AchievementCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
 import {StatsService} from "@/lib/server/domain/stats/stats.service";
 import {StatsRepository} from "@/lib/server/domain/stats/stats.repository";
 import {withTransaction} from "@/lib/server/database/async-storage";
@@ -90,6 +90,86 @@ describe("precomputed media statistics", () => {
     });
 
     afterEach(() => sqlite.close());
+
+    it("ranks visible achievement totals and rarity counts before filtering and pagination", async () => {
+        const empty = await statsService.userHallOfFameData({ sorting: "achievements" });
+        expect(empty.items).toHaveLength(3);
+        expect(empty.items).toEqual(expect.arrayContaining([1, 2, 3].map(id => expect.objectContaining({
+            id, totalUnlocked: 0, rareUnlocked: 0, ultraRareUnlocked: 0,
+        }))));
+
+        dbContext.db.insert(schema.userMediaSettings).values([
+            { userId: 1, mediaType: MediaType.BOOKS, active: true, timeSpent: 300 },
+            { userId: 1, mediaType: MediaType.ANIME, active: false, timeSpent: 1000 },
+        ]).run();
+        dbContext.db.update(schema.userMediaSettings).set({ timeSpent: 600 })
+            .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.MOVIES))).run();
+        dbContext.db.update(schema.user).set({ privacy: "private" }).where(eq(schema.user.id, 3)).run();
+
+        const definitions = [
+            { id: 1, rarity: 50, mediaType: MediaType.MOVIES },
+            { id: 2, rarity: null, mediaType: MediaType.MOVIES },
+            { id: 3, rarity: 0, mediaType: MediaType.MOVIES },
+            { id: 4, rarity: 10, mediaType: MediaType.MOVIES },
+            { id: 5, rarity: 5, mediaType: MediaType.MOVIES },
+            { id: 6, rarity: 3, mediaType: MediaType.MOVIES },
+            { id: 7, rarity: 1, mediaType: null },
+            { id: 8, rarity: 2, mediaType: null },
+            { id: 9, rarity: 2, mediaType: MediaType.MOVIES },
+            { id: 10, rarity: 1, mediaType: MediaType.ANIME },
+        ];
+        dbContext.db.insert(schema.achievement).values(definitions.map(def => ({
+            ...def,
+            codeName: `hof-${def.id}`,
+            name: `Achievement ${def.id}`,
+            description: "Hall of Fame achievement",
+            category: def.mediaType ?? AchievementCategory.GENERAL,
+            icon: "crown" as const,
+            shape: "circle" as const,
+            pattern: "rings" as const,
+        }))).run();
+        const unlocks = [
+            [1, [1, 2, 3, 4, 5, 6, 10]],
+            [2, [7, 8, 9]],
+            [3, [5, 7, 9]],
+        ] as const;
+        dbContext.db.insert(schema.userAchievement).values(unlocks.flatMap(([userId, achievementIds]) =>
+            achievementIds.map(achievementId => ({
+                userId, achievementId, count: 1, progress: 100, completed: true, completedAt: "2026-04-01 00:00:00",
+            })),
+        )).run();
+        dbContext.db.insert(schema.userAchievement).values({ userId: 1, achievementId: 9 }).run();
+
+        const totals = await statsService.userHallOfFameData({ sorting: "achievements" });
+        expect(totals.items.map(({ id }) => id)).toEqual([1, 3, 2]);
+        expect(totals.items).toMatchObject([
+            { id: 1, rank: 1, totalUnlocked: 6, rareUnlocked: 2, ultraRareUnlocked: 0, totalTime: 900 },
+            { id: 3, rank: 2, totalUnlocked: 3, rareUnlocked: 3, ultraRareUnlocked: 2, privacy: "private" },
+            { id: 2, rank: 3, totalUnlocked: 2, rareUnlocked: 2, ultraRareUnlocked: 2 },
+        ]);
+        const rare = await statsService.userHallOfFameData({ sorting: "rare" });
+        expect(rare.items.map(({ id }) => id)).toEqual([3, 1, 2]);
+        const ultra = await statsService.userHallOfFameData({ sorting: "ultra" });
+        expect(ultra.items.map(({ id }) => id)).toEqual([3, 2, 1]);
+
+        const page = await statsService.userHallOfFameData({ sorting: "rare", page: 2, perPage: 1 });
+        expect(page).toMatchObject({ page: 2, pages: 3, total: 3, items: [{ id: 1, rank: 2 }] });
+        const searched = await statsService.userHallOfFameData({ sorting: "rare", search: "duration-user-2" });
+        expect(searched).toMatchObject({ total: 1, items: [{ id: 2, rank: 3 }] });
+
+        const viewerOnPage = await StatsRepository.userHallOfFameData({ sorting: "rare", perPage: 1 }, 3);
+        expect(viewerOnPage.rankedUsers.map(({ id }) => id)).toEqual([3]);
+        expect(viewerOnPage.currentUserRankData).toMatchObject({ id: 3, rareRank: 1 });
+        const viewerOffPage = await StatsRepository.userHallOfFameData({ sorting: "rare", page: 2, perPage: 1 }, 2);
+        expect(viewerOffPage.rankedUsers.map(({ id }) => id)).toEqual([1]);
+        expect(viewerOffPage.currentUserRankData).toMatchObject({ id: 2, rareRank: 3 });
+        const filteredViewer = await StatsRepository.userHallOfFameData({ sorting: "rare", search: "duration-user-1" }, 2);
+        expect(filteredViewer.rankedUsers.map(({ id }) => id)).toEqual([1]);
+        expect(filteredViewer.currentUserRankData).toMatchObject({ id: 2, rareRank: 3 });
+        const emptyPage = await StatsRepository.userHallOfFameData({ page: 99 }, 2);
+        expect(emptyPage.rankedUsers).toEqual([]);
+        expect(emptyPage.currentUserRankData?.id).toBe(2);
+    });
 
 it("clamps time until maintenance without changing other users or media types", async () => {
         tracking.addMediaToList({ ...action, status: Status.COMPLETED });

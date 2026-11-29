@@ -1,6 +1,6 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
-import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, max, ne, or, SQL, sql} from "drizzle-orm";
+import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, or, SQL, sql} from "drizzle-orm";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
 import {AchievementCalculation, AchievementCatalog, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 import {
@@ -17,9 +17,11 @@ import {
     mediadleStats,
     mediaTags,
     movies,
+    user,
     userMediaMonthlyActivity,
     userMediadleProgress,
     userMediaSettings,
+    userMediaUpdate,
     whichCameFirstRounds,
     whichCameFirstRuns,
 } from "@/lib/server/database/schema";
@@ -29,6 +31,7 @@ const ALL_MEDIA_TYPES = Object.values(MediaType);
 const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
+const VETERAN_MIN_UPDATES_PER_YEAR = 12;
 
 
 const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?: number): SQL => {
@@ -184,6 +187,28 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     const totalCompleted = pickSettingsStat("completed");
     const totalCommented = pickSettingsStat("commented");
     const totalFavorites = pickSettingsStat("favorites");
+
+    const veteranMembership: AchievementCalculation = (userId) => {
+        return getDbClient()
+            .select({
+                userId: user.id,
+                value: sql<number>`CASE WHEN datetime(${user.createdAt}, '+2 years') <= datetime('now')
+                    AND SUM(CASE WHEN ${userMediaUpdate.timestamp} >= datetime('now', '-1 year') THEN 1 ELSE 0 END) >= ${VETERAN_MIN_UPDATES_PER_YEAR}
+                    AND SUM(CASE WHEN ${userMediaUpdate.timestamp} < datetime('now', '-1 year') THEN 1 ELSE 0 END) >= ${VETERAN_MIN_UPDATES_PER_YEAR}
+                    THEN 1 ELSE 0 END`,
+            }).from(user)
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, user.id),
+                eq(userMediaSettings.active, true),
+            )).leftJoin(userMediaUpdate, and(
+                eq(userMediaUpdate.userId, user.id),
+                eq(userMediaUpdate.mediaType, userMediaSettings.mediaType),
+                gte(userMediaUpdate.timestamp, sql`datetime('now', '-2 years')`),
+                lte(userMediaUpdate.timestamp, sql`datetime('now')`),
+            )).where(userId !== undefined ? eq(user.id, userId) : undefined)
+            .groupBy(user.id)
+            .all();
+    };
 
     const activeMonths: AchievementCalculation = (userId) => {
         return getDbClient()
@@ -400,24 +425,23 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 calculate: decadeHopper,
             },
             general_active_months_6: {
-                name: "Steady Habit",
-                description: "Stay active tracking media across 6 distinct months.",
+                target: 6,
                 icon: "flame",
                 shape: "octagon",
                 pattern: "rings",
-                target: 6,
-                triggers: ["completed", "progress", "redo", "monthly-activity"],
+                name: "Steady Habit",
                 calculate: activeMonths,
+                triggers: ["completed", "progress", "redo", "monthly-activity"],
+                description: "Stay active tracking media across 6 distinct months.",
             },
-            general_active_months_24: {
-                name: "Two-Year Veteran",
-                description: "Stay active tracking media across 24 distinct months.",
+            general_veteran: {
+                target: 1,
                 icon: "flame",
                 shape: "shield",
                 pattern: "rays",
-                target: 24,
-                triggers: ["completed", "progress", "redo", "monthly-activity"],
-                calculate: activeMonths,
+                name: "MyLists Veteran",
+                description: `Be a member for at least 2 years and log ${VETERAN_MIN_UPDATES_PER_YEAR}+ media updates in each of the last two 12-month periods.`,
+                calculate: veteranMembership,
             },
             general_time_1000: {
                 name: "A Thousand Hours",

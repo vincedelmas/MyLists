@@ -78,6 +78,9 @@ export class StatsService {
                 image: row.image,
                 privacy: row.privacy,
                 totalTime: row.totalTime,
+                rareUnlocked: row.rareUnlocked,
+                totalUnlocked: row.totalUnlocked,
+                ultraRareUnlocked: row.ultraRareUnlocked,
                 settings: userSettingsMap.get(row.id) ?? [],
                 rank: (row[rankSelectionColName as keyof typeof row] as number) ?? null,
             }

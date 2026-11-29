@@ -45,6 +45,7 @@ export const resetAchievementSession = () => {
 
 export const invalidateAchievementQueries = (queryClient: QueryClient) => {
     void queryClient.invalidateQueries({ queryKey: ["achievementPage"] });
+    void queryClient.invalidateQueries({ queryKey: ["hof"] });
     void queryClient.invalidateQueries({ queryKey: ["userStats"] });
     void queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] === "profile" && query.queryKey.length === 2 && query.queryKey[1] !== "random-public",

@@ -3,8 +3,8 @@ import {hallOfFameSearchSchema} from "@/lib/schemas";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Trophy, UsersRound, UserX} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";
+import {getThemeColor, getThemeIcon} from "@/lib/client/theme";
 import {HofCard} from "@/lib/client/components/hall-of-fame/HofCard";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Pagination} from "@/lib/client/components/general/Pagination";
@@ -16,6 +16,7 @@ import {HofRanking} from "@/lib/client/components/hall-of-fame/HofRanking";
 import {LockedContent} from "@/lib/client/components/general/LockedContent";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {Field, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
+import {ChartNoAxesCombined, Gem, Star, Trophy, UserRound, UsersRound, UserX} from "lucide-react";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
@@ -34,13 +35,27 @@ export const Route = createFileRoute("/_main/_viewer/hall-of-fame")({
 
 
 const sortingItems = [
-    { label: "Overall", value: "normalized" },
-    { label: "Profile level", value: "profile" },
+    { label: "Overall", value: "normalized", icon: ChartNoAxesCombined, color: "var(--muted-foreground)" },
+    { label: "Profile level", value: "profile", icon: UserRound, color: "var(--brand)" },
+    { label: "Total achievements", value: "achievements", icon: Trophy, color: "var(--achievement)" },
+    { label: "Rare achievements", value: "rare", icon: Star, color: "var(--gold)" },
+    { label: "Ultra-rare achievements", value: "ultra", icon: Gem, color: "var(--platinum)" },
     ...ALL_MEDIA_TYPES.map((mediaType) => ({
-        label: capitalize(mediaType),
         value: mediaType,
+        icon: getThemeIcon(mediaType),
+        color: getThemeColor(mediaType),
+        label: `${capitalize(mediaType)} List`,
     })),
-];
+].map(({ label, icon: Icon, color, value }) => ({
+    value,
+    textLabel: label,
+    label: (
+        <span className="inline-flex items-center gap-2">
+            <Icon aria-hidden="true" style={{ color }}/>
+            {label}
+        </span>
+    ),
+}));
 
 
 function HallOfFamePage() {
@@ -59,7 +74,7 @@ function HallOfFamePage() {
                 asideIcon={UsersRound}
                 eyebrow="The rankings"
                 asideLabel={search ? "People found" : "People ranked"}
-                description="See who has reached the highest levels on MyLists, and where you stand."
+                description="Compare levels and achievements across MyLists, and see where you stand."
                 asideValue={<>{formatNumber(apiData.total)} {apiData.total === 1 ? "profile" : "profiles"}</>}
             />
 
@@ -81,7 +96,7 @@ function HallOfFamePage() {
                                 placeholder="Search by name..."
                             />
                         </Field>
-                        <Field className="w-48 max-sm:w-full">
+                        <Field className="w-64 max-sm:w-full">
                             <FieldLabel
                                 htmlFor="hall-of-fame-sorting"
                                 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
@@ -92,7 +107,7 @@ function HallOfFamePage() {
                                 value={sorting}
                                 items={sortingItems}
                                 onValueChange={(value) => {
-                                    if (value !== null) updateFilters({ page: 1, sorting: value });
+                                    if (value !== null) void updateFilters({ page: 1, sorting: value });
                                 }}
                             >
                                 <SelectTrigger id="hall-of-fame-sorting" className="w-full">
@@ -101,7 +116,7 @@ function HallOfFamePage() {
                                 <SelectContent>
                                     <SelectGroup>
                                         {sortingItems.map((item) =>
-                                            <SelectItem key={item.value} value={item.value}>
+                                            <SelectItem key={item.value} value={item.value} label={item.textLabel}>
                                                 {item.label}
                                             </SelectItem>
                                         )}

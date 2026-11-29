@@ -6,8 +6,9 @@ import {UserMediaStats} from "@/lib/types/user-media.types";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {getPublishedMediaSettings} from "@/lib/utils/media/list-activation";
 import {resolvePagination, resolveSorting} from "@/lib/server/database/pagination";
-import {user, userMediaSettings, userMediaStatsHistory} from "@/lib/server/database/schema";
-import {and, count, countDistinct, eq, exists, gt, inArray, SQL, sql, sum} from "drizzle-orm";
+import {RARE_RARITY_THRESHOLD, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
+import {and, count, countDistinct, eq, exists, gt, inArray, isNotNull, isNull, or, SQL, sql, sum} from "drizzle-orm";
+import {achievement, user, userAchievement, userMediaSettings, userMediaStatsHistory} from "@/lib/server/database/schema";
 
 
 export class StatsRepository {
@@ -106,15 +107,43 @@ export class StatsRepository {
     static async userHallOfFameData(filters: SearchType, userId?: number) {
         const { search = "" } = filters;
         const mediaTypes = Object.values(MediaType);
-        const sorting = resolveSorting(filters.sorting, ["normalized", "profile", ...mediaTypes] as const, "normalized");
-        const { page, perPage, offset, limit } = resolvePagination({ defaultPerPage: 10, page: filters.page, perPage: filters.perPage });
+
+        const sorting = resolveSorting(
+            filters.sorting,
+            ["normalized", "profile", "achievements", "rare", "ultra", ...mediaTypes] as const,
+            "normalized",
+        );
+
+        const { page, perPage, offset, limit } = resolvePagination({
+            page: filters.page,
+            defaultPerPage: 10,
+            perPage: filters.perPage,
+        });
+
+        const achievementCounts = getDbClient()
+            .select({
+                userId: userAchievement.userId,
+                totalUnlocked: count().as("total_unlocked"),
+                rareUnlocked: sql<number>`SUM(CASE WHEN ${achievement.rarity} > 0
+                    AND ${achievement.rarity} < ${RARE_RARITY_THRESHOLD} THEN 1 ELSE 0 END)`.as("rare_unlocked"),
+                ultraRareUnlocked: sql<number>`SUM(CASE WHEN ${achievement.rarity} > 0
+                    AND ${achievement.rarity} < ${ULTRA_RARE_RARITY_THRESHOLD} THEN 1 ELSE 0 END)`.as("ultra_rare_unlocked"),
+            }).from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .leftJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, userAchievement.userId),
+                eq(userMediaSettings.mediaType, achievement.mediaType),
+            )).where(and(
+                eq(userAchievement.completed, true),
+                or(isNull(achievement.mediaType), eq(userMediaSettings.active, true)),
+            )).groupBy(userAchievement.userId)
+            .as("achievement_counts");
 
         const maxTimePerMedia = getDbClient()
             .select({
                 mediaType: userMediaSettings.mediaType,
                 maxTime: sql<number>`max(${userMediaSettings.timeSpent})`.as("max_time"),
-            })
-            .from(userMediaSettings)
+            }).from(userMediaSettings)
             .where(eq(userMediaSettings.active, true))
             .groupBy(userMediaSettings.mediaType)
             .as("max_time_per_media");
@@ -151,11 +180,14 @@ export class StatsRepository {
                 privacy: user.privacy,
                 ...normalizedScoreColumns,
                 totalScore: sql<number>`sum(${totalScoreSumExpression})`.as("total_score"),
+                rareUnlocked: sql<number>`COALESCE(${achievementCounts.rareUnlocked}, 0)`.as("rare_unlocked"),
+                totalUnlocked: sql<number>`COALESCE(${achievementCounts.totalUnlocked}, 0)`.as("total_unlocked"),
+                ultraRareUnlocked: sql<number>`COALESCE(${achievementCounts.ultraRareUnlocked}, 0)`.as("ultra_rare_unlocked"),
                 totalTime: sql<number>`sum(CASE WHEN ${umsAlias.active} = 1 THEN ${umsAlias.timeSpent} ELSE 0 END)`.as("total_time"),
-            })
-            .from(user)
+            }).from(user)
             .innerJoin(umsAlias, eq(user.id, umsAlias.userId))
             .leftJoin(maxTimePerMedia, eq(umsAlias.mediaType, maxTimePerMedia.mediaType))
+            .leftJoin(achievementCounts, eq(user.id, achievementCounts.userId))
             .groupBy(user.id, user.name, user.image)
             .as("base_sub");
 
@@ -166,26 +198,36 @@ export class StatsRepository {
             rankColumns[`${mt}Rank`] = sql`row_number() OVER (ORDER BY ${scoreCol} DESC)`.as(`${mt}_rank`);
         });
 
-        const allUsersRanked = getDbClient()
-            .with(baseQuery)
-            .select({
+        const allUsersRanked = getDbClient().$with("all_users_ranked").as(
+            getDbClient().select({
                 id: baseQuery.id,
                 name: baseQuery.name,
                 image: baseQuery.image,
                 privacy: baseQuery.privacy,
+                totalTime: baseQuery.totalTime,
+                totalScore: baseQuery.totalScore,
+                rareUnlocked: baseQuery.rareUnlocked,
+                totalUnlocked: baseQuery.totalUnlocked,
+                ultraRareUnlocked: baseQuery.ultraRareUnlocked,
                 ...mediaTypes.reduce((acc, mt) => {
                     const scoreKey = `${mt}Score` as keyof typeof baseQuery;
                     acc[scoreKey] = baseQuery[scoreKey];
                     return acc;
                 }, {} as Record<string, any>),
-                totalScore: baseQuery.totalScore,
-                totalTime: baseQuery.totalTime,
                 totalRank: sql`row_number() OVER (ORDER BY ${baseQuery.totalScore} DESC)`.as("total_rank"),
                 totalRankTime: sql`row_number() OVER (ORDER BY ${baseQuery.totalTime} DESC)`.as("total_rank_time"),
+                achievementsRank: sql<number>`row_number() OVER (
+                    ORDER BY ${baseQuery.totalUnlocked} DESC, ${baseQuery.id}
+                )`.as("achievements_rank"),
+                rareRank: sql<number>`row_number() OVER (
+                    ORDER BY ${baseQuery.rareUnlocked} DESC, ${baseQuery.totalUnlocked} DESC, ${baseQuery.id}
+                )`.as("rare_rank"),
+                ultraRank: sql<number>`row_number() OVER (
+                    ORDER BY ${baseQuery.ultraRareUnlocked} DESC, ${baseQuery.totalUnlocked} DESC, ${baseQuery.id}
+                )`.as("ultra_rank"),
                 ...rankColumns,
-            })
-            .from(baseQuery)
-            .as("all_users_ranked");
+            }).from(baseQuery),
+        );
 
         // Determine Sorting Column
         let orderByColumn: any;
@@ -204,14 +246,16 @@ export class StatsRepository {
             rankSelectionColName = `${sorting}Rank`;
         }
 
-        // Final Query Construction with Search and Pagination
-        const finalQueryBase = getDbClient()
-            .with(allUsersRanked)
-            .select()
-            .from(allUsersRanked);
-
-        if (search)
-            finalQueryBase.where(sql`lower(${allUsersRanked.name}) LIKE lower(${`%${search}%`})`);
+        const rankedPage = getDbClient()
+            .$with("ranked_page").as(
+                getDbClient()
+                    .select({ id: allUsersRanked.id })
+                    .from(allUsersRanked)
+                    .where(search ? sql`lower(${allUsersRanked.name}) LIKE lower(${`%${search}%`})` : undefined)
+                    .orderBy(orderByColumn)
+                    .limit(limit)
+                    .offset(offset),
+            );
 
         // Get Total Count for Pagination
         const totalCounter = getDbClient()
@@ -229,11 +273,18 @@ export class StatsRepository {
         const total = totalResult?.count ?? 0;
         const pages = Math.ceil(total / perPage);
 
-        // Execute Final Paginated Query
-        const rankedUsers = await finalQueryBase
+        // Reuse the rankings for the page and the viewer, including viewers outside the current page/search.
+        const rankedResults = getDbClient()
+            .with(allUsersRanked, rankedPage)
+            .select()
+            .from(allUsersRanked)
+            .leftJoin(rankedPage, eq(allUsersRanked.id, rankedPage.id))
+            .where(or(isNotNull(rankedPage.id), userId !== undefined ? eq(allUsersRanked.id, userId) : undefined))
             .orderBy(orderByColumn)
-            .limit(limit)
-            .offset(offset);
+            .all();
+
+        const rankedUsers = rankedResults.filter(row => row.ranked_page !== null).map(row => row.all_users_ranked);
+        const currentUserRankData = rankedResults.find(row => row.all_users_ranked.id === userId)?.all_users_ranked;
 
         // Add user settings to map
         const userIds = rankedUsers.map((u) => u.id);
@@ -273,17 +324,8 @@ export class StatsRepository {
             }
         });
 
-        let currentUserRankData = undefined;
         let currentUserActiveSettings: Set<MediaType> = new Set();
         if (userId) {
-            // Get Current User's Ranks
-            currentUserRankData = getDbClient()
-                .with(allUsersRanked)
-                .select()
-                .from(allUsersRanked)
-                .where(eq(allUsersRanked.id, userId))
-                .get();
-
             // Get Current User's Active Media Settings
             const settings = await this.userActiveMediaSettings(userId);
             currentUserActiveSettings = new Set(settings.map((s) => s.mediaType));

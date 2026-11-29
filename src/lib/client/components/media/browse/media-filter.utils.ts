@@ -1,9 +1,9 @@
 import {MediaType} from "@/lib/utils/enums";
 import {capitalize} from "@/lib/utils/formatting/text";
-import type {ScopedMediaFilters, ScopedMediaFilterValues, ScopedMediaArrayFilterKey} from "@/lib/schemas/media-filters.schema";
-import {getMediaDefinition, type MediaCommonFilterKey, type MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import {getMediaConfig} from "@/lib/client/components/media/media-config";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {ScopedMediaFilters, ScopedMediaFilterValues, ScopedMediaArrayFilterKey} from "@/lib/schemas/media-filters.schema";
+import {getMediaDefinition, type MediaCommonFilterKey, type MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 
 
 export type MediaBrowseFilterKey = Exclude<keyof MediaBrowseFilters, "page" | "sorting">;
@@ -35,6 +35,16 @@ export const removeMediaBrowseFilter = (filters: Pick<MediaBrowseFilters, "genre
 
     return { [key]: undefined };
 };
+
+
+export const mergeScopedMediaFilter = <TMap extends Partial<Record<MediaType, object>>>(
+    mediaFilters: TMap | undefined,
+    mediaType: MediaType,
+    next: Partial<NonNullable<TMap[MediaType]>>,
+): TMap => ({
+    ...mediaFilters,
+    [mediaType]: { ...mediaFilters?.[mediaType], ...next },
+}) as TMap;
 
 
 export const getMediaFilterDefinitions = <T extends MediaType>(mediaType: T) => {

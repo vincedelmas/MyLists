@@ -30,13 +30,13 @@ export type UpdateMangaWithDetails = Omit<UpsertMangaWithDetails, "mediaData"> &
 };
 
 
-export const mangaFinalListInsertSchema = createInsertSchema(mangaList, {
+export const mangaFinalListInsertSchema = createInsertSchema(mangaList).extend({
     status: mediaStatusSchema(MediaType.MANGA),
     customCover: z.string().nullable().optional(),
 });
 
 
-const mangaCSVListSchema = createInsertSchema(mangaList, {
+const mangaCSVListSchema = createInsertSchema(mangaList).extend({
     redo: importRedoSchema,
     total: importTotalSchema,
     rating: importRatingSchema,

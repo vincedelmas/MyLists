@@ -1,8 +1,8 @@
 import {seedMediaTags} from "@/lib/server/domain/media/tag-test-utils";
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 
@@ -45,9 +45,9 @@ describe("collection media references", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        const db = drizzle({ client: sqlite });
+        const db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         db.insert(schema.user).values([1, 2].map(id => ({

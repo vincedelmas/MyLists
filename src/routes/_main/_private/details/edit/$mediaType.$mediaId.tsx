@@ -1,5 +1,5 @@
 import {useId} from "react";
-import type {ZodType} from "zod";
+import type {core as zodCore} from "zod";
 import {cn} from "@/lib/utils/classnames";
 import {getThemeIcon} from "@/lib/client/theme";
 import {zodResolver} from "@hookform/resolvers/zod";
@@ -52,7 +52,7 @@ function MediaEditPage() {
     const apiData = useSuspenseQuery(editMediaDetailsQueryOptions).data;
     const editMediaMutation = useEditMediaMutation({ noErrorToast: true });
 
-    const payloadSchema: ZodType<EditMediaDetailsPayload, EditMediaDetailsInput> = createMediaEditPayloadSchema(mediaType, apiData.editableFields);
+    const payloadSchema: zodCore.$ZodType<EditMediaDetailsPayload, EditMediaDetailsInput> = createMediaEditPayloadSchema(mediaType, apiData.editableFields);
     const form = useForm<EditMediaDetailsInput, unknown, EditMediaDetailsPayload>({
         resolver: zodResolver(payloadSchema),
         defaultValues: {

@@ -114,21 +114,6 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
             const selectedSort = listQuery.sorts[sortKeyName];
             const filterArgs = { ...args, currentUserId, userId };
 
-            // Main query builder
-            let queryBuilder = getDbClient()
-                .select(getMediaListSelection(definition))
-                .from(listTable)
-                .innerJoin(user, eq(listTable.userId, user.id))
-                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-                .$dynamic();
-
-            // Count query builder
-            let countQueryBuilder = getDbClient()
-                .select({ count: count() })
-                .from(listTable)
-                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-                .$dynamic();
-
             const conditions = [
                 eq(listTable.userId, userId),
                 ...getMediaCommonFilterConditions(definition, {
@@ -144,13 +129,25 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                     .where(eq(listTable.userId, currentUserId))));
             }
 
-            // Finish building query
-            queryBuilder = queryBuilder.where(and(...conditions));
-            countQueryBuilder = countQueryBuilder.where(and(...conditions));
-            const finalQuery = queryBuilder
+            const whereClause = and(...conditions);
+
+            // Main query builder
+            const finalQuery = getDbClient()
+                .select(getMediaListSelection(definition))
+                .from(listTable)
+                .innerJoin(user, eq(listTable.userId, user.id))
+                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
+                .where(whereClause)
                 .orderBy(...(Array.isArray(selectedSort) ? selectedSort : [selectedSort]))
                 .limit(limit)
                 .offset(offset);
+
+            // Count query builder
+            const countQueryBuilder = getDbClient()
+                .select({ count: count() })
+                .from(listTable)
+                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
+                .where(whereClause);
 
             // Execute query
             const [results, totalResult] = await Promise.all([finalQuery.execute(), countQueryBuilder.get()]);

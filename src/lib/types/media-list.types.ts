@@ -3,7 +3,6 @@ import {NameObj} from "@/lib/types/media-common.types";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 
 
-export type EpsPerSeasonType = { season: number, episodes: number };
 export type MediaMetadataFilterOptions = Partial<Record<MediaMetadataFilterKey, NameObj[]>>;
 export type ExpandedListFilters = { tags: NameObj[]; genres: NameObj[] } & MediaMetadataFilterOptions;
 

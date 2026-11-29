@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_WRITE_SCOPE} from "@/lib/server/core/mcp/config";
@@ -22,8 +22,8 @@ describe("MCP live authorization", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        dbContext.db = drizzle({ client: sqlite });
-        migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+        dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user${id}`, email: `user${id}@example.invalid`, emailVerified: true,

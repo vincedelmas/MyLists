@@ -18,12 +18,12 @@ import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-gr
 import {DynamicListPreview} from "@/lib/client/components/dynamic-lists/DynamicListPreview";
 import {MediaTypeFilterTabs} from "@/lib/client/components/media/browse/MediaTypeFilterTabs";
 import {dynamicListSpecSchema, type DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
-import {getMediaCommonFilterKeys} from "@/lib/client/components/media/browse/media-filter.utils";
 import {DYNAMIC_LIST_SORT_OPTIONS} from "@/lib/client/components/dynamic-lists/dynamic-list.config";
 import {DynamicListMediaFilters} from "@/lib/client/components/dynamic-lists/DynamicListMediaFilters";
 import {DynamicListCommonFilters} from "@/lib/client/components/dynamic-lists/DynamicListCommonFilters";
 import {useSaveDynamicListMutation} from "@/lib/client/react-query/query-mutations/dynamic-lists.mutations";
 import {dynamicListEditorFiltersOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
+import {getMediaCommonFilterKeys, mergeScopedMediaFilter} from "@/lib/client/components/media/browse/media-filter.utils";
 import {DynamicListEditorSection, DynamicListEditorSelect} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 
@@ -241,10 +241,7 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
                                         ...curr,
                                         filters: {
                                             ...curr.filters,
-                                            mediaFilters: {
-                                                ...curr.filters.mediaFilters,
-                                                [mediaType]: { ...curr.filters.mediaFilters?.[mediaType], ...next },
-                                            },
+                                            mediaFilters: mergeScopedMediaFilter(curr.filters.mediaFilters, mediaType, next),
                                         },
                                     }))}
                                 />

@@ -12,12 +12,37 @@ import {hasRequiredRole, toActor} from "@/lib/server/authorization";
 import {getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
 
 
+interface SessionUser {
+    id: number;
+    name: string;
+    role: string;
+    email: string;
+    createdAt: Date;
+    updatedAt: Date;
+    privacy: string;
+    ratingSystem: string;
+    profileViews: number;
+    image?: string | null;
+    gridListView: boolean;
+    searchSelector: string;
+    emailVerified: boolean;
+    showOnboarding: boolean;
+    backgroundImage: string;
+    showUpdateModal: boolean;
+    hideAggregateRatings: boolean;
+    autoMoveCompletedTvToOnHold: boolean;
+}
+
+
 export const publicAuthMiddleware = createMiddleware({ type: "function" })
     .server(async ({ next }) => {
         const { headers } = getRequest();
         const session = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
 
-        const currentUser = session?.user ? { ...session.user, id: Number(session.user.id) } : undefined;
+        const currentUser: SessionUser | undefined = session?.user
+            ? { ...session.user, id: Number(session.user.id) }
+            : undefined;
+
         if (currentUser) {
             void getContainer()
                 .then((c) => c.services.account.updateUserLastSeen(c.cacheManager, currentUser.id))

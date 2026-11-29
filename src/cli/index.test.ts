@@ -1,9 +1,8 @@
 import {tmpdir} from "node:os";
 import Database from "bun:sqlite";
 import {join, resolve} from "node:path";
-import {drizzle} from "drizzle-orm/bun-sqlite";
 import {ImportJobStatus} from "@/lib/utils/enums";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
 
@@ -18,7 +17,8 @@ describe("CLI entry point", () => {
         mkdirSync(join(directory, "instance"));
         databasePath = join(directory, "instance/site.db");
         sqlite = new Database(databasePath);
-        migrate(drizzle({ client: sqlite }), { migrationsFolder: resolve(import.meta.dirname, "../../drizzle") });
+        const db = createDrizzleClient(sqlite);
+        migrateDatabase(db, { migrationsFolder: resolve(import.meta.dirname, "../../drizzle") });
         sqlite.run("PRAGMA journal_mode = WAL");
         sqlite.run("PRAGMA foreign_keys = ON");
         sqlite.run("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (1, 'Import test', 'import@example.invalid', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");

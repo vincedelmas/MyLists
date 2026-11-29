@@ -23,7 +23,8 @@ const USER_MEDIA_INSERT_BATCH_SIZE = 200;
 
 
 export function createMediaQueries<TDef extends AnyServerMediaDefinition>(definition: TDef) {
-    const { identity, repository: repoDefinition } = definition;
+    const baseDefinition: AnyServerMediaDefinition = definition;
+    const { identity, repository: repoDefinition } = baseDefinition;
 
     type TListTableInsert = InferInsertModel<TDef["repository"]["tables"]["listTable"]>;
     type TListTableSelect = InferSelectModel<TDef["repository"]["tables"]["listTable"]>;
@@ -118,7 +119,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
     }
 
     async function findSimilarMedia(mediaId: number) {
-        return findSimilarMediaQuery(definition, mediaId);
+        return findSimilarMediaQuery(baseDefinition, mediaId);
     }
 
     async function getMediaDetailsByIds(mediaIds: number[], userId?: number): Promise<MediaInfo[]> {
@@ -386,7 +387,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
                 .from(sourceTable)
                 .where(and(eq(mediaIdColumn, mediaTable.id), filterCondition)));
 
-        const browse = createMediaBrowseQueryParts(definition, filters, viewerId);
+        const browse = createMediaBrowseQueryParts(baseDefinition, filters, viewerId);
         const { page, perPage, limit, offset } = resolvePagination({ page: filters.page, defaultPerPage: 24, maxPerPage: 24 });
 
         const [total, items] = await Promise.all([

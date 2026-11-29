@@ -1,5 +1,5 @@
 import {ColumnDef} from "@tanstack/react-table";
-import {MediaStatsFor} from "@/lib/types/stats.types";
+import {MediaStatsFor} from "@/lib/types/user-stats.types";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {formatLocaleName} from "@/lib/utils/formatting/text";

@@ -43,13 +43,13 @@ export type UpdateBooksWithDetails = {
 const optionalCsvTextSchema = z.preprocess(emptyStringToNull, z.string().trim().nullish());
 
 
-export const booksFinalListInsertSchema = createInsertSchema(booksList, {
+export const booksFinalListInsertSchema = createInsertSchema(booksList).extend({
     status: mediaStatusSchema(MediaType.BOOKS),
     customCover: z.string().nullable().optional(),
 });
 
 
-const booksCSVListSchema = createInsertSchema(booksList, {
+const booksCSVListSchema = createInsertSchema(booksList).extend({
     redo: importRedoSchema,
     total: importTotalSchema,
     rating: importRatingSchema,

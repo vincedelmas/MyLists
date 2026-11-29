@@ -1,12 +1,12 @@
+import {TopAffinity} from "@/lib/types/stats.types";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {SQLiteColumn} from "drizzle-orm/sqlite-core";
 import {toHistogramBins} from "@/lib/utils/stats/histogram";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {mediaTags, userMediaSettings} from "@/lib/server/database/schema";
-import {TopAffinity, TopAffinityDefinition} from "@/lib/types/stats.types";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {and, asc, count, desc, eq, gte, inArray, isNotNull, ne, sql} from "drizzle-orm";
-import {AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
+import {AnyServerMediaDefinition, type TopAffinityDefinition} from "@/lib/media-definitions/base/media.definition.server";
 
 
 type AffinityResults<TDefinition extends AnyServerMediaDefinition> = {
@@ -46,8 +46,10 @@ export const getMediaStatsUserScope = (listUserId: SQLiteColumn, mediaType: Medi
 
 
 const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinition>(definition: TDefinition) => {
+    const baseDefinition: AnyServerMediaDefinition = definition;
+
     const computeTotalTags = async (userId?: number) => {
-        const { mediaType } = definition.identity;
+        const { mediaType } = baseDefinition.identity;
         const forUser = getMediaStatsUserScope(mediaTags.userId, mediaType, userId);
 
         const result = getDbClient()
@@ -60,9 +62,9 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeAllUsersStats = (userIds?: number[]) => {
-        const { mediaType } = definition.identity;
-        const { listTable, mediaTable } = definition.repository.tables;
-        const { timeSpent, totalSpecific, totalRedo } = definition.statistics.allUsers;
+        const { mediaType } = baseDefinition.identity;
+        const { listTable, mediaTable } = baseDefinition.repository.tables;
+        const { timeSpent, totalSpecific, totalRedo } = baseDefinition.statistics.allUsers;
 
         const expectedStatuses = getMediaDefinition(mediaType).statuses;
         const redoStat = totalRedo ?? (listTable.redo ? sql`COALESCE(SUM(${listTable.redo}), 0)` : sql`0`);
@@ -94,8 +96,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             .where(and(
                 eq(userMediaSettings.mediaType, mediaType),
                 userIds === undefined ? undefined : inArray(userMediaSettings.userId, userIds),
-            ))
-            .groupBy(userMediaSettings.userId).all();
+            )).groupBy(userMediaSettings.userId).all();
 
         return results.map((row) => {
             return {
@@ -114,15 +115,14 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeRatingStats = async (userId?: number) => {
-        const { listTable } = definition.repository.tables;
-        const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
+        const { listTable } = baseDefinition.repository.tables;
+        const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
 
         const rows = await getDbClient()
             .select({
                 rating: listTable.rating,
                 count: count(listTable.rating),
-            })
-            .from(listTable)
+            }).from(listTable)
             .where(and(forUser, isNotNull(listTable.rating)))
             .groupBy(listTable.rating)
             .orderBy(asc(listTable.rating));
@@ -144,16 +144,15 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeReleaseDateStats = async (userId?: number) => {
-        const { mediaTable, listTable } = definition.repository.tables;
-        const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
+        const { mediaTable, listTable } = baseDefinition.repository.tables;
+        const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
         const decadeExpression = sql<number>`(CAST(strftime('%Y', ${mediaTable.releaseDate}) AS INTEGER) / 10) * 10`;
 
         const rows = await getDbClient()
             .select({
                 name: decadeExpression,
                 value: count(mediaTable.id),
-            })
-            .from(mediaTable)
+            }).from(mediaTable)
             .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
             .where(and(forUser, isNotNull(mediaTable.releaseDate)))
             .groupBy(decadeExpression)
@@ -163,7 +162,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeTopGenresStats = async (mediaAvgRating: number | null, userId?: number) => {
-        const { genreTable, listTable } = definition.repository.tables;
+        const { genreTable, listTable } = baseDefinition.repository.tables;
 
         const metricDefinition: TopAffinityDefinition = {
             metricTable: genreTable,
@@ -203,8 +202,9 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeTopAffinityStats = async (affinityDefinition: TopAffinityDefinition, mediaAvgRating: number | null, userId?: number): Promise<TopAffinity> => {
-        const { mediaTable, listTable } = definition.repository.tables;
-        const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
+        const { mediaTable, listTable } = baseDefinition.repository.tables;
+
+        const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
         const { metricTable, metricIdCol, metricNameCol, mediaLinkCol, filters, limit = 10, minRatingCount = 3 } = affinityDefinition;
 
         const userAvg = mediaAvgRating ?? 5;
@@ -213,6 +213,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         const entriesCountSql = sql<number>`CAST(COUNT(${metricNameCol}) AS FLOAT)`;
         const avgRatingSql = sql<number>`COALESCE(AVG(${listTable.rating}), ${userAvg})`;
         const favoriteCountSql = sql<number>`CAST(SUM(CASE WHEN ${listTable.favorite} = true THEN 1 ELSE 0 END) AS FLOAT)`;
+
         const qualityFactor = sql`(${avgRatingSql} / NULLIF(${userAvg}, 0))`;
         const favoriteBoost = sql`(1 + (${favoriteCountSql} / NULLIF(${entriesCountSql}, 0)))`;
         const confidence = sql`LN(${entriesCountSql} + 1) / 3`;
@@ -221,7 +222,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
                  (EXP(2 * (${qualityFactor} * ${favoriteBoost} * ${confidence})) + 1)
             `;
 
-        let builder = getDbClient()
+        const builder = getDbClient()
             .select({
                 affinity: affinityExpr,
                 avgRating: avgRatingSql,
@@ -234,7 +235,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             .$dynamic();
 
         if (isDifferentTable) {
-            builder = builder.innerJoin(metricTable, eq(mediaLinkCol, metricIdCol));
+            builder.innerJoin(metricTable, eq(mediaLinkCol, metricIdCol));
         }
 
         const results = await builder

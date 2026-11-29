@@ -5,8 +5,8 @@ import Database from "bun:sqlite";
 import {Readable} from "node:stream";
 import {EventEmitter} from "node:events";
 import {mkdtemp, readFile, rm} from "node:fs/promises";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {RoleType} from "@/lib/utils/enums";
@@ -54,8 +54,8 @@ describe("authentication", () => {
     beforeAll(async () => {
         imageMocks.env.BASE_UPLOADS_LOCATION = await mkdtemp(path.join(tmpdir(), "mylists-auth-avatar-test-"));
         sqlite = new Database(":memory:");
-        dbContext.db = drizzle({ client: sqlite });
-        migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+        dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         ({ auth } = await import("./auth"));

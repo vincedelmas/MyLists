@@ -1,7 +1,6 @@
 import Database from "bun:sqlite";
 import {expect, it} from "vitest";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 
 
 it("cascades detail deletion for untracked titles and preserves shared tags", () => {
@@ -16,7 +15,8 @@ it("cascades detail deletion for untracked titles and preserves shared tags", ()
     };
 
     try {
-        migrate(drizzle({ client: db }), { migrationsFolder: "./drizzle" });
+        const drizzleDb = createDrizzleClient(db);
+        migrateDatabase(drizzleDb, { migrationsFolder: "./drizzle" });
         db.run("PRAGMA foreign_keys = ON");
         db.run(`INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
             VALUES (1, 'owner', 'owner@example.invalid', 1, '2026-01-01', '2026-01-01')`);

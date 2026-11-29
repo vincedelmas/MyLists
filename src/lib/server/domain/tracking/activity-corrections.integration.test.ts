@@ -1,8 +1,8 @@
 import {createGamesMonthlyActivity} from "@/lib/server/domain/media/games/games.statistics";
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, Status, UpdateType} from "@/lib/utils/enums";
@@ -57,8 +57,8 @@ describe("progress corrections", () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date("2026-09-18T12:00:00Z"));
         sqlite = new Database(":memory:");
-        context.db = drizzle({ client: sqlite });
-        migrate(context.db, { migrationsFolder: "./drizzle" });
+        context.db = createDrizzleClient(sqlite);
+        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         context.db.insert(schema.user).values({ id: 1, name: "reader", email: "reader@example.com", emailVerified: true, createdAt: "2025-01-01", updatedAt: "2025-01-01" }).run();
         context.db.insert(schema.userMediaSettings).values([MediaType.BOOKS, MediaType.GAMES].map(mediaType => ({ userId: 1, mediaType, active: true }))).run();

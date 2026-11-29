@@ -1,5 +1,5 @@
 import {MediaType} from "@/lib/utils/enums";
-import {UserStatsResult} from "@/lib/types/stats.types";
+import {UserStatsResult} from "@/lib/types/user-stats.types";
 import {OverviewDashboard} from "@/lib/client/components/media-stats/OverviewDashboard";
 import {MediaTypeDashboard} from "@/lib/client/components/media-stats/MediaTypeDashboard";
 

@@ -1,8 +1,8 @@
 import Database from "bun:sqlite";
 import {eq, getTableName, sql} from "drizzle-orm";
 import {Status} from "@/lib/utils/enums";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date";
 import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
@@ -30,9 +30,9 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         db.insert(user).values({
@@ -95,11 +95,11 @@ describe("TvRepository season refresh", () => {
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
         repository = createTvRepository(seriesServerDefinition);
 
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         await db.insert(series).values({

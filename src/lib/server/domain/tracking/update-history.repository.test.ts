@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {MediaType, UpdateType} from "@/lib/utils/enums";
 import * as schema from "@/lib/server/database/schema";
 import {UpdateHistoryRepository} from "./update-history.repository";
@@ -18,9 +18,9 @@ describe("update history", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        const db = drizzle({ client: sqlite });
+        const db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         db.insert(schema.user).values({

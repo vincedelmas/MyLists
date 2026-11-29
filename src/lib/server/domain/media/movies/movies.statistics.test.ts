@@ -4,8 +4,8 @@ import {eq} from "drizzle-orm";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {StatsRepository} from "@/lib/server/domain/stats/stats.repository";
 import {movies, moviesActors, moviesGenre, moviesList, user, userMediaSettings} from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {type SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 
@@ -26,10 +26,10 @@ describe("MoviesStatistics", () => {
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
 
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         await seedStatisticsData(db);

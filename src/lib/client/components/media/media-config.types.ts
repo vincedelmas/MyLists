@@ -1,7 +1,7 @@
 import {Tags, type LucideIcon} from "lucide-react";
 import type {ComponentType, ReactNode} from "react";
 import type {ColumnDef} from "@tanstack/react-table";
-import type {MediaStatsFor} from "@/lib/types/stats.types";
+import type {MediaStatsFor} from "@/lib/types/user-stats.types";
 import type {MediaCommunityActivityStats} from "@/lib/types/user-media.types";
 import type {MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import type {ContinueConfig} from "@/lib/client/components/continue/continue.utils";

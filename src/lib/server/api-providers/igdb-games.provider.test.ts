@@ -1,8 +1,8 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import * as schema from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {type SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import type {HltbApi} from "@/lib/server/api-providers/api/hltb.api";
 import type {IgdbApi} from "@/lib/server/api-providers/api/igdb.api";
@@ -48,9 +48,9 @@ describe("IGDB game ingestion", () => {
         hltb.search.mockResolvedValue({ name: gameDetails.name, mainStory: "12.5", mainExtra: "24", completionist: "36" });
 
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         db.insert(schema.games).values({
             apiId: 123,

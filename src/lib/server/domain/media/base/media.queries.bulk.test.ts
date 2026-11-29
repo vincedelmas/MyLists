@@ -4,8 +4,8 @@ import {eq} from "drizzle-orm";
 import Database from "bun:sqlite";
 import {Status} from "@/lib/utils/enums";
 import {movies, moviesList, user} from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 
@@ -29,12 +29,12 @@ describe("Shared media persistence and list queries", () => {
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
         repository = createMoviesRepository();
         service = createMoviesService(repository);
 
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         await db.insert(user).values({

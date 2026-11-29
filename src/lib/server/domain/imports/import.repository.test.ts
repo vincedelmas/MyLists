@@ -1,9 +1,9 @@
 import {eq, sql} from "drizzle-orm";
 import Database from "bun:sqlite";
 import {importItems, importJobs, user} from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {ParsedImportItem} from "@/lib/types/imports.types";
-import {SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {ImportItemStatus, ImportJobStatus, ImportSource, MediaType} from "@/lib/utils/enums";
 
@@ -24,10 +24,10 @@ describe("ImportRepository", () => {
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
 
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         for (const id of [42, 43, 44, 45]) {
             await db.insert(user).values({

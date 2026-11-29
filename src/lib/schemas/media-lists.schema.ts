@@ -16,7 +16,7 @@ export type MediaListArgs = z.infer<typeof mediaListArgsSchema>;
 // Tracking-list URLs keep their existing unbounded arrays and ignore malformed values.
 const mediaFilterSchemas = Object.fromEntries(
     ALL_MEDIA_TYPES.flatMap(mediaType => Object.entries(getMediaDefinition(mediaType).filters.metadata)),
-) as MediaMetadataFilterSchemas;
+) as unknown as MediaMetadataFilterSchemas;
 
 const metadataFieldSchema = z.enum(Object.keys(mediaFilterSchemas) as [MediaMetadataFilterKey, ...MediaMetadataFilterKey[]]);
 
@@ -26,7 +26,7 @@ const mediaListMetadataFiltersSchema = z.strictObject(Object.fromEntries(
         const valueSchema = schema.element;
         return [key, z.array(valueSchema instanceof z.ZodString ? z.string() : valueSchema).optional().catch(undefined)];
     }),
-) as {
+) as unknown as {
     [Key in MediaMetadataFilterKey]: z.ZodCatch<z.ZodOptional<z.ZodArray<MediaMetadataFilterSchemas[Key]["element"]>>>;
 });
 

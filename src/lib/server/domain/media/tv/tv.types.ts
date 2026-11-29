@@ -54,23 +54,31 @@ const seasonalImportFields = {
 };
 
 
-const seriesCSVListSchema = createInsertSchema(seriesList, tvListSchemaOverrides(MediaType.SERIES)).extend(seasonalImportFields);
+const seriesCSVListSchema = createInsertSchema(seriesList).extend({
+    ...tvListSchemaOverrides(MediaType.SERIES),
+    ...seasonalImportFields,
+});
 
-const animeCSVListSchema = createInsertSchema(animeList, tvListSchemaOverrides(MediaType.ANIME)).extend(seasonalImportFields);
+const animeCSVListSchema = createInsertSchema(animeList).extend({
+    ...tvListSchemaOverrides(MediaType.ANIME),
+    ...seasonalImportFields,
+});
 
 
-const seriesFinalListInsertSchema = createInsertSchema(seriesList, {
+const seriesFinalListInsertSchema = createInsertSchema(seriesList).extend({
     status: mediaStatusSchema(MediaType.SERIES),
     customCover: z.string().nullable().optional(),
     redo: z.number().int().min(0),
-}).extend({ seasons: tvSeasonStatesSchema });
+    seasons: tvSeasonStatesSchema,
+});
 
 
-const animeFinalListInsertSchema = createInsertSchema(animeList, {
+const animeFinalListInsertSchema = createInsertSchema(animeList).extend({
     status: mediaStatusSchema(MediaType.ANIME),
     customCover: z.string().nullable().optional(),
     redo: z.number().int().min(0),
-}).extend({ seasons: tvSeasonStatesSchema });
+    seasons: tvSeasonStatesSchema,
+});
 
 
 const seriesImportPayloadSchema = seriesCSVListSchema.omit({

@@ -1,6 +1,6 @@
-import type {InferInsertModel} from "drizzle-orm";
 import {Status} from "@/lib/utils/enums";
-import {EpsPerSeasonType} from "@/lib/types/media-list.types";
+import type {InferInsertModel} from "drizzle-orm";
+import {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import type {TvSeasonState} from "@/lib/schemas/tv-seasons.schema";
 import {user, userMediaSettings} from "@/lib/server/database/schema";

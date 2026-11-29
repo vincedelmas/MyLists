@@ -1,8 +1,8 @@
-import {MediaType, Status} from "@/lib/utils/enums";
 import {getThemeColor} from "@/lib/client/theme";
-import {capitalize} from "@/lib/utils/formatting/text";
-import {ExtractStatsByType} from "@/lib/types/stats.types";
+import {MediaType, Status} from "@/lib/utils/enums";
 import {formatAvgRating} from "@/lib/client/ratings";
+import {capitalize} from "@/lib/utils/formatting/text";
+import {ExtractStatsByType} from "@/lib/types/user-stats.types";
 import {StatsHero} from "@/lib/client/components/media-stats/StatsHero";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {TasteShelf} from "@/lib/client/components/media-stats/TasteShelf";

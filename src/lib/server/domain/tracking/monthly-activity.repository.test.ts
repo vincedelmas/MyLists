@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {user, userMediaMonthlyActivity, userMediaSettings} from "@/lib/server/database/schema";
 import {MediaType} from "@/lib/utils/enums";
@@ -25,10 +25,10 @@ describe("MonthlyActivityRepository", () => {
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
 
-        migrate(db, {migrationsFolder: "./drizzle"});
+        migrateDatabase(db, {migrationsFolder: "./drizzle"});
         sqlite.run("PRAGMA foreign_keys = ON");
 
         await db.insert(user).values({

@@ -319,13 +319,13 @@ export class AdminRepository {
             const searchLower = trimmed.toLowerCase();
 
             const filtered = hydrateSuggestions(pendingRows).filter(suggestion =>
-                suggestion.reason.toLowerCase().includes(searchLower)
-                || suggestion.books.some(book =>
-                    (numericId !== null && book.id === numericId)
-                    || book.name.toLowerCase().includes(searchLower)
-                    || (book.authors?.toLowerCase().includes(searchLower) ?? false)
-                    || (book.publishers?.toLowerCase().includes(searchLower) ?? false),
-                ),
+                    suggestion.reason.toLowerCase().includes(searchLower)
+                    || suggestion.books.some(book =>
+                        (numericId !== null && book.id === numericId)
+                        || book.name.toLowerCase().includes(searchLower)
+                        || (book.authors?.toLowerCase().includes(searchLower) ?? false)
+                        || (book.publishers?.toLowerCase().includes(searchLower) ?? false),
+                    ),
             );
 
             return {
@@ -1831,7 +1831,7 @@ export class AdminRepository {
                     .get()?.count ?? 0;
             },
             getItems: ({ limit, offset }) => {
-                const query = getDbClient()
+                return getDbClient()
                     .select({
                         ownerId: user.id,
                         id: collections.id,
@@ -1851,12 +1851,9 @@ export class AdminRepository {
                             FROM collection_items
                             WHERE collection_items.collection_id = ${collections.id}
                         )`.as("itemsCount"),
-                    })
-                    .from(collections)
+                    }).from(collections)
                     .innerJoin(user, eq(user.id, collections.ownerId))
-                    .$dynamic();
-
-                return (searchCondition ? query.where(searchCondition) : query)
+                    .where(searchCondition)
                     .orderBy(sortDesc ? desc(orderColumn) : asc(orderColumn))
                     .offset(offset)
                     .limit(limit);
@@ -1906,16 +1903,14 @@ export class AdminRepository {
     static async getMediaRefreshDailyCountsByType(days?: number | null) {
         const dateFilter = this._buildMediaRefreshDateFilter(days);
 
-        const query = getDbClient()
+        return getDbClient()
             .select({
                 mediaType: mediaRefreshLog.mediaType,
                 count: count(mediaRefreshLog.id).as("count"),
                 date: sql<string>`date(${mediaRefreshLog.refreshedAt})`.as("date"),
             })
             .from(mediaRefreshLog)
-            .$dynamic();
-
-        return (dateFilter ? query.where(dateFilter) : query)
+            .where(dateFilter)
             .groupBy(sql`date(${mediaRefreshLog.refreshedAt})`, mediaRefreshLog.mediaType)
             .orderBy(sql`date(${mediaRefreshLog.refreshedAt})`);
     }
@@ -1923,7 +1918,7 @@ export class AdminRepository {
     static async getMediaRefreshTopUsers(days: number | null) {
         const dateFilter = this._buildMediaRefreshDateFilter(days);
 
-        const query = getDbClient()
+        return getDbClient()
             .select({
                 name: user.name,
                 role: user.role,
@@ -1932,9 +1927,7 @@ export class AdminRepository {
             })
             .from(mediaRefreshLog)
             .innerJoin(user, eq(user.id, mediaRefreshLog.userId))
-            .$dynamic();
-
-        return (dateFilter ? query.where(dateFilter) : query)
+            .where(dateFilter)
             .groupBy(mediaRefreshLog.userId, user.name, user.role)
             .orderBy(desc(count(mediaRefreshLog.id).as("count")))
             .limit(8);
@@ -2040,16 +2033,14 @@ export class AdminRepository {
             ? gte(sql`date(${apiCallRollup.bucketStart})`, sql`date('now', ${`-${Math.max(days - 1, 0)} day`})`)
             : undefined;
 
-        const query = getDbClient()
+        return getDbClient()
             .select({
                 provider: apiCallRollup.provider,
                 count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
                 date: sql<string>`date(${apiCallRollup.bucketStart})`.as("date"),
             })
             .from(apiCallRollup)
-            .$dynamic();
-
-        return (dateFilter ? query.where(dateFilter) : query)
+            .where(dateFilter)
             .groupBy(sql`date(${apiCallRollup.bucketStart})`, apiCallRollup.provider)
             .orderBy(sql`date(${apiCallRollup.bucketStart})`);
     }
@@ -2057,7 +2048,7 @@ export class AdminRepository {
     static async getApiCallTotalsByProvider(days?: number | null) {
         const dateFilter = this._buildApiCallMsFilter(days);
 
-        const query = getDbClient()
+        return getDbClient()
             .select({
                 provider: apiCallRollup.provider,
                 count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
@@ -2065,9 +2056,7 @@ export class AdminRepository {
                 avgDurationMs: sql<number>`round(sum(${apiCallRollup.durationMsTotal}) / nullif(sum(${apiCallRollup.total}), 0), 0)`.as("avgDurationMs"),
             })
             .from(apiCallRollup)
-            .$dynamic();
-
-        return (dateFilter ? query.where(dateFilter) : query)
+            .where(dateFilter)
             .groupBy(apiCallRollup.provider)
             .orderBy(desc(sql`sum(${apiCallRollup.total})`));
     }
@@ -2095,54 +2084,47 @@ export class AdminRepository {
     static async getApiCallSummary(days?: number | null) {
         const dateFilter = this._buildApiCallMsFilter(days);
 
-        const summaryQuery = getDbClient()
-            .select({
-                total: sql<number>`coalesce(sum(${apiCallRollup.total}), 0)`.as("total"),
-                failed: sql<number>`coalesce(sum(${apiCallRollup.errors}), 0)`.as("failed"),
-                lastCallAt: sql<string | null>`max(${apiCallRollup.bucketStart})`.as("lastCallAt"),
-                firstCallAt: sql<string | null>`min(${apiCallRollup.bucketStart})`.as("firstCallAt"),
-                avgDurationMs: sql<number>`round(sum(${apiCallRollup.durationMsTotal}) / nullif(sum(${apiCallRollup.total}), 0), 0)`.as("avgDurationMs"),
-            })
-            .from(apiCallRollup)
-            .$dynamic();
-
-        const busiestDayQuery = getDbClient()
-            .select({
-                count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
-                date: sql<string>`date(${apiCallRollup.bucketStart})`.as("date"),
-            })
-            .from(apiCallRollup)
-            .$dynamic();
-
-        const busiestSecondQuery = getDbClient()
-            .select({
-                count: sql<number>`max(${apiCallRollup.maxSecondBurst})`.as("count"),
-                bucketStartMs: apiCallRollup.bucketStartMs,
-            })
-            .from(apiCallRollup)
-            .$dynamic();
-
-        const busiestMinuteQuery = getDbClient()
-            .select({
-                count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
-                bucketStartMs: apiCallRollup.bucketStartMs,
-            })
-            .from(apiCallRollup)
-            .$dynamic();
-
         const [summary, busiestDay, busiestSecond, busiestMinute] = await Promise.all([
-            (dateFilter ? summaryQuery.where(dateFilter) : summaryQuery).get(),
-            (dateFilter ? busiestDayQuery.where(dateFilter) : busiestDayQuery)
+            getDbClient()
+                .select({
+                    total: sql<number>`coalesce(sum(${apiCallRollup.total}), 0)`.as("total"),
+                    failed: sql<number>`coalesce(sum(${apiCallRollup.errors}), 0)`.as("failed"),
+                    lastCallAt: sql<string | null>`max(${apiCallRollup.bucketStart})`.as("lastCallAt"),
+                    firstCallAt: sql<string | null>`min(${apiCallRollup.bucketStart})`.as("firstCallAt"),
+                    avgDurationMs: sql<number>`round(sum(${apiCallRollup.durationMsTotal}) / nullif(sum(${apiCallRollup.total}), 0), 0)`.as("avgDurationMs"),
+                })
+                .from(apiCallRollup)
+                .where(dateFilter)
+                .get(),
+            getDbClient()
+                .select({
+                    count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
+                    date: sql<string>`date(${apiCallRollup.bucketStart})`.as("date"),
+                })
+                .from(apiCallRollup)
+                .where(dateFilter)
                 .groupBy(sql`date(${apiCallRollup.bucketStart})`)
                 .orderBy(desc(sql`sum(${apiCallRollup.total})`), desc(sql`date(${apiCallRollup.bucketStart})`))
                 .limit(1)
                 .get(),
-            (dateFilter ? busiestSecondQuery.where(dateFilter) : busiestSecondQuery)
+            getDbClient()
+                .select({
+                    count: sql<number>`max(${apiCallRollup.maxSecondBurst})`.as("count"),
+                    bucketStartMs: apiCallRollup.bucketStartMs,
+                })
+                .from(apiCallRollup)
+                .where(dateFilter)
                 .groupBy(apiCallRollup.bucketStartMs)
                 .orderBy(desc(sql`max(${apiCallRollup.maxSecondBurst})`))
                 .limit(1)
                 .get(),
-            (dateFilter ? busiestMinuteQuery.where(dateFilter) : busiestMinuteQuery)
+            getDbClient()
+                .select({
+                    count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
+                    bucketStartMs: apiCallRollup.bucketStartMs,
+                })
+                .from(apiCallRollup)
+                .where(dateFilter)
                 .groupBy(apiCallRollup.bucketStartMs)
                 .orderBy(desc(sql`sum(${apiCallRollup.total})`))
                 .limit(1)

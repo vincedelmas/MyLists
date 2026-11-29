@@ -239,7 +239,7 @@ export class CollectionsRepository {
                         .where(and(
                             inArray(genreTable.mediaId, sourceMediaIds),
                             definition.filters.common.genres ? undefined : sql`FALSE`,
-                        )),
+                        )).getSQL(),
                     tags: db
                         .select({ name: mediaTags.name })
                         .from(tagTable)
@@ -249,19 +249,19 @@ export class CollectionsRepository {
                             inArray(listTable.mediaId, sourceMediaIds),
                             definition.filters.common.tags ? undefined : sql`FALSE`,
                             viewerId === undefined ? sql`FALSE` : eq(listTable.userId, viewerId),
-                        )),
+                        )).getSQL(),
                 };
 
                 Object.assign(filterOptions.mediaFilters[mediaType]!, {
                     genres: db
                         .all<{ name: string }>(sql`
                         SELECT DISTINCT "name"
-                        FROM (${source.genres.getSQL()})
+                        FROM (${source.genres})
                         ORDER BY "name" COLLATE NOCASE`),
                     tags: db
                         .all<{ name: string }>(sql`
                         SELECT DISTINCT "name"
-                        FROM (${source.tags.getSQL()})
+                        FROM (${source.tags})
                         ORDER BY "name" COLLATE NOCASE`),
                 });
 
@@ -271,13 +271,13 @@ export class CollectionsRepository {
             filterOptions.genres = db
                 .all<{ name: string }>(sql`
                 SELECT DISTINCT "name"
-                FROM (${sql.join(sources.map(source => source.genres.getSQL()), sql` UNION ALL `)})
+                FROM (${sql.join(sources.map(source => source.genres), sql` UNION ALL `)})
                 ORDER BY "name" COLLATE NOCASE`).map(item => item.name);
 
             filterOptions.tags = db
                 .all<{ name: string }>(sql`
                 SELECT DISTINCT "name"
-                FROM (${sql.join(sources.map(source => source.tags.getSQL()), sql` UNION ALL `)})
+                FROM (${sql.join(sources.map(source => source.tags), sql` UNION ALL `)})
                 ORDER BY "name" COLLATE NOCASE`).map(item => item.name);
         }
 

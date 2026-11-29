@@ -269,7 +269,8 @@ export class AccountRepository {
                 settings: userMediaSettings,
             }).from(user)
             .leftJoin(userMediaSettings, eq(userMediaSettings.userId, user.id))
-            .where(where);
+            .where(where)
+            .$dynamic();
 
         const rows = (orderBy ? query.orderBy(orderBy) : query).all();
         if (!rows.length) return undefined;

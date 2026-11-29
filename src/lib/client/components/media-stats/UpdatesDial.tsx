@@ -1,7 +1,7 @@
 import {UpdateType} from "@/lib/utils/enums";
 import {getUpdateTypeColor} from "@/lib/client/theme";
 import {formatDate} from "@/lib/utils/formatting/date";
-import {UserStatsResult} from "@/lib/types/stats.types";
+import {UserStatsResult} from "@/lib/types/user-stats.types";
 import {CalendarCheck2, History, ListRestart} from "lucide-react";
 import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
 

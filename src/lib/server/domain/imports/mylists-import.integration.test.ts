@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {convertToCsv} from "@/lib/utils/csv";
@@ -34,8 +34,8 @@ describe.each(Object.values(MediaType))("current MyLists %s export/import", medi
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        context.db = drizzle({ client: sqlite });
-        migrate(context.db, { migrationsFolder: "./drizzle" });
+        context.db = createDrizzleClient(sqlite);
+        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         context.db.insert(schema.user).values([42, 43, 44].map(id => ({

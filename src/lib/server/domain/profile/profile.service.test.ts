@@ -4,8 +4,8 @@ import {MediaType} from "@/lib/utils/enums";
 import {setupCacheManager} from "@/lib/server/core/cache-manager";
 import {ProfileRepository} from "./profile.repository";
 import * as schema from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {createDefaultHighlightedMediaSettings} from "@/lib/types/profile-custom.types";
 import type {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
@@ -27,8 +27,8 @@ describe("profile customization", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        dbContext.db = drizzle({ client: sqlite });
-        migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+        dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `profile-${id}`, email: `profile-${id}@example.com`, emailVerified: true,

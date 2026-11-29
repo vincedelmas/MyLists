@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import * as schema from "@/lib/server/database/schema";
@@ -24,8 +24,8 @@ describe("dynamic list persistence", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        dbContext.db = drizzle({ client: sqlite });
-        migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+        dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user${id}`, email: `user${id}@example.invalid`, emailVerified: true,

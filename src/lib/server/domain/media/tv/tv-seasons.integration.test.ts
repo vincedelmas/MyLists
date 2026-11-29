@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {eq, getTableName} from "drizzle-orm";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {Status, UpdateType} from "@/lib/utils/enums";
@@ -52,8 +52,8 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        context.db = drizzle({ client: sqlite });
-        migrate(context.db, { migrationsFolder: "./drizzle" });
+        context.db = createDrizzleClient(sqlite);
+        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         context.db.insert(schema.user).values({ id: 1, name: "season-user", email: "season@example.com", emailVerified: true, createdAt: "2025-01-01", updatedAt: "2025-01-01" }).run();
         context.db.insert(schema.userMediaSettings).values({ userId: 1, mediaType, active: true }).run();

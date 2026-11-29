@@ -1,8 +1,7 @@
 import {tmpdir} from "node:os";
 import Database from "bun:sqlite";
 import {join, resolve} from "node:path";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from "node:fs";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {MediaType, Status} from "@/lib/utils/enums";
@@ -18,7 +17,8 @@ describe("historical activity repair", () => {
         directory = mkdtempSync(join(tmpdir(), "mylists-activity-repair-"));
         databasePath = join(directory, "site.db");
         db = new Database(databasePath);
-        migrate(drizzle({ client: db }), { migrationsFolder: "./drizzle" });
+        const drizzleDb = createDrizzleClient(db);
+        migrateDatabase(drizzleDb, { migrationsFolder: "./drizzle" });
         db.run("PRAGMA journal_mode = WAL");
         db.run("PRAGMA foreign_keys = ON");
         db.run("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (1, 'reader', 'reader@example.invalid', 1, '2025-01-01', '2025-01-01'), (2, 'another-reader', 'other@example.invalid', 1, '2025-01-01', '2025-01-01')");

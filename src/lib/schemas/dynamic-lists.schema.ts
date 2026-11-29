@@ -2,7 +2,7 @@ import * as z from "zod";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {mediaTagMatchingSchema} from "@/lib/schemas/media-filters.schema";
 import {mediaBrowseFiltersSchema} from "@/lib/schemas/media-browse.schema";
-import {ALL_MEDIA_TYPES, getMediaDefinition, mediaCommonFilterSchemas} from "@/lib/media-definitions/definition.registry";
+import {getMediaDefinition, mediaCommonFilterSchemas} from "@/lib/media-definitions/definition.registry";
 import {createMediaFiltersSchema, MAX_MEDIA_FILTER_VALUES, mediaRatingFilterSchema} from "@/lib/media-definitions/base/media-filters";
 
 
@@ -34,19 +34,23 @@ const dynamicListTagRuleSchema = z.strictObject({
 const createDynamicListMediaFiltersSchema = <Type extends MediaType>(mediaType: Type) => {
     const { common, metadata } = getMediaDefinition(mediaType).filters;
 
-    return createMediaFiltersSchema(metadata).extend(createMediaFiltersSchema({
+    return createMediaFiltersSchema({
+        ...metadata,
         genres: common.genres,
         tagRules: z.array(dynamicListTagRuleSchema).max(2)
             .describe("Independent tag conditions combined with AND; tags and excludeTags contain tag IDs."),
-    }).shape);
+    });
 };
 
 
-export const dynamicListMediaFiltersSchema = z.strictObject(
-    Object.fromEntries(
-        ALL_MEDIA_TYPES.map(mediaType => [mediaType, createDynamicListMediaFiltersSchema(mediaType).optional()]),
-    ) as { [Type in MediaType]: z.ZodOptional<ReturnType<typeof createDynamicListMediaFiltersSchema<Type>>> }
-);
+export const dynamicListMediaFiltersSchema = z.strictObject({
+    [MediaType.SERIES]: createDynamicListMediaFiltersSchema(MediaType.SERIES).optional(),
+    [MediaType.ANIME]: createDynamicListMediaFiltersSchema(MediaType.ANIME).optional(),
+    [MediaType.MOVIES]: createDynamicListMediaFiltersSchema(MediaType.MOVIES).optional(),
+    [MediaType.BOOKS]: createDynamicListMediaFiltersSchema(MediaType.BOOKS).optional(),
+    [MediaType.GAMES]: createDynamicListMediaFiltersSchema(MediaType.GAMES).optional(),
+    [MediaType.MANGA]: createDynamicListMediaFiltersSchema(MediaType.MANGA).optional(),
+});
 
 
 export const dynamicListSpecSchema = z.strictObject({

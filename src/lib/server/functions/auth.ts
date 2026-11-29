@@ -4,7 +4,39 @@ import {createServerFn} from "@tanstack/react-start";
 import {getRequest} from "@tanstack/react-start/server";
 import {getContainer} from "@/lib/server/core/container";
 import {getGlobalCapabilities, toActor} from "@/lib/server/authorization";
-import {ApiProviderType, PrivacyType, RatingSystemType, RoleType} from "@/lib/utils/enums";
+import {ApiProviderType, MediaType, PrivacyType, RatingSystemType, RoleType} from "@/lib/utils/enums";
+
+
+interface CurrentUser {
+    id: number;
+    name: string;
+    email: string;
+    role: RoleType;
+    createdAt: Date;
+    updatedAt: Date;
+    profileViews: number;
+    privacy: PrivacyType;
+    image?: string | null;
+    gridListView: boolean;
+    emailVerified: boolean;
+    showOnboarding: boolean;
+    backgroundImage: string;
+    showUpdateModal: boolean;
+    hideAggregateRatings: boolean;
+    ratingSystem: RatingSystemType;
+    searchSelector: ApiProviderType;
+    autoMoveCompletedTvToOnHold: boolean;
+    settings: {
+        active: boolean;
+        mediaType: MediaType;
+        releaseNotificationsEnabled: boolean;
+    }[];
+    capabilities: {
+        editCatalog: boolean;
+        enterAdminDashboard: boolean;
+        manageFeatureRequests: boolean;
+    };
+}
 
 
 export const getAuthMethods = createServerFn({ method: "GET" })
@@ -16,7 +48,7 @@ export const getAuthMethods = createServerFn({ method: "GET" })
 
 
 export const getCurrentUser = createServerFn({ method: "GET" })
-    .handler(async () => {
+    .handler(async (): Promise<CurrentUser | null> => {
         const { headers } = getRequest();
         const session = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
 

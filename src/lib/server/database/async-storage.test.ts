@@ -4,7 +4,8 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {eq} from "drizzle-orm";
 import {integer, sqliteTable} from "drizzle-orm/sqlite-core";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 
@@ -28,7 +29,7 @@ describe("withTransaction with Bun SQLite", () => {
     beforeEach(() => {
         sqlite = new Database(":memory:");
         sqlite.run("CREATE TABLE entries (id INTEGER PRIMARY KEY)");
-        dbContext.db = drizzle({ client: sqlite });
+        dbContext.db = createDrizzleClient(sqlite);
     });
 
     afterEach(() => sqlite.close());
@@ -97,7 +98,7 @@ describe("withTransaction with Bun SQLite", () => {
         sqlite.close();
         sqlite = new Database(filename);
         sqlite.run("PRAGMA journal_mode = WAL; CREATE TABLE entries (id INTEGER PRIMARY KEY)");
-        dbContext.db = drizzle({ client: sqlite });
+        dbContext.db = createDrizzleClient(sqlite);
         const other = new Database(filename);
         other.run("PRAGMA busy_timeout = 0");
 

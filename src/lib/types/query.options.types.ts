@@ -1,17 +1,16 @@
-import {MediaType, TvMediaType} from "@/lib/utils/enums";
-import {adminOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {
+import type {MediaType, TvMediaType} from "@/lib/utils/enums";
+import type {mediaDetailsOptions} from "@/lib/client/react-query/query-options/media.options";
+import type {adminOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
+import type {tasteMatchesOptions} from "@/lib/client/react-query/query-options/taste-matches.options";
+import type {historyOptions, mediaListOptions} from "@/lib/client/react-query/query-options/user-media.options";
+import type {
     achievementOptions,
     hallOfFameOptions,
-    historyOptions,
-    mediaDetailsOptions,
-    mediaListOptions,
     profileHeaderOptions,
     profileOptions,
     profileRecentFeedOptions,
     profileSummaryOptions,
-    tasteMatchesOptions,
-} from "@/lib/client/react-query/query-options";
+} from "@/lib/client/react-query/query-options/user.options";
 
 
 // --- Inferred Query Options Types -----------------------------------------------------

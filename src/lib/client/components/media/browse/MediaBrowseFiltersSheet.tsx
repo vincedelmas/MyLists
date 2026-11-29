@@ -11,12 +11,12 @@ import {MediaTagBrowser} from "@/lib/client/components/media/browse/MediaTagBrow
 import {MediaTagFilters} from "@/lib/client/components/media/browse/MediaTagFilters";
 import {MediaTypeFilterTabs} from "@/lib/client/components/media/browse/MediaTypeFilterTabs";
 import {MediaSpecificFilters} from "@/lib/client/components/media/browse/MediaSpecificFilters";
-import {getMediaCommonFilterKeys} from "@/lib/client/components/media/browse/media-filter.utils";
 import {MediaFilterCheckbox} from "@/lib/client/components/media/browse/MediaFilterCheckboxGroup";
 import type {MediaFilterSearchSource, ScopedMediaFilterOptions} from "@/lib/types/media-list.types";
 import {MediaGenreFilter, MediaPersonalFilters} from "@/lib/client/components/media/browse/MediaCommonFilters";
 import {MediaFiltersSheet, type MediaFiltersTab} from "@/lib/client/components/media/browse/MediaFiltersSheet";
 import {Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
+import {getMediaCommonFilterKeys, mergeScopedMediaFilter} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 type AdvancedFilters = Pick<MediaBrowseFilters, "genres" | "tags" | "favorite" | "comment" | "minRating" | "mediaFilters"> & { hideCommon?: boolean };
@@ -107,10 +107,8 @@ export const MediaBrowseFiltersSheet = (props: MediaBrowseFiltersSheetProps) => 
                             filters={draft.mediaFilters?.[mediaTypes[0]] ?? {}}
                             options={options.mediaFilters?.[mediaTypes[0]]?.tags?.map(item => item.name) ?? []}
                             onChange={(next) => setDraft(curr => ({
-                                ...curr, mediaFilters: {
-                                    ...curr.mediaFilters,
-                                    [mediaTypes[0]]: { ...curr.mediaFilters?.[mediaTypes[0]], ...next },
-                                }
+                                ...curr,
+                                mediaFilters: mergeScopedMediaFilter(curr.mediaFilters, mediaTypes[0], next),
                             }))}
                         />
                 :
@@ -259,14 +257,8 @@ export const MediaBrowseFiltersSheet = (props: MediaBrowseFiltersSheetProps) => 
                             const update = (next: Partial<typeof scoped>) => {
                                 setDraft(curr => ({
                                     ...curr,
-                                    mediaFilters: {
-                                        ...curr.mediaFilters,
-                                        [mediaType]: {
-                                            ...curr.mediaFilters?.[mediaType],
-                                            ...next,
-                                        },
-                                    }
-                                }))
+                                    mediaFilters: mergeScopedMediaFilter(curr.mediaFilters, mediaType, next),
+                                }));
                             };
 
                             return (

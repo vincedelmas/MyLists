@@ -18,15 +18,15 @@ export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
 export type PasswordSettingsForm = z.infer<typeof passwordSettingsFormSchema>;
 
 
-const highlightedMediaRefSchema: z.ZodType<HighlightedMediaRef> = mediaTypeMediaIdSchema;
+const highlightedMediaRefSchema = mediaTypeMediaIdSchema satisfies z.core.$ZodType<HighlightedMediaRef>;
 
-const highlightedMediaTabConfigSchema: z.ZodType<HighlightedMediaTabConfig> = z.object({
+const highlightedMediaTabConfigSchema = z.object({
     mode: z.enum(["random", "curated", "disabled"]),
     items: z.array(highlightedMediaRefSchema).max(PROFILE_MAX_HIGHLIGHTED_MEDIA).default([]),
     title: z.string().trim().max(50)
         .transform((value) => value || HIGHLIGHTED_MEDIA_DEFAULT_TITLE)
         .default(HIGHLIGHTED_MEDIA_DEFAULT_TITLE),
-});
+}) satisfies z.core.$ZodType<HighlightedMediaTabConfig>;
 
 const highlightedMediaSettingsShape = HIGHLIGHTED_MEDIA_TABS.reduce((acc, tab) => {
     acc[tab] = highlightedMediaTabConfigSchema.default({
@@ -64,7 +64,7 @@ const highlightedMediaSettingsSchema = z.object(highlightedMediaSettingsShape)
                 });
             }
         }
-    }) as z.ZodType<HighlightedMediaSettings, HighlightedMediaSettings>;
+    }) as unknown as z.ZodType<HighlightedMediaSettings, HighlightedMediaSettings>;
 
 export const profileCustomizationSettingsSchema = highlightedMediaSettingsSchema.and(z.object({
     showContinue: z.boolean(),

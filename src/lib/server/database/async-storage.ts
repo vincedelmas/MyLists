@@ -1,8 +1,11 @@
 import {db} from "@/lib/server/database/db";
 import {isAsyncFunction} from "node:util/types";
 import {AsyncLocalStorage} from "node:async_hooks";
+import type {SQLiteBunRunResult} from "drizzle-orm/bun-sqlite";
+import type {SQLiteAsyncDatabase} from "drizzle-orm/sqlite-core";
 
 
+type DbClient = SQLiteAsyncDatabase<"sync", SQLiteBunRunResult>;
 type TransactionClient = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type ActionType<T> = (tx: TransactionClient) => T & (T extends PromiseLike<unknown> ? never : unknown);
 
@@ -10,7 +13,7 @@ type ActionType<T> = (tx: TransactionClient) => T & (T extends PromiseLike<unkno
 const dbTransactionLocalStorage = new AsyncLocalStorage<TransactionClient>();
 
 
-export const getDbClient = () => {
+export const getDbClient = (): DbClient => {
     const transactionalClient = dbTransactionLocalStorage.getStore();
     return transactionalClient || db;
 };

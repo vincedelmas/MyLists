@@ -1,6 +1,6 @@
 import Database from "bun:sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {type SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
@@ -28,8 +28,8 @@ describe("media lock defaults", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        dbContext.db = drizzle({ client: sqlite });
-        migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+        dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
     });
 
     afterEach(() => {

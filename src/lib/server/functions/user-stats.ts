@@ -1,7 +1,7 @@
 import {userStatsInputSchema} from "@/lib/schemas";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {AdvancedMediaStats} from "@/lib/types/stats.types";
+import {AdvancedMediaStats} from "@/lib/types/user-stats.types";
 import {InactiveMediaTypeError} from "@/lib/utils/error-classes";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
 import {getUserStatsCacheKey, ONE_HOUR_CACHE_TTL_MS} from "@/lib/server/core/cache-keys";

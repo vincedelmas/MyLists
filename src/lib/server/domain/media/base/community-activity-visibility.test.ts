@@ -1,6 +1,6 @@
 import Database from "bun:sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {anime, animeList, followers, user, userMediaSettings} from "@/lib/server/database/schema";
 import {MediaType, PrivacyType, RoleType, SocialState, Status} from "@/lib/utils/enums";
@@ -26,10 +26,10 @@ describe("media community activity visibility", () => {
 
     beforeEach(async () => {
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
 
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         const timestamp = "2026-01-01 00:00:00";

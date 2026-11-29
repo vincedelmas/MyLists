@@ -1,13 +1,12 @@
 import {join} from "node:path";
 import Database from "bun:sqlite";
-import {drizzle} from "drizzle-orm/bun-sqlite";
+import {movies, password, users} from "./data";
 import {hashPassword} from "better-auth/crypto";
 import {MediaType, Status} from "@/lib/utils/enums";
 import * as schema from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
-import {movies, password, users} from "./data";
 
 
 // This script can reset data only in test runner temp dir
@@ -21,8 +20,8 @@ const sqlite = new Database(join(process.env.MYLISTS_E2E_DIR, "site.db"));
 sqlite.run("PRAGMA journal_mode = WAL");
 sqlite.run("PRAGMA busy_timeout = 10000");
 
-const db = drizzle({ client: sqlite });
-migrate(db, { migrationsFolder: "./drizzle" });
+const db = createDrizzleClient(sqlite);
+migrateDatabase(db, { migrationsFolder: "./drizzle" });
 
 sqlite.run("PRAGMA foreign_keys = ON");
 

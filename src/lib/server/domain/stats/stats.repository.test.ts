@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {and, eq, getTableName} from "drizzle-orm";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
@@ -56,9 +56,9 @@ describe("precomputed media statistics", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        const db = drizzle({ client: sqlite });
+        const db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         db.insert(schema.user).values([1, 2, 3].map(id => ({

@@ -1,7 +1,6 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {expect, it, vi} from "vitest";
 import {books, booksGenre} from "@/lib/server/database/schema";
 import {createTaskContext} from "@/lib/server/tasks/task-context";
@@ -11,7 +10,7 @@ import {addGenresToBooksUsingLlmTask} from "./add-books-genres-llm.task";
 
 
 const { dbContext, llmBookGenresCall } = vi.hoisted(() => ({
-    dbContext: {} as { db: ReturnType<typeof drizzle> },
+    dbContext: {} as { db: ReturnType<typeof createDrizzleClient> },
     llmBookGenresCall: vi.fn(),
 }));
 
@@ -31,8 +30,8 @@ vi.mock("@/lib/server/core/container", () => ({
 it("skips out-of-batch IDs and books removed while awaiting genres", async () => {
     const sqlite = new Database(":memory:");
     try {
-        const db = dbContext.db = drizzle({ client: sqlite });
-        migrate(db, { migrationsFolder: "./drizzle" });
+        const db = dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         db.insert(books).values([
             { id: 1, apiId: "source", name: "Source edition", pages: 100, imageCover: "default.jpg" },
             { id: 2, apiId: "target", name: "Target work", pages: 100, imageCover: "default.jpg" },

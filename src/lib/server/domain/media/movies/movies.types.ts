@@ -29,13 +29,13 @@ export type UpdateMovieWithDetails = Omit<UpsertMovieWithDetails, "mediaData"> &
 };
 
 
-export const moviesFinalListInsertSchema = createInsertSchema(moviesList, {
+export const moviesFinalListInsertSchema = createInsertSchema(moviesList).extend({
     status: mediaStatusSchema(MediaType.MOVIES),
     customCover: z.string().nullable().optional(),
 });
 
 
-const moviesCSVListSchema = createInsertSchema(moviesList, {
+const moviesCSVListSchema = createInsertSchema(moviesList).extend({
     redo: importRedoSchema,
     total: importTotalSchema,
     rating: importRatingSchema,

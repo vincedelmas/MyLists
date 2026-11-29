@@ -1,6 +1,6 @@
 import Database from "bun:sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {drizzle, type SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, Status} from "@/lib/utils/enums";
@@ -17,8 +17,8 @@ describe("notifications", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        context.db = drizzle({ client: sqlite });
-        migrate(context.db, { migrationsFolder: "./drizzle" });
+        context.db = createDrizzleClient(sqlite);
+        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         context.db.insert(schema.user).values({
             id: 1, name: "user", email: "user@example.com", emailVerified: true,

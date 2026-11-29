@@ -1,6 +1,6 @@
-import {importItems} from "@/lib/server/database/schema";
 import type {ImportCsvType} from "@/lib/schemas/imports.schema";
 import {ImportItemStatus, ImportSource, MediaType} from "@/lib/utils/enums";
+import type {importItems} from "@/lib/server/database/schema/imports.schema";
 
 
 type ImportParser = (contents: string, fileType?: ImportCsvType) => ParsedImport;

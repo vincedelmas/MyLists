@@ -24,7 +24,7 @@ const UPLOADS_ROUTE = `/${UPLOADS_DIR_NAME}/*`;
 
 
 let isShuttingDown = false;
-let server: ReturnType<typeof Bun.serve> | undefined;
+let server: Bun.Server<undefined> | undefined;
 let closeResources: (() => Promise<void>) | undefined;
 
 
@@ -39,7 +39,7 @@ const startServer = async () => {
 
     // Scan and register static file routes at startup
     const glob = new Bun.Glob("**/*");
-    const routes: Record<string, () => Response> = {};
+    const routes: Record<string, (req: Request) => Response | Promise<Response>> = {};
 
     for await (const relativePath of glob.scan({ cwd: CLIENT_DIR })) {
         const filepath = path.join(CLIENT_DIR, relativePath);
@@ -59,50 +59,50 @@ const startServer = async () => {
 
     logger.info({ count: Object.keys(routes).length }, "Registered static routes");
 
+    routes[UPLOADS_ROUTE] = async (req: Request) => {
+        let relativePath: string;
+        const url = new URL(req.url);
+        const routePrefix = `/${UPLOADS_DIR_NAME}/`;
+
+        try {
+            relativePath = decodeURIComponent(url.pathname.slice(routePrefix.length));
+        }
+        catch {
+            return new Response("Bad Request", { status: 400 });
+        }
+
+        const uploadsRoot = path.resolve(BASE_UPLOADS_LOCATION);
+        const resolvedPath = path.resolve(BASE_UPLOADS_LOCATION, relativePath);
+
+        if (!resolvedPath.startsWith(`${uploadsRoot}${path.sep}`) && resolvedPath !== uploadsRoot) {
+            return new Response("Not Found", { status: 404 });
+        }
+
+        const file = Bun.file(resolvedPath);
+        if (!await file.exists()) {
+            return new Response("Not Found", { status: 404 });
+        }
+
+        return new Response(file, {
+            headers: {
+                "Cache-Control": getStaticCacheControl(relativePath),
+                "Content-Type": file.type || "application/octet-stream",
+            },
+        });
+    };
+
+    routes["/*"] = (req: Request) => {
+        // Reject new requests during shutdown
+        if (isShuttingDown) {
+            return new Response("Service Unavailable", { status: 503, headers: { "Retry-After": "5" } });
+        }
+        return handler.fetch(req);
+    };
+
     // Start Bun server
-    server = Bun.serve({
+    server = Bun.serve<undefined, string>({
         port: PORT,
-        routes: {
-            ...routes,
-            [UPLOADS_ROUTE]: async (req: Request) => {
-                let relativePath: string;
-                const url = new URL(req.url);
-                const routePrefix = `/${UPLOADS_DIR_NAME}/`;
-
-                try {
-                    relativePath = decodeURIComponent(url.pathname.slice(routePrefix.length));
-                }
-                catch {
-                    return new Response("Bad Request", { status: 400 });
-                }
-
-                const uploadsRoot = path.resolve(BASE_UPLOADS_LOCATION);
-                const resolvedPath = path.resolve(BASE_UPLOADS_LOCATION, relativePath);
-
-                if (!resolvedPath.startsWith(`${uploadsRoot}${path.sep}`) && resolvedPath !== uploadsRoot) {
-                    return new Response("Not Found", { status: 404 });
-                }
-
-                const file = Bun.file(resolvedPath);
-                if (!await file.exists()) {
-                    return new Response("Not Found", { status: 404 });
-                }
-
-                return new Response(file, {
-                    headers: {
-                        "Cache-Control": getStaticCacheControl(relativePath),
-                        "Content-Type": file.type || "application/octet-stream",
-                    },
-                });
-            },
-            "/*": (req: Request) => {
-                // Reject new requests during shutdown
-                if (isShuttingDown) {
-                    return new Response("Service Unavailable", { status: 503, headers: { "Retry-After": "5" } });
-                }
-                return handler.fetch(req);
-            },
-        },
+        routes,
         error(err) {
             logger.error({ err }, "Bun server error");
             return new Response("Internal Server Error", { status: 500 });

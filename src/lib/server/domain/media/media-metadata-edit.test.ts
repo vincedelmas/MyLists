@@ -4,8 +4,8 @@ import {eq} from "drizzle-orm";
 import {MediaType} from "@/lib/utils/enums";
 import {createMediaEditPayloadSchema} from "@/lib/schemas/media-details.schema";
 import * as schema from "@/lib/server/database/schema";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
-import {type SQLiteBunDatabase, drizzle} from "drizzle-orm/bun-sqlite";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
@@ -46,9 +46,9 @@ describe("validated metadata edits", () => {
     beforeEach(async () => {
         vi.clearAllMocks();
         sqlite = new Database(":memory:");
-        db = drizzle({ client: sqlite });
+        db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         const media = { id: 1, apiId: 100, name: "Original", imageCover: "original.jpg" };

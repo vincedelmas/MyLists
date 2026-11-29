@@ -1,7 +1,7 @@
 import {StatsActiveTab} from "@/lib/schemas";
 import {getContainer} from "@/lib/server/core/container";
-import {AdvancedMediaStats} from "@/lib/types/stats.types";
 import {MediaType, RatingSystemType} from "@/lib/utils/enums";
+import {AdvancedMediaStats} from "@/lib/types/user-stats.types";
 
 
 export const getPlatformStatsData = async (activeTab: StatsActiveTab) => {

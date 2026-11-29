@@ -91,10 +91,11 @@ export const getContinueItems = async ({ userId, mediaTypes, data }: ContinueIte
         };
     }
 
-    const combined = candidates
-        .slice(1)
-        .reduce((query, next) => query.unionAll(next), candidates[0])
-        .as("continue_candidates");
+    const [firstCandidate, ...otherCandidates] = candidates;
+    for (const next of otherCandidates) {
+        firstCandidate.unionAll(next);
+    }
+    const combined = firstCandidate.as("continue_candidates");
 
     const sortColumns = {
         addedAt: combined.addedAt,

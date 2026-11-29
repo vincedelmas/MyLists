@@ -31,14 +31,14 @@ export type UpdateGameWithDetails = Omit<UpsertGameWithDetails, "mediaData"> & {
 };
 
 
-export const gamesFinalListInsertSchema = createInsertSchema(gamesList, {
+export const gamesFinalListInsertSchema = createInsertSchema(gamesList).extend({
     status: mediaStatusSchema(MediaType.GAMES),
     customCover: z.string().nullable().optional(),
     platform: z.enum(GamesPlatformsEnum).nullable().optional(),
 });
 
 
-const gamesCSVListSchema = createInsertSchema(gamesList, {
+const gamesCSVListSchema = createInsertSchema(gamesList).extend({
     rating: importRatingSchema,
     comment: importCommentSchema,
     playtime: importPlaytimeSchema,

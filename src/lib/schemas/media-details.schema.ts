@@ -59,7 +59,7 @@ export const mediaCategoryDetailsSchema = mediaCategoryParamsSchema.extend({
 
 
 export const createMediaEditPayloadSchema = <T extends MediaType>(mediaType: T, editableFields: readonly MediaEditFieldByType[T][]) => {
-    const schema: z.ZodObject<z.ZodRawShape> = getMediaDefinition(mediaType).metadataSchema;
+    const schema: z.ZodObject<z.core.$ZodShape, z.core.$strict> = getMediaDefinition(mediaType).metadataSchema;
     const mask = Object.fromEntries(editableFields.map(field => [field, true])) as Record<string, true>;
 
     // Selected fields are dynamic; all catalog fields are optional in payload type

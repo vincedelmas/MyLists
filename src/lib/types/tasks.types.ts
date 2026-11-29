@@ -1,6 +1,3 @@
-import {TaskName} from "@/lib/server/tasks/registry";
-
-
 export type TaskVisibility = "admin" | "user";
 export type TaskFormValues = Record<string, any>;
 export type TaskStatus = "completed" | "failed" | "partial";
@@ -19,6 +16,7 @@ export type TaskStep = {
     status: "completed" | "failed" | "skipped" | "partial";
 };
 
+
 export type TaskLog = {
     time: string;
     step?: string;
@@ -26,6 +24,7 @@ export type TaskLog = {
     data?: Record<string, any>;
     level: "info" | "warn" | "error";
 };
+
 
 export type TaskResult = {
     taskId: string;
@@ -40,6 +39,7 @@ export type TaskResult = {
     errorMessage: string | null;
     metrics: Record<string, number | string>;
 };
+
 
 export type TaskInputProperty = {
     format?: string;
@@ -56,11 +56,13 @@ export type TaskInputProperty = {
     type?: "object" | "array" | "string" | "number" | "boolean" | "null" | "integer";
 };
 
+
 type TaskInputSchema = TaskInputProperty & {
     type: "object";
     required?: string[];
     properties: Record<string, TaskInputProperty>;
 };
+
 
 export type TaskMetadata = {
     name: string;
@@ -69,14 +71,15 @@ export type TaskMetadata = {
     inputSchema: TaskInputSchema;
 }
 
+
 export type SaveTaskToDb = {
-    taskId: string,
-    userId?: number,
-    logs: TaskResult,
-    startedAt: string,
-    finishedAt: string,
-    taskName: TaskName,
+    taskId: string;
+    userId?: number;
+    logs: TaskResult;
+    taskName: string;
+    startedAt: string;
+    finishedAt: string;
     status: TaskStatus;
-    triggeredBy: TaskTrigger,
-    errorMessage: string | null,
-}
+    triggeredBy: TaskTrigger;
+    errorMessage: string | null;
+};

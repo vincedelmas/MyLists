@@ -15,7 +15,7 @@ const connectRedis = () => {
     if (!connectionPromise) {
         logger.info("Attempting to connect to Redis using ioredis");
 
-        redisInstance = new Redis(serverEnv.REDIS_URL, {
+        redisInstance = new Redis<"legacy">(serverEnv.REDIS_URL, {
             lazyConnect: true,
             maxRetriesPerRequest: 1,
             connectTimeout: 5_000,

@@ -57,7 +57,7 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
     releaseNotifications: boolean;
     statistics: MediaStatsDefinition;
     progress: MediaProgressDefinition;
-    metadataSchema: z.ZodObject<z.ZodRawShape>;
+    metadataSchema: z.ZodObject<z.core.$ZodShape, z.core.$strict>;
     continue: ContinueDefinition<never> | (TMediaType extends typeof MediaType.MOVIES ? null : never);
     identity: Readonly<{
         mediaType: TMediaType;
@@ -83,6 +83,11 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
 }>;
 
 
-export const defineMediaDefinition = <const TDefinition extends { [T in MediaType]: MediaDefinition<T> }[MediaType]>(definition: TDefinition) => {
+export type AnyMediaDefinition =
+    | MediaDefinition<typeof MediaType.MOVIES>
+    | MediaDefinition<Exclude<MediaType, typeof MediaType.MOVIES>>;
+
+
+export const defineMediaDefinition = <const TDefinition extends AnyMediaDefinition>(definition: TDefinition) => {
     return definition;
 };

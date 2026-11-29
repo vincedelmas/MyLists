@@ -1,6 +1,5 @@
 import Database from "bun:sqlite";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {Status} from "@/lib/utils/enums";
 import {shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date";
@@ -26,9 +25,9 @@ describe.each([moviesServerDefinition, gamesServerDefinition])("$identity.mediaT
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        const db = drizzle({ client: sqlite });
+        const db = createDrizzleClient(sqlite);
         dbContext.db = db;
-        migrate(db, { migrationsFolder: "./drizzle" });
+        migrateDatabase(db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
         db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `calendar-${id}`, email: `calendar-${id}@example.com`, emailVerified: true,

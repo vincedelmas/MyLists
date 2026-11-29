@@ -1,8 +1,8 @@
 import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {getTableColumns, not, notInArray, sql} from "drizzle-orm";
-import type {EpsPerSeasonType} from "@/lib/types/media-list.types";
-import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
+import type {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {seriesMyListsCSVRowSchema} from "@/lib/server/domain/media/tv/tv.types";
+import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {SERIES_FALLBACK_DURATION, seriesDefinition} from "@/lib/media-definitions/tv/series/series.definition";
 import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";

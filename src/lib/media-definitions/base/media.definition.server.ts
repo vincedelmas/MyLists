@@ -2,14 +2,24 @@ import type z from "zod";
 import type {SQL} from "drizzle-orm";
 import type {InferSelectModel} from "drizzle-orm";
 import type {CoverType} from "@/lib/types/media-common.types";
-import type {TopAffinityDefinition} from "@/lib/types/stats.types";
 import type {MediaEditFieldByType} from "@/lib/schemas/media-details.schema";
 import type {MyListsCSVImport} from "@/lib/server/domain/imports/mylists-format";
 import type {MediaDefinition} from "@/lib/media-definitions/base/media.definition";
-import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/lib/utils/enums";
 import type {MediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import type {MediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
-import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat} from "drizzle-orm/sqlite-core";
+import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/lib/utils/enums";
+import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat, SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
+
+
+export type TopAffinityDefinition = {
+    limit?: number;
+    filters: SQL[];
+    minRatingCount?: number;
+    metricTable: SQLiteTable;
+    metricIdCol: SQLiteColumn;
+    mediaLinkCol: SQLiteColumn;
+    metricNameCol: SQLiteColumn;
+};
 
 
 type NotNullColumn<T> = AnySQLiteColumn<{ data: T; notNull: true }>;
@@ -193,6 +203,9 @@ type ProviderAttribution = {
 };
 
 
+type CsvRowSchema = z.ZodObject<{ [K in keyof MyListsCSVImport]: z.core.$ZodType<MyListsCSVImport[K]> }>;
+
+
 export interface ServerMediaDefinition<
     TTables extends BaseMediaTables = BaseMediaTables,
     TSortDefinitions extends SortDefinitions = SortDefinitions,
@@ -201,9 +214,7 @@ export interface ServerMediaDefinition<
     TIngestion extends MediaIngestionPolicy = MediaIngestionPolicy,
     TSortColumns extends MediaSortColumns = MediaSortColumns,
     TSelection extends BaseSelection = BaseSelection,
-    TCsvRowSchema extends z.ZodObject<{
-        [K in keyof MyListsCSVImport]: z.ZodType<MyListsCSVImport[K]>
-    }> = z.ZodObject<{ [K in keyof MyListsCSVImport]: z.ZodType<MyListsCSVImport[K]> }>,
+    TCsvRowSchema extends CsvRowSchema = CsvRowSchema,
 > {
     readonly ingestion: TIngestion;
     readonly attribution: ProviderAttribution;
@@ -256,7 +267,7 @@ export type AnyServerMediaDefinition = {
     readonly listImport: {
         readonly optionalHeaders?: readonly string[];
         readonly validateCsvRow?: (row: any, ctx: z.RefinementCtx) => void;
-        readonly csvRowSchema: z.ZodObject<{ [K in keyof MyListsCSVImport]: z.ZodType<MyListsCSVImport[K]> }>;
+        readonly csvRowSchema: CsvRowSchema;
     };
     readonly service: {
         readonly editableFields: readonly MediaEditFieldByType[MediaType][];
@@ -273,7 +284,7 @@ export const defineServerMediaDefinition = <
     const TIngestion extends MediaIngestionPolicy,
     const TSortColumns extends MediaSortColumns,
     const TSelection extends BaseSelection,
-    const TCsvRowSchema extends z.ZodObject<{ [K in keyof MyListsCSVImport]: z.ZodType<MyListsCSVImport[K]> }>,
+    const TCsvRowSchema extends CsvRowSchema,
 >(definition: ServerMediaDefinition<
     TTables, TSortDefinitions, TAffinityDefinitions, TMediaType, TIngestion, TSortColumns, TSelection, TCsvRowSchema
 >) => {

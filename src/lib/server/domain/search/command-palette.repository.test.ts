@@ -1,6 +1,5 @@
 import Database from "bun:sqlite";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, PrivacyType, SocialState, Status} from "@/lib/utils/enums";
@@ -17,8 +16,8 @@ let sqlite: Database;
 
 beforeEach(() => {
     sqlite = new Database(":memory:");
-    dbContext.db = drizzle({ client: sqlite });
-    migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+    dbContext.db = createDrizzleClient(sqlite);
+    migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
     sqlite.run("PRAGMA foreign_keys = ON");
 
     dbContext.db.insert(schema.user).values([

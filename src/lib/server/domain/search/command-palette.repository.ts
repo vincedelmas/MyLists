@@ -140,10 +140,12 @@ const searchTrackedMedia = (userId: number, activeMediaTypes: MediaType[], token
             )).$dynamic();
     });
 
-    const combined = queries
-        .slice(1)
-        .reduce((acc, next) => acc.unionAll(next), queries[0])
-        .as("command_palette_media");
+    const [firstQuery, ...otherQueries] = queries;
+    for (const next of otherQueries) {
+        firstQuery.unionAll(next);
+    }
+    
+    const combined = firstQuery.as("command_palette_media");
 
     const rows = db
         .select()

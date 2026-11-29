@@ -1,6 +1,5 @@
 import Database from "bun:sqlite";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
 import {SocialState} from "@/lib/utils/enums";
 
@@ -11,8 +10,8 @@ let sqlite: Database;
 
 beforeEach(() => {
     sqlite = new Database(":memory:");
-    dbContext.db = drizzle({ client: sqlite });
-    migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+    dbContext.db = createDrizzleClient(sqlite);
+    migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
     sqlite.run("PRAGMA foreign_keys = ON");
     sqlite.query(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x < 1001)
         INSERT INTO user(id,name,email,email_verified,created_at,updated_at)

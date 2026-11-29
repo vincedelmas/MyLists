@@ -1,14 +1,13 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {drizzle} from "drizzle-orm/bun-sqlite";
-import {migrate} from "drizzle-orm/bun-sqlite/migrator";
+import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/lib/utils/enums";
 import {AdminRepository} from "@/lib/server/domain/admin/admin.repository";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof drizzle> }));
+const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof createDrizzleClient> }));
 vi.mock("@/lib/server/database/db", () => ({ get db() { return dbContext.db; } }));
 
 
@@ -17,8 +16,8 @@ describe("AdminRepository book merging", () => {
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
-        dbContext.db = drizzle({ client: sqlite });
-        migrate(dbContext.db, { migrationsFolder: "./drizzle" });
+        dbContext.db = createDrizzleClient(sqlite);
+        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
         sqlite.run("PRAGMA foreign_keys = ON");
 
         dbContext.db.insert(schema.user).values([
@@ -34,7 +33,7 @@ describe("AdminRepository book merging", () => {
 
     afterEach(() => {
         sqlite.close();
-        dbContext.db = undefined as unknown as ReturnType<typeof drizzle>;
+        dbContext.db = undefined as unknown as ReturnType<typeof createDrizzleClient>;
     });
 
     it("groups matching titles and author sets, then suggests the book with the most users", async () => {

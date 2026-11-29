@@ -1,4 +1,4 @@
-import type {LinkProps} from "@tanstack/react-router";
+import {linkOptions} from "@tanstack/react-router";
 import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import type {ProviderSearchResult} from "@/lib/types/provider.types";
 import {BookOpen, Clapperboard, Gamepad2, LibraryBig, Users, type LucideIcon} from "lucide-react";
@@ -27,14 +27,14 @@ export const getSearchProviderItems = (settings?: readonly MediaListActivationSe
 };
 
 
-export const getSearchResultLink = (item: ProviderSearchResult): LinkProps => {
+export const getSearchResultLink = (item: ProviderSearchResult) => {
     return item.itemType === ApiProviderType.USERS
-        ? {
+        ? linkOptions({
             to: "/profile/$username",
             params: { username: item.name },
-        }
-        : {
+        })
+        : linkOptions({
             to: "/details/$mediaType/external/$apiId",
             params: { mediaType: item.itemType as MediaType, apiId: String(item.id) },
-        };
+        });
 };

@@ -1,4 +1,11 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
+import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import type {BaseMediaTables} from "@/lib/media-definitions/base/media.definition.server";
+import {booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
+import {mangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
+import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
 import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, or, SQL, sql} from "drizzle-orm";
@@ -28,64 +35,52 @@ import {
 
 
 const VETERAN_MIN_UPDATES_PER_YEAR = 12;
-const ALL_MEDIA_TYPES = Object.values(MediaType);
 const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
+const REDO_MEDIA_TYPES = ALL_MEDIA_TYPES.filter((mt) => Boolean(getServerMediaDefinition(mt).repository.tables.listTable.redo));
 
 export const WCF_PHOTO_FINISH_MAX_DAYS = 180;
 
 
-const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?: number): SQL => {
-    const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
-    const mediaClause = mediaId !== undefined ? sql`AND l.media_id = ${mediaId}` : sql``;
+const getMediaTitleExpr = (mediaTable: BaseMediaTables["mediaTable"], listTable: BaseMediaTables["listTable"]) => {
+    return listTable.customTitle
+        ? sql`COALESCE(NULLIF(trim(${listTable.customTitle}), ''), ${mediaTable.name})`
+        : sql`${mediaTable.name}`;
+};
 
-    switch (mediaType) {
-        case MediaType.MOVIES:
-            return sql`
-                SELECT l.user_id, 'movies' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-                FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
-                WHERE 1 = 1 ${userClause} ${mediaClause}
-            `;
-        case MediaType.SERIES:
-            return sql`
-                SELECT l.user_id, 'series' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-                FROM series_list l INNER JOIN series m ON m.id = l.media_id
-                WHERE 1 = 1 ${userClause} ${mediaClause}
-            `;
-        case MediaType.ANIME:
-            return sql`
-                SELECT l.user_id, 'anime' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-                FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
-                WHERE 1 = 1 ${userClause} ${mediaClause}
-            `;
-        case MediaType.GAMES:
-            return sql`
-                SELECT l.user_id, 'games' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-                       l.status, l.rating, l.favorite, 0 AS redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-                FROM games_list l INNER JOIN games m ON m.id = l.media_id
-                WHERE 1 = 1 ${userClause} ${mediaClause}
-            `;
-        case MediaType.BOOKS:
-            return sql`
-                SELECT l.user_id, 'books' AS media_type, l.media_id,
-                       COALESCE(NULLIF(trim(l.custom_title), ''), m.name) AS title,
-                       COALESCE(NULLIF(trim(l.custom_release_date), ''), NULLIF(trim(m.release_date), '')) AS release_date,
-                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-                FROM books_list l INNER JOIN books m ON m.id = l.media_id
-                WHERE 1 = 1 ${userClause} ${mediaClause}
-            `;
-        case MediaType.MANGA:
-            return sql`
-                SELECT l.user_id, 'manga' AS media_type, l.media_id, m.name AS title, m.release_date AS release_date,
-                       l.status, l.rating, l.favorite, l.redo, l.comment, l.custom_cover, l.added_at, l.last_updated
-                FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
-                WHERE 1 = 1 ${userClause} ${mediaClause}
-            `;
-    }
+
+const getMediaReleaseDateExpr = (mediaTable: BaseMediaTables["mediaTable"], listTable: BaseMediaTables["listTable"]) => {
+    return listTable.customReleaseDate
+        ? sql`COALESCE(NULLIF(trim(${listTable.customReleaseDate}), ''), NULLIF(trim(${mediaTable.releaseDate}), ''))`
+        : sql`${mediaTable.releaseDate}`;
+};
+
+
+const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?: number): SQL => {
+    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+    const mediaClause = mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${mediaId}` : sql``;
+    const redoExpr = listTable.redo ? sql`${listTable.redo}` : sql`0`;
+
+    return sql`
+        SELECT ${listTable.userId} AS user_id,
+               ${mediaType} AS media_type,
+               ${listTable.mediaId} AS media_id,
+               ${getMediaTitleExpr(mediaTable, listTable)} AS title,
+               ${getMediaReleaseDateExpr(mediaTable, listTable)} AS release_date,
+               ${listTable.status} AS status,
+               ${listTable.rating} AS rating,
+               ${listTable.favorite} AS favorite,
+               ${redoExpr} AS redo,
+               ${listTable.comment} AS comment,
+               ${listTable.customCover} AS custom_cover,
+               ${listTable.addedAt} AS added_at,
+               ${listTable.lastUpdated} AS last_updated
+        FROM ${listTable}
+        INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+        WHERE 1 = 1 ${userClause} ${mediaClause}
+    `;
 };
 
 
@@ -265,25 +260,19 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         const mediaTypes = userId !== undefined ? getUserActiveMediaTypes(userId, scope) : ALL_MEDIA_TYPES;
         if (mediaTypes.length === 0) return [];
 
-        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
         const branches = mediaTypes.map((mt) => {
-            if (mt === MediaType.BOOKS) {
-                return sql`
-                    SELECT l.user_id, 'books' AS media_type,
-                           COALESCE(NULLIF(trim(l.custom_release_date), ''), NULLIF(trim(m.release_date), '')) AS release_date
-                    FROM books_list l INNER JOIN books m ON m.id = l.media_id
-                    WHERE l.status = ${Status.COMPLETED}
-                      AND COALESCE(NULLIF(trim(l.custom_release_date), ''), NULLIF(trim(m.release_date), '')) GLOB '[12][0-9][0-9][0-9]*' ${userClause}
-                `;
-            }
+            const { mediaTable, listTable } = getServerMediaDefinition(mt).repository.tables;
 
-            const listTable = sql.raw(`${mt}_list`);
-            const mediaTable = sql.raw(mt);
+            const releaseDateExpr = getMediaReleaseDateExpr(mediaTable, listTable);
+            const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
 
             return sql`
-                SELECT l.user_id, ${mt} AS media_type, m.release_date
-                FROM ${listTable} l INNER JOIN ${mediaTable} m ON m.id = l.media_id
-                WHERE l.status = ${Status.COMPLETED} AND m.release_date GLOB '[12][0-9][0-9][0-9]*' ${userClause}
+                SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${releaseDateExpr} AS release_date
+                FROM ${listTable}
+                INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+                WHERE ${listTable.status} = ${Status.COMPLETED}
+                  AND ${releaseDateExpr} GLOB '[12][0-9][0-9][0-9]*'
+                  ${userClause}
             `;
         });
 
@@ -1064,61 +1053,46 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
     const superfan: AchievementCalculation = (userId, scope) => {
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
-        const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
-
-        const targetTypes = resolveTargetMediaTypes(
-            [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
-            userId, scope,
-        );
+        const targetTypes = resolveTargetMediaTypes(REDO_MEDIA_TYPES, userId, scope);
 
         if (targetTypes.length === 0) {
             return finishSingleTargetSecret([], userId, scope);
         }
 
         const branches = targetTypes.map((mt) => {
-            switch (mt) {
-                case MediaType.MOVIES:
-                    return sql`
-                        SELECT l.user_id, 'movies' AS media_type, m.name AS title, l.redo AS max_redo, l.added_at, l.last_updated
-                        FROM movies_list l INNER JOIN movies m ON m.id = l.media_id
-                        WHERE l.redo >= 3 ${userClause} ${mediaClause}
-                    `;
-                case MediaType.SERIES:
-                    return sql`
-                        SELECT l.user_id, 'series' AS media_type, m.name AS title, MAX(s.redo) AS max_redo, l.added_at, l.last_updated
-                        FROM series_list l
-                        INNER JOIN series m ON m.id = l.media_id
-                        INNER JOIN series_list_seasons s ON s.list_id = l.id
-                        WHERE 1 = 1 ${userClause} ${mediaClause}
-                        GROUP BY l.id
-                        HAVING MAX(s.redo) >= 3
-                    `;
-                case MediaType.ANIME:
-                    return sql`
-                        SELECT l.user_id, 'anime' AS media_type, m.name AS title, MAX(s.redo) AS max_redo, l.added_at, l.last_updated
-                        FROM anime_list l
-                        INNER JOIN anime m ON m.id = l.media_id
-                        INNER JOIN anime_list_seasons s ON s.list_id = l.id
-                        WHERE 1 = 1 ${userClause} ${mediaClause}
-                        GROUP BY l.id
-                        HAVING MAX(s.redo) >= 3
-                    `;
-                case MediaType.BOOKS:
-                    return sql`
-                        SELECT l.user_id, 'books' AS media_type, COALESCE(NULLIF(trim(l.custom_title), ''), m.name) AS title, l.redo AS max_redo, l.added_at, l.last_updated
-                        FROM books_list l INNER JOIN books m ON m.id = l.media_id
-                        WHERE l.redo >= 3 ${userClause} ${mediaClause}
-                    `;
-                case MediaType.MANGA:
-                    return sql`
-                        SELECT l.user_id, 'manga' AS media_type, m.name AS title, l.redo AS max_redo, l.added_at, l.last_updated
-                        FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
-                        WHERE l.redo >= 3 ${userClause} ${mediaClause}
-                    `;
-                default:
-                    return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, 0 AS max_redo, '' AS added_at, '' AS last_updated WHERE 0`;
+            if (mt === MediaType.SERIES || mt === MediaType.ANIME) {
+                const { mediaTable, listTable, seasonStateTable } = (mt === MediaType.SERIES
+                    ? seriesServerDefinition : animeServerDefinition).repository.tables;
+
+                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
+
+                return sql`
+                    SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${mediaTable.name} AS title,
+                           MAX(${seasonStateTable.redo}) AS max_redo, ${listTable.addedAt} AS added_at, 
+                           ${listTable.lastUpdated} AS last_updated
+                    FROM ${listTable}
+                    INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+                    INNER JOIN ${seasonStateTable} ON ${seasonStateTable.listId} = ${listTable.id}
+                    WHERE 1 = 1 ${userClause} ${mediaClause}
+                    GROUP BY ${listTable.id}
+                    HAVING MAX(${seasonStateTable.redo}) >= 3
+                `;
             }
+
+            const { mediaTable, listTable } = getServerMediaDefinition(mt).repository.tables;
+
+            const titleExpr = getMediaTitleExpr(mediaTable, listTable);
+            const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+            const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
+
+            return sql`
+                SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${titleExpr} AS title,
+                       ${listTable.redo} AS max_redo, ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
+                FROM ${listTable}
+                INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+                WHERE ${listTable.redo} >= 3 ${userClause} ${mediaClause}
+            `;
         });
 
         const activeJoin = userId !== undefined
@@ -1186,83 +1160,83 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
     const sunkCost: AchievementCalculation = (userId, scope) => {
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
-        const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
-
-        const targetTypes = resolveTargetMediaTypes(
-            [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
-            userId, scope,
-        );
+        const targetTypes = resolveTargetMediaTypes([MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA], userId, scope);
 
         if (targetTypes.length === 0) {
             return finishSingleTargetSecret([], userId, scope);
         }
 
         const branches = targetTypes.map((mt) => {
-            switch (mt) {
-                case MediaType.SERIES:
-                    return sql`
-                        SELECT l.user_id, 'series' AS media_type, m.name AS title, l.added_at, l.last_updated
-                        FROM series_list l INNER JOIN series m ON m.id = l.media_id
-                        WHERE l.status = ${Status.DROPPED}
-                          AND m.total_episodes >= 4
-                          ${userClause} ${mediaClause}
-                          AND (
-                              CASE WHEN l.redo = 0 THEN l.total
-                              ELSE l.total - COALESCE((
-                                  SELECT SUM(s.redo * eps.episodes)
-                                  FROM series_list_seasons s
-                                  INNER JOIN series_episodes_per_season eps
-                                      ON eps.media_id = l.media_id AND eps.season = s.season
-                                  WHERE s.list_id = l.id AND s.redo > 0
-                              ), 0)
-                              END
-                          ) BETWEEN m.total_episodes * 0.75 AND m.total_episodes - 1
-                    `;
-                case MediaType.ANIME:
-                    return sql`
-                        SELECT l.user_id, 'anime' AS media_type, m.name AS title, l.added_at, l.last_updated
-                        FROM anime_list l INNER JOIN anime m ON m.id = l.media_id
-                        WHERE l.status = ${Status.DROPPED}
-                          AND m.total_episodes >= 4
-                          ${userClause} ${mediaClause}
-                          AND (
-                              CASE WHEN l.redo = 0 THEN l.total
-                              ELSE l.total - COALESCE((
-                                  SELECT SUM(s.redo * eps.episodes)
-                                  FROM anime_list_seasons s
-                                  INNER JOIN anime_episodes_per_season eps
-                                      ON eps.media_id = l.media_id AND eps.season = s.season
-                                  WHERE s.list_id = l.id AND s.redo > 0
-                              ), 0)
-                              END
-                          ) BETWEEN m.total_episodes * 0.75 AND m.total_episodes - 1
-                    `;
-                case MediaType.BOOKS:
-                    return sql`
-                        SELECT l.user_id, 'books' AS media_type, COALESCE(NULLIF(trim(l.custom_title), ''), m.name) AS title, l.added_at, l.last_updated
-                        FROM books_list l INNER JOIN books m ON m.id = l.media_id
-                        WHERE l.status = ${Status.DROPPED}
-                          AND l.custom_pages >= 50
-                          AND l.actual_page IS NOT NULL
-                          AND l.actual_page >= l.custom_pages * 0.75
-                          AND l.actual_page < l.custom_pages
-                          ${userClause} ${mediaClause}
-                    `;
-                case MediaType.MANGA:
-                    return sql`
-                        SELECT l.user_id, 'manga' AS media_type, m.name AS title, l.added_at, l.last_updated
-                        FROM manga_list l INNER JOIN manga m ON m.id = l.media_id
-                        WHERE l.status = ${Status.DROPPED}
-                          AND m.chapters IS NOT NULL
-                          AND m.chapters >= 10
-                          AND l.current_chapter >= m.chapters * 0.75
-                          AND l.current_chapter < m.chapters
-                          ${userClause} ${mediaClause}
-                    `;
-                default:
-                    return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, '' AS added_at, '' AS last_updated WHERE 0`;
+            if (mt === MediaType.SERIES || mt === MediaType.ANIME) {
+                const { mediaTable, listTable, seasonStateTable, epsPerSeasonTable } = (
+                    mt === MediaType.SERIES ? seriesServerDefinition : animeServerDefinition
+                ).repository.tables;
+
+                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
+
+                return sql`
+                    SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${mediaTable.name} AS title,
+                           ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
+                    FROM ${listTable}
+                    INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+                    WHERE ${listTable.status} = ${Status.DROPPED}
+                      AND ${mediaTable.totalEpisodes} >= 4
+                      ${userClause} ${mediaClause}
+                      AND (
+                          CASE WHEN ${listTable.redo} = 0 THEN ${listTable.total}
+                          ELSE ${listTable.total} - COALESCE((
+                              SELECT SUM(${seasonStateTable.redo} * ${epsPerSeasonTable.episodes})
+                              FROM ${seasonStateTable}
+                              INNER JOIN ${epsPerSeasonTable}
+                                  ON ${epsPerSeasonTable.mediaId} = ${listTable.mediaId}
+                                 AND ${epsPerSeasonTable.season} = ${seasonStateTable.season}
+                              WHERE ${seasonStateTable.listId} = ${listTable.id} AND ${seasonStateTable.redo} > 0
+                          ), 0)
+                          END
+                      ) BETWEEN ${mediaTable.totalEpisodes} * 0.75 AND ${mediaTable.totalEpisodes} - 1
+                `;
             }
+
+            if (mt === MediaType.BOOKS) {
+                const { mediaTable, listTable } = booksServerDefinition.repository.tables;
+                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
+
+                return sql`
+                    SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${getMediaTitleExpr(mediaTable, listTable)} AS title,
+                           ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
+                    FROM ${listTable}
+                    INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+                    WHERE ${listTable.status} = ${Status.DROPPED}
+                      AND ${listTable.customPages} >= 50
+                      AND ${listTable.actualPage} IS NOT NULL
+                      AND ${listTable.actualPage} >= ${listTable.customPages} * 0.75
+                      AND ${listTable.actualPage} < ${listTable.customPages}
+                      ${userClause} ${mediaClause}
+                `;
+            }
+
+            if (mt === MediaType.MANGA) {
+                const { mediaTable, listTable } = mangaServerDefinition.repository.tables;
+                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
+
+                return sql`
+                    SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${mediaTable.name} AS title,
+                           ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
+                    FROM ${listTable}
+                    INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
+                    WHERE ${listTable.status} = ${Status.DROPPED}
+                      AND ${mediaTable.chapters} IS NOT NULL
+                      AND ${mediaTable.chapters} >= 10
+                      AND ${listTable.currentChapter} >= ${mediaTable.chapters} * 0.75
+                      AND ${listTable.currentChapter} < ${mediaTable.chapters}
+                      ${userClause} ${mediaClause}
+                `;
+            }
+
+            return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, '' AS added_at, '' AS last_updated WHERE 0`;
         });
 
         const activeJoin = userId !== undefined
@@ -1363,42 +1337,38 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         }
 
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const userClause = userId !== undefined ? sql`AND l.user_id = ${userId}` : sql``;
-        const mediaClause = scope?.mediaId !== undefined ? sql`AND l.media_id = ${scope.mediaId}` : sql``;
-
         const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
         if (mediaTypes.length === 0) return finishSingleTargetSecret([], userId, scope);
 
         const branches = mediaTypes.map((mt) => {
-            const titleExpr = mt === MediaType.BOOKS
-                ? sql.raw("COALESCE(NULLIF(trim(l.custom_title), ''), m.name)")
-                : sql.raw("m.name");
+            const { mediaTable, listTable, genreTable } = getServerMediaDefinition(mt).repository.tables;
 
-            const mediaTable = sql.raw(mt);
-            const listTable = sql.raw(`${mt}_list`);
-            const genreTable = sql.raw(`${mt}_genre`);
+            const titleExpr = getMediaTitleExpr(mediaTable, listTable);
+            const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+            const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
             const activeJoin = userId !== undefined
                 ? sql``
-                : sql`INNER JOIN user_media_settings ums ON ums.user_id = l.user_id AND ums.media_type = ${mt} AND ums.active = 1`;
+                : sql`INNER JOIN ${userMediaSettings} ON ${userMediaSettings.userId} = ${listTable.userId} 
+                AND ${userMediaSettings.mediaType} = ${mt} AND ${userMediaSettings.active} = 1`;
 
             return sql`
-                SELECT l.user_id, ${titleExpr} AS title, u.timestamp
-                FROM ${listTable} l
-                INNER JOIN ${mediaTable} m ON m.id = l.media_id
+                SELECT ${listTable.userId} AS user_id, ${titleExpr} AS title, ${userMediaUpdate.timestamp} AS timestamp
+                FROM ${listTable}
+                INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
                 ${activeJoin}
-                INNER JOIN user_media_update u
-                    ON u.user_id = l.user_id
-                   AND u.media_type = ${mt}
-                   AND u.media_id = l.media_id
-                WHERE l.status = ${Status.COMPLETED}
-                  AND u.update_type = ${UpdateType.STATUS}
-                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
-                  AND substr(u.timestamp, 6, 2) = '10'
+                INNER JOIN ${userMediaUpdate}
+                    ON ${userMediaUpdate.userId} = ${listTable.userId}
+                   AND ${userMediaUpdate.mediaType} = ${mt}
+                   AND ${userMediaUpdate.mediaId} = ${listTable.mediaId}
+                WHERE ${listTable.status} = ${Status.COMPLETED}
+                  AND ${userMediaUpdate.updateType} = ${UpdateType.STATUS}
+                  AND json_extract(${userMediaUpdate.payload}, '$.new_value') = ${Status.COMPLETED}
+                  AND substr(${userMediaUpdate.timestamp}, 6, 2) = '10'
                   AND EXISTS (
-                      SELECT 1 FROM ${genreTable} g
-                      WHERE g.media_id = l.media_id
-                        AND lower(g.name) LIKE '%horror%'
+                      SELECT 1 FROM ${genreTable}
+                      WHERE ${genreTable.mediaId} = ${listTable.mediaId}
+                        AND lower(${genreTable.name}) LIKE '%horror%'
                   )
                   ${userClause} ${mediaClause}
             `;
@@ -1584,16 +1554,16 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 calculate: backlogSlayer,
             },
             secret_superfan: {
-                name: "Memorized Every Line",
-                description: "Rewatch or reread the same title 3 or more times.",
-                icon: "infinity",
-                shape: "diamond",
-                pattern: "rings",
-                secret: true,
                 target: 1,
-                mediaTypes: [MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
+                secret: true,
+                icon: "infinity",
+                pattern: "rings",
+                shape: "diamond",
                 triggers: ["redo"],
                 calculate: superfan,
+                name: "Memorized Every Line",
+                mediaTypes: REDO_MEDIA_TYPES,
+                description: "Rewatch or reread the same title 3 or more times.",
             },
             secret_day_one: {
                 name: "Day One Fan",

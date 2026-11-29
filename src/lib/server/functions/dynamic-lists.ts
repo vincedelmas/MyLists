@@ -1,4 +1,4 @@
-import {AchievementCategory, DenialReason} from "@/lib/utils/enums";
+import {DenialReason} from "@/lib/utils/enums";
 import {toActor} from "@/lib/server/authorization";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
@@ -92,8 +92,9 @@ export const postCreateDynamicList = createServerFn({ method: "POST" })
     .validator(dynamicListSpecSchema)
     .handler(async ({ data, context: { currentUser } }) => {
         const created = dynamicListsRepository.create(currentUser.id, data);
+
         const container = await getContainer();
-        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["dynamic-list"]);
+        const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "dynamic-list");
 
         return { ...created, unlockedAchievements };
     });

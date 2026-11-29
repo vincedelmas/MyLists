@@ -6,7 +6,7 @@ import type {MediaRegistry} from "@/lib/server/domain/media/media.registries";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/lib/types/profile-custom.types";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
 import {AchievementsRepository} from "@/lib/server/domain/achievements/achievements.repository";
-import {createAppAchievementCatalogs} from "@/lib/server/domain/achievements/app-achievements.catalog";
+import {createAppAchievementCatalogs, WCF_PHOTO_FINISH_MAX_DAYS} from "@/lib/server/domain/achievements/app-achievements.catalog";
 import {getRaritySortValue, isMediaAchievementCategory, isRareAchievement, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
 import {Achievement, AchievementMetadata, ProfileAchievementItem, ProfileAchievementsShowcase, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
 import {
@@ -18,23 +18,59 @@ import {
 } from "@/lib/server/domain/achievements/achievement-catalog";
 
 
+export type AchievementEvent =
+    | { type: "media-added"; mediaType: MediaType; mediaId: number; status?: Status }
+    | { type: "media-continued"; mediaType: MediaType; mediaId: number; completed: boolean }
+    | { type: "wcf-round"; correct: boolean; runEnded: boolean; dateDifferenceDays: number }
+    | { type: "media-settings-changed"; enabledMediaTypes: readonly MediaType[]; disabledMediaTypes: readonly MediaType[] }
+    | {
+    status?: Status;
+    mediaId?: number;
+    loggedAt?: string;
+    mediaType: MediaType;
+    type: "media-updated";
+    updateType: UpdateType;
+    statusChanged?: boolean;
+}
+
+
 export class AchievementsService {
+    private readonly wildcardCategories: Set<AchievementCategory>;
     private readonly catalogsByCategory: Map<AchievementCategory, AchievementCatalog>;
+    private readonly categoriesByTrigger: Map<AchievementTrigger, Set<AchievementCategory>>;
 
     constructor(
         private repository: typeof AchievementsRepository,
         mediaAchievementsRegistry: MediaRegistry<Record<MediaType, AchievementCatalog>>,
         private cacheManager?: CacheManager,
     ) {
+        this.wildcardCategories = new Set<AchievementCategory>();
         this.catalogsByCategory = new Map<AchievementCategory, AchievementCatalog>();
+        this.categoriesByTrigger = new Map<AchievementTrigger, Set<AchievementCategory>>();
 
         for (const mediaType of Object.values(MediaType)) {
-            const catalog = mediaAchievementsRegistry.get(mediaType);
-            this.catalogsByCategory.set(catalog.category, catalog);
+            this.registerCatalog(mediaAchievementsRegistry.get(mediaType));
         }
 
         for (const catalog of createAppAchievementCatalogs()) {
-            this.catalogsByCategory.set(catalog.category, catalog);
+            this.registerCatalog(catalog);
+        }
+    }
+
+    private registerCatalog(catalog: AchievementCatalog) {
+        this.catalogsByCategory.set(catalog.category, catalog);
+
+        if (catalog.matchesAnyTrigger) {
+            this.wildcardCategories.add(catalog.category);
+        }
+
+        for (const trigger of catalog.triggers) {
+            let categories = this.categoriesByTrigger.get(trigger);
+            if (!categories) {
+                categories = new Set<AchievementCategory>();
+                this.categoriesByTrigger.set(trigger, categories);
+            }
+            categories.add(catalog.category);
         }
     }
 
@@ -74,7 +110,15 @@ export class AchievementsService {
                 calcCache.set(calculator, rows);
             }
 
-            withTransaction(() => this.repository.upsertAchievementProgress(ach, rows, undefined, undefined, activeUserIds));
+            withTransaction(() => {
+                return this.repository.upsertAchievementProgress(
+                    ach,
+                    rows,
+                    undefined,
+                    undefined,
+                    activeUserIds,
+                )
+            });
             processed += 1;
         }
 
@@ -185,20 +229,79 @@ export class AchievementsService {
         }
     }
 
-    evaluateUserMediaUpdate(
-        userId: number,
-        mediaType: MediaType,
-        updateType: UpdateType,
-        status?: Status,
-        options?: { mediaId?: number; statusChanged?: boolean; loggedAt?: string },
-    ): Promise<UnlockedAchievementToast[]> {
-        const triggers = getTriggersForMediaUpdate(updateType, status, mediaType, options?.statusChanged);
-        return this.evaluateUserCategories(
-            userId,
-            [mediaType, AchievementCategory.GENERAL, AchievementCategory.SECRETS],
-            triggers,
-            { mediaType, mediaId: options?.mediaId, loggedAt: options?.loggedAt },
-        );
+    evaluateTriggers(userId: number, triggers: AchievementTrigger | readonly AchievementTrigger[], scope?: Omit<AchievementEvaluationScope, "memo">): Promise<UnlockedAchievementToast[]> {
+        const triggerList = typeof triggers === "string" ? [triggers] : triggers;
+        if (triggerList.length === 0) return Promise.resolve([]);
+
+        const categories = new Set<AchievementCategory>(this.wildcardCategories);
+        for (const trigger of triggerList) {
+            const matched = this.categoriesByTrigger.get(trigger);
+            if (!matched) continue;
+
+            for (const category of matched) {
+                if (scope?.mediaType && isMediaAchievementCategory(category) && category !== scope.mediaType) {
+                    continue;
+                }
+
+                categories.add(category);
+            }
+        }
+
+        return this.evaluateUserCategories(userId, [...categories], triggerList, scope);
+    }
+
+    evaluateEvent(userId: number, event: AchievementEvent): Promise<UnlockedAchievementToast[]> {
+        switch (event.type) {
+            case "media-added":
+                return this.evaluateTriggers(
+                    userId,
+                    getTriggersForStatus(event.status, event.mediaType),
+                    { mediaType: event.mediaType, mediaId: event.mediaId },
+                );
+            case "media-updated":
+                return this.evaluateTriggers(
+                    userId,
+                    getTriggersForMediaUpdate(event.updateType, event.status, event.mediaType, event.statusChanged),
+                    { mediaType: event.mediaType, mediaId: event.mediaId, loggedAt: event.loggedAt },
+                );
+            case "media-continued":
+                return this.evaluateTriggers(
+                    userId,
+                    event.completed ? ["progress", "completed", "active-status"] : ["progress"],
+                    { mediaType: event.mediaType, mediaId: event.mediaId },
+                );
+            case "wcf-round": {
+                const triggers: AchievementTrigger[] = [];
+                if (event.correct) {
+                    triggers.push("wcf-score");
+                    if (event.dateDifferenceDays < WCF_PHOTO_FINISH_MAX_DAYS) {
+                        triggers.push("wcf-photo-finish");
+                    }
+                }
+                if (event.runEnded) {
+                    triggers.push("wcf-run-end");
+                }
+                return this.evaluateTriggers(userId, triggers);
+            }
+            case "media-settings-changed":
+                if (event.enabledMediaTypes.length > 0) {
+                    return this.evaluateUserCategories(userId, [
+                        AchievementCategory.GENERAL,
+                        AchievementCategory.COMMUNITY,
+                        AchievementCategory.SECRETS,
+                        ...event.enabledMediaTypes,
+                    ]);
+                }
+
+                if (event.disabledMediaTypes.length > 0) {
+                    return this.evaluateUserCategories(userId, [
+                        AchievementCategory.GENERAL,
+                        AchievementCategory.COMMUNITY,
+                    ]);
+                }
+
+                return Promise.resolve([]);
+        }
     }
 
     evaluateUserAll(userId: number): Promise<UnlockedAchievementToast[]> {
@@ -375,22 +478,19 @@ function computePerfectCategories(items: UserAchievementItem[]): AchievementCate
 }
 
 
-export function getTriggersForStatus(status?: Status, mediaType?: MediaType): AchievementTrigger[] {
+function getTriggersForStatus(status?: Status, mediaType?: MediaType): AchievementTrigger[] {
     const isTv = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
+
     if (status === Status.COMPLETED) return isTv ? ["completed", "active-status", "progress"] : ["completed", "active-status"];
     if (status === Status.PLANNED) return ["planned"];
     if (status === Status.DROPPED) return ["dropped"];
     if (status === Status.RANDOM) return [];
+
     return isTv ? ["active-status", "progress"] : ["active-status"];
 }
 
 
-function getTriggersForMediaUpdate(
-    updateType: UpdateType,
-    status?: Status,
-    mediaType?: MediaType,
-    statusChanged?: boolean,
-): AchievementTrigger[] {
+function getTriggersForMediaUpdate(updateType: UpdateType, status?: Status, mediaType?: MediaType, statusChanged?: boolean): AchievementTrigger[] {
     switch (updateType) {
         case UpdateType.RATING:
             return ["rating"];

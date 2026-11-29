@@ -476,7 +476,7 @@ describe("flat achievements & permanent unlocks", () => {
             .where(and(eq(schema.seriesListSeasons.listId, 50), eq(schema.seriesListSeasons.season, 1)))
             .run();
 
-        const superfanUnlock = await service.evaluateUserMediaUpdate(1, MediaType.SERIES, UpdateType.REDO, Status.DROPPED);
+        const superfanUnlock = await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.SERIES, updateType: UpdateType.REDO, status: Status.DROPPED });
         expect(superfanUnlock.map((a) => a.codeName)).toContain("secret_superfan");
 
         // Now raise first-watch progress to 32/40 (80%, with 30 redo eps -> total = 62? No, redo=3*10 + 1*10 = 40 -> total = 72, first-watch = 32 -> 80% < 40)
@@ -485,7 +485,7 @@ describe("flat achievements & permanent unlocks", () => {
             .where(eq(schema.seriesList.id, 50))
             .run();
 
-        const sunkCostUnlock = await service.evaluateUserMediaUpdate(1, MediaType.SERIES, UpdateType.STATUS, Status.DROPPED);
+        const sunkCostUnlock = await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.SERIES, updateType: UpdateType.STATUS, status: Status.DROPPED });
         expect(sunkCostUnlock.map((a) => a.codeName)).toContain("secret_sunk_cost");
 
         // Backdated old movie completion must NOT unlock secret_day_one
@@ -514,7 +514,7 @@ describe("flat achievements & permanent unlocks", () => {
             timestamp: "1999-03-31 12:00:00",
         }).run();
 
-        const backdatedCheck = await service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED);
+        const backdatedCheck = await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, status: Status.COMPLETED });
         expect(backdatedCheck.map((a) => a.codeName)).not.toContain("secret_day_one");
 
         // Async recent unlock sync returns only unlocks after watermark and excludes empty initial call
@@ -635,7 +635,7 @@ describe("flat achievements & permanent unlocks", () => {
             { mediaId: 102, name: "Lead Actor" },
             { mediaId: 103, name: "Lead Actor" },
         ]).run();
-        await service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, { mediaId: 103 });
+        await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, status: Status.COMPLETED, mediaId: 103 });
         const actorAch = AchievementsRepository.getAchievementByCodeName("movies_actor_12")!;
         expect(progressFor(actorAch.id, 1)).toMatchObject({ count: 3, completed: false, metadata: { label: "Lead Actor" } });
 
@@ -650,7 +650,7 @@ describe("flat achievements & permanent unlocks", () => {
         }).run();
         dbContext.db.insert(schema.moviesActors).values({ mediaId: 104, name: "One-Off Actor" }).run();
         dbContext.db.insert(schema.moviesList).values({ id: 104, userId: 1, mediaId: 104, status: Status.COMPLETED }).run();
-        await service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, { mediaId: 104 });
+        await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, status: Status.COMPLETED, mediaId: 104 });
 
         expect(progressFor(actorAch.id, 1)).toMatchObject({ count: 3, completed: false, metadata: { label: "Lead Actor" } });
         const classicAch = AchievementsRepository.getAchievementByCodeName("movies_classic_10")!;
@@ -674,7 +674,7 @@ describe("flat achievements & permanent unlocks", () => {
             collectionId: 1,
             userId: 1,
         }).run();
-        await service.evaluateUserCategories(1, [AchievementCategory.COMMUNITY], ["collection-like-received"]);
+        await service.evaluateTriggers(1, "collection-like-received");
         const likedAch = AchievementsRepository.getAchievementByCodeName("community_collection_liked")!;
         expect(progressFor(likedAch.id, 1)).toBeUndefined();
 
@@ -683,7 +683,7 @@ describe("flat achievements & permanent unlocks", () => {
             collectionId: 1,
             userId: 2,
         }).run();
-        await service.evaluateUserCategories(1, [AchievementCategory.COMMUNITY], ["collection-like-received"]);
+        await service.evaluateTriggers(1, "collection-like-received");
         expect(progressFor(likedAch.id, 1)).toMatchObject({ count: 1, completed: false });
 
         // 2. Backdated Triple Feature honors scope.loggedAt when scoped to a single movie update
@@ -702,7 +702,11 @@ describe("flat achievements & permanent unlocks", () => {
             { userId: 1, mediaId: 502, mediaName: "Backdated 2", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: null, new_value: Status.COMPLETED }, timestamp: "2024-06-15 12:00:00" },
             { userId: 1, mediaId: 503, mediaName: "Backdated 3", mediaType: MediaType.MOVIES, updateType: UpdateType.STATUS, payload: { old_value: null, new_value: Status.COMPLETED }, timestamp: "2024-06-15 12:00:00" },
         ]).run();
-        const backdatedTriple = await service.evaluateUserMediaUpdate(1, MediaType.MOVIES, UpdateType.STATUS, Status.COMPLETED, {
+        const backdatedTriple = await service.evaluateEvent(1, {
+            type: "media-updated",
+            mediaType: MediaType.MOVIES,
+            updateType: UpdateType.STATUS,
+            status: Status.COMPLETED,
             mediaId: 503,
             loggedAt: "2024-06-15",
             statusChanged: true,
@@ -802,7 +806,7 @@ describe("flat achievements & permanent unlocks", () => {
         dbContext.db.insert(schema.seriesList).values({
             id: 801, userId: 1, mediaId: 801, status: Status.RANDOM, currentSeason: 1, currentEpisode: 0, total: 0,
         }).run();
-        expect(await service.evaluateUserMediaUpdate(1, MediaType.SERIES, UpdateType.STATUS, Status.RANDOM, { mediaId: 801 })).toEqual([]);
+        expect(await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.SERIES, updateType: UpdateType.STATUS, status: Status.RANDOM, mediaId: 801 })).toEqual([]);
         await service.evaluateUserCategories(1, [AchievementCategory.SERIES]);
         const networksAch = AchievementsRepository.getAchievementByCodeName("series_networks_20")!;
         expect(progressFor(networksAch.id, 1)).toBeUndefined();
@@ -818,7 +822,7 @@ describe("flat achievements & permanent unlocks", () => {
         dbContext.db.insert(schema.gamesList).values({
             id: 802, userId: 1, mediaId: 802, status: Status.COMPLETED, playtime: 1200,
         }).run();
-        await service.evaluateUserMediaUpdate(1, MediaType.GAMES, UpdateType.STATUS, Status.COMPLETED, { mediaId: 802 });
+        await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.GAMES, updateType: UpdateType.STATUS, status: Status.COMPLETED, mediaId: 802 });
         const devAch = AchievementsRepository.getAchievementByCodeName("games_developer_5")!;
         const retroGameAch = AchievementsRepository.getAchievementByCodeName("games_retro_5")!;
         expect(progressFor(devAch.id, 1)).toMatchObject({ count: 1, metadata: { label: "FromSoftware" } });
@@ -846,7 +850,7 @@ describe("flat achievements & permanent unlocks", () => {
             .set({ status: Status.DROPPED, currentEpisode: 8, total: 8 })
             .where(eq(schema.seriesList.id, 801))
             .run();
-        const sunkUnlock = await service.evaluateUserMediaUpdate(1, MediaType.SERIES, UpdateType.TV, Status.DROPPED, { mediaId: 801 });
+        const sunkUnlock = await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.SERIES, updateType: UpdateType.TV, status: Status.DROPPED, mediaId: 801 });
         expect(sunkUnlock.map((a) => a.codeName)).toContain("secret_sunk_cost");
 
         // 5. Same-second recent unlocks are included via >= and deduplicated by excludeCodes
@@ -878,7 +882,7 @@ describe("flat achievements & permanent unlocks", () => {
         dbContext.db.insert(schema.gamesList).values({
             id: 805, userId: 1, mediaId: 805, status: Status.ON_HOLD, playtime: 6600,
         }).run();
-        await service.evaluateUserMediaUpdate(1, MediaType.GAMES, UpdateType.STATUS, Status.ON_HOLD, { mediaId: 805 });
+        await service.evaluateEvent(1, { type: "media-updated", mediaType: MediaType.GAMES, updateType: UpdateType.STATUS, status: Status.ON_HOLD, mediaId: 805 });
         const longGamesAch = AchievementsRepository.getAchievementByCodeName("games_long_5")!;
         expect(progressFor(longGamesAch.id, 1)).toMatchObject({ count: 1, completed: false });
 

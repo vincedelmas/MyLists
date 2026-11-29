@@ -1,8 +1,8 @@
-import {AchievementCategory, PrivacyType, SocialState} from "@/lib/utils/enums";
 import {notFound} from "@tanstack/react-router";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
+import {PrivacyType, SocialState} from "@/lib/utils/enums";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {followUserSchema, removeFollowerSchema, respondToFollowRequestSchema} from "@/lib/schemas";
 
@@ -24,7 +24,7 @@ export const postFollow = createServerFn({ method: "POST" })
 
         const status = socialService.follow(currentUser.id, targetUserId, targetUser.privacy === PrivacyType.PRIVATE);
         const unlockedAchievements = status === SocialState.ACCEPTED
-            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["follow"])
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "follow")
             : [];
 
         return { status, unlockedAchievements };
@@ -59,7 +59,7 @@ export const postRespondToFollowRequest = createServerFn({ method: "POST" })
 
         if (action === "accept") {
             socialService.acceptFollowRequest(followerId, currentUser.id);
-            await container.services.achievements.evaluateUserCategories(followerId, [AchievementCategory.COMMUNITY], ["follow"]);
+            await container.services.achievements.evaluateTriggers(followerId, "follow");
         }
         else {
             socialService.declineFollowRequest(followerId, currentUser.id);

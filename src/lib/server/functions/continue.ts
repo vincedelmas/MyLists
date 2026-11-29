@@ -1,4 +1,4 @@
-import {AchievementCategory, MediaType} from "@/lib/utils/enums";
+import {MediaType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {continueRequestSchema} from "@/lib/schemas/continue.schema";
@@ -28,17 +28,14 @@ export const postContinueMedia = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         const result = container.services.mediaTracking.continueUserMedia({ ...data, userId: currentUser.id });
+
         const unlockedAchievements = result.completed || result.item !== null
-            ? await container.services.achievements.evaluateUserCategories(
-                currentUser.id,
-                [
-                    data.mediaType,
-                    AchievementCategory.GENERAL,
-                    AchievementCategory.SECRETS,
-                ],
-                result.completed ? ["progress", "completed", "active-status"] : ["progress"],
-                { mediaType: data.mediaType, mediaId: data.mediaId },
-            )
+            ? await container.services.achievements.evaluateEvent(currentUser.id, {
+                mediaId: data.mediaId,
+                type: "media-continued",
+                mediaType: data.mediaType,
+                completed: result.completed,
+            })
             : [];
 
         return { ...result, unlockedAchievements };

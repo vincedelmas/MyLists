@@ -1,7 +1,7 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
-import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, or, SQL, sql} from "drizzle-orm";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
+import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, or, SQL, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementCatalog, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 import {
     collectionItems,
@@ -27,11 +27,13 @@ import {
 } from "@/lib/server/database/schema";
 
 
+const VETERAN_MIN_UPDATES_PER_YEAR = 12;
 const ALL_MEDIA_TYPES = Object.values(MediaType);
 const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
-const VETERAN_MIN_UPDATES_PER_YEAR = 12;
+
+export const WCF_PHOTO_FINISH_MAX_DAYS = 180;
 
 
 const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?: number): SQL => {
@@ -560,7 +562,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             .innerJoin(whichCameFirstRuns, eq(whichCameFirstRounds.runId, whichCameFirstRuns.id))
             .where(and(
                 eq(whichCameFirstRounds.correct, true),
-                sql`ABS(julianday(${whichCameFirstRounds.leftReleaseDate}) - julianday(${whichCameFirstRounds.rightReleaseDate})) < 180`,
+                sql`ABS(julianday(${whichCameFirstRounds.leftReleaseDate}) - julianday(${whichCameFirstRounds.rightReleaseDate})) < ${WCF_PHOTO_FINISH_MAX_DAYS}`,
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
             )).groupBy(whichCameFirstRuns.userId)
             .all();

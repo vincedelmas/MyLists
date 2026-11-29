@@ -1,12 +1,12 @@
 import {APIError} from "better-auth/api";
 import {auth} from "@/lib/server/core/auth";
+import {MediaType} from "@/lib/utils/enums";
 import {user} from "@/lib/server/database/schema";
 import {createServerFn} from "@tanstack/react-start";
 import {getRequest} from "@tanstack/react-start/server";
 import {getContainer} from "@/lib/server/core/container";
 import {ValidationError} from "@/lib/utils/error-classes";
 import {clearAdminCookie} from "@/lib/server/core/admin-auth";
-import {AchievementCategory, MediaType} from "@/lib/utils/enums";
 import {getUserStatsCacheKey} from "@/lib/server/core/cache-keys";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {saveUploadedImage} from "@/lib/server/core/images/image-saver";
@@ -81,37 +81,19 @@ export const postMediaListSettings = createServerFn({ method: "POST" })
             autoMoveCompletedTvToOnHold: data.autoMoveCompletedTvToOnHold,
         }
 
-        const previousActiveMediaTypes = new Set(
-            container.repositories.achievements.getActiveMediaTypesForUser(currentUser.id),
-        );
-
-        withTransaction(() => {
+        const { enabledMediaTypes, disabledMediaTypes } = withTransaction(() => {
             accountService.updateUserSettings(currentUser.id, toUpdateInUser);
-            statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, data.releaseNotificationsEnabled);
+            return statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, data.releaseNotificationsEnabled);
         });
 
         // Re compute user's overview stats
         await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"));
 
-        const newlyEnabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
-            .filter(([mediaType, enabled]) => enabled === true && !previousActiveMediaTypes.has(mediaType))
-            .map(([mediaType]) => mediaType);
-        const hasDisabledMediaTypes = (Object.entries(toUpdateInUserStats) as Array<[MediaType, boolean | undefined]>)
-            .some(([mediaType, enabled]) => enabled === false && previousActiveMediaTypes.has(mediaType));
-
-        const unlockedAchievements = newlyEnabledMediaTypes.length > 0
-            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [
-                AchievementCategory.GENERAL,
-                AchievementCategory.COMMUNITY,
-                AchievementCategory.SECRETS,
-                ...newlyEnabledMediaTypes,
-            ])
-            : hasDisabledMediaTypes
-                ? await container.services.achievements.evaluateUserCategories(currentUser.id, [
-                    AchievementCategory.GENERAL,
-                    AchievementCategory.COMMUNITY,
-                ])
-                : [];
+        const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+            enabledMediaTypes,
+            disabledMediaTypes,
+            type: "media-settings-changed",
+        });
 
         return { unlockedAchievements };
     });

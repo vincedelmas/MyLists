@@ -1,4 +1,4 @@
-import {AchievementCategory, MediaType} from "@/lib/utils/enums";
+import {MediaType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {addMediadleGuessSchema, mediadleSuggestionsSchema} from "@/lib/schemas";
@@ -40,14 +40,12 @@ export const postAddMediadleGuess = createServerFn({ method: "POST" })
     .handler(async ({ data: { guess }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediadleService = container.services.mediadle;
+        
         const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
         const result = mediadleService.addMediadleGuess(currentUser.id, guess, moviesService);
+
         const unlockedAchievements = result.completed && result.correct
-            ? await container.services.achievements.evaluateUserCategories(
-                currentUser.id,
-                [AchievementCategory.MINIGAMES, AchievementCategory.SECRETS],
-                ["moviedle"],
-            )
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "moviedle")
             : [];
 
         return { ...result, unlockedAchievements };

@@ -248,6 +248,7 @@ export class CollectionsService {
 
                 return {
                     isLiked: false,
+                    ownerId: collection.ownerId,
                     likeCount: this.repository.decrementLikeCount(collectionId),
                 };
             }
@@ -255,6 +256,7 @@ export class CollectionsService {
                 this.repository.insertLike(actor.id, collectionId);
                 return {
                     isLiked: true,
+                    ownerId: collection.ownerId,
                     likeCount: this.repository.incrementLikeCount(collectionId),
                 };
             }

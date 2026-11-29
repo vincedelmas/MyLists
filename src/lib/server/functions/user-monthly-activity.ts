@@ -1,5 +1,4 @@
 import {createServerFn} from "@tanstack/react-start";
-import {AchievementCategory} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
@@ -50,7 +49,7 @@ export const postUpdateMonthlyActivity = createServerFn({ method: "POST" })
         if (!updated) return null;
 
         const unlockedAchievements = !updated.hidden
-            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"])
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "monthly-activity")
             : [];
 
         return { ...updated, unlockedAchievements };
@@ -63,7 +62,7 @@ export const postAddMonthlyActivity = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         container.services.activity.addMonthlyActivity(currentUser.id, data);
-        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.GENERAL], ["monthly-activity"]);
+        const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "monthly-activity");
 
         return { unlockedAchievements };
     });

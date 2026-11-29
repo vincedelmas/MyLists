@@ -20,6 +20,15 @@ export class StatsRepository {
     }
 
     static updateUserMediaListSettings(userId: number, payload: Partial<Record<MediaType, boolean>>, notifications: Record<MediaType, boolean>) {
+        const previousActive = new Set(
+            getDbClient()
+                .select({ mediaType: userMediaSettings.mediaType })
+                .from(userMediaSettings)
+                .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+                .all()
+                .map((row) => row.mediaType),
+        );
+
         const updateCases = Object.entries(payload).map(([mediaType, active]) => {
             return sql`WHEN ${userMediaSettings.mediaType} = ${mediaType} THEN ${active}`;
         });
@@ -41,7 +50,17 @@ export class StatsRepository {
                     END`,
             })
             .where(eq(userMediaSettings.userId, userId))
-            .run()
+            .run();
+
+        const enabledMediaTypes: MediaType[] = [];
+        const disabledMediaTypes: MediaType[] = [];
+
+        for (const [mediaType, enabled] of Object.entries(payload) as Array<[MediaType, boolean | undefined]>) {
+            if (enabled === true && !previousActive.has(mediaType)) enabledMediaTypes.push(mediaType);
+            else if (enabled === false && previousActive.has(mediaType)) disabledMediaTypes.push(mediaType);
+        }
+
+        return { enabledMediaTypes, disabledMediaTypes };
     }
 
     static updateUserPreComputedStatsWithDelta(userId: number, mediaType: MediaType, mediaId: number, delta: DeltaStats) {

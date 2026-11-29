@@ -78,10 +78,27 @@ export const defineAchievementCatalog = <
         };
     });
 
+    let matchesAnyTrigger = false;
+    const triggers = new Set<AchievementTrigger>();
+
+    for (const entry of Object.values(entries)) {
+        if (!entry.calculate) continue;
+        if (!entry.triggers || entry.triggers.length === 0) {
+            matchesAnyTrigger = true;
+            continue;
+        }
+
+        for (const trigger of entry.triggers) {
+            triggers.add(trigger);
+        }
+    }
+
     return {
         category,
         mediaType,
         definitions,
+        matchesAnyTrigger,
+        triggers: triggers as ReadonlySet<AchievementTrigger>,
         getCalculator(codeName: string): AchievementCalculation | null {
             const entry = entries[codeName];
             if (!entry) throw new Error(`Invalid achievement codeName: ${codeName}`);

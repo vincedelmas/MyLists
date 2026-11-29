@@ -1,5 +1,4 @@
 import {createServerFn} from "@tanstack/react-start";
-import {AchievementCategory} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {postFeatureDeleteSchema, postFeatureRequestSchema, postFeatureStatusSchema, postFeatureVoteSchema} from "@/lib/schemas";
 import {publicAuthMiddleware, requiredAuthAndAdminRoleMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
@@ -19,7 +18,8 @@ export const postCreateFeatureRequest = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         container.services.featureVotes.createFeatureRequest(currentUser.id, data);
-        const unlockedAchievements = await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"]);
+        const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote");
+
         return { unlockedAchievements };
     });
 
@@ -30,9 +30,11 @@ export const postToggleFeatureVote = createServerFn({ method: "POST" })
     .handler(async ({ data: { featureId }, context: { currentUser } }) => {
         const container = await getContainer();
         const { voted } = container.services.featureVotes.toggleFeatureVote(featureId, currentUser.id);
+
         const unlockedAchievements = voted
-            ? await container.services.achievements.evaluateUserCategories(currentUser.id, [AchievementCategory.COMMUNITY], ["feature-vote"])
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote")
             : [];
+
         return { unlockedAchievements };
     });
 

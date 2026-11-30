@@ -20,4 +20,4 @@ export const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
 
 export const MAX_IMPORT_ROWS = 5000;
 
-export const IMPORT_CONVERTER_URL = "https://import.mylists.info";
+export const IMPORT_CONVERTER_URL = "https://vincedelmas.github.io/MyLists-Import/";

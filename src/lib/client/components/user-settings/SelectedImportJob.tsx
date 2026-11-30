@@ -1,6 +1,7 @@
 import {RefreshCw, Trash2} from "lucide-react";
 import {ImportJobStatus} from "@/lib/utils/enums";
 import {useNavigate} from "@tanstack/react-router";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {formatDateTime} from "@/lib/utils/formatting/date";
@@ -13,6 +14,7 @@ import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBad
 import {ImportJobIssuesTable} from "@/lib/client/components/imports/ImportJobIssuesTable";
 import {importJobIssuesOptions, importJobOptions} from "@/lib/client/react-query/query-options";
 import {useDeleteImportJobMutation} from "@/lib/client/react-query/query-mutations/imports.mutations";
+import {formatImportSource, isImportJobActive} from "@/lib/client/components/imports/import-formatting";
 import {importJobIssuesQueryKey, importJobsQueryKey} from "@/lib/client/react-query/query-options/imports.options";
 
 
@@ -23,21 +25,15 @@ interface SelectedImportJobProps {
 }
 
 
-const terminalStatuses = new Set<string>([
-    ImportJobStatus.FAILED,
-    ImportJobStatus.CANCELLED,
-    ImportJobStatus.COMPLETED,
-    ImportJobStatus.COMPLETED_WITH_ERRORS,
-]);
-
-
 export function SelectedImportJob({ jobId, page, onDeleted }: SelectedImportJobProps) {
     const confirm = useConfirm();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const deleteMutation = useDeleteImportJobMutation(jobId);
     const { data: job, refetch, isFetching, isLoading, isError } = useQuery(importJobOptions(jobId));
-    const issueQuery = useQuery(importJobIssuesOptions(jobId, { page, perPage: 25 }, !!job && job.failedCount + job.skippedCount > 0));
+
+    const issueCount = (job?.failedCount ?? 0) + (job?.skippedCount ?? 0);
+    const issueQuery = useQuery(importJobIssuesOptions(jobId, { page, perPage: 25 }, !!job && issueCount > 0, issueCount));
 
     if (isLoading) {
         return (
@@ -55,8 +51,20 @@ export function SelectedImportJob({ jobId, page, onDeleted }: SelectedImportJobP
         );
     }
 
-    const isTerminal = terminalStatuses.has(job.status);
-    const issueCount = job.failedCount + job.skippedCount;
+    const isActive = isImportJobActive(job.status);
+    const isTerminal = !isActive;
+
+    const statusSummary = job.nextAttemptAt
+        ? `Paused. Automatic retry after ${formatDateTime(job.nextAttemptAt)}.`
+        : job.status === ImportJobStatus.PROCESSING
+            ? "Currently processing · Auto-refreshing."
+            : job.status === ImportJobStatus.QUEUED
+                ? job.jobsAhead
+                    ? `${job.jobsAhead} job${job.jobsAhead > 1 ? "s" : ""} ahead · Auto-refreshing.`
+                    : "Next in queue. Waiting for processing to start · Auto-refreshing."
+                : isTerminal
+                    ? `Finished ${formatDateTime(job.finishedAt ?? job.updatedAt)}.`
+                    : "Validating your file · Auto-refreshing.";
 
     const onRefreshClick = () => {
         void Promise.all([
@@ -71,7 +79,7 @@ export function SelectedImportJob({ jobId, page, onDeleted }: SelectedImportJobP
             variant: "destructive",
             confirmLabel: "Delete Job",
             title: "Delete this import job?",
-            description: "This removes the import and its row details. Entries already added to your lists will stay. " +
+            description: "This removes the import and its item details. Entries already added to your lists will stay. " +
                 "Imports that are processing cannot be deleted.",
         })) return;
 
@@ -90,22 +98,16 @@ export function SelectedImportJob({ jobId, page, onDeleted }: SelectedImportJobP
                         <p className="font-semibold">
                             Job #{jobId}
                         </p>
+                        <Badge variant="outline">
+                            {formatImportSource(job.source)}
+                        </Badge>
                         <ImportStatusBadge
                             status={job.status}
                             nextAttemptAt={job.nextAttemptAt}
                         />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                        {job.nextAttemptAt
-                            ? `Paused. Automatic retry after ${formatDateTime(job.nextAttemptAt)}.`
-                            : job.status === ImportJobStatus.PROCESSING
-                                ? "Currently processing."
-                                : job.status === ImportJobStatus.QUEUED
-                                    ? job.jobsAhead
-                                        ? `${job.jobsAhead} job${job.jobsAhead > 1 ? "s" : ""} ahead.`
-                                        : "Next in queue. Waiting for processing to start."
-                                    : isTerminal ? "Import finished." : "Validating your file."
-                        }
+                        Submitted {formatDateTime(job.createdAt)} · {statusSummary}
                     </p>
                 </div>
 
@@ -160,7 +162,7 @@ export function SelectedImportJob({ jobId, page, onDeleted }: SelectedImportJobP
                 :
                 !job.error &&
                 <div className="rounded-xl border bg-muted/20 p-5 text-sm text-muted-foreground">
-                    {isTerminal ? "No skipped or failed rows for this import." : "No row issues reported so far."}
+                    {isTerminal ? "No skipped or failed items for this import." : "No item issues reported so far."}
                 </div>
             }
         </div>

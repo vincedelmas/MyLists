@@ -18,7 +18,7 @@ export function ImportJobProgress({ jobId, job }: ImportJobProgressProps) {
         <div role="group" className="flex flex-col gap-5" aria-label={`Import ${jobId} progress summary`}>
             <Progress value={progress}>
                 <ProgressLabel>
-                    Rows processed
+                    Items processed
                 </ProgressLabel>
                 <span className="ml-auto text-sm tabular-nums text-muted-foreground">
                     {formatNumber(job.processedCount)} / {formatNumber(job.totalCount)}
@@ -43,7 +43,7 @@ export function ImportJobProgress({ jobId, job }: ImportJobProgressProps) {
                         icon: <AlertTriangle className="size-4"/>,
                     },
                     {
-                        label: "Need a review",
+                        label: "Needs review",
                         icon: <ClipboardList className="size-4"/>,
                         value: formatNumber(job.failedCount + job.skippedCount),
                     },

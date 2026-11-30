@@ -9,9 +9,9 @@ import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
-import {formatImportProcessingTime} from "@/lib/client/components/imports/import-formatting";
 import {type ColumnDef, rowPaginationFeature, tableFeatures, useTable} from "@tanstack/react-table";
 import type {AdminImportJob, AdminImportsData} from "@/lib/client/react-query/query-options/admin.options";
+import {formatImportProcessingTime, formatImportSource} from "@/lib/client/components/imports/import-formatting";
 
 
 interface ImportHistoryTableProps {
@@ -42,8 +42,8 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
                     <span className="font-medium">
                         #{original.id}
                     </span>
-                    <span className="text-xs text-muted-foreground capitalize">
-                        {original.source}
+                    <span className="text-xs text-muted-foreground">
+                        {formatImportSource(original.source)}
                     </span>
                 </div>
             ),

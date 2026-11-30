@@ -1,4 +1,3 @@
-import React from "react";
 import {ImportItemStatus} from "@/lib/utils/enums";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {AlertTriangle, CheckCircle2} from "lucide-react";
@@ -9,6 +8,7 @@ import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import type {getImportJobIssues} from "@/lib/server/functions/imports";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/lib/client/components/ui/table";
+import {formatImportItemStatus, formatImportMediaType} from "@/lib/client/components/imports/import-formatting";
 
 
 interface ImportJobIssuesTableProps {
@@ -23,10 +23,10 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
             <div>
                 <h3 className="flex items-center gap-2 text-base font-bold">
                     <AlertTriangle className="size-4 text-warning"/>
-                    Rows needing attention
+                    Items needing attention
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                    Review the reason for each row. Correct invalid data, retry temporary errors, or add unmatched media manually.
+                    Review the reason for each item. Correct invalid data, retry temporary errors, or add unmatched media manually.
                 </p>
             </div>
 
@@ -42,10 +42,10 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                     :
                     <>
                         <div className="overflow-hidden rounded-xl border">
-                            <Table aria-label="Import row issues">
+                            <Table aria-label="Import item issues">
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Row</TableHead>
+                                        <TableHead>#</TableHead>
                                         <TableHead>Name</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Type</TableHead>
@@ -59,35 +59,35 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                                             <TableCell colSpan={6} className="h-24 text-center">
                                                 <EmptyState
                                                     icon={CheckCircle2}
-                                                    message="No row issues to display."
+                                                    message="No item issues to display."
                                                 />
                                             </TableCell>
                                         </TableRow>
                                     }
-                                    {issueQuery.data.items.map((item) => (
+                                    {issueQuery.data.items.map((item) =>
                                         <TableRow key={item.id}>
-                                            <TableCell>
+                                            <TableCell className="tabular-nums text-muted-foreground">
                                                 {item.rowNumber}
                                             </TableCell>
                                             <TableCell className="font-medium">
                                                 {item.name ?? DEFAULT_DASH_FALLBACK}
                                             </TableCell>
-                                            <TableCell>
+                                            <TableCell className="tabular-nums">
                                                 {item.releaseDate ?? DEFAULT_DASH_FALLBACK}
                                             </TableCell>
-                                            <TableCell className="capitalize">
-                                                {item.mediaType === "tv" ? "TV" : (item.mediaType ?? DEFAULT_DASH_FALLBACK)}
+                                            <TableCell>
+                                                {formatImportMediaType(item.mediaType)}
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={item.status === ImportItemStatus.FAILED ? "destructive" : "secondary"}>
-                                                    {item.status}
+                                                    {formatImportItemStatus(item.status)}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="max-w-xl whitespace-normal text-muted-foreground">
                                                 {item.statusReason}
                                             </TableCell>
                                         </TableRow>
-                                    ))}
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>

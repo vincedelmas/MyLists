@@ -1,5 +1,9 @@
 import * as z from "zod";
+import {IMPORT_CONVERTER_URL, MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
 import {ApiProviderType, type ImportMediaType, MediaType} from "@/lib/utils/enums";
+
+
+export {MYLISTS_IMPORT_VERSION};
 
 
 type ExportRow = {
@@ -28,10 +32,8 @@ export type MyListsImportItemBase = {
     externalApiSource: ApiProviderType | null;
 };
 
-export const MYLISTS_IMPORT_VERSION = 3;
-
-export const MYLISTS_FORMAT_ERROR = "This file does not use the current MyLists JSON format (v3). " +
-    "Export your lists from Settings > Content & Lists or convert external files at import.mylists.info.";
+export const MYLISTS_FORMAT_ERROR = `This file does not use the current MyLists JSON format (v${MYLISTS_IMPORT_VERSION}). ` +
+    `Export your lists from Settings > Content & Lists or convert external files at ${IMPORT_CONVERTER_URL}`;
 
 
 export const myListsImportEnvelopeSchema = z.object({

@@ -1,12 +1,12 @@
-import {ArrowRightLeft, ExternalLink, Info} from "lucide-react";
-import {createFileRoute} from "@tanstack/react-router";
-import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
 import {Button} from "@/lib/client/components/ui/button";
+import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
+import {createFileRoute, Link} from "@tanstack/react-router";
 import {importSearchSchema} from "@/lib/schemas/imports.schema";
-import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
+import {ArrowRightLeft, ExternalLink, Info} from "lucide-react";
 import {ImportUploadForm} from "@/lib/client/components/imports/ImportUploadForm";
-import {ExistingImportsPanel} from "@/lib/client/components/user-settings/ExistingImportsPanel";
+import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
 import {Card, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {ExistingImportsPanel} from "@/lib/client/components/user-settings/ExistingImportsPanel";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports")({
@@ -50,8 +50,16 @@ function SettingsImportsPage() {
                         <ul className="flex list-disc flex-col gap-1.5 pl-4">
                             <li>One MyLists JSON file can contain any mix of movies, series, anime, books, games, and manga.</li>
                             <li>You can leave this page while the import runs; processing is scheduled every 2 min.</li>
-                            <li>Media already in your lists are kept untouched, and entries that cannot be matched automatically appear in the issues table below.</li>
-                            <li>Make sure the corresponding media types are enabled in Content &amp; Lists so they appear on your profile.</li>
+                            <li>
+                                Media already in your lists are kept untouched, and entries that cannot be matched automatically appear{" "}
+                                in the issues table below.
+                            </li>
+                            <li>
+                                Make sure the corresponding media types are enabled in{" "}
+                                <Link to="/settings/content-lists">
+                                    Content &amp; Lists
+                                </Link> so they appear on your profile.
+                            </li>
                         </ul>
                     </AlertDescription>
                 </Alert>

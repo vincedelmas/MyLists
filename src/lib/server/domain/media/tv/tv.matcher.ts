@@ -7,11 +7,11 @@ import {tvFinalListInsertSchema, tvImportPayloadSchema} from "@/lib/server/domai
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 import {
     canMatchLocallyByName,
-    createImportListWriter,
     filterImportCandidates,
     type MediaMatcher,
     releaseDateMatches,
     resolveExternalBatches,
+    writeMatchedItems,
 } from "@/lib/server/domain/imports/matchers/media.matcher";
 
 
@@ -29,17 +29,12 @@ export const createTvMatcher = (
         : [targetMediaType];
     const label = targetMediaType === "tv" ? "TV show" : targetMediaType;
 
-    const listWriters = {
-        [MediaType.SERIES]: createTvImportListWriter(services[MediaType.SERIES]),
-        [MediaType.ANIME]: createTvImportListWriter(services[MediaType.ANIME]),
-    };
-
     const writeTypedMatches = async (userId: number, matches: TypedMatch[]) => {
         const outcomes: ImportItemOutcome[] = [];
         for (const mediaType of targetTypes) {
             const group = matches.filter(match => match.mediaType === mediaType);
             if (group.length > 0) {
-                outcomes.push(...await listWriters[mediaType].addMatchedItems(userId, group));
+                outcomes.push(...await writeTvMatches(services[mediaType], userId, group));
             }
         }
         return outcomes;
@@ -163,9 +158,10 @@ export const createTvMatcher = (
 };
 
 
-export const createTvImportListWriter = (tvService: TvService) => createImportListWriter({
-    insertRows: tvService.bulkInsertUserMedia,
-    toRow: (userId, { item, mediaId }) => {
+export const writeTvMatches = (tvService: TvService, userId: number, matches: MatchedImportItem[]) => writeMatchedItems(
+    userId,
+    matches,
+    (uid, { item, mediaId }) => {
         const {
             imdbId: _imdbId,
             rating: fallbackRating,
@@ -202,7 +198,7 @@ export const createTvImportListWriter = (tvService: TvService) => createImportLi
         const totals = getTvSeasonTotals(attachTvSeasonEpisodes(completeStates, seasons));
 
         return tvFinalListInsertSchema.parse({
-            userId,
+            userId: uid,
             mediaId,
             ...listData,
             redo: totals.redo,
@@ -213,4 +209,5 @@ export const createTvImportListWriter = (tvService: TvService) => createImportLi
             total: firstWatchProgress + totals.redoEpisodes,
         });
     },
-});
+    tvService.bulkInsertUserMedia,
+);

@@ -8,7 +8,7 @@ import {Status, UpdateType} from "@/lib/utils/enums";
 import {createTvRepository, type TvRepository} from "./tv.repository";
 import {createTvService, type TvService} from "./tv.service";
 
-import {createTvImportListWriter} from "./tv.matcher";
+import {writeTvMatches} from "./tv.matcher";
 import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
 import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {MediaTrackingService} from "@/lib/server/domain/tracking/media-tracking.service";
@@ -137,13 +137,12 @@ it("validates every targeted season and scopes edits to the owner", () => {
         expect(exported[0].firstWatchProgress).toBe(24);
         const parsed = parseMyListsJson(JSON.stringify(formatMyListsJsonExport(exported)));
         expect(parsed.failedCount).toBe(0);
-        const writer = createTvImportListWriter(service);
         const item = { ...parsed.items[0], id: 1, jobId: 1, mediaType, matchedMediaId: 1, statusReason: null } as MatchedImportItem["item"];
         update({ type: UpdateType.RATING, rating: 10 });
-        await writer.addMatchedItems(1, [{ item, mediaId: 1 }]);
+        await writeTvMatches(service, 1, [{ item, mediaId: 1 }]);
         expect(read().rating).toBe(10);
         tracking.removeMediaFromList(action);
-        await writer.addMatchedItems(1, [{ item, mediaId: 1 }]);
+        await writeTvMatches(service, 1, [{ item, mediaId: 1 }]);
         expect(seasons()).toEqual(original);
         expect(read()).toMatchObject({ rating: 8.5, redo: 102, total: 840 });
     });

@@ -6,13 +6,13 @@ import type {MediaIngestionService} from "@/lib/server/api-providers/media-inges
 import {gamesFinalListInsertSchema, gamesImportPayloadSchema} from "@/lib/server/domain/media/games/games.types";
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 import {
-    createImportListWriter,
     filterImportCandidates,
     logImportResolutionError,
     matchInternalByApiId,
     matchInternalByNameDate,
     type MediaMatcher,
     resolveExternalBatches,
+    writeMatchedItems,
 } from "@/lib/server/domain/imports/matchers/media.matcher";
 
 
@@ -32,13 +32,15 @@ export const createGamesMatcher = (
     gamesProvider: Pick<IgdbGamesProvider, "search" | "findGameIdsBySteamAppIds">,
     gamesIngestion: MediaIngestionService,
 ): MediaMatcher => {
-    const listWriter = createImportListWriter({
-        insertRows: gamesService.bulkInsertUserMedia,
-        toRow: (userId, { item, mediaId }) => {
+    const writeMatches = (userId: number, matches: MatchedImportItem[]) => writeMatchedItems(
+        userId,
+        matches,
+        (uid, { item, mediaId }) => {
             const { steamAppId: _steamAppId, ...payload } = gamesImportPayloadSchema.parse(item.payload);
-            return gamesFinalListInsertSchema.parse({ userId, mediaId, ...payload, playtime: payload.playtime ?? 0 });
+            return gamesFinalListInsertSchema.parse({ userId: uid, mediaId, ...payload, playtime: payload.playtime ?? 0 });
         },
-    });
+        gamesService.bulkInsertUserMedia,
+    );
 
     async function* runChunked<TItem extends ImportItemsSelect>(
         userId: number,
@@ -61,7 +63,7 @@ export const createGamesMatcher = (
                 continue;
             }
 
-            const outcomes = [...await listWriter.addMatchedItems(userId, result.matched), ...result.skipped];
+            const outcomes = [...await writeMatches(userId, result.matched), ...result.skipped];
             if (outcomes.length > 0) yield outcomes;
         }
     }
@@ -96,7 +98,7 @@ export const createGamesMatcher = (
             }
 
             const byName = await matchInternalByNameDate(afterSteam, gamesService, ApiProviderType.IGDB);
-            const internalOutcomes = await listWriter.addMatchedItems(context.userId, [...byApiId.matched, ...steamMatched, ...byName.matched]);
+            const internalOutcomes = await writeMatches(context.userId, [...byApiId.matched, ...steamMatched, ...byName.matched]);
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
             // 2. Partition remaining unresolved items for external resolution
@@ -172,7 +174,7 @@ export const createGamesMatcher = (
                     return { mediaId: await gamesIngestion.storeFromExternal(candidates[0].id, true) };
                 },
             })) {
-                const outcomes = [...await listWriter.addMatchedItems(context.userId, batch.matched), ...batch.skipped, ...batch.failed];
+                const outcomes = [...await writeMatches(context.userId, batch.matched), ...batch.skipped, ...batch.failed];
                 if (outcomes.length > 0) yield outcomes;
             }
         },

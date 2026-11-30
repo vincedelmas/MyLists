@@ -4,10 +4,10 @@ import {ImportItemOutcome, ImportItemsSelect} from "@/lib/types/imports.types";
 import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/lib/utils/enums";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import {
-    createImportListWriter,
     filterImportCandidates,
     type MediaMatcher,
     resolveExternalBatches,
+    writeMatchedItems,
 } from "@/lib/server/domain/imports/matchers/media.matcher";
 import {createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
 import {createBooksMatcher} from "@/lib/server/domain/media/books/books.matcher";
@@ -393,34 +393,27 @@ describe("import list batch writes", () => {
 
     it("does not insert an empty batch", async () => {
         const insertRows = vi.fn();
-        const writer = createImportListWriter({ toRow: (_userId, match) => match.mediaId, insertRows });
-        expect(await writer.addMatchedItems(42, [])).toEqual([]);
+        expect(await writeMatchedItems(42, [], (_userId, match) => match.mediaId, insertRows)).toEqual([]);
         expect(insertRows).not.toHaveBeenCalled();
     });
 
     it("validates the whole batch before writing any rows", async () => {
         const insertRows = vi.fn();
-        const writer = createImportListWriter({
-            insertRows,
-            toRow: (_userId, match) => {
-                if (match.item.id === 2) throw new Error("Invalid row");
-                return match.mediaId;
-            },
-        });
+        const toRow = (_userId: number, match: { item: { id: number }; mediaId: number }) => {
+            if (match.item.id === 2) throw new Error("Invalid row");
+            return match.mediaId;
+        };
 
-        await expect(writer.addMatchedItems(42, matches)).rejects.toThrow("Invalid row");
+        await expect(writeMatchedItems(42, matches, toRow, insertRows)).rejects.toThrow("Invalid row");
         expect(insertRows).not.toHaveBeenCalled();
     });
 
     it("reports completion only after the batch has been persisted", async () => {
         let persist!: () => void;
         const insertRows = vi.fn(() => new Promise<void>(resolve => { persist = resolve; }));
-        const writer = createImportListWriter({
-            insertRows,
-            toRow: (userId, { mediaId }) => ({ userId, mediaId }),
-        });
         let completed = false;
-        const result = writer.addMatchedItems(42, matches).then(outcomes => { completed = true; return outcomes; });
+        const result = writeMatchedItems(42, matches, (userId, { mediaId }) => ({ userId, mediaId }), insertRows)
+            .then(outcomes => { completed = true; return outcomes; });
 
         await Promise.resolve();
         expect(completed).toBe(false);
@@ -433,11 +426,7 @@ describe("import list batch writes", () => {
 
     it("propagates insertion failures without reporting successful outcomes", async () => {
         const error = new Error("Insert failed");
-        const writer = createImportListWriter({
-            toRow: (_userId, match) => match.mediaId,
-            insertRows: vi.fn().mockRejectedValue(error),
-        });
-
-        await expect(writer.addMatchedItems(42, matches)).rejects.toBe(error);
+        await expect(writeMatchedItems(42, matches, (_userId, match) => match.mediaId, vi.fn().mockRejectedValue(error)))
+            .rejects.toBe(error);
     });
 });

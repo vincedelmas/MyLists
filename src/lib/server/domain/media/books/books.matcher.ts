@@ -4,7 +4,7 @@ import {isManualBookId} from "@/lib/media-definitions/books/book.definition.serv
 import {toBookEditionSnapshot} from "@/lib/server/domain/media/books/books.repository";
 import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
-import {createImportListWriter, createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
+import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
 import {type UpsertBooksWithDetails, booksFinalListInsertSchema, booksImportPayloadSchema} from "@/lib/server/domain/media/books/books.types";
 
 
@@ -44,49 +44,46 @@ export const createBooksMatcher = (
 
         return { mediaId: await booksIngestion.storeFromExternal(candidates[0].id, true) };
     },
-    listWriter: createImportListWriter({
-        insertRows: booksService.bulkInsertUserMedia,
-        toRow: (userId, { item, mediaId }) => {
-            const { isbn: _isbn, ...payload } = booksImportPayloadSchema.parse(item.payload);
+    toRow: (userId, { item, mediaId }) => {
+        const { isbn: _isbn, ...payload } = booksImportPayloadSchema.parse(item.payload);
 
-            const media = booksService.findById(mediaId);
-            if (!media) {
-                throw new Error(`Matched book media ${mediaId} does not exist`);
-            }
+        const media = booksService.findById(mediaId);
+        if (!media) {
+            throw new Error(`Matched book media ${mediaId} does not exist`);
+        }
 
-            const snapshot = toBookEditionSnapshot(media);
-            const customTitle = payload.customTitle ?? snapshot.customTitle;
-            const customPages = payload.customPages ?? snapshot.customPages;
-            const customPublisher = payload.customPublisher !== undefined ? payload.customPublisher : snapshot.customPublisher;
-            const customReleaseDate = payload.customReleaseDate !== undefined ? payload.customReleaseDate : snapshot.customReleaseDate;
-            const customLanguage = payload.customLanguage !== undefined ? payload.customLanguage : snapshot.customLanguage;
+        const snapshot = toBookEditionSnapshot(media);
+        const customTitle = payload.customTitle ?? snapshot.customTitle;
+        const customPages = payload.customPages ?? snapshot.customPages;
+        const customPublisher = payload.customPublisher !== undefined ? payload.customPublisher : snapshot.customPublisher;
+        const customReleaseDate = payload.customReleaseDate !== undefined ? payload.customReleaseDate : snapshot.customReleaseDate;
+        const customLanguage = payload.customLanguage !== undefined ? payload.customLanguage : snapshot.customLanguage;
 
-            let total = payload.total;
-            const redo = payload.redo ?? 0;
+        let total = payload.total;
+        const redo = payload.redo ?? 0;
 
-            const actualPage = payload.actualPage === undefined
-                ? payload.status === Status.COMPLETED ? customPages : 0
-                : payload.actualPage;
+        const actualPage = payload.actualPage === undefined
+            ? payload.status === Status.COMPLETED ? customPages : 0
+            : payload.actualPage;
 
-            if (total === undefined) {
-                if (payload.status === Status.COMPLETED) total = customPages * (1 + redo);
-                else if (payload.status === Status.PLANNED) total = 0;
-                else total = (actualPage ?? 0) + redo * customPages;
-            }
+        if (total === undefined) {
+            if (payload.status === Status.COMPLETED) total = customPages * (1 + redo);
+            else if (payload.status === Status.PLANNED) total = 0;
+            else total = (actualPage ?? 0) + redo * customPages;
+        }
 
-            return booksFinalListInsertSchema.parse({
-                ...payload,
-                userId,
-                mediaId,
-                redo,
-                total,
-                actualPage,
-                customTitle,
-                customPages,
-                customPublisher,
-                customReleaseDate,
-                customLanguage,
-            });
-        },
-    }),
+        return booksFinalListInsertSchema.parse({
+            ...payload,
+            userId,
+            mediaId,
+            redo,
+            total,
+            actualPage,
+            customTitle,
+            customPages,
+            customPublisher,
+            customReleaseDate,
+            customLanguage,
+        });
+    },
 });

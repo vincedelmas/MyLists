@@ -3,7 +3,7 @@ import type {MoviesService} from "@/lib/server/domain/media/movies/movies.servic
 import type {TmdbMoviesProvider} from "@/lib/server/api-providers/tmdb-movies.provider";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {moviesFinalListInsertSchema, moviesImportPayloadSchema} from "@/lib/server/domain/media/movies/movies.types";
-import {createImportListWriter, createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
+import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
 
 
 export const createMoviesMatcher = (
@@ -36,15 +36,12 @@ export const createMoviesMatcher = (
 
         return { mediaId: await moviesIngestion.storeFromExternal(candidateIds[0], true) };
     },
-    listWriter: createImportListWriter({
-        insertRows: moviesService.bulkInsertUserMedia,
-        toRow: (userId, { item, mediaId }) => {
-            const { imdbId: _imdbId, ...payload } = moviesImportPayloadSchema.parse(item.payload);
+    toRow: (userId, { item, mediaId }) => {
+        const { imdbId: _imdbId, ...payload } = moviesImportPayloadSchema.parse(item.payload);
 
-            const redo = payload.redo ?? 0;
-            const total = payload.total ?? (payload.status === Status.COMPLETED ? 1 + redo : 0);
+        const redo = payload.redo ?? 0;
+        const total = payload.total ?? (payload.status === Status.COMPLETED ? 1 + redo : 0);
 
-            return moviesFinalListInsertSchema.parse({ userId, mediaId, ...payload, redo, total });
-        },
-    }),
+        return moviesFinalListInsertSchema.parse({ userId, mediaId, ...payload, redo, total });
+    },
 });

@@ -7,34 +7,27 @@ import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-erro
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 
 
-export interface ImportListWriter {
-    addMatchedItems(userId: number, matches: MatchedImportItem[]): Promise<ImportItemOutcome[]>;
-}
-
-
 export interface MediaMatcher {
     match(context: { jobId: number; userId: number }, items: ImportItemsSelect[]): AsyncGenerator<ImportItemOutcome[], void, unknown>;
 }
 
 
-export function createImportListWriter<TRow>({ toRow, insertRows }: {
-    toRow: (userId: number, match: MatchedImportItem) => TRow;
-    insertRows: (rows: TRow[]) => Promise<unknown>;
-}): ImportListWriter {
-    return {
-        async addMatchedItems(userId, matches) {
-            if (matches.length === 0) return [];
+export async function writeMatchedItems<TRow>(
+    userId: number,
+    matches: MatchedImportItem[],
+    toRow: (userId: number, match: MatchedImportItem) => TRow,
+    insertRows: (rows: TRow[]) => Promise<unknown>,
+): Promise<ImportItemOutcome[]> {
+    if (matches.length === 0) return [];
 
-            const rows = matches.map(match => toRow(userId, match));
-            await insertRows(rows);
+    const rows = matches.map(match => toRow(userId, match));
+    await insertRows(rows);
 
-            return matches.map(({ item, mediaId }) => ({
-                itemId: item.id,
-                matchedMediaId: mediaId,
-                status: ImportItemStatus.COMPLETED,
-            }));
-        },
-    };
+    return matches.map(({ item, mediaId }) => ({
+        itemId: item.id,
+        matchedMediaId: mediaId,
+        status: ImportItemStatus.COMPLETED,
+    }));
 }
 
 
@@ -225,15 +218,15 @@ export const filterImportCandidates = (
 };
 
 
-export function createMediaMatcher(params: {
+export function createMediaMatcher<TRow>(params: {
     mediaLabel: string;
     batchSize?: number;
     apiProvider: ApiProviderType;
-    listWriter: ImportListWriter;
-    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames">;
+    toRow: (userId: number, match: MatchedImportItem) => TRow;
+    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames"> & { bulkInsertUserMedia(rows: TRow[]): Promise<unknown> };
     resolveExternal: (item: ImportItemsSelect) => Promise<{ mediaId: number } | { statusReason: string }>;
 }): MediaMatcher {
-    const { mediaLabel, batchSize = 50, apiProvider, listWriter, mediaService, resolveExternal } = params;
+    const { mediaLabel, batchSize = 50, apiProvider, toRow, mediaService, resolveExternal } = params;
 
     return {
         async* match(context, items) {
@@ -241,12 +234,12 @@ export function createMediaMatcher(params: {
 
             const byId = await matchInternalByApiId(items, apiProvider, mediaService);
             const byName = await matchInternalByNameDate(byId.unresolved, mediaService, apiProvider);
-            const internalOutcomes = await listWriter.addMatchedItems(context.userId, [...byId.matched, ...byName.matched]);
+            const internalOutcomes = await writeMatchedItems(context.userId, [...byId.matched, ...byName.matched], toRow, mediaService.bulkInsertUserMedia);
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
             for await (const batch of resolveExternalBatches({ items: byName.unresolved, mediaLabel, batchSize, resolveItem: resolveExternal })) {
                 const outcomes = [
-                    ...await listWriter.addMatchedItems(context.userId, batch.matched),
+                    ...await writeMatchedItems(context.userId, batch.matched, toRow, mediaService.bulkInsertUserMedia),
                     ...batch.skipped,
                     ...batch.failed,
                 ];

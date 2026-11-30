@@ -42,14 +42,14 @@ export const createMoviesMatcher = (
                     return { statusReason: imdbId ? `Multiple TMDB movies found for IMDb ID ${imdbId}` : "Movie API match is ambiguous" };
                 }
 
-                return { mediaId: await moviesIngestion.storeFromExternal(candidateIds[0], !!imdbId) };
+                return { mediaId: await moviesIngestion.storeFromExternal(candidateIds[0], true) };
             },
         }),
     }],
     listWriter: createImportListWriter({
         insertRows: moviesService.bulkInsertUserMedia,
         toRow: (userId, { item, mediaId }) => {
-            const payload = moviesImportPayloadSchema.parse(item.payload);
+            const { imdbId: _imdbId, ...payload } = moviesImportPayloadSchema.parse(item.payload);
 
             const redo = payload.redo ?? 0;
             const total = payload.total ?? (payload.status === Status.COMPLETED ? 1 + redo : 0);

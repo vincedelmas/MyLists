@@ -148,21 +148,11 @@ const transformSearchResults = (searchData: SearchData<TmdbMultiSearchResponse>,
 
     const processSearchTv = (item: TmdbTvSearchResult) => {
         const date = item.first_air_date;
-        let itemType: typeof MediaType.SERIES | typeof MediaType.ANIME = MediaType.SERIES;
+        const itemType = classifyTmdbTvMediaType(item);
 
         const name = isLatin1(item.original_name)
             ? item.original_name
             : item.name;
-
-        const isJapanese = item.original_language === "ja" ||
-            (Array.isArray(item.origin_country)
-                ? item.origin_country.includes("JP")
-                : item.origin_country === "JP");
-
-        const isAnimationGenre = item.genre_ids?.includes(16) ?? false;
-        if (isJapanese && isAnimationGenre) {
-            itemType = MediaType.ANIME;
-        }
 
         return { name, date, itemType };
     };
@@ -320,8 +310,28 @@ const addAnimeSpecificGenres = (
 };
 
 
+export const classifyTmdbTvMediaType = (item: {
+    original_language?: string;
+    origin_country?: string[] | string;
+    genre_ids?: number[];
+    genres?: { id: number }[];
+}): typeof MediaType.SERIES | typeof MediaType.ANIME => {
+    const isJapanese = item.original_language === "ja" ||
+        (Array.isArray(item.origin_country)
+            ? item.origin_country.includes("JP")
+            : item.origin_country === "JP");
+
+    const isAnimationGenre = item.genre_ids?.includes(16)
+        ?? item.genres?.some(genre => genre.id === 16)
+        ?? false;
+
+    return isJapanese && isAnimationGenre ? MediaType.ANIME : MediaType.SERIES;
+};
+
+
 export const tmdbTransformer = {
     transformTvTrends,
+    classifyTmdbTvMediaType,
     transformMoviesTrends,
     transformSearchResults,
     addAnimeSpecificGenres,

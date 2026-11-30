@@ -38,6 +38,8 @@ export const internalNameDateMatcher = (mediaService: Pick<MediaQueries, "findBy
         const canMatchByName = (item: ImportItemsSelect) => item.name?.trim()
             && isSupportedReleaseDate(item.releaseDate)
             && !item.payload.imdbId
+            && !item.payload.isbn
+            && !item.payload.steamAppId
             && !(apiProviderType && item.externalApiSource === apiProviderType && item.externalApiId);
 
         const candidates = items.filter(canMatchByName);
@@ -82,12 +84,12 @@ export const internalNameDateMatcher = (mediaService: Pick<MediaQueries, "findBy
 });
 
 
-const isSupportedReleaseDate = (releaseDate: string | null) => {
+export const isSupportedReleaseDate = (releaseDate: string | null) => {
     return !!releaseDate && /^(\d{4})(-\d{2})?(-\d{2})?$/.test(releaseDate.trim());
 };
 
 
-const releaseDateMatches = (mediaReleaseDate: string | null, importReleaseDate: string) => {
+export const releaseDateMatches = (mediaReleaseDate: string | null, importReleaseDate: string) => {
     if (!mediaReleaseDate) return false;
     const expected = importReleaseDate.trim();
     return mediaReleaseDate.trim().slice(0, expected.length) === expected;

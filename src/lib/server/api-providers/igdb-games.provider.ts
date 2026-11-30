@@ -25,20 +25,24 @@ const createHltbEnricher = (hltbClient: HltbApi): MediaDetailsEnricher<UpsertGam
 };
 
 
-export const createIgdbGamesProvider = (igdb: IgdbApi): ExternalMediaProvider<UpsertGameWithDetails> => {
+export const createIgdbGamesProvider = (igdb: IgdbApi) => {
     const transformOptions = {
         ...gamesServerDefinition.identity,
         maxGenres: gamesServerDefinition.ingestion.limits.genres,
     };
 
     return {
-        async search(query: string, page = 1, advancedFilters) {
+        async search(query: string, page = 1, advancedFilters?: Parameters<ExternalMediaProvider<UpsertGameWithDetails>["search"]>[2]) {
             const gameFilters = advancedFilters?.provider === ApiProviderType.IGDB
                 ? advancedFilters
                 : undefined;
 
             const raw = await igdb.search(query, page, gameFilters);
             return igdbTransformer.transformSearchResults(raw, transformOptions);
+        },
+
+        findGameIdsBySteamAppIds(steamAppIds: string[]) {
+            return igdb.findGameIdsBySteamAppIds(steamAppIds);
         },
 
         async getAdvancedOptions() {
@@ -60,8 +64,13 @@ export const createIgdbGamesProvider = (igdb: IgdbApi): ExternalMediaProvider<Up
             const raw = await igdb.getTrendingGames();
             return igdbTransformer.transformGamesTrends(raw, transformOptions);
         },
+    } satisfies ExternalMediaProvider<UpsertGameWithDetails> & {
+        findGameIdsBySteamAppIds(steamAppIds: string[]): ReturnType<IgdbApi["findGameIdsBySteamAppIds"]>;
     };
 };
+
+
+export type IgdbGamesProvider = ReturnType<typeof createIgdbGamesProvider>;
 
 
 export const createGamesIngestionService = (hltbClient: HltbApi, repository: GamesRepository, provider: ExternalMediaProvider<UpsertGameWithDetails>) => {

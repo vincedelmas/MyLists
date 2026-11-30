@@ -6,7 +6,8 @@ export const convertToCsv = (items: Record<string, any>[]) => {
     const rows = items.map((item) =>
         headers.map((header) => {
             const cell = item[header] ?? "";
-            const stringified = String(cell).replace(/"/g, '""');
+            const raw = typeof cell === "object" && cell !== null ? JSON.stringify(cell) : String(cell);
+            const stringified = raw.replace(/"/g, '""');
 
             return /[",\n\r]/.test(stringified) ? `"${stringified}"` : stringified;
         }).join(","),

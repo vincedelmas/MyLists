@@ -1,7 +1,7 @@
 import {getTableColumns, ne, sql} from "drizzle-orm";
 import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {moviesMyListsCSVRowSchema} from "@/lib/server/domain/media/movies/movies.types";
+import {moviesImportItemSchema} from "@/lib/server/domain/media/movies/movies.types";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
 import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
@@ -25,7 +25,7 @@ const sortColumns = {
 
 
 export const moviesServerDefinition = defineServerMediaDefinition({
-    listImport: { csvRowSchema: moviesMyListsCSVRowSchema },
+    listImport: { itemSchema: moviesImportItemSchema },
     identity: {
         mediaType: MediaType.MOVIES,
         coverDirectory: "movies-covers",

@@ -2,14 +2,14 @@ import {sql} from "drizzle-orm";
 import {customJson} from "@/lib/server/database/custom-types";
 import {user} from "@/lib/server/database/schema/auth.schema";
 import {check, index, integer, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
-import {ApiProviderType, ImportItemStatus, ImportJobStatus, ImportSource, MediaType} from "@/lib/utils/enums";
+import {ApiProviderType, ImportItemStatus, ImportJobStatus, type ImportMediaType} from "@/lib/utils/enums";
 
 
 export const importJobs = snakeCase.table("import_jobs", {
     id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
     userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     error: text("error"),
-    source: text("source").$type<ImportSource>().notNull(),
+    source: text("source").notNull(),
     totalCount: integer("total_count").default(0).notNull(),
     failedCount: integer("failed_count").default(0).notNull(),
     skippedCount: integer("skipped_count").default(0).notNull(),
@@ -42,7 +42,7 @@ export const importItems = snakeCase.table("import_items", {
     externalApiId: text("external_api_id"),
     rowNumber: integer("row_number").notNull(),
     matchedMediaId: integer("matched_media_id"),
-    mediaType: text("media_type").$type<MediaType>(),
+    mediaType: text("media_type").$type<ImportMediaType>(),
     payload: customJson<Record<string, any>>("payload_json").notNull(),
     externalApiSource: text("external_api_source").$type<ApiProviderType>(),
     status: text("status").$type<ImportItemStatus>().default(ImportItemStatus.QUEUED).notNull(),

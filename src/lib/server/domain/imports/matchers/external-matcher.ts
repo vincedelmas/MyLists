@@ -1,5 +1,6 @@
 import {logger} from "@/lib/server/core/logger";
 import {ImportItemStatus, MediaType} from "@/lib/utils/enums";
+import {formatDateForDb} from "@/lib/utils/formatting/date";
 import type {ProviderSearchResult} from "@/lib/types/provider.types";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import type {ExternalResolverResult, ImportItemsSelect} from "@/lib/types/imports.types";
@@ -42,7 +43,9 @@ export async function* matchExternalItems({ items, resolveItem, mediaLabel, resu
                 name: item.name,
                 jobId: item.jobId,
                 mediaType: item.mediaType,
+                isbn: item.payload.isbn,
                 imdbId: item.payload.imdbId,
+                steamAppId: item.payload.steamAppId,
                 releaseDate: item.releaseDate,
                 externalApiId: item.externalApiId,
                 externalApiSource: item.externalApiSource,
@@ -68,10 +71,24 @@ export async function* matchExternalItems({ items, resolveItem, mediaLabel, resu
 }
 
 
-export const filterImportCandidates = (candidates: ProviderSearchResult[], mediaType: MediaType, releaseDate: string | null, name?: string) => {
+export const filterImportCandidates = (
+    candidates: ProviderSearchResult[],
+    mediaType: MediaType | readonly MediaType[],
+    releaseDate: string | null,
+    name?: string,
+) => {
     const title = name?.trim().toLowerCase();
+    const allowedTypes = Array.isArray(mediaType) ? mediaType : [mediaType];
 
-    return candidates.filter(candidate => candidate.itemType === mediaType
-        && (title === undefined || candidate.name.trim().toLowerCase() === title)
-        && (!releaseDate || !!candidate.date && String(candidate.date).startsWith(releaseDate)));
+    return candidates.filter((candidate) => {
+        if (!allowedTypes.includes(candidate.itemType as MediaType)) return false;
+        if (title !== undefined && candidate.name.trim().toLowerCase() !== title) return false;
+        if (!releaseDate) return true;
+
+        const candidateDate = typeof candidate.date === "number"
+            ? formatDateForDb(candidate.date)
+            : candidate.date;
+
+        return !!candidateDate && String(candidateDate).startsWith(releaseDate);
+    });
 };

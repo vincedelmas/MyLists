@@ -35,7 +35,7 @@ export const createMangaMatcher = (
                 if (candidates.length === 0) return { statusReason: "Manga API match not found" };
                 if (candidates.length > 1) return { statusReason: "Manga API match is ambiguous" };
 
-                return { mediaId: await mangaIngestion.storeFromExternal(candidates[0].id, false) };
+                return { mediaId: await mangaIngestion.storeFromExternal(candidates[0].id, true) };
             },
         }),
     }],

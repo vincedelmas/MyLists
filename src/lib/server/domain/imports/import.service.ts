@@ -2,31 +2,21 @@ import {notFound} from "@tanstack/react-router";
 import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {AdminImportsSearch} from "@/lib/schemas/admin.schema";
-import type {ImportCsvType} from "@/lib/schemas/imports.schema";
 import {withTransaction} from "@/lib/server/database/async-storage";
-import {parseImdbCsv} from "@/lib/server/domain/imports/parsers/imdb.parser";
 import {ImportRepository} from "@/lib/server/domain/imports/import.repository";
-import {parseMyListsCsv} from "@/lib/server/domain/imports/parsers/mylists.parser";
-import {parseLetterboxdCsv} from "@/lib/server/domain/imports/parsers/letterboxd.parser";
-import {ImportItemStatus, ImportJobStatus, ImportSource, MediaType} from "@/lib/utils/enums";
-import {ImportItemOutcome, ImportItemsSelect, ImportParserRegistry, ParsedImport} from "@/lib/types/imports.types";
+import {parseMyListsJson} from "@/lib/server/domain/imports/mylists.parser";
+import {ImportItemStatus, ImportJobStatus, type ImportMediaType} from "@/lib/utils/enums";
+import {ImportItemOutcome, ImportItemsSelect, ImportParser, ParsedImport} from "@/lib/types/imports.types";
 
 
 const OUTCOME_BATCH_SIZE = 200;
 const ACTIVE_IMPORT_ERROR = "You already have an import in progress. Wait for it to finish before starting another.";
 
 
-const importParserRegistry: ImportParserRegistry = {
-    [ImportSource.IMDB]: parseImdbCsv,
-    [ImportSource.MYLISTS]: parseMyListsCsv,
-    [ImportSource.LETTERBOXD]: parseLetterboxdCsv,
-};
-
-
 export class ImportService {
     constructor(
         private repository: typeof ImportRepository,
-        private parsers: ImportParserRegistry = importParserRegistry,
+        private parseImport: ImportParser = parseMyListsJson,
     ) {
     }
 
@@ -94,7 +84,7 @@ export class ImportService {
 
     async getQueuedItemsByMediaType(jobId: number) {
         const items = await this.repository.getQueuedItemsForProcessingJob(jobId);
-        const groups = new Map<MediaType, ImportItemsSelect[]>();
+        const groups = new Map<ImportMediaType, ImportItemsSelect[]>();
 
         for (const item of items) {
             if (!item.mediaType) {
@@ -150,7 +140,7 @@ export class ImportService {
         throw new FormattedError("Only queued or finished import jobs can be deleted.");
     }
 
-    async createImportJob(userId: number, source: ImportSource, contents: string, fileType?: ImportCsvType) {
+    async createImportJob(userId: number, contents: string) {
         const activeJob = await this.repository.findActiveJobForUser(userId);
         if (activeJob) {
             throw new FormattedError(ACTIVE_IMPORT_ERROR);
@@ -158,9 +148,7 @@ export class ImportService {
 
         let parsed: ParsedImport | string;
         try {
-            const parser = this.parsers[source];
-            if (!parser) throw new Error(`Import source "${source}" is not supported yet`);
-            parsed = parser(contents, fileType);
+            parsed = this.parseImport(contents);
         }
         catch (error) {
             parsed = error instanceof Error ? error.message : "The import could not be parsed. Please re-export your list and try again.";
@@ -170,7 +158,7 @@ export class ImportService {
             // Commit a queued or failed job in one transaction. A stopped web
             // process must never leave a user blocked by a half-created job.
             return withTransaction(() => {
-                const job = this.repository.createJob(userId, source);
+                const job = this.repository.createJob(userId, typeof parsed === "string" ? "mylists" : parsed.source);
                 if (typeof parsed === "string") {
                     const failedJob = this.repository.markJobFailed(job.id, parsed);
                     if (!failedJob) throw new Error(`Import job ${job.id} could not be marked failed`);
@@ -180,7 +168,7 @@ export class ImportService {
                 this.repository.insertParsedItems(job.id, parsed.items);
                 if (parsed.failedCount === parsed.totalCount) {
                     const failedJob = this.repository.markJobFailed(job.id,
-                        "All rows are invalid. Review the row errors below and upload a corrected file.", parsed.totalCount);
+                        "All items are invalid. Review the item errors below and upload a corrected file.", parsed.totalCount);
                     if (!failedJob) throw new Error(`Import job ${job.id} could not be marked failed`);
                     return failedJob;
                 }

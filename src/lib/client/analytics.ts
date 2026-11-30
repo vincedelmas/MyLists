@@ -1,6 +1,6 @@
 import {clientEnv} from "@/env/client";
 import type PostHog from "posthog-js-lite";
-import type {ApiProviderType, ImportSource, MediaType} from "@/lib/utils/enums";
+import type {ApiProviderType, MediaType} from "@/lib/utils/enums";
 
 
 let posthog: PostHog | null = null;
@@ -21,8 +21,8 @@ type AnalyticsEvents = {
         source: "quick_add";
         is_media_type_active: boolean;
     };
-    import_opened: { source: ImportSource };
-    import_submitted: { source: ImportSource };
+    import_opened: Record<string, never>;
+    import_submitted: { source: string };
 
     search_result_selected: {
         result_type: ApiProviderType | MediaType,

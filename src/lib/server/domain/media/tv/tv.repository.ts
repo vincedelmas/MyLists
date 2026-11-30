@@ -59,7 +59,7 @@ export function createTvRepository(definition: TvDefinition) {
         });
     }
 
-    async function downloadMediaListAsCSV(userId: number) {
+    async function exportMediaList(userId: number) {
         const { mediaTable, listTable, seasonStateTable, epsPerSeasonTable } = repoDefinition.tables;
 
         return getDbClient()
@@ -69,9 +69,10 @@ export function createTvRepository(definition: TvDefinition) {
                 releaseDate: mediaTable.releaseDate,
                 externalApiId: sql<string>`${mediaTable.apiId}`,
                 firstWatchProgress: sql<number>`${listTable.total} - COALESCE(SUM(${seasonStateTable.redo} * ${epsPerSeasonTable.episodes}), 0)`,
-                seasons: sql<string>`json_group_array(json_object(
+                seasons: sql`json_group_array(json_object(
                     'season', ${seasonStateTable.season}, 'rating', ${seasonStateTable.rating}, 'redo', ${seasonStateTable.redo}
-                ) ORDER BY ${seasonStateTable.season}) FILTER (WHERE ${seasonStateTable.season} IS NOT NULL)`,
+                ) ORDER BY ${seasonStateTable.season}) FILTER (WHERE ${seasonStateTable.season} IS NOT NULL)`
+                    .mapWith((value): TvSeasonState[] => JSON.parse(String(value))),
             }).from(listTable)
             .innerJoin(mediaTable, eq(mediaTable.id, listTable.mediaId))
             .leftJoin(seasonStateTable, eq(seasonStateTable.listId, listTable.id))
@@ -546,7 +547,7 @@ export function createTvRepository(definition: TvDefinition) {
         storeMediaWithDetails,
         updateMediaWithDetails,
         updateUserMediaDetails,
-        downloadMediaListAsCSV,
+        exportMediaList,
         getMediaIdsToBeRefreshed,
         findAllAssociatedDetails,
     };

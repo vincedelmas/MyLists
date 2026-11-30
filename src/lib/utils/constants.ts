@@ -16,6 +16,8 @@ export const MIN_ACTIVITY_DATE = "1900-01-01";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-export const MAX_IMPORT_FILE_SIZE = 3 * 1024 * 1024;
+export const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
 
-export const MAX_IMPORT_ROWS = 1500;
+export const MAX_IMPORT_ROWS = 5000;
+
+export const IMPORT_CONVERTER_URL = "https://import.mylists.info";

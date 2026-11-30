@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it, vi} from "vitest";
 import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/lib/utils/enums";
 import {ImportItemOutcome, ImportItemsSelect} from "@/lib/types/imports.types";
 import {createImportListWriter, type MediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
-import {createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
+import {createAutoTvMatcher, createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
 import {createBooksMatcher} from "@/lib/server/domain/media/books/books.matcher";
 import {createGamesMatcher} from "@/lib/server/domain/media/games/games.matcher";
 import {createMangaMatcher} from "@/lib/server/domain/media/manga/manga.matcher";
@@ -19,6 +19,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
     beforeEach(() => {
         service = {
             findByApiIds: vi.fn().mockResolvedValue([]),
+            findBySteamApiIds: vi.fn().mockResolvedValue([]),
             findByNames: vi.fn().mockResolvedValue([{ id: 100, name: "Requested Title", releaseDate: "2024-01-01" }]),
             findById: vi.fn().mockImplementation((id) => ({
                 id, pages: 100, chapters: 100, name: "Requested Title",
@@ -27,7 +28,12 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 10 }]),
             bulkInsertUserMedia: vi.fn().mockResolvedValue([]),
         };
-        provider = { search: vi.fn().mockResolvedValue({ data: [], hasNextPage: false }) };
+        provider = {
+            search: vi.fn().mockResolvedValue({ data: [], hasNextPage: false }),
+            findTvByImdbId: vi.fn().mockResolvedValue([]),
+            findMovieIdsByImdbId: vi.fn().mockResolvedValue([]),
+            findGameIdsBySteamAppIds: vi.fn().mockResolvedValue(new Map()),
+        };
         ingestion = {
             storeFromExternal: vi.fn().mockResolvedValue(200),
             storeBatchFromExternal: vi.fn().mockResolvedValue(new Map([["200", 200]])),
@@ -40,7 +46,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         item = {
             id: 1,
             jobId: 10,
-            rowNumber: 2,
+            rowNumber: 1,
             mediaType,
             externalApiSource,
             externalApiId: "200",
@@ -61,7 +67,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
         switch (mediaType) {
             case MediaType.BOOKS: matcher = createBooksMatcher(service, provider, ingestion); break;
-            case MediaType.GAMES: matcher = createGamesMatcher(service, ingestion); break;
+            case MediaType.GAMES: matcher = createGamesMatcher(service, provider, ingestion); break;
             case MediaType.MANGA: matcher = createMangaMatcher(service, provider, ingestion); break;
             case MediaType.MOVIES: matcher = createMoviesMatcher(service, provider, ingestion); break;
             default: matcher = createTvMatcher(mediaType, service, provider, ingestion);
@@ -124,6 +130,79 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         });
     }
 
+    if (mediaType === MediaType.SERIES || mediaType === MediaType.ANIME) {
+        it("resolves IMDb ID and applies completion progress and fallback overall rating when seasons are omitted", async () => {
+            item.externalApiId = null;
+            item.externalApiSource = null;
+            item.payload = { status: Status.COMPLETED, imdbId: "tt2560140", rating: 9 };
+            service.getMediaEpsPerSeason.mockReturnValue([
+                { season: 1, episodes: 10 },
+                { season: 2, episodes: 12 },
+            ]);
+            provider.findTvByImdbId.mockResolvedValue([{ id: 1429, mediaType }]);
+
+            expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
+            expect(provider.findTvByImdbId).toHaveBeenCalledWith("tt2560140");
+            expect(ingestion.storeFromExternal).toHaveBeenCalledWith(1429, true, true);
+            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+                rating: 9,
+                total: 22,
+                currentSeason: 2,
+                currentEpisode: 12,
+                seasons: [
+                    { season: 1, redo: 0, rating: 9 },
+                    { season: 2, redo: 0, rating: 9 },
+                ],
+            })]);
+        });
+    }
+
+    if (mediaType === MediaType.BOOKS) {
+        it("resolves books by ISBN before name matching", async () => {
+            item.externalApiId = null;
+            item.externalApiSource = null;
+            item.payload.isbn = "9780441172719";
+            provider.search.mockResolvedValue({
+                data: [{ id: "gb-dune", itemType: MediaType.BOOKS, name: "Dune", date: "1965" }],
+                hasNextPage: false,
+            });
+
+            expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
+            expect(provider.search).toHaveBeenCalledWith("", 1, { provider: ApiProviderType.BOOKS, isbn: "9780441172719" });
+            expect(ingestion.storeFromExternal).toHaveBeenCalledWith("gb-dune", true);
+            expect(service.findByNames).not.toHaveBeenCalled();
+        });
+    }
+
+    if (mediaType === MediaType.GAMES) {
+        it("resolves games by Steam App ID locally and via IGDB external_games batch lookup", async () => {
+            item.externalApiId = null;
+            item.externalApiSource = null;
+            item.payload.steamAppId = "1145360";
+            provider.findGameIdsBySteamAppIds.mockResolvedValue(new Map([["1145360", [200]]]));
+
+            expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
+            expect(service.findBySteamApiIds).toHaveBeenCalledWith(["1145360"]);
+            expect(provider.findGameIdsBySteamAppIds).toHaveBeenCalledWith(["1145360"]);
+            expect(ingestion.storeBatchFromExternal).toHaveBeenCalledWith(["200"], true);
+            expect(service.findByNames).not.toHaveBeenCalled();
+        });
+
+        it("falls back to IGDB name+year search when no IGDB or Steam ID is supplied", async () => {
+            item.externalApiId = null;
+            item.externalApiSource = null;
+            service.findByNames.mockResolvedValue([]);
+            provider.search.mockResolvedValue({
+                data: [{ id: 114795, itemType: MediaType.GAMES, name: "Requested Title", date: Math.floor(Date.UTC(2024, 5, 1) / 1000) }],
+                hasNextPage: false,
+            });
+
+            expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
+            expect(provider.search).toHaveBeenCalledWith("Requested Title");
+            expect(ingestion.storeFromExternal).toHaveBeenCalledWith(114795, true);
+        });
+    }
+
     it("materializes completed progress using this media's own rules", async () => {
         item.payload.redo = 2;
         item.payload.playtime = 90;
@@ -176,6 +255,58 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ currentChapter: 40, total: 120 })]);
         });
     }
+});
+
+
+describe("auto TV import matching", () => {
+    it("routes tv items into series or anime via IMDb lookup and TMDB classification", async () => {
+        const seriesService = {
+            findByApiIds: vi.fn().mockResolvedValue([]),
+            findByNames: vi.fn().mockResolvedValue([]),
+            getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 7 }]),
+            bulkInsertUserMedia: vi.fn().mockResolvedValue([]),
+        };
+        const animeService = {
+            findByApiIds: vi.fn().mockResolvedValue([]),
+            findByNames: vi.fn().mockResolvedValue([]),
+            getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 25 }]),
+            bulkInsertUserMedia: vi.fn().mockResolvedValue([]),
+        };
+        const tvProvider = {
+            search: vi.fn(),
+            classifyTvByApiId: vi.fn(),
+            findTvByImdbId: vi.fn(async (imdbId: string) => imdbId === "tt0903747"
+                ? [{ id: 1396, mediaType: MediaType.SERIES }]
+                : [{ id: 1429, mediaType: MediaType.ANIME }]),
+        };
+        const seriesIngestion = { storeFromExternal: vi.fn().mockResolvedValue(10) };
+        const animeIngestion = { storeFromExternal: vi.fn().mockResolvedValue(20) };
+
+        const matcher = createAutoTvMatcher(
+            { series: seriesService as any, anime: animeService as any },
+            tvProvider as any,
+            { series: seriesIngestion as any, anime: animeIngestion as any },
+        );
+
+        const base = {
+            jobId: 1, statusReason: null, matchedMediaId: null, externalApiId: null, externalApiSource: null,
+            status: ImportItemStatus.PROCESSING, createdAt: "2024-01-01 00:00:00", updatedAt: "2024-01-01 00:00:00",
+        };
+        const items: ImportItemsSelect[] = [
+            { ...base, id: 1, rowNumber: 1, mediaType: "tv", name: "Breaking Bad", releaseDate: "2008", payload: { imdbId: "tt0903747", status: Status.COMPLETED, rating: 10 } },
+            { ...base, id: 2, rowNumber: 2, mediaType: "tv", name: "Attack on Titan", releaseDate: "2013", payload: { imdbId: "tt2560140", status: Status.COMPLETED, rating: 9 } },
+        ];
+
+        const outcomes: ImportItemOutcome[] = [];
+        for await (const batch of matcher.match({ userId: 42, jobId: 1 }, items)) outcomes.push(...batch);
+
+        expect(outcomes).toEqual([
+            { itemId: 1, matchedMediaId: 10, status: ImportItemStatus.COMPLETED },
+            { itemId: 2, matchedMediaId: 20, status: ImportItemStatus.COMPLETED },
+        ]);
+        expect(seriesService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 10, rating: 10, total: 7 })]);
+        expect(animeService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 20, rating: 9, total: 25 })]);
+    });
 });
 
 

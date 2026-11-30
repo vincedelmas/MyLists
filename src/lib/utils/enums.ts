@@ -52,6 +52,7 @@ export const MediaType = {
 } as const;
 export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 export type TvMediaType = typeof MediaType.SERIES | typeof MediaType.ANIME;
+export type ImportMediaType = MediaType | "tv";
 
 
 export const ActivityKind = {
@@ -212,15 +213,6 @@ export const ApiProviderType = {
     USERS: "users",
 } as const;
 export type ApiProviderType = (typeof ApiProviderType)[keyof typeof ApiProviderType];
-
-
-export const ImportSource = {
-    IMDB: "imdb",
-    TMDB: "tmdb",
-    MYLISTS: "mylists",
-    LETTERBOXD: "letterboxd",
-} as const;
-export type ImportSource = (typeof ImportSource)[keyof typeof ImportSource];
 
 
 export const ImportJobStatus = {

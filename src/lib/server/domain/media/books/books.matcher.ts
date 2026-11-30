@@ -30,8 +30,22 @@ export const createBooksMatcher = (
                         if (item.externalApiId && isManualBookId(item.externalApiId)) {
                             return { statusReason: "This manually added book is no longer available." };
                         }
+
                         if (item.externalApiSource === ApiProviderType.BOOKS && item.externalApiId) {
                             return { mediaId: await booksIngestion.storeFromExternal(item.externalApiId, false) };
+                        }
+
+                        const isbn: string | undefined = item.payload.isbn;
+                        if (isbn) {
+                            const isbnResults = await booksProvider.search("", 1, { provider: ApiProviderType.BOOKS, isbn });
+                            const isbnCandidates = isbnResults.data.filter(candidate => candidate.itemType === MediaType.BOOKS);
+                            
+                            if (isbnCandidates.length > 0) {
+                                return { mediaId: await booksIngestion.storeFromExternal(isbnCandidates[0].id, true) };
+                            }
+                            if (!item.name) {
+                                return { statusReason: `No Google Books match found for ISBN ${isbn}` };
+                            }
                         }
 
                         if (!item.name) return { statusReason: "Book API match not found" };
@@ -42,15 +56,15 @@ export const createBooksMatcher = (
                         if (candidates.length === 0) return { statusReason: "Book API match not found" };
                         if (candidates.length > 1) return { statusReason: "Book API match is ambiguous" };
 
-                        return { mediaId: await booksIngestion.storeFromExternal(candidates[0].id, false) };
+                        return { mediaId: await booksIngestion.storeFromExternal(candidates[0].id, true) };
                     },
-                })
+                });
             },
         }],
         listWriter: createImportListWriter({
             insertRows: booksService.bulkInsertUserMedia,
             toRow: (userId, { item, mediaId }) => {
-                const payload = booksImportPayloadSchema.parse(item.payload);
+                const { isbn: _isbn, ...payload } = booksImportPayloadSchema.parse(item.payload);
 
                 const media = booksService.findById(mediaId);
                 if (!media) {
@@ -93,4 +107,4 @@ export const createBooksMatcher = (
             },
         }),
     });
-}
+};

@@ -1,7 +1,7 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {ParsedImport} from "@/lib/types/imports.types";
-import {ImportItemStatus, ImportJobStatus, ImportSource, MediaType} from "@/lib/utils/enums";
+import {ImportItemStatus, ImportJobStatus, MediaType} from "@/lib/utils/enums";
 
 
 const transactionMocks = vi.hoisted(() => ({
@@ -36,9 +36,7 @@ describe("ImportService.createImportJob", () => {
         requeueInterruptedJobs: vi.fn(),
         getQueuedItemsForProcessingJob: vi.fn(),
     };
-    const service = new ImportService(repository as any, {
-        [ImportSource.MYLISTS]: parser,
-    });
+    const service = new ImportService(repository as any, parser);
 
     beforeEach(() => {
         vi.resetAllMocks();
@@ -46,7 +44,7 @@ describe("ImportService.createImportJob", () => {
         repository.createJob.mockReturnValue({
             id: 10,
             userId: 42,
-            source: ImportSource.MYLISTS,
+            source: "mylists",
             status: ImportJobStatus.PARSING,
         });
         repository.findActiveJobForUser.mockResolvedValue(null);
@@ -58,7 +56,7 @@ describe("ImportService.createImportJob", () => {
         repository.markJobQueued.mockReturnValue(null);
         repository.markJobFailed.mockReturnValue(null);
 
-        await expect(service.createImportJob(42, ImportSource.MYLISTS, "csv"))
+        await expect(service.createImportJob(42, "{}"))
             .rejects.toThrow("The import could not be saved. Please try again.");
     });
 
@@ -111,6 +109,7 @@ it("does not expose another user's job after deletion is refused", async () => {
 
 
 const createParsedImport = (): ParsedImport => ({
+    source: "mylists",
     totalCount: 1,
     failedCount: 0,
     items: [{

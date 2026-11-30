@@ -8,7 +8,7 @@ import {withTransaction} from "@/lib/server/database/async-storage";
 import {saveImageFromUrl} from "@/lib/server/core/images/image-saver";
 import {TvRepository} from "@/lib/server/domain/media/tv/tv.repository";
 import {createMediaService} from "@/lib/server/domain/media/base/media.service";
-import {formatMyListsCsvExport} from "@/lib/server/domain/imports/mylists-format";
+import {formatMyListsExportItems} from "@/lib/server/domain/imports/mylists-format";
 import {TvList, TvListUpdate, TvType} from "@/lib/server/domain/media/tv/tv.types";
 import {AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
@@ -46,9 +46,9 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         return repository.getMediaEpsPerSeason(mediaId);
     }
 
-    async function downloadMediaListAsCSV(userId: number) {
-        const rows = await repository.downloadMediaListAsCSV(userId);
-        return formatMyListsCsvExport(rows, identity.mediaType, definition.ingestion.externalApiSource);
+    async function exportMediaList(userId: number) {
+        const rows = await repository.exportMediaList(userId);
+        return formatMyListsExportItems(rows, identity.mediaType, definition.ingestion.externalApiSource);
     }
 
     async function updateMediaEditableFields(mediaId: number, payload: EditMediaDetailsPayloadByType[typeof MediaType.SERIES | typeof MediaType.ANIME]) {
@@ -201,7 +201,7 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         updateStatusHandler,
         getMediaEpsPerSeason,
         getMediaEditableFields,
-        downloadMediaListAsCSV,
+        exportMediaList,
         updateEpsSeasonsHandler,
         updateMediaEditableFields,
         getUserSeasons: repository.getUserSeasons,

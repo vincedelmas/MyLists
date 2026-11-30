@@ -5,7 +5,7 @@ import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {normalizeGamePlatform} from "@/lib/server/domain/media/games/platforms";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {gamesMyListsCSVRowSchema, refineGameAchievementsPair} from "@/lib/server/domain/media/games/games.types";
+import {gamesImportItemSchema} from "@/lib/server/domain/media/games/games.types";
 import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import {defineAffinityDefinitions, defineServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms, gamesTags} from "@/lib/server/database/schema/media/games.schema";
@@ -32,11 +32,7 @@ const sortColumns = {
 
 
 export const gamesServerDefinition = defineServerMediaDefinition({
-    listImport: {
-        csvRowSchema: gamesMyListsCSVRowSchema,
-        validateCsvRow: refineGameAchievementsPair,
-        optionalHeaders: ["achievementsUnlocked", "achievementsTotal"],
-    },
+    listImport: { itemSchema: gamesImportItemSchema },
     identity: {
         mediaType: MediaType.GAMES,
         coverDirectory: "games-covers",

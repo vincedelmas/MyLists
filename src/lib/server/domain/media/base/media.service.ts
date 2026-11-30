@@ -7,7 +7,7 @@ import {FormattedError} from "@/lib/utils/error-classes";
 import type {AddedMediaDetails} from "@/lib/types/media-common.types";
 import type {MediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {SearchType, UpdateUserCustomCover, UpdateUserMedia} from "@/lib/schemas";
-import {formatMyListsCsvExport} from "@/lib/server/domain/imports/mylists-format";
+import {formatMyListsExportItems} from "@/lib/server/domain/imports/mylists-format";
 import {createMediaTagQueries} from "@/lib/server/domain/media/base/media-tag.queries";
 import {createMediaListQueries} from "@/lib/server/domain/media/base/media-list.queries";
 import {saveImageFromUrl, saveUploadedImage} from "@/lib/server/core/images/image-saver";
@@ -46,9 +46,9 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
         ...handlers,
     };
 
-    async function downloadMediaListAsCSV(userId: number) {
-        const rows = await repository.downloadMediaListAsCSV(userId);
-        return formatMyListsCsvExport(rows, identity.mediaType, ingestion.externalApiSource);
+    async function exportMediaList(userId: number) {
+        const rows = await repository.exportMediaList(userId);
+        return formatMyListsExportItems(rows, identity.mediaType, ingestion.externalApiSource);
     }
 
     async function getMediaCommunityActivity(actor: Actor, mediaId: number, search: SearchType) {
@@ -227,7 +227,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
         addMediaToUserList,
         calculateDeltaStats,
         updateUserCustomCover,
-        downloadMediaListAsCSV,
+        exportMediaList,
         updateUserMediaDetails,
         getMediaAndUserDetails,
         removeMediaFromUserList,

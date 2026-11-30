@@ -1,13 +1,14 @@
 import * as z from "zod";
-import {MediaType} from "@/lib/utils/enums";
 import {createInsertSchema} from "drizzle-orm/zod";
+import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import {books, booksList} from "@/lib/server/database/schema";
-import {emptyStringToNull} from "@/lib/utils/formatting/text";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
-import {minimalMyListsCSVSchema} from "@/lib/server/domain/imports/mylists-format";
+import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
     importCommentSchema,
+    importExternalStringIdSchema,
     importFavoriteSchema,
+    importIsbnSchema,
     importRatingSchema,
     importRedoSchema,
     importTotalSchema,
@@ -40,7 +41,7 @@ export type UpdateBooksWithDetails = {
 };
 
 
-const optionalCsvTextSchema = z.preprocess(emptyStringToNull, z.string().trim().nullish());
+const optionalTextSchema = z.string().trim().nullable().optional().transform(value => (value === "" ? null : value));
 
 
 export const booksFinalListInsertSchema = createInsertSchema(booksList).extend({
@@ -49,23 +50,23 @@ export const booksFinalListInsertSchema = createInsertSchema(booksList).extend({
 });
 
 
-const booksCSVListSchema = createInsertSchema(booksList).extend({
+const booksImportListSchema = createInsertSchema(booksList).extend({
     redo: importRedoSchema,
     total: importTotalSchema,
     rating: importRatingSchema,
     comment: importCommentSchema,
     favorite: importFavoriteSchema,
     customPages: importTotalSchema,
-    customTitle: optionalCsvTextSchema,
-    customLanguage: optionalCsvTextSchema,
-    customPublisher: optionalCsvTextSchema,
-    customReleaseDate: optionalCsvTextSchema,
+    customTitle: optionalTextSchema,
+    customLanguage: optionalTextSchema,
+    customPublisher: optionalTextSchema,
+    customReleaseDate: optionalTextSchema,
     actualPage: nullableImportProgressSchema,
     status: mediaStatusSchema(MediaType.BOOKS),
 });
 
 
-export const booksImportPayloadSchema = booksCSVListSchema.omit({
+export const booksImportPayloadSchema = booksImportListSchema.omit({
     id: true,
     userId: true,
     mediaId: true,
@@ -73,7 +74,11 @@ export const booksImportPayloadSchema = booksCSVListSchema.omit({
     customCover: true,
     lastUpdated: true,
     releaseNotificationsEnabled: true,
-});
+}).extend({ isbn: importIsbnSchema });
 
 
-export const booksMyListsCSVRowSchema = minimalMyListsCSVSchema.extend(booksImportPayloadSchema.shape);
+export const booksImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal(MediaType.BOOKS),
+    externalApiId: importExternalStringIdSchema,
+    ...booksImportPayloadSchema.shape,
+}).superRefine(refineImportIdentity(ApiProviderType.BOOKS));

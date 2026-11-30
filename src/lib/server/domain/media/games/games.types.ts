@@ -1,16 +1,16 @@
 import * as z from "zod";
 import {createInsertSchema} from "drizzle-orm/zod";
-import {emptyStringToNull} from "@/lib/utils/formatting/text";
 import {games, gamesList} from "@/lib/server/database/schema";
-import {GamesPlatformsEnum, MediaType} from "@/lib/utils/enums";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
-import {minimalMyListsCSVSchema} from "@/lib/server/domain/imports/mylists-format";
+import {ApiProviderType, GamesPlatformsEnum, MediaType} from "@/lib/utils/enums";
+import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
     importCommentSchema,
     importExternalNumericIdSchema,
     importFavoriteSchema,
     importPlaytimeSchema,
     importRatingSchema,
+    importSteamAppIdSchema,
     nullableImportProgressSchema
 } from "@/lib/server/domain/imports/import-list-validation";
 
@@ -38,7 +38,7 @@ export const gamesFinalListInsertSchema = createInsertSchema(gamesList).extend({
 });
 
 
-const gamesCSVListSchema = createInsertSchema(gamesList).extend({
+const gamesImportListSchema = createInsertSchema(gamesList).extend({
     rating: importRatingSchema,
     comment: importCommentSchema,
     playtime: importPlaytimeSchema,
@@ -46,11 +46,11 @@ const gamesCSVListSchema = createInsertSchema(gamesList).extend({
     status: mediaStatusSchema(MediaType.GAMES),
     achievementsTotal: nullableImportProgressSchema,
     achievementsUnlocked: nullableImportProgressSchema,
-    platform: z.preprocess(emptyStringToNull, z.enum(GamesPlatformsEnum).nullable().optional()),
+    platform: z.enum(GamesPlatformsEnum).nullish(),
 });
 
 
-export const refineGameAchievementsPair = (data: { achievementsUnlocked?: number | null; achievementsTotal?: number | null }, ctx: z.RefinementCtx) => {
+const refineGameAchievementsPair = (data: { achievementsUnlocked?: number | null; achievementsTotal?: number | null }, ctx: z.RefinementCtx) => {
     const total = data.achievementsTotal ?? null;
     const unlocked = data.achievementsUnlocked ?? null;
 
@@ -84,7 +84,7 @@ export const refineGameAchievementsPair = (data: { achievementsUnlocked?: number
 };
 
 
-const gamesImportPayloadBaseSchema = gamesCSVListSchema.omit({
+const gamesImportPayloadBaseSchema = gamesImportListSchema.omit({
     id: true,
     userId: true,
     mediaId: true,
@@ -92,13 +92,22 @@ const gamesImportPayloadBaseSchema = gamesCSVListSchema.omit({
     customCover: true,
     lastUpdated: true,
     releaseNotificationsEnabled: true,
+}).extend({
+    steamAppId: importSteamAppIdSchema,
 });
 
 
 export const gamesImportPayloadSchema = gamesImportPayloadBaseSchema.superRefine(refineGameAchievementsPair);
 
 
-export const gamesMyListsCSVRowSchema = minimalMyListsCSVSchema.extend({
-    ...gamesImportPayloadBaseSchema.shape,
+const refineGameIdentity = refineImportIdentity(ApiProviderType.IGDB);
+
+
+export const gamesImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal(MediaType.GAMES),
     externalApiId: importExternalNumericIdSchema,
+    ...gamesImportPayloadBaseSchema.shape,
+}).superRefine((data, ctx) => {
+    refineGameIdentity(data, ctx);
+    refineGameAchievementsPair(data, ctx);
 });

@@ -3,7 +3,7 @@ import type {SQL} from "drizzle-orm";
 import type {InferSelectModel} from "drizzle-orm";
 import type {CoverType} from "@/lib/types/media-common.types";
 import type {MediaEditFieldByType} from "@/lib/schemas/media-details.schema";
-import type {MyListsCSVImport} from "@/lib/server/domain/imports/mylists-format";
+import type {MyListsImportItemBase} from "@/lib/server/domain/imports/mylists-format";
 import type {MediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import type {MediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import type {MediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
@@ -203,7 +203,7 @@ type ProviderAttribution = {
 };
 
 
-type CsvRowSchema = z.ZodObject<{ [K in keyof MyListsCSVImport]: z.core.$ZodType<MyListsCSVImport[K]> }>;
+type ImportItemSchema = z.ZodType<MyListsImportItemBase & Record<string, any>>;
 
 
 export interface ServerMediaDefinition<
@@ -214,7 +214,7 @@ export interface ServerMediaDefinition<
     TIngestion extends MediaIngestionPolicy = MediaIngestionPolicy,
     TSortColumns extends MediaSortColumns = MediaSortColumns,
     TSelection extends BaseSelection = BaseSelection,
-    TCsvRowSchema extends CsvRowSchema = CsvRowSchema,
+    TImportItemSchema extends ImportItemSchema = ImportItemSchema,
 > {
     readonly ingestion: TIngestion;
     readonly attribution: ProviderAttribution;
@@ -223,9 +223,7 @@ export interface ServerMediaDefinition<
     readonly statistics: MediaStatisticsDefinition<TAffinityDefinitions>;
     readonly repository: MediaRepositoryDefinition<TTables, TSortDefinitions, TSortColumns, TSelection>;
     readonly listImport: {
-        readonly csvRowSchema: TCsvRowSchema;
-        readonly optionalHeaders?: readonly string[];
-        readonly validateCsvRow?: (row: z.output<TCsvRowSchema>, ctx: z.RefinementCtx) => void;
+        readonly itemSchema: TImportItemSchema;
     };
 }
 
@@ -265,9 +263,7 @@ export type AnyServerMediaDefinition = {
     readonly repository: AnyMediaRepositoryDefinition;
     readonly statistics: AnyMediaStatisticsDefinition;
     readonly listImport: {
-        readonly optionalHeaders?: readonly string[];
-        readonly validateCsvRow?: (row: any, ctx: z.RefinementCtx) => void;
-        readonly csvRowSchema: CsvRowSchema;
+        readonly itemSchema: ImportItemSchema;
     };
     readonly service: {
         readonly editableFields: readonly MediaEditFieldByType[MediaType][];
@@ -284,9 +280,9 @@ export const defineServerMediaDefinition = <
     const TIngestion extends MediaIngestionPolicy,
     const TSortColumns extends MediaSortColumns,
     const TSelection extends BaseSelection,
-    const TCsvRowSchema extends CsvRowSchema,
+    const TImportItemSchema extends ImportItemSchema,
 >(definition: ServerMediaDefinition<
-    TTables, TSortDefinitions, TAffinityDefinitions, TMediaType, TIngestion, TSortColumns, TSelection, TCsvRowSchema
+    TTables, TSortDefinitions, TAffinityDefinitions, TMediaType, TIngestion, TSortColumns, TSelection, TImportItemSchema
 >) => {
     return {
         ...definition,

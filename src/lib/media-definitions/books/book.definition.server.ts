@@ -1,7 +1,7 @@
 import {getTableColumns, ne, not, sql} from "drizzle-orm";
 import {getMediaSortLabel} from "@/lib/utils/media/sorting";
+import {booksImportItemSchema} from "@/lib/server/domain/media/books/books.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {booksMyListsCSVRowSchema} from "@/lib/server/domain/media/books/books.types";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {BOOKS_FIXED_DURATION_MIN, booksDefinition} from "@/lib/media-definitions/books/books.definition";
 import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
@@ -35,10 +35,7 @@ const sortColumns = {
 
 
 export const booksServerDefinition = defineServerMediaDefinition({
-    listImport: {
-        csvRowSchema: booksMyListsCSVRowSchema,
-        optionalHeaders: ["customTitle", "customPages", "customPublisher", "customReleaseDate", "customLanguage"],
-    },
+    listImport: { itemSchema: booksImportItemSchema },
     identity: {
         mediaType: MediaType.BOOKS,
         coverDirectory: "books-covers",

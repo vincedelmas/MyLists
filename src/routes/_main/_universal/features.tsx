@@ -309,27 +309,13 @@ const FEATURES_DATA: FeatureData[] = [
         icon: Import,
         type: "Existing",
         area: "Lists & Tracking",
-        name: "Letterboxd & IMDb Imports (Beta)",
+        name: "MyLists JSON Imports & Backups",
         description: (
             <span>
-                Bring your movies from Letterboxd ratings, watched, and watchlist CSVs,
-                or IMDb ratings and watchlist CSVs. Get started in{" "}
+                Export all your lists as a single MyLists JSON backup or convert exports from Letterboxd,
+                IMDb, TMDB, Goodreads, MyAnimeList, Steam, and more into MyLists JSON, then import everything
+                at once in{" "}
                 <Link to="/settings/imports" className="font-medium text-brand hover:text-brand/80">
-                    Settings → Imports
-                </Link>.
-            </span>
-        ),
-    },
-    {
-        icon: Import,
-        type: "Existing",
-        area: "Lists & Tracking",
-        name: "MyLists Imports (Beta)",
-        description: (
-            <span>
-                Import current MyLists CSV exports for movies, series, anime, games, books, and manga.
-                Get started in{" "}
-                <Link to="/settings/imports/mylists" className="font-medium text-brand hover:text-brand/80">
                     Settings → Imports
                 </Link>.
             </span>

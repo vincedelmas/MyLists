@@ -11,6 +11,8 @@ import {getUserStatsCacheKey} from "@/lib/server/core/cache-keys";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {saveUploadedImage} from "@/lib/server/core/images/image-saver";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
+import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {formatMyListsJsonExport} from "@/lib/server/domain/imports/mylists-format";
 import {
     deleteAccountSchema,
     DeleteAccountForm,
@@ -138,7 +140,19 @@ export const getDownloadListAsCSV = createServerFn({ method: "GET" })
     .handler(async ({ data: { selectedList }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(selectedList);
-        return mediaService.downloadMediaListAsCSV(currentUser.id);
+        return mediaService.exportMediaList(currentUser.id);
+    });
+
+
+export const getExportAllListsAsJson = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const container = await getContainer();
+        const lists = await Promise.all(
+            ALL_MEDIA_TYPES.map((mediaType) => container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id)),
+        );
+
+        return formatMyListsJsonExport(lists.flat());
     });
 
 

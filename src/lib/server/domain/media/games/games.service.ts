@@ -97,6 +97,7 @@ export function createGamesService(repository: GamesRepository, definition: Game
         getCompatiblePlatforms,
         updateMediaEditableFields,
         updateAchievementsHandler,
+        findBySteamApiIds: repository.findBySteamApiIds,
     };
 }
 

@@ -36,6 +36,24 @@ describe("TMDB IMDb lookup", () => {
         });
         expect(httpMocks.call).not.toHaveBeenCalled();
     });
+
+    it("classifies TMDB TV results returned for an IMDb ID into series and anime", async () => {
+        httpMocks.call.mockResolvedValueOnce({
+            json: async () => ({
+                movie_results: [],
+                tv_results: [
+                    { id: 1396, original_language: "en", origin_country: ["US"], genre_ids: [18] },
+                    { id: 1429, original_language: "ja", origin_country: ["JP"], genre_ids: [16, 10759] },
+                ],
+            }),
+        });
+        const api = await createTmdbApi();
+
+        await expect(api.findTvByImdbId("tt2560140")).resolves.toEqual([
+            { id: 1396, mediaType: MediaType.SERIES },
+            { id: 1429, mediaType: MediaType.ANIME },
+        ]);
+    });
 });
 
 

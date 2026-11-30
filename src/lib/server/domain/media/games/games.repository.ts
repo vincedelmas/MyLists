@@ -4,7 +4,7 @@ import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
-import {and, eq, getTableColumns, gte, isNull, lte, or, sql} from "drizzle-orm";
+import {and, eq, getTableColumns, gte, inArray, isNull, lte, or, sql} from "drizzle-orm";
 import {normalizeGamePlatforms} from "@/lib/server/domain/media/games/platforms";
 import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms} from "@/lib/server/database/schema";
@@ -211,9 +211,20 @@ export function createGamesRepository(definition: GamesServerDefinition = gamesS
         return true;
     }
 
+    async function findBySteamApiIds(steamApiIds: string[]) {
+        if (steamApiIds.length === 0) return [];
+
+        return getDbClient()
+            .select({ id: games.id, steamApiId: games.steamApiId })
+            .from(games)
+            .where(inArray(games.steamApiId, steamApiIds))
+            .all();
+    }
+
     return {
         ...queries,
         updateHltbData,
+        findBySteamApiIds,
         addMediaToUserList,
         storeMediaWithDetails,
         getCompatiblePlatforms,

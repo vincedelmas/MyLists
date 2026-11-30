@@ -1,4 +1,3 @@
-import {ImportSource} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
@@ -11,16 +10,12 @@ export const postCreateImportJob = createServerFn({ method: "POST" })
     .handler(async ({ data, context: { currentUser } }) => {
         const container = await getContainer();
         const importService = container.services.imports;
-
-        const fileType = data.source === ImportSource.LETTERBOXD
-            ? data.letterboxdFileType
-            : data.source === ImportSource.IMDB ? data.imdbFileType : undefined;
-
-        const job = await importService.createImportJob(currentUser.id, data.source, await data.file.text(), fileType);
+        const job = await importService.createImportJob(currentUser.id, await data.file.text());
 
         return {
             jobId: job.id,
             error: job.error,
+            source: job.source,
             status: job.status,
             totalCount: job.totalCount,
             failedCount: job.failedCount,

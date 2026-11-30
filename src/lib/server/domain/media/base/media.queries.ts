@@ -283,7 +283,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
         };
     }
 
-    async function downloadMediaListAsCSV(userId: number): Promise<(TListTableSelect & ExportMediaList)[]> {
+    async function exportMediaList(userId: number): Promise<(TListTableSelect & ExportMediaList)[]> {
         const { mediaTable, listTable } = repoDefinition.tables;
 
         return await getDbClient()
@@ -435,7 +435,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
         getPopularMediaRefs,
         getMediaDetailsByIds,
         updateUserMediaDetails,
-        downloadMediaListAsCSV,
+        exportMediaList,
         removeMediaFromUserList,
         getMediaCategoryDetails,
         getReleaseCalendarMedia,

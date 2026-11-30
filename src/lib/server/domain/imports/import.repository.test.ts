@@ -5,7 +5,7 @@ import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite
 import {ParsedImportItem} from "@/lib/types/imports.types";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {ImportItemStatus, ImportJobStatus, ImportSource, MediaType} from "@/lib/utils/enums";
+import {ImportItemStatus, ImportJobStatus, MediaType} from "@/lib/utils/enums";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as any }));
@@ -47,9 +47,9 @@ describe("ImportRepository", () => {
     });
 
     it("allows only one active job per user", async () => {
-        const activeJob = await ImportRepository.createJob(42, ImportSource.MYLISTS);
+        const activeJob = await ImportRepository.createJob(42, "mylists");
 
-        expect(() => ImportRepository.createJob(42, ImportSource.MYLISTS)).toThrow();
+        expect(() => ImportRepository.createJob(42, "mylists")).toThrow();
         await expect(ImportRepository.findActiveJobForUser(42)).resolves.toMatchObject({
             id: activeJob.id,
             status: ImportJobStatus.PARSING,
@@ -57,15 +57,15 @@ describe("ImportRepository", () => {
 
         await ImportRepository.markJobFailed(activeJob.id, "Invalid file");
 
-        expect(ImportRepository.createJob(42, ImportSource.MYLISTS)).toMatchObject({
+        expect(ImportRepository.createJob(42, "mylists")).toMatchObject({
             userId: 42,
             status: ImportJobStatus.PARSING,
         });
     });
 
     it("atomically claims only the oldest queued job while no job is processing", async () => {
-        const firstJob = await ImportRepository.createJob(42, ImportSource.MYLISTS);
-        const secondJob = await ImportRepository.createJob(43, ImportSource.MYLISTS);
+        const firstJob = await ImportRepository.createJob(42, "mylists");
+        const secondJob = await ImportRepository.createJob(43, "mylists");
         await ImportRepository.markJobQueued(firstJob.id, 0, 0);
         await ImportRepository.markJobQueued(secondJob.id, 0, 0);
 
@@ -91,7 +91,7 @@ describe("ImportRepository", () => {
     });
 
     it("requeues interrupted jobs immediately and only resets unfinished processing items", async () => {
-        const job = await ImportRepository.createJob(42, ImportSource.MYLISTS);
+        const job = await ImportRepository.createJob(42, "mylists");
         await ImportRepository.insertParsedItems(job.id, [createItem(2), createItem(3), createItem(4)]);
         await ImportRepository.markJobQueued(job.id, 3, 0);
         await ImportRepository.claimNextQueuedJob();
@@ -144,9 +144,9 @@ describe("ImportRepository", () => {
     });
 
 it("finds jobs only for their owner and counts processing and earlier queued jobs", async () => {
-        const processingJob = await ImportRepository.createJob(42, ImportSource.MYLISTS);
-        const earlierQueuedJob = await ImportRepository.createJob(43, ImportSource.MYLISTS);
-        const targetJob = await ImportRepository.createJob(44, ImportSource.MYLISTS);
+        const processingJob = await ImportRepository.createJob(42, "mylists");
+        const earlierQueuedJob = await ImportRepository.createJob(43, "mylists");
+        const targetJob = await ImportRepository.createJob(44, "mylists");
 
         await ImportRepository.markJobQueued(processingJob.id, 0, 0);
         await ImportRepository.markJobQueued(earlierQueuedJob.id, 0, 0);
@@ -162,7 +162,7 @@ it("finds jobs only for their owner and counts processing and earlier queued job
     });
 
 it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s jobs and cascades their items before a processor can claim them", async status => {
-        const job = await ImportRepository.createJob(42, ImportSource.MYLISTS);
+        const job = await ImportRepository.createJob(42, "mylists");
         await ImportRepository.insertParsedItems(job.id, [createItem(2)]);
         if (status === ImportJobStatus.QUEUED) await ImportRepository.markJobQueued(job.id, 1, 0);
         else await ImportRepository.markJobFailed(job.id, "Invalid file");
@@ -175,11 +175,11 @@ it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s
         expect(await db.select().from(importItems).where(eq(importItems.jobId, job.id))).toHaveLength(0);
         await expect(ImportRepository.claimNextQueuedJob()).resolves.toBeNull();
         await expect(ImportRepository.findActiveJobForUser(42)).resolves.toBeUndefined();
-        expect(ImportRepository.createJob(42, ImportSource.MYLISTS)).toMatchObject({ status: ImportJobStatus.PARSING });
+        expect(ImportRepository.createJob(42, "mylists")).toMatchObject({ status: ImportJobStatus.PARSING });
     });
 
     it("preserves a job and its rows if processing starts after the user's last status check", async () => {
-        const job = await ImportRepository.createJob(42, ImportSource.MYLISTS);
+        const job = await ImportRepository.createJob(42, "mylists");
         await ImportRepository.insertParsedItems(job.id, [createItem(2)]);
         await ImportRepository.markJobQueued(job.id, 1, 0);
         await expect(ImportRepository.findJobForUser(job.id, 42)).resolves.toMatchObject({ status: ImportJobStatus.QUEUED });

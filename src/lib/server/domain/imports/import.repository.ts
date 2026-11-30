@@ -2,7 +2,7 @@ import {paginate} from "@/lib/server/database/pagination";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {AdminImportsSearch} from "@/lib/schemas/admin.schema";
 import {importItems, importJobs, user} from "@/lib/server/database/schema";
-import {ImportItemStatus, ImportJobStatus, ImportSource} from "@/lib/utils/enums";
+import {ImportItemStatus, ImportJobStatus} from "@/lib/utils/enums";
 import {ImportItemOutcome, ImportJobCounterDelta, ParsedImportItem} from "@/lib/types/imports.types";
 import {and, asc, count, desc, eq, exists, getTableColumns, inArray, isNull, like, lt, lte, notExists, or, sql} from "drizzle-orm";
 
@@ -306,7 +306,7 @@ export class ImportRepository {
         return claimedJob ?? null;
     }
 
-    static createJob(userId: number, source: ImportSource) {
+    static createJob(userId: number, source: string) {
         const [job] = getDbClient()
             .insert(importJobs)
             .values({

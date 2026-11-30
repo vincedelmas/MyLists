@@ -1,16 +1,14 @@
-import type {ImportCsvType} from "@/lib/schemas/imports.schema";
-import {ImportItemStatus, ImportSource, MediaType} from "@/lib/utils/enums";
+import {ImportItemStatus, type ImportMediaType} from "@/lib/utils/enums";
 import type {importItems} from "@/lib/server/database/schema/imports.schema";
 
 
-type ImportParser = (contents: string, fileType?: ImportCsvType) => ParsedImport;
-
+export type ImportParser = (contents: string) => ParsedImport;
 export type ParsedImportItem = Omit<typeof importItems.$inferInsert, "jobId">;
-export type ImportParserRegistry = Partial<Record<ImportSource, ImportParser>>;
-export type ImportItemsSelect = Omit<typeof importItems.$inferSelect, "mediaType"> & { mediaType: MediaType };
+export type ImportItemsSelect = Omit<typeof importItems.$inferSelect, "mediaType"> & { mediaType: ImportMediaType };
 
 
 export interface ParsedImport {
+    source: string;
     totalCount: number;
     failedCount: number;
     items: ParsedImportItem[];

@@ -59,17 +59,21 @@ describe("external import matching", () => {
         expect(batches[0].matched).toHaveLength(1);
     });
 
-    it("filters title/date candidates while allowing books to omit exact-title matching", () => {
+    it("filters title/date candidates including Unix timestamps and multi-type filters while allowing books to omit exact-title matching", () => {
         const candidates = [
             { id: 1, itemType: MediaType.MOVIES, name: " Title ", date: "2024-02-01" },
             { id: 2, itemType: MediaType.MOVIES, name: "Title", date: "2023-02-01" },
             { id: 3, itemType: MediaType.MOVIES, name: "Different", date: "2024-02-01" },
             { id: 4, itemType: MediaType.BOOKS, name: "Different", date: "2024-02-01" },
             { id: 5, itemType: MediaType.MOVIES, name: "Title", date: null },
+            { id: 6, itemType: MediaType.GAMES, name: "Hades", date: Math.floor(Date.UTC(2020, 8, 17) / 1000) },
+            { id: 7, itemType: MediaType.ANIME, name: "Attack on Titan", date: "2013-04-07" },
         ] as ProviderSearchResult[];
 
         expect(filterImportCandidates(candidates, MediaType.MOVIES, "2024", "title").map(item => item.id)).toEqual([1]);
         expect(filterImportCandidates(candidates, MediaType.MOVIES, null, "title").map(item => item.id)).toEqual([1, 2, 5]);
         expect(filterImportCandidates(candidates, MediaType.BOOKS, "2024").map(item => item.id)).toEqual([4]);
+        expect(filterImportCandidates(candidates, MediaType.GAMES, "2020", "hades").map(item => item.id)).toEqual([6]);
+        expect(filterImportCandidates(candidates, [MediaType.SERIES, MediaType.ANIME], "2013", "attack on titan").map(item => item.id)).toEqual([7]);
     });
 });

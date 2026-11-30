@@ -288,14 +288,14 @@ export const getCommandPaletteNavItems = ({ navigate, currentUser, currentDate }
             id: "page-settings-content-lists",
             label: "Settings — Content & Lists",
             onSelect: () => void navigate({ to: "/settings/content-lists" }),
-            keywords: "settings media types activate ratings score feeling exports csv notifications",
+            keywords: "settings media types activate ratings score feeling exports json csv notifications",
         },
         {
             icon: Upload,
             section: "pages",
             id: "page-settings-imports",
             label: "Settings — Imports",
-            keywords: "settings csv letterboxd imdb mylists import",
+            keywords: "settings json backup letterboxd imdb mylists import",
             onSelect: () => void navigate({ to: "/settings/imports" }),
         },
         {

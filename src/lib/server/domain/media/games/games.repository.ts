@@ -213,12 +213,21 @@ export function createGamesRepository(definition: GamesServerDefinition = gamesS
 
     async function findBySteamApiIds(steamApiIds: string[]) {
         if (steamApiIds.length === 0) return [];
+        const uniqueIds = [...new Set(steamApiIds)];
+        const matches: { id: number; steamApiId: string | null }[] = [];
 
-        return getDbClient()
-            .select({ id: games.id, steamApiId: games.steamApiId })
-            .from(games)
-            .where(inArray(games.steamApiId, steamApiIds))
-            .all();
+        for (let offset = 0; offset < uniqueIds.length; offset += 300) {
+            const chunk = uniqueIds.slice(offset, offset + 300);
+            const rows = getDbClient()
+                .select({ id: games.id, steamApiId: games.steamApiId })
+                .from(games)
+                .where(inArray(games.steamApiId, chunk))
+                .all();
+
+            matches.push(...rows);
+        }
+
+        return matches;
     }
 
     return {

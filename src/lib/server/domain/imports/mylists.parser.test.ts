@@ -97,7 +97,7 @@ describe("parseMyListsJson", () => {
         const item = { mediaType: MediaType.MOVIES, mediaName: "Fight Club", status: Status.COMPLETED };
         const maxItems = Array.from({ length: MAX_IMPORT_ROWS }, () => item);
         expect(parseMyListsJson(toJson(maxItems)).totalCount).toBe(MAX_IMPORT_ROWS);
-        expect(() => parseMyListsJson(toJson([...maxItems, item]))).toThrow(`Maximum is ${MAX_IMPORT_ROWS}`);
+        expect(() => parseMyListsJson(toJson([...maxItems, item]))).toThrow(`Max is ${MAX_IMPORT_ROWS}`);
     });
 
     it("fails invalid items individually while queuing valid ones", () => {

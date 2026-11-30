@@ -1,12 +1,22 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/lib/utils/enums";
+import type {ProviderSearchResult} from "@/lib/types/provider.types";
 import {ImportItemOutcome, ImportItemsSelect} from "@/lib/types/imports.types";
-import {createImportListWriter, type MediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
-import {createAutoTvMatcher, createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
+import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/lib/utils/enums";
+import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
+import {
+    createImportListWriter,
+    filterImportCandidates,
+    type MediaMatcher,
+    resolveExternalBatches,
+} from "@/lib/server/domain/imports/matchers/media.matcher";
+import {createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
 import {createBooksMatcher} from "@/lib/server/domain/media/books/books.matcher";
 import {createGamesMatcher} from "@/lib/server/domain/media/games/games.matcher";
 import {createMangaMatcher} from "@/lib/server/domain/media/manga/manga.matcher";
 import {createMoviesMatcher} from "@/lib/server/domain/media/movies/movies.matcher";
+
+
+vi.mock("@/lib/server/core/logger", () => ({ logger: { warn: vi.fn() } }));
 
 
 describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
@@ -31,6 +41,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         provider = {
             search: vi.fn().mockResolvedValue({ data: [], hasNextPage: false }),
             findTvByImdbId: vi.fn().mockResolvedValue([]),
+            classifyTvByApiId: vi.fn(),
             findMovieIdsByImdbId: vi.fn().mockResolvedValue([]),
             findGameIdsBySteamAppIds: vi.fn().mockResolvedValue(new Map()),
         };
@@ -70,7 +81,12 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             case MediaType.GAMES: matcher = createGamesMatcher(service, provider, ingestion); break;
             case MediaType.MANGA: matcher = createMangaMatcher(service, provider, ingestion); break;
             case MediaType.MOVIES: matcher = createMoviesMatcher(service, provider, ingestion); break;
-            default: matcher = createTvMatcher(mediaType, service, provider, ingestion);
+            default: matcher = createTvMatcher(
+                mediaType,
+                { series: service, anime: service },
+                provider,
+                { series: ingestion, anime: ingestion },
+            );
         }
     });
 
@@ -282,7 +298,8 @@ describe("auto TV import matching", () => {
         const seriesIngestion = { storeFromExternal: vi.fn().mockResolvedValue(10) };
         const animeIngestion = { storeFromExternal: vi.fn().mockResolvedValue(20) };
 
-        const matcher = createAutoTvMatcher(
+        const matcher = createTvMatcher(
+            "tv",
             { series: seriesService as any, anime: animeService as any },
             tvProvider as any,
             { series: seriesIngestion as any, anime: animeIngestion as any },
@@ -306,6 +323,67 @@ describe("auto TV import matching", () => {
         ]);
         expect(seriesService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 10, rating: 10, total: 7 })]);
         expect(animeService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 20, rating: 9, total: 25 })]);
+    });
+});
+
+
+describe("external import batch resolution", () => {
+    const sampleItems = [1, 2, 3, 4].map(id => ({
+        id, jobId: 10, name: `Title ${id}`, mediaType: MediaType.MOVIES, payload: {},
+    } as ImportItemsSelect));
+
+    it("batches matches, skips, and item failures without losing later items", async () => {
+        const resolveItem = vi.fn()
+            .mockResolvedValueOnce({ mediaId: 100 })
+            .mockResolvedValueOnce({ statusReason: "No match" })
+            .mockRejectedValueOnce(new ProviderRequestError("Gone", { provider: "TMDB", statusCode: 410, kind: "item" }))
+            .mockResolvedValueOnce({ mediaId: 400 });
+
+        const batches = [];
+        for await (const batch of resolveExternalBatches({ items: sampleItems, resolveItem, mediaLabel: "Movie", batchSize: 2 })) {
+            batches.push(batch);
+        }
+
+        expect(batches).toEqual([
+            {
+                matched: [{ item: sampleItems[0], mediaId: 100 }],
+                skipped: [{ itemId: 2, matchedMediaId: null, status: ImportItemStatus.SKIPPED, statusReason: "No match" }],
+                failed: [],
+            },
+            {
+                matched: [{ item: sampleItems[3], mediaId: 400 }],
+                failed: [{ itemId: 3, matchedMediaId: null, status: ImportItemStatus.FAILED, statusReason: "API failed for this media" }],
+                skipped: [],
+            },
+        ]);
+    });
+
+    it.each(["quota", "rate_limit", "unavailable", "access"] as const)("flushes pending results before propagating a provider %s error", async kind => {
+        const error = new ProviderRequestError("Paused", { provider: "TMDB", statusCode: 429, kind });
+        const resolveItem = vi.fn().mockResolvedValueOnce({ mediaId: 100 }).mockRejectedValueOnce(error);
+        const iterator = resolveExternalBatches({ items: sampleItems, resolveItem, mediaLabel: "Movie", batchSize: 50 })[Symbol.asyncIterator]();
+
+        expect(await iterator.next()).toMatchObject({ done: false, value: { matched: [{ item: sampleItems[0], mediaId: 100 }] } });
+        await expect(iterator.next()).rejects.toBe(error);
+        expect(resolveItem).toHaveBeenCalledTimes(2);
+    });
+
+    it("filters title/date candidates including Unix timestamps and multi-type filters", () => {
+        const candidates = [
+            { id: 1, itemType: MediaType.MOVIES, name: " Title ", date: "2024-02-01" },
+            { id: 2, itemType: MediaType.MOVIES, name: "Title", date: "2023-02-01" },
+            { id: 3, itemType: MediaType.MOVIES, name: "Different", date: "2024-02-01" },
+            { id: 4, itemType: MediaType.BOOKS, name: "Different", date: "2024-02-01" },
+            { id: 5, itemType: MediaType.MOVIES, name: "Title", date: null },
+            { id: 6, itemType: MediaType.GAMES, name: "Hades", date: Math.floor(Date.UTC(2020, 8, 17) / 1000) },
+            { id: 7, itemType: MediaType.ANIME, name: "Attack on Titan", date: "2013-04-07" },
+        ] as ProviderSearchResult[];
+
+        expect(filterImportCandidates(candidates, MediaType.MOVIES, "2024", "title").map(item => item.id)).toEqual([1]);
+        expect(filterImportCandidates(candidates, MediaType.MOVIES, null, "title").map(item => item.id)).toEqual([1, 2, 5]);
+        expect(filterImportCandidates(candidates, MediaType.BOOKS, "2024").map(item => item.id)).toEqual([4]);
+        expect(filterImportCandidates(candidates, MediaType.GAMES, "2020", "hades").map(item => item.id)).toEqual([6]);
+        expect(filterImportCandidates(candidates, [MediaType.SERIES, MediaType.ANIME], "2013", "attack on titan").map(item => item.id)).toEqual([7]);
     });
 });
 

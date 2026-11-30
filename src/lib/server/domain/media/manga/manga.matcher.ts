@@ -2,9 +2,7 @@ import {ApiProviderType, MediaType, Status} from "@/lib/utils/enums";
 import type {MangaService} from "@/lib/server/domain/media/manga/manga.service";
 import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
-import {createImportListWriter, createMediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
-import {filterImportCandidates, matchExternalItems} from "@/lib/server/domain/imports/matchers/external-matcher";
-import {internalApiIdMatcher, internalNameDateMatcher} from "@/lib/server/domain/imports/matchers/internal-matchers";
+import {createImportListWriter, createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
 import {type UpsertMangaWithDetails, mangaFinalListInsertSchema, mangaImportPayloadSchema} from "@/lib/server/domain/media/manga/manga.types";
 
 
@@ -13,32 +11,24 @@ export const createMangaMatcher = (
     mangaProvider: ExternalMediaProvider<UpsertMangaWithDetails>,
     mangaIngestion: MediaIngestionService,
 ) => createMediaMatcher({
-    internalMatchers: [
-        internalApiIdMatcher(ApiProviderType.MANGA, mangaService),
-        internalNameDateMatcher(mangaService, ApiProviderType.MANGA),
-    ],
-    externalMatchers: [{
-        match: (items) => matchExternalItems({
-            items,
-            mediaLabel: "Manga",
-            resultBatchSize: 50,
-            resolveItem: async item => {
-                if (item.externalApiSource === ApiProviderType.MANGA && item.externalApiId) {
-                    return { mediaId: await mangaIngestion.storeFromExternal(item.externalApiId, false) };
-                }
+    mediaLabel: "Manga",
+    mediaService: mangaService,
+    apiProvider: ApiProviderType.MANGA,
+    resolveExternal: async (item) => {
+        if (item.externalApiSource === ApiProviderType.MANGA && item.externalApiId) {
+            return { mediaId: await mangaIngestion.storeFromExternal(item.externalApiId, false) };
+        }
 
-                if (!item.name) return { statusReason: "Manga API match not found" };
+        if (!item.name) return { statusReason: "Manga API match not found" };
 
-                const searchResults = await mangaProvider.search(item.name);
-                const candidates = filterImportCandidates(searchResults.data, MediaType.MANGA, item.releaseDate, item.name);
+        const searchResults = await mangaProvider.search(item.name);
+        const candidates = filterImportCandidates(searchResults.data, MediaType.MANGA, item.releaseDate, item.name);
 
-                if (candidates.length === 0) return { statusReason: "Manga API match not found" };
-                if (candidates.length > 1) return { statusReason: "Manga API match is ambiguous" };
+        if (candidates.length === 0) return { statusReason: "Manga API match not found" };
+        if (candidates.length > 1) return { statusReason: "Manga API match is ambiguous" };
 
-                return { mediaId: await mangaIngestion.storeFromExternal(candidates[0].id, true) };
-            },
-        }),
-    }],
+        return { mediaId: await mangaIngestion.storeFromExternal(candidates[0].id, true) };
+    },
     listWriter: createImportListWriter({
         insertRows: mangaService.bulkInsertUserMedia,
         toRow: (userId, { item, mediaId }) => {

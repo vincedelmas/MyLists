@@ -1,5 +1,6 @@
 import {type ImportMediaType, MediaType} from "@/lib/utils/enums";
 import {MediaModule} from "@/lib/server/core/container/media.module";
+import {createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
 import {ImportService} from "@/lib/server/domain/imports/import.service";
 import {ProviderModule} from "@/lib/server/core/container/provider.module";
 import {ImportRepository} from "@/lib/server/domain/imports/import.repository";
@@ -8,7 +9,6 @@ import {createBooksMatcher} from "@/lib/server/domain/media/books/books.matcher"
 import {createMangaMatcher} from "@/lib/server/domain/media/manga/manga.matcher";
 import {createMoviesMatcher} from "@/lib/server/domain/media/movies/movies.matcher";
 import {ImportJobProcessor} from "@/lib/server/domain/imports/import-job.processor";
-import {createAutoTvMatcher, createTvMatcher} from "@/lib/server/domain/media/tv/tv.matcher";
 import type {MediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
 
 
@@ -19,30 +19,19 @@ export function setupImportModule(mediaModule: MediaModule, providerModule: Prov
     const importRepository = ImportRepository;
     const importService = new ImportService(importRepository);
 
+    const tvServices = {
+        [MediaType.SERIES]: mediaModule.services.series,
+        [MediaType.ANIME]: mediaModule.services.anime,
+    };
+    const tvIngestions = {
+        [MediaType.SERIES]: ingestionServiceRegistry.get(MediaType.SERIES),
+        [MediaType.ANIME]: ingestionServiceRegistry.get(MediaType.ANIME),
+    };
+
     const matchers: Record<ImportMediaType, MediaMatcher> = {
-        series: createTvMatcher(
-            MediaType.SERIES,
-            mediaModule.services.series,
-            externalProviderRegistry.get(MediaType.SERIES),
-            ingestionServiceRegistry.get(MediaType.SERIES),
-        ),
-        anime: createTvMatcher(
-            MediaType.ANIME,
-            mediaModule.services.anime,
-            externalProviderRegistry.get(MediaType.ANIME),
-            ingestionServiceRegistry.get(MediaType.ANIME),
-        ),
-        tv: createAutoTvMatcher(
-            {
-                [MediaType.SERIES]: mediaModule.services.series,
-                [MediaType.ANIME]: mediaModule.services.anime,
-            },
-            externalProviderRegistry.get(MediaType.SERIES),
-            {
-                [MediaType.SERIES]: ingestionServiceRegistry.get(MediaType.SERIES),
-                [MediaType.ANIME]: ingestionServiceRegistry.get(MediaType.ANIME),
-            },
-        ),
+        series: createTvMatcher(MediaType.SERIES, tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestions),
+        anime: createTvMatcher(MediaType.ANIME, tvServices, externalProviderRegistry.get(MediaType.ANIME), tvIngestions),
+        tv: createTvMatcher("tv", tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestions),
         movies: createMoviesMatcher(
             mediaModule.services.movies,
             externalProviderRegistry.get(MediaType.MOVIES),

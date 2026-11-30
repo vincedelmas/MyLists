@@ -29,14 +29,6 @@ export interface MatchedImportItem {
 }
 
 
-export interface ExternalResolverResult {
-    failed: ImportItemOutcome[];
-    matched: MatchedImportItem[];
-    skipped: ImportItemOutcome[];
-    unresolved: ImportItemsSelect[];
-}
-
-
 export type ImportItemOutcome = {
     itemId: number;
     matchedMediaId: number;

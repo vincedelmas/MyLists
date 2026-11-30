@@ -9,12 +9,12 @@ import {toast} from "@/lib/client/components/ui/toast";
 import {Button} from "@/lib/client/components/ui/button";
 import {Link, useNavigate} from "@tanstack/react-router";
 import {Controller, FormProvider, useForm} from "react-hook-form";
-import {type ImportMediaType, MediaType} from "@/lib/utils/enums";
+import {ImportJobStatus, type ImportMediaType, MediaType} from "@/lib/utils/enums";
 import {useCallback, useEffect, useId, useRef, useState} from "react";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {formatBytes, formatNumber} from "@/lib/utils/formatting/number";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
-import {AlertTriangle, FileJson, Tv, UploadCloud, X} from "lucide-react";
+import {AlertTriangle, Clock3, FileJson, Loader2, Tv, UploadCloud, X} from "lucide-react";
 import {allUserJobsOptions} from "@/lib/client/react-query/query-options";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {Field, FieldError, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
@@ -249,6 +249,9 @@ export function ImportUploadForm() {
 
             const result = await createMutation.mutateAsync({ data: formData });
             captureEvent("import_submitted", { source: result.source });
+            if (isImportJobActive(result.status)) {
+                toast.add({ title: `Import #${result.jobId} queued.`, type: "success" });
+            }
 
             await navigate({
                 to: ".",
@@ -271,6 +274,9 @@ export function ImportUploadForm() {
         ? MEDIA_TYPE_ORDER.filter((mt) => (filePreview.counts[mt] ?? 0) > 0)
         : [];
 
+    const isActiveJobRunning = activeJob?.status === ImportJobStatus.PROCESSING || activeJob?.status === ImportJobStatus.PARSING;
+    const showUploadControls = !activeJob || Boolean(selectedFile);
+
     return (
         <FormProvider {...form}>
             <form onSubmit={form.handleSubmit(handleSubmit)} className="flex flex-col gap-4">
@@ -284,113 +290,117 @@ export function ImportUploadForm() {
                 </div>
 
                 {activeJob &&
-                    <Alert variant="warning">
-                        <AlertTriangle/>
+                    <Alert variant="branded">
+                        {isActiveJobRunning
+                            ? <Loader2 className="animate-spin text-brand"/>
+                            : <Clock3 className="text-brand"/>
+                        }
                         <AlertTitle>
-                            An import is already in progress
+                            Job #{activeJob.id} ({formatImportSource(activeJob.source)}) is{" "}
+                            {formatImportJobStatus(activeJob.status, activeJob.nextAttemptAt).toLowerCase()}
                         </AlertTitle>
                         <AlertDescription>
-                            Job #{activeJob.id} ({formatImportSource(activeJob.source)}) is currently{" "}
-                            {formatImportJobStatus(activeJob.status, activeJob.nextAttemptAt).toLowerCase()}. Wait for it to
-                            finish before starting another import.
+                            Only one import can run at a time. Follow its progress below — you can upload another file once it finishes.
                         </AlertDescription>
                     </Alert>
                 }
 
-                <FieldGroup>
-                    <Controller
-                        name="file"
-                        control={form.control}
-                        render={({ field: { onChange: _onChange, value: _value, ...field }, fieldState }) => (
-                            <Field data-invalid={fieldState.invalid} data-disabled={isSubmitting}>
-                                <FieldLabel
-                                    htmlFor={`${fieldId}-file`}
-                                    onDragOver={(ev) => {
-                                        if (!ev.dataTransfer.types.includes("Files")) return;
-                                        ev.preventDefault();
-                                        ev.dataTransfer.dropEffect = "copy";
-                                        if (!isSubmitting) setIsDragging(true);
-                                    }}
-                                    onDragLeave={(ev) => {
-                                        if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) {
-                                            setIsDragging(false);
-                                        }
-                                    }}
-                                    onDrop={(ev) => {
-                                        if (!ev.dataTransfer.types.includes("Files")) return;
-                                        ev.preventDefault();
-                                        setIsDragging(false);
-                                        if (isSubmitting) return;
-                                        const droppedFile = ev.dataTransfer.files?.[0];
-                                        if (droppedFile) handleFileSelected(droppedFile);
-                                    }}
-                                    className={cn(
-                                        "group flex min-h-40 w-full cursor-pointer flex-col items-center justify-center rounded-xl border " +
-                                        "border-dashed border-muted-foreground/60 bg-background/40 p-6 text-center transition " +
-                                        "hover:border-brand hover:bg-brand/5",
-                                        isDragging && "border-brand bg-brand/10 ring-2 ring-brand/25",
-                                    )}
-                                >
-                                    <UploadCloud
-                                        className={cn(
-                                            "mb-2 size-8 text-muted-foreground transition group-hover:text-brand",
-                                            isDragging && "text-brand",
-                                        )}
-                                    />
-
-                                    <span className="text-sm font-medium">
-                                        {isDragging
-                                            ? "Drop your JSON file here"
-                                            : selectedFile
-                                                ? selectedFile.name
-                                                : "Drop a MyLists JSON file here, or click to browse"
-                                        }
-                                    </span>
-
-                                    <span className="mt-1 text-xs text-muted-foreground">
-                                        {selectedFile
-                                            ? `${formatBytes(selectedFile.size)} · Drop or click to replace`
-                                            : `Supports MyLists JSON v${MYLISTS_IMPORT_VERSION} exports and converted files`
-                                        }
-                                    </span>
-
-                                    <Input
-                                        key={fileInputResetKey}
-                                        {...field}
-                                        type="file"
-                                        className="sr-only"
-                                        id={`${fieldId}-file`}
-                                        disabled={isSubmitting}
-                                        accept=".json,application/json,text/plain"
-                                        aria-invalid={fieldState.invalid}
-                                        onChange={(ev) => {
-                                            const nextFile = ev.target.files?.[0];
-                                            if (nextFile) handleFileSelected(nextFile);
+                {showUploadControls &&
+                    <FieldGroup>
+                        <Controller
+                            name="file"
+                            control={form.control}
+                            render={({ field: { onChange: _onChange, value: _value, ...field }, fieldState }) => (
+                                <Field data-invalid={fieldState.invalid} data-disabled={isSubmitting}>
+                                    <FieldLabel
+                                        htmlFor={`${fieldId}-file`}
+                                        onDragOver={(ev) => {
+                                            if (!ev.dataTransfer.types.includes("Files")) return;
+                                            ev.preventDefault();
+                                            ev.dataTransfer.dropEffect = "copy";
+                                            if (!isSubmitting) setIsDragging(true);
                                         }}
-                                    />
-                                </FieldLabel>
-                                {fieldState.error &&
-                                    <div className="flex items-center justify-between gap-2">
-                                        <FieldError errors={[fieldState.error]}/>
-                                        {selectedFile &&
-                                            <Button
-                                                size="xs"
-                                                type="button"
-                                                variant="ghost"
-                                                disabled={isSubmitting}
-                                                onClick={clearSelectedFile}
-                                                className="shrink-0 text-muted-foreground"
-                                            >
-                                                <X data-icon="inline-start"/>
-                                                Clear
-                                            </Button>
-                                        }
-                                    </div>
-                                }
-                            </Field>
-                        )}
-                    />
-                </FieldGroup>
+                                        onDragLeave={(ev) => {
+                                            if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) {
+                                                setIsDragging(false);
+                                            }
+                                        }}
+                                        onDrop={(ev) => {
+                                            if (!ev.dataTransfer.types.includes("Files")) return;
+                                            ev.preventDefault();
+                                            setIsDragging(false);
+                                            if (isSubmitting) return;
+                                            const droppedFile = ev.dataTransfer.files?.[0];
+                                            if (droppedFile) handleFileSelected(droppedFile);
+                                        }}
+                                        className={cn(
+                                            "group flex min-h-40 w-full cursor-pointer flex-col items-center justify-center rounded-xl border " +
+                                            "border-dashed border-muted-foreground/60 bg-background/40 p-6 text-center transition " +
+                                            "hover:border-brand hover:bg-brand/5",
+                                            isDragging && "border-brand bg-brand/10 ring-2 ring-brand/25",
+                                        )}
+                                    >
+                                        <UploadCloud
+                                            className={cn(
+                                                "mb-2 size-8 text-muted-foreground transition group-hover:text-brand",
+                                                isDragging && "text-brand",
+                                            )}
+                                        />
+
+                                        <span className="text-sm font-medium">
+                                            {isDragging
+                                                ? "Drop your JSON file here"
+                                                : selectedFile
+                                                    ? selectedFile.name
+                                                    : "Drop a MyLists JSON file here, or click to browse"
+                                            }
+                                        </span>
+
+                                        <span className="mt-1 text-xs text-muted-foreground">
+                                            {selectedFile
+                                                ? `${formatBytes(selectedFile.size)} · Drop or click to replace`
+                                                : `Supports MyLists JSON v${MYLISTS_IMPORT_VERSION} exports and converted files`
+                                            }
+                                        </span>
+
+                                        <Input
+                                            key={fileInputResetKey}
+                                            {...field}
+                                            type="file"
+                                            className="sr-only"
+                                            id={`${fieldId}-file`}
+                                            disabled={isSubmitting}
+                                            accept=".json,application/json,text/plain"
+                                            aria-invalid={fieldState.invalid}
+                                            onChange={(ev) => {
+                                                const nextFile = ev.target.files?.[0];
+                                                if (nextFile) handleFileSelected(nextFile);
+                                            }}
+                                        />
+                                    </FieldLabel>
+                                    {fieldState.error &&
+                                        <div className="flex items-center justify-between gap-2">
+                                            <FieldError errors={[fieldState.error]}/>
+                                            {selectedFile &&
+                                                <Button
+                                                    size="xs"
+                                                    type="button"
+                                                    variant="ghost"
+                                                    disabled={isSubmitting}
+                                                    onClick={clearSelectedFile}
+                                                    className="shrink-0 text-muted-foreground"
+                                                >
+                                                    <X data-icon="inline-start"/>
+                                                    Clear
+                                                </Button>
+                                            }
+                                        </div>
+                                    }
+                                </Field>
+                            )}
+                        />
+                    </FieldGroup>
+                }
 
                 {selectedFile && filePreview?.status === "valid" &&
                     <div className="space-y-3 rounded-xl border bg-muted/25 p-4">
@@ -491,13 +501,15 @@ export function ImportUploadForm() {
                     </Alert>
                 }
 
-                <FormSubmitButton
-                    isLoading={isSubmitting}
-                    icon={<UploadCloud data-icon="inline-start"/>}
-                    disabled={Boolean(activeJob) || filePreview?.status !== "valid"}
-                >
-                    Import File
-                </FormSubmitButton>
+                {showUploadControls &&
+                    <FormSubmitButton
+                        isLoading={isSubmitting}
+                        icon={<UploadCloud data-icon="inline-start"/>}
+                        disabled={Boolean(activeJob) || filePreview?.status !== "valid"}
+                    >
+                        Import File
+                    </FormSubmitButton>
+                }
             </form>
         </FormProvider>
     );

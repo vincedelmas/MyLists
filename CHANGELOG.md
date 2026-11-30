@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.7.1](https://github.com/vincedelmas/MyLists/compare/v4.7.0...v4.7.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **imports:** fix max-rows test, restore matcher tests beside module, and chunk Steam ID queries ([8535a48](https://github.com/vincedelmas/MyLists/commit/8535a48f2912121b353ce7f375683eb608052104))
+* **imports:** tighten external search filtering, Steam batching, and stale import references ([7107551](https://github.com/vincedelmas/MyLists/commit/71075515511a3e29c8f05f77891305681e018ed5))
+
+
+### Code Refactoring
+
+* **imports:** flatten matcher pipeline and unify TV and games matchers ([5745aa8](https://github.com/vincedelmas/MyLists/commit/5745aa822ae0daf2426a3b0220089efa228842a1))
+* **imports:** replace ImportListWriter wrapper with writeMatchedItems helper ([27a41f0](https://github.com/vincedelmas/MyLists/commit/27a41f0b2d311e6617b786bad79398c0c15c01ad))
+* **imports:** unify imports around all-in-one MyLists JSON v3 format ([fdaebb5](https://github.com/vincedelmas/MyLists/commit/fdaebb5e54b6fbf752ba55fcecdf189f07c66eff))
+
 ## [4.7.0](https://github.com/vincedelmas/MyLists/compare/v4.6.0...v4.7.0) (2026-11-29)
 
 

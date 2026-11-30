@@ -1,8 +1,8 @@
 import {Button} from "@/lib/client/components/ui/button";
-import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {importSearchSchema} from "@/lib/schemas/imports.schema";
 import {ArrowRightLeft, ExternalLink, Info} from "lucide-react";
+import {IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 import {ImportUploadForm} from "@/lib/client/components/imports/ImportUploadForm";
 import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
 import {Card, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
@@ -59,6 +59,9 @@ function SettingsImportsPage() {
                                 <Link to="/settings/content-lists">
                                     Content &amp; Lists
                                 </Link> so they appear on your profile.
+                            </li>
+                            <li>
+                                Finished imports are automatically deleted after {IMPORT_RETENTION_DAYS} days (entries already added to your lists stay).
                             </li>
                         </ul>
                     </AlertDescription>

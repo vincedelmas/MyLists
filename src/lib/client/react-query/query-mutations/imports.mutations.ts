@@ -1,5 +1,5 @@
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
-import {postCreateImportJob, postDeleteImportJob} from "@/lib/server/functions/imports";
+import {type getAllUserJobs, postCreateImportJob, postDeleteImportJob} from "@/lib/server/functions/imports";
 import {importJobIssuesQueryKey, importJobQueryKey, importJobsQueryKey} from "@/lib/client/react-query/query-options/imports.options";
 
 
@@ -28,6 +28,11 @@ export const useDeleteImportJobMutation = (jobId: number, meta?: MutationMeta) =
             ]);
         },
         onSuccess: async () => {
+            queryClient.setQueryData<Awaited<ReturnType<typeof getAllUserJobs>>>(
+                importJobsQueryKey,
+                (jobs) => jobs?.filter((job) => job.id !== jobId),
+            );
+            await queryClient.cancelQueries({ queryKey: importJobQueryKey(jobId) });
             queryClient.removeQueries({ queryKey: importJobIssuesQueryKey(jobId) });
             queryClient.removeQueries({ queryKey: importJobQueryKey(jobId), exact: true });
             await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });

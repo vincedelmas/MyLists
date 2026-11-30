@@ -1,4 +1,5 @@
 import {paginate} from "@/lib/server/database/pagination";
+import {IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {AdminImportsSearch} from "@/lib/schemas/admin.schema";
 import {ImportItemStatus, ImportJobStatus} from "@/lib/utils/enums";
@@ -350,6 +351,19 @@ export class ImportRepository {
             .returning({ id: importJobs.id });
 
         return deletedJob ?? null;
+    }
+
+    static async deleteExpiredFinishedJobs(retentionDays = IMPORT_RETENTION_DAYS) {
+        const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
+        const deletedJobs = await getDbClient()
+            .delete(importJobs)
+            .where(and(
+                inArray(importJobs.status, TERMINAL_JOB_STATUSES),
+                sql`coalesce(${importJobs.finishedAt}, ${importJobs.updatedAt}) < datetime(${cutoff})`,
+            ))
+            .returning({ id: importJobs.id });
+
+        return deletedJobs.length;
     }
 
     static async getQueuedItemsForProcessingJob(jobId: number) {

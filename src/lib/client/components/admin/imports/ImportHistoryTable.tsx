@@ -72,7 +72,7 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
             ),
         },
         {
-            header: "Rows",
+            header: "Items",
             accessorKey: "processedCount",
             cell: ({ row: { original } }) => (
                 <div className="flex flex-col gap-1 tabular-nums">

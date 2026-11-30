@@ -8,7 +8,7 @@ import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import type {getImportJobIssues} from "@/lib/server/functions/imports";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/lib/client/components/ui/table";
-import {formatImportItemStatus, formatImportMediaType} from "@/lib/client/components/imports/import-formatting";
+import {formatImportMediaType} from "@/lib/client/components/imports/import-formatting";
 
 
 interface ImportJobIssuesTableProps {
@@ -80,7 +80,7 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={item.status === ImportItemStatus.FAILED ? "destructive" : "secondary"}>
-                                                    {formatImportItemStatus(item.status)}
+                                                    {item.status === ImportItemStatus.FAILED ? "Failed" : "Skipped"}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="max-w-xl whitespace-normal text-muted-foreground">

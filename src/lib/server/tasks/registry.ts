@@ -15,6 +15,7 @@ import {computeUsersStatsTask} from "@/lib/server/tasks/definitions/compute-user
 import {addGenresToBooksUsingLlmTask} from "@/lib/server/tasks/definitions/add-books-genres-llm.task";
 import {inactiveAccountDeletionTask} from "@/lib/server/tasks/definitions/inactive-account-deletion.task";
 import {precomputePlatformStatsTask} from "@/lib/server/tasks/definitions/precompute-platform-stats.task";
+import {deleteOldImportsTask} from "@/lib/server/tasks/definitions/delete-old-imports.task";
 import {deleteNonActivatedUsersTask} from "@/lib/server/tasks/definitions/delete-non-activated-users.task";
 import {removeUnusedMediaCoversTask} from "@/lib/server/tasks/definitions/remove-unused-media-covers.task";
 import {createMediaNotificationsTask} from "@/lib/server/tasks/definitions/create-media-notifications.task";
@@ -37,6 +38,7 @@ export const taskRegistry = {
     [computeUsersStatsTask.name]: computeUsersStatsTask,
     [calculateAchievementsTask.name]: calculateAchievementsTask,
     [removeAllOrphansMediaTask.name]: removeAllOrphansMediaTask,
+    [deleteOldImportsTask.name]: deleteOldImportsTask,
     [deleteNonActivatedUsersTask.name]: deleteNonActivatedUsersTask,
     [inactiveAccountDeletionTask.name]: inactiveAccountDeletionTask,
     [removeUnusedMediaCoversTask.name]: removeUnusedMediaCoversTask,

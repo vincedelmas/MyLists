@@ -1,7 +1,6 @@
 import {formatMs} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
-import {dateFromUTCInput} from "@/lib/utils/formatting/date";
-import {ImportItemStatus, ImportJobStatus, type ImportMediaType, MediaType} from "@/lib/utils/enums";
+import {ImportJobStatus, type ImportMediaType, MediaType} from "@/lib/utils/enums";
 
 
 const ACTIVE_JOB_STATUSES = new Set<string>([
@@ -42,20 +41,6 @@ const MEDIA_TYPE_LABELS: Record<ImportMediaType, string> = {
 export const isImportJobActive = (status: string) => ACTIVE_JOB_STATUSES.has(status);
 
 
-export const getImportJobPollInterval = (status: string, nextAttemptAt: string | null): number | false => {
-    if (!isImportJobActive(status)) return false;
-
-    if (status === ImportJobStatus.QUEUED && nextAttemptAt) {
-        const msUntilRetry = dateFromUTCInput(nextAttemptAt).getTime() - Date.now();
-        if (Number.isFinite(msUntilRetry) && msUntilRetry > 0) {
-            return Math.min(Math.max(msUntilRetry + 2_000, 5_000), 30_000);
-        }
-    }
-
-    return 5_000;
-};
-
-
 export const formatImportJobStatus = (status: string, nextAttemptAt?: string | null) => {
     if (status === ImportJobStatus.QUEUED && nextAttemptAt) return "Paused";
 
@@ -76,24 +61,6 @@ export const formatImportJobStatus = (status: string, nextAttemptAt?: string | n
             return "Cancelled";
         default:
             return status.replaceAll("_", " ");
-    }
-};
-
-
-export const formatImportItemStatus = (status: string) => {
-    switch (status) {
-        case ImportItemStatus.FAILED:
-            return "Failed";
-        case ImportItemStatus.SKIPPED:
-            return "Skipped";
-        case ImportItemStatus.COMPLETED:
-            return "Completed";
-        case ImportItemStatus.PROCESSING:
-            return "Processing";
-        case ImportItemStatus.QUEUED:
-            return "Queued";
-        default:
-            return status;
     }
 };
 

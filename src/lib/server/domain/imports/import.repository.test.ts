@@ -194,6 +194,41 @@ it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s
         await expect(ImportRepository.findJobForUser(job.id, 42)).resolves.toMatchObject({ status: ImportJobStatus.PROCESSING });
     });
 
+    it("deletes expired finished jobs and cascades items while preserving recent and active jobs", async () => {
+        const expiredCompleted = ImportRepository.createJob(42, "letterboxd");
+        const expiredFailed = ImportRepository.createJob(43, "imdb");
+        const recentCompleted = ImportRepository.createJob(44, "goodreads");
+        const oldQueued = ImportRepository.createJob(45, "steam");
+
+        for (const job of [expiredCompleted, expiredFailed, recentCompleted, oldQueued]) {
+            ImportRepository.insertParsedItems(job.id, [createItem(1)]);
+        }
+
+        ImportRepository.markJobFailed(expiredFailed.id, "Invalid file");
+        ImportRepository.markJobQueued(oldQueued.id, 1, 0);
+
+        await db.update(importJobs)
+            .set({ status: ImportJobStatus.COMPLETED, finishedAt: sql`datetime('now', '-31 days')` })
+            .where(eq(importJobs.id, expiredCompleted.id));
+        await db.update(importJobs)
+            .set({ finishedAt: sql`datetime('now', '-45 days')` })
+            .where(eq(importJobs.id, expiredFailed.id));
+        await db.update(importJobs)
+            .set({ status: ImportJobStatus.COMPLETED, finishedAt: sql`datetime('now', '-5 days')` })
+            .where(eq(importJobs.id, recentCompleted.id));
+        await db.update(importJobs)
+            .set({ createdAt: sql`datetime('now', '-40 days')`, updatedAt: sql`datetime('now', '-40 days')` })
+            .where(eq(importJobs.id, oldQueued.id));
+
+        await expect(ImportRepository.deleteExpiredFinishedJobs(30)).resolves.toBe(2);
+
+        const remainingJobIds = (await db.select({ id: importJobs.id }).from(importJobs)).map((job) => job.id);
+        const remainingItemJobIds = (await db.select({ jobId: importItems.jobId }).from(importItems)).map((item) => item.jobId);
+
+        expect(remainingJobIds).toEqual([recentCompleted.id, oldQueued.id]);
+        expect(remainingItemJobIds).toEqual([recentCompleted.id, oldQueued.id]);
+    });
+
 });
 
 

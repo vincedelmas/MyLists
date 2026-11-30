@@ -22,4 +22,6 @@ export const MAX_IMPORT_ROWS = 5000;
 
 export const MYLISTS_IMPORT_VERSION = 3;
 
+export const IMPORT_RETENTION_DAYS = 30;
+
 export const IMPORT_CONVERTER_URL = "https://vincedelmas.github.io/MyLists-Import/";

@@ -116,10 +116,10 @@ export function ImportDetailsSheet({ job, isRefreshing, isRefreshError, onClose,
                         :
                         <p className="text-sm text-muted-foreground">
                             {job.nextAttemptAt
-                                ? "Unfinished rows will be retried automatically."
+                                ? "Unfinished items will be retried automatically."
                                 : job.error && !job.startedAt
-                                    ? "The file was rejected before rows could be imported."
-                                    : "No row issues reported."
+                                    ? "The file was rejected before items could be imported."
+                                    : "No item issues reported."
                             }
                         </p>
                     }

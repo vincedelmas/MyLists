@@ -6,22 +6,14 @@ import {useNavigate, useSearch} from "@tanstack/react-router";
 import type {ImportSearch} from "@/lib/schemas/imports.schema";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {allUserJobsOptions} from "@/lib/client/react-query/query-options";
+import type {getAllUserJobs} from "@/lib/server/functions/imports";
 import {SelectedImportJob} from "@/lib/client/components/user-settings/SelectedImportJob";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 import {formatImportJobStatus, formatImportSource, isImportJobActive} from "@/lib/client/components/imports/import-formatting";
 
 
-interface ImportJobListItem {
-    id: number;
-    source: string;
-    status: string;
-    updatedAt: string;
-    failedCount: number;
-    skippedCount: number;
-    finishedAt: string | null;
-    nextAttemptAt: string | null;
-}
+type ImportJobListItem = Awaited<ReturnType<typeof getAllUserJobs>>[number];
 
 
 const formatImportLabel = (job: ImportJobListItem) => {
@@ -39,7 +31,7 @@ export function ExistingImportsPanel() {
     const defaultJob = importJobs.find((job) => isImportJobActive(job.status)) ?? importJobs[0];
 
     const activeJobId = search.jobId ?? defaultJob?.id;
-    const selectedValue = activeJobId ? String(activeJobId) : undefined;
+    const selectedValue = activeJobId ? String(activeJobId) : null;
     const selectedJob = importJobs.find((job) => job.id === activeJobId);
 
     const selectPlaceholder = isLoading

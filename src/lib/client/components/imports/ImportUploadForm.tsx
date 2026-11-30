@@ -44,6 +44,20 @@ const OPTIONAL_MEDIA_TYPES: readonly MediaType[] = [
     MediaType.MANGA,
 ];
 
+const INVALID_ENVELOPE_MESSAGE =
+    `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Content & Lists or convert your export using the Import Converter above.`;
+
+const DEV_LOCALHOST_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
+
+const DEV_CONVERTER_ORIGINS = [
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+] as const;
+
 
 type ImportFilePreview = {
     status: "valid";
@@ -57,21 +71,14 @@ type ImportFilePreview = {
 };
 
 
-const getAllowedConverterOrigins = () => {
-    const origins = new Set<string>();
+const getConverterReadyOrigins = () => {
+    const origins = new Set<string>(import.meta.env.DEV ? DEV_CONVERTER_ORIGINS : []);
 
     try {
         origins.add(new URL(IMPORT_CONVERTER_URL).origin);
     }
     catch {
         // Ignore malformed URL
-    }
-
-    if (import.meta.env.DEV) {
-        origins.add("http://localhost:3001");
-        origins.add("http://127.0.0.1:3001");
-        origins.add("http://localhost:5173");
-        origins.add("http://127.0.0.1:5173");
     }
 
     return origins;
@@ -87,21 +94,22 @@ const inspectImportFile = async (file: File): Promise<ImportFilePreview> => {
         return { status: "invalid", message: "This file does not contain valid JSON." };
     }
 
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-        return {
-            status: "invalid",
-            message: `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Content & Lists or 
-            convert your export using the Import Converter above.`,
-        };
+    const envelope = raw && typeof raw === "object" && !Array.isArray(raw)
+        ? raw as Record<string, unknown>
+        : null;
+
+    if (!envelope || envelope.formatVersion !== MYLISTS_IMPORT_VERSION || !Array.isArray(envelope.items)) {
+        return { status: "invalid", message: INVALID_ENVELOPE_MESSAGE };
     }
 
-    const envelope = raw as Record<string, unknown>;
-    if (envelope.formatVersion !== MYLISTS_IMPORT_VERSION || !Array.isArray(envelope.items)) {
-        return {
-            status: "invalid",
-            message: `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Content & Lists or convert 
-            your export using the Import Converter above.`,
-        };
+    const source = envelope.source === undefined
+        ? "mylists"
+        : typeof envelope.source === "string"
+            ? envelope.source.trim()
+            : "";
+
+    if (!source || source.length > 50) {
+        return { status: "invalid", message: INVALID_ENVELOPE_MESSAGE };
     }
 
     if (envelope.items.length === 0) {
@@ -111,8 +119,7 @@ const inspectImportFile = async (file: File): Promise<ImportFilePreview> => {
     if (envelope.items.length > MAX_IMPORT_ROWS) {
         return {
             status: "invalid",
-            message: `This file contains ${formatNumber(envelope.items.length)} items, exceeding 
-            the ${formatNumber(MAX_IMPORT_ROWS)} item limit.`,
+            message: `This file contains ${formatNumber(envelope.items.length)} items, exceeding the ${formatNumber(MAX_IMPORT_ROWS)} item limit.`,
         };
     }
 
@@ -133,13 +140,11 @@ const inspectImportFile = async (file: File): Promise<ImportFilePreview> => {
         }
     }
 
-    const rawSource = typeof envelope.source === "string" ? envelope.source.trim() : "";
-
     return {
         counts,
+        source,
         unknownCount,
         status: "valid",
-        source: rawSource || "mylists",
         totalItems: envelope.items.length,
     };
 };
@@ -158,6 +163,7 @@ export function ImportUploadForm() {
     const [fileInputResetKey, setFileInputResetKey] = useState(0);
     const [filePreview, setFilePreview] = useState<ImportFilePreview | null>(null);
     const form = useForm<ImportUploadFormValues>({ resolver: zodResolver(importUploadSchema) });
+    const { reset, setValue } = form;
 
     const { isSubmitting } = form.formState;
     const selectedFile = form.watch("file");
@@ -169,22 +175,17 @@ export function ImportUploadForm() {
 
     const clearSelectedFile = useCallback(() => {
         previewRequestIdRef.current++;
-        form.reset();
+        reset();
         setFilePreview(null);
         setFromConverter(false);
         setFileInputResetKey((key) => key + 1);
-    }, [form]);
+    }, [reset]);
 
-    const handleFileSelected = useCallback((file: File | undefined, receivedFromConverter = false) => {
-        if (!file) {
-            clearSelectedFile();
-            return;
-        }
-
+    const handleFileSelected = useCallback((file: File, receivedFromConverter = false) => {
         const requestId = ++previewRequestIdRef.current;
         setFromConverter(receivedFromConverter);
         setFilePreview(null);
-        form.setValue("file", file, { shouldValidate: true });
+        setValue("file", file, { shouldValidate: true });
 
         if (!importUploadSchema.safeParse({ file }).success) return;
 
@@ -193,13 +194,15 @@ export function ImportUploadForm() {
                 setFilePreview(preview);
             }
         });
-    }, [clearSelectedFile, form]);
+    }, [setValue]);
 
     useEffect(() => {
-        const allowedOrigins = getAllowedConverterOrigins();
+        const readyOrigins = getConverterReadyOrigins();
+        const isAllowedOrigin = (origin: string) =>
+            readyOrigins.has(origin) || (import.meta.env.DEV && DEV_LOCALHOST_ORIGIN_RE.test(origin));
 
         const handleMessage = (event: MessageEvent) => {
-            if (!allowedOrigins.has(event.origin)) return;
+            if (!isAllowedOrigin(event.origin)) return;
             if (!event.data || typeof event.data !== "object") return;
 
             const payload = event.data as { type?: unknown; filename?: unknown; json?: unknown };
@@ -226,7 +229,7 @@ export function ImportUploadForm() {
         window.addEventListener("message", handleMessage);
 
         if (window.opener && window.opener !== window) {
-            for (const origin of allowedOrigins) {
+            for (const origin of readyOrigins) {
                 try {
                     (window.opener as Window).postMessage({ type: "mylists:import-ready" }, origin);
                 }
@@ -303,7 +306,9 @@ export function ImportUploadForm() {
                                 <FieldLabel
                                     htmlFor={`${fieldId}-file`}
                                     onDragOver={(ev) => {
+                                        if (!ev.dataTransfer.types.includes("Files")) return;
                                         ev.preventDefault();
+                                        ev.dataTransfer.dropEffect = "copy";
                                         if (!isSubmitting) setIsDragging(true);
                                     }}
                                     onDragLeave={(ev) => {
@@ -312,6 +317,7 @@ export function ImportUploadForm() {
                                         }
                                     }}
                                     onDrop={(ev) => {
+                                        if (!ev.dataTransfer.types.includes("Files")) return;
                                         ev.preventDefault();
                                         setIsDragging(false);
                                         if (isSubmitting) return;
@@ -363,7 +369,24 @@ export function ImportUploadForm() {
                                         }}
                                     />
                                 </FieldLabel>
-                                <FieldError errors={[fieldState.error]}/>
+                                {fieldState.error &&
+                                    <div className="flex items-center justify-between gap-2">
+                                        <FieldError errors={[fieldState.error]}/>
+                                        {selectedFile &&
+                                            <Button
+                                                size="xs"
+                                                type="button"
+                                                variant="ghost"
+                                                disabled={isSubmitting}
+                                                onClick={clearSelectedFile}
+                                                className="shrink-0 text-muted-foreground"
+                                            >
+                                                <X data-icon="inline-start"/>
+                                                Clear
+                                            </Button>
+                                        }
+                                    </div>
+                                }
                             </Field>
                         )}
                     />
@@ -371,33 +394,25 @@ export function ImportUploadForm() {
 
                 {selectedFile && filePreview?.status === "valid" &&
                     <div className="space-y-3 rounded-xl border bg-muted/25 p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="flex min-w-0 items-start gap-2.5">
-                                <FileJson className="mt-0.5 size-4 shrink-0 text-brand"/>
-                                <div className="min-w-0 space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="truncate text-sm font-medium">
-                                            {selectedFile.name}
-                                        </span>
-                                        {fromConverter &&
-                                            <Badge variant="info">
-                                                From Import Converter
-                                            </Badge>
-                                        }
-                                    </div>
-                                    <p className="text-xs text-muted-foreground">
-                                        Source: <span className="font-medium text-foreground">{formatImportSource(filePreview.source)}</span>
-                                        {" · "}
-                                        <span className="tabular-nums">{formatNumber(filePreview.totalItems)}</span>{" "}
-                                        item{filePreview.totalItems === 1 ? "" : "s"}
-                                        {" · "}
-                                        {formatBytes(selectedFile.size)}
-                                    </p>
-                                </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                                <FileJson className="size-4 shrink-0 text-brand"/>
+                                <span className="font-medium">
+                                    {formatImportSource(filePreview.source)}
+                                </span>
+                                <span className="text-muted-foreground">
+                                    · <span className="tabular-nums">{formatNumber(filePreview.totalItems)}</span>{" "}
+                                    item{filePreview.totalItems === 1 ? "" : "s"}
+                                </span>
+                                {fromConverter &&
+                                    <Badge variant="info">
+                                        From Import Converter
+                                    </Badge>
+                                }
                             </div>
 
                             <Button
-                                size="sm"
+                                size="xs"
                                 type="button"
                                 variant="ghost"
                                 disabled={isSubmitting}
@@ -427,8 +442,7 @@ export function ImportUploadForm() {
                                     </span>
                                 ))}
                                 {filePreview.unknownCount > 0 &&
-                                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-warning/40 bg-warning/10
-                                    px-2.5 py-1 text-xs font-medium text-warning">
+                                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
                                         Unrecognized type
                                         <span className="tabular-nums">
                                             {formatNumber(filePreview.unknownCount)}
@@ -480,7 +494,7 @@ export function ImportUploadForm() {
                 <FormSubmitButton
                     isLoading={isSubmitting}
                     icon={<UploadCloud data-icon="inline-start"/>}
-                    disabled={!selectedFile || Boolean(activeJob) || filePreview?.status === "invalid"}
+                    disabled={Boolean(activeJob) || filePreview?.status !== "valid"}
                 >
                     Import File
                 </FormSubmitButton>

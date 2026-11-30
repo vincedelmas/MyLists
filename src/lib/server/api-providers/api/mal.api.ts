@@ -51,10 +51,10 @@ export const createMalApi = async () => {
             const offset = (checkPage - 1) * resultsPerPage;
 
             const params = new URLSearchParams({
-                q: query,
                 offset: offset.toString(),
                 limit: resultsPerPage.toString(),
                 fields: "id,title,main_picture,alternative_titles,start_date",
+                q: query.trim().slice(0, MAL_SEARCH_QUERY_MAX_LENGTH).trimEnd(),
             });
 
             const response = await http.call(`${config.baseUrl}/manga?${params.toString()}`, "get", getRequestOptions());

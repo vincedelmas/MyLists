@@ -73,10 +73,10 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                                                 {item.name ?? DEFAULT_DASH_FALLBACK}
                                             </TableCell>
                                             <TableCell>
-                                                {item.releaseDate ?? "—"}
+                                                {item.releaseDate ?? DEFAULT_DASH_FALLBACK}
                                             </TableCell>
                                             <TableCell className="capitalize">
-                                                {item.mediaType ?? DEFAULT_DASH_FALLBACK}
+                                                {item.mediaType === "tv" ? "TV" : (item.mediaType ?? DEFAULT_DASH_FALLBACK)}
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={item.status === ImportItemStatus.FAILED ? "destructive" : "secondary"}>

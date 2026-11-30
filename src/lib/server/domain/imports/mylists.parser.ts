@@ -2,8 +2,11 @@ import {MAX_IMPORT_ROWS} from "@/lib/utils/constants";
 import {ParsedImport, ParsedImportItem} from "@/lib/types/imports.types";
 import {autoTvImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
-import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType, Status} from "@/lib/utils/enums";
 import {MYLISTS_FORMAT_ERROR, myListsImportEnvelopeSchema} from "@/lib/server/domain/imports/mylists-format";
+import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType, Status} from "@/lib/utils/enums";
+
+
+const validImportMediaTypes = new Set<string>([...Object.values(MediaType), "tv"]);
 
 
 const legacyStatuses: Record<string, Status> = {
@@ -16,12 +19,10 @@ const legacyStatuses: Record<string, Status> = {
 };
 
 
-const validImportMediaTypes = new Set<string>([...Object.values(MediaType), "tv"]);
-
-
 const parseApiProvider = (value: unknown) => {
     if (typeof value !== "string") return null;
     const provider = Object.values(ApiProviderType).find((apiProvider) => apiProvider === value.trim());
+
     return provider === ApiProviderType.USERS ? null : provider ?? null;
 };
 
@@ -29,6 +30,7 @@ const parseApiProvider = (value: unknown) => {
 const parseImportMediaType = (value: unknown): ImportMediaType | null => {
     if (typeof value !== "string") return null;
     const trimmed = value.trim();
+
     return validImportMediaTypes.has(trimmed) ? trimmed as ImportMediaType : null;
 };
 
@@ -43,6 +45,7 @@ const getImportItemSchema = (mediaType: ImportMediaType) => {
 const asTrimmedStringOrNull = (value: unknown) => {
     if (typeof value === "string") return value.trim() || null;
     if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
     return null;
 };
 
@@ -68,7 +71,7 @@ export const parseMyListsJson = (contents: string): ParsedImport => {
     }
 
     if (rawItems.length > MAX_IMPORT_ROWS) {
-        throw new Error(`The JSON file contains too many items. Maximum is ${MAX_IMPORT_ROWS}.`);
+        throw new Error(`The JSON file contains too many items. Max is ${MAX_IMPORT_ROWS}.`);
     }
 
     const items = rawItems.map((rawItem, idx): ParsedImportItem => {
@@ -82,8 +85,8 @@ export const parseMyListsJson = (contents: string): ParsedImport => {
                 releaseDate: null,
                 externalApiId: null,
                 externalApiSource: null,
-                status: ImportItemStatus.FAILED,
                 payload: { value: rawItem },
+                status: ImportItemStatus.FAILED,
                 statusReason: "Item must be a JSON object",
             };
         }
@@ -152,8 +155,8 @@ export const parseMyListsJson = (contents: string): ParsedImport => {
 
     return {
         items,
-        source: source?.toLowerCase() ?? "mylists",
         totalCount: items.length,
+        source: source?.toLowerCase() ?? "mylists",
         failedCount: items.filter(item => item.status === ImportItemStatus.FAILED).length,
     };
 };

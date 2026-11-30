@@ -3,8 +3,8 @@ import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {AdminImportsSearch} from "@/lib/schemas/admin.schema";
 import {withTransaction} from "@/lib/server/database/async-storage";
-import {ImportRepository} from "@/lib/server/domain/imports/import.repository";
 import {parseMyListsJson} from "@/lib/server/domain/imports/mylists.parser";
+import {ImportRepository} from "@/lib/server/domain/imports/import.repository";
 import {ImportItemStatus, ImportJobStatus, type ImportMediaType} from "@/lib/utils/enums";
 import {ImportItemOutcome, ImportItemsSelect, ImportParser, ParsedImport} from "@/lib/types/imports.types";
 
@@ -142,21 +142,21 @@ export class ImportService {
 
     async createImportJob(userId: number, contents: string) {
         const activeJob = await this.repository.findActiveJobForUser(userId);
-        if (activeJob) {
-            throw new FormattedError(ACTIVE_IMPORT_ERROR);
-        }
+        if (activeJob) throw new FormattedError(ACTIVE_IMPORT_ERROR);
 
         let parsed: ParsedImport | string;
         try {
             parsed = this.parseImport(contents);
         }
         catch (error) {
-            parsed = error instanceof Error ? error.message : "The import could not be parsed. Please re-export your list and try again.";
+            parsed = error instanceof Error
+                ? error.message
+                : "The import could not be parsed. Please re-export your list and try again.";
         }
 
         try {
-            // Commit a queued or failed job in one transaction. A stopped web
-            // process must never leave a user blocked by a half-created job.
+            // Commit queued or failed job in one transaction.
+            // A stopped web process must never leave user blocked by half-created job.
             return withTransaction(() => {
                 const job = this.repository.createJob(userId, typeof parsed === "string" ? "mylists" : parsed.source);
                 if (typeof parsed === "string") {

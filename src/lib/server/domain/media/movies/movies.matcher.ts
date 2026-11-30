@@ -3,7 +3,7 @@ import type {MoviesService} from "@/lib/server/domain/media/movies/movies.servic
 import type {TmdbMoviesProvider} from "@/lib/server/api-providers/tmdb-movies.provider";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {moviesFinalListInsertSchema, moviesImportPayloadSchema} from "@/lib/server/domain/media/movies/movies.types";
-import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
+import {createMediaMatcher, filterImportCandidates, parseImportReleaseYear} from "@/lib/server/domain/imports/media.matcher";
 
 
 export const createMoviesMatcher = (
@@ -22,14 +22,24 @@ export const createMoviesMatcher = (
         const imdbId: string | undefined = item.payload.imdbId;
         if (!imdbId && !item.name) return { statusReason: "Movie API match not found" };
 
+        const releaseYear = parseImportReleaseYear(item.releaseDate);
         const candidateIds = imdbId
             ? await moviesProvider.findMovieIdsByImdbId(imdbId)
-            : filterImportCandidates((await moviesProvider.search(item.name!)).data, MediaType.MOVIES, item.releaseDate, item.name!)
-                .map(candidate => candidate.id);
+            : filterImportCandidates(
+                (await moviesProvider.search(item.name!, 1, {
+                    provider: ApiProviderType.TMDB,
+                    mediaType: MediaType.MOVIES,
+                    ...(releaseYear !== undefined ? { releaseYear } : {}),
+                })).data,
+                MediaType.MOVIES,
+                item.releaseDate,
+                item.name!,
+            ).map(candidate => candidate.id);
 
         if (candidateIds.length === 0) {
             return { statusReason: imdbId ? `No TMDB movie found for IMDb ID ${imdbId}` : "Movie API match not found" };
         }
+
         if (candidateIds.length > 1) {
             return { statusReason: imdbId ? `Multiple TMDB movies found for IMDb ID ${imdbId}` : "Movie API match is ambiguous" };
         }

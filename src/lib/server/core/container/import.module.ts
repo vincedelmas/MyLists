@@ -9,7 +9,7 @@ import {createBooksMatcher} from "@/lib/server/domain/media/books/books.matcher"
 import {createMangaMatcher} from "@/lib/server/domain/media/manga/manga.matcher";
 import {createMoviesMatcher} from "@/lib/server/domain/media/movies/movies.matcher";
 import {ImportJobProcessor} from "@/lib/server/domain/imports/import-job.processor";
-import type {MediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
+import type {MediaMatcher} from "@/lib/server/domain/imports/media.matcher";
 
 
 export function setupImportModule(mediaModule: MediaModule, providerModule: ProviderModule) {
@@ -20,18 +20,18 @@ export function setupImportModule(mediaModule: MediaModule, providerModule: Prov
     const importService = new ImportService(importRepository);
 
     const tvServices = {
-        [MediaType.SERIES]: mediaModule.services.series,
         [MediaType.ANIME]: mediaModule.services.anime,
+        [MediaType.SERIES]: mediaModule.services.series,
     };
-    const tvIngestions = {
-        [MediaType.SERIES]: ingestionServiceRegistry.get(MediaType.SERIES),
+    const tvIngestion = {
         [MediaType.ANIME]: ingestionServiceRegistry.get(MediaType.ANIME),
+        [MediaType.SERIES]: ingestionServiceRegistry.get(MediaType.SERIES),
     };
 
     const matchers: Record<ImportMediaType, MediaMatcher> = {
-        series: createTvMatcher(MediaType.SERIES, tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestions),
-        anime: createTvMatcher(MediaType.ANIME, tvServices, externalProviderRegistry.get(MediaType.ANIME), tvIngestions),
-        tv: createTvMatcher("tv", tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestions),
+        series: createTvMatcher(MediaType.SERIES, tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestion),
+        anime: createTvMatcher(MediaType.ANIME, tvServices, externalProviderRegistry.get(MediaType.ANIME), tvIngestion),
+        tv: createTvMatcher("tv", tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestion),
         movies: createMoviesMatcher(
             mediaModule.services.movies,
             externalProviderRegistry.get(MediaType.MOVIES),

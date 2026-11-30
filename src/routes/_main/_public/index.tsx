@@ -44,7 +44,7 @@ const faqs = [
     },
     {
         question: "Can I export my data?",
-        answer: "Yes. You can export your media lists as CSV files.",
+        answer: "Yes. You can export all your lists as a single MyLists JSON backup, or download any single list as CSV.",
     },
     {
         question: "Do I have to follow people or care about achievements?",
@@ -54,8 +54,8 @@ const faqs = [
         question: "Can I import my existing lists?",
         answer: (
             <>
-                Yes. CSV imports support movies from Letterboxd and IMDb, and current MyLists exports for movies,
-                series, anime, games, books, and manga. Imports are in beta and available in Settings → Imports.
+                Yes. You can import a MyLists JSON backup or convert exports from services like Letterboxd, IMDb,
+                TMDB, Goodreads, MyAnimeList, and Steam into MyLists JSON, then upload it in Settings → Imports.
             </>
         ),
     },
@@ -92,9 +92,9 @@ const trustPrinciples = [
     {
         icon: Download,
         variant: "warning",
-        badge: "CSV import & export",
+        badge: "JSON & CSV",
         title: "Import and export your lists.",
-        description: "Export any list as CSV. Beta imports support MyLists exports and movie lists from Letterboxd and IMDb.",
+        description: "Export all your lists as JSON or any single list as CSV, and import MyLists JSON backups or converted lists from other services.",
     },
     {
         icon: Code,

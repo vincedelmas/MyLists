@@ -1,14 +1,32 @@
 import {logger} from "@/lib/server/core/logger";
 import {formatDateForDb} from "@/lib/utils/formatting/date";
-import {ApiProviderType, ImportItemStatus, MediaType} from "@/lib/utils/enums";
 import type {ProviderSearchResult} from "@/lib/types/provider.types";
 import type {MediaQueries} from "@/lib/server/domain/media/base/media.queries";
+import {ApiProviderType, ImportItemStatus, MediaType} from "@/lib/utils/enums";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 
 
 export interface MediaMatcher {
     match(context: { jobId: number; userId: number }, items: ImportItemsSelect[]): AsyncGenerator<ImportItemOutcome[], void, unknown>;
+}
+
+
+interface ExternalBatchesParams<TMatch> {
+    mediaLabel: string;
+    batchSize?: number;
+    items: ImportItemsSelect[];
+    resolveItem: (item: ImportItemsSelect) => Promise<TMatch | { statusReason: string }>;
+}
+
+
+interface MediaMatcherParams<TRow> {
+    mediaLabel: string;
+    batchSize?: number;
+    apiProvider: ApiProviderType;
+    toRow: (userId: number, match: MatchedImportItem) => TRow;
+    resolveExternal: (item: ImportItemsSelect) => Promise<{ mediaId: number } | { statusReason: string }>;
+    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames"> & { bulkInsertUserMedia(rows: TRow[]): Promise<unknown> };
 }
 
 
@@ -31,8 +49,9 @@ export async function writeMatchedItems<TRow>(
 }
 
 
-const isSupportedReleaseDate = (releaseDate: string | null) => {
-    return !!releaseDate && /^(\d{4})(-\d{2})?(-\d{2})?$/.test(releaseDate.trim());
+export const parseImportReleaseYear = (releaseDate: string | null) => {
+    const match = releaseDate?.trim().match(/^(\d{4})(?:-\d{2})?(?:-\d{2})?$/);
+    return match ? Number(match[1]) : undefined;
 };
 
 
@@ -45,7 +64,7 @@ export const releaseDateMatches = (mediaReleaseDate: string | null, importReleas
 
 export const canMatchLocallyByName = (item: ImportItemsSelect, apiProviderType?: ApiProviderType) => Boolean(
     item.name?.trim()
-    && isSupportedReleaseDate(item.releaseDate)
+    && parseImportReleaseYear(item.releaseDate) !== undefined
     && !item.payload.imdbId
     && !item.payload.isbn
     && !item.payload.steamAppId
@@ -53,11 +72,80 @@ export const canMatchLocallyByName = (item: ImportItemsSelect, apiProviderType?:
 );
 
 
-export async function matchInternalByApiId(
-    items: ImportItemsSelect[],
-    apiProviderType: ApiProviderType,
-    mediaService: Pick<MediaQueries, "findByApiIds">,
-) {
+export const logImportResolutionError = (mediaLabel: string, item: ImportItemsSelect, error: unknown) => {
+    logger.warn({
+        err: error,
+        name: item.name,
+        itemId: item.id,
+        jobId: item.jobId,
+        isbn: item.payload.isbn,
+        mediaType: item.mediaType,
+        imdbId: item.payload.imdbId,
+        releaseDate: item.releaseDate,
+        externalApiId: item.externalApiId,
+        steamAppId: item.payload.steamAppId,
+        externalApiSource: item.externalApiSource,
+    }, `${mediaLabel} import API resolution failed`);
+};
+
+
+export async function* resolveExternalBatches<TMatch extends { mediaId: number }>(props: ExternalBatchesParams<TMatch>) {
+    const { items, mediaLabel, resolveItem, batchSize = 50 } = props;
+
+    let count = 0;
+    let failed: ImportItemOutcome[] = [];
+    let skipped: ImportItemOutcome[] = [];
+    let matched: ({ item: ImportItemsSelect } & TMatch)[] = [];
+
+    const flush = () => {
+        const batch = { matched, skipped, failed };
+        count = 0;
+        failed = [];
+        matched = [];
+        skipped = [];
+
+        return batch;
+    };
+
+    for (const item of items) {
+        try {
+            const result = await resolveItem(item);
+            if ("statusReason" in result) {
+                skipped.push({
+                    itemId: item.id,
+                    matchedMediaId: null,
+                    status: ImportItemStatus.SKIPPED,
+                    statusReason: result.statusReason,
+                });
+            }
+            else {
+                matched.push({ item, ...result });
+            }
+        }
+        catch (error) {
+            if (error instanceof ProviderRequestError && error.details.kind !== "item") {
+                if (count > 0) yield flush();
+                throw error;
+            }
+
+            logImportResolutionError(mediaLabel, item, error);
+            failed.push({
+                itemId: item.id,
+                matchedMediaId: null,
+                status: ImportItemStatus.FAILED,
+                statusReason: "API failed for this media",
+            });
+        }
+
+        count++;
+        if (count >= batchSize) yield flush();
+    }
+
+    if (count > 0) yield flush();
+}
+
+
+export const matchInternalByApiId = async (items: ImportItemsSelect[], apiProviderType: ApiProviderType, mediaService: Pick<MediaQueries, "findByApiIds">) => {
     const candidates = items.filter(item => item.externalApiSource === apiProviderType && item.externalApiId);
     if (candidates.length === 0) return { matched: [] as MatchedImportItem[], unresolved: items };
 
@@ -78,14 +166,10 @@ export async function matchInternalByApiId(
     }
 
     return { matched, unresolved };
-}
+};
 
 
-export async function matchInternalByNameDate(
-    items: ImportItemsSelect[],
-    mediaService: Pick<MediaQueries, "findByNames">,
-    apiProviderType?: ApiProviderType,
-) {
+export const matchInternalByNameDate = async (items: ImportItemsSelect[], mediaService: Pick<MediaQueries, "findByNames">, apiProviderType?: ApiProviderType) => {
     const candidates = items.filter(item => canMatchLocallyByName(item, apiProviderType));
     if (candidates.length === 0) return { matched: [] as MatchedImportItem[], unresolved: items };
 
@@ -117,90 +201,10 @@ export async function matchInternalByNameDate(
     }
 
     return { matched, unresolved };
-}
-
-
-export const logImportResolutionError = (mediaLabel: string, item: ImportItemsSelect, error: unknown) => {
-    logger.warn({
-        err: error,
-        itemId: item.id,
-        name: item.name,
-        jobId: item.jobId,
-        mediaType: item.mediaType,
-        isbn: item.payload.isbn,
-        imdbId: item.payload.imdbId,
-        steamAppId: item.payload.steamAppId,
-        releaseDate: item.releaseDate,
-        externalApiId: item.externalApiId,
-        externalApiSource: item.externalApiSource,
-    }, `${mediaLabel} import API resolution failed`);
 };
 
 
-export async function* resolveExternalBatches<TMatch extends { mediaId: number }>({
-    items,
-    mediaLabel,
-    resolveItem,
-    batchSize = 50,
-}: {
-    mediaLabel: string;
-    batchSize?: number;
-    items: ImportItemsSelect[];
-    resolveItem: (item: ImportItemsSelect) => Promise<TMatch | { statusReason: string }>;
-}) {
-    let count = 0;
-    let matched: ({ item: ImportItemsSelect } & TMatch)[] = [];
-    let skipped: ImportItemOutcome[] = [];
-    let failed: ImportItemOutcome[] = [];
-
-    const flush = () => {
-        const batch = { matched, skipped, failed };
-        matched = [];
-        skipped = [];
-        failed = [];
-        count = 0;
-        return batch;
-    };
-
-    for (const item of items) {
-        try {
-            const result = await resolveItem(item);
-            if ("statusReason" in result) {
-                skipped.push({ itemId: item.id, matchedMediaId: null, status: ImportItemStatus.SKIPPED, statusReason: result.statusReason });
-            }
-            else {
-                matched.push({ item, ...result });
-            }
-        }
-        catch (error) {
-            if (error instanceof ProviderRequestError && error.details.kind !== "item") {
-                if (count > 0) yield flush();
-                throw error;
-            }
-
-            logImportResolutionError(mediaLabel, item, error);
-            failed.push({
-                itemId: item.id,
-                matchedMediaId: null,
-                status: ImportItemStatus.FAILED,
-                statusReason: "API failed for this media",
-            });
-        }
-
-        count++;
-        if (count >= batchSize) yield flush();
-    }
-
-    if (count > 0) yield flush();
-}
-
-
-export const filterImportCandidates = (
-    candidates: ProviderSearchResult[],
-    mediaType: MediaType | readonly MediaType[],
-    releaseDate: string | null,
-    name?: string,
-) => {
+export const filterImportCandidates = (candidates: ProviderSearchResult[], mediaType: MediaType | readonly MediaType[], releaseDate: string | null, name?: string) => {
     const title = name?.trim().toLowerCase();
     const allowedTypes = Array.isArray(mediaType) ? mediaType : [mediaType];
 
@@ -218,14 +222,7 @@ export const filterImportCandidates = (
 };
 
 
-export function createMediaMatcher<TRow>(params: {
-    mediaLabel: string;
-    batchSize?: number;
-    apiProvider: ApiProviderType;
-    toRow: (userId: number, match: MatchedImportItem) => TRow;
-    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames"> & { bulkInsertUserMedia(rows: TRow[]): Promise<unknown> };
-    resolveExternal: (item: ImportItemsSelect) => Promise<{ mediaId: number } | { statusReason: string }>;
-}): MediaMatcher {
+export const createMediaMatcher = <TRow>(params: MediaMatcherParams<TRow>): MediaMatcher => {
     const { mediaLabel, batchSize = 50, apiProvider, toRow, mediaService, resolveExternal } = params;
 
     return {
@@ -235,6 +232,7 @@ export function createMediaMatcher<TRow>(params: {
             const byId = await matchInternalByApiId(items, apiProvider, mediaService);
             const byName = await matchInternalByNameDate(byId.unresolved, mediaService, apiProvider);
             const internalOutcomes = await writeMatchedItems(context.userId, [...byId.matched, ...byName.matched], toRow, mediaService.bulkInsertUserMedia);
+
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
             for await (const batch of resolveExternalBatches({ items: byName.unresolved, mediaLabel, batchSize, resolveItem: resolveExternal })) {
@@ -247,4 +245,4 @@ export function createMediaMatcher<TRow>(params: {
             }
         },
     };
-}
+};

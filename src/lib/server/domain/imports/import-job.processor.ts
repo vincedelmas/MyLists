@@ -1,8 +1,8 @@
 import {logger} from "@/lib/server/core/logger";
 import type {ImportMediaType} from "@/lib/utils/enums";
 import {ImportService} from "@/lib/server/domain/imports/import.service";
+import type {MediaMatcher} from "@/lib/server/domain/imports/media.matcher";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
-import type {MediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
 
 
 export class ImportJobProcessor {

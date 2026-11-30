@@ -50,9 +50,9 @@ export const MediaType = {
     GAMES: "games",
     MANGA: "manga",
 } as const;
+export type ImportMediaType = MediaType | "tv";
 export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 export type TvMediaType = typeof MediaType.SERIES | typeof MediaType.ANIME;
-export type ImportMediaType = MediaType | "tv";
 
 
 export const ActivityKind = {

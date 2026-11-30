@@ -9,10 +9,11 @@ import {
     canMatchLocallyByName,
     filterImportCandidates,
     type MediaMatcher,
+    parseImportReleaseYear,
     releaseDateMatches,
     resolveExternalBatches,
     writeMatchedItems,
-} from "@/lib/server/domain/imports/matchers/media.matcher";
+} from "@/lib/server/domain/imports/media.matcher";
 
 
 type TypedMatch = MatchedImportItem & { mediaType: TvMediaType };
@@ -124,9 +125,11 @@ export const createTvMatcher = (
 
         if (!item.name) return { statusReason: "TV API match not found" };
 
+        const releaseYear = parseImportReleaseYear(item.releaseDate);
         const searchResults = await tvProvider.search(item.name, 1, {
             provider: ApiProviderType.TMDB,
             mediaType: MediaType.SERIES,
+            ...(releaseYear !== undefined ? { releaseYear } : {}),
         });
         const candidates = filterImportCandidates(searchResults.data, targetTypes, item.releaseDate, item.name);
 

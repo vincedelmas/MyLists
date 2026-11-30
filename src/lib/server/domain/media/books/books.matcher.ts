@@ -4,86 +4,91 @@ import {isManualBookId} from "@/lib/media-definitions/books/book.definition.serv
 import {toBookEditionSnapshot} from "@/lib/server/domain/media/books/books.repository";
 import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
-import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/matchers/media.matcher";
+import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/media.matcher";
 import {type UpsertBooksWithDetails, booksFinalListInsertSchema, booksImportPayloadSchema} from "@/lib/server/domain/media/books/books.types";
 
 
-export const createBooksMatcher = (
-    booksService: BooksService,
-    booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>,
-    booksIngestion: MediaIngestionService,
-) => createMediaMatcher({
-    mediaLabel: "Book",
-    mediaService: booksService,
-    apiProvider: ApiProviderType.BOOKS,
-    resolveExternal: async (item) => {
-        if (item.externalApiId && isManualBookId(item.externalApiId)) {
-            return { statusReason: "This manually added book is no longer available." };
-        }
-        if (item.externalApiSource === ApiProviderType.BOOKS && item.externalApiId) {
-            return { mediaId: await booksIngestion.storeFromExternal(item.externalApiId, false) };
-        }
-
-        const isbn: string | undefined = item.payload.isbn;
-        if (isbn) {
-            const isbnResults = await booksProvider.search("", 1, { provider: ApiProviderType.BOOKS, isbn });
-            const isbnCandidates = isbnResults.data.filter(candidate => candidate.itemType === MediaType.BOOKS);
-            if (isbnCandidates.length > 0) {
-                return { mediaId: await booksIngestion.storeFromExternal(isbnCandidates[0].id, true) };
+export const createBooksMatcher = (booksService: BooksService, booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>, booksIngestion: MediaIngestionService) => {
+    return createMediaMatcher({
+        mediaLabel: "Book",
+        mediaService: booksService,
+        apiProvider: ApiProviderType.BOOKS,
+        resolveExternal: async (item) => {
+            if (item.externalApiId && isManualBookId(item.externalApiId)) {
+                return { statusReason: "This manually added book is no longer available." };
             }
-            if (!item.name) return { statusReason: `No Google Books match found for ISBN ${isbn}` };
-        }
 
-        if (!item.name) return { statusReason: "Book API match not found" };
+            if (item.externalApiSource === ApiProviderType.BOOKS && item.externalApiId) {
+                return { mediaId: await booksIngestion.storeFromExternal(item.externalApiId, false) };
+            }
 
-        const searchResults = await booksProvider.search(item.name);
-        const candidates = filterImportCandidates(searchResults.data, MediaType.BOOKS, item.releaseDate);
+            const isbn: string | undefined = item.payload.isbn;
+            if (isbn) {
+                const isbnResults = await booksProvider.search("", 1, { provider: ApiProviderType.BOOKS, isbn });
+                const isbnCandidates = isbnResults.data.filter(candidate => candidate.itemType === MediaType.BOOKS);
 
-        if (candidates.length === 0) return { statusReason: "Book API match not found" };
-        if (candidates.length > 1) return { statusReason: "Book API match is ambiguous" };
+                if (isbnCandidates.length > 0) {
+                    return { mediaId: await booksIngestion.storeFromExternal(isbnCandidates[0].id, true) };
+                }
 
-        return { mediaId: await booksIngestion.storeFromExternal(candidates[0].id, true) };
-    },
-    toRow: (userId, { item, mediaId }) => {
-        const { isbn: _isbn, ...payload } = booksImportPayloadSchema.parse(item.payload);
+                if (!item.name) {
+                    return { statusReason: `No Google Books match found for ISBN ${isbn}` };
+                }
+            }
 
-        const media = booksService.findById(mediaId);
-        if (!media) {
-            throw new Error(`Matched book media ${mediaId} does not exist`);
-        }
+            if (!item.name) return { statusReason: "Book API match not found" };
 
-        const snapshot = toBookEditionSnapshot(media);
-        const customTitle = payload.customTitle ?? snapshot.customTitle;
-        const customPages = payload.customPages ?? snapshot.customPages;
-        const customPublisher = payload.customPublisher !== undefined ? payload.customPublisher : snapshot.customPublisher;
-        const customReleaseDate = payload.customReleaseDate !== undefined ? payload.customReleaseDate : snapshot.customReleaseDate;
-        const customLanguage = payload.customLanguage !== undefined ? payload.customLanguage : snapshot.customLanguage;
+            const searchResults = await booksProvider.search(item.name);
+            const candidates = filterImportCandidates(searchResults.data, MediaType.BOOKS, item.releaseDate);
 
-        let total = payload.total;
-        const redo = payload.redo ?? 0;
+            if (candidates.length === 0) return { statusReason: "Book API match not found" };
+            if (candidates.length > 1) return { statusReason: "Book API match is ambiguous" };
 
-        const actualPage = payload.actualPage === undefined
-            ? payload.status === Status.COMPLETED ? customPages : 0
-            : payload.actualPage;
+            return { mediaId: await booksIngestion.storeFromExternal(candidates[0].id, true) };
+        },
+        toRow: (userId, { item, mediaId }) => {
+            const { isbn: _isbn, ...payload } = booksImportPayloadSchema.parse(item.payload);
 
-        if (total === undefined) {
-            if (payload.status === Status.COMPLETED) total = customPages * (1 + redo);
-            else if (payload.status === Status.PLANNED) total = 0;
-            else total = (actualPage ?? 0) + redo * customPages;
-        }
+            const media = booksService.findById(mediaId);
+            if (!media) {
+                throw new Error(`Matched book media ${mediaId} does not exist`);
+            }
 
-        return booksFinalListInsertSchema.parse({
-            ...payload,
-            userId,
-            mediaId,
-            redo,
-            total,
-            actualPage,
-            customTitle,
-            customPages,
-            customPublisher,
-            customReleaseDate,
-            customLanguage,
-        });
-    },
-});
+            const snapshot = toBookEditionSnapshot(media);
+
+            const customTitle = payload.customTitle ?? snapshot.customTitle;
+            const customPages = payload.customPages ?? snapshot.customPages;
+
+            const customLanguage = payload.customLanguage !== undefined ? payload.customLanguage : snapshot.customLanguage;
+            const customPublisher = payload.customPublisher !== undefined ? payload.customPublisher : snapshot.customPublisher;
+            const customReleaseDate = payload.customReleaseDate !== undefined ? payload.customReleaseDate : snapshot.customReleaseDate;
+
+            let total = payload.total;
+            const redo = payload.redo ?? 0;
+
+            const actualPage = payload.actualPage === undefined
+                ? payload.status === Status.COMPLETED ? customPages : 0
+                : payload.actualPage;
+
+            if (total === undefined) {
+                if (payload.status === Status.COMPLETED) total = customPages * (1 + redo);
+                else if (payload.status === Status.PLANNED) total = 0;
+                else total = (actualPage ?? 0) + redo * customPages;
+            }
+
+            return booksFinalListInsertSchema.parse({
+                ...payload,
+                redo,
+                total,
+                userId,
+                mediaId,
+                actualPage,
+                customTitle,
+                customPages,
+                customLanguage,
+                customPublisher,
+                customReleaseDate,
+            });
+        },
+    });
+}

@@ -580,6 +580,17 @@ export class AdminBookCurationRepository {
                     : [],
             );
 
+            const pendingCoverBookIds = new Set<number>(
+                db.select({ payload: bookCurationSuggestion.payload })
+                    .from(bookCurationSuggestion)
+                    .where(and(
+                        eq(bookCurationSuggestion.kind, "book_cover"),
+                        eq(bookCurationSuggestion.status, "pending"),
+                    ))
+                    .all()
+                    .map(row => (row.payload as BookCoverSuggestionPayload).bookId),
+            );
+
             const seenKeys = new Set<string>();
             const created: { id: number; kind: AdminProposeBookCurationInput["proposals"][number]["kind"] }[] = [];
             const skipped: {
@@ -634,12 +645,20 @@ export class AdminBookCurationRepository {
                     return;
                 }
 
+                if (proposal.kind === "book_cover" && pendingCoverBookIds.has(proposal.bookId)) {
+                    skipped.push({ index, kind: proposal.kind, reason: "already_pending" });
+                    return;
+                }
+
                 if (seenKeys.has(dedupeKey)) {
                     skipped.push({ index, kind: proposal.kind, reason: "already_pending" });
                     return;
                 }
 
                 seenKeys.add(dedupeKey);
+                if (proposal.kind === "book_cover") {
+                    pendingCoverBookIds.add(proposal.bookId);
+                }
 
                 const payload = proposal.kind === "book_merge"
                     ? { targetBookId: proposal.targetBookId, sourceBookIds: [...proposal.sourceBookIds].sort((a, b) => a - b) }

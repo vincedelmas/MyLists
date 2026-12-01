@@ -225,6 +225,24 @@ describe("AdminBookCurationRepository", () => {
         const afterAuthorMerge = await AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
         expect(afterAuthorMerge).toMatchObject({ total: 0, pendingAuthorMergesCount: 0, items: [] });
 
+        // Second cover for the same book is skipped while one is pending; once dismissed, same URL stays blocked but a new URL is accepted
+        const secondCoverWhilePending = AdminBookCurationRepository.proposeBookCuration({
+            proposals: [{ kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah-v2.jpg" }],
+        });
+        expect(secondCoverWhilePending.skipped).toEqual([{ index: 0, kind: "book_cover", reason: "already_pending" }]);
+
+        const coverId = covers.kind === "covers" ? covers.items[0].id : 0;
+        expect(AdminBookCurationRepository.dismissSuggestion(coverId)).toBe(true);
+
+        const retryCovers = AdminBookCurationRepository.proposeBookCuration({
+            proposals: [
+                { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg" },
+                { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah-v2.jpg" },
+            ],
+        });
+        expect(retryCovers.createdCount).toBe(1);
+        expect(retryCovers.skipped).toEqual([{ index: 0, kind: "book_cover", reason: "already_dismissed" }]);
+
         // Updating a cover cleans up pending cover suggestions for that book
         reconcileBookCurationOnCoverUpdated(30);
         const afterCover = await AdminBookCurationRepository.getBookCurationInbox({ view: "covers" });

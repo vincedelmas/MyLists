@@ -21,7 +21,7 @@ import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorC
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {ALL_MEDIA_TYPES, RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
-import {useDownloadListAsCSVMutation, useListSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
+import {useDownloadListAsCSVMutation, useExportAllListsAsJsonMutation, useListSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
 import {Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 
@@ -58,6 +58,7 @@ function MediaListFormPage() {
     const fieldId = useId();
     const { currentUser, refreshCurrentUser } = useAuth();
     const downloadListAsCSVMutation = useDownloadListAsCSVMutation();
+    const exportAllListsAsJsonMutation = useExportAllListsAsJsonMutation();
     const listSettingsMutation = useListSettingsMutation({ noErrorToast: true });
     const [selectedListForExport, setSelectedListForExport] = useState<MediaType>(MediaType.SERIES);
     const form = useForm<ListSettings>({
@@ -124,6 +125,28 @@ function MediaListFormPage() {
             onSuccess: async () => {
                 await refreshCurrentUser();
             }
+        });
+    };
+
+    const handleDownloadJson = (ev: React.MouseEvent<HTMLButtonElement>) => {
+        ev.preventDefault();
+
+        exportAllListsAsJsonMutation.mutate({}, {
+            onSuccess: (data) => {
+                if (!data) return;
+
+                if (data.items.length === 0) {
+                    toast.add({ title: "You don't have any entries to export yet.", type: "info" });
+                    return;
+                }
+
+                try {
+                    saveAsFile(JSON.stringify(data, null, 2), "mylists-export.json", "application/json");
+                }
+                catch {
+                    toast.add({ title: "An error occurred while formatting the JSON backup.", type: "error", priority: "high" });
+                }
+            },
         });
     };
 
@@ -417,53 +440,79 @@ function MediaListFormPage() {
                 </form>
             </FormProvider>
             <Separator/>
-            <div className="w-full max-w-3xl space-y-4">
-                <div className="text-base font-medium mb-3">
-                    Export Your List as CSV
-                    <div className="text-xs font-normal text-muted-foreground">
-                        Export each activated list as a CSV file.
-                    </div>
-                </div>
-                <div className="flex flex-wrap items-end gap-3">
-                    <div className="grow">
-                        <Select
-                            items={mediaTypesForExport}
-                            value={selectedListForExport}
-                            onValueChange={(value) => {
-                                if (value !== null) setSelectedListForExport(value as MediaType);
-                            }}
-                        >
-                            <SelectTrigger id="list-export-select" className="w-50 max-sm:max-w-full">
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {mediaTypesForExport.map((item) => (
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
+            <div className="w-full max-w-3xl space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div className="text-base font-medium">
+                            Export All Lists (JSON)
+                        </div>
+                        <div className="text-xs font-normal text-muted-foreground">
+                            Download a full MyLists backup of all your lists. Can be re-imported directly in Settings &gt; Imports.
+                        </div>
                     </div>
                     <LoadingButton
                         variant="outline"
-                        onClick={handleDownloadCSV}
-                        disabled={!selectedListForExport}
+                        onClick={handleDownloadJson}
                         icon={<Download className="size-4"/>}
-                        isLoading={downloadListAsCSVMutation.isPending}
+                        isLoading={exportAllListsAsJsonMutation.isPending}
                     >
-                        {" "}
-                        Download
+                        Download JSON
                     </LoadingButton>
                 </div>
-                {downloadListAsCSVMutation.isError &&
-                    <InlineErrorContainer onDismiss={downloadListAsCSVMutation.reset}>
-                        Failed to export your list. Please try again later.
+                {exportAllListsAsJsonMutation.isError &&
+                    <InlineErrorContainer onDismiss={exportAllListsAsJsonMutation.reset}>
+                        Failed to export your lists. Please try again later.
                         If the error persists, contact me.
                     </InlineErrorContainer>
                 }
+
+                <div className="space-y-4">
+                    <div className="text-base font-medium mb-3">
+                        Export Single List (CSV)
+                        <div className="text-xs font-normal text-muted-foreground">
+                            Export a single list as a CSV file for spreadsheets (Excel, Google Sheets).
+                        </div>
+                    </div>
+                    <div className="flex flex-wrap items-end gap-3">
+                        <div className="grow">
+                            <Select
+                                items={mediaTypesForExport}
+                                value={selectedListForExport}
+                                onValueChange={(value) => {
+                                    if (value !== null) setSelectedListForExport(value as MediaType);
+                                }}
+                            >
+                                <SelectTrigger id="list-export-select" className="w-50 max-sm:max-w-full">
+                                    <SelectValue/>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {mediaTypesForExport.map((item) => (
+                                            <SelectItem key={item.value} value={item.value}>
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <LoadingButton
+                            variant="outline"
+                            onClick={handleDownloadCSV}
+                            disabled={!selectedListForExport}
+                            icon={<Download className="size-4"/>}
+                            isLoading={downloadListAsCSVMutation.isPending}
+                        >
+                            Download CSV
+                        </LoadingButton>
+                    </div>
+                    {downloadListAsCSVMutation.isError &&
+                        <InlineErrorContainer onDismiss={downloadListAsCSVMutation.reset}>
+                            Failed to export your list. Please try again later.
+                            If the error persists, contact me.
+                        </InlineErrorContainer>
+                    }
+                </div>
             </div>
         </div>
     );

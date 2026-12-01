@@ -4,7 +4,7 @@ import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
-import {and, eq, getTableColumns, gte, isNull, lte, or, sql} from "drizzle-orm";
+import {and, eq, getTableColumns, gte, inArray, isNull, lte, or, sql} from "drizzle-orm";
 import {normalizeGamePlatforms} from "@/lib/server/domain/media/games/platforms";
 import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms} from "@/lib/server/database/schema";
@@ -211,9 +211,29 @@ export function createGamesRepository(definition: GamesServerDefinition = gamesS
         return true;
     }
 
+    async function findBySteamApiIds(steamApiIds: string[]) {
+        if (steamApiIds.length === 0) return [];
+        const uniqueIds = [...new Set(steamApiIds)];
+        const matches: { id: number; steamApiId: string | null }[] = [];
+
+        for (let offset = 0; offset < uniqueIds.length; offset += 300) {
+            const chunk = uniqueIds.slice(offset, offset + 300);
+            const rows = getDbClient()
+                .select({ id: games.id, steamApiId: games.steamApiId })
+                .from(games)
+                .where(inArray(games.steamApiId, chunk))
+                .all();
+
+            matches.push(...rows);
+        }
+
+        return matches;
+    }
+
     return {
         ...queries,
         updateHltbData,
+        findBySteamApiIds,
         addMediaToUserList,
         storeMediaWithDetails,
         getCompatiblePlatforms,

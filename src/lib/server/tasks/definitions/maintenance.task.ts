@@ -10,6 +10,7 @@ import {calculateAchievementsTask} from "@/lib/server/tasks/definitions/calculat
 import {addGenresToBooksUsingLlmTask} from "@/lib/server/tasks/definitions/add-books-genres-llm.task";
 import {precomputePlatformStatsTask} from "@/lib/server/tasks/definitions/precompute-platform-stats.task";
 import {removeUnusedMediaCoversTask} from "@/lib/server/tasks/definitions/remove-unused-media-covers.task";
+import {deleteOldImportsTask} from "@/lib/server/tasks/definitions/delete-old-imports.task";
 import {deleteNonActivatedUsersTask} from "@/lib/server/tasks/definitions/delete-non-activated-users.task";
 import {createMediaNotificationsTask} from "@/lib/server/tasks/definitions/create-media-notifications.task";
 import {removeUnusedProfileImagesTask} from "@/lib/server/tasks/definitions/remove-unused-profile-images.task";
@@ -25,6 +26,7 @@ export const maintenanceTask = defineTask({
     handler: async (ctx, input) => {
         await ctx.step(deleteNonActivatedUsersTask.name, () => deleteNonActivatedUsersTask.handler(ctx, input));
         await ctx.step(inactiveAccountDeletionTask.name, () => inactiveAccountDeletionTask.handler(ctx, input));
+        await ctx.step(deleteOldImportsTask.name, () => deleteOldImportsTask.handler(ctx, input));
         await ctx.step(removeAllOrphansMediaTask.name, () => removeAllOrphansMediaTask.handler(ctx, input));
         await ctx.step(removeUnusedMediaCoversTask.name, () => removeUnusedMediaCoversTask.handler(ctx, input));
         await ctx.step(removeUnusedProfileImagesTask.name, () => removeUnusedProfileImagesTask.handler(ctx, input));

@@ -8,7 +8,7 @@ import {ImportJobProgress} from "@/lib/client/components/imports/ImportJobProgre
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
 import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {ImportJobIssuesTable} from "@/lib/client/components/imports/ImportJobIssuesTable";
-import {formatImportProcessingTime} from "@/lib/client/components/imports/import-formatting";
+import {formatImportProcessingTime} from "@/lib/utils/imports";
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from "@/lib/client/components/ui/sheet";
 import {adminImportIssuesOptions, type AdminImportJob} from "@/lib/client/react-query/query-options/admin.options";
 
@@ -116,10 +116,10 @@ export function ImportDetailsSheet({ job, isRefreshing, isRefreshError, onClose,
                         :
                         <p className="text-sm text-muted-foreground">
                             {job.nextAttemptAt
-                                ? "Unfinished rows will be retried automatically."
+                                ? "Unfinished items will be retried automatically."
                                 : job.error && !job.startedAt
-                                    ? "The file was rejected before rows could be imported."
-                                    : "No row issues reported."
+                                    ? "The file was rejected before items could be imported."
+                                    : "No item issues reported."
                             }
                         </p>
                     }

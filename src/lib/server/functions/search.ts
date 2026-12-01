@@ -2,13 +2,14 @@ import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {ApiProviderType, MediaType} from "@/lib/utils/enums";
+import {ProviderSearchResults} from "@/lib/types/provider.types";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
-import {ProviderSearchResult, ProviderSearchResults} from "@/lib/types/provider.types";
 import {optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authentication";
 import {searchCommandPalette} from "@/lib/server/domain/search/command-palette.repository";
 import {commandPaletteSearchSchema, navbarSearchSchema} from "@/lib/schemas/search.schema";
 import {IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY, ONE_DAY_CACHE_TTL_MS} from "@/lib/server/core/cache-keys";
+import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/lib/server/domain/search/media-search";
 
 
 export const getCommandPaletteResults = createServerFn({ method: "GET" })
@@ -79,56 +80,14 @@ export const getSearchResults = createServerFn({ method: "GET" })
             searchResults = await providers.get(MediaType.MANGA).search(query, page);
         }
         else if (apiProvider === ApiProviderType.BOOKS) {
-            if (!advancedFilters && page === 1) {
-                const booksService = container.registries.mediaService.get(MediaType.BOOKS);
-                const [apiResults, dbResults] = await Promise.all([
-                    providers.get(MediaType.BOOKS).search(query, page, advancedFilters),
-                    booksService.searchByName(query),
-                ]);
-
-                const dbApiIds = new Set(dbResults.map((r) => String(r.id)));
-                const filteredApiResults = apiResults.data.filter((r) => !dbApiIds.has(String(r.id)));
-
-                searchResults = {
-                    hasNextPage: apiResults.hasNextPage,
-                    data: [...dbResults, ...filteredApiResults],
-                };
-            }
-            else {
-                searchResults = await providers.get(MediaType.BOOKS).search(query, page, advancedFilters);
-            }
+            searchResults = await searchBooksWithLocalFallback(container.registries, query, page, advancedFilters);
         }
         else {
             throw new FormattedError("Unsupported search provider.");
         }
 
-        const itemsByMediaType = new Map<MediaType, ProviderSearchResult[]>();
-        searchResults.data.forEach((item) => {
-            const mediaType = item.itemType as MediaType;
-            const mediaItems = itemsByMediaType.get(mediaType);
-            if (mediaItems) mediaItems.push(item);
-            else itemsByMediaType.set(mediaType, [item]);
-        });
-        const membershipByItem = new Map<string, { mediaId: number; inCurrentUserList: boolean }>();
-
-        await Promise.all([...itemsByMediaType.entries()].map(async ([mediaType, items]) => {
-            const mediaService = container.registries.mediaService.get(mediaType);
-            const storedMedia = await mediaService.findByApiIds(items.map(({ id }) => id));
-            const userMediaIds = new Set(await mediaService.findUserMediaIds(currentUser.id, storedMedia.map(({ id }) => id)));
-
-            storedMedia.forEach(({ id, apiId }) => {
-                membershipByItem.set(`${mediaType}:${apiId}`, {
-                    mediaId: id,
-                    inCurrentUserList: userMediaIds.has(id),
-                });
-            });
-        }));
-
         return {
             ...searchResults,
-            data: searchResults.data.map((item) => ({
-                ...item,
-                ...membershipByItem.get(`${item.itemType}:${item.id}`),
-            })),
+            data: await enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, searchResults.data),
         };
     });

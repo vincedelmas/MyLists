@@ -1,8 +1,8 @@
 import {formatNumber} from "@/lib/utils/formatting/number";
 import type {ImportJobCounterDelta} from "@/lib/types/imports.types";
 import {Progress, ProgressLabel} from "@/lib/client/components/ui/progress";
-import {AlertTriangle, CheckCircle2, ClipboardList, SkipForward} from "lucide-react";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
+import {AlertTriangle, CheckCircle2, CopyCheck, SearchX} from "lucide-react";
 
 
 interface ImportJobProgressProps {
@@ -18,7 +18,7 @@ export function ImportJobProgress({ jobId, job }: ImportJobProgressProps) {
         <div role="group" className="flex flex-col gap-5" aria-label={`Import ${jobId} progress summary`}>
             <Progress value={progress}>
                 <ProgressLabel>
-                    Rows processed
+                    Items processed
                 </ProgressLabel>
                 <span className="ml-auto text-sm tabular-nums text-muted-foreground">
                     {formatNumber(job.processedCount)} / {formatNumber(job.totalCount)}
@@ -28,24 +28,24 @@ export function ImportJobProgress({ jobId, job }: ImportJobProgressProps) {
                 columns={4}
                 items={[
                     {
-                        label: "Completed",
+                        label: "Added",
                         value: formatNumber(job.completedCount),
                         icon: <CheckCircle2 className="size-4"/>,
                     },
                     {
-                        label: "Skipped",
+                        label: "Already in list",
+                        value: formatNumber(job.existingCount),
+                        icon: <CopyCheck className="size-4"/>,
+                    },
+                    {
+                        label: "Unmatched",
                         value: formatNumber(job.skippedCount),
-                        icon: <SkipForward className="size-4"/>,
+                        icon: <SearchX className="size-4"/>,
                     },
                     {
                         label: "Failed",
                         value: formatNumber(job.failedCount),
                         icon: <AlertTriangle className="size-4"/>,
-                    },
-                    {
-                        label: "Need a review",
-                        icon: <ClipboardList className="size-4"/>,
-                        value: formatNumber(job.failedCount + job.skippedCount),
                     },
                 ]}
             />

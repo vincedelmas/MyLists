@@ -9,9 +9,9 @@ import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
-import {formatImportProcessingTime} from "@/lib/client/components/imports/import-formatting";
 import {type ColumnDef, rowPaginationFeature, tableFeatures, useTable} from "@tanstack/react-table";
 import type {AdminImportJob, AdminImportsData} from "@/lib/client/react-query/query-options/admin.options";
+import {formatImportProcessingTime, formatImportSource} from "@/lib/utils/imports";
 
 
 interface ImportHistoryTableProps {
@@ -42,8 +42,8 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
                     <span className="font-medium">
                         #{original.id}
                     </span>
-                    <span className="text-xs text-muted-foreground capitalize">
-                        {original.source}
+                    <span className="text-xs text-muted-foreground">
+                        {formatImportSource(original.source)}
                     </span>
                 </div>
             ),
@@ -72,7 +72,7 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
             ),
         },
         {
-            header: "Rows",
+            header: "Items",
             accessorKey: "processedCount",
             cell: ({ row: { original } }) => (
                 <div className="flex flex-col gap-1 tabular-nums">
@@ -80,9 +80,10 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
                         {formatNumber(original.processedCount)} / {formatNumber(original.totalCount)} processed
                     </span>
                     <span className="text-xs text-muted-foreground">
-                        {formatNumber(original.completedCount)} completed ·{" "}
-                        {formatNumber(original.failedCount)} failed ·{" "}
-                        {formatNumber(original.skippedCount)} skipped
+                        {formatNumber(original.completedCount)} added ·{" "}
+                        {formatNumber(original.existingCount)} existing ·{" "}
+                        {formatNumber(original.skippedCount)} unmatched ·{" "}
+                        {formatNumber(original.failedCount)} failed
                     </span>
                 </div>
             ),

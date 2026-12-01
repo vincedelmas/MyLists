@@ -2,11 +2,13 @@ import {JSX} from "react";
 import {ApiProviderType} from "@/lib/utils/enums";
 import {addSeo, addSeoLinks} from "@/lib/client/seo";
 import {Button} from "@/lib/client/components/ui/button";
+import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
 import {
     Activity,
+    ArrowRightLeft,
     BadgePlus,
     BarChart3,
     BellRing,
@@ -24,6 +26,7 @@ import {
     Import,
     LayoutList,
     LibraryBig,
+    ListChecks,
     ListFilter,
     ListOrdered,
     LucideIcon,
@@ -198,53 +201,53 @@ const AREA_DESCRIPTIONS: Record<FeatureArea, string> = {
 
 
 const LATEST_RELEASE: ReleaseData = {
-    icon: BookOpen,
+    icon: Import,
     type: "New",
-    date: "November 2026",
-    title: "Book works & your own editions",
-    summary: "Book details pages now represent the book itself (the work), while your list keeps your own edition details. " +
-        "You can edit the title, total pages, publisher, publication date, language, and cover for the exact copy you read.",
+    date: "December 2026",
+    title: "Import your lists from other services",
+    summary: "Bring your movies, series, anime, games, books, and manga into MyLists in one go. " +
+        "Convert exports from services like Letterboxd, IMDb, Goodreads, MyAnimeList, AniList, Steam, and Trakt into a single JSON file, " +
+        "then review the full report and fix any unmatched titles silently.",
     items: [
         {
-            icon: BookOpen,
+            icon: ArrowRightLeft,
+            type: "New",
+            name: "Import Converter",
+            area: "Lists & Tracking",
+            description: <span>
+                Convert exports from Letterboxd, IMDb, TMDB, Trakt, Goodreads, StoryGraph, MyAnimeList, AniList, Steam, and more right in your browser using the{" "}
+                <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={IMPORT_CONVERTER_URL}
+                    className="font-medium text-brand hover:text-brand/80"
+                >
+                    Import Converter
+                </a>
+                , then send the file straight into MyLists.
+            </span>,
+        },
+        {
+            icon: Import,
             type: "Revamped",
-            name: "Books as Works",
             area: "Lists & Tracking",
+            name: "All-in-One JSON Imports & Backups",
             description: <span>
-                Each book details page now represents the book itself rather than an edition.
-                Everyone reading the same 'book' shares one page, so follows, ratings, and stats stay together
-                as editions get merged (I do that manually so please be nice :D).
+                Export all your lists as a single MyLists JSON backup or upload any converted file in{" "}
+                <Link to="/settings/imports" className="font-medium text-brand hover:text-brand/80">
+                    Settings → Imports
+                </Link>.
+                Existing entries stay untouched, and imports run silently without flooding your activity feed.
             </span>,
         },
         {
-            icon: Edit3,
-            type: "New",
-            area: "Customization",
-            name: "Edit your own book edition",
-            description: <span>
-                When you add a book, MyLists saves your edition details in your list.
-                Open the <b>Custom tab</b> on any book to change its title, total pages, publisher, publication date, language, or cover
-                to match your copy, without changing anything for other users.
-            </span>,
-        },
-        {
-            icon: ImageUp,
-            type: "Improved",
-            area: "Customization",
-            name: "Google Images cover search",
-            description: <span>
-                Looking for a better cover for any media type? You can now use the <b>Search Google Images</b> button right inside
-                the <b>Custom tab</b> to find one and paste or upload it faster.
-            </span>,
-        },
-        {
-            icon: Command,
+            icon: ListChecks,
             type: "New",
             area: "Lists & Tracking",
-            name: "Quick jump (Command Palette)",
+            name: "Import Reports & Silent Find & Add",
             description: <span>
-                Press <b>Ctrl+K</b> / <b>⌘K</b>, <b>double-tap Shift</b>, or click the command icon in the navbar to quickly
-                jump to your lists, collections, dynamic lists, follows, and pages, or hand off to external search when needed.
+                Each import gets its own report showing what was added, already in your list, or unmatched (kept for 30 days).
+                Use <b>Find &amp; Add</b> on any unmatched item to match it manually with your imported rating and progress — still without logging activity.
             </span>,
         },
     ],
@@ -253,6 +256,48 @@ const LATEST_RELEASE: ReleaseData = {
 
 const FEATURES_DATA: FeatureData[] = [
     ...LATEST_RELEASE.items,
+    {
+        icon: BookOpen,
+        type: "Existing",
+        name: "Books as Works",
+        area: "Lists & Tracking",
+        description: <span>
+            Each book details page represents the book itself rather than an edition.
+            Everyone reading the same 'book' shares one page, so follows, ratings, and stats stay together
+            as editions get merged (I do that manually so please be nice :D).
+        </span>,
+    },
+    {
+        icon: Edit3,
+        type: "Existing",
+        area: "Customization",
+        name: "Edit your own book edition",
+        description: <span>
+            When you add a book, MyLists saves your edition details in your list.
+            Open the <b>Custom tab</b> on any book to change its title, total pages, publisher, publication date, language, or cover
+            to match your copy, without changing anything for other users.
+        </span>,
+    },
+    {
+        icon: ImageUp,
+        type: "Existing",
+        area: "Customization",
+        name: "Google Images cover search",
+        description: <span>
+            Looking for a better cover for any media type? You can use the <b>Search Google Images</b> button right inside
+            the <b>Custom tab</b> to find one and paste or upload it faster.
+        </span>,
+    },
+    {
+        icon: Command,
+        type: "Existing",
+        area: "Lists & Tracking",
+        name: "Quick jump (Command Palette)",
+        description: <span>
+            Press <b>Ctrl+K</b> / <b>⌘K</b>, <b>double-tap Shift</b>, or click the command icon in the navbar to quickly
+            jump to your lists, collections, dynamic lists, follows, and pages, or hand off to external search when needed.
+        </span>,
+    },
     {
         icon: LibraryBig,
         type: "Existing",
@@ -302,36 +347,6 @@ const FEATURES_DATA: FeatureData[] = [
             <span>
                 Give each season of a series or anime its own rating.
                 Your overall rating is the average of the current seasons you have rated.
-            </span>
-        ),
-    },
-    {
-        icon: Import,
-        type: "Existing",
-        area: "Lists & Tracking",
-        name: "Letterboxd & IMDb Imports (Beta)",
-        description: (
-            <span>
-                Bring your movies from Letterboxd ratings, watched, and watchlist CSVs,
-                or IMDb ratings and watchlist CSVs. Get started in{" "}
-                <Link to="/settings/imports" className="font-medium text-brand hover:text-brand/80">
-                    Settings → Imports
-                </Link>.
-            </span>
-        ),
-    },
-    {
-        icon: Import,
-        type: "Existing",
-        area: "Lists & Tracking",
-        name: "MyLists Imports (Beta)",
-        description: (
-            <span>
-                Import current MyLists CSV exports for movies, series, anime, games, books, and manga.
-                Get started in{" "}
-                <Link to="/settings/imports/mylists" className="font-medium text-brand hover:text-brand/80">
-                    Settings → Imports
-                </Link>.
             </span>
         ),
     },

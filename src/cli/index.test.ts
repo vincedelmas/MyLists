@@ -133,8 +133,8 @@ describe("CLI entry point", () => {
             await owner.exited;
             const recovered = await runCli(["import-drain"], true);
             expect(recovered, recovered.stderr).toMatchObject({ exitCode: 0 });
-            expect(sqlite.query("SELECT status, processed_count, completed_count FROM import_jobs WHERE id = 1").get())
-                .toEqual({ status: "completed", processed_count: 1, completed_count: 1 });
+            expect(sqlite.query("SELECT status, processed_count, completed_count, existing_count FROM import_jobs WHERE id = 1").get())
+                .toEqual({ status: "completed", processed_count: 1, completed_count: 0, existing_count: 1 });
             expect(sqlite.query("SELECT rating, comment FROM movies_list").all())
                 .toEqual([{ rating: 8, comment: "Preserve after crash" }]);
         }

@@ -2,17 +2,18 @@ import {sql} from "drizzle-orm";
 import {customJson} from "@/lib/server/database/custom-types";
 import {user} from "@/lib/server/database/schema/auth.schema";
 import {check, index, integer, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
-import {ApiProviderType, ImportItemStatus, ImportJobStatus, ImportSource, MediaType} from "@/lib/utils/enums";
+import {ApiProviderType, ImportItemStatus, ImportJobStatus, type ImportMediaType} from "@/lib/utils/enums";
 
 
 export const importJobs = snakeCase.table("import_jobs", {
     id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
     userId: integer("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     error: text("error"),
-    source: text("source").$type<ImportSource>().notNull(),
+    source: text("source").notNull(),
     totalCount: integer("total_count").default(0).notNull(),
     failedCount: integer("failed_count").default(0).notNull(),
     skippedCount: integer("skipped_count").default(0).notNull(),
+    existingCount: integer("existing_count").default(0).notNull(),
     completedCount: integer("completed_count").default(0).notNull(),
     processedCount: integer("processed_count").default(0).notNull(),
     status: text("status").$type<ImportJobStatus>().default(ImportJobStatus.PARSING).notNull(),
@@ -28,7 +29,7 @@ export const importJobs = snakeCase.table("import_jobs", {
     uniqueIndex("ux_import_jobs_user_active").on(table.userId).where(sql`${table.status} IN ('parsing', 'queued', 'processing')`),
     check("import_jobs_counts_nonnegative_check", sql`
         ${table.totalCount} >= 0 AND ${table.failedCount} >= 0 AND ${table.skippedCount} >= 0
-        AND ${table.completedCount} >= 0 AND ${table.processedCount} >= 0
+        AND ${table.existingCount} >= 0 AND ${table.completedCount} >= 0 AND ${table.processedCount} >= 0
     `),
 ]);
 
@@ -42,7 +43,7 @@ export const importItems = snakeCase.table("import_items", {
     externalApiId: text("external_api_id"),
     rowNumber: integer("row_number").notNull(),
     matchedMediaId: integer("matched_media_id"),
-    mediaType: text("media_type").$type<MediaType>(),
+    mediaType: text("media_type").$type<ImportMediaType>(),
     payload: customJson<Record<string, any>>("payload_json").notNull(),
     externalApiSource: text("external_api_source").$type<ApiProviderType>(),
     status: text("status").$type<ImportItemStatus>().default(ImportItemStatus.QUEUED).notNull(),

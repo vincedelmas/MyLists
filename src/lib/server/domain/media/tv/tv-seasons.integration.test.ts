@@ -8,7 +8,7 @@ import {Status, UpdateType} from "@/lib/utils/enums";
 import {createTvRepository, type TvRepository} from "./tv.repository";
 import {createTvService, type TvService} from "./tv.service";
 
-import {createTvImportListWriter} from "./tv.matcher";
+import {writeTvMatches} from "./tv.matcher";
 import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
 import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
 import {MediaTrackingService} from "@/lib/server/domain/tracking/media-tracking.service";
@@ -24,8 +24,8 @@ import {AchievementsRepository} from "@/lib/server/domain/achievements/achieveme
 import {createMediaMonthlyActivity} from "@/lib/server/domain/media/base/base.monthly-activity";
 import type {MediaMonthlyActivityRegistry, MediaServiceRegistry, MediaStatsRegistry} from "@/lib/server/domain/media/media.registries";
 import {withTransaction} from "@/lib/server/database/async-storage";
-import {convertToCsv} from "@/lib/utils/csv";
-import {parseMyListsCsv} from "@/lib/server/domain/imports/parsers/mylists.parser";
+import {parseMyListsJson} from "@/lib/server/domain/imports/mylists.parser";
+import {formatMyListsJsonExport} from "@/lib/server/domain/imports/mylists-format";
 import type {MatchedImportItem} from "@/lib/types/imports.types";
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -129,22 +129,20 @@ it("validates every targeted season and scopes edits to the owner", () => {
         expect(snapshot()).toEqual(before);
     });
 
-    it("round-trips seasonal CSV data and preserves existing entries on import conflict", async () => {
+    it("round-trips seasonal JSON data and preserves existing entries on import conflict", async () => {
         update({ type: UpdateType.RATING, seasonRating: { season: 1, rating: 8.5 } });
         update({ type: UpdateType.REDO, seasonRedos: [{ season: 1, redo: 100 }, { season: 3, redo: 2 }] });
         const original = seasons();
-        const exported = (await service.downloadMediaListAsCSV(1))!;
-        expect(exported[0].formatVersion).toBe("2");
+        const exported = await service.exportMediaList(1);
         expect(exported[0].firstWatchProgress).toBe(24);
-        const parsed = parseMyListsCsv(convertToCsv(exported));
+        const parsed = parseMyListsJson(JSON.stringify(formatMyListsJsonExport(exported)));
         expect(parsed.failedCount).toBe(0);
-        const writer = createTvImportListWriter(service);
         const item = { ...parsed.items[0], id: 1, jobId: 1, mediaType, matchedMediaId: 1, statusReason: null } as MatchedImportItem["item"];
         update({ type: UpdateType.RATING, rating: 10 });
-        await writer.addMatchedItems(1, [{ item, mediaId: 1 }]);
+        await writeTvMatches(service, 1, [{ item, mediaId: 1 }]);
         expect(read().rating).toBe(10);
         tracking.removeMediaFromList(action);
-        await writer.addMatchedItems(1, [{ item, mediaId: 1 }]);
+        await writeTvMatches(service, 1, [{ item, mediaId: 1 }]);
         expect(seasons()).toEqual(original);
         expect(read()).toMatchObject({ rating: 8.5, redo: 102, total: 840 });
     });

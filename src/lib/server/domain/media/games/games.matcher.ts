@@ -1,133 +1,201 @@
-import {logger} from "@/lib/server/core/logger";
-import {ApiProviderType, ImportItemStatus} from "@/lib/utils/enums";
+import {ApiProviderType, ImportItemStatus, MediaType} from "@/lib/utils/enums";
 import type {GamesService} from "@/lib/server/domain/media/games/games.service";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
-import type {ExternalResolverResult, ImportItemsSelect} from "@/lib/types/imports.types";
+import type {IgdbGamesProvider} from "@/lib/server/api-providers/igdb-games.provider";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
+import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 import {gamesFinalListInsertSchema, gamesImportPayloadSchema} from "@/lib/server/domain/media/games/games.types";
-import {internalApiIdMatcher, internalNameDateMatcher} from "@/lib/server/domain/imports/matchers/internal-matchers";
-import {createImportListWriter, createMediaMatcher, type ExternalMediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
+import {
+    filterImportCandidates,
+    logImportResolutionError,
+    matchInternalByApiId,
+    matchInternalByNameDate,
+    type MediaMatcher,
+    parseImportReleaseYear,
+    resolveExternalBatches,
+    writeMatchedItems,
+} from "@/lib/server/domain/imports/media.matcher";
 
 
 const PROVIDER_BATCH_SIZE = 500;
-const GAME_API_RES_FAILED_REASON = "API failed for this media";
+const STEAM_LOOKUP_BATCH_SIZE = 200;
 
 
-export const createGamesMatcher = (gamesService: GamesService, gamesIngestion: MediaIngestionService) => {
-    return createMediaMatcher({
-        internalMatchers: [
-            internalApiIdMatcher(ApiProviderType.IGDB, gamesService),
-            internalNameDateMatcher(gamesService, ApiProviderType.IGDB),
-        ],
-        externalMatchers: [
-            new ExternalIGDBGamesMatcher(gamesIngestion),
-        ],
-        listWriter: createImportListWriter({
-            insertRows: gamesService.bulkInsertUserMedia,
-            toRow: (userId, { item, mediaId }) => {
-                const payload = gamesImportPayloadSchema.parse(item.payload);
-                return gamesFinalListInsertSchema.parse({ userId, mediaId, ...payload, playtime: payload.playtime ?? 0 });
+const skippedOutcome = (item: ImportItemsSelect, statusReason: string): ImportItemOutcome => ({
+    statusReason,
+    itemId: item.id,
+    matchedMediaId: null,
+    status: ImportItemStatus.SKIPPED,
+});
+
+
+export const createGamesMatcher = (
+    gamesService: GamesService,
+    gamesProvider: Pick<IgdbGamesProvider, "search" | "findGameIdsBySteamAppIds">,
+    gamesIngestion: MediaIngestionService,
+): MediaMatcher => {
+    const writeMatches = (userId: number, matches: MatchedImportItem[]) => {
+        return writeMatchedItems(
+            userId,
+            matches,
+            (uid, { item, mediaId }) => {
+                const { steamAppId: _steamAppId, ...payload } = gamesImportPayloadSchema.parse(item.payload);
+                return gamesFinalListInsertSchema.parse({ userId: uid, mediaId, ...payload, playtime: payload.playtime ?? 0 });
             },
-        }),
-    });
-}
-
-
-class ExternalIGDBGamesMatcher implements ExternalMediaMatcher {
-    constructor(private gamesIngestion: MediaIngestionService, private resultBatchSize = 50) {
+            gamesService.bulkInsertUserMedia,
+        );
     }
 
-    async* match(items: ImportItemsSelect[]) {
-        let batch = this._createEmptyBatch();
-
-        const igdbItems = items.filter((item): item is ImportItemsSelect & { externalApiId: string } => this._hasIgdbExternalId(item));
-        const igdbItemIds = new Set(igdbItems.map((item) => item.id));
-
-        for (const item of items) {
-            if (!igdbItemIds.has(item.id)) {
-                batch.unresolved.push(item);
-                if (this._shouldFlush(batch)) {
-                    yield batch;
-                    batch = this._createEmptyBatch();
-                }
-            }
-        }
-
-        for (let offset = 0; offset < igdbItems.length; offset += PROVIDER_BATCH_SIZE) {
-            const chunk = igdbItems.slice(offset, offset + PROVIDER_BATCH_SIZE);
-            const chunkedApiIds = chunk.map((item) => item.externalApiId);
-
+    async function* runChunked<TItem extends ImportItemsSelect>(
+        userId: number,
+        chunkItems: TItem[],
+        batchSize: number,
+        resolveChunk: (chunk: TItem[]) => Promise<{ matched: MatchedImportItem[]; skipped: ImportItemOutcome[] }>,
+    ) {
+        for (let offset = 0; offset < chunkItems.length; offset += batchSize) {
+            const chunk = chunkItems.slice(offset, offset + batchSize);
+            let result: { matched: MatchedImportItem[]; skipped: ImportItemOutcome[] };
             try {
-                const mediaIdByApiId = await this.gamesIngestion.storeBatchFromExternal(chunkedApiIds, false);
-                for (const item of chunk) {
-                    const mediaId = mediaIdByApiId.get(item.externalApiId);
-                    if (mediaId) batch.matched.push({ item, mediaId });
-                    else batch.unresolved.push(item);
-
-                    if (this._shouldFlush(batch)) {
-                        yield batch;
-                        batch = this._createEmptyBatch();
-                    }
-                }
+                result = await resolveChunk(chunk);
             }
             catch (error) {
-                if (error instanceof ProviderRequestError && error.details.kind !== "item") {
-                    if (this._hasResults(batch)) yield batch;
-                    throw error;
-                }
-                chunk.forEach((item) => {
-                    this._logResolutionError(item, error);
-                    batch.failed.push(this._createFailedOutcome(item));
+                if (error instanceof ProviderRequestError && error.details.kind !== "item") throw error;
+
+                yield chunk.map((item): ImportItemOutcome => {
+                    logImportResolutionError("Game", item, error);
+                    return { itemId: item.id, matchedMediaId: null, status: ImportItemStatus.FAILED, statusReason: "API failed for this media" };
                 });
-                yield batch;
-                batch = this._createEmptyBatch();
+
+                continue;
             }
+
+            const outcomes = [...await writeMatches(userId, result.matched), ...result.skipped];
+            if (outcomes.length > 0) yield outcomes;
         }
-
-        if (this._hasResults(batch)) {
-            yield batch;
-        }
     }
 
-    private _createEmptyBatch(): ExternalResolverResult {
-        return {
-            failed: [],
-            matched: [],
-            skipped: [],
-            unresolved: [],
-        };
-    }
+    return {
+        async writeMatched(userId, match) {
+            const [outcome] = await writeMatches(userId, [match]);
+            return outcome;
+        },
 
-    private _shouldFlush(batch: ExternalResolverResult) {
-        return batch.matched.length + batch.failed.length + batch.skipped.length + batch.unresolved.length >= this.resultBatchSize;
-    }
+        async* match(context, items) {
+            if (items.length === 0) return;
 
-    private _hasResults(batch: ExternalResolverResult) {
-        return batch.matched.length > 0 || batch.failed.length > 0 || batch.skipped.length > 0 || batch.unresolved.length > 0;
-    }
+            // 1. Local matching: IGDB ID -> Steam App ID -> Name + Date
+            const byApiId = await matchInternalByApiId(items, ApiProviderType.IGDB, gamesService);
 
-    private _hasIgdbExternalId(item: ImportItemsSelect): item is ImportItemsSelect & { externalApiId: string } {
-        return item.externalApiSource === ApiProviderType.IGDB && !!item.externalApiId;
-    }
+            const steamMatched: MatchedImportItem[] = [];
+            let afterSteam = byApiId.unresolved;
+            const steamCandidates = afterSteam.filter(item => typeof item.payload.steamAppId === "string" && item.payload.steamAppId);
 
-    private _createFailedOutcome(item: ImportItemsSelect) {
-        return {
-            itemId: item.id,
-            matchedMediaId: null,
-            status: ImportItemStatus.FAILED,
-            statusReason: GAME_API_RES_FAILED_REASON,
-        };
-    }
+            if (steamCandidates.length > 0) {
+                const uniqueSteamIds = [...new Set(steamCandidates.map(item => item.payload.steamAppId as string))];
+                const bySteamId = new Map<string, number[]>();
+                for (const row of await gamesService.findBySteamApiIds(uniqueSteamIds)) {
+                    if (!row.steamApiId) continue;
+                    const ids = bySteamId.get(row.steamApiId) ?? [];
+                    ids.push(row.id);
+                    bySteamId.set(row.steamApiId, ids);
+                }
 
-    private _logResolutionError(item: ImportItemsSelect, error: unknown) {
-        logger.warn({
-            err: error,
-            itemId: item.id,
-            name: item.name,
-            jobId: item.jobId,
-            releaseDate: item.releaseDate,
-            externalApiId: item.externalApiId,
-            externalApiSource: item.externalApiSource,
-        }, "Game import API resolution failed");
-    }
-}
+                const next: ImportItemsSelect[] = [];
+                for (const item of afterSteam) {
+                    const ids = typeof item.payload.steamAppId === "string" ? bySteamId.get(item.payload.steamAppId) : undefined;
+                    if (ids?.length === 1) steamMatched.push({ item, mediaId: ids[0] });
+                    else next.push(item);
+                }
+                afterSteam = next;
+            }
+
+            const byName = await matchInternalByNameDate(afterSteam, gamesService, ApiProviderType.IGDB);
+            const internalOutcomes = await writeMatches(context.userId, [...byApiId.matched, ...steamMatched, ...byName.matched]);
+            if (internalOutcomes.length > 0) yield internalOutcomes;
+
+            // 2. Partition remaining unresolved items for external resolution
+            const igdbItems: (ImportItemsSelect & { externalApiId: string })[] = [];
+            const steamItems: (ImportItemsSelect & { payload: { steamAppId: string } })[] = [];
+            const nameItems: ImportItemsSelect[] = [];
+
+            for (const item of byName.unresolved) {
+                if (item.externalApiSource === ApiProviderType.IGDB && item.externalApiId) {
+                    igdbItems.push(item as ImportItemsSelect & { externalApiId: string });
+                }
+                else if (typeof item.payload.steamAppId === "string" && item.payload.steamAppId) {
+                    steamItems.push(item as ImportItemsSelect & { payload: { steamAppId: string } });
+                }
+                else {
+                    nameItems.push(item);
+                }
+            }
+
+            // 3. Batch-store explicit IGDB IDs
+            yield* runChunked(context.userId, igdbItems, PROVIDER_BATCH_SIZE, async (chunk) => {
+                const mediaIdByApiId = await gamesIngestion.storeBatchFromExternal(chunk.map(i => i.externalApiId), false);
+                const matched: MatchedImportItem[] = [];
+                const skipped: ImportItemOutcome[] = [];
+
+                for (const item of chunk) {
+                    const mediaId = mediaIdByApiId.get(item.externalApiId);
+                    if (mediaId) matched.push({ item, mediaId });
+                    else skipped.push(skippedOutcome(item, `No IGDB game found for ID ${item.externalApiId}`));
+                }
+                return { matched, skipped };
+            });
+
+            // 4. Batch-resolve Steam App IDs -> IGDB IDs -> batch-store
+            yield* runChunked(context.userId, steamItems, STEAM_LOOKUP_BATCH_SIZE, async (chunk) => {
+                const gameIdsBySteamId = await gamesProvider.findGameIdsBySteamAppIds(chunk.map(i => i.payload.steamAppId));
+                const matched: MatchedImportItem[] = [];
+                const skipped: ImportItemOutcome[] = [];
+                const resolved: { item: ImportItemsSelect; igdbId: string }[] = [];
+
+                for (const item of chunk) {
+                    const steamId = item.payload.steamAppId;
+                    const candidateIds = gameIdsBySteamId.get(steamId) ?? [];
+                    if (candidateIds.length === 1) resolved.push({ item, igdbId: String(candidateIds[0]) });
+                    else skipped.push(skippedOutcome(item, candidateIds.length === 0
+                        ? `No IGDB game found for Steam App ID ${steamId}`
+                        : `Multiple IGDB games found for Steam App ID ${steamId}`));
+                }
+
+                if (resolved.length > 0) {
+                    const mediaIdByApiId = await gamesIngestion.storeBatchFromExternal(resolved.map(r => r.igdbId), true);
+                    for (const { item, igdbId } of resolved) {
+                        const mediaId = mediaIdByApiId.get(igdbId);
+                        if (mediaId) matched.push({ item, mediaId });
+                        else skipped.push(skippedOutcome(item, `No IGDB game found for Steam App ID ${item.payload.steamAppId}`));
+                    }
+                }
+                return { matched, skipped };
+            });
+
+            // 5. Fallback IGDB name + date search
+            for await (const batch of resolveExternalBatches({
+                items: nameItems,
+                mediaLabel: "Game",
+                resolveItem: async (item) => {
+                    if (!item.name) return { statusReason: "Game API match not found" };
+                    const releaseYear = parseImportReleaseYear(item.releaseDate);
+                    const searchResults = await gamesProvider.search(
+                        item.name,
+                        1,
+                        releaseYear !== undefined
+                            ? { provider: ApiProviderType.IGDB, releaseYearFrom: releaseYear, releaseYearTo: releaseYear }
+                            : undefined,
+                    );
+                    const candidates = filterImportCandidates(searchResults.data, MediaType.GAMES, item.releaseDate, item.name);
+
+                    if (candidates.length === 0) return { statusReason: "Game API match not found" };
+                    if (candidates.length > 1) return { statusReason: "Game API match is ambiguous" };
+
+                    return { mediaId: await gamesIngestion.storeFromExternal(candidates[0].id, true) };
+                },
+            })) {
+                const outcomes = [...await writeMatches(context.userId, batch.matched), ...batch.skipped, ...batch.failed];
+                if (outcomes.length > 0) yield outcomes;
+            }
+        },
+    };
+};

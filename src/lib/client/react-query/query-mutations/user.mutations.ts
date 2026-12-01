@@ -10,6 +10,7 @@ import {postFollow, postRemoveFollower, postRespondToFollowRequest, postUnfollow
 import {notificationsCountOptions, notificationsOptions, profileHeaderOptions} from "@/lib/client/react-query/query-options";
 import {
     getDownloadListAsCSV,
+    getExportAllListsAsJson,
     postDeleteUserAccount,
     postGeneralSettings,
     postMediaListSettings,
@@ -158,6 +159,14 @@ export const useProfileCustomMutation = (meta?: MutationMeta) => {
 export const useDownloadListAsCSVMutation = () => {
     return useMutation({
         mutationFn: getDownloadListAsCSV,
+        meta: { invalidation: "none" },
+    });
+};
+
+
+export const useExportAllListsAsJsonMutation = () => {
+    return useMutation({
+        mutationFn: getExportAllListsAsJson,
         meta: { invalidation: "none" },
     });
 };

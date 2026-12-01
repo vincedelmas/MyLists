@@ -1,7 +1,7 @@
 import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {getTableColumns, not, notInArray, sql} from "drizzle-orm";
 import type {EpsPerSeasonType} from "@/lib/types/media-common.types";
-import {seriesMyListsCSVRowSchema} from "@/lib/server/domain/media/tv/tv.types";
+import {seriesImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {SERIES_FALLBACK_DURATION, seriesDefinition} from "@/lib/media-definitions/tv/series/series.definition";
@@ -39,7 +39,7 @@ const sortColumns = {
 
 
 export const seriesServerDefinition = defineServerMediaDefinition({
-    listImport: { csvRowSchema: seriesMyListsCSVRowSchema },
+    listImport: { itemSchema: seriesImportItemSchema },
     identity: {
         mediaType: MediaType.SERIES,
         coverDirectory: "series-covers",

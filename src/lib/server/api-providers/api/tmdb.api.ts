@@ -1,9 +1,10 @@
 import {serverEnv} from "@/env/server";
-import {MediaType} from "@/lib/utils/enums";
+import {MediaType, type TvMediaType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import type {TmdbAdvancedSearchFilters} from "@/lib/schemas/search.schema";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/lib/server/api-providers/api/http.base";
+import {classifyTmdbTvMediaType} from "@/lib/server/api-providers/transformers/tmdb.transformer";
 import {
     SearchData,
     TMDB_APPENDED_TV_SEASONS,
@@ -14,7 +15,8 @@ import {
     TmdbTrendingMoviesResponse,
     TmdbTrendingTvResponse,
     TmdbTvDetails,
-    TmdbTvSearchResponse
+    TmdbTvSearchResponse,
+    TmdbTvSearchResult
 } from "@/lib/types/provider.types";
 
 
@@ -54,6 +56,13 @@ export const createTmdbApi = async () => {
     const http = await createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
 
+    const findByImdbId = async (imdbId: string): Promise<{ movie_results: { id: number }[]; tv_results?: TmdbTvSearchResult[] }> => {
+        const apiKey = getApiKey();
+        const params = new URLSearchParams({ api_key: apiKey, external_source: "imdb_id" });
+        const response = await http.call(`${config.baseUrl}/find/${encodeURIComponent(imdbId)}?${params.toString()}`);
+        return response.json();
+    };
+
     return {
         async search(query: string, page = 1, filters?: TmdbAdvancedSearchFilters): Promise<SearchData<TmdbMultiSearchResponse>> {
             const apiKey = getApiKey();
@@ -89,12 +98,16 @@ export const createTmdbApi = async () => {
         },
 
         async findMovieIdsByImdbId(imdbId: string): Promise<number[]> {
-            const apiKey = getApiKey();
-            const params = new URLSearchParams({ api_key: apiKey, external_source: "imdb_id" });
-            const response = await http.call(`${config.baseUrl}/find/${encodeURIComponent(imdbId)}?${params.toString()}`);
-            const data: { movie_results: { id: number }[] } = await response.json();
-
+            const data = await findByImdbId(imdbId);
             return data.movie_results.map(movie => movie.id);
+        },
+
+        async findTvByImdbId(imdbId: string): Promise<{ id: number; mediaType: TvMediaType }[]> {
+            const data = await findByImdbId(imdbId);
+            return (data.tv_results ?? []).map(tv => ({
+                id: tv.id,
+                mediaType: classifyTmdbTvMediaType(tv),
+            }));
         },
 
         async getMovieDetails(movieId: number): Promise<TmdbMovieDetails> {

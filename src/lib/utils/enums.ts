@@ -50,6 +50,7 @@ export const MediaType = {
     GAMES: "games",
     MANGA: "manga",
 } as const;
+export type ImportMediaType = MediaType | "tv";
 export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 export type TvMediaType = typeof MediaType.SERIES | typeof MediaType.ANIME;
 
@@ -214,15 +215,6 @@ export const ApiProviderType = {
 export type ApiProviderType = (typeof ApiProviderType)[keyof typeof ApiProviderType];
 
 
-export const ImportSource = {
-    IMDB: "imdb",
-    TMDB: "tmdb",
-    MYLISTS: "mylists",
-    LETTERBOXD: "letterboxd",
-} as const;
-export type ImportSource = (typeof ImportSource)[keyof typeof ImportSource];
-
-
 export const ImportJobStatus = {
     QUEUED: "queued",
     FAILED: "failed",
@@ -239,6 +231,7 @@ export const ImportItemStatus = {
     FAILED: "failed",
     QUEUED: "queued",
     SKIPPED: "skipped",
+    EXISTING: "existing",
     COMPLETED: "completed",
     PROCESSING: "processing",
 } as const;

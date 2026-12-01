@@ -1,9 +1,9 @@
 import * as z from "zod";
-import {MediaType} from "@/lib/utils/enums";
 import {createInsertSchema} from "drizzle-orm/zod";
+import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import {manga, mangaList} from "@/lib/server/database/schema";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
-import {minimalMyListsCSVSchema} from "@/lib/server/domain/imports/mylists-format";
+import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
     importCommentSchema,
     importExternalNumericIdSchema,
@@ -36,7 +36,7 @@ export const mangaFinalListInsertSchema = createInsertSchema(mangaList).extend({
 });
 
 
-const mangaCSVListSchema = createInsertSchema(mangaList).extend({
+const mangaImportListSchema = createInsertSchema(mangaList).extend({
     redo: importRedoSchema,
     total: importTotalSchema,
     rating: importRatingSchema,
@@ -47,7 +47,7 @@ const mangaCSVListSchema = createInsertSchema(mangaList).extend({
 });
 
 
-export const mangaImportPayloadSchema = mangaCSVListSchema.omit({
+export const mangaImportPayloadSchema = mangaImportListSchema.omit({
     id: true,
     userId: true,
     mediaId: true,
@@ -58,7 +58,8 @@ export const mangaImportPayloadSchema = mangaCSVListSchema.omit({
 });
 
 
-export const mangaMyListsCSVRowSchema = minimalMyListsCSVSchema.extend({
-    ...mangaImportPayloadSchema.shape,
+export const mangaImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal(MediaType.MANGA),
     externalApiId: importExternalNumericIdSchema,
-});
+    ...mangaImportPayloadSchema.shape,
+}).superRefine(refineImportIdentity(ApiProviderType.MANGA));

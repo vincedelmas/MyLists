@@ -3,13 +3,14 @@ import {MediaType} from "@/lib/utils/enums";
 import {addSeo, addSeoLinks} from "@/lib/client/seo";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {useSuspenseQuery} from "@tanstack/react-query";
+import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {Separator} from "@/lib/client/components/ui/separator";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {randomPublicProfile} from "@/lib/client/react-query/query-options";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
-import {ArrowRight, ArrowUpRight, Check, ChevronDown, CircleDollarSign, Code, Download, LayoutGrid, Popcorn, Shield, Sparkles, Trophy, UserRoundPlus, Users} from "lucide-react";
+import {ArrowRight, ArrowUpRight, Check, ChevronDown, CircleDollarSign, Code, Download, Import, LayoutGrid, Popcorn, Shield, Sparkles, Trophy, UserRoundPlus, Users} from "lucide-react";
 
 
 export const Route = createFileRoute("/_main/_public/")({
@@ -44,7 +45,7 @@ const faqs = [
     },
     {
         question: "Can I export my data?",
-        answer: "Yes. You can export your media lists as CSV files.",
+        answer: "Yes. You can export all your lists as a single MyLists JSON backup, or download any single list as CSV.",
     },
     {
         question: "Do I have to follow people or care about achievements?",
@@ -54,8 +55,17 @@ const faqs = [
         question: "Can I import my existing lists?",
         answer: (
             <>
-                Yes. CSV imports support movies from Letterboxd and IMDb, and current MyLists exports for movies,
-                series, anime, games, books, and manga. Imports are in beta and available in Settings → Imports.
+                Yes. You can import a MyLists JSON backup or convert exports from services like Letterboxd, IMDb,
+                TMDB, Trakt, Goodreads, StoryGraph, MyAnimeList, AniList, and Steam with the{" "}
+                <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={IMPORT_CONVERTER_URL}
+                    className="font-medium text-brand hover:underline underline-offset-4"
+                >
+                    Import Converter
+                </a>
+                , then upload it in Settings → Imports.
             </>
         ),
     },
@@ -92,9 +102,9 @@ const trustPrinciples = [
     {
         icon: Download,
         variant: "warning",
-        badge: "CSV import & export",
+        badge: "JSON & CSV",
         title: "Import and export your lists.",
-        description: "Export any list as CSV. Beta imports support MyLists exports and movie lists from Letterboxd and IMDb.",
+        description: "Export all your lists as JSON or any single list as CSV, and import MyLists JSON backups or converted lists from other services.",
     },
     {
         icon: Code,
@@ -158,7 +168,7 @@ function HomePage() {
                         </div>
 
                         <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-                            {["Free to use", "No ads", "CSV export"].map((item) =>
+                            {["Free to use", "No ads", "Import from other services", "JSON & CSV export"].map((item) =>
                                 <li key={item} className="flex items-center gap-1.5">
                                     <Check className="size-4 text-brand" aria-hidden="true"/>
                                     {item}
@@ -253,6 +263,47 @@ function HomePage() {
                         </CardContent>
                     </Card>
 
+                    <Card className="relative border-brand/30 bg-card/70 lg:col-span-12">
+                        <CardHeader className="relative">
+                            <Badge variant="warning">
+                                <Import data-icon="inline-start"/>
+                                Imports
+                            </Badge>
+                            <CardTitle className="text-2xl sm:pr-16 md:text-3xl">
+                                <h3>Already tracking somewhere else? Bring your lists.</h3>
+                            </CardTitle>
+                            <CardDescription className="max-w-2xl text-base leading-relaxed">
+                                Convert exports from other tracking sites into a single MyLists JSON file right in your browser,
+                                then import everything silently without starting from scratch.
+                            </CardDescription>
+                            <span aria-hidden="true" className="absolute top-0 right-4 hidden text-5xl text-muted-foreground/20 sm:block">
+                                03
+                            </span>
+                        </CardHeader>
+                        <CardContent>
+                            <ul className="flex flex-wrap gap-2" aria-label="Supported import sources">
+                                {["Letterboxd", "IMDb", "TMDB", "Trakt", "Goodreads", "StoryGraph", "MyAnimeList", "AniList", "Steam", "+ more"].map((source) =>
+                                    <li key={source}>
+                                        <Badge variant="outline">
+                                            {source}
+                                        </Badge>
+                                    </li>
+                                )}
+                            </ul>
+                        </CardContent>
+                        <CardFooter className="flex flex-wrap items-center gap-3">
+                            <a
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                href={IMPORT_CONVERTER_URL}
+                                className={buttonVariants({ variant: "outline", size: "sm" })}
+                            >
+                                Open the Import Converter
+                                <ArrowUpRight data-icon="inline-end"/>
+                            </a>
+                        </CardFooter>
+                    </Card>
+
                     <Card className="relative bg-card/40 lg:col-span-5">
                         <CardHeader className="relative">
                             <Badge variant="info">
@@ -267,7 +318,7 @@ function HomePage() {
                                 private tracker too.
                             </CardDescription>
                             <span aria-hidden="true" className="absolute top-0 right-4 hidden text-5xl text-muted-foreground/20 sm:block">
-                                03
+                                04
                             </span>
                         </CardHeader>
                     </Card>
@@ -285,7 +336,7 @@ function HomePage() {
                                 Which came first? Find which media released first between the two dates.
                             </CardDescription>
                             <span aria-hidden="true" className="absolute top-0 right-4 hidden text-5xl text-muted-foreground/20 sm:block">
-                                04
+                                05
                             </span>
                         </CardHeader>
                         <CardFooter className="flex items-center gap-2">
@@ -430,7 +481,7 @@ function HomePage() {
                         </CardHeader>
                         <CardContent>
                             <ul className="flex flex-col gap-3 text-sm">
-                                {["Free to use", "Public or private profile", "Downloadable CSV lists"].map((item) =>
+                                {["Free to use", "Public or private profile", "Import & export your lists (JSON & CSV)"].map((item) =>
                                     <li key={item} className="flex items-center gap-2">
                                         <Check className="size-4 text-brand" aria-hidden="true"/>
                                         {item}

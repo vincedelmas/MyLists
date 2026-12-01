@@ -28,6 +28,7 @@ type IgdbApiConfig = ApiClientConfig & {
     platformsUrl: string;
     tokenCacheKey: string;
     multiQueryUrl: string;
+    externalGamesUrl: string;
     tokenCacheExpiryMs: number;
 };
 
@@ -50,6 +51,7 @@ const createConfig = (): IgdbApiConfig => ({
     genresUrl: "https://api.igdb.com/v4/genres",
     platformsUrl: "https://api.igdb.com/v4/platforms",
     multiQueryUrl: "https://api.igdb.com/v4/multiquery",
+    externalGamesUrl: "https://api.igdb.com/v4/external_games",
     throttleOptions: [{
         points: 3,
         duration: 1,
@@ -272,6 +274,33 @@ export const createIgdbApi = async () => {
             const headers = await getHeaders();
             const response = await http.call(config.baseUrl, "post", { headers, body });
             return await response.json() as Promise<IgdbGameDetails[]>;
+        },
+
+        async findGameIdsBySteamAppIds(steamAppIds: string[]): Promise<Map<string, number[]>> {
+            const uniqueIds = [...new Set(steamAppIds.map(id => id.trim()).filter(id => /^[1-9]\d*$/.test(id)))];
+            const gameIdsBySteamId = new Map<string, number[]>();
+            if (uniqueIds.length === 0) return gameIdsBySteamId;
+
+            const headers = await getHeaders();
+            const body = `
+                fields uid, game;
+                where external_game_source = 1 & uid = (${uniqueIds.map(id => `"${id}"`).join(",")}) & game != null;
+                limit ${IGDB_QUERY_LIMIT};
+            `;
+
+            const response = await http.call(config.externalGamesUrl, "post", { headers, body });
+            const rows = await response.json() as { uid?: string; game?: number }[];
+
+            for (const row of rows) {
+                if (!row.uid || typeof row.game !== "number") continue;
+                const existing = gameIdsBySteamId.get(row.uid) ?? [];
+                if (!existing.includes(row.game)) {
+                    existing.push(row.game);
+                    gameIdsBySteamId.set(row.uid, existing);
+                }
+            }
+
+            return gameIdsBySteamId;
         },
 
         async getTrendingGames(): Promise<IgdbTrendingGame[]> {

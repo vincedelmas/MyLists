@@ -1,19 +1,19 @@
-import React from "react";
-import {ImportItemStatus} from "@/lib/utils/enums";
-import {Badge} from "@/lib/client/components/ui/badge";
 import {AlertTriangle, CheckCircle2} from "lucide-react";
 import type {UseQueryResult} from "@tanstack/react-query";
+import {formatImportMediaType} from "@/lib/utils/imports";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
-import type {getImportJobIssues} from "@/lib/server/functions/imports";
+import type {getImportJobItems} from "@/lib/server/functions/imports";
+import {ImportItemStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
+import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/lib/client/components/ui/table";
 
 
 interface ImportJobIssuesTableProps {
     onPageChange: (page: number) => void;
-    issueQuery: Pick<UseQueryResult<Awaited<ReturnType<typeof getImportJobIssues>>>, "data" | "isLoading" | "isError">;
+    issueQuery: Pick<UseQueryResult<Awaited<ReturnType<typeof getImportJobItems>>>, "data" | "isLoading" | "isError">;
 }
 
 
@@ -23,10 +23,10 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
             <div>
                 <h3 className="flex items-center gap-2 text-base font-bold">
                     <AlertTriangle className="size-4 text-warning"/>
-                    Rows needing attention
+                    Items needing attention
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                    Review the reason for each row. Correct invalid data, retry temporary errors, or add unmatched media manually.
+                    Review the reason for each item. Correct invalid data, retry temporary errors, or add unmatched media manually.
                 </p>
             </div>
 
@@ -36,16 +36,16 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                 </div>
                 :
                 issueQuery.isError || !issueQuery.data ?
-                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive">
+                    <InlineErrorContainer>
                         Import issues could not be loaded.
-                    </div>
+                    </InlineErrorContainer>
                     :
                     <>
                         <div className="overflow-hidden rounded-xl border">
-                            <Table aria-label="Import row issues">
+                            <Table aria-label="Import item issues">
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Row</TableHead>
+                                        <TableHead>#</TableHead>
                                         <TableHead>Name</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Type</TableHead>
@@ -59,35 +59,33 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                                             <TableCell colSpan={6} className="h-24 text-center">
                                                 <EmptyState
                                                     icon={CheckCircle2}
-                                                    message="No row issues to display."
+                                                    message="No item issues to display."
                                                 />
                                             </TableCell>
                                         </TableRow>
                                     }
-                                    {issueQuery.data.items.map((item) => (
+                                    {issueQuery.data.items.map((item) =>
                                         <TableRow key={item.id}>
-                                            <TableCell>
+                                            <TableCell className="tabular-nums text-muted-foreground">
                                                 {item.rowNumber}
                                             </TableCell>
                                             <TableCell className="font-medium">
                                                 {item.name ?? DEFAULT_DASH_FALLBACK}
                                             </TableCell>
-                                            <TableCell>
-                                                {item.releaseDate ?? "—"}
-                                            </TableCell>
-                                            <TableCell className="capitalize">
-                                                {item.mediaType ?? DEFAULT_DASH_FALLBACK}
+                                            <TableCell className="tabular-nums">
+                                                {item.releaseDate ?? DEFAULT_DASH_FALLBACK}
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={item.status === ImportItemStatus.FAILED ? "destructive" : "secondary"}>
-                                                    {item.status}
-                                                </Badge>
+                                                {formatImportMediaType(item.mediaType)}
+                                            </TableCell>
+                                            <TableCell>
+                                                <ImportItemStatusBadge status={item.status}/>
                                             </TableCell>
                                             <TableCell className="max-w-xl whitespace-normal text-muted-foreground">
                                                 {item.statusReason}
                                             </TableCell>
                                         </TableRow>
-                                    ))}
+                                    )}
                                 </TableBody>
                             </Table>
                         </div>

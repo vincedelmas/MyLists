@@ -50,7 +50,7 @@ const createTvRefreshCandidates = (repository: TvRepository, provider: ExternalM
 };
 
 
-const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition): ExternalMediaProvider<UpsertTvWithDetails> => {
+const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) => {
     const { identity, ingestion } = definition;
 
     const tmdbIdentities: TmdbMediaIdentities = {
@@ -69,13 +69,22 @@ const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition): External
     };
 
     return {
-        async search(query, page = 1, advancedFilters) {
+        async search(query: string, page = 1, advancedFilters?: Parameters<ExternalMediaProvider<UpsertTvWithDetails>["search"]>[2]) {
             const tmdbFilters = advancedFilters?.provider === ApiProviderType.TMDB
                 ? advancedFilters
                 : undefined;
 
             const raw = await tmdb.search(query, page, tmdbFilters);
             return tmdbTransformer.transformSearchResults(raw, tmdbIdentities);
+        },
+
+        findTvByImdbId(imdbId: string) {
+            return tmdb.findTvByImdbId(imdbId);
+        },
+
+        async classifyTvByApiId(apiId: number | string) {
+            const raw = await tmdb.getTvDetails(Number(apiId));
+            return tmdbTransformer.classifyTmdbTvMediaType(raw);
         },
 
         async getDetails(apiId) {
@@ -91,16 +100,22 @@ const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition): External
         getChangedIds() {
             return tmdb.getTvChangedIds();
         },
+    } satisfies ExternalMediaProvider<UpsertTvWithDetails> & {
+        findTvByImdbId(imdbId: string): ReturnType<TmdbApi["findTvByImdbId"]>;
+        classifyTvByApiId(apiId: number | string): Promise<ReturnType<typeof tmdbTransformer.classifyTmdbTvMediaType>>;
     };
 };
 
 
-export const createTmdbSeriesProvider = (tmdb: TmdbApi): ExternalMediaProvider<UpsertTvWithDetails> => {
+export type TmdbTvProvider = ReturnType<typeof createTmdbTvProvider>;
+
+
+export const createTmdbSeriesProvider = (tmdb: TmdbApi): TmdbTvProvider => {
     return createTmdbTvProvider(tmdb, seriesServerDefinition);
 };
 
 
-export const createTmdbAnimeProvider = (tmdb: TmdbApi): ExternalMediaProvider<UpsertTvWithDetails> => {
+export const createTmdbAnimeProvider = (tmdb: TmdbApi): TmdbTvProvider => {
     return createTmdbTvProvider(tmdb, animeServerDefinition);
 };
 

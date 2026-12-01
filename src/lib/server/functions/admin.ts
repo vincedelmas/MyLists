@@ -23,7 +23,7 @@ import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware}
 import {
     adminApiMonitoringSchema,
     adminImportsSchema,
-    importJobIssuesSchema,
+    importJobItemsSchema,
     adminDeleteArchivedTaskSchema,
     adminPostUpdateUserSchema,
     adminRefreshSchema,
@@ -99,7 +99,7 @@ export const getAdminImports = createServerFn({ method: "GET" })
 
 export const getAdminImportIssues = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(importJobIssuesSchema)
+    .validator(importJobItemsSchema)
     .handler(async ({ data: { jobId, page, perPage } }) => {
         const { services } = await getContainer();
         return services.imports.getIssuesForAdmin(jobId, page, perPage);

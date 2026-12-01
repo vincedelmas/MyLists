@@ -1,11 +1,18 @@
 import * as z from "zod";
 import {createInsertSchema} from "drizzle-orm/zod";
-import {MediaType, TvMediaType} from "@/lib/utils/enums";
+import {ApiProviderType, MediaType, TvMediaType} from "@/lib/utils/enums";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
 import {anime, animeList, series, seriesList} from "@/lib/server/database/schema";
 import {type TvSeasonState, tvSeasonStatesSchema} from "@/lib/schemas/tv-seasons.schema";
-import {minimalMyListsCSVSchema, MYLISTS_CSV_VERSION} from "@/lib/server/domain/imports/mylists-format";
-import {importCommentSchema, importExternalNumericIdSchema, importFavoriteSchema, importTotalSchema} from "@/lib/server/domain/imports/import-list-validation";
+import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
+import {
+    importCommentSchema,
+    importExternalNumericIdSchema,
+    importFavoriteSchema,
+    importImdbIdSchema,
+    importProgressSchema,
+    importRatingSchema
+} from "@/lib/server/domain/imports/import-list-validation";
 
 
 type Series = typeof series.$inferSelect;
@@ -34,35 +41,17 @@ export type UpdateTvWithDetails = Omit<UpsertTvWithDetails, "mediaData"> & {
 
 
 const tvListSchemaOverrides = (mediaType: TvMediaType) => ({
+    rating: importRatingSchema,
     comment: importCommentSchema,
     favorite: importFavoriteSchema,
     status: mediaStatusSchema(mediaType),
+    firstWatchProgress: importProgressSchema,
+    seasons: tvSeasonStatesSchema.nullish().transform(value => value ?? undefined),
 });
 
 
-const seasonalImportFields = {
-    firstWatchProgress: importTotalSchema.nonoptional(),
-    seasons: z.preprocess((value) => {
-        if (typeof value !== "string") return value;
-        try {
-            return JSON.parse(value);
-        }
-        catch {
-            return value;
-        }
-    }, tvSeasonStatesSchema),
-};
-
-
-const seriesCSVListSchema = createInsertSchema(seriesList).extend({
-    ...tvListSchemaOverrides(MediaType.SERIES),
-    ...seasonalImportFields,
-});
-
-const animeCSVListSchema = createInsertSchema(animeList).extend({
-    ...tvListSchemaOverrides(MediaType.ANIME),
-    ...seasonalImportFields,
-});
+const seriesImportListSchema = createInsertSchema(seriesList).extend(tvListSchemaOverrides(MediaType.SERIES));
+const animeImportListSchema = createInsertSchema(animeList).extend(tvListSchemaOverrides(MediaType.ANIME));
 
 
 const seriesFinalListInsertSchema = createInsertSchema(seriesList).extend({
@@ -81,11 +70,10 @@ const animeFinalListInsertSchema = createInsertSchema(animeList).extend({
 });
 
 
-const seriesImportPayloadSchema = seriesCSVListSchema.omit({
+const seriesImportPayloadSchema = seriesImportListSchema.omit({
     id: true,
     redo: true,
     total: true,
-    rating: true,
     userId: true,
     mediaId: true,
     addedAt: true,
@@ -94,14 +82,15 @@ const seriesImportPayloadSchema = seriesCSVListSchema.omit({
     currentSeason: true,
     currentEpisode: true,
     releaseNotificationsEnabled: true,
+}).extend({
+    imdbId: importImdbIdSchema,
 });
 
 
-const animeImportPayloadSchema = animeCSVListSchema.omit({
+const animeImportPayloadSchema = animeImportListSchema.omit({
     id: true,
     redo: true,
     total: true,
-    rating: true,
     userId: true,
     mediaId: true,
     addedAt: true,
@@ -110,6 +99,8 @@ const animeImportPayloadSchema = animeCSVListSchema.omit({
     currentSeason: true,
     currentEpisode: true,
     releaseNotificationsEnabled: true,
+}).extend({
+    imdbId: importImdbIdSchema,
 });
 
 
@@ -119,15 +110,22 @@ export const tvImportPayloadSchema = z.union([seriesImportPayloadSchema, animeIm
 export const tvFinalListInsertSchema = z.union([seriesFinalListInsertSchema, animeFinalListInsertSchema]);
 
 
-export const seriesMyListsCSVRowSchema = minimalMyListsCSVSchema.extend({
+export const seriesImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal(MediaType.SERIES),
     externalApiId: importExternalNumericIdSchema,
     ...seriesImportPayloadSchema.shape,
-    formatVersion: z.literal(MYLISTS_CSV_VERSION),
-});
+}).superRefine(refineImportIdentity(ApiProviderType.TMDB));
 
 
-export const animeMyListsCSVRowSchema = minimalMyListsCSVSchema.extend({
+export const animeImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal(MediaType.ANIME),
     externalApiId: importExternalNumericIdSchema,
     ...animeImportPayloadSchema.shape,
-    formatVersion: z.literal(MYLISTS_CSV_VERSION),
-});
+}).superRefine(refineImportIdentity(ApiProviderType.TMDB));
+
+
+export const autoTvImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal("tv"),
+    externalApiId: importExternalNumericIdSchema,
+    ...seriesImportPayloadSchema.shape,
+}).superRefine(refineImportIdentity(ApiProviderType.TMDB));

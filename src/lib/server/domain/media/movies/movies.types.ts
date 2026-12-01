@@ -1,13 +1,14 @@
 import * as z from "zod";
-import {MediaType} from "@/lib/utils/enums";
 import {createInsertSchema} from "drizzle-orm/zod";
+import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import {movies, moviesList} from "@/lib/server/database/schema";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
-import {minimalMyListsCSVSchema} from "@/lib/server/domain/imports/mylists-format";
+import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
     importCommentSchema,
     importExternalNumericIdSchema,
     importFavoriteSchema,
+    importImdbIdSchema,
     importRatingSchema,
     importRedoSchema,
     importTotalSchema
@@ -35,7 +36,7 @@ export const moviesFinalListInsertSchema = createInsertSchema(moviesList).extend
 });
 
 
-const moviesCSVListSchema = createInsertSchema(moviesList).extend({
+const moviesImportListSchema = createInsertSchema(moviesList).extend({
     redo: importRedoSchema,
     total: importTotalSchema,
     rating: importRatingSchema,
@@ -45,7 +46,7 @@ const moviesCSVListSchema = createInsertSchema(moviesList).extend({
 });
 
 
-export const moviesImportPayloadSchema = moviesCSVListSchema.omit({
+export const moviesImportPayloadSchema = moviesImportListSchema.omit({
     id: true,
     userId: true,
     mediaId: true,
@@ -53,10 +54,13 @@ export const moviesImportPayloadSchema = moviesCSVListSchema.omit({
     customCover: true,
     lastUpdated: true,
     releaseNotificationsEnabled: true,
+}).extend({
+    imdbId: importImdbIdSchema,
 });
 
 
-export const moviesMyListsCSVRowSchema = minimalMyListsCSVSchema.extend({
-    ...moviesImportPayloadSchema.shape,
+export const moviesImportItemSchema = myListsImportBaseItemSchema.extend({
+    mediaType: z.literal(MediaType.MOVIES),
     externalApiId: importExternalNumericIdSchema,
-});
+    ...moviesImportPayloadSchema.shape,
+}).superRefine(refineImportIdentity(ApiProviderType.TMDB));

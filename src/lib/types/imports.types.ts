@@ -1,16 +1,14 @@
-import type {ImportCsvType} from "@/lib/schemas/imports.schema";
-import {ImportItemStatus, ImportSource, MediaType} from "@/lib/utils/enums";
 import type {importItems} from "@/lib/server/database/schema/imports.schema";
+import {ImportItemStatus, type ImportMediaType, type MediaType} from "@/lib/utils/enums";
 
 
-type ImportParser = (contents: string, fileType?: ImportCsvType) => ParsedImport;
-
+export type ImportParser = (contents: string) => ParsedImport;
 export type ParsedImportItem = Omit<typeof importItems.$inferInsert, "jobId">;
-export type ImportParserRegistry = Partial<Record<ImportSource, ImportParser>>;
-export type ImportItemsSelect = Omit<typeof importItems.$inferSelect, "mediaType"> & { mediaType: MediaType };
+export type ImportItemsSelect = Omit<typeof importItems.$inferSelect, "mediaType"> & { mediaType: ImportMediaType };
 
 
 export interface ParsedImport {
+    source: string;
     totalCount: number;
     failedCount: number;
     items: ParsedImportItem[];
@@ -20,6 +18,7 @@ export interface ParsedImport {
 export interface ImportJobCounterDelta {
     failedCount: number;
     skippedCount: number;
+    existingCount: number;
     completedCount: number;
     processedCount: number;
 }
@@ -31,19 +30,12 @@ export interface MatchedImportItem {
 }
 
 
-export interface ExternalResolverResult {
-    failed: ImportItemOutcome[];
-    matched: MatchedImportItem[];
-    skipped: ImportItemOutcome[];
-    unresolved: ImportItemsSelect[];
-}
-
-
 export type ImportItemOutcome = {
     itemId: number;
+    mediaType?: MediaType;
     matchedMediaId: number;
     statusReason?: string | null;
-    status: typeof ImportItemStatus.COMPLETED;
+    status: typeof ImportItemStatus.COMPLETED | typeof ImportItemStatus.EXISTING;
 } | {
     itemId: number;
     statusReason: string;

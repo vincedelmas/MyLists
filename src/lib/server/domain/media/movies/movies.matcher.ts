@@ -2,10 +2,8 @@ import {ApiProviderType, MediaType, Status} from "@/lib/utils/enums";
 import type {MoviesService} from "@/lib/server/domain/media/movies/movies.service";
 import type {TmdbMoviesProvider} from "@/lib/server/api-providers/tmdb-movies.provider";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
-import {createImportListWriter, createMediaMatcher} from "@/lib/server/domain/imports/matchers/media.matcher";
-import {filterImportCandidates, matchExternalItems} from "@/lib/server/domain/imports/matchers/external-matcher";
 import {moviesFinalListInsertSchema, moviesImportPayloadSchema} from "@/lib/server/domain/media/movies/movies.types";
-import {internalApiIdMatcher, internalNameDateMatcher} from "@/lib/server/domain/imports/matchers/internal-matchers";
+import {createMediaMatcher, filterImportCandidates, parseImportReleaseYear} from "@/lib/server/domain/imports/media.matcher";
 
 
 export const createMoviesMatcher = (
@@ -13,48 +11,47 @@ export const createMoviesMatcher = (
     moviesProvider: Pick<TmdbMoviesProvider, "search" | "findMovieIdsByImdbId">,
     moviesIngestion: MediaIngestionService,
 ) => createMediaMatcher({
-    internalMatchers: [
-        internalApiIdMatcher(ApiProviderType.TMDB, moviesService),
-        internalNameDateMatcher(moviesService, ApiProviderType.TMDB),
-    ],
-    externalMatchers: [{
-        match: (items) => matchExternalItems({
-            items,
-            mediaLabel: "Movie",
-            resultBatchSize: 50,
-            resolveItem: async item => {
-                if (item.externalApiSource === ApiProviderType.TMDB && item.externalApiId) {
-                    return { mediaId: await moviesIngestion.storeFromExternal(item.externalApiId, false) };
-                }
+    mediaLabel: "Movie",
+    mediaService: moviesService,
+    apiProvider: ApiProviderType.TMDB,
+    resolveExternal: async (item) => {
+        if (item.externalApiSource === ApiProviderType.TMDB && item.externalApiId) {
+            return { mediaId: await moviesIngestion.storeFromExternal(item.externalApiId, false) };
+        }
 
-                const imdbId: string | undefined = item.payload.imdbId;
-                if (!imdbId && !item.name) return { statusReason: "Movie API match not found" };
+        const imdbId: string | undefined = item.payload.imdbId;
+        if (!imdbId && !item.name) return { statusReason: "Movie API match not found" };
 
-                const candidateIds = imdbId
-                    ? await moviesProvider.findMovieIdsByImdbId(imdbId)
-                    : filterImportCandidates((await moviesProvider.search(item.name!)).data, MediaType.MOVIES, item.releaseDate, item.name!)
-                        .map(candidate => candidate.id);
+        const releaseYear = parseImportReleaseYear(item.releaseDate);
+        const candidateIds = imdbId
+            ? await moviesProvider.findMovieIdsByImdbId(imdbId)
+            : filterImportCandidates(
+                (await moviesProvider.search(item.name!, 1, {
+                    provider: ApiProviderType.TMDB,
+                    mediaType: MediaType.MOVIES,
+                    ...(releaseYear !== undefined ? { releaseYear } : {}),
+                })).data,
+                MediaType.MOVIES,
+                item.releaseDate,
+                item.name!,
+            ).map(candidate => candidate.id);
 
-                if (candidateIds.length === 0) {
-                    return { statusReason: imdbId ? `No TMDB movie found for IMDb ID ${imdbId}` : "Movie API match not found" };
-                }
-                if (candidateIds.length > 1) {
-                    return { statusReason: imdbId ? `Multiple TMDB movies found for IMDb ID ${imdbId}` : "Movie API match is ambiguous" };
-                }
+        if (candidateIds.length === 0) {
+            return { statusReason: imdbId ? `No TMDB movie found for IMDb ID ${imdbId}` : "Movie API match not found" };
+        }
 
-                return { mediaId: await moviesIngestion.storeFromExternal(candidateIds[0], !!imdbId) };
-            },
-        }),
-    }],
-    listWriter: createImportListWriter({
-        insertRows: moviesService.bulkInsertUserMedia,
-        toRow: (userId, { item, mediaId }) => {
-            const payload = moviesImportPayloadSchema.parse(item.payload);
+        if (candidateIds.length > 1) {
+            return { statusReason: imdbId ? `Multiple TMDB movies found for IMDb ID ${imdbId}` : "Movie API match is ambiguous" };
+        }
 
-            const redo = payload.redo ?? 0;
-            const total = payload.total ?? (payload.status === Status.COMPLETED ? 1 + redo : 0);
+        return { mediaId: await moviesIngestion.storeFromExternal(candidateIds[0], true) };
+    },
+    toRow: (userId, { item, mediaId }) => {
+        const { imdbId: _imdbId, ...payload } = moviesImportPayloadSchema.parse(item.payload);
 
-            return moviesFinalListInsertSchema.parse({ userId, mediaId, ...payload, redo, total });
-        },
-    }),
+        const redo = payload.status === Status.PLANNED ? 0 : (payload.redo ?? 0);
+        const total = payload.total ?? (payload.status === Status.COMPLETED ? 1 + redo : 0);
+
+        return moviesFinalListInsertSchema.parse({ userId, mediaId, ...payload, redo, total });
+    },
 });

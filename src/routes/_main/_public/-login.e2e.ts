@@ -18,11 +18,11 @@ test("signs in, persists the session, and protects pages after logout", async ({
     await page.getByRole("button", { name: "Login", exact: true }).click();
 
     await expect(page).toHaveURL("/settings/imports");
-    await expect(page.getByRole("heading", { name: "Upload MyLists JSON File" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import a MyLists JSON file" })).toBeVisible();
 
     await page.reload();
     await expect(page).toHaveURL("/settings/imports");
-    await expect(page.getByRole("heading", { name: "Upload MyLists JSON File" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Import a MyLists JSON file" })).toBeVisible();
 
     await page.locator('nav button[aria-haspopup="menu"]').last().click();
     await page.getByRole("menuitem", { name: "Logout" }).click();

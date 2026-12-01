@@ -15,7 +15,7 @@ vi.mock("@/lib/server/database/db", () => ({
 }));
 
 
-describe("BookMergeRepository book merging", () => {
+describe("AdminBookMergeRepository book merging", () => {
     let sqlite: Database;
 
     beforeEach(() => {

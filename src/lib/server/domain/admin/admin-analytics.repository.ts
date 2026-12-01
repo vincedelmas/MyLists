@@ -11,7 +11,7 @@ import {getCollectionMediaTypesSelection} from "@/lib/server/domain/collections/
 
 
 export class AdminAnalyticsRepository {
-    static async getUserMediaAddedAndUpdatedForAdmin(mediaType: MediaType) {
+    static async getUserMediaAddedAndUpdated(mediaType: MediaType) {
         const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
 
         const [addedThisMonth] = await getDbClient()
@@ -150,7 +150,7 @@ export class AdminAnalyticsRepository {
         };
     }
 
-    static async getPaginatedDynamicListsForAdmin(data: SearchType) {
+    static async getPaginatedDynamicLists(data: SearchType) {
         const search = data.search?.trim();
         const title = sql<string>`json_extract(${dynamicLists.spec}, '$.title')`;
 
@@ -217,7 +217,7 @@ export class AdminAnalyticsRepository {
         });
     }
 
-    static async getPaginatedCollectionsForAdmin(data: SearchType) {
+    static async getPaginatedCollections(data: SearchType) {
         const sortDesc = data.sortDesc ?? true;
         const search = data.search?.trim() ?? "";
 

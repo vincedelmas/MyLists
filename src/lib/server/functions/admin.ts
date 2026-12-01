@@ -146,7 +146,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
         const { services } = await getContainer();
-        return services.admin.getUserOverviewForAdmin();
+        return services.admin.getUserOverview();
     });
 
 
@@ -171,7 +171,7 @@ export const getAdminMediaOverview = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
         const { services } = await getContainer();
-        return services.admin.getMediaOverviewForAdmin();
+        return services.admin.getMediaOverview();
     });
 
 
@@ -179,7 +179,7 @@ export const getAdminListsOverview = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
         const { services } = await getContainer();
-        return services.admin.getListsOverviewForAdmin();
+        return services.admin.getListsOverview();
     });
 
 
@@ -188,7 +188,7 @@ export const getAdminLists = createServerFn({ method: "GET" })
     .validator(adminListsSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
-        return services.admin.getPaginatedListsForAdmin(data);
+        return services.admin.getPaginatedLists(data);
     });
 
 
@@ -197,7 +197,7 @@ export const getAdminAllUsers = createServerFn({ method: "GET" })
     .validator(searchTypeSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
-        return services.admin.getPaginatedUsersForAdmin(data);
+        return services.admin.getPaginatedUsers(data);
     });
 
 
@@ -215,7 +215,7 @@ export const postAdminUpdateUser = createServerFn({ method: "POST" })
     .validator(adminPostUpdateUserSchema)
     .handler(async ({ data: { userId, payload } }) => {
         const { services } = await getContainer();
-        return services.admin.updateUserForAdmin(userId, payload);
+        return services.admin.updateUser(userId, payload);
     });
 
 

@@ -34,7 +34,7 @@ export class AdminService {
     ) {
     }
 
-    async getUserOverviewForAdmin() {
+    async getUserOverview() {
         const mcpConnectedUsers = getMcpConnectedUsers();
         const userStats = await AdminUsersRepository.getUserStats();
         const recentUsers = await AdminUsersRepository.getActiveUsers(20);
@@ -53,11 +53,11 @@ export class AdminService {
         };
     }
 
-    async getPaginatedUsersForAdmin(data: SearchType) {
+    async getPaginatedUsers(data: SearchType) {
         return AdminUsersRepository.getPaginatedUsers(data);
     }
 
-    async updateUserForAdmin(userId: number | undefined, payload: AdminUpdatePayload) {
+    async updateUser(userId: number | undefined, payload: AdminUpdatePayload) {
         const { deleteUser, ...updatePayload } = payload;
 
         if (!userId && (updatePayload.showUpdateModal !== undefined || updatePayload.showOnboarding !== undefined)) {
@@ -70,12 +70,7 @@ export class AdminService {
             return this.accountService.deleteUserAccount({ userId, type: "manual" });
         }
 
-        const allowedKeys = new Set<keyof typeof updatePayload>(["emailVerified", "role", "privacy", "showOnboarding", "showUpdateModal"]);
-        const isValidPayload = Object.keys(updatePayload).every((k) => allowedKeys.has(k as keyof typeof updatePayload));
-
-        if (!isValidPayload) {
-            throw new FormattedError("Invalid payload");
-        }
+        if (Object.keys(updatePayload).length === 0) return;
 
         await AdminUsersRepository.updateUser(userId, updatePayload);
     }
@@ -154,9 +149,9 @@ export class AdminService {
         }
     }
 
-    async getMediaOverviewForAdmin() {
+    async getMediaOverview() {
         const mediaStats = await Promise.all(Object.values(MediaType).map(async (mediaType) => {
-            const { added, updated } = await AdminAnalyticsRepository.getUserMediaAddedAndUpdatedForAdmin(mediaType);
+            const { added, updated } = await AdminAnalyticsRepository.getUserMediaAddedAndUpdated(mediaType);
             return { mediaType, added, updated };
         }));
 
@@ -174,7 +169,7 @@ export class AdminService {
         };
     }
 
-    async getListsOverviewForAdmin() {
+    async getListsOverview() {
         const [overview, dynamicLists, createdPerMonth] = await Promise.all([
             AdminAnalyticsRepository.getCollectionsOverview(),
             AdminAnalyticsRepository.getDynamicListsOverview(),
@@ -201,10 +196,10 @@ export class AdminService {
         };
     }
 
-    async getPaginatedListsForAdmin(data: AdminListsSearch) {
+    async getPaginatedLists(data: AdminListsSearch) {
         return data.listType === "dynamic"
-            ? AdminAnalyticsRepository.getPaginatedDynamicListsForAdmin(data)
-            : AdminAnalyticsRepository.getPaginatedCollectionsForAdmin(data);
+            ? AdminAnalyticsRepository.getPaginatedDynamicLists(data)
+            : AdminAnalyticsRepository.getPaginatedCollections(data);
     }
 
     async getMediaRefreshStats({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminMediaRefreshStatsParams = {}) {

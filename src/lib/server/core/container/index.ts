@@ -121,6 +121,7 @@ async function initContainer(): Promise<AppContainer> {
         mediaModule.registries.mediaStatistics,
     );
 
+    const accountService = new AccountService(repositories.account, inactiveAccountService);
     const achievementsService = new AchievementsService(repositories.achievements, mediaModule.registries.mediaAchievements, cacheManager);
 
     const providerModule = setupProviderModule(mediaModule, apiClients);
@@ -136,18 +137,18 @@ async function initContainer(): Promise<AppContainer> {
         services: {
             stats: statsService,
             social: socialService,
+            account: accountService,
             activity: activityService,
+            achievements: achievementsService,
             updateHistory: updateHistoryService,
             authorization: authorizationService,
             notifications: notificationsService,
             inactiveAccount: inactiveAccountService,
             mediadle: new MediadleService(repositories.mediadle),
-            achievements: achievementsService,
-            account: new AccountService(repositories.account, inactiveAccountService),
             tasteSimilarity: new TasteSimilarityService(repositories.tasteSimilarity),
             profile: new ProfileService(repositories.profile, mediaModule.registries.mediaService),
             featureVotes: new FeatureVotesService(repositories.featureVotes, notificationsService),
-            admin: new AdminService(statsService, mediaModule.registries.mediaStatistics),
+            admin: new AdminService(accountService, statsService, mediaModule.registries.mediaStatistics),
             whichCameFirst: new WcfService(repositories.whichCameFirst, mediaModule.registries.mediaService),
             yearRecap: new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository),
             collections: new CollectionsService(authorizationService, repositories.collections, mediaModule.registries.mediaService),

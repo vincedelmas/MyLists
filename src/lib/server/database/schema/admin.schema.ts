@@ -2,10 +2,9 @@ import {sql} from "drizzle-orm";
 import {MediaType} from "@/lib/utils/enums";
 import {TaskResult} from "@/lib/types/tasks.types";
 import {user} from "@/lib/server/database/schema/auth.schema";
-import {books} from "@/lib/server/database/schema/media/books.schema";
 import {YearRecapReleaseMode} from "@/lib/types/year-recap.types";
+import {books} from "@/lib/server/database/schema/media/books.schema";
 import {customJson, dateAsString} from "@/lib/server/database/custom-types";
-import type {BookMergeSuggestionConfidence, BookMergeSuggestionStatus} from "@/lib/types/admin.types";
 import {check, index, integer, primaryKey, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
 
 
@@ -105,8 +104,8 @@ export const bookMergeSuggestion = snakeCase.table("book_merge_suggestion", {
     reason: text("reason").notNull(),
     groupKey: text("group_key").notNull(),
     createdAt: text("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-    confidence: text("confidence").$type<BookMergeSuggestionConfidence>().notNull(),
-    status: text("status").$type<BookMergeSuggestionStatus>().default("pending").notNull(),
+    confidence: text("confidence").$type<"high" | "medium" | "low">().notNull(),
+    status: text("status").$type<"pending" | "dismissed">().default("pending").notNull(),
 }, (table) => [
     uniqueIndex("ux_book_merge_suggestion_group_key").on(table.groupKey),
     index("ix_book_merge_suggestion_status_created_at").on(table.status, table.createdAt),

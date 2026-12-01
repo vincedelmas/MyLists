@@ -9,7 +9,6 @@ import {Footer} from "@/lib/client/components/general/Footer";
 import {useNProgress} from "@/lib/client/hooks/use-nprogress";
 import {NotFound} from "@/lib/client/components/general/NotFound";
 import {ReactQueryDevtools} from "@tanstack/react-query-devtools";
-import {TooltipProvider} from "@/lib/client/components/ui/tooltip";
 import {NavLoader} from "@/lib/client/components/general/NavLoader";
 import {AuthSessionSync} from "@/lib/client/components/general/AuthSessionSync";
 import {PostHogAuthSync} from "@/lib/client/components/general/PostHogAuthSync";
@@ -143,14 +142,12 @@ function RootComponent() {
 
     return (
         <>
-            <TooltipProvider>
-                <PostHogAuthSync/>
-                <AuthSessionSync/>
-                <Toaster/>
-                <AchievementToastHost/>
-                <ConfirmDialogHost/>
-                <Outlet/>
-            </TooltipProvider>
+            <PostHogAuthSync/>
+            <AuthSessionSync/>
+            <Toaster/>
+            <AchievementToastHost/>
+            <ConfirmDialogHost/>
+            <Outlet/>
 
             {import.meta.env.DEV &&
                 <ReactQueryDevtools

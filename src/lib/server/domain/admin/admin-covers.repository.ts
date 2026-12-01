@@ -8,7 +8,7 @@ import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 
 
-export class MissingCoversRepository {
+export class AdminCoversRepository {
     static async getMissingCovers({ mediaType, search, ...pagination }: AdminMissingCoversSearch) {
         const db = getDbClient();
         const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;

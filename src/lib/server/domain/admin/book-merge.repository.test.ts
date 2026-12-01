@@ -4,11 +4,15 @@ import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/lib/utils/enums";
-import {BookMergeRepository} from "@/lib/server/domain/admin/book-merge.repository";
+import {AdminBookMergeRepository} from "@/lib/server/domain/admin/admin-book-merge.repository";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof createDrizzleClient> }));
-vi.mock("@/lib/server/database/db", () => ({ get db() { return dbContext.db; } }));
+vi.mock("@/lib/server/database/db", () => ({
+    get db() {
+        return dbContext.db;
+    }
+}));
 
 
 describe("BookMergeRepository book merging", () => {
@@ -27,7 +31,16 @@ describe("BookMergeRepository book merging", () => {
 
         dbContext.db.insert(schema.books).values([
             { id: 10, apiId: "work-a", name: "Dune", imageCover: "dune-en.jpg", pages: 412, language: "en", publishers: "Chilton", releaseDate: "1965-08-01" },
-            { id: 20, apiId: "work-b", name: "Dune (Edition Française)", imageCover: "dune-fr.jpg", pages: 720, language: "fr", publishers: "Robert Laffont", releaseDate: "2020-01-01" },
+            {
+                id: 20,
+                apiId: "work-b",
+                name: "Dune (Edition Française)",
+                imageCover: "dune-fr.jpg",
+                pages: 720,
+                language: "fr",
+                publishers: "Robert Laffont",
+                releaseDate: "2020-01-01"
+            },
         ]).run();
     });
 
@@ -54,15 +67,15 @@ describe("BookMergeRepository book merging", () => {
             userId: 1, mediaId: 30, status: Status.PLANNED, customTitle: "Duné!", customPages: 320,
         }).run();
 
-        const result = await BookMergeRepository.getBooksForAdminMerge({ view: "duplicates", search: "frank herbert" });
+        const result = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "duplicates", search: "frank herbert" });
         expect(result).toMatchObject({
             kind: "duplicates",
             total: 1,
             items: [{ books: [{ id: 30, usersCount: 1 }, { id: 10, usersCount: 0 }] }],
         });
 
-        BookMergeRepository.mergeBooks(30, [10]);
-        const afterMerge = await BookMergeRepository.getBooksForAdminMerge({ view: "duplicates" });
+        AdminBookMergeRepository.mergeBooks(30, [10]);
+        const afterMerge = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "duplicates" });
         expect(afterMerge).toMatchObject({ total: 0, items: [] });
     });
 
@@ -81,7 +94,7 @@ describe("BookMergeRepository book merging", () => {
             { mediaId: 30, name: "Zoe Author" },
         ]).run();
 
-        const authorDirectory = await BookMergeRepository.getBooksForAdminMerge({ view: "authors" });
+        const authorDirectory = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors" });
         expect(authorDirectory).toMatchObject({
             kind: "authors",
             total: 3,
@@ -92,14 +105,14 @@ describe("BookMergeRepository book merging", () => {
             ],
         });
 
-        const authors = await BookMergeRepository.getBooksForAdminMerge({ view: "authors", search: "HERBERT" });
+        const authors = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors", search: "HERBERT" });
         expect(authors).toMatchObject({
             kind: "authors",
             total: 1,
             items: [{ key: "frank herbert", name: "Frank Herbert", bookCount: 2 }],
         });
 
-        const authorBooks = await BookMergeRepository.getBooksForAdminMerge({
+        const authorBooks = await AdminBookMergeRepository.getBooksForAdminMerge({
             view: "authors", author: "frank herbert", page: 2, perPage: 1,
         });
         expect(authorBooks).toMatchObject({
@@ -109,7 +122,7 @@ describe("BookMergeRepository book merging", () => {
             items: [{ id: 20, name: "Dune (Edition Française)" }],
         });
 
-        const catalog = await BookMergeRepository.getBooksForAdminMerge({ view: "catalog", search: "#30" });
+        const catalog = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "catalog", search: "#30" });
         expect(catalog).toMatchObject({
             kind: "catalog",
             total: 1,
@@ -173,8 +186,26 @@ describe("BookMergeRepository book merging", () => {
         ).run();
 
         dbContext.db.insert(schema.userMediaMonthlyActivity).values([
-            { userId: 2, mediaId: 10, mediaType: MediaType.BOOKS, monthBucket: "2026-02", progressGained: 200, redoGained: 0, hadCompletion: false, lastActivityAt: "2026-02-10T10:00:00.000Z" },
-            { userId: 2, mediaId: 20, mediaType: MediaType.BOOKS, monthBucket: "2026-02", progressGained: 150, redoGained: 1, hadCompletion: true, lastActivityAt: "2026-02-20T10:00:00.000Z" },
+            {
+                userId: 2,
+                mediaId: 10,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-02",
+                progressGained: 200,
+                redoGained: 0,
+                hadCompletion: false,
+                lastActivityAt: "2026-02-10T10:00:00.000Z"
+            },
+            {
+                userId: 2,
+                mediaId: 20,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-02",
+                progressGained: 150,
+                redoGained: 1,
+                hadCompletion: true,
+                lastActivityAt: "2026-02-20T10:00:00.000Z"
+            },
         ]).run();
 
         const [col] = dbContext.db.insert(schema.collections).values({ ownerId: 2, title: "Classics", privacy: PrivacyType.PUBLIC }).returning().all();
@@ -201,7 +232,7 @@ describe("BookMergeRepository book merging", () => {
             },
         }).run();
 
-        const preview = BookMergeRepository.getBookMergePreview(10, [20]);
+        const preview = AdminBookMergeRepository.getBookMergePreview(10, [20]);
         expect(preview).toEqual({
             movedListEntries: 1,
             movedActivities: 0,
@@ -210,7 +241,7 @@ describe("BookMergeRepository book merging", () => {
             overlappingUsers: [{ id: 2, name: "bob" }],
         });
 
-        const result = BookMergeRepository.mergeBooks(10, [20]);
+        const result = AdminBookMergeRepository.mergeBooks(10, [20]);
         expect(result).toEqual({
             targetBookId: 10,
             mergedBookCount: 1,
@@ -289,7 +320,7 @@ describe("BookMergeRepository book merging", () => {
             },
         ]).run();
 
-        BookMergeRepository.mergeBooks(10, [20]);
+        AdminBookMergeRepository.mergeBooks(10, [20]);
 
         const aliceRows = dbContext.db.select().from(schema.booksList).where(eq(schema.booksList.userId, 1)).all();
         expect(aliceRows).toHaveLength(1);
@@ -309,15 +340,75 @@ describe("BookMergeRepository book merging", () => {
         // Alice: visible on target (#10), hidden on duplicate (#20) in 2026-03
         // Bob: hidden on target (#10), visible on duplicate (#20) in 2026-03; both hidden in 2026-04
         dbContext.db.insert(schema.userMediaMonthlyActivity).values([
-            { userId: 1, mediaId: 10, mediaType: MediaType.BOOKS, monthBucket: "2026-03", hidden: false, progressGained: 120, redoGained: 0, hadCompletion: false, lastActivityAt: "2026-03-10T10:00:00.000Z" },
-            { userId: 1, mediaId: 20, mediaType: MediaType.BOOKS, monthBucket: "2026-03", hidden: true, progressGained: 400, redoGained: 1, hadCompletion: true, lastActivityAt: "2026-03-20T10:00:00.000Z" },
-            { userId: 2, mediaId: 10, mediaType: MediaType.BOOKS, monthBucket: "2026-03", hidden: true, progressGained: 300, redoGained: 1, hadCompletion: true, lastActivityAt: "2026-03-05T10:00:00.000Z" },
-            { userId: 2, mediaId: 20, mediaType: MediaType.BOOKS, monthBucket: "2026-03", hidden: false, progressGained: 90, redoGained: 0, hadCompletion: false, lastActivityAt: "2026-03-15T10:00:00.000Z" },
-            { userId: 2, mediaId: 10, mediaType: MediaType.BOOKS, monthBucket: "2026-04", hidden: true, progressGained: 50, redoGained: 0, hadCompletion: false, lastActivityAt: "2026-04-01T10:00:00.000Z" },
-            { userId: 2, mediaId: 20, mediaType: MediaType.BOOKS, monthBucket: "2026-04", hidden: true, progressGained: 75, redoGained: 1, hadCompletion: true, lastActivityAt: "2026-04-12T10:00:00.000Z" },
+            {
+                userId: 1,
+                mediaId: 10,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-03",
+                hidden: false,
+                progressGained: 120,
+                redoGained: 0,
+                hadCompletion: false,
+                lastActivityAt: "2026-03-10T10:00:00.000Z"
+            },
+            {
+                userId: 1,
+                mediaId: 20,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-03",
+                hidden: true,
+                progressGained: 400,
+                redoGained: 1,
+                hadCompletion: true,
+                lastActivityAt: "2026-03-20T10:00:00.000Z"
+            },
+            {
+                userId: 2,
+                mediaId: 10,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-03",
+                hidden: true,
+                progressGained: 300,
+                redoGained: 1,
+                hadCompletion: true,
+                lastActivityAt: "2026-03-05T10:00:00.000Z"
+            },
+            {
+                userId: 2,
+                mediaId: 20,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-03",
+                hidden: false,
+                progressGained: 90,
+                redoGained: 0,
+                hadCompletion: false,
+                lastActivityAt: "2026-03-15T10:00:00.000Z"
+            },
+            {
+                userId: 2,
+                mediaId: 10,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-04",
+                hidden: true,
+                progressGained: 50,
+                redoGained: 0,
+                hadCompletion: false,
+                lastActivityAt: "2026-04-01T10:00:00.000Z"
+            },
+            {
+                userId: 2,
+                mediaId: 20,
+                mediaType: MediaType.BOOKS,
+                monthBucket: "2026-04",
+                hidden: true,
+                progressGained: 75,
+                redoGained: 1,
+                hadCompletion: true,
+                lastActivityAt: "2026-04-12T10:00:00.000Z"
+            },
         ]).run();
 
-        BookMergeRepository.mergeBooks(10, [20]);
+        AdminBookMergeRepository.mergeBooks(10, [20]);
 
         const aliceMar = dbContext.db.select().from(schema.userMediaMonthlyActivity).where(eq(schema.userMediaMonthlyActivity.userId, 1)).all();
         expect(aliceMar).toHaveLength(1);
@@ -363,7 +454,7 @@ describe("BookMergeRepository book merging", () => {
         ]).run();
 
         // Authors mode returns multi-book authors with unreviewed books
-        const initialBatch = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const initialBatch = AdminBookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(initialBatch).toMatchObject({
             mode: "authors",
             totalAuthors: 1,
@@ -383,7 +474,7 @@ describe("BookMergeRepository book merging", () => {
         });
 
         // Propose Dune EN + FR and mark Dune Messiah reviewed too; also include a nonexistent book
-        const proposed = BookMergeRepository.proposeBookMerges({
+        const proposed = AdminBookMergeRepository.proposeBookMerges({
             proposals: [
                 { targetBookId: 10, sourceBookIds: [20], confidence: "high", reason: "French edition of Dune." },
                 { targetBookId: 10, sourceBookIds: [999], confidence: "low", reason: "Missing book." },
@@ -395,10 +486,10 @@ describe("BookMergeRepository book merging", () => {
         expect(proposed.skipped).toEqual([{ targetBookId: 10, sourceBookIds: [999], reason: "book_not_found" }]);
 
         // All Frank Herbert books are now reviewed -> excluded from default authors batch, while Asimov remains in unreviewed mode
-        const afterReview = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const afterReview = AdminBookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(afterReview).toMatchObject({ totalAuthors: 0, authors: [] });
 
-        const unreviewedMode = BookMergeRepository.getBooksForLlmGrouping({ mode: "unreviewed", page: 1, includeReviewed: false });
+        const unreviewedMode = AdminBookMergeRepository.getBooksForLlmGrouping({ mode: "unreviewed", page: 1, includeReviewed: false });
         expect(unreviewedMode).toMatchObject({ total: 1, books: [{ id: 40, name: "Foundation", reviewed: false }] });
 
         // Adding a new book by Frank Herbert resurfaces him automatically for review with existingSuggestions included
@@ -407,7 +498,7 @@ describe("BookMergeRepository book merging", () => {
         }).run();
         dbContext.db.insert(schema.booksAuthors).values({ mediaId: 50, name: "Frank Herbert" }).run();
 
-        const resurfaced = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const resurfaced = AdminBookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(resurfaced).toMatchObject({
             totalAuthors: 1,
             authors: [{ name: "Frank Herbert", bookCount: 4, unreviewedCount: 1 }],
@@ -415,7 +506,7 @@ describe("BookMergeRepository book merging", () => {
         });
 
         // Admin UI suggestions view lists the pending suggestion
-        const uiSuggestions = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const uiSuggestions = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(uiSuggestions).toMatchObject({
             kind: "suggestions",
             total: 1,
@@ -430,27 +521,27 @@ describe("BookMergeRepository book merging", () => {
 
         // Dismissing prevents re-proposing the same group (even with swapped target/source)
         const suggestionId = uiSuggestions.kind === "suggestions" ? uiSuggestions.items[0].id : 0;
-        expect(BookMergeRepository.dismissBookMergeSuggestion(suggestionId)).toBe(true);
-        expect(BookMergeRepository.dismissBookMergeSuggestion(suggestionId)).toBe(false);
+        expect(AdminBookMergeRepository.dismissBookMergeSuggestion(suggestionId)).toBe(true);
+        expect(AdminBookMergeRepository.dismissBookMergeSuggestion(suggestionId)).toBe(false);
 
-        const reProposed = BookMergeRepository.proposeBookMerges({
+        const reProposed = AdminBookMergeRepository.proposeBookMerges({
             proposals: [{ targetBookId: 20, sourceBookIds: [10], confidence: "medium", reason: "Swapped order." }],
         });
         expect(reProposed.createdCount).toBe(0);
         expect(reProposed.skipped).toEqual([{ targetBookId: 20, sourceBookIds: [10], reason: "already_dismissed" }]);
 
         // Propose a new group with #50 and then merge #50 into #10 -> suggestion auto-cleans
-        BookMergeRepository.proposeBookMerges({
+        AdminBookMergeRepository.proposeBookMerges({
             proposals: [{ targetBookId: 10, sourceBookIds: [50], confidence: "high", reason: "Illustrated edition." }],
         });
-        BookMergeRepository.mergeBooks(10, [50]);
+        AdminBookMergeRepository.mergeBooks(10, [50]);
 
-        const afterMerge = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const afterMerge = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(afterMerge).toMatchObject({ kind: "suggestions", total: 0, pendingSuggestionsCount: 0, items: [] });
 
         // Resetting review markers clears book_merge_review
-        expect(BookMergeRepository.markBooksReviewed({ reset: true })).toEqual({ reset: true, clearedCount: 3 });
-        expect(BookMergeRepository.getBookMergeReviewProgress().reviewedBooks).toBe(0);
+        expect(AdminBookMergeRepository.markBooksReviewed({ reset: true })).toEqual({ reset: true, clearedCount: 3 });
+        expect(AdminBookMergeRepository.getBookMergeReviewProgress().reviewedBooks).toBe(0);
     });
 
     it("remaps overlapping suggestions to the surviving target book when merging", async () => {
@@ -460,7 +551,7 @@ describe("BookMergeRepository book merging", () => {
         ]).run();
 
         // Overlapping suggestions: (10, 20) and (20, 30), plus a third (20, 40) that collides with an existing (10, 40)
-        BookMergeRepository.proposeBookMerges({
+        AdminBookMergeRepository.proposeBookMerges({
             proposals: [
                 { targetBookId: 10, sourceBookIds: [20], confidence: "high", reason: "A+B" },
                 { targetBookId: 20, sourceBookIds: [30], confidence: "medium", reason: "B+C" },
@@ -470,9 +561,9 @@ describe("BookMergeRepository book merging", () => {
         });
 
         // Merge 20 (B) into 10 (A)
-        BookMergeRepository.mergeBooks(10, [20]);
+        AdminBookMergeRepository.mergeBooks(10, [20]);
 
-        const remaining = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const remaining = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(remaining).toMatchObject({
             kind: "suggestions",
             total: 2,
@@ -498,9 +589,9 @@ describe("BookMergeRepository book merging", () => {
         ).run();
 
         // Mark the first 60 books as reviewed, leaving only book #160 unreviewed
-        BookMergeRepository.markBooksReviewed({ bookIds: extraBooks.slice(0, 60).map(book => book.id) });
+        AdminBookMergeRepository.markBooksReviewed({ bookIds: extraBooks.slice(0, 60).map(book => book.id) });
 
-        const batch = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const batch = AdminBookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(batch.mode).toBe("authors");
         if (batch.mode === "authors" && "authors" in batch && batch.authors) {
             expect(batch.authors).toHaveLength(1);
@@ -521,7 +612,7 @@ describe("BookMergeRepository book merging", () => {
             { id: 40, apiId: "work-d", name: "Children of Dune", pages: 444, imageCover: "default.jpg" },
         ]).run();
 
-        const first = BookMergeRepository.getBooksForLlmGrouping({ mode: "unreviewed", limit: 2, page: 1, includeReviewed: false });
+        const first = AdminBookMergeRepository.getBooksForLlmGrouping({ mode: "unreviewed", limit: 2, page: 1, includeReviewed: false });
         expect(first).toMatchObject({
             mode: "unreviewed",
             total: 4,
@@ -530,9 +621,9 @@ describe("BookMergeRepository book merging", () => {
             books: [{ id: 10 }, { id: 20 }],
         });
 
-        BookMergeRepository.markBooksReviewed({ bookIds: [10, 20] });
+        AdminBookMergeRepository.markBooksReviewed({ bookIds: [10, 20] });
 
-        const withCursor = BookMergeRepository.getBooksForLlmGrouping({
+        const withCursor = AdminBookMergeRepository.getBooksForLlmGrouping({
             mode: "unreviewed", limit: 2, page: 1, cursor: 20, includeReviewed: false,
         });
         expect(withCursor).toMatchObject({
@@ -543,7 +634,7 @@ describe("BookMergeRepository book merging", () => {
             books: [{ id: 30 }, { id: 40 }],
         });
 
-        const withoutCursor = BookMergeRepository.getBooksForLlmGrouping({
+        const withoutCursor = AdminBookMergeRepository.getBooksForLlmGrouping({
             mode: "unreviewed", limit: 2, page: 1, includeReviewed: false,
         });
         expect(withoutCursor).toMatchObject({

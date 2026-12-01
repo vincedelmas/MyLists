@@ -18,7 +18,7 @@ vi.mock("@/lib/server/database/db", () => ({
 }));
 
 
-const { BookMergeRepository } = await import("@/lib/server/domain/admin/book-merge.repository");
+const { AdminBookMergeRepository } = await import("@/lib/server/domain/admin/admin-book-merge.repository");
 const { MediaMaintenanceRepository } = await import("@/lib/server/domain/maintenance/media-maintenance.repository");
 const { withTransaction } = await import("@/lib/server/database/async-storage");
 
@@ -148,7 +148,7 @@ describe("MediaMaintenanceRepository", () => {
         ]).run();
 
         // 2-book pending suggestion (1, 2), 3-book pending suggestion with target=2 (2, 1, 3), and dismissed (2, 4)
-        BookMergeRepository.proposeBookMerges({
+        AdminBookMergeRepository.proposeBookMerges({
             proposals: [
                 { targetBookId: 1, sourceBookIds: [2], confidence: "high", reason: "Two-book group" },
                 { targetBookId: 2, sourceBookIds: [1, 3], confidence: "medium", reason: "Three-book group" },
@@ -159,11 +159,11 @@ describe("MediaMaintenanceRepository", () => {
             .from(schema.bookMergeSuggestion)
             .where(eq(schema.bookMergeSuggestion.groupKey, "2,4"))
             .get()!.id;
-        BookMergeRepository.dismissBookMergeSuggestion(dismissedId);
+        AdminBookMergeRepository.dismissBookMergeSuggestion(dismissedId);
 
         withTransaction(() => MediaMaintenanceRepository.removeMediaByIds(MediaType.BOOKS, [2]));
 
-        const queue = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const queue = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(queue).toMatchObject({
             kind: "suggestions",
             total: 1,

@@ -1,44 +1,102 @@
 import {MediaType} from "@/lib/utils/enums";
+import type {SearchType} from "@/lib/schemas";
 import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {StatsService} from "@/lib/server/domain/stats/stats.service";
+import {AccountService} from "@/lib/server/domain/account/account.service";
+import {getMcpConnectedUsers} from "@/lib/server/domain/mcp/mcp.repository";
 import {MediaStatsRegistry} from "@/lib/server/domain/media/media.registries";
-import {BookMergeRepository} from "@/lib/server/domain/admin/book-merge.repository";
+import {AdminBookMergeRepository} from "@/lib/server/domain/admin/admin-book-merge.repository";
+import {AdminUsersRepository} from "@/lib/server/domain/admin/admin-users.repository";
 import {saveImageFromUrl, saveUploadedImage} from "@/lib/server/core/images/image-saver";
-import {MissingCoversRepository} from "@/lib/server/domain/admin/missing-covers.repository";
+import {AdminCoversRepository} from "@/lib/server/domain/admin/admin-covers.repository";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {AdminAnalyticsRepository} from "@/lib/server/domain/admin/admin-analytics.repository";
 import {AdminMonitoringRepository} from "@/lib/server/domain/admin/admin-monitoring.repository";
 import {flushProviderApiRedisRollups, getProviderApiRedisSnapshot} from "@/lib/server/core/api-monitoring";
 import {AdminApiMonitoringParams, AdminBookMergeResult, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
-import type {AdminBookMergeSearch, AdminListsSearch, AdminMergeBooks, AdminMissingCoversSearch, AdminUpdateMediaCover} from "@/lib/schemas/admin.schema";
+import type {
+    AdminBookMergeSearch,
+    AdminListsSearch,
+    AdminMergeBooks,
+    AdminMissingCoversSearch,
+    AdminUpdateMediaCover,
+    AdminUpdatePayload,
+} from "@/lib/schemas/admin.schema";
 
 
 export class AdminService {
     constructor(
+        private accountService: AccountService,
         private statsService: StatsService,
         private mediaStatsRegistry: MediaStatsRegistry,
     ) {
     }
 
+    async getUserOverviewForAdmin() {
+        const mcpConnectedUsers = getMcpConnectedUsers();
+        const userStats = await AdminUsersRepository.getUserStats();
+        const recentUsers = await AdminUsersRepository.getActiveUsers(20);
+        const usersPerPrivacy = await AdminUsersRepository.getUsersPerPrivacyValue();
+        const cumulativeUsersPerMonth = await AdminUsersRepository.getCumUsersPerMonth();
+
+        return {
+            ...userStats,
+            recentUsers,
+            usersPerPrivacy,
+            cumulativeUsersPerMonth,
+            mcpConnectedUsers: {
+                items: mcpConnectedUsers,
+                count: mcpConnectedUsers.length,
+            },
+        };
+    }
+
+    async getPaginatedUsersForAdmin(data: SearchType) {
+        return AdminUsersRepository.getPaginatedUsers(data);
+    }
+
+    async updateUserForAdmin(userId: number | undefined, payload: AdminUpdatePayload) {
+        const { deleteUser, ...updatePayload } = payload;
+
+        if (!userId && (updatePayload.showUpdateModal !== undefined || updatePayload.showOnboarding !== undefined)) {
+            return AdminUsersRepository.updateGlobalFlag(updatePayload);
+        }
+
+        if (!userId) return;
+
+        if (deleteUser) {
+            return this.accountService.deleteUserAccount({ userId, type: "manual" });
+        }
+
+        const allowedKeys = new Set<keyof typeof updatePayload>(["emailVerified", "role", "privacy", "showOnboarding", "showUpdateModal"]);
+        const isValidPayload = Object.keys(updatePayload).every((k) => allowedKeys.has(k as keyof typeof updatePayload));
+
+        if (!isValidPayload) {
+            throw new FormattedError("Invalid payload");
+        }
+
+        await AdminUsersRepository.updateUser(userId, updatePayload);
+    }
+
     async getMissingCovers(search: AdminMissingCoversSearch) {
-        return MissingCoversRepository.getMissingCovers(search);
+        return AdminCoversRepository.getMissingCovers(search);
     }
 
     async getBooksForMerge(search: AdminBookMergeSearch) {
-        return BookMergeRepository.getBooksForAdminMerge(search);
+        return AdminBookMergeRepository.getBooksForAdminMerge(search);
     }
 
     dismissBookMergeSuggestion(suggestionId: number) {
-        const dismissed = BookMergeRepository.dismissBookMergeSuggestion(suggestionId);
+        const dismissed = AdminBookMergeRepository.dismissBookMergeSuggestion(suggestionId);
         if (!dismissed) {
             throw new FormattedError("This suggestion is no longer pending. Refresh the list to continue.");
         }
     }
 
     getBookMergePreview({ targetBookId, sourceBookIds }: AdminMergeBooks) {
-        const existing = BookMergeRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
+        const existing = AdminBookMergeRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
         const existingIds = new Set(existing.map(book => book.id));
 
         if (!existingIds.has(targetBookId)) {
@@ -49,12 +107,12 @@ export class AdminService {
             throw new FormattedError("One or more selected source books no longer exist.");
         }
 
-        return BookMergeRepository.getBookMergePreview(targetBookId, sourceBookIds);
+        return AdminBookMergeRepository.getBookMergePreview(targetBookId, sourceBookIds);
     }
 
     mergeBooks({ targetBookId, sourceBookIds }: AdminMergeBooks): AdminBookMergeResult {
         return withTransaction(() => {
-            const existing = BookMergeRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
+            const existing = AdminBookMergeRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
             const existingIds = new Set(existing.map(book => book.id));
 
             if (!existingIds.has(targetBookId)) {
@@ -65,7 +123,7 @@ export class AdminService {
                 throw new FormattedError("One or more selected source books no longer exist. Refresh the list and try again.");
             }
 
-            const { recomputeStatsUserIds, ...result } = BookMergeRepository.mergeBooks(targetBookId, sourceBookIds);
+            const { recomputeStatsUserIds, ...result } = AdminBookMergeRepository.mergeBooks(targetBookId, sourceBookIds);
 
             if (recomputeStatsUserIds.length > 0) {
                 const userStats = this.mediaStatsRegistry.get(MediaType.BOOKS).computeAllUsersStats(recomputeStatsUserIds);
@@ -79,7 +137,7 @@ export class AdminService {
     async updateMissingCover({ mediaType, mediaId, imageUrl, imageFile }: AdminUpdateMediaCover) {
         const { coverDirectory: dirSaveName } = getServerMediaDefinition(mediaType).identity;
 
-        if (!MissingCoversRepository.hasMissingCover(mediaType, mediaId)) {
+        if (!AdminCoversRepository.hasMissingCover(mediaType, mediaId)) {
             throw new FormattedError("This media no longer needs a cover. Refresh the queue to continue.");
         }
 
@@ -91,7 +149,7 @@ export class AdminService {
             throw new FormattedError("Could not save this cover. Please choose another image.");
         }
 
-        if (!MissingCoversRepository.updateMissingCover(mediaType, mediaId, imageCover)) {
+        if (!AdminCoversRepository.updateMissingCover(mediaType, mediaId, imageCover)) {
             throw new FormattedError("A cover has already been added to this media. Refresh the queue to continue.");
         }
     }

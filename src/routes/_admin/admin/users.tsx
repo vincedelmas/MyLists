@@ -1,11 +1,12 @@
 import {Users} from "lucide-react";
+import {searchTypeSchema} from "@/lib/schemas";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {formatNumber} from "@/lib/utils/formatting/number";
+import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {searchTypeSchema, type AdminUpdatePayload} from "@/lib/schemas";
 import {UserPrompts} from "@/lib/client/components/admin/users/UserPrompts";
 import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {UserDirectory} from "@/lib/client/components/admin/users/UserDirectory";

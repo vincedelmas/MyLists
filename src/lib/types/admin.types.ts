@@ -51,7 +51,6 @@ export type AdminBookMergePreview = {
 };
 
 
-export type BookMergeSuggestionStatus = "pending" | "dismissed";
 export type BookMergeSuggestionConfidence = "high" | "medium" | "low";
 
 

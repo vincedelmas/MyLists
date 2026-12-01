@@ -11,6 +11,11 @@ import {and, asc, count, desc, eq, exists, gt, inArray, isNull, like, or, sql} f
 import type {AdminBookMergeItem, AdminBookMergePreview, AdminBookMergeReviewProgress, AdminBookMergeSuggestion} from "@/lib/types/admin.types";
 import type {AdminBooksForGroupingInput, AdminListBookMergeSuggestionsInput, AdminMarkBooksReviewedInput, AdminProposeBookMergesInput} from "@/lib/schemas/tool-schemas";
 import {
+    formatBookMergeGroupKey,
+    getBookMergeSuggestionBookIdsMap,
+    reconcileBookMergeSuggestionsOnBookRemoval,
+} from "@/lib/server/domain/maintenance/book-merge-reconciliation";
+import {
     bookMergeReview,
     bookMergeSuggestion,
     bookMergeSuggestionBook,
@@ -34,7 +39,7 @@ type DbClient = ReturnType<typeof getDbClient>;
 type AuthorReviewGroup = { name: string; bookIds: Set<number>; unreviewedIds: Set<number> };
 
 
-export class BookMergeRepository {
+export class AdminBookMergeRepository {
     static async getBooksForAdminMerge({ view, author, search, ...pagination }: AdminBookMergeSearch) {
         const db = getDbClient();
         const trimmed = search?.trim();
@@ -85,7 +90,7 @@ export class BookMergeRepository {
             }[]): AdminBookMergeSuggestion[] => {
                 if (rows.length === 0) return [];
 
-                const bookIdsBySuggestion = getSuggestionBookIdsMap(db, rows.map(row => row.id));
+                const bookIdsBySuggestion = getBookMergeSuggestionBookIdsMap(db, rows.map(row => row.id));
                 const bookIds = [...new Set([...bookIdsBySuggestion.values()].flat())];
                 const bookRows = bookIds.length > 0
                     ? db.select(selection).from(books).where(inArray(books.id, bookIds)).all()
@@ -115,7 +120,7 @@ export class BookMergeRepository {
                 });
             };
 
-            const reviewProgress = BookMergeRepository.getBookMergeReviewProgress();
+            const reviewProgress = AdminBookMergeRepository.getBookMergeReviewProgress();
 
             if (!trimmed) {
                 return {
@@ -752,7 +757,7 @@ export class BookMergeRepository {
                 inArray(whichCameFirstMedia.mediaId, sourceBookIds),
             )).run();
 
-        BookMergeRepository.reconcileBookMergeSuggestionsOnBookRemoval(sourceBookIds, targetBookId);
+        reconcileBookMergeSuggestionsOnBookRemoval(sourceBookIds, targetBookId);
 
         db.delete(books)
             .where(inArray(books.id, sourceBookIds))
@@ -765,112 +770,6 @@ export class BookMergeRepository {
             mergedBookCount: sourceBookIds.length,
             recomputeStatsUserIds: [...recomputeStatsUserIds],
         };
-    }
-
-    static reconcileBookMergeSuggestionsOnBookRemoval(removedBookIds: number[], replacementBookId?: number) {
-        if (removedBookIds.length === 0) return;
-
-        const db = getDbClient();
-        const removedIdSet = new Set(removedBookIds);
-
-        const affectedSuggestionIds = db
-            .selectDistinct({ suggestionId: bookMergeSuggestionBook.suggestionId })
-            .from(bookMergeSuggestionBook)
-            .where(inArray(bookMergeSuggestionBook.bookId, removedBookIds))
-            .all()
-            .map(row => row.suggestionId);
-
-        if (affectedSuggestionIds.length === 0) return;
-
-        const affectedSuggestions = db
-            .select({
-                id: bookMergeSuggestion.id,
-                status: bookMergeSuggestion.status,
-                targetBookId: bookMergeSuggestion.targetBookId,
-            })
-            .from(bookMergeSuggestion)
-            .where(inArray(bookMergeSuggestion.id, affectedSuggestionIds))
-            .orderBy(asc(sql<number>`CASE ${bookMergeSuggestion.status} WHEN 'pending' THEN 0 ELSE 1 END`), asc(bookMergeSuggestion.id))
-            .all();
-
-        const memberIdsBySuggestion = getSuggestionBookIdsMap(db, affectedSuggestionIds);
-
-        const remappedSuggestions = affectedSuggestions.map(suggestion => {
-            const members = memberIdsBySuggestion.get(suggestion.id) ?? [];
-            const nextMemberIds = replacementBookId !== undefined
-                ? [...new Set(members.map(id => removedIdSet.has(id) ? replacementBookId : id))].sort((a, b) => a - b)
-                : members.filter(id => !removedIdSet.has(id)).sort((a, b) => a - b);
-
-            const nextTargetBookId = removedIdSet.has(suggestion.targetBookId)
-                ? (replacementBookId ?? nextMemberIds[0])
-                : suggestion.targetBookId;
-
-            return {
-                ...suggestion,
-                nextMemberIds,
-                nextTargetBookId,
-                nextGroupKey: formatGroupKey(nextMemberIds),
-            };
-        });
-
-        const candidateGroupKeys = [...new Set(
-            remappedSuggestions
-                .filter(suggestion => suggestion.nextMemberIds.length >= 2)
-                .map(suggestion => suggestion.nextGroupKey),
-        )];
-
-        const claimedGroupKeys = new Set(
-            candidateGroupKeys.length > 0
-                ? db.select({ groupKey: bookMergeSuggestion.groupKey })
-                    .from(bookMergeSuggestion)
-                    .where(inArray(bookMergeSuggestion.groupKey, candidateGroupKeys))
-                    .all()
-                    .map(row => row.groupKey)
-                : [],
-        );
-
-        const deleteSuggestionIds: number[] = [];
-        for (const suggestion of remappedSuggestions) {
-            const shouldDropDismissedOnDelete = replacementBookId === undefined && suggestion.status === "dismissed";
-            if (
-                shouldDropDismissedOnDelete
-                || suggestion.nextMemberIds.length < 2
-                || suggestion.nextTargetBookId === undefined
-                || claimedGroupKeys.has(suggestion.nextGroupKey)
-            ) {
-                deleteSuggestionIds.push(suggestion.id);
-                continue;
-            }
-
-            claimedGroupKeys.add(suggestion.nextGroupKey);
-            db.update(bookMergeSuggestion)
-                .set({
-                    groupKey: suggestion.nextGroupKey,
-                    targetBookId: suggestion.nextTargetBookId,
-                })
-                .where(eq(bookMergeSuggestion.id, suggestion.id))
-                .run();
-
-            db.delete(bookMergeSuggestionBook)
-                .where(and(
-                    eq(bookMergeSuggestionBook.suggestionId, suggestion.id),
-                    inArray(bookMergeSuggestionBook.bookId, removedBookIds),
-                ))
-                .run();
-
-            if (replacementBookId !== undefined) {
-                db.insert(bookMergeSuggestionBook)
-                    .values({ suggestionId: suggestion.id, bookId: replacementBookId })
-                    .onConflictDoNothing()
-                    .run();
-            }
-        }
-
-        if (deleteSuggestionIds.length > 0) {
-            db.delete(bookMergeSuggestion)
-                .where(inArray(bookMergeSuggestion.id, deleteSuggestionIds))
-                .run();
-        }
     }
 
     static dismissBookMergeSuggestion(suggestionId: number) {
@@ -987,7 +886,7 @@ export class BookMergeRepository {
                 .orderBy(desc(bookMergeSuggestion.id))
                 .all();
 
-            const bookIdsBySuggestion = getSuggestionBookIdsMap(db, suggestionIds);
+            const bookIdsBySuggestion = getBookMergeSuggestionBookIdsMap(db, suggestionIds);
 
             return suggestions.map(suggestion => ({
                 ...suggestion,
@@ -997,7 +896,7 @@ export class BookMergeRepository {
 
         if (input.mode === "authors") {
             const byAuthor = getAuthorsByReviewStatus(db);
-            const progress = BookMergeRepository.getBookMergeReviewProgress(byAuthor);
+            const progress = AdminBookMergeRepository.getBookMergeReviewProgress(byAuthor);
 
             if (input.author) {
                 const matchedAuthors: string[] = [];
@@ -1095,7 +994,7 @@ export class BookMergeRepository {
             };
         }
 
-        const progress = BookMergeRepository.getBookMergeReviewProgress();
+        const progress = AdminBookMergeRepository.getBookMergeReviewProgress();
 
         if (input.mode === "unreviewed") {
             const limit = Math.min(input.limit ?? 50, 100);
@@ -1197,7 +1096,7 @@ export class BookMergeRepository {
             );
 
             const candidateGroupKeys = input.proposals.map(proposal =>
-                formatGroupKey([proposal.targetBookId, ...proposal.sourceBookIds]),
+                formatBookMergeGroupKey([proposal.targetBookId, ...proposal.sourceBookIds]),
             );
 
             const existingByKey = new Map(
@@ -1240,7 +1139,7 @@ export class BookMergeRepository {
                     continue;
                 }
 
-                const groupKey = formatGroupKey(memberIds);
+                const groupKey = formatBookMergeGroupKey(memberIds);
                 const existing = existingByKey.get(groupKey);
                 if (existing) {
                     skipped.push({
@@ -1352,7 +1251,7 @@ export class BookMergeRepository {
 
         if (rows.length === 0) return [];
 
-        const bookIdsBySuggestion = getSuggestionBookIdsMap(db, rows.map(row => row.id));
+        const bookIdsBySuggestion = getBookMergeSuggestionBookIdsMap(db, rows.map(row => row.id));
         const bookIds = [...new Set([...bookIdsBySuggestion.values()].flat())];
         const bookRows = bookIds.length > 0
             ? db.select({
@@ -1382,8 +1281,6 @@ export class BookMergeRepository {
 }
 
 
-const formatGroupKey = (bookIds: number[]) => [...new Set(bookIds)].sort((a, b) => a - b).join(",");
-
 const normalizeBookMatch = (value: string) => value.normalize("NFKD").toLowerCase()
     .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
@@ -1395,27 +1292,6 @@ const truncateSynopsis = (synopsis: string | null) => {
 
     if (!collapsed) return null;
     return collapsed.length > 240 ? `${collapsed.slice(0, 237)}...` : collapsed;
-};
-
-const getSuggestionBookIdsMap = (db: DbClient, suggestionIds: number[]) => {
-    const bookIdsBySuggestion = new Map<number, number[]>();
-    if (suggestionIds.length === 0) return bookIdsBySuggestion;
-
-    const links = db
-        .select({
-            bookId: bookMergeSuggestionBook.bookId,
-            suggestionId: bookMergeSuggestionBook.suggestionId,
-        }).from(bookMergeSuggestionBook)
-        .where(inArray(bookMergeSuggestionBook.suggestionId, suggestionIds))
-        .all();
-
-    for (const link of links) {
-        const list = bookIdsBySuggestion.get(link.suggestionId) ?? [];
-        list.push(link.bookId);
-        bookIdsBySuggestion.set(link.suggestionId, list);
-    }
-
-    return bookIdsBySuggestion;
 };
 
 const getAuthorsByReviewStatus = (db: DbClient) => {

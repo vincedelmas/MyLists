@@ -3,20 +3,22 @@ import {Link, useRouterState} from "@tanstack/react-router";
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
-    SidebarMenuItem
+    SidebarMenuItem,
+    SidebarSeparator
 } from "@/lib/client/components/ui/sidebar";
 import {
     Archive,
-    CalendarRange,
+    ArrowLeft,
+    BookCheck,
     CircleX,
     FolderKanban,
-    GitMerge,
     History,
     Home,
     ImageOff,
@@ -43,13 +45,12 @@ const navigation = [
         title: "Users & community", items: [
             { title: "Users", to: "/admin/users", icon: Users },
             { title: "Inactive accounts", to: "/admin/inactive-accounts", icon: UserRoundX },
-            { title: "Year recaps", to: "/admin/year-recaps", icon: CalendarRange },
         ]
     },
     {
         title: "Media catalog", items: [
             { title: "Missing covers", to: "/admin/missing-covers", icon: ImageOff },
-            { title: "Merge books", to: "/admin/book-merges", icon: GitMerge },
+            { title: "Book curation", to: "/admin/book-curation", icon: BookCheck },
             { title: "Update history", to: "/admin/history", icon: History },
             { title: "Metadata refreshes", to: "/admin/media-refresh", icon: RefreshCw },
         ]
@@ -78,7 +79,7 @@ export function AdminSidebar() {
 
     return (
         <Sidebar>
-            <SidebarHeader className="mt-16">
+            <SidebarHeader>
                 <div className="flex items-center gap-3 px-2 py-2">
                     <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                         <Settings className="size-4"/>
@@ -114,6 +115,21 @@ export function AdminSidebar() {
                     </SidebarGroup>
                 )}
             </SidebarContent>
+            <SidebarSeparator/>
+            <SidebarFooter>
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            render={
+                                <Link to="/">
+                                    <ArrowLeft/>
+                                    <span>Back to MyLists</span>
+                                </Link>
+                            }
+                        />
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarFooter>
         </Sidebar>
     );
 }

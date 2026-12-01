@@ -29,6 +29,8 @@ describe("isolated insight query execution", () => {
         expect(result.queryMs).toBeGreaterThanOrEqual(0);
         expect(await executeSnapshotQuery(createSnapshot(), { sql: "SELECT rating AS '2', title AS '1' FROM entries WHERE media_id = 1" }))
             .toMatchObject({ columns: ["2", "1"], rows: [[1, "Movie"]] });
+        expect(await executeSnapshotQuery(createSnapshot(1, ""), { sql: "SELECT title FROM entries" }))
+            .toMatchObject({ columns: ["title"], rows: [[""]] });
     });
 
     it("enforces read-only storage even when SQL validation is bypassed", async () => {

@@ -2,10 +2,12 @@ import {MediaType} from "@/lib/utils/enums";
 import {zeroPad} from "@/lib/utils/formatting/number";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
+import {getYearRecapReleaseStatus} from "@/lib/server/domain/year-recap/release-status";
 import {MediaMonthlyActivityRegistry} from "@/lib/server/domain/media/media.registries";
+import type {YearRecapRepository} from "@/lib/server/domain/year-recap/year-recap.repository";
 import {resolveMonthlyActivityMedia} from "@/lib/server/domain/media/base/base.monthly-activity";
 import {MonthlyActivityRepository} from "@/lib/server/domain/tracking/monthly-activity.repository";
-import {YearRecapData, YearRecapMediaSummary, YearRecapMonth, YearRecapTitle} from "@/lib/types/year-recap.types";
+import {YEAR_RECAP_FIRST_YEAR, YearRecapData, YearRecapMediaSummary, YearRecapMonth, YearRecapReleaseMode, YearRecapTitle} from "@/lib/types/year-recap.types";
 
 
 type YearRecapOptions = {
@@ -18,7 +20,36 @@ export class YearRecapService {
     constructor(
         private repository: typeof MonthlyActivityRepository,
         private mediaMonthlyActivityRegistry: MediaMonthlyActivityRegistry,
+        private releaseRepository: typeof YearRecapRepository,
     ) {
+    }
+
+    async getReleaseStatus(year: number, now = new Date()) {
+        const mode = await this.releaseRepository.getReleaseMode(year);
+        return getYearRecapReleaseStatus(year, mode, now);
+    }
+
+    async getReleases(now = new Date()) {
+        const currentYear = now.getUTCFullYear();
+        if (currentYear < YEAR_RECAP_FIRST_YEAR) return [];
+
+        const overrides = await this.releaseRepository.getReleaseModes(YEAR_RECAP_FIRST_YEAR, currentYear);
+        const modes = new Map(overrides.map(({ year, mode }) => [year, mode]));
+
+        return Array.from({ length: currentYear - YEAR_RECAP_FIRST_YEAR + 1 }, (_, index) => {
+            const year = currentYear - index;
+            return getYearRecapReleaseStatus(year, modes.get(year) ?? "automatic", now);
+        });
+    }
+
+    async updateReleaseMode(year: number, mode: YearRecapReleaseMode) {
+        const currentYear = new Date().getUTCFullYear();
+        if (year < YEAR_RECAP_FIRST_YEAR || year > currentYear) {
+            throw new FormattedError("This recap year cannot be configured");
+        }
+
+        await this.releaseRepository.updateReleaseMode(year, mode);
+        return this.getReleaseStatus(year);
     }
 
     async getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions): Promise<YearRecapData> {

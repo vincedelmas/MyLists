@@ -6,7 +6,6 @@ import type {AdminApiMonitoringParams} from "@/lib/types/admin.types";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {adminApiMonitoringOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {ApiRequestHistory} from "@/lib/client/components/admin/api-requests/ApiRequestHistory";
 import {ApiRequestTraffic} from "@/lib/client/components/admin/api-requests/ApiRequestTraffic";
 import {ApiRequestOverview} from "@/lib/client/components/admin/api-requests/ApiRequestOverview";
 import {ApiRequestProviders} from "@/lib/client/components/admin/api-requests/ApiRequestProviders";
@@ -57,7 +56,7 @@ function ApiMonitoringPage() {
                 eyebrowIcon={Radio}
                 title="API requests"
                 eyebrow="Administration"
-                description="Monitor outbound provider requests, latency, failures, and traffic peaks."
+                description="Monitor outbound provider requests, latency, and failures."
             />
             <ApiRequestOverview
                 summary={data.summary}
@@ -71,10 +70,6 @@ function ApiMonitoringPage() {
                 data={data}
                 colors={colors}
                 onRangeChange={range => updateFilters({ range })}
-            />
-            <ApiRequestHistory
-                history={data.recentCalls}
-                onPageChange={recentPage => updateFilters({ recentPage })}
             />
         </DashboardShell>
     );

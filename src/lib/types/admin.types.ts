@@ -13,20 +13,8 @@ export type AdminMediaRefreshStatsParams = {
 
 
 export type AdminApiMonitoringParams = {
-    recentPage?: number;
     range?: ApiMonitoringRange;
     dailyRange?: Exclude<ApiMonitoringRange, "24h">;
-};
-
-
-export type ProviderApiRollup = {
-    total: number;
-    errors: number;
-    provider: string;
-    bucketStartMs: number;
-    maxSecondBurst: number;
-    durationMsTotal: number;
-    statusCounts: Record<string, number>;
 };
 
 
@@ -62,27 +50,44 @@ export type AdminBookMergePreview = {
 };
 
 
-export type BookMergeSuggestionStatus = "pending" | "dismissed";
-export type BookMergeSuggestionConfidence = "high" | "medium" | "low";
-
-
 export type AdminBookMergeSuggestion = {
     id: number;
     reason: string;
     createdAt: string;
     targetBookId: number;
     books: AdminBookMergeItem[];
-    confidence: BookMergeSuggestionConfidence;
 };
 
 
-export type AdminBookMergeReviewProgress = {
+export type AdminAuthorVariant = {
+    name: string;
+    bookCount: number;
+};
+
+
+export type AdminAuthorMergeSuggestion = {
+    id: number;
+    createdAt: string;
+    targetName: string;
+    reason: string | null;
+    targetBookCount: number;
+    sources: AdminAuthorVariant[];
+};
+
+
+export type AdminBookCoverSuggestion = {
+    id: number;
+    bookId: number;
+    imageUrl: string;
+    createdAt: string;
+    reason: string | null;
+    book: AdminBookMergeItem;
+};
+
+
+export type AdminBookCurationReviewProgress = {
     totalBooks: number;
     reviewedBooks: number;
-    unreviewedBooks: number;
-    pendingSuggestions: number;
-    dismissedSuggestions: number;
-    unreviewedAuthorsWithMultipleBooks: number;
 };
 
 
@@ -91,4 +96,11 @@ export type AdminBookMergeResult = {
     mergedBookCount: number;
     movedListEntries: number;
     duplicateListEntriesRemoved: number;
+};
+
+
+export type AdminAuthorMergeResult = {
+    targetName: string;
+    mergedAuthorCount: number;
+    updatedBooksCount: number;
 };

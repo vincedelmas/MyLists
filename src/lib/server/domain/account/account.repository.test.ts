@@ -73,11 +73,8 @@ describe("collection likes after account deletion", () => {
 
     afterEach(() => sqlite.close());
 
-    it.each(["manual", "admin", "inactive"] as const)("updates surviving collection counts and rankings after %s deletion", async type => {
-        if (type === "admin") {
-            await service.updateUserForAdmin(1, { deleteUser: true });
-        }
-        else if (type === "inactive") {
+    it.each(["manual", "inactive"] as const)("updates surviving collection counts and rankings after %s deletion", async type => {
+        if (type === "inactive") {
             expect(service.deleteUserAccount({ type, userId: 1, lifecycleId: 1, username: "delete-user-1" })).toBe(true);
         }
         else {

@@ -127,10 +127,6 @@ Below is an explanation for each key found in `.env.example`:
 | `GOOGLE_BOOKS_API_KEY`                      | Enables external book search/details through Google Books   | ❌       |                                |
 | `MAL_CLIENT_ID`                             | Enables manga data and anime genres through MyAnimeList     | ❌       |                                |
 | `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET`     | Enables game external data through IGDB                     | ❌       |                                |
-| **LLM Integration (Optional)**              |                                                             |          |                                |
-| `LLM_MODEL_ID`                              | Model ID (OpenRouter) used to generate book genres          | ❌       | `google/gemini-2.5-flash-lite` |
-| `LLM_BASE_URL`                              | Base URL for the chosen LLM API                             | ❌       | `https://openrouter.ai/api/v1` |
-| `LLM_API_KEY`                               | API key token for the LLM provider                          | ❌       |                                |
 
 ---
 
@@ -173,22 +169,9 @@ Login and registration only show configured auth methods.
 - Without `GOOGLE_BOOKS_API_KEY`, external book search/details are unavailable. Existing local books remain usable.
   Requests are limited to one per second, with no local daily quota. With Redis enabled, daily request counts are available in
   Admin > API Monitoring > Daily Provider Calls (UTC days), including retries. Quota errors returned by Google still pause requests.
-- Without `LLM_API_KEY`, book genre enrichment is skipped with a task warning.
 
 For every optional credential pair, either set both values or leave both blank.
 A partial pair is treated as a config error.
-
----
-
-### LLM Integration (Optional)
-
-The LLM is **exclusively used to generate genre data for books** since Google Books does not provide genre metadata.
-You can choose how this background task runs:
-
-1. **Manually**, by executing it with the CLI
-2. **Automatically**, using a scheduled cron job
-
-When `LLM_API_KEY` is absent, direct and scheduled enrichment runs are skipped with a log.
 
 ---
 

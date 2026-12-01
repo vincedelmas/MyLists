@@ -1,10 +1,12 @@
 import {toast} from "@/lib/client/components/ui/toast";
-import type {AdminBookMergeResult} from "@/lib/types/admin.types";
+import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
-import {adminArchivedTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
+    postAdminApproveBookCoverSuggestion,
     postAdminDeleteArchivedTask,
-    postAdminDismissBookMergeSuggestion,
+    postAdminDismissBookCurationSuggestion,
+    postAdminMergeAuthors,
     postAdminMergeBooks,
     postAdminTriggerTask,
     postAdminUpdateUser,
@@ -55,30 +57,70 @@ export const useAdminMergeBooksMutation = (onSuccess?: (result: AdminBookMergeRe
 
             // Clear selected sources before refreshing so the merge preview doesn't re-query deleted IDs.
             onSuccess?.(result);
-            await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
+            await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
         },
     });
 };
 
 
-export const useAdminDismissBookMergeSuggestionMutation = () => {
+export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMergeResult) => void) => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: postAdminDismissBookMergeSuggestion,
+        mutationFn: postAdminMergeAuthors,
+        onSuccess: async (result) => {
+            const variantLabel = `${result.mergedAuthorCount} ${result.mergedAuthorCount === 1 ? "variant" : "variants"}`;
+            const bookLabel = `${result.updatedBooksCount} ${result.updatedBooksCount === 1 ? "book" : "books"}`;
+
+            toast.add({
+                type: "success",
+                title: `Merged ${variantLabel} into "${result.targetName}"`,
+                description: `Updated author records across ${bookLabel}.`,
+            });
+
+            onSuccess?.(result);
+            await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
+        },
+    });
+};
+
+
+export const useAdminApproveBookCoverSuggestionMutation = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: postAdminApproveBookCoverSuggestion,
+        meta: { successToastMessage: "Cover saved." },
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] }),
+                queryClient.invalidateQueries({ queryKey: ["admin", "missing-covers"] }),
+            ]);
+        },
+    });
+};
+
+
+export const useAdminDismissBookCurationSuggestionMutation = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: postAdminDismissBookCurationSuggestion,
         meta: { successToastMessage: "Suggestion dismissed." },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] }),
     });
 };
 
 
 export const useAdminUpdateYearRecapReleaseMutation = () => {
+    const queryClient = useQueryClient();
+
     return useMutation({
         mutationFn: postAdminUpdateYearRecapRelease,
         meta: {
-            invalidation: "active",
             successToastMessage: "Year recap release updated.",
         },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: adminYearRecapReleasesOptions.queryKey }),
     });
 };
 

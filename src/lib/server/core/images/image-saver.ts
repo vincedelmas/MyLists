@@ -24,6 +24,107 @@ interface SaveImageFromUrlOptions {
 }
 
 
+const fetchSafeImageBuffer = async (imageUrl: string): Promise<Buffer | null> => {
+    let url = new URL(imageUrl);
+    const signal = AbortSignal.timeout(3000);
+
+    for (let redirects = 0; redirects <= 5; redirects += 1) {
+        signal.throwIfAborted();
+
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+            return null;
+        }
+
+        const hostname = url.hostname.replace(/^\[|]$/g, "");
+        const family = isIP(hostname);
+
+        const addresses = family
+            ? [{ address: hostname, family }]
+            : await new Promise<LookupAddress[]>((res, rej) => {
+                const abort = () => rej(signal.reason);
+
+                signal.addEventListener("abort", abort, { once: true });
+
+                lookup(hostname, { all: true })
+                    .then(res, rej)
+                    .finally(() => signal.removeEventListener("abort", abort));
+            });
+
+        const checkIpType = addresses.some(({ address }) => {
+            const parsed = ipaddr.process(address);
+            return parsed.range() !== "unicast" || (parsed.kind() === "ipv6" && !parsed.match(ipaddr.parse("2000::"), 3));
+        });
+
+        if (!addresses.length || checkIpType) {
+            return null;
+        }
+
+        signal.throwIfAborted();
+        const address = addresses[0];
+        const get = url.protocol === "https:" ? httpsGet : httpGet;
+
+        // Connect to validated IP, preserving original HTTP host and TLS identity.
+        // A second DNS lookup here would allow DNS rebinding to bypass address check.
+        const response = await new Promise<IncomingMessage>((res, rej) => {
+            get({
+                signal,
+                agent: false,
+                family: address.family,
+                hostname: address.address,
+                path: `${url.pathname}${url.search}`,
+                servername: family ? undefined : hostname,
+                port: url.port || (url.protocol === "https:" ? 443 : 80),
+                headers: { Host: url.host, "Accept-Encoding": "identity" },
+            }, res).on("error", rej);
+        });
+
+        try {
+            if ([301, 302, 303, 307, 308].includes(response.statusCode!)) {
+                if (!response.headers.location) return null;
+                url = new URL(response.headers.location, url);
+                continue;
+            }
+
+            if (response.statusCode! < 200 || response.statusCode! >= 300) return null;
+
+            // Images are already compressed. Reject unsolicited HTTP compression to avoid expansion bombs
+            if (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") return null;
+
+            if (Number(response.headers["content-length"]) > MAX_IMAGE_BYTES) return null;
+
+            let size = 0;
+            const chunks: Buffer[] = [];
+            for await (const chunk of response) {
+                size += chunk.length;
+                if (size > MAX_IMAGE_BYTES) return null;
+                chunks.push(chunk);
+            }
+
+            return Buffer.concat(chunks, size);
+        }
+        finally {
+            response.destroy();
+        }
+    }
+
+    return null;
+};
+
+
+export const isValidImageUrl = async (imageUrl: string, minDimension = 50): Promise<boolean> => {
+    try {
+        const buffer = await fetchSafeImageBuffer(imageUrl);
+        if (!buffer || buffer.length === 0) return false;
+
+        const metadata = await new Bun.Image(buffer).metadata();
+        return metadata.width >= minDimension && metadata.height >= minDimension;
+    }
+    catch {
+        return false;
+    }
+};
+
+
 export const saveImageFromUrl = async ({ imageUrl, dirSaveName, resize, defaultName = "default.jpg" }: SaveImageFromUrlOptions) => {
     if (!resize) {
         resize = { width: 300, height: 450 };
@@ -32,90 +133,10 @@ export const saveImageFromUrl = async ({ imageUrl, dirSaveName, resize, defaultN
     try {
         if (!imageUrl) return defaultName;
 
-        let url = new URL(imageUrl);
-        const signal = AbortSignal.timeout(3000);
+        const buffer = await fetchSafeImageBuffer(imageUrl);
+        if (!buffer) return defaultName;
 
-        for (let redirects = 0; redirects <= 5; redirects += 1) {
-            signal.throwIfAborted();
-
-            if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-                return defaultName;
-            }
-
-            const hostname = url.hostname.replace(/^\[|]$/g, "");
-            const family = isIP(hostname);
-
-            const addresses = family
-                ? [{ address: hostname, family }]
-                : await new Promise<LookupAddress[]>((res, rej) => {
-                    const abort = () => rej(signal.reason);
-
-                    signal.addEventListener("abort", abort, { once: true });
-
-                    lookup(hostname, { all: true })
-                        .then(res, rej)
-                        .finally(() => signal.removeEventListener("abort", abort));
-                });
-
-            const checkIpType = addresses.some(({ address }) => {
-                const parsed = ipaddr.process(address);
-                return parsed.range() !== "unicast" || (parsed.kind() === "ipv6" && !parsed.match(ipaddr.parse("2000::"), 3));
-            })
-
-            if (!addresses.length || checkIpType) {
-                return defaultName;
-            }
-
-            signal.throwIfAborted();
-            const address = addresses[0];
-            const get = url.protocol === "https:" ? httpsGet : httpGet;
-
-            // Connect to validated IP, preserving original HTTP host and TLS identity.
-            // A second DNS lookup here would allow DNS rebinding to bypass address check.
-            const response = await new Promise<IncomingMessage>((res, rej) => {
-                get({
-                    signal,
-                    agent: false,
-                    family: address.family,
-                    hostname: address.address,
-                    path: `${url.pathname}${url.search}`,
-                    servername: family ? undefined : hostname,
-                    port: url.port || (url.protocol === "https:" ? 443 : 80),
-                    headers: { Host: url.host, "Accept-Encoding": "identity" },
-                }, res).on("error", rej);
-            });
-
-            try {
-                if ([301, 302, 303, 307, 308].includes(response.statusCode!)) {
-                    if (!response.headers.location) return defaultName;
-                    url = new URL(response.headers.location, url);
-                    continue;
-                }
-
-                if (response.statusCode! < 200 || response.statusCode! >= 300) return defaultName;
-
-                // Images are already compressed. Reject unsolicited HTTP compression to avoid expansion bombs
-                if (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") return defaultName;
-
-                if (Number(response.headers["content-length"]) > MAX_IMAGE_BYTES) return defaultName;
-
-                let size = 0;
-                const chunks: Buffer[] = [];
-                for await (const chunk of response) {
-                    size += chunk.length;
-                    if (size > MAX_IMAGE_BYTES) return defaultName;
-                    chunks.push(chunk);
-                }
-
-                const buffer = Buffer.concat(chunks, size);
-                return await processAndSaveImage({ buffer, dirSaveName, resize });
-            }
-            finally {
-                response.destroy();
-            }
-        }
-
-        return defaultName;
+        return await processAndSaveImage({ buffer, dirSaveName, resize });
     }
     catch {
         return defaultName;

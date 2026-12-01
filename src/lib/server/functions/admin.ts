@@ -9,28 +9,26 @@ import {deleteCookie} from "@tanstack/react-start/server";
 import {setSignedCookie} from "@/lib/server/core/signed-cookies";
 import {createRateLimiter} from "@/lib/server/core/rate-limiter";
 import {getAllTasksMetadata, getTask} from "@/lib/server/tasks/registry";
+import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository";
 import {listAdminLogFiles, readAdminLogFile} from "@/lib/server/core/admin-logs-reader";
+import {adminImportsSchema, importJobItemsSchema, searchTypeSchema} from "@/lib/schemas";
 import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/lib/server/core/admin-auth";
-import {
-    adminBookMergeSearchSchema,
-    adminDismissBookMergeSuggestionSchema,
-    adminListsSearchSchema,
-    adminMergeBooksSchema,
-    adminMissingCoversSchema,
-    adminUpdateMediaCoverSchema
-} from "@/lib/schemas/admin.schema";
 import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     adminApiMonitoringSchema,
-    adminImportsSchema,
-    importJobItemsSchema,
+    adminBookCurationSearchSchema,
+    adminBookCurationSuggestionIdSchema,
     adminDeleteArchivedTaskSchema,
+    adminListsSearchSchema,
+    adminMergeAuthorsSchema,
+    adminMergeBooksSchema,
+    adminMissingCoversSchema,
     adminPostUpdateUserSchema,
     adminRefreshSchema,
     adminTriggerTaskSchema,
+    adminUpdateMediaCoverSchema,
     adminUpdateYearRecapReleaseSchema,
-    searchTypeSchema
-} from "@/lib/schemas";
+} from "@/lib/schemas/admin.schema";
 
 
 let adminAuthRateLimiter: ReturnType<typeof createRateLimiter> | undefined;
@@ -52,12 +50,12 @@ export const postAdminUpdateMediaCover = createServerFn({ method: "POST" })
     });
 
 
-export const getAdminBooksForMerge = createServerFn({ method: "GET" })
+export const getAdminBookCurationInbox = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminBookMergeSearchSchema)
+    .validator(adminBookCurationSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
-        return services.admin.getBooksForMerge(data);
+        return services.admin.getBookCurationInbox(data);
     });
 
 
@@ -79,12 +77,30 @@ export const postAdminMergeBooks = createServerFn({ method: "POST" })
     });
 
 
-export const postAdminDismissBookMergeSuggestion = createServerFn({ method: "POST" })
+export const postAdminMergeAuthors = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminDismissBookMergeSuggestionSchema)
+    .validator(adminMergeAuthorsSchema)
+    .handler(async ({ data }) => {
+        const { services } = await getContainer();
+        return services.admin.mergeAuthors(data);
+    });
+
+
+export const postAdminApproveBookCoverSuggestion = createServerFn({ method: "POST" })
+    .middleware([requiredAuthAndAdminTokenMiddleware])
+    .validator(adminBookCurationSuggestionIdSchema)
     .handler(async ({ data: { suggestionId } }) => {
         const { services } = await getContainer();
-        services.admin.dismissBookMergeSuggestion(suggestionId);
+        await services.admin.approveBookCoverSuggestion(suggestionId);
+    });
+
+
+export const postAdminDismissBookCurationSuggestion = createServerFn({ method: "POST" })
+    .middleware([requiredAuthAndAdminTokenMiddleware])
+    .validator(adminBookCurationSuggestionIdSchema)
+    .handler(async ({ data: { suggestionId } }) => {
+        const { services } = await getContainer();
+        services.admin.dismissBookCurationSuggestion(suggestionId);
     });
 
 
@@ -148,8 +164,8 @@ export const adminAuth = createServerFn({ method: "POST" })
 export const getAdminOverview = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const accountService = await getContainer().then((c) => c.services.account);
-        return accountService.getUserOverviewForAdmin();
+        const { services } = await getContainer();
+        return services.admin.getUserOverview();
     });
 
 
@@ -157,32 +173,32 @@ export const postAdminUpdateYearRecapRelease = createServerFn({ method: "POST" }
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminUpdateYearRecapReleaseSchema)
     .handler(async ({ data: { year, mode } }) => {
-        const adminService = await getContainer().then((container) => container.services.admin);
-        return adminService.updateYearRecapReleaseMode(year, mode);
+        const { services } = await getContainer();
+        return services.yearRecap.updateReleaseMode(year, mode);
     });
 
 
 export const getAdminYearRecapReleases = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const adminService = await getContainer().then((container) => container.services.admin);
-        return adminService.getYearRecapReleases();
+        const { services } = await getContainer();
+        return services.yearRecap.getReleases();
     });
 
 
 export const getAdminMediaOverview = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getMediaOverviewForAdmin();
+        const { services } = await getContainer();
+        return services.admin.getMediaOverview();
     });
 
 
 export const getAdminListsOverview = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getListsOverviewForAdmin();
+        const { services } = await getContainer();
+        return services.admin.getListsOverview();
     });
 
 
@@ -190,8 +206,8 @@ export const getAdminLists = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminListsSearchSchema)
     .handler(async ({ data }) => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getPaginatedListsForAdmin(data);
+        const { services } = await getContainer();
+        return services.admin.getPaginatedLists(data);
     });
 
 
@@ -199,8 +215,8 @@ export const getAdminAllUsers = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(searchTypeSchema)
     .handler(async ({ data }) => {
-        const accountService = await getContainer().then((c) => c.services.account);
-        return accountService.getPaginatedUsersForAdmin(data);
+        const { services } = await getContainer();
+        return services.admin.getPaginatedUsers(data);
     });
 
 
@@ -208,8 +224,8 @@ export const getAdminInactiveAccountDeletions = createServerFn({ method: "GET" }
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(searchTypeSchema)
     .handler(async ({ data }) => {
-        const inactiveAccountService = await getContainer().then((c) => c.services.inactiveAccount);
-        return inactiveAccountService.getAdminOverview(data);
+        const { services } = await getContainer();
+        return services.inactiveAccount.getAdminOverview(data);
     });
 
 
@@ -217,8 +233,8 @@ export const postAdminUpdateUser = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminPostUpdateUserSchema)
     .handler(async ({ data: { userId, payload } }) => {
-        const accountService = await getContainer().then((c) => c.services.account);
-        return accountService.updateUserForAdmin(userId, payload);
+        const { services } = await getContainer();
+        return services.admin.updateUser(userId, payload);
     });
 
 
@@ -247,8 +263,7 @@ export const postAdminTriggerTask = createServerFn({ method: "POST" })
 export const getAdminArchivedTasks = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getArchivedTasksForAdmin();
+        return TaskHistoryRepository.getArchivedTasks();
     });
 
 
@@ -256,8 +271,7 @@ export const postAdminDeleteArchivedTask = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminDeleteArchivedTaskSchema)
     .handler(async ({ data: { taskId } }) => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.deleteArchivedTaskForAdmin(taskId);
+        return TaskHistoryRepository.deleteArchivedTask(taskId);
     });
 
 
@@ -265,8 +279,8 @@ export const getAdminMediaRefreshStats = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminRefreshSchema)
     .handler(async ({ data }) => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getMediaRefreshStats(data);
+        const { services } = await getContainer();
+        return services.admin.getMediaRefreshStats(data);
     });
 
 
@@ -274,8 +288,8 @@ export const getAdminApiMonitoringStats = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminApiMonitoringSchema)
     .handler(async ({ data }) => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getApiMonitoringStats(data);
+        const { services } = await getContainer();
+        return services.admin.getApiMonitoringStats(data);
     });
 
 
@@ -283,8 +297,8 @@ export const getAdminAllUpdatesHistory = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(searchTypeSchema)
     .handler(async ({ data }) => {
-        const updateHistoryService = await getContainer().then((c) => c.services.updateHistory);
-        return updateHistoryService.getUserUpdatesPaginated(data);
+        const { services } = await getContainer();
+        return services.updateHistory.getUserUpdatesPaginated(data);
     });
 
 

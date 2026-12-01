@@ -1,9 +1,9 @@
-import {PrivacyType, RoleType} from "@/lib/utils/enums";
 import {capitalize} from "@/lib/utils/formatting/text";
-import type {AdminUpdatePayload} from "@/lib/schemas";
+import {PrivacyType, RoleType} from "@/lib/utils/enums";
 import {Button} from "@/lib/client/components/ui/button";
-import {MoreHorizontal, Trash2, UserCheck, UserPen, UserX} from "lucide-react";
+import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
+import {MoreHorizontal, Trash2, UserCheck, UserPen, UserX} from "lucide-react";
 import type {AdminUser} from "@/lib/client/react-query/query-options/admin.options";
 import {
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,

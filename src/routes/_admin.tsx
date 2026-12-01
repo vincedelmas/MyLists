@@ -19,18 +19,16 @@ export const Route = createFileRoute("/_admin")({
 
 function AdminLayout() {
     return (
-        <>
-            <SidebarProvider>
-                <AdminSidebar/>
-                <SidebarInset>
-                    <header className="fixed flex h-12 shrink-0 items-center gap-2 px-2">
-                        <SidebarTrigger className="-ml-1"/>
-                    </header>
-                    <div className="flex flex-col gap-4 p-4 pb-0 mt-8">
-                        <Outlet/>
-                    </div>
-                </SidebarInset>
-            </SidebarProvider>
-        </>
+        <SidebarProvider>
+            <AdminSidebar/>
+            <SidebarInset className="min-w-0">
+                <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-background/95 px-4 backdrop-blur">
+                    <SidebarTrigger className="-ml-1"/>
+                </header>
+                <div className="flex flex-col gap-4 p-4 pb-0">
+                    <Outlet/>
+                </div>
+            </SidebarInset>
+        </SidebarProvider>
     );
 }

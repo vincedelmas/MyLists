@@ -2,7 +2,7 @@ import {Upload} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
-import {adminImportsSchema} from "@/lib/schemas/admin.schema";
+import {adminImportsSchema} from "@/lib/schemas/imports.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {ImportDirectory} from "@/lib/client/components/admin/imports/ImportDirectory";

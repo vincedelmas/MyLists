@@ -1,5 +1,5 @@
 import {Newspaper, Sparkles} from "lucide-react";
-import type {AdminUpdatePayload} from "@/lib/schemas";
+import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 

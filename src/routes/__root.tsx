@@ -7,19 +7,16 @@ import {Toaster} from "@/lib/client/components/ui/toast";
 import {Navbar} from "@/lib/client/components/navbar/Navbar";
 import {Footer} from "@/lib/client/components/general/Footer";
 import {useNProgress} from "@/lib/client/hooks/use-nprogress";
+import {NotFound} from "@/lib/client/components/general/NotFound";
 import {ReactQueryDevtools} from "@tanstack/react-query-devtools";
-import {TooltipProvider} from "@/lib/client/components/ui/tooltip";
 import {NavLoader} from "@/lib/client/components/general/NavLoader";
-import {PwaNavControls} from "@/lib/client/components/general/PwaNavControls";
 import {AuthSessionSync} from "@/lib/client/components/general/AuthSessionSync";
 import {PostHogAuthSync} from "@/lib/client/components/general/PostHogAuthSync";
 import {MobileNavigation} from "@/lib/client/components/navbar/MobileNavigation";
 import {ConfirmDialogHost} from "@/lib/client/components/confirm/ConfirmDialogHost";
-import {FeatureVoteLink} from "@/lib/client/components/feature-votes/FeatureVoteLink";
 import {authMethodsOptions, authOptions} from "@/lib/client/react-query/query-options";
 import {AchievementToastHost} from "@/lib/client/components/achievements/AchievementToastHost";
 import {createRootRouteWithContext, HeadContent, Outlet, Scripts} from "@tanstack/react-router";
-import {YearRecapReleaseRibbon} from "@/lib/client/components/year-recap/YearRecapReleaseRibbon";
 
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -55,6 +52,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     }),
     component: RootComponent,
     shellComponent: RootShell,
+    notFoundComponent: RootNotFound,
     pendingComponent: AppShellSkeleton,
 });
 
@@ -128,25 +126,28 @@ function AppShellSkeleton() {
 }
 
 
+function RootNotFound() {
+    return (
+        <>
+            <Navbar/>
+            <NotFound/>
+            <MobileNavigation/>
+        </>
+    );
+}
+
+
 function RootComponent() {
     useNProgress();
 
     return (
         <>
-            <TooltipProvider>
-                <PostHogAuthSync/>
-                <AuthSessionSync/>
-                <Toaster/>
-                <AchievementToastHost/>
-                <ConfirmDialogHost/>
-                <YearRecapReleaseRibbon/>
-                <Navbar/>
-                <Outlet/>
-                <Footer/>
-                <FeatureVoteLink/>
-                <PwaNavControls/>
-                <MobileNavigation/>
-            </TooltipProvider>
+            <PostHogAuthSync/>
+            <AuthSessionSync/>
+            <Toaster/>
+            <AchievementToastHost/>
+            <ConfirmDialogHost/>
+            <Outlet/>
 
             {import.meta.env.DEV &&
                 <ReactQueryDevtools

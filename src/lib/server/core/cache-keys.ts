@@ -22,9 +22,6 @@ export const getUserStatsCacheKey = (userId: number, data: StatsActiveTab) => {
     return `userStats:v5:${userId}:${JSON.stringify(data)}`;
 };
 
-export const getRollupKey = (bucketStartMs: number, provider: string, opts: { statuses?: boolean, seconds?: boolean } = {}) => {
-    const base = `api-monitor:minute:${bucketStartMs}:provider:${provider}`;
-    if (opts.seconds) return base + ":seconds";
-    if (opts.statuses) return base + ":statuses";
-    return base;
+export const getRollupKey = (bucketStartMs: number, provider: string) => {
+    return `api-monitor:minute:${bucketStartMs}:provider:${provider}`;
 };

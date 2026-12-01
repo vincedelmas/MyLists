@@ -82,7 +82,7 @@ export const createApiHttpClient = async (config: ApiClientConfig): Promise<ApiH
                         data: { url: `${origin}${pathname}`, method, startedAt, success: false, errorName },
                     }, "Failed to fetch API");
 
-                    void recordProviderCall(config.consumeKey, { startedAt, success: false, errorName });
+                    void recordProviderCall(config.consumeKey, { startedAt, success: false });
 
                     if (attempt < MAX_CALL_ATTEMPTS) {
                         await waitBeforeRetry(attempt);
@@ -102,7 +102,7 @@ export const createApiHttpClient = async (config: ApiClientConfig): Promise<ApiH
                     throw error;
                 }
 
-                void recordProviderCall(config.consumeKey, { startedAt, success: response.ok, status: response.status });
+                void recordProviderCall(config.consumeKey, { startedAt, success: response.ok });
 
                 if (response.ok) return response;
                 if (response.status === 404) {

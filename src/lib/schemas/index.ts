@@ -1,5 +1,4 @@
 export * from "./activity.schema";
-export * from "./admin.schema";
 export * from "./auth.schema";
 export * from "./collections.schema";
 export * from "./common.schema";

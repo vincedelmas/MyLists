@@ -1,13 +1,13 @@
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/lib/utils/enums";
+import {ExternalLink, Users} from "lucide-react";
 import {Badge} from "@/lib/client/components/ui/badge";
-import {Button} from "@/lib/client/components/ui/button";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
 import type {AdminBookMergeItem} from "@/lib/types/admin.types";
-import {ExternalLink, GitMerge, Target, Users} from "lucide-react";
 import {MediaReleaseDate} from "@/lib/client/components/media/base/MediaReleaseDate";
+import {getMergeRowClassName, MergeRowActions} from "@/lib/client/components/admin/book-curation/MergePrimitives";
 
 
 interface BookMergeListProps {
@@ -34,10 +34,7 @@ export function BookMergeList(props: BookMergeListProps) {
                 return (
                     <li
                         key={book.id}
-                        className={cn("flex items-start gap-3 p-3 transition-colors", {
-                            "bg-primary/5": isTarget,
-                            "bg-destructive/5": isSource,
-                        })}
+                        className={cn("flex items-start gap-3 p-3", getMergeRowClassName(isTarget, isSource))}
                     >
                         <img
                             alt=""
@@ -99,32 +96,17 @@ export function BookMergeList(props: BookMergeListProps) {
                                 }
                             </div>
 
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                                <Button
-                                    size="xs"
-                                    type="button"
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <MergeRowActions
+                                    isTarget={isTarget}
+                                    isSource={isSource}
                                     disabled={disabled}
-                                    aria-pressed={isTarget}
-                                    onClick={() => onSelectTarget(book)}
-                                    variant={isTarget ? "default" : "outline"}
-                                >
-                                    <Target data-icon="inline-start"/>
-                                    {isTarget ? "Target Work" : "Set as Work"}
-                                </Button>
-                                <Button
-                                    size="xs"
-                                    type="button"
-                                    disabled={disabled}
-                                    aria-pressed={isSource}
-                                    onClick={() => onToggleSource(book)}
-                                    variant={isSource ? "destructive" : "outline"}
-                                >
-                                    <GitMerge data-icon="inline-start"/>
-                                    {isSource ? "Selected to merge" : "Select duplicate"}
-                                </Button>
+                                    onSelectTarget={() => onSelectTarget(book)}
+                                    onToggleSource={() => onToggleSource(book)}
+                                />
                                 {suggestedBookId === book.id &&
                                     <Badge variant="outline">
-                                        Suggested Work
+                                        Suggested
                                     </Badge>
                                 }
                             </div>

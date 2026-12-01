@@ -5,7 +5,6 @@ import {SocialService} from "@/lib/server/domain/social/social.service";
 import {AccountService} from "@/lib/server/domain/account/account.service";
 import {ProfileService} from "@/lib/server/domain/profile/profile.service";
 import {StatsRepository} from "@/lib/server/domain/stats/stats.repository";
-import {AdminRepository} from "@/lib/server/domain/admin/admin.repository";
 import {WcfService} from "@/lib/server/domain/which-came-first/wcf.service";
 import {SocialRepository} from "@/lib/server/domain/social/social.repository";
 import {MediadleService} from "@/lib/server/domain/mediadle/mediadle.service";
@@ -16,6 +15,7 @@ import {YearRecapService} from "@/lib/server/domain/year-recap/year-recap.servic
 import {MediadleRepository} from "@/lib/server/domain/mediadle/mediadle.repository";
 import {type CacheManager, setupCacheManager} from "@/lib/server/core/cache-manager";
 import {CollectionsService} from "@/lib/server/domain/collections/collections.service";
+import {YearRecapRepository} from "@/lib/server/domain/year-recap/year-recap.repository";
 import {MediaTrackingService} from "@/lib/server/domain/tracking/media-tracking.service";
 import {UpdateHistoryService} from "@/lib/server/domain/tracking/update-history.service";
 import {AchievementsService} from "@/lib/server/domain/achievements/achievements.service";
@@ -121,6 +121,7 @@ async function initContainer(): Promise<AppContainer> {
         mediaModule.registries.mediaStatistics,
     );
 
+    const accountService = new AccountService(repositories.account, inactiveAccountService);
     const achievementsService = new AchievementsService(repositories.achievements, mediaModule.registries.mediaAchievements, cacheManager);
 
     const providerModule = setupProviderModule(mediaModule, apiClients);
@@ -136,20 +137,20 @@ async function initContainer(): Promise<AppContainer> {
         services: {
             stats: statsService,
             social: socialService,
+            account: accountService,
             activity: activityService,
+            achievements: achievementsService,
             updateHistory: updateHistoryService,
             authorization: authorizationService,
             notifications: notificationsService,
             inactiveAccount: inactiveAccountService,
             mediadle: new MediadleService(repositories.mediadle),
-            achievements: achievementsService,
-            account: new AccountService(repositories.account, inactiveAccountService),
             tasteSimilarity: new TasteSimilarityService(repositories.tasteSimilarity),
             profile: new ProfileService(repositories.profile, mediaModule.registries.mediaService),
             featureVotes: new FeatureVotesService(repositories.featureVotes, notificationsService),
-            admin: new AdminService(AdminRepository, statsService, mediaModule.registries.mediaStatistics),
+            admin: new AdminService(accountService, statsService, mediaModule.registries.mediaStatistics),
             whichCameFirst: new WcfService(repositories.whichCameFirst, mediaModule.registries.mediaService),
-            yearRecap: new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity),
+            yearRecap: new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository),
             collections: new CollectionsService(authorizationService, repositories.collections, mediaModule.registries.mediaService),
             mediaTracking: new MediaTrackingService(
                 statsService,

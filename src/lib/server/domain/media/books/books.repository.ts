@@ -1,11 +1,12 @@
 import {Status} from "@/lib/utils/enums";
-import {eq, getTableColumns, isNull, sql} from "drizzle-orm";
+import {eq, getTableColumns, sql} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {books, booksAuthors, booksGenre, booksList} from "@/lib/server/database/schema";
 import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
 import {Book, InsertBooksWithDetails, UpdateBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
+import {reconcileBookCurationOnCoverUpdated} from "@/lib/server/domain/maintenance/book-curation-reconciliation";
 import {isManualBookId, BookServerDefinition, booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 
 
@@ -23,20 +24,6 @@ export const toBookEditionSnapshot = (media: Book) => {
 export const createBooksRepository = (definition: BookServerDefinition = booksServerDefinition) => {
     const { attribution } = definition;
     const queries = createMediaQueries(definition);
-
-    async function getBooksWithoutGenres() {
-        return getDbClient()
-            .select({
-                title: books.name,
-                apiId: books.apiId,
-                synopsis: books.synopsis,
-                authors: sql<string>`group_concat(${booksAuthors.name}, ', ')`,
-            }).from(books)
-            .leftJoin(booksAuthors, eq(booksAuthors.mediaId, books.id))
-            .leftJoin(booksGenre, eq(booksGenre.mediaId, books.id))
-            .where(isNull(booksGenre.mediaId))
-            .groupBy(books.id);
-    }
 
     function addMediaToUserList(userId: number, media: Book, newStatus: Status) {
         const snapshot = toBookEditionSnapshot(media);
@@ -132,6 +119,10 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
         if (!media) return false;
         const mediaId = media.id;
 
+        if (mediaData.imageCover && mediaData.imageCover !== "default.jpg") {
+            reconcileBookCurationOnCoverUpdated(mediaId);
+        }
+
         if (authorsData !== undefined) {
             tx.delete(booksAuthors).where(eq(booksAuthors.mediaId, mediaId)).run();
             if (authorsData.length > 0) {
@@ -152,7 +143,6 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
     return {
         ...queries,
         addMediaToUserList,
-        getBooksWithoutGenres,
         storeMediaWithDetails,
         updateMediaWithDetails,
         findAllAssociatedDetails,

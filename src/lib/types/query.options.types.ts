@@ -1,6 +1,5 @@
 import type {MediaType, TvMediaType} from "@/lib/utils/enums";
 import type {mediaDetailsOptions} from "@/lib/client/react-query/query-options/media.options";
-import type {adminOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
 import type {tasteMatchesOptions} from "@/lib/client/react-query/query-options/taste-matches.options";
 import type {historyOptions, mediaListOptions} from "@/lib/client/react-query/query-options/user-media.options";
 import type {
@@ -29,7 +28,6 @@ export type AchSummary = AchPageData["summary"];
 export type HofUserData = Awaited<ReturnType<NonNullable<ReturnType<typeof hallOfFameOptions>["queryFn"]>>>["items"][number];
 export type HofUserRank = Awaited<ReturnType<NonNullable<ReturnType<typeof hallOfFameOptions>["queryFn"]>>>["userRanks"];
 export type TasteMatch = NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof tasteMatchesOptions>["queryFn"]>>>["featuredMatch"]>;
-export type AdminUserOverview = Awaited<ReturnType<NonNullable<typeof adminOverviewOptions.queryFn>>>["recentUsers"];
 
 
 // --- User Media Details Types ----------------------------------------------------

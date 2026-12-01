@@ -129,24 +129,6 @@ export function createBooksService(repository: BooksRepository, definition: Book
         return { media, newState, delta };
     }
 
-    async function batchBooksWithoutGenres(batchSize: number) {
-        const booksWithoutGenres = await repository.getBooksWithoutGenres();
-
-        const batches = [];
-        for (let i = 0; i < booksWithoutGenres.length; i += batchSize) {
-            batches.push(booksWithoutGenres.slice(i, i + batchSize));
-        }
-
-        return batches;
-    }
-
-    async function addGenresToBook(bookApiId: string, booksGenres: string[]) {
-        const mediaData = { apiId: bookApiId };
-        const genresData = uniqueBy(booksGenres.map((name) => ({ name })), (genre) => genre.name);
-
-        return withTransaction(() => repository.updateMediaWithDetails({ mediaData, genresData }));
-    }
-
     function updateRedoHandler(currentState: BooksList, payload: RedoPayload, _media: Book): [BooksList, LogPayload] {
         const newState = { ...currentState, redo: payload.redo };
         const logPayload = { oldValue: currentState.redo, newValue: payload.redo };
@@ -193,14 +175,12 @@ export function createBooksService(repository: BooksRepository, definition: Book
 
     return {
         ...service,
-        addGenresToBook,
         updateRedoHandler,
         updatePageHandler,
         prepareManualBook,
         updateStatusHandler,
         getMediaEditableFields,
         updateUserCustomDetails,
-        batchBooksWithoutGenres,
         updateMediaEditableFields,
     };
 }

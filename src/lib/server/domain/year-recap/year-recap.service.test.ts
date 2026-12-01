@@ -54,7 +54,7 @@ describe("YearRecapService", () => {
         }),
     };
 
-    const service = new YearRecapService(repository as any, registry as any);
+    const service = new YearRecapService(repository as any, registry as any, {} as any);
 
     it("aggregates mixed media using time while preserving native progress", async () => {
         const recap = await service.getYearRecap(1, year, { isAvailable: true });

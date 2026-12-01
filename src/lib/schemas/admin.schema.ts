@@ -1,11 +1,10 @@
 import * as z from "zod";
-import {ImportJobStatus, MediaType, PrivacyType, RoleType} from "@/lib/utils/enums";
+import {MediaType, PrivacyType, RoleType} from "@/lib/utils/enums";
 import {YEAR_RECAP_FIRST_YEAR, yearRecapReleaseModes} from "@/lib/types/year-recap.types";
 import {
     coercedPositiveIntFieldSchema,
     imageFileSchema,
     imageUrlSchema,
-    optionalTrimmedSearchFieldSchema,
     positiveIntFieldSchema,
     searchTypeSchema,
     simpleSearchSchema
@@ -13,22 +12,21 @@ import {
 
 
 export type AdminMergeBooks = z.infer<typeof adminMergeBooksSchema>;
-export type AdminImportsSearch = z.infer<typeof adminImportsSchema>;
 export type AdminListsSearch = z.infer<typeof adminListsSearchSchema>;
+export type AdminMergeAuthors = z.infer<typeof adminMergeAuthorsSchema>;
 export type AdminUpdatePayload = z.infer<typeof adminUpdatePayloadSchema>;
-export type AdminBookMergeSearch = z.infer<typeof adminBookMergeSearchSchema>;
 export type AdminMissingCoversSearch = z.infer<typeof adminMissingCoversSchema>;
 export type AdminUpdateMediaCover = z.infer<typeof adminUpdateMediaCoverSchema>;
+export type AdminBookCurationSearch = z.infer<typeof adminBookCurationSearchSchema>;
 export type AdminUpdateMediaCoverInput = z.input<typeof adminUpdateMediaCoverSchema>;
 
 
-export const adminBookMergeSearchSchema = simpleSearchSchema.extend({
-    author: optionalTrimmedSearchFieldSchema,
-    view: z.enum(["suggestions", "duplicates", "authors", "catalog"]).catch("duplicates"),
+export const adminBookCurationSearchSchema = simpleSearchSchema.extend({
+    view: z.enum(["book-merges", "author-merges", "covers", "catalog"]).catch("book-merges"),
 });
 
 
-export const adminDismissBookMergeSuggestionSchema = z.object({
+export const adminBookCurationSuggestionIdSchema = z.object({
     suggestionId: positiveIntFieldSchema,
 });
 
@@ -84,8 +82,24 @@ export const adminMergeBooksSchema = z.object({
 });
 
 
-export const adminImportsSchema = simpleSearchSchema.extend({
-    status: z.enum(ImportJobStatus).optional(),
+export const adminMergeAuthorsSchema = z.object({
+    targetName: z.string().trim().min(1, "Enter a canonical author name.").max(200),
+    sourceNames: z.array(z.string().min(1).max(200)).min(1, "Select at least one duplicate author to merge."),
+}).superRefine((data, ctx) => {
+    if (data.sourceNames.includes(data.targetName)) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["sourceNames"],
+            message: "Target author cannot also be in the merged variants.",
+        });
+    }
+    if (new Set(data.sourceNames).size !== data.sourceNames.length) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["sourceNames"],
+            message: "Duplicate source authors selected.",
+        });
+    }
 });
 
 
@@ -93,8 +107,8 @@ const adminUpdatePayloadSchema = z.object({
     role: z.enum(RoleType).optional(),
     deleteUser: z.boolean().optional(),
     emailVerified: z.boolean().optional(),
-    privacy: z.enum(PrivacyType).optional(),
     showOnboarding: z.boolean().optional(),
+    privacy: z.enum(PrivacyType).optional(),
     showUpdateModal: z.boolean().optional(),
 });
 
@@ -118,11 +132,6 @@ export const adminDeleteArchivedTaskSchema = z.object({
     taskId: z.string(),
 });
 
-export const adminLlmResponseSchema = z.array(z.object({
-    bookApiId: z.string(),
-    genres: z.array(z.string()),
-}));
-
 export const adminRefreshSchema = z.object({
     recentPage: coercedPositiveIntFieldSchema.default(1),
     topRange: z.enum(["30d", "90d", "1y", "all"]).default("all"),
@@ -130,7 +139,6 @@ export const adminRefreshSchema = z.object({
 });
 
 export const adminApiMonitoringSchema = z.object({
-    recentPage: coercedPositiveIntFieldSchema.default(1),
     range: z.enum(["24h", "7d", "30d", "90d", "all"]).default("30d"),
     dailyRange: z.enum(["7d", "30d", "90d", "all"]).default("30d"),
 });

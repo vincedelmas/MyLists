@@ -8,14 +8,13 @@ import {lockOldMoviesTask} from "@/lib/server/tasks/definitions/lock-old-movies.
 import {checkHltbWorksTask} from "@/lib/server/tasks/definitions/check-hltb-works.task";
 import {seedAchievementsTask} from "@/lib/server/tasks/definitions/seed-achievements.task";
 import {bulkMediaRefreshTask} from "@/lib/server/tasks/definitions/bulk-media-refresh.task";
+import {deleteOldImportsTask} from "@/lib/server/tasks/definitions/delete-old-imports.task";
+import {computeUsersStatsTask} from "@/lib/server/tasks/definitions/compute-users-stats.task";
 import {flushApiMonitoringTask} from "@/lib/server/tasks/definitions/flush-api-monitoring.task";
 import {removeAllOrphansMediaTask} from "@/lib/server/tasks/definitions/remove-all-orphans-media";
 import {calculateAchievementsTask} from "@/lib/server/tasks/definitions/calculate-achievements.task";
-import {computeUsersStatsTask} from "@/lib/server/tasks/definitions/compute-users-stats.task";
-import {addGenresToBooksUsingLlmTask} from "@/lib/server/tasks/definitions/add-books-genres-llm.task";
 import {inactiveAccountDeletionTask} from "@/lib/server/tasks/definitions/inactive-account-deletion.task";
 import {precomputePlatformStatsTask} from "@/lib/server/tasks/definitions/precompute-platform-stats.task";
-import {deleteOldImportsTask} from "@/lib/server/tasks/definitions/delete-old-imports.task";
 import {deleteNonActivatedUsersTask} from "@/lib/server/tasks/definitions/delete-non-activated-users.task";
 import {removeUnusedMediaCoversTask} from "@/lib/server/tasks/definitions/remove-unused-media-covers.task";
 import {createMediaNotificationsTask} from "@/lib/server/tasks/definitions/create-media-notifications.task";
@@ -34,17 +33,16 @@ export const taskRegistry = {
     [checkHltbWorksTask.name]: checkHltbWorksTask,
     [bulkMediaRefreshTask.name]: bulkMediaRefreshTask,
     [seedAchievementsTask.name]: seedAchievementsTask,
-    [flushApiMonitoringTask.name]: flushApiMonitoringTask,
+    [deleteOldImportsTask.name]: deleteOldImportsTask,
     [computeUsersStatsTask.name]: computeUsersStatsTask,
+    [flushApiMonitoringTask.name]: flushApiMonitoringTask,
     [calculateAchievementsTask.name]: calculateAchievementsTask,
     [removeAllOrphansMediaTask.name]: removeAllOrphansMediaTask,
-    [deleteOldImportsTask.name]: deleteOldImportsTask,
     [deleteNonActivatedUsersTask.name]: deleteNonActivatedUsersTask,
     [inactiveAccountDeletionTask.name]: inactiveAccountDeletionTask,
     [removeUnusedMediaCoversTask.name]: removeUnusedMediaCoversTask,
     [precomputePlatformStatsTask.name]: precomputePlatformStatsTask,
     [createMediaNotificationsTask.name]: createMediaNotificationsTask,
-    [addGenresToBooksUsingLlmTask.name]: addGenresToBooksUsingLlmTask,
     [removeUnusedProfileImagesTask.name]: removeUnusedProfileImagesTask,
 };
 

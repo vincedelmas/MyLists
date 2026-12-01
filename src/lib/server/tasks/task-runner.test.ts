@@ -10,8 +10,8 @@ const { handler, saveTaskToDb } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/server/tasks/registry", () => ({ getTask: () => ({ handler }) }));
-vi.mock("@/lib/server/core/container", () => ({
-    getContainer: async () => ({ services: { admin: { saveTaskToDb } } }),
+vi.mock("@/lib/server/tasks/task-history.repository", () => ({
+    TaskHistoryRepository: { saveTaskToDb },
 }));
 vi.mock("@/lib/server/core/logger", () => ({
     logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) },

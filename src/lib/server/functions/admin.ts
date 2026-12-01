@@ -9,8 +9,10 @@ import {deleteCookie} from "@tanstack/react-start/server";
 import {setSignedCookie} from "@/lib/server/core/signed-cookies";
 import {createRateLimiter} from "@/lib/server/core/rate-limiter";
 import {getAllTasksMetadata, getTask} from "@/lib/server/tasks/registry";
+import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository";
 import {listAdminLogFiles, readAdminLogFile} from "@/lib/server/core/admin-logs-reader";
 import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/lib/server/core/admin-auth";
+import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     adminBookMergeSearchSchema,
     adminDismissBookMergeSuggestionSchema,
@@ -19,7 +21,6 @@ import {
     adminMissingCoversSchema,
     adminUpdateMediaCoverSchema
 } from "@/lib/schemas/admin.schema";
-import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     adminApiMonitoringSchema,
     adminImportsSchema,
@@ -157,16 +158,16 @@ export const postAdminUpdateYearRecapRelease = createServerFn({ method: "POST" }
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminUpdateYearRecapReleaseSchema)
     .handler(async ({ data: { year, mode } }) => {
-        const adminService = await getContainer().then((container) => container.services.admin);
-        return adminService.updateYearRecapReleaseMode(year, mode);
+        const yearRecapService = await getContainer().then((container) => container.services.yearRecap);
+        return yearRecapService.updateReleaseMode(year, mode);
     });
 
 
 export const getAdminYearRecapReleases = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const adminService = await getContainer().then((container) => container.services.admin);
-        return adminService.getYearRecapReleases();
+        const yearRecapService = await getContainer().then((container) => container.services.yearRecap);
+        return yearRecapService.getReleases();
     });
 
 
@@ -247,8 +248,7 @@ export const postAdminTriggerTask = createServerFn({ method: "POST" })
 export const getAdminArchivedTasks = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .handler(async () => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.getArchivedTasksForAdmin();
+        return TaskHistoryRepository.getArchivedTasks();
     });
 
 
@@ -256,8 +256,7 @@ export const postAdminDeleteArchivedTask = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminDeleteArchivedTaskSchema)
     .handler(async ({ data: { taskId } }) => {
-        const adminService = await getContainer().then((c) => c.services.admin);
-        return adminService.deleteArchivedTaskForAdmin(taskId);
+        return TaskHistoryRepository.deleteArchivedTask(taskId);
     });
 
 

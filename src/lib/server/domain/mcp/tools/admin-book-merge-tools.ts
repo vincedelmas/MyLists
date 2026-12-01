@@ -4,8 +4,8 @@ import {clientEnv} from "@/env/client";
 import {RoleType} from "@/lib/utils/enums";
 import type {ToolContext} from "@/lib/server/core/mcp/tool-context";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
-import {AdminRepository} from "@/lib/server/domain/admin/admin.repository";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/lib/server/core/mcp/config";
+import {BookMergeRepository} from "@/lib/server/domain/admin/book-merge.repository";
 import {
     adminBooksForGroupingInputSchema,
     adminListBookMergeSuggestionsInputSchema,
@@ -28,7 +28,7 @@ export const registerAdminBookMergeTools = (context: ToolContext, server: McpSer
             "mode=search searches the full catalog by title, author, publisher, or #id.",
             "Includes review progress and existing pending/dismissed suggestions touching the returned books.",
         ].join(" "),
-    }, (data) => AdminRepository.getBooksForLlmGrouping(data));
+    }, (data) => BookMergeRepository.getBooksForLlmGrouping(data));
 
     register("admin_propose_book_merges", {
         write: true,
@@ -39,7 +39,7 @@ export const registerAdminBookMergeTools = (context: ToolContext, server: McpSer
             "Automatically skips exact groups already pending or dismissed, and marks accepted books (plus markReviewedBookIds) as reviewed.",
         ].join(" "),
     }, (data) => {
-        const result = AdminRepository.proposeBookMerges(data);
+        const result = BookMergeRepository.proposeBookMerges(data);
         return {
             ...result,
             reviewUrl: new URL("/admin/book-merges?view=suggestions", clientEnv.VITE_BASE_URL).href,
@@ -51,12 +51,12 @@ export const registerAdminBookMergeTools = (context: ToolContext, server: McpSer
         inputSchema: adminMarkBooksReviewedInputSchema,
         annotations: { idempotentHint: true, destructiveHint: false },
         description: "Admin only. Mark inspected book IDs as reviewed (when no merges are needed), or pass reset=true to clear review markers.",
-    }, (data) => AdminRepository.markBooksReviewed(data));
+    }, (data) => BookMergeRepository.markBooksReviewed(data));
 
     register("admin_list_book_merge_suggestions", {
         inputSchema: adminListBookMergeSuggestionsInputSchema,
         description: "Admin only. List pending or dismissed book merge suggestions.",
-    }, (data) => AdminRepository.listBookMergeSuggestions(data));
+    }, (data) => BookMergeRepository.listBookMergeSuggestions(data));
 
     if (scopes.has(MCP_READ_SCOPE) && scopes.has(MCP_WRITE_SCOPE)) {
         server.registerPrompt("group_books_into_works", {

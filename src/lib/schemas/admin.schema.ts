@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {ImportJobStatus, MediaType, PrivacyType, RoleType} from "@/lib/utils/enums";
+import {MediaType, PrivacyType, RoleType} from "@/lib/utils/enums";
 import {YEAR_RECAP_FIRST_YEAR, yearRecapReleaseModes} from "@/lib/types/year-recap.types";
 import {
     coercedPositiveIntFieldSchema,
@@ -13,7 +13,6 @@ import {
 
 
 export type AdminMergeBooks = z.infer<typeof adminMergeBooksSchema>;
-export type AdminImportsSearch = z.infer<typeof adminImportsSchema>;
 export type AdminListsSearch = z.infer<typeof adminListsSearchSchema>;
 export type AdminUpdatePayload = z.infer<typeof adminUpdatePayloadSchema>;
 export type AdminBookMergeSearch = z.infer<typeof adminBookMergeSearchSchema>;
@@ -84,17 +83,12 @@ export const adminMergeBooksSchema = z.object({
 });
 
 
-export const adminImportsSchema = simpleSearchSchema.extend({
-    status: z.enum(ImportJobStatus).optional(),
-});
-
-
 const adminUpdatePayloadSchema = z.object({
     role: z.enum(RoleType).optional(),
     deleteUser: z.boolean().optional(),
     emailVerified: z.boolean().optional(),
-    privacy: z.enum(PrivacyType).optional(),
     showOnboarding: z.boolean().optional(),
+    privacy: z.enum(PrivacyType).optional(),
     showUpdateModal: z.boolean().optional(),
 });
 
@@ -117,11 +111,6 @@ export const adminTriggerTaskSchema = z.object({
 export const adminDeleteArchivedTaskSchema = z.object({
     taskId: z.string(),
 });
-
-export const adminLlmResponseSchema = z.array(z.object({
-    bookApiId: z.string(),
-    genres: z.array(z.string()),
-}));
 
 export const adminRefreshSchema = z.object({
     recentPage: coercedPositiveIntFieldSchema.default(1),

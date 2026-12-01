@@ -1,19 +1,15 @@
 import * as z from "zod";
-import {MediaType} from "@/lib/utils/enums";
 import {MAX_IMPORT_FILE_SIZE} from "@/lib/utils/constants";
+import {ImportJobStatus, MediaType} from "@/lib/utils/enums";
 import {coercedPositiveIntFieldSchema, paginationSchema, simpleSearchSchema} from "@/lib/schemas/common.schema";
 
 
+export type AdminImportsSearch = z.infer<typeof adminImportsSchema>;
 export type ImportItemsFilter = (typeof importItemsFilterValues)[number];
 
+
+const acceptedJsonMimeTypes = new Set(["", "text/plain", "application/json"]);
 const importItemsFilterValues = ["issues", "completed", "existing", "skipped", "failed", "all"] as const;
-
-
-const acceptedJsonMimeTypes = new Set([
-    "",
-    "text/plain",
-    "application/json",
-]);
 
 
 export const importUploadSchema = z.object({
@@ -54,4 +50,9 @@ export const resolveImportItemSchema = z.object({
     jobId: coercedPositiveIntFieldSchema,
     itemId: coercedPositiveIntFieldSchema,
     externalApiId: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+});
+
+
+export const adminImportsSchema = simpleSearchSchema.extend({
+    status: z.enum(ImportJobStatus).optional(),
 });

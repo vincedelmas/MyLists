@@ -2,10 +2,15 @@ import {z} from "zod";
 import dedent from "dedent";
 import {serverEnv} from "@/env/server";
 import {MediaType} from "@/lib/utils/enums";
-import {adminLlmResponseSchema} from "@/lib/schemas";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
+
+
+const llmBookGenresResponseSchema = z.array(z.object({
+    bookApiId: z.string(),
+    genres: z.array(z.string()),
+}));
 
 
 export const addGenresToBooksUsingLlmTask = defineTask({
@@ -72,12 +77,12 @@ export const addGenresToBooksUsingLlmTask = defineTask({
                 `);
                 const promptToSend = `${mainPrompt}\n${bookPrompts.join("\n")}`;
 
-                const data = await llmClient.llmBookGenresCall(promptToSend, adminLlmResponseSchema);
+                const data = await llmClient.llmBookGenresCall(promptToSend, llmBookGenresResponseSchema);
                 const content = data.choices[0].message.content ?? "";
 
                 let result;
                 try {
-                    result = adminLlmResponseSchema.parse(JSON.parse(content));
+                    result = llmBookGenresResponseSchema.parse(JSON.parse(content));
                 }
                 catch (parseErr) {
                     ctx.error("Failed to parse LLM JSON response", { content });

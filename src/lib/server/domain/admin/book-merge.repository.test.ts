@@ -4,14 +4,14 @@ import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/lib/utils/enums";
-import {AdminRepository} from "@/lib/server/domain/admin/admin.repository";
+import {BookMergeRepository} from "@/lib/server/domain/admin/book-merge.repository";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof createDrizzleClient> }));
 vi.mock("@/lib/server/database/db", () => ({ get db() { return dbContext.db; } }));
 
 
-describe("AdminRepository book merging", () => {
+describe("BookMergeRepository book merging", () => {
     let sqlite: Database;
 
     beforeEach(() => {
@@ -54,15 +54,15 @@ describe("AdminRepository book merging", () => {
             userId: 1, mediaId: 30, status: Status.PLANNED, customTitle: "Duné!", customPages: 320,
         }).run();
 
-        const result = await AdminRepository.getBooksForAdminMerge({ view: "duplicates", search: "frank herbert" });
+        const result = await BookMergeRepository.getBooksForAdminMerge({ view: "duplicates", search: "frank herbert" });
         expect(result).toMatchObject({
             kind: "duplicates",
             total: 1,
             items: [{ books: [{ id: 30, usersCount: 1 }, { id: 10, usersCount: 0 }] }],
         });
 
-        AdminRepository.mergeBooks(30, [10]);
-        const afterMerge = await AdminRepository.getBooksForAdminMerge({ view: "duplicates" });
+        BookMergeRepository.mergeBooks(30, [10]);
+        const afterMerge = await BookMergeRepository.getBooksForAdminMerge({ view: "duplicates" });
         expect(afterMerge).toMatchObject({ total: 0, items: [] });
     });
 
@@ -81,7 +81,7 @@ describe("AdminRepository book merging", () => {
             { mediaId: 30, name: "Zoe Author" },
         ]).run();
 
-        const authorDirectory = await AdminRepository.getBooksForAdminMerge({ view: "authors" });
+        const authorDirectory = await BookMergeRepository.getBooksForAdminMerge({ view: "authors" });
         expect(authorDirectory).toMatchObject({
             kind: "authors",
             total: 3,
@@ -92,14 +92,14 @@ describe("AdminRepository book merging", () => {
             ],
         });
 
-        const authors = await AdminRepository.getBooksForAdminMerge({ view: "authors", search: "HERBERT" });
+        const authors = await BookMergeRepository.getBooksForAdminMerge({ view: "authors", search: "HERBERT" });
         expect(authors).toMatchObject({
             kind: "authors",
             total: 1,
             items: [{ key: "frank herbert", name: "Frank Herbert", bookCount: 2 }],
         });
 
-        const authorBooks = await AdminRepository.getBooksForAdminMerge({
+        const authorBooks = await BookMergeRepository.getBooksForAdminMerge({
             view: "authors", author: "frank herbert", page: 2, perPage: 1,
         });
         expect(authorBooks).toMatchObject({
@@ -109,7 +109,7 @@ describe("AdminRepository book merging", () => {
             items: [{ id: 20, name: "Dune (Edition Française)" }],
         });
 
-        const catalog = await AdminRepository.getBooksForAdminMerge({ view: "catalog", search: "#30" });
+        const catalog = await BookMergeRepository.getBooksForAdminMerge({ view: "catalog", search: "#30" });
         expect(catalog).toMatchObject({
             kind: "catalog",
             total: 1,
@@ -201,7 +201,7 @@ describe("AdminRepository book merging", () => {
             },
         }).run();
 
-        const preview = AdminRepository.getBookMergePreview(10, [20]);
+        const preview = BookMergeRepository.getBookMergePreview(10, [20]);
         expect(preview).toEqual({
             movedListEntries: 1,
             movedActivities: 0,
@@ -210,7 +210,7 @@ describe("AdminRepository book merging", () => {
             overlappingUsers: [{ id: 2, name: "bob" }],
         });
 
-        const result = AdminRepository.mergeBooks(10, [20]);
+        const result = BookMergeRepository.mergeBooks(10, [20]);
         expect(result).toEqual({
             targetBookId: 10,
             mergedBookCount: 1,
@@ -289,7 +289,7 @@ describe("AdminRepository book merging", () => {
             },
         ]).run();
 
-        AdminRepository.mergeBooks(10, [20]);
+        BookMergeRepository.mergeBooks(10, [20]);
 
         const aliceRows = dbContext.db.select().from(schema.booksList).where(eq(schema.booksList.userId, 1)).all();
         expect(aliceRows).toHaveLength(1);
@@ -317,7 +317,7 @@ describe("AdminRepository book merging", () => {
             { userId: 2, mediaId: 20, mediaType: MediaType.BOOKS, monthBucket: "2026-04", hidden: true, progressGained: 75, redoGained: 1, hadCompletion: true, lastActivityAt: "2026-04-12T10:00:00.000Z" },
         ]).run();
 
-        AdminRepository.mergeBooks(10, [20]);
+        BookMergeRepository.mergeBooks(10, [20]);
 
         const aliceMar = dbContext.db.select().from(schema.userMediaMonthlyActivity).where(eq(schema.userMediaMonthlyActivity.userId, 1)).all();
         expect(aliceMar).toHaveLength(1);
@@ -363,7 +363,7 @@ describe("AdminRepository book merging", () => {
         ]).run();
 
         // Authors mode returns multi-book authors with unreviewed books
-        const initialBatch = AdminRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const initialBatch = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(initialBatch).toMatchObject({
             mode: "authors",
             totalAuthors: 1,
@@ -383,7 +383,7 @@ describe("AdminRepository book merging", () => {
         });
 
         // Propose Dune EN + FR and mark Dune Messiah reviewed too; also include a nonexistent book
-        const proposed = AdminRepository.proposeBookMerges({
+        const proposed = BookMergeRepository.proposeBookMerges({
             proposals: [
                 { targetBookId: 10, sourceBookIds: [20], confidence: "high", reason: "French edition of Dune." },
                 { targetBookId: 10, sourceBookIds: [999], confidence: "low", reason: "Missing book." },
@@ -395,10 +395,10 @@ describe("AdminRepository book merging", () => {
         expect(proposed.skipped).toEqual([{ targetBookId: 10, sourceBookIds: [999], reason: "book_not_found" }]);
 
         // All Frank Herbert books are now reviewed -> excluded from default authors batch, while Asimov remains in unreviewed mode
-        const afterReview = AdminRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const afterReview = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(afterReview).toMatchObject({ totalAuthors: 0, authors: [] });
 
-        const unreviewedMode = AdminRepository.getBooksForLlmGrouping({ mode: "unreviewed", page: 1, includeReviewed: false });
+        const unreviewedMode = BookMergeRepository.getBooksForLlmGrouping({ mode: "unreviewed", page: 1, includeReviewed: false });
         expect(unreviewedMode).toMatchObject({ total: 1, books: [{ id: 40, name: "Foundation", reviewed: false }] });
 
         // Adding a new book by Frank Herbert resurfaces him automatically for review with existingSuggestions included
@@ -407,7 +407,7 @@ describe("AdminRepository book merging", () => {
         }).run();
         dbContext.db.insert(schema.booksAuthors).values({ mediaId: 50, name: "Frank Herbert" }).run();
 
-        const resurfaced = AdminRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const resurfaced = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(resurfaced).toMatchObject({
             totalAuthors: 1,
             authors: [{ name: "Frank Herbert", bookCount: 4, unreviewedCount: 1 }],
@@ -415,7 +415,7 @@ describe("AdminRepository book merging", () => {
         });
 
         // Admin UI suggestions view lists the pending suggestion
-        const uiSuggestions = await AdminRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const uiSuggestions = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(uiSuggestions).toMatchObject({
             kind: "suggestions",
             total: 1,
@@ -430,27 +430,27 @@ describe("AdminRepository book merging", () => {
 
         // Dismissing prevents re-proposing the same group (even with swapped target/source)
         const suggestionId = uiSuggestions.kind === "suggestions" ? uiSuggestions.items[0].id : 0;
-        expect(AdminRepository.dismissBookMergeSuggestion(suggestionId)).toBe(true);
-        expect(AdminRepository.dismissBookMergeSuggestion(suggestionId)).toBe(false);
+        expect(BookMergeRepository.dismissBookMergeSuggestion(suggestionId)).toBe(true);
+        expect(BookMergeRepository.dismissBookMergeSuggestion(suggestionId)).toBe(false);
 
-        const reProposed = AdminRepository.proposeBookMerges({
+        const reProposed = BookMergeRepository.proposeBookMerges({
             proposals: [{ targetBookId: 20, sourceBookIds: [10], confidence: "medium", reason: "Swapped order." }],
         });
         expect(reProposed.createdCount).toBe(0);
         expect(reProposed.skipped).toEqual([{ targetBookId: 20, sourceBookIds: [10], reason: "already_dismissed" }]);
 
         // Propose a new group with #50 and then merge #50 into #10 -> suggestion auto-cleans
-        AdminRepository.proposeBookMerges({
+        BookMergeRepository.proposeBookMerges({
             proposals: [{ targetBookId: 10, sourceBookIds: [50], confidence: "high", reason: "Illustrated edition." }],
         });
-        AdminRepository.mergeBooks(10, [50]);
+        BookMergeRepository.mergeBooks(10, [50]);
 
-        const afterMerge = await AdminRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const afterMerge = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(afterMerge).toMatchObject({ kind: "suggestions", total: 0, pendingSuggestionsCount: 0, items: [] });
 
         // Resetting review markers clears book_merge_review
-        expect(AdminRepository.markBooksReviewed({ reset: true })).toEqual({ reset: true, clearedCount: 3 });
-        expect(AdminRepository.getBookMergeReviewProgress().reviewedBooks).toBe(0);
+        expect(BookMergeRepository.markBooksReviewed({ reset: true })).toEqual({ reset: true, clearedCount: 3 });
+        expect(BookMergeRepository.getBookMergeReviewProgress().reviewedBooks).toBe(0);
     });
 
     it("remaps overlapping suggestions to the surviving target book when merging", async () => {
@@ -460,7 +460,7 @@ describe("AdminRepository book merging", () => {
         ]).run();
 
         // Overlapping suggestions: (10, 20) and (20, 30), plus a third (20, 40) that collides with an existing (10, 40)
-        AdminRepository.proposeBookMerges({
+        BookMergeRepository.proposeBookMerges({
             proposals: [
                 { targetBookId: 10, sourceBookIds: [20], confidence: "high", reason: "A+B" },
                 { targetBookId: 20, sourceBookIds: [30], confidence: "medium", reason: "B+C" },
@@ -470,9 +470,9 @@ describe("AdminRepository book merging", () => {
         });
 
         // Merge 20 (B) into 10 (A)
-        AdminRepository.mergeBooks(10, [20]);
+        BookMergeRepository.mergeBooks(10, [20]);
 
-        const remaining = await AdminRepository.getBooksForAdminMerge({ view: "suggestions" });
+        const remaining = await BookMergeRepository.getBooksForAdminMerge({ view: "suggestions" });
         expect(remaining).toMatchObject({
             kind: "suggestions",
             total: 2,
@@ -498,9 +498,9 @@ describe("AdminRepository book merging", () => {
         ).run();
 
         // Mark the first 60 books as reviewed, leaving only book #160 unreviewed
-        AdminRepository.markBooksReviewed({ bookIds: extraBooks.slice(0, 60).map(book => book.id) });
+        BookMergeRepository.markBooksReviewed({ bookIds: extraBooks.slice(0, 60).map(book => book.id) });
 
-        const batch = AdminRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
+        const batch = BookMergeRepository.getBooksForLlmGrouping({ mode: "authors", page: 1, includeReviewed: false });
         expect(batch.mode).toBe("authors");
         if (batch.mode === "authors" && "authors" in batch && batch.authors) {
             expect(batch.authors).toHaveLength(1);
@@ -521,7 +521,7 @@ describe("AdminRepository book merging", () => {
             { id: 40, apiId: "work-d", name: "Children of Dune", pages: 444, imageCover: "default.jpg" },
         ]).run();
 
-        const first = AdminRepository.getBooksForLlmGrouping({ mode: "unreviewed", limit: 2, page: 1, includeReviewed: false });
+        const first = BookMergeRepository.getBooksForLlmGrouping({ mode: "unreviewed", limit: 2, page: 1, includeReviewed: false });
         expect(first).toMatchObject({
             mode: "unreviewed",
             total: 4,
@@ -530,9 +530,9 @@ describe("AdminRepository book merging", () => {
             books: [{ id: 10 }, { id: 20 }],
         });
 
-        AdminRepository.markBooksReviewed({ bookIds: [10, 20] });
+        BookMergeRepository.markBooksReviewed({ bookIds: [10, 20] });
 
-        const withCursor = AdminRepository.getBooksForLlmGrouping({
+        const withCursor = BookMergeRepository.getBooksForLlmGrouping({
             mode: "unreviewed", limit: 2, page: 1, cursor: 20, includeReviewed: false,
         });
         expect(withCursor).toMatchObject({
@@ -543,7 +543,7 @@ describe("AdminRepository book merging", () => {
             books: [{ id: 30 }, { id: 40 }],
         });
 
-        const withoutCursor = AdminRepository.getBooksForLlmGrouping({
+        const withoutCursor = BookMergeRepository.getBooksForLlmGrouping({
             mode: "unreviewed", limit: 2, page: 1, includeReviewed: false,
         });
         expect(withoutCursor).toMatchObject({

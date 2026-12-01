@@ -1,47 +1,44 @@
-import {serverEnv} from "@/env/server";
 import {MediaType} from "@/lib/utils/enums";
 import {logger} from "@/lib/server/core/logger";
-import {SaveTaskToDb} from "@/lib/types/tasks.types";
 import {FormattedError} from "@/lib/utils/error-classes";
-import {getRedisConnection} from "@/lib/server/core/redis-client";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {StatsService} from "@/lib/server/domain/stats/stats.service";
-import {AdminRepository} from "@/lib/server/domain/admin/admin.repository";
 import {MediaStatsRegistry} from "@/lib/server/domain/media/media.registries";
-import {getRollupKey, PENDING_ROLLUPS_KEY} from "@/lib/server/core/cache-keys";
-import {getYearRecapReleaseStatus} from "@/lib/server/domain/year-recap/release-status";
+import {BookMergeRepository} from "@/lib/server/domain/admin/book-merge.repository";
 import {saveImageFromUrl, saveUploadedImage} from "@/lib/server/core/images/image-saver";
-import {YEAR_RECAP_FIRST_YEAR, YearRecapReleaseMode} from "@/lib/types/year-recap.types";
+import {MissingCoversRepository} from "@/lib/server/domain/admin/missing-covers.repository";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
+import {AdminAnalyticsRepository} from "@/lib/server/domain/admin/admin-analytics.repository";
+import {AdminMonitoringRepository} from "@/lib/server/domain/admin/admin-monitoring.repository";
+import {flushProviderApiRedisRollups, getProviderApiRedisSnapshot} from "@/lib/server/core/api-monitoring";
 import {AdminApiMonitoringParams, AdminBookMergeResult, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
 import type {AdminBookMergeSearch, AdminListsSearch, AdminMergeBooks, AdminMissingCoversSearch, AdminUpdateMediaCover} from "@/lib/schemas/admin.schema";
 
 
 export class AdminService {
     constructor(
-        private repository: typeof AdminRepository,
         private statsService: StatsService,
         private mediaStatsRegistry: MediaStatsRegistry,
     ) {
     }
 
     async getMissingCovers(search: AdminMissingCoversSearch) {
-        return this.repository.getMissingCovers(search);
+        return MissingCoversRepository.getMissingCovers(search);
     }
 
     async getBooksForMerge(search: AdminBookMergeSearch) {
-        return this.repository.getBooksForAdminMerge(search);
+        return BookMergeRepository.getBooksForAdminMerge(search);
     }
 
     dismissBookMergeSuggestion(suggestionId: number) {
-        const dismissed = this.repository.dismissBookMergeSuggestion(suggestionId);
+        const dismissed = BookMergeRepository.dismissBookMergeSuggestion(suggestionId);
         if (!dismissed) {
             throw new FormattedError("This suggestion is no longer pending. Refresh the list to continue.");
         }
     }
 
     getBookMergePreview({ targetBookId, sourceBookIds }: AdminMergeBooks) {
-        const existing = this.repository.findBooksByIds([targetBookId, ...sourceBookIds]);
+        const existing = BookMergeRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
         const existingIds = new Set(existing.map(book => book.id));
 
         if (!existingIds.has(targetBookId)) {
@@ -52,12 +49,12 @@ export class AdminService {
             throw new FormattedError("One or more selected source books no longer exist.");
         }
 
-        return this.repository.getBookMergePreview(targetBookId, sourceBookIds);
+        return BookMergeRepository.getBookMergePreview(targetBookId, sourceBookIds);
     }
 
     mergeBooks({ targetBookId, sourceBookIds }: AdminMergeBooks): AdminBookMergeResult {
         return withTransaction(() => {
-            const existing = this.repository.findBooksByIds([targetBookId, ...sourceBookIds]);
+            const existing = BookMergeRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
             const existingIds = new Set(existing.map(book => book.id));
 
             if (!existingIds.has(targetBookId)) {
@@ -68,7 +65,7 @@ export class AdminService {
                 throw new FormattedError("One or more selected source books no longer exist. Refresh the list and try again.");
             }
 
-            const { recomputeStatsUserIds, ...result } = this.repository.mergeBooks(targetBookId, sourceBookIds);
+            const { recomputeStatsUserIds, ...result } = BookMergeRepository.mergeBooks(targetBookId, sourceBookIds);
 
             if (recomputeStatsUserIds.length > 0) {
                 const userStats = this.mediaStatsRegistry.get(MediaType.BOOKS).computeAllUsersStats(recomputeStatsUserIds);
@@ -82,7 +79,7 @@ export class AdminService {
     async updateMissingCover({ mediaType, mediaId, imageUrl, imageFile }: AdminUpdateMediaCover) {
         const { coverDirectory: dirSaveName } = getServerMediaDefinition(mediaType).identity;
 
-        if (!this.repository.hasMissingCover(mediaType, mediaId)) {
+        if (!MissingCoversRepository.hasMissingCover(mediaType, mediaId)) {
             throw new FormattedError("This media no longer needs a cover. Refresh the queue to continue.");
         }
 
@@ -94,54 +91,14 @@ export class AdminService {
             throw new FormattedError("Could not save this cover. Please choose another image.");
         }
 
-        if (!this.repository.updateMissingCover(mediaType, mediaId, imageCover)) {
+        if (!MissingCoversRepository.updateMissingCover(mediaType, mediaId, imageCover)) {
             throw new FormattedError("A cover has already been added to this media. Refresh the queue to continue.");
         }
     }
 
-    async saveTaskToDb(data: SaveTaskToDb) {
-        return this.repository.saveTaskToDb(data);
-    }
-
-    async getYearRecapReleaseStatus(year: number, now = new Date()) {
-        const mode = await this.repository.getYearRecapReleaseMode(year);
-        return getYearRecapReleaseStatus(year, mode, now);
-    }
-
-    async getYearRecapReleases(now = new Date()) {
-        const currentYear = now.getUTCFullYear();
-        if (currentYear < YEAR_RECAP_FIRST_YEAR) return [];
-
-        const overrides = await this.repository.getYearRecapReleaseModes(YEAR_RECAP_FIRST_YEAR, currentYear);
-        const modes = new Map(overrides.map(({ year, mode }) => [year, mode]));
-
-        return Array.from({ length: currentYear - YEAR_RECAP_FIRST_YEAR + 1 }, (_, index) => {
-            const year = currentYear - index;
-            return getYearRecapReleaseStatus(year, modes.get(year) ?? "automatic", now);
-        });
-    }
-
-    async updateYearRecapReleaseMode(year: number, mode: YearRecapReleaseMode) {
-        const currentYear = new Date().getUTCFullYear();
-        if (year < YEAR_RECAP_FIRST_YEAR || year > currentYear) {
-            throw new FormattedError("This recap year cannot be configured");
-        }
-
-        await this.repository.updateYearRecapReleaseMode(year, mode);
-        return this.getYearRecapReleaseStatus(year);
-    }
-
-    async getArchivedTasksForAdmin() {
-        return this.repository.getArchivedTasksForAdmin();
-    }
-
-    async deleteArchivedTaskForAdmin(taskId: string) {
-        return this.repository.deleteArchivedTaskForAdmin(taskId);
-    }
-
     async getMediaOverviewForAdmin() {
         const mediaStats = await Promise.all(Object.values(MediaType).map(async (mediaType) => {
-            const { added, updated } = await this.repository.getUserMediaAddedAndUpdatedForAdmin(mediaType);
+            const { added, updated } = await AdminAnalyticsRepository.getUserMediaAddedAndUpdatedForAdmin(mediaType);
             return { mediaType, added, updated };
         }));
 
@@ -161,9 +118,9 @@ export class AdminService {
 
     async getListsOverviewForAdmin() {
         const [overview, dynamicLists, createdPerMonth] = await Promise.all([
-            this.repository.getCollectionsOverview(),
-            this.repository.getDynamicListsOverview(),
-            this.repository.getListsCreatedPerMonth(),
+            AdminAnalyticsRepository.getCollectionsOverview(),
+            AdminAnalyticsRepository.getDynamicListsOverview(),
+            AdminAnalyticsRepository.getListsCreatedPerMonth(),
         ]);
 
         return {
@@ -188,12 +145,8 @@ export class AdminService {
 
     async getPaginatedListsForAdmin(data: AdminListsSearch) {
         return data.listType === "dynamic"
-            ? this.repository.getPaginatedDynamicListsForAdmin(data)
-            : this.repository.getPaginatedCollectionsForAdmin(data);
-    }
-
-    async logMediaRefresh(params: { userId: number; mediaType: MediaType; apiId: number | string }) {
-        return this.repository.logMediaRefresh(params);
+            ? AdminAnalyticsRepository.getPaginatedDynamicListsForAdmin(data)
+            : AdminAnalyticsRepository.getPaginatedCollectionsForAdmin(data);
     }
 
     async getMediaRefreshStats({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminMediaRefreshStatsParams = {}) {
@@ -205,12 +158,12 @@ export class AdminService {
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
         const [dailyByType, topUsers, totalsByRole, totalsByType, summary, recentRefreshes] = await Promise.all([
-            this.repository.getMediaRefreshDailyCountsByType(dailyDays),
-            this.repository.getMediaRefreshTopUsers(topDays),
-            this.repository.getMediaRefreshTotalsByRole(),
-            this.repository.getMediaRefreshTotalsByType(),
-            this.repository.getMediaRefreshSummary(),
-            this.repository.getRecentMediaRefreshes(recentPage),
+            AdminMonitoringRepository.getMediaRefreshDailyCountsByType(dailyDays),
+            AdminMonitoringRepository.getMediaRefreshTopUsers(topDays),
+            AdminMonitoringRepository.getMediaRefreshTotalsByRole(),
+            AdminMonitoringRepository.getMediaRefreshTotalsByType(),
+            AdminMonitoringRepository.getMediaRefreshSummary(),
+            AdminMonitoringRepository.getRecentMediaRefreshes(recentPage),
         ]);
 
         const countsByKey = new Map(dailyByType.map((row) => [`${row.date}|${row.mediaType}`, Number(row.count)]));
@@ -241,14 +194,14 @@ export class AdminService {
             : 0;
 
         return {
-            daily: dailySeries.data,
             topRange,
             topUsers,
             dailyRange,
             totalsByRole,
             recentRefreshes,
-            dailyWindowDays: dailySeries.dayCount,
+            daily: dailySeries.data,
             totalsByType: normalizedTotalsByType,
+            dailyWindowDays: dailySeries.dayCount,
             summary: {
                 total: summary.total,
                 busiestDay: summary.busiestDay,
@@ -260,7 +213,7 @@ export class AdminService {
     }
 
     async getApiMonitoringStats({ range = "30d", dailyRange = "30d", recentPage = 1 }: AdminApiMonitoringParams = {}) {
-        await this.flushProviderApiRedisRollups().catch((err) => {
+        await flushProviderApiRedisRollups().catch((err) => {
             logger.warn({ err }, "Failed to flush provider API Redis rollups before reading stats");
         });
 
@@ -271,13 +224,13 @@ export class AdminService {
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
         const [providers, dailyByProvider, totalsByProvider, statusTotals, summary, recentCalls, liveRedis] = await Promise.all([
-            this.repository.getApiCallProviders(),
-            this.repository.getApiCallDailyCountsByProvider(dailyDays),
-            this.repository.getApiCallTotalsByProvider(selectedDays),
-            this.repository.getApiCallStatusTotals(),
-            this.repository.getApiCallSummary(),
-            this.repository.getRecentApiCalls(recentPage),
-            this._getProviderApiRedisSnapshot().catch((err) => {
+            AdminMonitoringRepository.getApiCallProviders(),
+            AdminMonitoringRepository.getApiCallDailyCountsByProvider(dailyDays),
+            AdminMonitoringRepository.getApiCallTotalsByProvider(selectedDays),
+            AdminMonitoringRepository.getApiCallStatusTotals(),
+            AdminMonitoringRepository.getApiCallSummary(),
+            AdminMonitoringRepository.getRecentApiCalls(recentPage),
+            getProviderApiRedisSnapshot().catch((err) => {
                 logger.warn({ err }, "Failed to read provider API live Redis snapshot");
                 return null;
             }),
@@ -326,120 +279,6 @@ export class AdminService {
             },
         };
     }
-
-    async flushProviderApiRedisRollups(cutoffMinuteMs?: number) {
-        if (!serverEnv.REDIS_ENABLED) return { flushed: 0 };
-
-        const redis = await getRedisConnection();
-        const cutOff = cutoffMinuteMs ?? (Math.floor(Date.now() / 60_000) * 60_000) - 60_000;
-
-        let flushed = 0;
-        const members = await redis.zrangebyscore(PENDING_ROLLUPS_KEY, 0, cutOff);
-
-        for (const member of members) {
-            const [bucket, provider] = member.split("|");
-            const bucketStartMs = Number(bucket);
-
-            if (!provider || !Number.isFinite(bucketStartMs)) {
-                await redis.zrem(PENDING_ROLLUPS_KEY, member);
-                continue;
-            }
-
-            const lockKey = `api-monitor:rollups:lock:${member}`;
-            const lockAcquired = await redis.set(lockKey, "1", "EX", 120, "NX");
-            if (lockAcquired !== "OK") {
-                continue;
-            }
-
-            const rollupKey = getRollupKey(bucketStartMs, provider);
-            const secondsKey = getRollupKey(bucketStartMs, provider, { seconds: true });
-            const statusKey = getRollupKey(bucketStartMs, provider, { statuses: true });
-
-            try {
-                const [rollupData, statusData, secondData] = await Promise.all([
-                    redis.hgetall(rollupKey),
-                    redis.hgetall(statusKey),
-                    redis.hgetall(secondsKey),
-                ]);
-
-                const total = Number(rollupData.total ?? 0);
-                if (total <= 0) {
-                    await redis.zrem(PENDING_ROLLUPS_KEY, member);
-                    continue;
-                }
-
-                await this.repository.upsertApiCallRollup({
-                    total,
-                    provider,
-                    bucketStartMs,
-                    errors: Number(rollupData.errors ?? 0),
-                    durationMsTotal: Number(rollupData.durationMsTotal ?? 0),
-                    maxSecondBurst: Math.max(0, ...Object.values(secondData).map(Number)),
-                    statusCounts: Object.fromEntries(Object.entries(statusData).map(([k, v]) => [k, Number(v)])),
-                });
-
-                await redis
-                    .pipeline()
-                    .del(rollupKey)
-                    .del(statusKey)
-                    .del(secondsKey)
-                    .zrem(PENDING_ROLLUPS_KEY, member)
-                    .exec();
-
-                flushed += 1;
-            }
-            finally {
-                await redis.del(lockKey);
-            }
-        }
-
-        return { flushed };
-    };
-
-    private async _getProviderApiRedisSnapshot() {
-        if (!serverEnv.REDIS_ENABLED) return null;
-
-        const redis = await getRedisConnection();
-
-        const pipeline = redis.pipeline();
-        const currentSecond = Math.floor(Date.now() / 1000);
-        const seconds = Array.from({ length: 60 }, (_value, idx) => currentSecond - idx);
-
-        for (const second of seconds) {
-            pipeline.hgetall(`api-monitor:second:${second}`);
-        }
-
-        const rows = await pipeline.exec();
-        if (!rows) return null;
-
-        let lastMinuteTotal = 0;
-        let peakSecondCount = 0;
-        let currentSecondTotal = 0;
-        let peakSecondAt: string | null = null;
-
-        rows.forEach(([err, value], idx) => {
-            if (err || !value) return;
-
-            const second = seconds[idx] ?? currentSecond;
-            const total = Number((value as Record<string, string>).total ?? 0);
-
-            lastMinuteTotal += total;
-            if (idx === 0) currentSecondTotal = total;
-
-            if (total > peakSecondCount) {
-                peakSecondCount = total;
-                peakSecondAt = new Date(second * 1000).toISOString();
-            }
-        });
-
-        return {
-            peakSecondAt,
-            lastMinuteTotal,
-            peakSecondCount,
-            currentSecondTotal,
-            avgPerSecondLastMinute: Math.round((lastMinuteTotal / 60) * 100) / 100,
-        };
-    };
 
     private _buildDailySeriesByKey = <TKey extends string, TDatum>(
         startDate: Date,

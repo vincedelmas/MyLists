@@ -3,7 +3,9 @@ import {createServerFn} from "@tanstack/react-start";
 import {MediaType, RoleType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
+import {mediaRefreshLog} from "@/lib/server/database/schema";
 import {dateFromUTCInput} from "@/lib/utils/formatting/date";
+import {getDbClient} from "@/lib/server/database/async-storage";
 import {hasRequiredRole, toActor} from "@/lib/server/authorization";
 import {isManualBookId} from "@/lib/media-definitions/books/book.definition.server";
 import {publicAuthMiddleware, requiredAuthAndManagerRoleMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
@@ -74,7 +76,6 @@ export const refreshMediaDetails = createServerFn({ method: "POST" })
     .validator(refreshMediaDetailsSchema)
     .handler(async ({ data: { mediaType, mediaId }, context: { currentUser } }) => {
         const container = await getContainer();
-        const adminService = container.services.admin;
         const mediaService = container.registries.mediaService.get(mediaType);
         const ingestionService = container.registries.ingestionServices.get(mediaType);
         const isManagerOrAbove = hasRequiredRole(toActor(currentUser), RoleType.MANAGER);
@@ -104,10 +105,15 @@ export const refreshMediaDetails = createServerFn({ method: "POST" })
         const refreshed = await ingestionService.refreshFromExternal(media.apiId);
         if (!refreshed) throw new FormattedError("Media not found, cannot refresh metadata.");
 
-        void adminService.logMediaRefresh({ userId: currentUser.id, mediaType, apiId: media.apiId })
-            .catch((err) => {
-                logger.warn({ err, userId: currentUser.id, mediaType, apiId: media.apiId }, "Failed to log media refresh");
-            });
+        try {
+            getDbClient()
+                .insert(mediaRefreshLog)
+                .values({ userId: currentUser.id, mediaType, apiId: String(media.apiId) })
+                .run();
+        }
+        catch (err) {
+            logger.warn({ err, userId: currentUser.id, mediaType, apiId: media.apiId }, "Failed to log media refresh");
+        }
     });
 
 

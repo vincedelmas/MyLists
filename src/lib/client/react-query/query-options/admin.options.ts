@@ -1,7 +1,8 @@
 import {SearchType} from "@/lib/schemas";
 import {queryOptions} from "@tanstack/react-query";
+import type {AdminImportsSearch} from "@/lib/schemas/imports.schema";
 import type {AdminApiMonitoringParams, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
-import type {AdminBookMergeSearch, AdminImportsSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
+import type {AdminBookMergeSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
 import {
     getAdminAllUpdatesHistory,
     getAdminBookMergePreview,
@@ -36,6 +37,7 @@ export type AdminArchivedTasksData = Awaited<ReturnType<typeof getAdminArchivedT
 export type AdminApiRequestsData = Awaited<ReturnType<typeof getAdminApiMonitoringStats>>;
 export type AdminMediaRefreshData = Awaited<ReturnType<typeof getAdminMediaRefreshStats>>;
 export type AdminUpdateHistoryData = Awaited<ReturnType<typeof getAdminAllUpdatesHistory>>;
+export type AdminUserOverview = Awaited<ReturnType<typeof getAdminOverview>>["recentUsers"];
 export type AdminInactiveAccountsData = Awaited<ReturnType<typeof getAdminInactiveAccountDeletions>>;
 
 

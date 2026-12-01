@@ -1,7 +1,7 @@
 import {useId, useState} from "react";
 import {RefreshCw} from "lucide-react";
 import {ImportJobStatus} from "@/lib/utils/enums";
-import type {AdminImportsSearch} from "@/lib/schemas/admin.schema";
+import type {AdminImportsSearch} from "@/lib/schemas/imports.schema";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {FilterSelect} from "@/lib/client/components/general/FilterSelect";

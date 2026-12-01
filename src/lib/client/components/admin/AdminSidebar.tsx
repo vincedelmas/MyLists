@@ -3,16 +3,19 @@ import {Link, useRouterState} from "@tanstack/react-router";
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
-    SidebarMenuItem
+    SidebarMenuItem,
+    SidebarSeparator
 } from "@/lib/client/components/ui/sidebar";
 import {
     Archive,
+    ArrowLeft,
     CalendarRange,
     CircleX,
     FolderKanban,
@@ -78,7 +81,7 @@ export function AdminSidebar() {
 
     return (
         <Sidebar>
-            <SidebarHeader className="mt-16">
+            <SidebarHeader>
                 <div className="flex items-center gap-3 px-2 py-2">
                     <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                         <Settings className="size-4"/>
@@ -114,6 +117,21 @@ export function AdminSidebar() {
                     </SidebarGroup>
                 )}
             </SidebarContent>
+            <SidebarSeparator/>
+            <SidebarFooter>
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            render={
+                                <Link to="/">
+                                    <ArrowLeft/>
+                                    <span>Back to MyLists</span>
+                                </Link>
+                            }
+                        />
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarFooter>
         </Sidebar>
     );
 }

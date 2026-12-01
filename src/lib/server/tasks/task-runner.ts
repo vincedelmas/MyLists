@@ -1,9 +1,9 @@
 import {z} from "zod";
 import {randomUUID} from "node:crypto";
-import {getContainer} from "@/lib/server/core/container";
 import {createTaskContext} from "@/lib/server/tasks/task-context";
 import {TaskResult, TaskStatus, TaskTrigger} from "@/lib/types/tasks.types";
 import {getTask, TaskName, taskRegistry} from "@/lib/server/tasks/registry";
+import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository";
 
 
 type RunTaskOptions<TName extends TaskName> = {
@@ -18,8 +18,6 @@ export const runTask = async <T extends TaskName>(options: RunTaskOptions<T>) =>
 
     const taskId = randomUUID();
     const task = getTask(taskName)!;
-    const container = await getContainer();
-    const adminService = container.services.admin;
     const { ctx, finalize } = createTaskContext({ taskId, taskName, triggeredBy });
 
     let result: TaskResult;
@@ -39,7 +37,7 @@ export const runTask = async <T extends TaskName>(options: RunTaskOptions<T>) =>
     finally {
         result = finalize(status, errorMessage);
 
-        await adminService.saveTaskToDb({
+        await TaskHistoryRepository.saveTaskToDb({
             taskId,
             taskName,
             triggeredBy,

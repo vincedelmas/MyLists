@@ -10,11 +10,9 @@ export const getYearRecap = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
     .validator(yearRecapInputSchema)
     .handler(async ({ data: { year, mediaType }, context: { user } }) => {
-        const container = await getContainer();
-        const adminService = container.services.admin;
-        const yearRecapService = container.services.yearRecap;
+        const yearRecapService = await getContainer().then((container) => container.services.yearRecap);
 
-        const release = await adminService.getYearRecapReleaseStatus(year);
+        const release = await yearRecapService.getReleaseStatus(year);
         const recap = await yearRecapService.getYearRecap(user.id, year, { mediaType, isAvailable: release.isAvailable });
 
         return {
@@ -29,8 +27,8 @@ export const getYearRecap = createServerFn({ method: "GET" })
 
 export const getYearRecapReleases = createServerFn({ method: "GET" })
     .handler(async () => {
-        const adminService = await getContainer().then((container) => container.services.admin);
-        return adminService.getYearRecapReleases();
+        const yearRecapService = await getContainer().then((container) => container.services.yearRecap);
+        return yearRecapService.getReleases();
     });
 
 
@@ -39,12 +37,9 @@ export const postGenerateYearRecapImage = createServerFn({ method: "POST" })
     .validator(yearRecapImageInputSchema)
     .handler(async ({ data: { year, mediaType }, context: { currentUser } }) => {
         const { renderYearRecapImage } = await import("@/lib/server/domain/year-recap/year-recap-image");
-        
-        const container = await getContainer();
-        const adminService = container.services.admin;
-        const yearRecapService = container.services.yearRecap;
 
-        const release = await adminService.getYearRecapReleaseStatus(year);
+        const yearRecapService = await getContainer().then((container) => container.services.yearRecap);
+        const release = await yearRecapService.getReleaseStatus(year);
         const recap = await yearRecapService.getYearRecap(currentUser.id, year, { mediaType, isAvailable: release.isAvailable });
 
         return renderYearRecapImage({

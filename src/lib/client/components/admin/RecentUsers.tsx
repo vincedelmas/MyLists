@@ -1,9 +1,9 @@
 import {Users} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import {AdminUserOverview} from "@/lib/types/query.options.types";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
+import type {AdminUserOverview} from "@/lib/client/react-query/query-options/admin.options";
 
 
 export function RecentUsers({ users }: { users: AdminUserOverview }) {

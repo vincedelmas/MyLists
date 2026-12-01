@@ -19,17 +19,6 @@ export type AdminApiMonitoringParams = {
 };
 
 
-export type ProviderApiRollup = {
-    total: number;
-    errors: number;
-    provider: string;
-    bucketStartMs: number;
-    maxSecondBurst: number;
-    durationMsTotal: number;
-    statusCounts: Record<string, number>;
-};
-
-
 export type AdminMissingCoverMedia = {
     name: string;
     mediaId: number;

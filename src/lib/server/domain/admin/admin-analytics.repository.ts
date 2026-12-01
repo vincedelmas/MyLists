@@ -1,0 +1,295 @@
+import {SearchType} from "@/lib/schemas";
+import {MediaType, PrivacyType} from "@/lib/utils/enums";
+import {formatMonthYear} from "@/lib/utils/formatting/date";
+import {getDbClient} from "@/lib/server/database/async-storage";
+import {paginate, resolveSorting} from "@/lib/server/database/pagination";
+import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
+import {and, asc, count, countDistinct, desc, eq, gte, like, lt, or, sql} from "drizzle-orm";
+import {collectionItems, collections, dynamicLists, user} from "@/lib/server/database/schema";
+import {getCollectionMediaTypesSelection} from "@/lib/server/domain/collections/collections.queries";
+
+
+export class AdminAnalyticsRepository {
+    static async getUserMediaAddedAndUpdatedForAdmin(mediaType: MediaType) {
+        const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+
+        const [addedThisMonth] = await getDbClient()
+            .select({ count: countDistinct(listTable.id) })
+            .from(listTable)
+            .where(gte(listTable.addedAt, sql`date('now', 'start of month')`));
+
+        const [addedLastMonth] = await getDbClient()
+            .select({ count: countDistinct(listTable.id) })
+            .from(listTable)
+            .where(and(
+                gte(listTable.addedAt, sql`date('now', '-1 month', 'start of month')`),
+                lt(listTable.addedAt, sql`date('now', 'start of month')`)
+            ));
+
+        const [updatedThisMonth] = await getDbClient()
+            .select({ count: countDistinct(listTable.mediaId) })
+            .from(listTable)
+            .where(gte(listTable.lastUpdated, sql`date('now', 'start of month')`));
+
+        return {
+            added: {
+                thisMonth: addedThisMonth?.count || 0,
+                lastMonth: addedLastMonth?.count || 0,
+                comparedToLastMonth: (addedThisMonth?.count || 0) - (addedLastMonth?.count || 0),
+            },
+            updated: {
+                thisMonth: updatedThisMonth?.count || 0,
+            }
+        };
+    }
+
+    static async getCollectionsOverview() {
+        const currentMonthStart = sql`datetime('now', 'start of month')`;
+        const previousMonthStart = sql`datetime('now', '-1 month', 'start of month')`;
+
+        const result = getDbClient()
+            .select({
+                total: count(collections.id).as("total"),
+                uniqueOwners: countDistinct(collections.ownerId).as("uniqueOwners"),
+                totalViews: sql<number>`coalesce(sum(${collections.viewCount}), 0)`.as("totalViews"),
+                totalLikes: sql<number>`coalesce(sum(${collections.likeCount}), 0)`.as("totalLikes"),
+                totalCopies: sql<number>`coalesce(sum(${collections.copiedCount}), 0)`.as("totalCopies"),
+                publicCount: sql<number>`sum(case when ${collections.privacy} = ${PrivacyType.PUBLIC} then 1 else 0 end)`.as("publicCount"),
+                privateCount: sql<number>`sum(case when ${collections.privacy} = ${PrivacyType.PRIVATE} then 1 else 0 end)`.as("privateCount"),
+                restrictedCount: sql<number>`sum(case when ${collections.privacy} = ${PrivacyType.RESTRICTED} then 1 else 0 end)`.as("restrictedCount"),
+                createdThisMonth: sql<number>`sum(case when ${collections.createdAt} >= ${currentMonthStart} then 1 else 0 end)`.as("createdThisMonth"),
+                createdPreviousMonth: sql<number>`sum(case
+                    when ${collections.createdAt} >= ${previousMonthStart}
+                    and ${collections.createdAt} < ${currentMonthStart}
+                    then 1 else 0 end
+                )`.as("createdPreviousMonth"),
+            })
+            .from(collections)
+            .get();
+
+        const mediaCounts = getDbClient()
+            .select({
+                mediaType: collectionItems.mediaType,
+                count: countDistinct(collectionItems.collectionId),
+            })
+            .from(collectionItems)
+            .groupBy(collectionItems.mediaType)
+            .all();
+
+        return {
+            total: result?.total ?? 0,
+            totalViews: result?.totalViews ?? 0,
+            totalLikes: result?.totalLikes ?? 0,
+            totalCopies: result?.totalCopies ?? 0,
+            uniqueOwners: result?.uniqueOwners ?? 0,
+            createdThisMonth: result?.createdThisMonth ?? 0,
+            createdPreviousMonth: result?.createdPreviousMonth ?? 0,
+            collectionsPerPrivacy: [
+                { privacy: PrivacyType.PUBLIC, count: result?.publicCount ?? 0 },
+                { privacy: PrivacyType.PRIVATE, count: result?.privateCount ?? 0 },
+                { privacy: PrivacyType.RESTRICTED, count: result?.restrictedCount ?? 0 },
+            ],
+            collectionsPerMediaType: ALL_MEDIA_TYPES.map(mediaType => ({
+                mediaType,
+                count: mediaCounts.find(entry => entry.mediaType === mediaType)?.count ?? 0,
+            })),
+        };
+    }
+
+    static async getListsCreatedPerMonth() {
+        const results = getDbClient()
+            .all<{ month: string; collections: number; dynamicLists: number }>(sql`
+                SELECT 
+                    month, 
+                    sum(collections) as collections, 
+                    sum(dynamicLists) as dynamicLists
+                FROM (
+                    SELECT 
+                        strftime('%Y-%m', ${collections.createdAt}) as month, 
+                        count(*) as collections, 
+                        0 as dynamicLists
+                    FROM ${collections} GROUP BY month
+                    UNION ALL
+                    SELECT 
+                        strftime('%Y-%m', ${dynamicLists.createdAt}) as month, 
+                        0 as collections, 
+                        count(*) as dynamicLists
+                    FROM ${dynamicLists} GROUP BY month
+                ) GROUP BY month 
+                ORDER BY month ASC
+            `);
+
+        return results.map((row) => ({
+            collections: Number(row.collections),
+            dynamicLists: Number(row.dynamicLists),
+            month: formatMonthYear(row.month),
+        }));
+    }
+
+    static async getDynamicListsOverview() {
+        const result = getDbClient().select({
+            total: count(),
+            uniqueOwners: countDistinct(dynamicLists.userId),
+            createdThisMonth: sql<number>`coalesce(sum(case when ${dynamicLists.createdAt} >= datetime('now', 'start of month') then 1 else 0 end), 0)`,
+            createdPreviousMonth: sql<number>`coalesce(sum(case when ${dynamicLists.createdAt} >= datetime('now', '-1 month', 'start of month')
+                and ${dynamicLists.createdAt} < datetime('now', 'start of month') then 1 else 0 end), 0)`,
+        }).from(dynamicLists).get()!;
+
+        const mediaCounts = getDbClient().all<{ mediaType: MediaType; count: number }>(sql`
+            SELECT media.value as mediaType, count(*) as count
+            FROM ${dynamicLists}, json_each(case
+                when json_extract(${dynamicLists.spec}, '$.mediaTypes') = 'all' then ${JSON.stringify(ALL_MEDIA_TYPES)}
+                else json_extract(${dynamicLists.spec}, '$.mediaTypes') end) media
+            GROUP BY media.value
+        `);
+
+        return {
+            ...result,
+            perMediaType: ALL_MEDIA_TYPES.map(mt => ({ mediaType: mt, count: mediaCounts.find(e => e.mediaType === mt)?.count ?? 0 })),
+        };
+    }
+
+    static async getPaginatedDynamicListsForAdmin(data: SearchType) {
+        const search = data.search?.trim();
+        const title = sql<string>`json_extract(${dynamicLists.spec}, '$.title')`;
+
+        const where = search
+            ? or(like(title, `%${search}%`), like(user.name, `%${search}%`))
+            : undefined;
+
+        const sorting = resolveSorting(
+            data.sorting,
+            ["id", "title", "ownerName", "privacy", "createdAt"] as const,
+            "createdAt",
+        );
+
+        const orderColumn = {
+            id: dynamicLists.id,
+            title,
+            ownerName: user.name,
+            privacy: user.privacy,
+            createdAt: dynamicLists.createdAt,
+        }[sorting];
+
+        return paginate({
+            page: data.page,
+            defaultPerPage: 12,
+            perPage: data.perPage,
+            getTotal: () => {
+                return getDbClient()
+                    .select({ count: count() })
+                    .from(dynamicLists)
+                    .innerJoin(user, eq(user.id, dynamicLists.userId))
+                    .where(where)
+                    .get()!.count;
+            },
+            getItems: async ({ limit, offset }) => {
+                const rows = getDbClient()
+                    .select({
+                        id: dynamicLists.id,
+                        ownerId: user.id,
+                        ownerName: user.name,
+                        ownerImage: user.image,
+                        privacy: user.privacy,
+                        spec: dynamicLists.spec,
+                        createdAt: dynamicLists.createdAt,
+                        updatedAt: dynamicLists.updatedAt,
+                    }).from(dynamicLists)
+                    .innerJoin(user, eq(user.id, dynamicLists.userId))
+                    .where(where)
+                    .orderBy(data.sortDesc === false ? asc(orderColumn) : desc(orderColumn), desc(dynamicLists.id))
+                    .limit(limit)
+                    .offset(offset)
+                    .all();
+
+                return rows.map(({ spec, ...row }) => ({
+                    ...row,
+                    ordered: false,
+                    viewCount: null,
+                    likeCount: null,
+                    itemsCount: null,
+                    copiedCount: null,
+                    title: spec.title,
+                    mediaTypes: spec.mediaTypes === "all" ? [...ALL_MEDIA_TYPES] : spec.mediaTypes,
+                }));
+            },
+        });
+    }
+
+    static async getPaginatedCollectionsForAdmin(data: SearchType) {
+        const sortDesc = data.sortDesc ?? true;
+        const search = data.search?.trim() ?? "";
+
+        const allowedSorts = ["id", "title", "createdAt", "privacy", "viewCount", "likeCount", "copiedCount", "ownerName"] as const;
+        const sorting = resolveSorting(data.sorting, allowedSorts, "createdAt");
+
+        const searchCondition = search
+            ? or(like(collections.title, `%${search}%`), like(user.name, `%${search}%`))
+            : undefined;
+
+        const orderColumn = (() => {
+            switch (sorting) {
+                case "id":
+                    return collections.id;
+                case "title":
+                    return collections.title;
+                case "privacy":
+                    return collections.privacy;
+                case "viewCount":
+                    return collections.viewCount;
+                case "likeCount":
+                    return collections.likeCount;
+                case "copiedCount":
+                    return collections.copiedCount;
+                case "ownerName":
+                    return user.name;
+                case "createdAt":
+                default:
+                    return collections.createdAt;
+            }
+        })();
+
+        return paginate({
+            page: data.page,
+            defaultPerPage: 12,
+            perPage: data.perPage,
+            getTotal: async () => {
+                return getDbClient()
+                    .select({ count: count() })
+                    .from(collections)
+                    .innerJoin(user, eq(user.id, collections.ownerId))
+                    .where(searchCondition)
+                    .get()?.count ?? 0;
+            },
+            getItems: ({ limit, offset }) => {
+                return getDbClient()
+                    .select({
+                        ownerId: user.id,
+                        id: collections.id,
+                        ownerName: user.name,
+                        ownerImage: user.image,
+                        title: collections.title,
+                        ordered: collections.ordered,
+                        privacy: collections.privacy,
+                        viewCount: collections.viewCount,
+                        likeCount: collections.likeCount,
+                        createdAt: collections.createdAt,
+                        updatedAt: collections.updatedAt,
+                        copiedCount: collections.copiedCount,
+                        mediaTypes: getCollectionMediaTypesSelection(),
+                        itemsCount: sql<number>`(
+                            SELECT COUNT(*)
+                            FROM collection_items
+                            WHERE collection_items.collection_id = ${collections.id}
+                        )`.as("itemsCount"),
+                    }).from(collections)
+                    .innerJoin(user, eq(user.id, collections.ownerId))
+                    .where(searchCondition)
+                    .orderBy(sortDesc ? desc(orderColumn) : asc(orderColumn))
+                    .offset(offset)
+                    .limit(limit);
+            },
+        });
+    }
+}

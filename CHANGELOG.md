@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.8.0](https://github.com/vincedelmas/MyLists/compare/v4.7.0...v4.8.0) (2026-12-01)
+
+
+### Features
+
+* **imports:** unify all-in-one JSON v3 imports, converter handoff, and full import reports ([ce2056a](https://github.com/vincedelmas/MyLists/commit/ce2056ae37b88d36f7be047f4e86b5adbdb1b15f))
+
 ## [4.7.0](https://github.com/vincedelmas/MyLists/compare/v4.6.0...v4.7.0) (2026-11-29)
 
 

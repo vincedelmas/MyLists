@@ -10,18 +10,14 @@ import {paginate, resolveSorting} from "@/lib/server/database/pagination";
 
 export class AdminUsersRepository {
     static async getUserStats() {
-        const now = new Date();
-        const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-        const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
-
         const res = getDbClient()
             .select({
                 totalUsers: count(),
-                usersSeenThisMonth: sql<number>`SUM(CASE WHEN ${user.updatedAt} > ${currentMonthStart} THEN 1 ELSE 0 END)`,
-                newUsersThisMonth: sql<number>`SUM(CASE WHEN ${user.createdAt} >= ${currentMonthStart} THEN 1 ELSE 0 END)`,
+                usersSeenThisMonth: sql<number>`SUM(CASE WHEN datetime(${user.updatedAt}) >= datetime('now', 'start of month') THEN 1 ELSE 0 END)`,
+                newUsersThisMonth: sql<number>`SUM(CASE WHEN datetime(${user.createdAt}) >= datetime('now', 'start of month') THEN 1 ELSE 0 END)`,
                 scoreRatingUsers: sql<number>`SUM(CASE WHEN ${user.ratingSystem} = ${RatingSystemType.SCORE} THEN 1 ELSE 0 END)`,
                 feelingRatingUsers: sql<number>`SUM(CASE WHEN ${user.ratingSystem} = ${RatingSystemType.FEELING} THEN 1 ELSE 0 END)`,
-                newUsersPreviousMonth: sql<number>`SUM(CASE WHEN ${user.createdAt} >= ${previousMonthStart} AND ${user.createdAt} < ${currentMonthStart} THEN 1 ELSE 0 END)`,
+                newUsersPreviousMonth: sql<number>`SUM(CASE WHEN datetime(${user.createdAt}) >= datetime('now', 'start of month', '-1 month') AND datetime(${user.createdAt}) < datetime('now', 'start of month') THEN 1 ELSE 0 END)`,
             })
             .from(user)
             .get();
@@ -79,7 +75,7 @@ export class AdminUsersRepository {
                         strftime('%Y-%m', ${user.createdAt}) as month,
                         strftime('%Y-%m-01', ${user.createdAt}) as month_start
                     FROM ${user}
-                    WHERE ${user.createdAt} <= date('now')
+                    WHERE date(${user.createdAt}) <= date('now')
                 ), 
                 monthly_agg AS (
                     SELECT 

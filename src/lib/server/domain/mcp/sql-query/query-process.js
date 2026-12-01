@@ -98,7 +98,8 @@ try {
                     case 3: { // SQLITE_TEXT
                         const text = sqlite.sqlite3_column_text(statement, index);
                         if (!text) check(7); // SQLITE_NOMEM during text conversion
-                        return String(new CString(text, 0, sqlite.sqlite3_column_bytes(statement, index)));
+                        const byteLength = sqlite.sqlite3_column_bytes(statement, index);
+                        return byteLength === 0 ? "" : String(new CString(text, 0, byteLength));
                     }
                     case 5: // SQLITE_NULL
                         return null;

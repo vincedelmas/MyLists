@@ -4,18 +4,17 @@ import {createMalMangaProvider, createMangaIngestionService} from "@/lib/server/
 import {createGamesIngestionService, createIgdbGamesProvider} from "@/lib/server/api-providers/igdb-games.provider";
 import {createMoviesIngestionService, createTmdbMoviesProvider} from "@/lib/server/api-providers/tmdb-movies.provider";
 import {createBooksIngestionService, createGBooksBooksProvider} from "@/lib/server/api-providers/gbooks-books.provider";
-import {createGBooksApi, createHltbApi, createIgdbApi, createLlmApi, createMalApi, createTmdbApi} from "@/lib/server/api-providers/api";
+import {createGBooksApi, createHltbApi, createIgdbApi, createMalApi, createTmdbApi} from "@/lib/server/api-providers/api";
 import {createAnimeIngestionService, createSeriesIngestionService, createTmdbAnimeProvider, createTmdbSeriesProvider} from "@/lib/server/api-providers/tmdb-tv.provider";
 
 
 export const setupApiClientsModule = async () => {
-    const [hltbClient, igdbClient, tmdbClient, malClient, gBookClient, llmClient] = await Promise.all([
+    const [hltbClient, igdbClient, tmdbClient, malClient, gBookClient] = await Promise.all([
         createHltbApi(),
         createIgdbApi(),
         createTmdbApi(),
         createMalApi(),
         createGBooksApi(),
-        createLlmApi(),
     ]);
 
     return {
@@ -24,7 +23,6 @@ export const setupApiClientsModule = async () => {
         hltb: hltbClient,
         tmdb: tmdbClient,
         gBook: gBookClient,
-        llmClient: llmClient,
     };
 };
 

@@ -3,8 +3,9 @@ import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/adm
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
+    postAdminApproveBookCoverSuggestion,
     postAdminDeleteArchivedTask,
-    postAdminDismissBookMergeSuggestion,
+    postAdminDismissBookCurationSuggestion,
     postAdminMergeAuthors,
     postAdminMergeBooks,
     postAdminTriggerTask,
@@ -56,7 +57,7 @@ export const useAdminMergeBooksMutation = (onSuccess?: (result: AdminBookMergeRe
 
             // Clear selected sources before refreshing so the merge preview doesn't re-query deleted IDs.
             onSuccess?.(result);
-            await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
+            await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
         },
     });
 };
@@ -78,19 +79,35 @@ export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMer
             });
 
             onSuccess?.(result);
-            await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
+            await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
         },
     });
 };
 
 
-export const useAdminDismissBookMergeSuggestionMutation = () => {
+export const useAdminApproveBookCoverSuggestionMutation = () => {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: postAdminDismissBookMergeSuggestion,
+        mutationFn: postAdminApproveBookCoverSuggestion,
+        meta: { successToastMessage: "Cover saved." },
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] }),
+                queryClient.invalidateQueries({ queryKey: ["admin", "missing-covers"] }),
+            ]);
+        },
+    });
+};
+
+
+export const useAdminDismissBookCurationSuggestionMutation = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: postAdminDismissBookCurationSuggestion,
         meta: { successToastMessage: "Suggestion dismissed." },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] }),
     });
 };
 

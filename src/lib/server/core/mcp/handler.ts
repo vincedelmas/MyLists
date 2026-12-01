@@ -8,7 +8,7 @@ import {registerQueryTools} from "@/lib/server/domain/mcp/tools/query-tools";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_SCOPES} from "@/lib/server/core/mcp/config";
 import {createToolContext, mcpRequestContext} from "@/lib/server/core/mcp/tool-context";
 import {registerDynamicListTools} from "@/lib/server/domain/mcp/tools/dynamic-list-tools";
-import {registerAdminBookMergeTools} from "@/lib/server/domain/mcp/tools/admin-book-merge-tools";
+import {registerAdminBookCurationTools} from "@/lib/server/domain/mcp/tools/admin-book-curation-tools";
 import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 
 
@@ -36,7 +36,7 @@ export const handleMcpRequest = requireMcpAuth(auth, async (request, accessToken
         "Search before selecting a title, ask the user to resolve ambiguous titles or seasons.",
         "Read the current entry before updating it.",
         ...(isAdmin
-            ? ["Admin book-grouping tools are available to review catalog books and stage Work merge suggestions for the admin UI."]
+            ? ["Admin book-curation tools are available to query catalog books via SQL, directly update genres/synopses, and stage merge or cover proposals for the admin inbox."]
             : []),
     ];
 
@@ -51,7 +51,7 @@ export const handleMcpRequest = requireMcpAuth(auth, async (request, accessToken
     registerDynamicListTools(context);
 
     if (isAdmin) {
-        registerAdminBookMergeTools(context, server);
+        registerAdminBookCurationTools(context, server);
     }
 
     const transport = new WebStandardStreamableHTTPServerTransport({

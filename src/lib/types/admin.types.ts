@@ -50,26 +50,47 @@ export type AdminBookMergePreview = {
 };
 
 
-export type BookMergeSuggestionConfidence = "high" | "medium" | "low";
-
-
 export type AdminBookMergeSuggestion = {
     id: number;
     reason: string;
     createdAt: string;
     targetBookId: number;
     books: AdminBookMergeItem[];
-    confidence: BookMergeSuggestionConfidence;
 };
 
 
-export type AdminBookMergeReviewProgress = {
+export type AdminAuthorVariant = {
+    name: string;
+    bookCount: number;
+    sampleBooks?: string[];
+};
+
+
+export type AdminAuthorMergeSuggestion = {
+    id: number;
+    reason: string;
+    createdAt: string;
+    targetName: string;
+    targetBookCount: number;
+    targetSampleBooks: string[];
+    sources: AdminAuthorVariant[];
+};
+
+
+export type AdminBookCoverSuggestion = {
+    id: number;
+    bookId: number;
+    imageUrl: string;
+    createdAt: string;
+    reason: string | null;
+    book: AdminBookMergeItem;
+};
+
+
+export type AdminBookCurationReviewProgress = {
     totalBooks: number;
     reviewedBooks: number;
-    unreviewedBooks: number;
-    pendingSuggestions: number;
     dismissedSuggestions: number;
-    unreviewedAuthorsWithMultipleBooks: number;
 };
 
 
@@ -78,19 +99,6 @@ export type AdminBookMergeResult = {
     mergedBookCount: number;
     movedListEntries: number;
     duplicateListEntriesRemoved: number;
-};
-
-
-export type AdminAuthorVariant = {
-    name: string;
-    bookCount: number;
-};
-
-
-export type AdminDuplicateAuthorGroup = {
-    key: string;
-    totalBooks: number;
-    variants: AdminAuthorVariant[];
 };
 
 

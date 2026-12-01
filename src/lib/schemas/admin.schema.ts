@@ -12,21 +12,21 @@ import {
 
 
 export type AdminMergeBooks = z.infer<typeof adminMergeBooksSchema>;
-export type AdminMergeAuthors = z.infer<typeof adminMergeAuthorsSchema>;
 export type AdminListsSearch = z.infer<typeof adminListsSearchSchema>;
+export type AdminMergeAuthors = z.infer<typeof adminMergeAuthorsSchema>;
 export type AdminUpdatePayload = z.infer<typeof adminUpdatePayloadSchema>;
-export type AdminBookMergeSearch = z.infer<typeof adminBookMergeSearchSchema>;
 export type AdminMissingCoversSearch = z.infer<typeof adminMissingCoversSchema>;
 export type AdminUpdateMediaCover = z.infer<typeof adminUpdateMediaCoverSchema>;
+export type AdminBookCurationSearch = z.infer<typeof adminBookCurationSearchSchema>;
 export type AdminUpdateMediaCoverInput = z.input<typeof adminUpdateMediaCoverSchema>;
 
 
-export const adminBookMergeSearchSchema = simpleSearchSchema.extend({
-    view: z.enum(["suggestions", "authors", "catalog"]).catch("suggestions"),
+export const adminBookCurationSearchSchema = simpleSearchSchema.extend({
+    view: z.enum(["book-merges", "author-merges", "covers", "catalog"]).catch("book-merges"),
 });
 
 
-export const adminDismissBookMergeSuggestionSchema = z.object({
+export const adminBookCurationSuggestionIdSchema = z.object({
     suggestionId: positiveIntFieldSchema,
 });
 

@@ -2,11 +2,11 @@ import {SearchType} from "@/lib/schemas";
 import {queryOptions} from "@tanstack/react-query";
 import type {AdminImportsSearch} from "@/lib/schemas/imports.schema";
 import type {AdminApiMonitoringParams, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
-import type {AdminBookMergeSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
+import type {AdminBookCurationSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
 import {
     getAdminAllUpdatesHistory,
+    getAdminBookCurationInbox,
     getAdminBookMergePreview,
-    getAdminBooksForMerge,
     getAdminImports,
     getAdminImportIssues,
     getAdminLists,
@@ -31,10 +31,10 @@ export type AdminImportJob = AdminImportsData["items"][number];
 export type AdminUsersData = Awaited<ReturnType<typeof getAdminAllUsers>>;
 export type AdminImportsData = Awaited<ReturnType<typeof getAdminImports>>;
 export type AdminLogFilesData = Awaited<ReturnType<typeof getAdminListLogFiles>>;
-export type AdminBooksForMergeData = Awaited<ReturnType<typeof getAdminBooksForMerge>>;
 export type AdminMissingCoversData = Awaited<ReturnType<typeof getAdminMissingCovers>>;
 export type AdminArchivedTasksData = Awaited<ReturnType<typeof getAdminArchivedTasks>>;
 export type AdminApiRequestsData = Awaited<ReturnType<typeof getAdminApiMonitoringStats>>;
+export type AdminBookCurationData = Awaited<ReturnType<typeof getAdminBookCurationInbox>>;
 export type AdminMediaRefreshData = Awaited<ReturnType<typeof getAdminMediaRefreshStats>>;
 export type AdminUpdateHistoryData = Awaited<ReturnType<typeof getAdminAllUpdatesHistory>>;
 export type AdminUserOverview = Awaited<ReturnType<typeof getAdminOverview>>["recentUsers"];
@@ -60,9 +60,9 @@ export const adminMissingCoversOptions = (search: AdminMissingCoversSearch) => q
 });
 
 
-export const adminBookMergeOptions = (search: AdminBookMergeSearch) => queryOptions({
-    queryKey: ["admin", "book-merges", search],
-    queryFn: () => getAdminBooksForMerge({ data: search }),
+export const adminBookCurationOptions = (search: AdminBookCurationSearch) => queryOptions({
+    queryKey: ["admin", "book-curation", search],
+    queryFn: () => getAdminBookCurationInbox({ data: search }),
 });
 
 

@@ -5,13 +5,12 @@ import {mediaListSchema} from "@/lib/schemas/media-lists.schema";
 import {editUserTagSchema} from "@/lib/schemas/user-media.schema";
 import {positiveIntFieldSchema} from "@/lib/schemas/common.schema";
 import {tvSeasonsQuerySchema} from "@/lib/schemas/tv-seasons.schema";
+import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
 import {MAX_QUERY_SQL_LENGTH, QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";
 
 
-export type AdminBooksForGroupingInput = z.infer<typeof adminBooksForGroupingInputSchema>;
-export type AdminProposeBookMergesInput = z.infer<typeof adminProposeBookMergesInputSchema>;
-export type AdminMarkBooksReviewedInput = z.infer<typeof adminMarkBooksReviewedInputSchema>;
-export type AdminListBookMergeSuggestionsInput = z.infer<typeof adminListBookMergeSuggestionsInputSchema>;
+export type AdminUpdateBooksInput = z.infer<typeof adminUpdateBooksInputSchema>;
+export type AdminProposeBookCurationInput = z.infer<typeof adminProposeBookCurationInputSchema>;
 
 
 export const tvSeasonsInputSchema = tvSeasonsQuerySchema.omit({ userId: true });
@@ -58,30 +57,38 @@ export const myListsQueryInputSchema = z.object({
 });
 
 
-export const adminBooksForGroupingInputSchema = z.object({
-    includeReviewed: z.boolean().default(false),
-    page: z.number().int().min(1).default(1),
-    cursor: positiveIntFieldSchema.optional(),
-    limit: z.number().int().min(1).max(100).optional(),
-    query: z.string().trim().min(1).max(200).optional(),
-    author: z.string().trim().min(1).max(200).optional(),
-    mode: z.enum(["authors", "unreviewed", "search"]).default("authors"),
+const bookGenreSchema = z.enum(booksDefinition.genres);
+
+
+const adminBookMetadataUpdateSchema = z.object({
+    bookId: positiveIntFieldSchema,
+    synopsis: z.string().trim().max(10_000).nullable().optional(),
+    genres: z.array(bookGenreSchema).min(1).max(booksDefinition.maxGenres).optional(),
+}).strict().refine(data => data.genres !== undefined || data.synopsis !== undefined, {
+    message: "Provide at least genres or synopsis to update.",
+});
+
+
+export const adminUpdateBooksInputSchema = z.object({
+    resetReviewed: z.boolean().optional(),
+    updates: z.array(adminBookMetadataUpdateSchema).max(100).optional(),
+    markReviewedBookIds: z.array(positiveIntFieldSchema).max(500).optional(),
 }).strict().superRefine((data, ctx) => {
-    if (data.mode === "search" && !data.query) {
-        ctx.addIssue({ code: "custom", path: ["query"], message: "Provide a search query for mode=search." });
+    const hasUpdates = (data.updates?.length ?? 0) > 0;
+    const hasMark = (data.markReviewedBookIds?.length ?? 0) > 0;
+
+    if (!hasUpdates && !hasMark && !data.resetReviewed) {
+        ctx.addIssue({ code: "custom", message: "Provide updates, markReviewedBookIds, or resetReviewed=true." });
     }
-    if (data.mode === "unreviewed" && data.page > 1) {
-        ctx.addIssue({ code: "custom", path: ["page"], message: "Use cursor (nextCursor) instead of page for mode=unreviewed." });
-    }
-    if (data.mode !== "unreviewed" && data.cursor !== undefined) {
-        ctx.addIssue({ code: "custom", path: ["cursor"], message: "cursor is only supported for mode=unreviewed." });
+    if (data.resetReviewed && (hasUpdates || hasMark)) {
+        ctx.addIssue({ code: "custom", message: "Do not combine resetReviewed=true with updates or markReviewedBookIds." });
     }
 });
 
 
-const adminBookMergeProposalSchema = z.object({
+const bookMergeProposalSchema = z.object({
+    kind: z.literal("book_merge"),
     targetBookId: positiveIntFieldSchema,
-    confidence: z.enum(["high", "medium", "low"]),
     reason: z.string().trim().min(1).max(500),
     sourceBookIds: z.array(positiveIntFieldSchema).min(1).max(50),
 }).strict().superRefine((data, ctx) => {
@@ -94,26 +101,34 @@ const adminBookMergeProposalSchema = z.object({
 });
 
 
-export const adminProposeBookMergesInputSchema = z.object({
-    markReviewedBookIds: z.array(positiveIntFieldSchema).max(500).optional(),
-    proposals: z.array(adminBookMergeProposalSchema).min(1).max(50),
-}).strict();
-
-
-export const adminMarkBooksReviewedInputSchema = z.object({
-    reset: z.boolean().optional(),
-    bookIds: z.array(positiveIntFieldSchema).min(1).max(500).optional(),
+const authorMergeProposalSchema = z.object({
+    kind: z.literal("author_merge"),
+    reason: z.string().trim().min(1).max(500),
+    targetName: z.string().trim().min(1).max(200),
+    sourceNames: z.array(z.string().min(1).max(200)).min(1).max(50),
 }).strict().superRefine((data, ctx) => {
-    if (data.reset && data.bookIds) {
-        ctx.addIssue({ code: "custom", path: ["reset"], message: "Provide either bookIds or reset=true, not both." });
+    if (data.sourceNames.includes(data.targetName)) {
+        ctx.addIssue({ code: "custom", path: ["sourceNames"], message: "Target author cannot also be in sourceNames." });
     }
-    if (!data.reset && !data.bookIds) {
-        ctx.addIssue({ code: "custom", path: ["bookIds"], message: "Provide bookIds to mark as reviewed, or set reset=true." });
+    if (new Set(data.sourceNames).size !== data.sourceNames.length) {
+        ctx.addIssue({ code: "custom", path: ["sourceNames"], message: "Duplicate source authors selected." });
     }
 });
 
 
-export const adminListBookMergeSuggestionsInputSchema = z.object({
-    limit: z.number().int().min(1).max(100).default(50),
-    status: z.enum(["pending", "dismissed", "all"]).default("pending"),
+const bookCoverProposalSchema = z.object({
+    bookId: positiveIntFieldSchema,
+    kind: z.literal("book_cover"),
+    reason: z.string().trim().min(1).max(500).optional(),
+    imageUrl: z.url().refine(value => /^https?:\/\//i.test(value), "Use an http(s) URL."),
+}).strict();
+
+
+export const adminProposeBookCurationInputSchema = z.object({
+    markReviewedBookIds: z.array(positiveIntFieldSchema).max(500).optional(),
+    proposals: z.array(z.discriminatedUnion("kind", [
+        bookMergeProposalSchema,
+        authorMergeProposalSchema,
+        bookCoverProposalSchema,
+    ])).min(1).max(100),
 }).strict();

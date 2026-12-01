@@ -5,7 +5,7 @@ import {user} from "@/lib/server/database/schema/auth.schema";
 import {YearRecapReleaseMode} from "@/lib/types/year-recap.types";
 import {books} from "@/lib/server/database/schema/media/books.schema";
 import {customJson, dateAsString} from "@/lib/server/database/custom-types";
-import {check, index, integer, primaryKey, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
+import {check, index, integer, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
 
 
 export const taskHistory = snakeCase.table("task_history", {
@@ -97,33 +97,32 @@ export const apiCallRollup = snakeCase.table("api_call_rollup", {
 ]);
 
 
-export const bookMergeSuggestion = snakeCase.table("book_merge_suggestion", {
+export type BookCoverSuggestionPayload = { bookId: number; imageUrl: string };
+export type BookCurationSuggestionKind = "book_merge" | "author_merge" | "book_cover";
+export type AuthorMergeSuggestionPayload = { targetName: string; sourceNames: string[] };
+export type BookMergeSuggestionPayload = { targetBookId: number; sourceBookIds: number[] };
+export type BookCurationSuggestionPayload = BookMergeSuggestionPayload | AuthorMergeSuggestionPayload | BookCoverSuggestionPayload;
+
+
+export const bookCurationSuggestion = snakeCase.table("book_curation_suggestion", {
     id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-    targetBookId: integer("target_book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
-    reviewedAt: text("reviewed_at"),
-    reason: text("reason").notNull(),
-    groupKey: text("group_key").notNull(),
-    createdAt: text("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-    confidence: text("confidence").$type<"high" | "medium" | "low">().notNull(),
+    kind: text("kind").$type<BookCurationSuggestionKind>().notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    payload: customJson<BookCurationSuggestionPayload>("payload").notNull(),
+    reason: text("reason"),
     status: text("status").$type<"pending" | "dismissed">().default("pending").notNull(),
+    createdAt: text("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
+    reviewedAt: text("reviewed_at"),
 }, (table) => [
-    uniqueIndex("ux_book_merge_suggestion_group_key").on(table.groupKey),
-    index("ix_book_merge_suggestion_status_created_at").on(table.status, table.createdAt),
-    check("book_merge_suggestion_status_check", sql`${table.status} IN ('pending', 'dismissed')`),
-    check("book_merge_suggestion_confidence_check", sql`${table.confidence} IN ('high', 'medium', 'low')`),
+    uniqueIndex("ux_book_curation_suggestion_dedupe_key").on(table.dedupeKey),
+    index("ix_book_curation_suggestion_kind_status_created_at").on(table.kind, table.status, table.createdAt),
+    check("book_curation_suggestion_kind_check", sql`${table.kind} IN ('book_merge', 'author_merge', 'book_cover')`),
+    check("book_curation_suggestion_status_check", sql`${table.status} IN ('pending', 'dismissed')`),
+    check("book_curation_suggestion_payload_json_check", sql`json_valid(${table.payload})`),
 ]);
 
 
-export const bookMergeSuggestionBook = snakeCase.table("book_merge_suggestion_book", {
-    bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
-    suggestionId: integer("suggestion_id").notNull().references(() => bookMergeSuggestion.id, { onDelete: "cascade" }),
-}, (table) => [
-    primaryKey({ columns: [table.suggestionId, table.bookId] }),
-    index("ix_book_merge_suggestion_book_book_id").on(table.bookId),
-]);
-
-
-export const bookMergeReview = snakeCase.table("book_merge_review", {
+export const bookCurationReview = snakeCase.table("book_curation_review", {
     bookId: integer("book_id").primaryKey().notNull().references(() => books.id, { onDelete: "cascade" }),
     reviewedAt: text("reviewed_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
 });

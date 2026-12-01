@@ -16,9 +16,9 @@ import {
 import {
     Archive,
     ArrowLeft,
+    BookCheck,
     CircleX,
     FolderKanban,
-    GitMerge,
     History,
     Home,
     ImageOff,
@@ -50,7 +50,7 @@ const navigation = [
     {
         title: "Media catalog", items: [
             { title: "Missing covers", to: "/admin/missing-covers", icon: ImageOff },
-            { title: "Merge books", to: "/admin/book-merges", icon: GitMerge },
+            { title: "Book curation", to: "/admin/book-curation", icon: BookCheck },
             { title: "Update history", to: "/admin/history", icon: History },
             { title: "Metadata refreshes", to: "/admin/media-refresh", icon: RefreshCw },
         ]

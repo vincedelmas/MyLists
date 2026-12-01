@@ -38,11 +38,6 @@ export const serverEnv = createEnv({
         MAL_CLIENT_ID: z.string().trim().min(1).optional(),
         IGDB_CLIENT_ID: z.string().trim().min(1).optional(),
         IGDB_CLIENT_SECRET: z.string().trim().min(1).optional(),
-
-        // LLM ROUTER
-        LLM_API_KEY: z.string().trim().min(1).optional(),
-        LLM_BASE_URL: z.url().default("https://openrouter.ai/api/v1"),
-        LLM_MODEL_ID: z.string().trim().min(1).default("google/gemini-2.5-flash-lite"),
     },
     runtimeEnv: process.env,
     emptyStringAsUndefined: true,
@@ -96,10 +91,6 @@ const optionalIntegrations = [
     {
         feature: "Book provider (Google Books)",
         envVars: ["GOOGLE_BOOKS_API_KEY"],
-    },
-    {
-        feature: "LLM book genre enrichment",
-        envVars: ["LLM_API_KEY"],
     },
 ] as const satisfies ReadonlyArray<{
     feature: string;

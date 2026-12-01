@@ -11,14 +11,14 @@ import {createRateLimiter} from "@/lib/server/core/rate-limiter";
 import {getAllTasksMetadata, getTask} from "@/lib/server/tasks/registry";
 import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository";
 import {listAdminLogFiles, readAdminLogFile} from "@/lib/server/core/admin-logs-reader";
+import {adminImportsSchema, importJobItemsSchema, searchTypeSchema} from "@/lib/schemas";
 import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/lib/server/core/admin-auth";
 import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
-import {adminImportsSchema, importJobItemsSchema, searchTypeSchema} from "@/lib/schemas";
 import {
     adminApiMonitoringSchema,
-    adminBookMergeSearchSchema,
+    adminBookCurationSearchSchema,
+    adminBookCurationSuggestionIdSchema,
     adminDeleteArchivedTaskSchema,
-    adminDismissBookMergeSuggestionSchema,
     adminListsSearchSchema,
     adminMergeAuthorsSchema,
     adminMergeBooksSchema,
@@ -50,12 +50,12 @@ export const postAdminUpdateMediaCover = createServerFn({ method: "POST" })
     });
 
 
-export const getAdminBooksForMerge = createServerFn({ method: "GET" })
+export const getAdminBookCurationInbox = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminBookMergeSearchSchema)
+    .validator(adminBookCurationSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
-        return services.admin.getBooksForMerge(data);
+        return services.admin.getBookCurationInbox(data);
     });
 
 
@@ -86,12 +86,21 @@ export const postAdminMergeAuthors = createServerFn({ method: "POST" })
     });
 
 
-export const postAdminDismissBookMergeSuggestion = createServerFn({ method: "POST" })
+export const postAdminApproveBookCoverSuggestion = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminDismissBookMergeSuggestionSchema)
+    .validator(adminBookCurationSuggestionIdSchema)
     .handler(async ({ data: { suggestionId } }) => {
         const { services } = await getContainer();
-        services.admin.dismissBookMergeSuggestion(suggestionId);
+        await services.admin.approveBookCoverSuggestion(suggestionId);
+    });
+
+
+export const postAdminDismissBookCurationSuggestion = createServerFn({ method: "POST" })
+    .middleware([requiredAuthAndAdminTokenMiddleware])
+    .validator(adminBookCurationSuggestionIdSchema)
+    .handler(async ({ data: { suggestionId } }) => {
+        const { services } = await getContainer();
+        services.admin.dismissBookCurationSuggestion(suggestionId);
     });
 
 

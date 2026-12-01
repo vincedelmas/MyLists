@@ -4,7 +4,7 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {and, eq, gte, inArray, isNotNull, notExists} from "drizzle-orm";
 import {collectionItems, dailyMediadle} from "@/lib/server/database/schema";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
-import {reconcileBookMergeSuggestionsOnBookRemoval} from "@/lib/server/domain/maintenance/book-merge-reconciliation";
+import {reconcileBookCurationOnBookRemoval} from "@/lib/server/domain/maintenance/book-curation-reconciliation";
 
 
 export class MediaMaintenanceRepository {
@@ -66,7 +66,7 @@ export class MediaMaintenanceRepository {
         const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
 
         if (mediaType === MediaType.BOOKS && mediaIds.length > 0) {
-            reconcileBookMergeSuggestionsOnBookRemoval(mediaIds);
+            reconcileBookCurationOnBookRemoval(mediaIds);
         }
 
         getDbClient()

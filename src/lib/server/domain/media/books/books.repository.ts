@@ -1,5 +1,5 @@
 import {Status} from "@/lib/utils/enums";
-import {eq, getTableColumns, isNull, sql} from "drizzle-orm";
+import {eq, getTableColumns, sql} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
@@ -23,20 +23,6 @@ export const toBookEditionSnapshot = (media: Book) => {
 export const createBooksRepository = (definition: BookServerDefinition = booksServerDefinition) => {
     const { attribution } = definition;
     const queries = createMediaQueries(definition);
-
-    async function getBooksWithoutGenres() {
-        return getDbClient()
-            .select({
-                title: books.name,
-                apiId: books.apiId,
-                synopsis: books.synopsis,
-                authors: sql<string>`group_concat(${booksAuthors.name}, ', ')`,
-            }).from(books)
-            .leftJoin(booksAuthors, eq(booksAuthors.mediaId, books.id))
-            .leftJoin(booksGenre, eq(booksGenre.mediaId, books.id))
-            .where(isNull(booksGenre.mediaId))
-            .groupBy(books.id);
-    }
 
     function addMediaToUserList(userId: number, media: Book, newStatus: Status) {
         const snapshot = toBookEditionSnapshot(media);
@@ -152,7 +138,6 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
     return {
         ...queries,
         addMediaToUserList,
-        getBooksWithoutGenres,
         storeMediaWithDetails,
         updateMediaWithDetails,
         findAllAssociatedDetails,

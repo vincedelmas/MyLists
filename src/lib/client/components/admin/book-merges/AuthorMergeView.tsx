@@ -44,10 +44,12 @@ export function AuthorMergeView({
     const confirm = useConfirm();
     const mergePlanRef = useRef<HTMLDivElement>(null);
     const [targetName, setTargetName] = useState("");
+    const [targetVariant, setTargetVariant] = useState<AdminAuthorVariant | null>(null);
     const [sourceVariants, setSourceVariants] = useState<AdminAuthorVariant[]>([]);
 
     const mergeMutation = useAdminMergeAuthorsMutation(() => {
         setTargetName("");
+        setTargetVariant(null);
         setSourceVariants([]);
     });
 
@@ -58,13 +60,30 @@ export function AuthorMergeView({
     const isPastLastPage = total > 0 && page > pages;
 
     const handleSelectTarget = (variant: AdminAuthorVariant) => {
+        if (trimmedTarget === variant.name) {
+            setTargetName("");
+            setTargetVariant(null);
+            return;
+        }
+
+        if (sourceNames.includes(variant.name)) {
+            const previousTarget = targetVariant && targetVariant.name === trimmedTarget ? targetVariant : null;
+            setSourceVariants(prev => {
+                const remaining = prev.filter(item => item.name !== variant.name);
+                return previousTarget && !remaining.some(item => item.name === previousTarget.name)
+                    ? [...remaining, previousTarget]
+                    : remaining;
+            });
+        }
+
         setTargetName(variant.name);
-        setSourceVariants(prev => prev.filter(item => item.name !== variant.name));
+        setTargetVariant(variant);
     };
 
     const handleToggleSource = (variant: AdminAuthorVariant) => {
         if (trimmedTarget === variant.name) {
             setTargetName("");
+            setTargetVariant(null);
         }
         setSourceVariants(prev => prev.some(item => item.name === variant.name)
             ? prev.filter(item => item.name !== variant.name)
@@ -74,6 +93,7 @@ export function AuthorMergeView({
     const handleStageGroup = (group: AdminDuplicateAuthorGroup) => {
         const [canonical, ...duplicates] = group.variants;
         setTargetName(canonical.name);
+        setTargetVariant(canonical);
         setSourceVariants(duplicates);
         mergePlanRef.current?.focus();
     };
@@ -153,22 +173,27 @@ export function AuthorMergeView({
                 </Field>
 
                 {items.length === 0 ?
-                    <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-                        <EmptyState
-                            icon={search ? SearchX : Users}
-                            message={isPastLastPage
-                                ? "This page is empty."
-                                : search
-                                    ? "No duplicate author groups match your search."
-                                    : "No duplicate author names detected."
+                    search && !isPastLastPage && matchingAuthors.length > 0 ?
+                        <p className="text-xs text-muted-foreground">
+                            No duplicate author groups match your search. Select from matching catalog authors below to merge manually.
+                        </p>
+                        :
+                        <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
+                            <EmptyState
+                                icon={search ? SearchX : Users}
+                                message={isPastLastPage
+                                    ? "This page is empty."
+                                    : search
+                                        ? "No duplicate author groups match your search."
+                                        : "No duplicate author names detected."
+                                }
+                            />
+                            {isPastLastPage &&
+                                <Button variant="outline" onClick={() => onPageChange(pages)}>
+                                    Go to last page
+                                </Button>
                             }
-                        />
-                        {isPastLastPage &&
-                            <Button variant="outline" onClick={() => onPageChange(pages)}>
-                                Go to last page
-                            </Button>
-                        }
-                    </div>
+                        </div>
                     :
                     items.map(group => {
                         const [canonical, ...duplicates] = group.variants;
@@ -256,7 +281,10 @@ export function AuthorMergeView({
                                     type="button"
                                     variant="ghost"
                                     disabled={mergeMutation.isPending}
-                                    onClick={() => setTargetName("")}
+                                    onClick={() => {
+                                        setTargetName("");
+                                        setTargetVariant(null);
+                                    }}
                                 >
                                     Clear
                                 </Button>
@@ -267,7 +295,13 @@ export function AuthorMergeView({
                             value={targetName}
                             disabled={mergeMutation.isPending}
                             placeholder="Select an author or type canonical name…"
-                            onChange={ev => setTargetName(ev.target.value)}
+                            onChange={ev => {
+                                const value = ev.target.value;
+                                setTargetName(value);
+                                if (targetVariant && value.trim() !== targetVariant.name) {
+                                    setTargetVariant(null);
+                                }
+                            }}
                         />
                     </div>
 

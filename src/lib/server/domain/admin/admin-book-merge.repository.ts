@@ -8,7 +8,7 @@ import type {HighlightedMediaSettings} from "@/lib/types/profile-custom.types";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
-import {and, asc, count, countDistinct, desc, eq, exists, gt, inArray, isNull, like, or, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, exists, gt, inArray, isNull, like, or, sql} from "drizzle-orm";
 import type {
     AdminAuthorMergeResult,
     AdminAuthorVariant,
@@ -79,16 +79,25 @@ export class AdminBookMergeRepository {
             .where(eq(bookMergeSuggestion.status, "pending"))
             .get()!.total;
 
-        const allAuthorCounts = db
+        const authorLinkRows = db
             .select({
                 name: booksAuthors.name,
-                bookCount: countDistinct(booksAuthors.mediaId),
+                mediaId: booksAuthors.mediaId,
             })
             .from(booksAuthors)
-            .groupBy(booksAuthors.name)
             .all();
 
-        const duplicateAuthorGroups = groupDuplicateAuthors(allAuthorCounts);
+        const bookIdsByAuthor = new Map<string, Set<number>>();
+        for (const row of authorLinkRows) {
+            let ids = bookIdsByAuthor.get(row.name);
+            if (!ids) {
+                ids = new Set<number>();
+                bookIdsByAuthor.set(row.name, ids);
+            }
+            ids.add(row.mediaId);
+        }
+
+        const duplicateAuthorGroups = groupDuplicateAuthors(bookIdsByAuthor);
         const duplicateAuthorsCount = duplicateAuthorGroups.length;
 
         if (view === "suggestions") {
@@ -217,9 +226,11 @@ export class AdminBookMergeRepository {
                 ? duplicateAuthorGroups.filter(group => group.variants.some(variant => matchesAuthor(variant.name)))
                 : duplicateAuthorGroups;
 
+            const groupedNames = new Set(filteredGroups.flatMap(group => group.variants.map(variant => variant.name)));
             const matchingAuthors: AdminAuthorVariant[] = trimmed
-                ? allAuthorCounts
-                    .filter(author => matchesAuthor(author.name))
+                ? [...bookIdsByAuthor.entries()]
+                    .filter(([name]) => !groupedNames.has(name) && matchesAuthor(name))
+                    .map(([name, ids]) => ({ name, bookCount: ids.size }))
                     .sort((a, b) => b.bookCount - a.bookCount || a.name.localeCompare(b.name))
                     .slice(0, 20)
                 : [];
@@ -1319,15 +1330,16 @@ const areMiddleTokensCompatible = (left: string[], right: string[]) => {
     return true;
 };
 
-const groupDuplicateAuthors = (authorRows: AdminAuthorVariant[]): AdminDuplicateAuthorGroup[] => {
-    const entries = authorRows
-        .map(row => {
-            const normalized = normalizeBookMatch(row.name);
+const groupDuplicateAuthors = (bookIdsByAuthor: Map<string, Set<number>>): AdminDuplicateAuthorGroup[] => {
+    const entries = [...bookIdsByAuthor.entries()]
+        .map(([name, bookIds]) => {
+            const normalized = normalizeBookMatch(name);
             const tokens = normalized ? normalized.split(" ") : [];
             return {
-                ...row,
+                name,
                 tokens,
                 normalized,
+                bookCount: bookIds.size,
                 compact: tokens.join(""),
                 sortedTokens: tokens.length >= 2 ? [...tokens].sort().join(" ") : null,
             };
@@ -1366,7 +1378,8 @@ const groupDuplicateAuthors = (authorRows: AdminAuthorVariant[]): AdminDuplicate
     linkByKey(entry => entry.compact);
     linkByKey(entry => entry.sortedTokens);
 
-    // 2. Initial + same surname (e.g. "F. Dostoevsky" <-> "Fyodor Dostoevsky")
+    // 2. Initial + same surname (e.g. "F. Dostoevsky" <-> "Fyodor Dostoevsky"),
+    // only when there is a single unambiguous full-name candidate in the bucket.
     const bySurnameInitial = new Map<string, number[]>();
     entries.forEach((entry, idx) => {
         if (entry.tokens.length < 2) return;
@@ -1379,16 +1392,18 @@ const groupDuplicateAuthors = (authorRows: AdminAuthorVariant[]): AdminDuplicate
     });
 
     for (const bucket of bySurnameInitial.values()) {
-        for (let i = 0; i < bucket.length; i++) {
-            const a = entries[bucket[i]];
-            for (let j = i + 1; j < bucket.length; j++) {
-                const b = entries[bucket[j]];
-                const aIsInitial = a.tokens[0].length === 1;
-                const bIsInitial = b.tokens[0].length === 1;
-                if (aIsInitial === bIsInitial) continue;
-                if (areMiddleTokensCompatible(a.tokens.slice(1, -1), b.tokens.slice(1, -1))) {
-                    union(bucket[i], bucket[j]);
-                }
+        const initialIndices = bucket.filter(idx => entries[idx].tokens[0].length === 1);
+        const fullIndices = bucket.filter(idx => entries[idx].tokens[0].length > 1);
+        if (initialIndices.length === 0 || fullIndices.length === 0) continue;
+
+        for (const initialIdx of initialIndices) {
+            const initialEntry = entries[initialIdx];
+            const compatibleFull = fullIndices.filter(fullIdx =>
+                areMiddleTokensCompatible(initialEntry.tokens.slice(1, -1), entries[fullIdx].tokens.slice(1, -1)),
+            );
+            const distinctFullRoots = new Set(compatibleFull.map(find));
+            if (distinctFullRoots.size === 1) {
+                union(initialIdx, compatibleFull[0]);
             }
         }
     }
@@ -1419,13 +1434,13 @@ const groupDuplicateAuthors = (authorRows: AdminAuthorVariant[]): AdminDuplicate
                 if (a.tokens.length >= 2 && b.tokens.length >= 2) {
                     const aFirst = a.tokens[0];
                     const bFirst = b.tokens[0];
-                    if (aFirst.length === 1 && bFirst.length === 1 && aFirst !== bFirst) continue;
+                    const firstMax = Math.min(aFirst.length, bFirst.length) >= 5 ? 1 : 0;
+                    if (levenshteinDistance(aFirst, bFirst, firstMax) > firstMax) continue;
 
                     const aLast = a.tokens[a.tokens.length - 1];
                     const bLast = b.tokens[b.tokens.length - 1];
                     const lastMax = Math.min(aLast.length, bLast.length) >= 8 ? 2 : 1;
                     if (levenshteinDistance(aLast, bLast, lastMax) > lastMax) continue;
-                    if (levenshteinDistance(aFirst, bFirst, 1) > 1) continue;
                 }
 
                 if (levenshteinDistance(a.normalized, b.normalized, maxDist) <= maxDist) {
@@ -1447,12 +1462,15 @@ const groupDuplicateAuthors = (authorRows: AdminAuthorVariant[]): AdminDuplicate
         .filter(variants => variants.length > 1)
         .map(variants => {
             const sorted = variants.sort((a, b) => b.bookCount - a.bookCount || a.name.localeCompare(b.name));
+            const distinctBookIds = new Set<number>();
+            for (const variant of sorted) {
+                for (const id of bookIdsByAuthor.get(variant.name)!) distinctBookIds.add(id);
+            }
             return {
                 variants: sorted,
-                suggestedName: sorted[0].name,
+                totalBooks: distinctBookIds.size,
                 key: sorted.map(v => v.name).sort().join("|"),
-                totalBooks: sorted.reduce((sum, v) => sum + v.bookCount, 0),
             };
         })
-        .sort((a, b) => b.totalBooks - a.totalBooks || b.variants.length - a.variants.length || a.suggestedName.localeCompare(b.suggestedName));
+        .sort((a, b) => b.totalBooks - a.totalBooks || b.variants.length - a.variants.length || a.variants[0].name.localeCompare(b.variants[0].name));
 };

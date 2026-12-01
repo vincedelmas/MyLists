@@ -1,7 +1,7 @@
 import {toast} from "@/lib/client/components/ui/toast";
 import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
-import {adminArchivedTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
     postAdminDeleteArchivedTask,
     postAdminDismissBookMergeSuggestion,
@@ -96,12 +96,14 @@ export const useAdminDismissBookMergeSuggestionMutation = () => {
 
 
 export const useAdminUpdateYearRecapReleaseMutation = () => {
+    const queryClient = useQueryClient();
+
     return useMutation({
         mutationFn: postAdminUpdateYearRecapRelease,
         meta: {
-            invalidation: "active",
             successToastMessage: "Year recap release updated.",
         },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: adminYearRecapReleasesOptions.queryKey }),
     });
 };
 

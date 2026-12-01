@@ -90,7 +90,6 @@ export type AdminAuthorVariant = {
 export type AdminDuplicateAuthorGroup = {
     key: string;
     totalBooks: number;
-    suggestedName: string;
     variants: AdminAuthorVariant[];
 };
 

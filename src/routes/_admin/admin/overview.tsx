@@ -58,14 +58,14 @@ function OverviewPage() {
                     </TabsTrigger>
                     <TabsTrigger value="mcp">
                         <Plug/>
-                        MCP connected{" "}
+                        MCP connected
                         <Badge variant="secondary" className="h-4 rounded px-1.5 text-[10px]">
                             {formatNumber(apiData.mcpConnectedUsers.count)}
                         </Badge>
                     </TabsTrigger>
                     <TabsTrigger value="year-recaps">
                         <CalendarRange/>
-                        Year recaps{" "}
+                        Year recaps
                         <Badge variant="secondary" className="h-4 rounded px-1.5 text-[10px]">
                             {formatNumber(availableRecapsCount)}/{formatNumber(releases.length)}
                         </Badge>
@@ -108,11 +108,6 @@ function OverviewPage() {
                                     label: `${capitalize(privacy)} profiles`,
                                     icon: <PrivacyIcon type={privacy} className="size-4"/>,
                                 })),
-                                {
-                                    label: "MCP connected users",
-                                    icon: <Plug className="size-4"/>,
-                                    value: formatNumber(apiData.mcpConnectedUsers.count),
-                                },
                             ]}
                         />
                     </section>

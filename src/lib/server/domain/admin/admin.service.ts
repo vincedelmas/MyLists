@@ -297,12 +297,12 @@ export class AdminService {
             AdminMonitoringRepository.getApiCallSummary(),
         ]);
 
-        const firstCallDate = summary.firstCallAt ? new Date(summary.firstCallAt) : null;
+        const firstCallDayMs = summary.firstCallAt ? new Date(summary.firstCallAt).setUTCHours(0, 0, 0, 0) : null;
         const providerKeys = providers.length > 0 ? providers : totalsByProvider.map((row) => row.provider);
         const countsByKey = new Map(dailyByProvider.map((row) => [`${row.date}|${row.provider}`, Number(row.count)]));
 
         const dailyStartDate = (dailyRange === "all")
-            ? (firstCallDate ? new Date(firstCallDate.setUTCHours(0, 0, 0, 0)) : null)
+            ? (firstCallDayMs !== null ? new Date(firstCallDayMs) : null)
             : new Date(today.getTime() - ((dailyDays ?? 1) - 1) * 24 * 60 * 60 * 1000);
 
         const dailySeries = dailyStartDate
@@ -315,7 +315,6 @@ export class AdminService {
             )
             : { data: [], dayCount: 0 };
 
-        const firstCallDayMs = summary.firstCallAt ? new Date(summary.firstCallAt).setUTCHours(0, 0, 0, 0) : null;
         const activeDays = firstCallDayMs !== null
             ? Math.max(1, Math.floor((today.getTime() - firstCallDayMs) / (24 * 60 * 60 * 1000)) + 1)
             : 0;
@@ -326,7 +325,6 @@ export class AdminService {
             totalsByProvider,
             daily: dailySeries.data,
             providers: providerKeys,
-            dailyWindowDays: dailySeries.dayCount,
             summary: {
                 ...summary,
                 avgPerDay: summary.total && activeDays ? Math.round((summary.total / activeDays) * 10) / 10 : 0,

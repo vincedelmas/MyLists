@@ -75,9 +75,15 @@ describe("AdminBookMergeRepository book merging", () => {
             // Minor typo
             { mediaId: 80, name: "Brandon Sanderson" },
             { mediaId: 90, name: "Brandon Sandersn" },
-            // Distinct authors that must NOT be grouped
+            // Distinct authors that must NOT be grouped (short first names, ambiguous initial, different initials)
             { mediaId: 40, name: "A. Smith" },
             { mediaId: 50, name: "B. Smith" },
+            { mediaId: 60, name: "John Smith" },
+            { mediaId: 70, name: "Joan Smith" },
+            { mediaId: 60, name: "S. King" },
+            { mediaId: 70, name: "Stephen King" },
+            { mediaId: 80, name: "Sara King" },
+            { mediaId: 90, name: "Brian Herbert" },
         ]).run();
 
         const result = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors" });
@@ -86,7 +92,7 @@ describe("AdminBookMergeRepository book merging", () => {
         expect(result.duplicateAuthorsCount).toBe(4);
         expect(result.items).toEqual(expect.arrayContaining([
             expect.objectContaining({
-                suggestedName: "Frank Herbert",
+                totalBooks: 3,
                 variants: [
                     { name: "Frank Herbert", bookCount: 2 },
                     { name: "FRANK HERBERT", bookCount: 1 },
@@ -119,10 +125,7 @@ describe("AdminBookMergeRepository book merging", () => {
             kind: "authors",
             total: 1,
             matchingAuthors: [
-                { name: "Frank Herbert", bookCount: 2 },
-                { name: "FRANK HERBERT", bookCount: 1 },
-                { name: "Frank Herbert ", bookCount: 1 },
-                { name: "Herbert, Frank", bookCount: 1 },
+                { name: "Brian Herbert", bookCount: 1 },
             ],
         });
 

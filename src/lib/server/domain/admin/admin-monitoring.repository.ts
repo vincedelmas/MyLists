@@ -166,20 +166,16 @@ export class AdminMonitoringRepository {
             .orderBy(desc(sql`sum(${apiCallRollup.total})`));
     }
 
-    static async getApiCallSummary(days?: number | null) {
-        const dateFilter = this._buildApiCallMsFilter(days);
-
+    static async getApiCallSummary() {
         const [summary, busiestDay] = await Promise.all([
             getDbClient()
                 .select({
                     total: sql<number>`coalesce(sum(${apiCallRollup.total}), 0)`.as("total"),
                     failed: sql<number>`coalesce(sum(${apiCallRollup.errors}), 0)`.as("failed"),
-                    lastCallAt: sql<string | null>`max(${apiCallRollup.bucketStart})`.as("lastCallAt"),
                     firstCallAt: sql<string | null>`min(${apiCallRollup.bucketStart})`.as("firstCallAt"),
                     avgDurationMs: sql<number>`round(sum(${apiCallRollup.durationMsTotal}) / nullif(sum(${apiCallRollup.total}), 0), 0)`.as("avgDurationMs"),
                 })
                 .from(apiCallRollup)
-                .where(dateFilter)
                 .get(),
             getDbClient()
                 .select({
@@ -187,7 +183,6 @@ export class AdminMonitoringRepository {
                     date: sql<string>`date(${apiCallRollup.bucketStart})`.as("date"),
                 })
                 .from(apiCallRollup)
-                .where(dateFilter)
                 .groupBy(sql`date(${apiCallRollup.bucketStart})`)
                 .orderBy(desc(sql`sum(${apiCallRollup.total})`), desc(sql`date(${apiCallRollup.bucketStart})`))
                 .limit(1)
@@ -198,7 +193,6 @@ export class AdminMonitoringRepository {
             total: Number(summary?.total ?? 0),
             busiestDay: busiestDay?.date ?? "",
             failed: Number(summary?.failed ?? 0),
-            lastCallAt: summary?.lastCallAt ?? null,
             firstCallAt: summary?.firstCallAt ?? null,
             busiestDayCount: Number(busiestDay?.count ?? 0),
             avgDurationMs: Number(summary?.avgDurationMs ?? 0),

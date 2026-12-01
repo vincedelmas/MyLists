@@ -7,10 +7,8 @@ import {getRollupKey, PENDING_ROLLUPS_KEY, TWO_DAYS_CACHE_TTL_S} from "@/lib/ser
 
 
 type RecordCallParams = {
-    status?: number;
     success: boolean;
     startedAt: number;
-    errorName?: string;
 };
 
 
@@ -21,7 +19,7 @@ export const recordProviderCall = async (consumeKey: string, params: RecordCallP
         const redis = await getRedisConnection();
 
         const calledAtMs = Date.now();
-        const durationMs = calledAtMs - params.startedAt;
+        const durationMs = Math.max(0, calledAtMs - params.startedAt);
         const bucketStartMs = Math.floor(calledAtMs / 60_000) * 60_000;
         const rollupKey = getRollupKey(bucketStartMs, consumeKey);
 
@@ -35,7 +33,7 @@ export const recordProviderCall = async (consumeKey: string, params: RecordCallP
             .exec();
     }
     catch (err) {
-        logger.warn({ err, consumeKey, status: params.status }, "Failed to record provider API call");
+        logger.warn({ err, consumeKey }, "Failed to record provider API call");
     }
 };
 

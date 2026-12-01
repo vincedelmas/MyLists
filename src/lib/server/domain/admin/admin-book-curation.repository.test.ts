@@ -148,9 +148,8 @@ describe("AdminBookCurationRepository", () => {
                     kind: "author_merge",
                     targetName: "Frank Herbert",
                     sourceNames: ["FRANK HERBERT", "Frank Herbert ", "Herbert, Frank", "Ghost Herbert"],
-                    reason: "Same author.",
                 },
-                { kind: "author_merge", targetName: "Isaac Asimov", sourceNames: ["I. Asimov"], reason: "Not in catalog." },
+                { kind: "author_merge", targetName: "Isaac Asimov", sourceNames: ["I. Asimov"] },
                 { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg", reason: "Clean cover." },
                 { kind: "book_cover", bookId: 10, imageUrl: "https://example.com/dune.jpg", reason: "Already has cover." },
                 { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/broken.jpg", reason: "Broken URL." },
@@ -178,19 +177,19 @@ describe("AdminBookCurationRepository", () => {
             items: [{ targetBookId: 10, reason: "French edition of Dune.", books: [{ id: 10 }, { id: 20 }] }],
         });
 
-        // Author merges tab hydrates live counts and sample books
+        // Author merges tab hydrates live book counts
         const authorMerges = await AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
         expect(authorMerges).toMatchObject({
             kind: "author-merges",
             total: 1,
             items: [{
+                reason: null,
                 targetName: "Frank Herbert",
                 targetBookCount: 1,
-                targetSampleBooks: ["Dune"],
                 sources: [
-                    { name: "FRANK HERBERT", bookCount: 1, sampleBooks: ["Dune"] },
-                    { name: "Frank Herbert ", bookCount: 1, sampleBooks: ["Dune (Edition Française)"] },
-                    { name: "Herbert, Frank", bookCount: 1, sampleBooks: ["Dune Messiah"] },
+                    { name: "FRANK HERBERT", bookCount: 1 },
+                    { name: "Frank Herbert ", bookCount: 1 },
+                    { name: "Herbert, Frank", bookCount: 1 },
                 ],
             }],
         });

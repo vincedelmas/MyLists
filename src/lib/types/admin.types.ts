@@ -62,17 +62,15 @@ export type AdminBookMergeSuggestion = {
 export type AdminAuthorVariant = {
     name: string;
     bookCount: number;
-    sampleBooks?: string[];
 };
 
 
 export type AdminAuthorMergeSuggestion = {
     id: number;
-    reason: string;
     createdAt: string;
     targetName: string;
+    reason: string | null;
     targetBookCount: number;
-    targetSampleBooks: string[];
     sources: AdminAuthorVariant[];
 };
 

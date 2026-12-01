@@ -103,8 +103,8 @@ const bookMergeProposalSchema = z.object({
 
 const authorMergeProposalSchema = z.object({
     kind: z.literal("author_merge"),
-    reason: z.string().trim().min(1).max(500),
     targetName: z.string().trim().min(1).max(200),
+    reason: z.string().trim().min(1).max(500).optional(),
     sourceNames: z.array(z.string().min(1).max(200)).min(1).max(50),
 }).strict().superRefine((data, ctx) => {
     if (data.sourceNames.includes(data.targetName)) {

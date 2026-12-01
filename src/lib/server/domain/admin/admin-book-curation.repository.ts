@@ -215,64 +215,46 @@ export class AdminBookCurationRepository {
                 return [payload.targetName, ...payload.sourceNames];
             }))];
 
-            const authorStats = new Map<string, { bookCount: number; sampleBooks: string[] }>();
+            const authorCounts = new Map<string, number>();
             if (referencedNames.length > 0) {
-                const linkRows = db
+                const countRows = db
                     .select({
-                        authorName: booksAuthors.name,
-                        bookName: books.name,
+                        name: booksAuthors.name,
+                        bookCount: count(booksAuthors.mediaId),
                     })
                     .from(booksAuthors)
-                    .innerJoin(books, eq(books.id, booksAuthors.mediaId))
                     .where(inArray(booksAuthors.name, referencedNames))
-                    .orderBy(asc(titleOrder), asc(books.id))
+                    .groupBy(booksAuthors.name)
                     .all();
 
-                for (const row of linkRows) {
-                    let stat = authorStats.get(row.authorName);
-                    if (!stat) {
-                        stat = { bookCount: 0, sampleBooks: [] };
-                        authorStats.set(row.authorName, stat);
-                    }
-                    stat.bookCount += 1;
-                    if (stat.sampleBooks.length < 3) {
-                        stat.sampleBooks.push(row.bookName);
-                    }
+                for (const row of countRows) {
+                    authorCounts.set(row.name, row.bookCount);
                 }
             }
 
             let items: AdminAuthorMergeSuggestion[] = rows.flatMap(row => {
                 const payload = row.payload as AuthorMergeSuggestionPayload;
                 const sources: AdminAuthorVariant[] = payload.sourceNames
-                    .map(name => {
-                        const stat = authorStats.get(name);
-                        return {
-                            name,
-                            bookCount: stat?.bookCount ?? 0,
-                            sampleBooks: stat?.sampleBooks ?? [],
-                        };
-                    })
+                    .map(name => ({ name, bookCount: authorCounts.get(name) ?? 0 }))
                     .filter(source => source.bookCount > 0)
                     .sort((a, b) => b.bookCount - a.bookCount || a.name.localeCompare(b.name));
 
                 if (sources.length === 0) return [];
 
-                const targetStat = authorStats.get(payload.targetName);
                 return [{
                     id: row.id,
                     sources,
+                    reason: row.reason,
                     createdAt: row.createdAt,
-                    reason: row.reason ?? "",
                     targetName: payload.targetName,
-                    targetBookCount: targetStat?.bookCount ?? 0,
-                    targetSampleBooks: targetStat?.sampleBooks ?? [],
+                    targetBookCount: authorCounts.get(payload.targetName) ?? 0,
                 }];
             });
 
             if (trimmed) {
                 const searchLower = trimmed.toLowerCase();
                 items = items.filter(suggestion =>
-                    suggestion.reason.toLowerCase().includes(searchLower)
+                    (suggestion.reason?.toLowerCase().includes(searchLower) ?? false)
                     || suggestion.targetName.toLowerCase().includes(searchLower)
                     || suggestion.sources.some(source => source.name.toLowerCase().includes(searchLower)),
                 );

@@ -5,12 +5,12 @@ import {Badge} from "@/lib/client/components/ui/badge";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {Field, FieldLabel} from "@/lib/client/components/ui/field";
 import type {AdminBookCoverSuggestion} from "@/lib/types/admin.types";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {Button, buttonVariants} from "@/lib/client/components/ui/button";
+import {buttonVariants} from "@/lib/client/components/ui/button";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {MediaReleaseDate} from "@/lib/client/components/media/base/MediaReleaseDate";
+import {CurationEmptyState} from "@/lib/client/components/admin/book-curation/MergePrimitives";
 import {Check, ExternalLink, Image, ImageOff, SearchX, Users, X} from "lucide-react";
 import {
     useAdminApproveBookCoverSuggestionMutation,
@@ -63,22 +63,15 @@ export function CoverSuggestionsView({
             </Field>
 
             {items.length === 0 ?
-                <div className="flex flex-col items-center gap-4 rounded-lg border py-12">
-                    <EmptyState
-                        icon={search ? SearchX : Image}
-                        message={isPastLastPage
-                            ? "This page is empty."
-                            : search
-                                ? "No cover suggestions match your search."
-                                : "No pending cover suggestions. Run your MCP curation prompt to find missing book covers."
-                        }
-                    />
-                    {isPastLastPage &&
-                        <Button variant="outline" onClick={() => onPageChange(pages)}>
-                            Go to last page
-                        </Button>
+                <CurationEmptyState
+                    icon={search ? SearchX : Image}
+                    isPastLastPage={isPastLastPage}
+                    onGoToLastPage={() => onPageChange(pages)}
+                    message={search
+                        ? "No cover suggestions match your search."
+                        : "No pending cover suggestions. Run your MCP curation prompt to find missing book covers."
                     }
-                </div>
+                />
                 :
                 <div className="grid min-w-0 gap-4 md:grid-cols-2">
                     {items.map(suggestion => {

@@ -25,3 +25,5 @@ export const MYLISTS_IMPORT_VERSION = 3;
 export const IMPORT_RETENTION_DAYS = 30;
 
 export const IMPORT_CONVERTER_URL = "https://vincedelmas.github.io/MyLists-Import/";
+
+export const IMPORT_CONVERTER_ISSUES_URL = "https://github.com/vincedelmas/MyLists-Import/issues";

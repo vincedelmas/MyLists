@@ -1,3 +1,4 @@
+import {clientEnv} from "@/env/client";
 import {ImportJobStatus} from "@/lib/utils/enums";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Button} from "@/lib/client/components/ui/button";
@@ -8,12 +9,12 @@ import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {formatImportSource, isImportJobActive} from "@/lib/utils/imports";
 import {Progress, ProgressLabel} from "@/lib/client/components/ui/progress";
 import {ArrowRight, ArrowRightLeft, ExternalLink, Trash2} from "lucide-react";
-import {IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 import {ImportUploadForm} from "@/lib/client/components/imports/ImportUploadForm";
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
 import {allUserJobsOptions} from "@/lib/client/react-query/query-options/imports.options";
 import {useConfirmDeleteImportJob} from "@/lib/client/react-query/query-mutations/imports.mutations";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {IMPORT_CONVERTER_ISSUES_URL, IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports/")({
@@ -37,23 +38,53 @@ function SettingsImportsPage() {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/25 px-4 py-3">
-                <div className="flex items-center gap-2.5 text-sm">
-                    <ArrowRightLeft className="size-4 shrink-0 text-brand"/>
-                    <span className="text-muted-foreground">
-                        Importing from Letterboxd, IMDb, Goodreads, MyAnimeList, Steam, or others?
-                    </span>
+            <div className="space-y-2.5 rounded-xl border bg-muted/25 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-sm">
+                        <ArrowRightLeft className="size-4 shrink-0 text-brand"/>
+                        <span className="text-muted-foreground">
+                            Importing from Letterboxd, IMDb, Goodreads, MyAnimeList, Steam, or others?
+                        </span>
+                    </div>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        nativeButton={false}
+                        className="shrink-0"
+                        render={<a href={IMPORT_CONVERTER_URL} target="_blank" rel="noopener noreferrer"/>}
+                    >
+                        Open Import Converter
+                        <ExternalLink data-icon="inline-end"/>
+                    </Button>
                 </div>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    nativeButton={false}
-                    className="shrink-0"
-                    render={<a href={IMPORT_CONVERTER_URL} target="_blank" rel="noopener noreferrer"/>}
-                >
-                    Open Import Converter
-                    <ExternalLink data-icon="inline-end"/>
-                </Button>
+
+                <p className="border-t pt-2.5 text-xs leading-relaxed text-muted-foreground">
+                    Ran into a bug or an export format didn&apos;t convert properly? Open an issue on the{" "}
+                    <a
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={IMPORT_CONVERTER_ISSUES_URL}
+                        className="font-medium text-brand hover:underline underline-offset-4"
+                    >
+                        Import Converter GitHub
+                    </a>
+                    {clientEnv.VITE_CONTACT_MAIL &&
+                        <>
+                            ,{" "}
+                            <a
+                                href={`mailto:${clientEnv.VITE_CONTACT_MAIL}`}
+                                className="font-medium text-brand hover:underline underline-offset-4"
+                            >
+                                send me an email
+                            </a>
+                        </>
+                    }
+                    , or post it in{" "}
+                    <Link to="/features-vote" className="font-medium text-brand hover:underline underline-offset-4">
+                        Feature Voting
+                    </Link>{" "}
+                    (not really a feature, but I&apos;ll see it fast).
+                </p>
             </div>
 
             {activeJob ?

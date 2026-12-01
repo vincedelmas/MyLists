@@ -24,6 +24,11 @@ const sidebarItems: LinkSidebarItem[] = [
         to: "/walkthrough/add-media",
     },
     {
+        id: "import",
+        label: "Import your lists",
+        to: "/walkthrough/import-lists",
+    },
+    {
         id: "activate",
         label: "Activate lists",
         to: "/walkthrough/activate-lists",
@@ -75,12 +80,12 @@ function SidebarLayout() {
                         aria-valuemin={1}
                         aria-valuemax={sidebarItems.length}
                         aria-valuenow={activeStepIndex + 1}
-                        className="grid grid-cols-7 gap-1"
+                        className="flex gap-1"
                     >
                         {sidebarItems.map((item, index) =>
                             <span
                                 key={item.id}
-                                className={index <= activeStepIndex ? "h-1 rounded-full bg-brand" : "h-1 rounded-full bg-border"}
+                                className={index <= activeStepIndex ? "h-1 flex-1 rounded-full bg-brand" : "h-1 flex-1 rounded-full bg-border"}
                             />
                         )}
                     </div>

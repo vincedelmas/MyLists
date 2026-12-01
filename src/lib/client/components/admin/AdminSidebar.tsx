@@ -16,7 +16,6 @@ import {
 import {
     Archive,
     ArrowLeft,
-    CalendarRange,
     CircleX,
     FolderKanban,
     GitMerge,
@@ -46,7 +45,6 @@ const navigation = [
         title: "Users & community", items: [
             { title: "Users", to: "/admin/users", icon: Users },
             { title: "Inactive accounts", to: "/admin/inactive-accounts", icon: UserRoundX },
-            { title: "Year recaps", to: "/admin/year-recaps", icon: CalendarRange },
         ]
     },
     {

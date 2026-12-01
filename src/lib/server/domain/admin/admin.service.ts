@@ -14,11 +14,17 @@ import {AdminCoversRepository} from "@/lib/server/domain/admin/admin-covers.repo
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {AdminAnalyticsRepository} from "@/lib/server/domain/admin/admin-analytics.repository";
 import {AdminMonitoringRepository} from "@/lib/server/domain/admin/admin-monitoring.repository";
-import {flushProviderApiRedisRollups, getProviderApiRedisSnapshot} from "@/lib/server/core/api-monitoring";
-import {AdminApiMonitoringParams, AdminBookMergeResult, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
+import {flushProviderApiRedisRollups} from "@/lib/server/core/api-monitoring";
+import {
+    AdminApiMonitoringParams,
+    AdminAuthorMergeResult,
+    AdminBookMergeResult,
+    AdminMediaRefreshStatsParams,
+} from "@/lib/types/admin.types";
 import type {
     AdminBookMergeSearch,
     AdminListsSearch,
+    AdminMergeAuthors,
     AdminMergeBooks,
     AdminMissingCoversSearch,
     AdminUpdateMediaCover,
@@ -127,6 +133,14 @@ export class AdminService {
 
             return result;
         });
+    }
+
+    mergeAuthors({ targetName, sourceNames }: AdminMergeAuthors): AdminAuthorMergeResult {
+        const result = AdminBookMergeRepository.mergeAuthors(targetName, sourceNames);
+        if (result.updatedBooksCount === 0) {
+            throw new FormattedError("Selected author variants no longer exist. Refresh the list to continue.");
+        }
+        return result;
     }
 
     async updateMissingCover({ mediaType, mediaId, imageUrl, imageFile }: AdminUpdateMediaCover) {
@@ -265,7 +279,7 @@ export class AdminService {
         };
     }
 
-    async getApiMonitoringStats({ range = "30d", dailyRange = "30d", recentPage = 1 }: AdminApiMonitoringParams = {}) {
+    async getApiMonitoringStats({ range = "30d", dailyRange = "30d" }: AdminApiMonitoringParams = {}) {
         await flushProviderApiRedisRollups().catch((err) => {
             logger.warn({ err }, "Failed to flush provider API Redis rollups before reading stats");
         });
@@ -276,17 +290,11 @@ export class AdminService {
         const dailyDays = rangeDays[dailyRange];
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
-        const [providers, dailyByProvider, totalsByProvider, statusTotals, summary, recentCalls, liveRedis] = await Promise.all([
+        const [providers, dailyByProvider, totalsByProvider, summary] = await Promise.all([
             AdminMonitoringRepository.getApiCallProviders(),
             AdminMonitoringRepository.getApiCallDailyCountsByProvider(dailyDays),
             AdminMonitoringRepository.getApiCallTotalsByProvider(selectedDays),
-            AdminMonitoringRepository.getApiCallStatusTotals(),
             AdminMonitoringRepository.getApiCallSummary(),
-            AdminMonitoringRepository.getRecentApiCalls(recentPage),
-            getProviderApiRedisSnapshot().catch((err) => {
-                logger.warn({ err }, "Failed to read provider API live Redis snapshot");
-                return null;
-            }),
         ]);
 
         const firstCallDate = summary.firstCallAt ? new Date(summary.firstCallAt) : null;
@@ -307,27 +315,20 @@ export class AdminService {
             )
             : { data: [], dayCount: 0 };
 
-        const firstCallAtMs = summary.firstCallAt ? new Date(summary.firstCallAt).getTime() : null;
         const firstCallDayMs = summary.firstCallAt ? new Date(summary.firstCallAt).setUTCHours(0, 0, 0, 0) : null;
-
-        const activeSeconds = firstCallAtMs !== null ? Math.max(1, Math.floor((Date.now() - firstCallAtMs) / 1000)) : 0;
         const activeDays = firstCallDayMs !== null
             ? Math.max(1, Math.floor((today.getTime() - firstCallDayMs) / (24 * 60 * 60 * 1000)) + 1)
             : 0;
 
         return {
             range,
-            liveRedis,
             dailyRange,
-            recentCalls,
-            statusTotals,
             totalsByProvider,
             daily: dailySeries.data,
             providers: providerKeys,
             dailyWindowDays: dailySeries.dayCount,
             summary: {
                 ...summary,
-                avgPerSecond: summary.total && activeSeconds ? summary.total / activeSeconds : 0,
                 avgPerDay: summary.total && activeDays ? Math.round((summary.total / activeDays) * 10) / 10 : 0,
             },
         };

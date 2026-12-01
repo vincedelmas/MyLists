@@ -30,10 +30,8 @@ function BookMergesPage() {
     const { data } = booksQuery;
 
     const asideLabels = {
-        authors: "Authors",
         suggestions: "AI suggestions",
-        duplicates: "Candidate groups",
-        "author-books": "Books by this author",
+        authors: "Duplicate author groups",
         catalog: filters.search ? "Matching books" : "Catalog books",
     };
 
@@ -45,7 +43,7 @@ function BookMergesPage() {
                 eyebrow="Administration"
                 asideLabel={asideLabels[data.kind]}
                 asideValue={formatNumber(data.total)}
-                description="Merge duplicate editions into one canonical Work. Users keep their edition details."
+                description="Merge duplicate book editions into one canonical Work and clean up duplicate author names."
             />
             <BookMergeDirectory
                 data={data}

@@ -166,30 +166,10 @@ export class AdminMonitoringRepository {
             .orderBy(desc(sql`sum(${apiCallRollup.total})`));
     }
 
-    static async getApiCallStatusTotals(days?: number | null) {
-        const dateFilter = this._buildApiCallMsFilter(days);
-
-        const rows = await getDbClient()
-            .select()
-            .from(apiCallRollup)
-            .where(dateFilter);
-
-        const counts = new Map<string, number>();
-        for (const row of rows) {
-            for (const [status, value] of Object.entries(row.statusCounts)) {
-                counts.set(status, (counts.get(status) ?? 0) + Number(value));
-            }
-        }
-
-        return Array.from(counts.entries())
-            .map(([status, count]) => ({ status: status === "network-error" ? null : status, count }))
-            .sort((a, b) => b.count - a.count);
-    }
-
     static async getApiCallSummary(days?: number | null) {
         const dateFilter = this._buildApiCallMsFilter(days);
 
-        const [summary, busiestDay, busiestSecond, busiestMinute] = await Promise.all([
+        const [summary, busiestDay] = await Promise.all([
             getDbClient()
                 .select({
                     total: sql<number>`coalesce(sum(${apiCallRollup.total}), 0)`.as("total"),
@@ -212,28 +192,6 @@ export class AdminMonitoringRepository {
                 .orderBy(desc(sql`sum(${apiCallRollup.total})`), desc(sql`date(${apiCallRollup.bucketStart})`))
                 .limit(1)
                 .get(),
-            getDbClient()
-                .select({
-                    count: sql<number>`max(${apiCallRollup.maxSecondBurst})`.as("count"),
-                    bucketStartMs: apiCallRollup.bucketStartMs,
-                })
-                .from(apiCallRollup)
-                .where(dateFilter)
-                .groupBy(apiCallRollup.bucketStartMs)
-                .orderBy(desc(sql`max(${apiCallRollup.maxSecondBurst})`))
-                .limit(1)
-                .get(),
-            getDbClient()
-                .select({
-                    count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
-                    bucketStartMs: apiCallRollup.bucketStartMs,
-                })
-                .from(apiCallRollup)
-                .where(dateFilter)
-                .groupBy(apiCallRollup.bucketStartMs)
-                .orderBy(desc(sql`sum(${apiCallRollup.total})`))
-                .limit(1)
-                .get(),
         ]);
 
         return {
@@ -244,33 +202,7 @@ export class AdminMonitoringRepository {
             firstCallAt: summary?.firstCallAt ?? null,
             busiestDayCount: Number(busiestDay?.count ?? 0),
             avgDurationMs: Number(summary?.avgDurationMs ?? 0),
-            busiestSecondCount: Number(busiestSecond?.count ?? 0),
-            busiestMinuteCount: Number(busiestMinute?.count ?? 0),
-            busiestSecond: busiestSecond?.bucketStartMs ? new Date(busiestSecond.bucketStartMs).toISOString() : null,
-            busiestMinute: busiestMinute?.bucketStartMs ? new Date(busiestMinute.bucketStartMs).toISOString() : null,
         };
-    }
-
-    static async getRecentApiCalls(page: number) {
-        return paginate({
-            page,
-            maxPerPage: 30,
-            defaultPerPage: 12,
-            getTotal: async () => {
-                return getDbClient()
-                    .select({ count: count() })
-                    .from(apiCallRollup)
-                    .get()?.count ?? 0;
-            },
-            getItems: ({ limit, offset }) => {
-                return getDbClient()
-                    .select()
-                    .from(apiCallRollup)
-                    .orderBy(desc(apiCallRollup.bucketStartMs))
-                    .offset(offset)
-                    .limit(limit);
-            },
-        });
     }
 
     private static _buildApiCallMsFilter(days?: number | null) {

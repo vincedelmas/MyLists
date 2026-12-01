@@ -22,7 +22,7 @@ function AdminLayout() {
         <SidebarProvider>
             <AdminSidebar/>
             <SidebarInset className="min-w-0">
-                <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+                <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-background/95 px-4 backdrop-blur">
                     <SidebarTrigger className="-ml-1"/>
                 </header>
                 <div className="flex flex-col gap-4 p-4 pb-0">

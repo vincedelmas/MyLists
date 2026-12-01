@@ -20,6 +20,7 @@ import {
     adminDeleteArchivedTaskSchema,
     adminDismissBookMergeSuggestionSchema,
     adminListsSearchSchema,
+    adminMergeAuthorsSchema,
     adminMergeBooksSchema,
     adminMissingCoversSchema,
     adminPostUpdateUserSchema,
@@ -73,6 +74,15 @@ export const postAdminMergeBooks = createServerFn({ method: "POST" })
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.mergeBooks(data);
+    });
+
+
+export const postAdminMergeAuthors = createServerFn({ method: "POST" })
+    .middleware([requiredAuthAndAdminTokenMiddleware])
+    .validator(adminMergeAuthorsSchema)
+    .handler(async ({ data }) => {
+        const { services } = await getContainer();
+        return services.admin.mergeAuthors(data);
     });
 
 

@@ -1,10 +1,11 @@
 import {toast} from "@/lib/client/components/ui/toast";
-import type {AdminBookMergeResult} from "@/lib/types/admin.types";
+import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import {adminArchivedTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
     postAdminDeleteArchivedTask,
     postAdminDismissBookMergeSuggestion,
+    postAdminMergeAuthors,
     postAdminMergeBooks,
     postAdminTriggerTask,
     postAdminUpdateUser,
@@ -54,6 +55,28 @@ export const useAdminMergeBooksMutation = (onSuccess?: (result: AdminBookMergeRe
             });
 
             // Clear selected sources before refreshing so the merge preview doesn't re-query deleted IDs.
+            onSuccess?.(result);
+            await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
+        },
+    });
+};
+
+
+export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMergeResult) => void) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: postAdminMergeAuthors,
+        onSuccess: async (result) => {
+            const variantLabel = `${result.mergedAuthorCount} ${result.mergedAuthorCount === 1 ? "variant" : "variants"}`;
+            const bookLabel = `${result.updatedBooksCount} ${result.updatedBooksCount === 1 ? "book" : "books"}`;
+
+            toast.add({
+                type: "success",
+                title: `Merged ${variantLabel} into "${result.targetName}"`,
+                description: `Updated author records across ${bookLabel}.`,
+            });
+
             onSuccess?.(result);
             await queryClient.invalidateQueries({ queryKey: ["admin", "book-merges"] });
         },

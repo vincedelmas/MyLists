@@ -1,14 +1,23 @@
 import {MediaType, Status} from "@/lib/utils/enums";
 import {paginate} from "@/lib/server/database/pagination";
 import {dateFromUTCInput} from "@/lib/utils/formatting/date";
+import {levenshteinDistance} from "@/lib/utils/levenshtein";
 import {getImageFilename} from "@/lib/server/core/images/image-url";
 import type {AdminBookMergeSearch} from "@/lib/schemas/admin.schema";
 import type {HighlightedMediaSettings} from "@/lib/types/profile-custom.types";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
-import {and, asc, count, desc, eq, exists, gt, inArray, isNull, like, or, sql} from "drizzle-orm";
-import type {AdminBookMergeItem, AdminBookMergePreview, AdminBookMergeReviewProgress, AdminBookMergeSuggestion} from "@/lib/types/admin.types";
+import {and, asc, count, countDistinct, desc, eq, exists, gt, inArray, isNull, like, or, sql} from "drizzle-orm";
+import type {
+    AdminAuthorMergeResult,
+    AdminAuthorVariant,
+    AdminBookMergeItem,
+    AdminBookMergePreview,
+    AdminBookMergeReviewProgress,
+    AdminBookMergeSuggestion,
+    AdminDuplicateAuthorGroup,
+} from "@/lib/types/admin.types";
 import type {AdminBooksForGroupingInput, AdminListBookMergeSuggestionsInput, AdminMarkBooksReviewedInput, AdminProposeBookMergesInput} from "@/lib/schemas/tool-schemas";
 import {
     formatBookMergeGroupKey,
@@ -40,10 +49,9 @@ type AuthorReviewGroup = { name: string; bookIds: Set<number>; unreviewedIds: Se
 
 
 export class AdminBookMergeRepository {
-    static async getBooksForAdminMerge({ view, author, search, ...pagination }: AdminBookMergeSearch) {
+    static async getBooksForAdminMerge({ view, search, ...pagination }: AdminBookMergeSearch) {
         const db = getDbClient();
         const trimmed = search?.trim();
-        const selectedAuthor = view === "authors" ? author : undefined;
 
         const titleOrder = sql`${books.name} COLLATE NOCASE`;
         const usersCountExpr = sql<number>`(SELECT COUNT(*) FROM ${booksList} WHERE ${booksList.mediaId} = ${books.id})`;
@@ -70,6 +78,18 @@ export class AdminBookMergeRepository {
             .from(bookMergeSuggestion)
             .where(eq(bookMergeSuggestion.status, "pending"))
             .get()!.total;
+
+        const allAuthorCounts = db
+            .select({
+                name: booksAuthors.name,
+                bookCount: countDistinct(booksAuthors.mediaId),
+            })
+            .from(booksAuthors)
+            .groupBy(booksAuthors.name)
+            .all();
+
+        const duplicateAuthorGroups = groupDuplicateAuthors(allAuthorCounts);
+        const duplicateAuthorsCount = duplicateAuthorGroups.length;
 
         if (view === "suggestions") {
             const confidenceOrder = sql<number>`CASE ${bookMergeSuggestion.confidence} WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END`;
@@ -125,6 +145,7 @@ export class AdminBookMergeRepository {
             if (!trimmed) {
                 return {
                     reviewProgress,
+                    duplicateAuthorsCount,
                     pendingSuggestionsCount,
                     kind: "suggestions" as const,
                     ...await paginate({
@@ -170,6 +191,7 @@ export class AdminBookMergeRepository {
 
             return {
                 reviewProgress,
+                duplicateAuthorsCount,
                 pendingSuggestionsCount,
                 kind: "suggestions" as const,
                 ...await paginate({
@@ -182,127 +204,37 @@ export class AdminBookMergeRepository {
             };
         }
 
-        const catalog = view === "catalog" ? [] : db
-            .select({
-                id: books.id,
-                title: books.name,
-                authors: mediaRelationArray(booksAuthors, books.id, { name: booksAuthors.name }, booksAuthors.id),
-            }).from(books)
-            .orderBy(...(selectedAuthor ? [titleOrder, asc(books.id)] : [asc(books.id)]))
-            .all()
-            .map(book => ({
-                ...book,
-                authors: book.authors.map(({ name }) => ({ name, key: normalizeBookMatch(name) }))
-                    .filter(item => item.key),
-            }));
+        if (view === "authors") {
+            const searchKey = trimmed ? normalizeBookMatch(trimmed) : "";
+            const searchLower = trimmed?.toLowerCase() ?? "";
 
-        const searchKey = trimmed && normalizeBookMatch(trimmed);
+            const matchesAuthor = (name: string) =>
+                !trimmed
+                || name.toLowerCase().includes(searchLower)
+                || (!!searchKey && normalizeBookMatch(name).includes(searchKey));
 
-        if (view === "authors" && !author) {
-            const byAuthor = new Map<string, { name: string; bookIds: Set<number> }>();
-            for (const book of catalog) {
-                for (const { key, name } of book.authors) {
-                    if (trimmed && !(searchKey && key.includes(searchKey))) continue;
+            const filteredGroups = trimmed
+                ? duplicateAuthorGroups.filter(group => group.variants.some(variant => matchesAuthor(variant.name)))
+                : duplicateAuthorGroups;
 
-                    const group = byAuthor.get(key) ?? { name, bookIds: new Set<number>() };
-                    group.bookIds.add(book.id);
-                    byAuthor.set(key, group);
-                }
-            }
-
-            const authors = Array.from(byAuthor, ([key, group]) => ({
-                key,
-                name: group.name,
-                bookCount: group.bookIds.size,
-            })).filter(item => item.bookCount > 1).sort((a, b) => b.bookCount - a.bookCount || a.key.localeCompare(b.key));
+            const matchingAuthors: AdminAuthorVariant[] = trimmed
+                ? allAuthorCounts
+                    .filter(author => matchesAuthor(author.name))
+                    .sort((a, b) => b.bookCount - a.bookCount || a.name.localeCompare(b.name))
+                    .slice(0, 20)
+                : [];
 
             return {
+                matchingAuthors,
+                duplicateAuthorsCount,
+                pendingSuggestionsCount,
                 kind: "authors" as const,
-                pendingSuggestionsCount,
                 ...await paginate({
                     ...pagination,
                     maxPerPage: 50,
-                    defaultPerPage: 20,
-                    getTotal: () => authors.length,
-                    getItems: async ({ limit, offset }) => authors.slice(offset, offset + limit),
-                }),
-            };
-        }
-
-        if (view === "duplicates") {
-            const byTitleAndAuthors = new Map<string, { key: string; title: string; ids: number[] }>();
-            for (const book of catalog) {
-                const title = normalizeBookMatch(book.title);
-                if (!title || book.authors.length === 0) continue;
-
-                const authorKeys = new Set(book.authors.map(item => item.key));
-                const matchFields = [title, ...[...authorKeys].sort()];
-                if (trimmed && !(searchKey && matchFields.some(field => field.includes(searchKey)))) continue;
-
-                const key = JSON.stringify(matchFields);
-                const group = byTitleAndAuthors.get(key) ?? { key, title, ids: [] };
-
-                group.ids.push(book.id);
-                byTitleAndAuthors.set(key, group);
-            }
-
-            const groups = [...byTitleAndAuthors.values()]
-                .filter(group => group.ids.length > 1)
-                .sort((a, b) => b.ids.length - a.ids.length || a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
-
-            return {
-                kind: "duplicates" as const,
-                pendingSuggestionsCount,
-                ...await paginate({
-                    ...pagination,
-                    maxPerPage: 50,
-                    defaultPerPage: 5,
-                    getTotal: () => groups.length,
-                    getItems: async ({ limit, offset }) => {
-                        const page = groups.slice(offset, offset + limit);
-                        if (page.length === 0) return [];
-
-                        const rows = db.select(selection).from(books)
-                            .where(inArray(books.id, page.flatMap(group => group.ids)))
-                            .all();
-
-                        const byId = new Map(rows.map(book => [book.id, book]));
-
-                        return page.flatMap(group => {
-                            const matches = group.ids.flatMap(id => byId.get(id) ?? [])
-                                .sort((a, b) => b.usersCount - a.usersCount || a.id - b.id);
-
-                            return matches.length > 1 ? [{ key: group.key, books: matches }] : [];
-                        });
-                    },
-                }),
-            };
-        }
-
-        if (selectedAuthor) {
-            const authorBooks = catalog.flatMap(book => {
-                const match = book.authors.find(item => item.key === selectedAuthor);
-                return match ? [{ id: book.id, author: match.name }] : [];
-            });
-
-            return {
-                kind: "author-books" as const,
-                pendingSuggestionsCount,
-                author: authorBooks[0]?.author ?? selectedAuthor,
-                ...await paginate({
-                    ...pagination,
-                    maxPerPage: 50,
-                    defaultPerPage: 20,
-                    getTotal: () => authorBooks.length,
-                    getItems: async ({ limit, offset }) => {
-                        const pageIds = authorBooks.slice(offset, offset + limit).map(book => book.id);
-                        if (pageIds.length === 0) return [];
-
-                        return db.select(selection).from(books)
-                            .where(inArray(books.id, pageIds))
-                            .orderBy(titleOrder, asc(books.id))
-                            .all();
-                    },
+                    defaultPerPage: 12,
+                    getTotal: () => filteredGroups.length,
+                    getItems: async ({ limit, offset }) => filteredGroups.slice(offset, offset + limit),
                 }),
             };
         }
@@ -344,7 +276,46 @@ export class AdminBookMergeRepository {
                 .all(),
         });
 
-        return { kind: "catalog" as const, pendingSuggestionsCount, ...results };
+        return { kind: "catalog" as const, duplicateAuthorsCount, pendingSuggestionsCount, ...results };
+    }
+
+    static mergeAuthors(targetName: string, sourceNames: string[]): AdminAuthorMergeResult {
+        const canonicalName = targetName.trim();
+        const uniqueSources = [...new Set(sourceNames.filter(name => name.length > 0 && name !== canonicalName))];
+
+        if (!canonicalName || uniqueSources.length === 0) {
+            return { targetName: canonicalName, mergedAuthorCount: 0, updatedBooksCount: 0 };
+        }
+
+        return withTransaction((db) => {
+            const matchedRows = db
+                .select({ mediaId: booksAuthors.mediaId, name: booksAuthors.name })
+                .from(booksAuthors)
+                .where(inArray(booksAuthors.name, uniqueSources))
+                .all();
+
+            if (matchedRows.length === 0) {
+                return { targetName: canonicalName, mergedAuthorCount: 0, updatedBooksCount: 0 };
+            }
+
+            const affectedBookIds = [...new Set(matchedRows.map(row => row.mediaId))];
+            const matchedSources = new Set(matchedRows.map(row => row.name));
+
+            db.insert(booksAuthors)
+                .values(affectedBookIds.map(mediaId => ({ mediaId, name: canonicalName })))
+                .onConflictDoNothing()
+                .run();
+
+            db.delete(booksAuthors)
+                .where(inArray(booksAuthors.name, [...matchedSources]))
+                .run();
+
+            return {
+                targetName: canonicalName,
+                mergedAuthorCount: matchedSources.size,
+                updatedBooksCount: affectedBookIds.length,
+            };
+        });
     }
 
     static findBooksByIds(bookIds: number[]) {
@@ -1333,4 +1304,155 @@ const upsertReviewedBooks = (db: DbClient, bookIds: Iterable<number>) => {
             target: bookMergeReview.bookId,
             set: { reviewedAt: sql`CURRENT_TIMESTAMP` },
         }).run();
+};
+
+const areMiddleTokensCompatible = (left: string[], right: string[]) => {
+    if (left.length === 0 || right.length === 0) return true;
+    const len = Math.min(left.length, right.length);
+    for (let i = 0; i < len; i++) {
+        const a = left[i];
+        const b = right[i];
+        if (a !== b && !(a.length === 1 && b.startsWith(a)) && !(b.length === 1 && a.startsWith(b))) {
+            return false;
+        }
+    }
+    return true;
+};
+
+const groupDuplicateAuthors = (authorRows: AdminAuthorVariant[]): AdminDuplicateAuthorGroup[] => {
+    const entries = authorRows
+        .map(row => {
+            const normalized = normalizeBookMatch(row.name);
+            const tokens = normalized ? normalized.split(" ") : [];
+            return {
+                ...row,
+                tokens,
+                normalized,
+                compact: tokens.join(""),
+                sortedTokens: tokens.length >= 2 ? [...tokens].sort().join(" ") : null,
+            };
+        })
+        .filter(entry => entry.normalized.length > 0);
+
+    if (entries.length < 2) return [];
+
+    const parent = Array.from({ length: entries.length }, (_, idx) => idx);
+    const find = (idx: number): number => {
+        while (parent[idx] !== idx) {
+            parent[idx] = parent[parent[idx]];
+            idx = parent[idx];
+        }
+        return idx;
+    };
+    const union = (a: number, b: number) => {
+        const rootA = find(a);
+        const rootB = find(b);
+        if (rootA !== rootB) parent[rootB] = rootA;
+    };
+
+    const linkByKey = (getKey: (entry: typeof entries[number]) => string | null) => {
+        const firstIndexByKey = new Map<string, number>();
+        entries.forEach((entry, idx) => {
+            const key = getKey(entry);
+            if (!key) return;
+            const prev = firstIndexByKey.get(key);
+            if (prev === undefined) firstIndexByKey.set(key, idx);
+            else union(prev, idx);
+        });
+    };
+
+    // 1. Exact normalized (case/accents/punctuation), collapsed initials, and reversed "Last, First"
+    linkByKey(entry => entry.normalized);
+    linkByKey(entry => entry.compact);
+    linkByKey(entry => entry.sortedTokens);
+
+    // 2. Initial + same surname (e.g. "F. Dostoevsky" <-> "Fyodor Dostoevsky")
+    const bySurnameInitial = new Map<string, number[]>();
+    entries.forEach((entry, idx) => {
+        if (entry.tokens.length < 2) return;
+        const last = entry.tokens[entry.tokens.length - 1];
+        if (last.length < 4) return;
+        const bucketKey = `${entry.tokens[0][0]}:${last}`;
+        const bucket = bySurnameInitial.get(bucketKey) ?? [];
+        bucket.push(idx);
+        bySurnameInitial.set(bucketKey, bucket);
+    });
+
+    for (const bucket of bySurnameInitial.values()) {
+        for (let i = 0; i < bucket.length; i++) {
+            const a = entries[bucket[i]];
+            for (let j = i + 1; j < bucket.length; j++) {
+                const b = entries[bucket[j]];
+                const aIsInitial = a.tokens[0].length === 1;
+                const bIsInitial = b.tokens[0].length === 1;
+                if (aIsInitial === bIsInitial) continue;
+                if (areMiddleTokensCompatible(a.tokens.slice(1, -1), b.tokens.slice(1, -1))) {
+                    union(bucket[i], bucket[j]);
+                }
+            }
+        }
+    }
+
+    // 3. Close spelling / typo variants (bounded Levenshtein within first-letter buckets)
+    const byFirstChar = new Map<string, number[]>();
+    entries.forEach((entry, idx) => {
+        if (entry.normalized.length < 7) return;
+        const ch = entry.normalized[0];
+        const bucket = byFirstChar.get(ch) ?? [];
+        bucket.push(idx);
+        byFirstChar.set(ch, bucket);
+    });
+
+    for (const bucket of byFirstChar.values()) {
+        for (let i = 0; i < bucket.length; i++) {
+            const idxA = bucket[i];
+            const a = entries[idxA];
+            for (let j = i + 1; j < bucket.length; j++) {
+                const idxB = bucket[j];
+                if (find(idxA) === find(idxB)) continue;
+                const b = entries[idxB];
+
+                const minLen = Math.min(a.normalized.length, b.normalized.length);
+                const maxDist = minLen >= 11 ? 2 : 1;
+                if (Math.abs(a.normalized.length - b.normalized.length) > maxDist) continue;
+
+                if (a.tokens.length >= 2 && b.tokens.length >= 2) {
+                    const aFirst = a.tokens[0];
+                    const bFirst = b.tokens[0];
+                    if (aFirst.length === 1 && bFirst.length === 1 && aFirst !== bFirst) continue;
+
+                    const aLast = a.tokens[a.tokens.length - 1];
+                    const bLast = b.tokens[b.tokens.length - 1];
+                    const lastMax = Math.min(aLast.length, bLast.length) >= 8 ? 2 : 1;
+                    if (levenshteinDistance(aLast, bLast, lastMax) > lastMax) continue;
+                    if (levenshteinDistance(aFirst, bFirst, 1) > 1) continue;
+                }
+
+                if (levenshteinDistance(a.normalized, b.normalized, maxDist) <= maxDist) {
+                    union(idxA, idxB);
+                }
+            }
+        }
+    }
+
+    const grouped = new Map<number, AdminAuthorVariant[]>();
+    entries.forEach((entry, idx) => {
+        const root = find(idx);
+        const list = grouped.get(root) ?? [];
+        list.push({ name: entry.name, bookCount: entry.bookCount });
+        grouped.set(root, list);
+    });
+
+    return [...grouped.values()]
+        .filter(variants => variants.length > 1)
+        .map(variants => {
+            const sorted = variants.sort((a, b) => b.bookCount - a.bookCount || a.name.localeCompare(b.name));
+            return {
+                variants: sorted,
+                suggestedName: sorted[0].name,
+                key: sorted.map(v => v.name).sort().join("|"),
+                totalBooks: sorted.reduce((sum, v) => sum + v.bookCount, 0),
+            };
+        })
+        .sort((a, b) => b.totalBooks - a.totalBooks || b.variants.length - a.variants.length || a.suggestedName.localeCompare(b.suggestedName));
 };

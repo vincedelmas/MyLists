@@ -13,7 +13,6 @@ export type AdminMediaRefreshStatsParams = {
 
 
 export type AdminApiMonitoringParams = {
-    recentPage?: number;
     range?: ApiMonitoringRange;
     dailyRange?: Exclude<ApiMonitoringRange, "24h">;
 };
@@ -79,4 +78,25 @@ export type AdminBookMergeResult = {
     mergedBookCount: number;
     movedListEntries: number;
     duplicateListEntriesRemoved: number;
+};
+
+
+export type AdminAuthorVariant = {
+    name: string;
+    bookCount: number;
+};
+
+
+export type AdminDuplicateAuthorGroup = {
+    key: string;
+    totalBooks: number;
+    suggestedName: string;
+    variants: AdminAuthorVariant[];
+};
+
+
+export type AdminAuthorMergeResult = {
+    targetName: string;
+    mergedAuthorCount: number;
+    updatedBooksCount: number;
 };

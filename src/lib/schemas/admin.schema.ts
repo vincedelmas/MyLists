@@ -5,7 +5,6 @@ import {
     coercedPositiveIntFieldSchema,
     imageFileSchema,
     imageUrlSchema,
-    optionalTrimmedSearchFieldSchema,
     positiveIntFieldSchema,
     searchTypeSchema,
     simpleSearchSchema
@@ -13,6 +12,7 @@ import {
 
 
 export type AdminMergeBooks = z.infer<typeof adminMergeBooksSchema>;
+export type AdminMergeAuthors = z.infer<typeof adminMergeAuthorsSchema>;
 export type AdminListsSearch = z.infer<typeof adminListsSearchSchema>;
 export type AdminUpdatePayload = z.infer<typeof adminUpdatePayloadSchema>;
 export type AdminBookMergeSearch = z.infer<typeof adminBookMergeSearchSchema>;
@@ -22,8 +22,7 @@ export type AdminUpdateMediaCoverInput = z.input<typeof adminUpdateMediaCoverSch
 
 
 export const adminBookMergeSearchSchema = simpleSearchSchema.extend({
-    author: optionalTrimmedSearchFieldSchema,
-    view: z.enum(["suggestions", "duplicates", "authors", "catalog"]).catch("duplicates"),
+    view: z.enum(["suggestions", "authors", "catalog"]).catch("suggestions"),
 });
 
 
@@ -83,6 +82,27 @@ export const adminMergeBooksSchema = z.object({
 });
 
 
+export const adminMergeAuthorsSchema = z.object({
+    targetName: z.string().trim().min(1, "Enter a canonical author name.").max(200),
+    sourceNames: z.array(z.string().min(1).max(200)).min(1, "Select at least one duplicate author to merge."),
+}).superRefine((data, ctx) => {
+    if (data.sourceNames.includes(data.targetName)) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["sourceNames"],
+            message: "Target author cannot also be in the merged variants.",
+        });
+    }
+    if (new Set(data.sourceNames).size !== data.sourceNames.length) {
+        ctx.addIssue({
+            code: "custom",
+            path: ["sourceNames"],
+            message: "Duplicate source authors selected.",
+        });
+    }
+});
+
+
 const adminUpdatePayloadSchema = z.object({
     role: z.enum(RoleType).optional(),
     deleteUser: z.boolean().optional(),
@@ -119,7 +139,6 @@ export const adminRefreshSchema = z.object({
 });
 
 export const adminApiMonitoringSchema = z.object({
-    recentPage: coercedPositiveIntFieldSchema.default(1),
     range: z.enum(["24h", "7d", "30d", "90d", "all"]).default("30d"),
     dailyRange: z.enum(["7d", "30d", "90d", "all"]).default("30d"),
 });

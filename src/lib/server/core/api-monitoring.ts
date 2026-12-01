@@ -14,52 +14,6 @@ type RecordCallParams = {
 };
 
 
-export const getProviderApiRedisSnapshot = async () => {
-    if (!serverEnv.REDIS_ENABLED) return null;
-
-    const redis = await getRedisConnection();
-
-    const pipeline = redis.pipeline();
-    const currentSecond = Math.floor(Date.now() / 1000);
-    const seconds = Array.from({ length: 60 }, (_value, idx) => currentSecond - idx);
-
-    for (const second of seconds) {
-        pipeline.hgetall(`api-monitor:second:${second}`);
-    }
-
-    const rows = await pipeline.exec();
-    if (!rows) return null;
-
-    let lastMinuteTotal = 0;
-    let peakSecondCount = 0;
-    let currentSecondTotal = 0;
-    let peakSecondAt: string | null = null;
-
-    rows.forEach(([err, value], idx) => {
-        if (err || !value) return;
-
-        const second = seconds[idx] ?? currentSecond;
-        const total = Number((value as Record<string, string>).total ?? 0);
-
-        lastMinuteTotal += total;
-        if (idx === 0) currentSecondTotal = total;
-
-        if (total > peakSecondCount) {
-            peakSecondCount = total;
-            peakSecondAt = new Date(second * 1000).toISOString();
-        }
-    });
-
-    return {
-        peakSecondAt,
-        lastMinuteTotal,
-        peakSecondCount,
-        currentSecondTotal,
-        avgPerSecondLastMinute: Math.round((lastMinuteTotal / 60) * 100) / 100,
-    };
-};
-
-
 export const recordProviderCall = async (consumeKey: string, params: RecordCallParams) => {
     if (!serverEnv.REDIS_ENABLED) return;
 
@@ -67,27 +21,17 @@ export const recordProviderCall = async (consumeKey: string, params: RecordCallP
         const redis = await getRedisConnection();
 
         const calledAtMs = Date.now();
-        const second = Math.floor(calledAtMs / 1000);
         const durationMs = calledAtMs - params.startedAt;
-
-        const secondInMinute = second % 60;
         const bucketStartMs = Math.floor(calledAtMs / 60_000) * 60_000;
-        const statusKey = String(params.status ?? params.errorName ?? "network-error");
+        const rollupKey = getRollupKey(bucketStartMs, consumeKey);
 
         await redis
             .pipeline()
             .zadd(PENDING_ROLLUPS_KEY, bucketStartMs, `${bucketStartMs}|${consumeKey}`)
-            .hincrby(getRollupKey(bucketStartMs, consumeKey), "total", 1)
-            .hincrby(getRollupKey(bucketStartMs, consumeKey), "errors", params.success ? 0 : 1)
-            .hincrby(getRollupKey(bucketStartMs, consumeKey), "durationMsTotal", durationMs)
-            .hincrby(getRollupKey(bucketStartMs, consumeKey, { statuses: true }), statusKey, 1)
-            .hincrby(getRollupKey(bucketStartMs, consumeKey, { seconds: true }), String(secondInMinute), 1)
-            .hincrby(`api-monitor:second:${second}`, consumeKey, 1)
-            .hincrby(`api-monitor:second:${second}`, "total", 1)
-            .expire(getRollupKey(bucketStartMs, consumeKey), TWO_DAYS_CACHE_TTL_S)
-            .expire(getRollupKey(bucketStartMs, consumeKey, { seconds: true }), TWO_DAYS_CACHE_TTL_S)
-            .expire(getRollupKey(bucketStartMs, consumeKey, { statuses: true }), TWO_DAYS_CACHE_TTL_S)
-            .expire(`api-monitor:second:${second}`, 60 * 60)
+            .hincrby(rollupKey, "total", 1)
+            .hincrby(rollupKey, "errors", params.success ? 0 : 1)
+            .hincrby(rollupKey, "durationMsTotal", durationMs)
+            .expire(rollupKey, TWO_DAYS_CACHE_TTL_S)
             .exec();
     }
     catch (err) {
@@ -121,16 +65,9 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
         }
 
         const rollupKey = getRollupKey(bucketStartMs, provider);
-        const secondsKey = getRollupKey(bucketStartMs, provider, { seconds: true });
-        const statusKey = getRollupKey(bucketStartMs, provider, { statuses: true });
 
         try {
-            const [rollupData, statusData, secondData] = await Promise.all([
-                redis.hgetall(rollupKey),
-                redis.hgetall(statusKey),
-                redis.hgetall(secondsKey),
-            ]);
-
+            const rollupData = await redis.hgetall(rollupKey);
             const total = Number(rollupData.total ?? 0);
             if (total <= 0) {
                 await redis.zrem(PENDING_ROLLUPS_KEY, member);
@@ -139,8 +76,6 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
 
             const errors = Number(rollupData.errors ?? 0);
             const durationMsTotal = Number(rollupData.durationMsTotal ?? 0);
-            const maxSecondBurst = Math.max(0, ...Object.values(secondData).map(Number));
-            const statusCounts = Object.fromEntries(Object.entries(statusData).map(([k, v]) => [k, Number(v)]));
 
             await getDbClient()
                 .insert(apiCallRollup)
@@ -148,10 +83,10 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
                     total,
                     errors,
                     provider,
-                    statusCounts,
                     bucketStartMs,
-                    maxSecondBurst,
                     durationMsTotal,
+                    statusCounts: {},
+                    maxSecondBurst: 0,
                     bucketStart: new Date(bucketStartMs).toISOString(),
                 })
                 .onConflictDoUpdate({
@@ -159,8 +94,6 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
                     set: {
                         total,
                         errors,
-                        statusCounts,
-                        maxSecondBurst,
                         durationMsTotal,
                     },
                 });
@@ -168,8 +101,6 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
             await redis
                 .pipeline()
                 .del(rollupKey)
-                .del(statusKey)
-                .del(secondsKey)
                 .zrem(PENDING_ROLLUPS_KEY, member)
                 .exec();
 

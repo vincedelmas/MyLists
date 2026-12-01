@@ -49,84 +49,106 @@ describe("AdminBookMergeRepository book merging", () => {
         dbContext.db = undefined as unknown as ReturnType<typeof createDrizzleClient>;
     });
 
-    it("groups matching titles and author sets, then suggests the book with the most users", async () => {
+    it("detects duplicate author name variants without grouping unrelated authors and merges them cleanly", async () => {
         dbContext.db.insert(schema.books).values([
-            { id: 30, apiId: "work-c", name: "Duné!", pages: 320, imageCover: "default.jpg" },
-            { id: 40, apiId: "work-d", name: "Dune", pages: 300, imageCover: "default.jpg" },
+            { id: 30, apiId: "work-c", name: "Dune Messiah", pages: 256, imageCover: "default.jpg" },
+            { id: 40, apiId: "work-d", name: "The Hobbit", pages: 310, imageCover: "default.jpg" },
+            { id: 50, apiId: "work-e", name: "The Silmarillion", pages: 365, imageCover: "default.jpg" },
+            { id: 60, apiId: "work-f", name: "Crime and Punishment", pages: 430, imageCover: "default.jpg" },
+            { id: 70, apiId: "work-g", name: "The Idiot", pages: 650, imageCover: "default.jpg" },
+            { id: 80, apiId: "work-h", name: "Mistborn", pages: 541, imageCover: "default.jpg" },
+            { id: 90, apiId: "work-i", name: "Elantris", pages: 496, imageCover: "default.jpg" },
         ]).run();
         dbContext.db.insert(schema.booksAuthors).values([
+            // Case + whitespace + reversed "Last, First" + overlap on same book #10
             { mediaId: 10, name: "Frank Herbert" },
-            { mediaId: 10, name: "John Schoenherr" },
+            { mediaId: 10, name: "FRANK HERBERT" },
             { mediaId: 20, name: "Frank Herbert" },
-            { mediaId: 20, name: "John Schoenherr" },
-            { mediaId: 30, name: "John Schoenherr" },
-            { mediaId: 30, name: "FRANK HERBERT" },
-            { mediaId: 40, name: "Frank Herbert" },
-        ]).run();
-        dbContext.db.insert(schema.booksList).values({
-            userId: 1, mediaId: 30, status: Status.PLANNED, customTitle: "Duné!", customPages: 320,
-        }).run();
-
-        const result = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "duplicates", search: "frank herbert" });
-        expect(result).toMatchObject({
-            kind: "duplicates",
-            total: 1,
-            items: [{ books: [{ id: 30, usersCount: 1 }, { id: 10, usersCount: 0 }] }],
-        });
-
-        AdminBookMergeRepository.mergeBooks(30, [10]);
-        const afterMerge = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "duplicates" });
-        expect(afterMerge).toMatchObject({ total: 0, items: [] });
-    });
-
-    it("lists authors by book count and browses titles outside the duplicate queue", async () => {
-        dbContext.db.insert(schema.books).values({
-            id: 30, apiId: "work-c", name: "Dune Messiah", pages: 256, imageCover: "default.jpg",
-        }).run();
-        dbContext.db.insert(schema.booksAuthors).values([
-            { mediaId: 10, name: "Frank Herbert" },
-            { mediaId: 10, name: "John Schoenherr" },
-            { mediaId: 10, name: "Adrian Author" },
-            { mediaId: 10, name: "Zoe Author" },
-            { mediaId: 20, name: "Frank Herbert" },
-            { mediaId: 20, name: "Adrian Author" },
-            { mediaId: 20, name: "Zoe Author" },
-            { mediaId: 30, name: "Zoe Author" },
+            { mediaId: 20, name: "Frank Herbert " },
+            { mediaId: 30, name: "Herbert, Frank" },
+            // Collapsed initials
+            { mediaId: 40, name: "J.R.R. Tolkien" },
+            { mediaId: 50, name: "J. R. R. Tolkien" },
+            // Initial + surname
+            { mediaId: 60, name: "Fyodor Dostoevsky" },
+            { mediaId: 70, name: "F. Dostoevsky" },
+            // Minor typo
+            { mediaId: 80, name: "Brandon Sanderson" },
+            { mediaId: 90, name: "Brandon Sandersn" },
+            // Distinct authors that must NOT be grouped
+            { mediaId: 40, name: "A. Smith" },
+            { mediaId: 50, name: "B. Smith" },
         ]).run();
 
-        const authorDirectory = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors" });
-        expect(authorDirectory).toMatchObject({
+        const result = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors" });
+        expect(result.kind).toBe("authors");
+        expect(result.total).toBe(4);
+        expect(result.duplicateAuthorsCount).toBe(4);
+        expect(result.items).toEqual(expect.arrayContaining([
+            expect.objectContaining({
+                suggestedName: "Frank Herbert",
+                variants: [
+                    { name: "Frank Herbert", bookCount: 2 },
+                    { name: "FRANK HERBERT", bookCount: 1 },
+                    { name: "Frank Herbert ", bookCount: 1 },
+                    { name: "Herbert, Frank", bookCount: 1 },
+                ],
+            }),
+            expect.objectContaining({
+                variants: expect.arrayContaining([
+                    { name: "J.R.R. Tolkien", bookCount: 1 },
+                    { name: "J. R. R. Tolkien", bookCount: 1 },
+                ]),
+            }),
+            expect.objectContaining({
+                variants: expect.arrayContaining([
+                    { name: "Fyodor Dostoevsky", bookCount: 1 },
+                    { name: "F. Dostoevsky", bookCount: 1 },
+                ]),
+            }),
+            expect.objectContaining({
+                variants: expect.arrayContaining([
+                    { name: "Brandon Sanderson", bookCount: 1 },
+                    { name: "Brandon Sandersn", bookCount: 1 },
+                ]),
+            }),
+        ]));
+
+        const filtered = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors", search: "HERBERT" });
+        expect(filtered).toMatchObject({
             kind: "authors",
-            total: 3,
-            items: [
-                { name: "Zoe Author", bookCount: 3 },
-                { name: "Adrian Author", bookCount: 2 },
+            total: 1,
+            matchingAuthors: [
                 { name: "Frank Herbert", bookCount: 2 },
+                { name: "FRANK HERBERT", bookCount: 1 },
+                { name: "Frank Herbert ", bookCount: 1 },
+                { name: "Herbert, Frank", bookCount: 1 },
             ],
         });
 
-        const authors = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors", search: "HERBERT" });
-        expect(authors).toMatchObject({
-            kind: "authors",
-            total: 1,
-            items: [{ key: "frank herbert", name: "Frank Herbert", bookCount: 2 }],
+        // Merging deduplicates book #10 & #20 (whitespace/case overlap) and updates book #30
+        const merged = AdminBookMergeRepository.mergeAuthors("Frank Herbert", ["Frank Herbert ", "FRANK HERBERT", "Herbert, Frank"]);
+        expect(merged).toEqual({
+            targetName: "Frank Herbert",
+            mergedAuthorCount: 3,
+            updatedBooksCount: 3,
         });
 
-        const authorBooks = await AdminBookMergeRepository.getBooksForAdminMerge({
-            view: "authors", author: "frank herbert", page: 2, perPage: 1,
-        });
-        expect(authorBooks).toMatchObject({
-            kind: "author-books",
-            author: "Frank Herbert",
-            total: 2,
-            items: [{ id: 20, name: "Dune (Edition Française)" }],
-        });
+        const herbertRows = dbContext.db
+            .select({ mediaId: schema.booksAuthors.mediaId, name: schema.booksAuthors.name })
+            .from(schema.booksAuthors)
+            .where(eq(schema.booksAuthors.name, "Frank Herbert"))
+            .all();
+        expect(herbertRows.map(row => row.mediaId).sort((a, b) => a - b)).toEqual([10, 20, 30]);
+
+        const afterMerge = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "authors", search: "herbert" });
+        expect(afterMerge).toMatchObject({ total: 0, items: [] });
 
         const catalog = await AdminBookMergeRepository.getBooksForAdminMerge({ view: "catalog", search: "#30" });
         expect(catalog).toMatchObject({
             kind: "catalog",
             total: 1,
-            items: [{ id: 30, name: "Dune Messiah" }],
+            items: [{ id: 30, name: "Dune Messiah", authors: "Frank Herbert" }],
         });
     });
 

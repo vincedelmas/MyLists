@@ -49,7 +49,7 @@ export const createMoviesMatcher = (
     toRow: (userId, { item, mediaId }) => {
         const { imdbId: _imdbId, ...payload } = moviesImportPayloadSchema.parse(item.payload);
 
-        const redo = payload.redo ?? 0;
+        const redo = payload.status === Status.PLANNED ? 0 : (payload.redo ?? 0);
         const total = payload.total ?? (payload.status === Status.COMPLETED ? 1 + redo : 0);
 
         return moviesFinalListInsertSchema.parse({ userId, mediaId, ...payload, redo, total });

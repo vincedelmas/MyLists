@@ -36,7 +36,7 @@ export const createMangaMatcher = (
         if (!media) throw new Error(`Matched manga media ${mediaId} does not exist`);
 
         let total = payload.total;
-        const redo = payload.redo ?? 0;
+        const redo = payload.status === Status.PLANNED ? 0 : (payload.redo ?? 0);
         const currentChapter = payload.currentChapter ?? (payload.status === Status.COMPLETED ? media.chapters ?? 0 : 0);
 
         if (total === undefined) {

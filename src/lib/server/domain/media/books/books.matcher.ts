@@ -64,7 +64,7 @@ export const createBooksMatcher = (booksService: BooksService, booksProvider: Ex
             const customReleaseDate = payload.customReleaseDate !== undefined ? payload.customReleaseDate : snapshot.customReleaseDate;
 
             let total = payload.total;
-            const redo = payload.redo ?? 0;
+            const redo = payload.status === Status.PLANNED ? 0 : (payload.redo ?? 0);
 
             const actualPage = payload.actualPage === undefined
                 ? payload.status === Status.COMPLETED ? customPages : 0

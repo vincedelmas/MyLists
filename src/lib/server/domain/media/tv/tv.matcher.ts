@@ -186,20 +186,26 @@ export const writeTvMatches = (
 
         const seasons = tvService.getMediaEpsPerSeason(mediaId);
         const totalEpsAvailable = seasons.reduce((sum, season) => sum + season.episodes, 0);
-        const firstWatchProgress = rawProgress ?? (listData.status === Status.COMPLETED ? totalEpsAvailable : 0);
+        const isUnstarted = listData.status === Status.PLANNED || listData.status === Status.RANDOM;
+        const firstWatchProgress = isUnstarted
+            ? 0
+            : rawProgress ?? (listData.status === Status.COMPLETED ? totalEpsAvailable : 0);
+        const status = listData.status === Status.IN_PROGRESS && totalEpsAvailable > 0 && firstWatchProgress >= totalEpsAvailable
+            ? Status.COMPLETED
+            : listData.status;
         const position = getTvSeasonPosition(firstWatchProgress, seasons);
 
         const completeStates = rawSeasons
             ? (() => {
                 const existing = new Set(rawSeasons.map(s => s.season));
                 return [
-                    ...rawSeasons,
+                    ...rawSeasons.map(s => (isUnstarted ? { ...s, redo: 0 } : s)),
                     ...seasons.filter(s => !existing.has(s.season)).map(s => ({ season: s.season, redo: 0, rating: null })),
                 ];
             })()
             : seasons.map((season) => {
                 const applyRating = fallbackRating != null
-                    && listData.status !== Status.PLANNED
+                    && status !== Status.PLANNED
                     && (firstWatchProgress === 0 || season.season <= position.season);
 
                 return {
@@ -215,12 +221,13 @@ export const writeTvMatches = (
             userId: uid,
             mediaId,
             ...listData,
+            status,
             redo: totals.redo,
             rating: totals.rating,
             seasons: completeStates,
             currentSeason: position.season,
             currentEpisode: position.episode,
-            total: firstWatchProgress + totals.redoEpisodes,
+            total: isUnstarted ? 0 : firstWatchProgress + totals.redoEpisodes,
         });
     },
     tvService.bulkInsertUserMedia,

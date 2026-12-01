@@ -172,6 +172,45 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
                 ],
             })]);
         });
+
+        it("promotes In Progress shows to Completed when firstWatchProgress covers all available episodes", async () => {
+            service.getMediaEpsPerSeason.mockReturnValue([
+                { season: 1, episodes: 10 },
+                { season: 2, episodes: 12 },
+            ]);
+            item.payload = { status: Status.IN_PROGRESS, firstWatchProgress: 22 };
+
+            await processItem();
+
+            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+                status: Status.COMPLETED,
+                total: 22,
+                currentSeason: 2,
+                currentEpisode: 12,
+            })]);
+        });
+
+        it("keeps In Progress when episodes remain and preserves Dropped even when all episodes are watched", async () => {
+            service.getMediaEpsPerSeason.mockReturnValue([
+                { season: 1, episodes: 10 },
+                { season: 2, episodes: 12 },
+            ]);
+            item.payload = { status: Status.IN_PROGRESS, firstWatchProgress: 15 };
+            await processItem();
+            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+                status: Status.IN_PROGRESS,
+                total: 15,
+                currentSeason: 2,
+                currentEpisode: 5,
+            })]);
+
+            item.payload = { status: Status.DROPPED, firstWatchProgress: 22 };
+            await processItem();
+            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+                status: Status.DROPPED,
+                total: 22,
+            })]);
+        });
     }
 
     if (mediaType === MediaType.BOOKS) {
@@ -243,6 +282,28 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         }
         expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining(expected)]);
     });
+
+    if (mediaType !== MediaType.GAMES) {
+        it("zeros redo when importing a Planned entry", async () => {
+            item.payload = {
+                status: Status.PLANNED,
+                ...(mediaType === MediaType.SERIES || mediaType === MediaType.ANIME
+                    ? { firstWatchProgress: 5, seasons: [{ season: 1, redo: 2, rating: null }] }
+                    : { redo: 2 }),
+            };
+
+            await processItem();
+
+            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+                status: Status.PLANNED,
+                redo: 0,
+                total: 0,
+                ...(mediaType === MediaType.SERIES || mediaType === MediaType.ANIME
+                    ? { currentSeason: 1, currentEpisode: 0, seasons: [{ season: 1, redo: 0, rating: null }] }
+                    : {}),
+            })]);
+        });
+    }
 
     it("rejects invalid payloads before inserting any entries", async () => {
         item.payload.status = "Invalid status";

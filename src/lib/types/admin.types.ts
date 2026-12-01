@@ -90,7 +90,6 @@ export type AdminBookCoverSuggestion = {
 export type AdminBookCurationReviewProgress = {
     totalBooks: number;
     reviewedBooks: number;
-    dismissedSuggestions: number;
 };
 
 

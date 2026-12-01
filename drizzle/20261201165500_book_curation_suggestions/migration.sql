@@ -13,6 +13,7 @@ CREATE TABLE `book_curation_suggestion` (
 );
 --> statement-breakpoint
 ALTER TABLE `book_merge_review` RENAME TO `book_curation_review`;--> statement-breakpoint
+DELETE FROM `book_curation_review`;--> statement-breakpoint
 DROP INDEX IF EXISTS `ux_book_merge_suggestion_group_key`;--> statement-breakpoint
 DROP INDEX IF EXISTS `ix_book_merge_suggestion_status_created_at`;--> statement-breakpoint
 DROP INDEX IF EXISTS `ix_book_merge_suggestion_book_book_id`;--> statement-breakpoint

@@ -29,21 +29,14 @@ function BookCurationPage() {
 
     const { data } = curationQuery;
 
-    const asideLabels = {
-        covers: "Pending covers",
-        "book-merges": "Pending book merges",
-        "author-merges": "Pending author merges",
-        catalog: filters.search ? "Matching books" : "Catalog books",
-    };
-
     return (
         <DashboardShell>
             <PageHeader
                 title="Book curation"
                 eyebrowIcon={BookCheck}
                 eyebrow="Administration"
-                asideLabel={asideLabels[data.kind]}
-                asideValue={formatNumber(data.total)}
+                asideLabel="Books reviewed"
+                asideValue={`${formatNumber(data.reviewProgress.reviewedBooks)} / ${formatNumber(data.reviewProgress.totalBooks)}`}
                 description="Review AI-staged book merges, author merges, and missing covers."
             />
             <BookCurationDirectory

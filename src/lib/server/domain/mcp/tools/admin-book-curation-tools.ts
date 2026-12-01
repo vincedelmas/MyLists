@@ -43,8 +43,9 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
         inputSchema: adminUpdateBooksInputSchema,
         annotations: { idempotentHint: true, destructiveHint: false },
         description: [
-            "Admin only. Directly update trusted book metadata (genres and/or cleaned synopsis) and mark books reviewed in book_curation_review.",
+            "Admin only. Directly update trusted book metadata (genres and/or cleaned synopsis) and optionally mark books reviewed in book_curation_review.",
             "Only pass genres from the allowed book genre list returned by admin_query_books(action='schema').",
+            "Only include book IDs in markReviewedBookIds once all curation checks for those books are complete; updating a book does not auto-mark it reviewed.",
             "Use resetReviewed=true alone to clear review markers before a full re-scan.",
         ].join(" "),
     }, (data) => AdminBookCurationRepository.updateBooksMetadata(data));
@@ -56,25 +57,33 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
         description: [
             "Admin only. Stage proposals for admin review in the Book Curation inbox; never merges books/authors or saves covers directly.",
             "Supports kind='book_merge' (duplicate editions of one Work), kind='author_merge' (duplicate/variant author names), and kind='book_cover' (verified cover imageUrl for books with image_cover='default.jpg').",
-            "Automatically validates cover URLs, skips already pending or dismissed proposals, and marks inspected books reviewed.",
+            "Automatically validates cover URLs and skips already pending or dismissed proposals. Pass markReviewedBookIds only for books whose full curation checks are complete.",
         ].join(" "),
     }, async (data) => {
         const invalidCoverIndices = new Set<number>();
+        const uniqueUrls = [...new Set(
+            data.proposals.flatMap(proposal => proposal.kind === "book_cover" ? [proposal.imageUrl] : []),
+        )];
 
-        const coverChecks = data.proposals
-            .map((proposal, index) => ({ proposal, index }))
-            .filter(({ proposal }) => proposal.kind === "book_cover");
+        if (uniqueUrls.length > 0) {
+            const validByUrl = new Map<string, boolean>();
+            const concurrency = 5;
+            let cursor = 0;
 
-        if (coverChecks.length > 0) {
-            const results = await Promise.all(
-                coverChecks.map(async ({ proposal, index }) => ({
-                    index,
-                    valid: proposal.kind === "book_cover" ? await isValidImageUrl(proposal.imageUrl) : true,
-                })),
+            await Promise.all(
+                Array.from({ length: Math.min(concurrency, uniqueUrls.length) }, async () => {
+                    while (cursor < uniqueUrls.length) {
+                        const url = uniqueUrls[cursor++];
+                        validByUrl.set(url, await isValidImageUrl(url));
+                    }
+                }),
             );
-            for (const { index, valid } of results) {
-                if (!valid) invalidCoverIndices.add(index);
-            }
+
+            data.proposals.forEach((proposal, index) => {
+                if (proposal.kind === "book_cover" && !validByUrl.get(proposal.imageUrl)) {
+                    invalidCoverIndices.add(index);
+                }
+            });
         }
 
         const result = AdminBookCurationRepository.proposeBookCuration(data, invalidCoverIndices);
@@ -111,7 +120,7 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
 
                         3. Checkpoints & hygiene:
                            - Query book_curation_suggestion to avoid re-proposing pending or dismissed items.
-                           - Pass all inspected book IDs in markReviewedBookIds so subsequent scheduled runs only inspect newly added books.
+                           - Only pass book IDs in markReviewedBookIds once you have finished ALL curation checks (genres, synopsis, cover, author duplicates, and work duplicates) for those books; omit markReviewedBookIds during partial or single-focus passes.
                            - Finish with a short summary of books updated (genres/synopses), proposals staged by kind, and the reviewUrl.
                     `,
                 },

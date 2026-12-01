@@ -79,23 +79,19 @@ export class AdminBookCurationRepository {
         const countRows = db
             .select({
                 kind: bookCurationSuggestion.kind,
-                status: bookCurationSuggestion.status,
                 total: count(),
             })
             .from(bookCurationSuggestion)
-            .groupBy(bookCurationSuggestion.kind, bookCurationSuggestion.status)
+            .where(eq(bookCurationSuggestion.status, "pending"))
+            .groupBy(bookCurationSuggestion.kind)
             .all();
 
         let pendingBookMergesCount = 0;
         let pendingAuthorMergesCount = 0;
         let pendingCoversCount = 0;
-        let dismissedSuggestions = 0;
 
         for (const row of countRows) {
-            if (row.status === "dismissed") {
-                dismissedSuggestions += row.total;
-            }
-            else if (row.kind === "book_merge") {
+            if (row.kind === "book_merge") {
                 pendingBookMergesCount = row.total;
             }
             else if (row.kind === "author_merge") {
@@ -111,7 +107,6 @@ export class AdminBookCurationRepository {
         const reviewProgress: AdminBookCurationReviewProgress = {
             totalBooks,
             reviewedBooks,
-            dismissedSuggestions,
         };
 
         const counts = {
@@ -498,7 +493,6 @@ export class AdminBookCurationRepository {
                 }
 
                 updatedCount += 1;
-                reviewedBookIds.add(item.bookId);
             }
 
             upsertReviewedBooks(db, reviewedBookIds);
@@ -547,15 +541,30 @@ export class AdminBookCurationRepository {
                     : [],
             );
 
-            const candidateKeys = input.proposals.map(proposal => {
-                if (proposal.kind === "book_merge") {
-                    return formatBookMergeDedupeKey([proposal.targetBookId, ...proposal.sourceBookIds]);
-                }
+            const normalizedProposals = input.proposals.map(proposal => {
                 if (proposal.kind === "author_merge") {
-                    return formatAuthorMergeDedupeKey(proposal.targetName, proposal.sourceNames);
+                    const validSources = proposal.sourceNames.filter(name => existingAuthorNames.has(name));
+                    return {
+                        proposal,
+                        validSources,
+                        dedupeKey: validSources.length > 0 ? formatAuthorMergeDedupeKey(proposal.targetName, validSources) : null,
+                    };
                 }
-                return formatBookCoverDedupeKey(proposal.bookId, proposal.imageUrl);
+                if (proposal.kind === "book_merge") {
+                    return {
+                        proposal,
+                        validSources: [] as string[],
+                        dedupeKey: formatBookMergeDedupeKey([proposal.targetBookId, ...proposal.sourceBookIds]),
+                    };
+                }
+                return {
+                    proposal,
+                    validSources: [] as string[],
+                    dedupeKey: formatBookCoverDedupeKey(proposal.bookId, proposal.imageUrl),
+                };
             });
+
+            const candidateKeys = [...new Set(normalizedProposals.flatMap(item => item.dedupeKey ? [item.dedupeKey] : []))];
 
             const existingByKey = new Map(
                 candidateKeys.length > 0
@@ -565,7 +574,7 @@ export class AdminBookCurationRepository {
                         dedupeKey: bookCurationSuggestion.dedupeKey,
                     })
                         .from(bookCurationSuggestion)
-                        .where(inArray(bookCurationSuggestion.dedupeKey, [...new Set(candidateKeys)]))
+                        .where(inArray(bookCurationSuggestion.dedupeKey, candidateKeys))
                         .all()
                         .map(row => [row.dedupeKey, row])
                     : [],
@@ -583,9 +592,7 @@ export class AdminBookCurationRepository {
                 (input.markReviewedBookIds ?? []).filter(id => bookCoverById.has(id)),
             );
 
-            input.proposals.forEach((proposal, index) => {
-                const dedupeKey = candidateKeys[index];
-
+            normalizedProposals.forEach(({ proposal, validSources, dedupeKey }, index) => {
                 if (proposal.kind === "book_merge") {
                     const memberIds = [proposal.targetBookId, ...proposal.sourceBookIds];
                     if (memberIds.some(id => !bookCoverById.has(id))) {
@@ -594,7 +601,7 @@ export class AdminBookCurationRepository {
                     }
                 }
                 else if (proposal.kind === "author_merge") {
-                    if (!proposal.sourceNames.some(name => existingAuthorNames.has(name))) {
+                    if (validSources.length === 0) {
                         skipped.push({ index, kind: proposal.kind, reason: "author_not_found" });
                         return;
                     }
@@ -614,6 +621,8 @@ export class AdminBookCurationRepository {
                         return;
                     }
                 }
+
+                if (!dedupeKey) return;
 
                 const existing = existingByKey.get(dedupeKey);
                 if (existing) {
@@ -635,7 +644,7 @@ export class AdminBookCurationRepository {
                 const payload = proposal.kind === "book_merge"
                     ? { targetBookId: proposal.targetBookId, sourceBookIds: [...proposal.sourceBookIds].sort((a, b) => a - b) }
                     : proposal.kind === "author_merge"
-                        ? { targetName: proposal.targetName, sourceNames: proposal.sourceNames }
+                        ? { targetName: proposal.targetName, sourceNames: validSources }
                         : { bookId: proposal.bookId, imageUrl: proposal.imageUrl };
 
                 const [inserted] = db
@@ -651,14 +660,6 @@ export class AdminBookCurationRepository {
                     .all();
 
                 created.push({ id: inserted.id, kind: proposal.kind });
-
-                if (proposal.kind === "book_merge") {
-                    reviewedBookIds.add(proposal.targetBookId);
-                    for (const id of proposal.sourceBookIds) reviewedBookIds.add(id);
-                }
-                else if (proposal.kind === "book_cover") {
-                    reviewedBookIds.add(proposal.bookId);
-                }
             });
 
             upsertReviewedBooks(db, reviewedBookIds);

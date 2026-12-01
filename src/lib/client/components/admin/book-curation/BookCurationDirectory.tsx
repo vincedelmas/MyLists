@@ -108,9 +108,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
             variant: "destructive",
             title: `Merge into "${targetBook.name}"?`,
             confirmLabel: `Merge ${sourceBooks.length} ${sourceBooks.length === 1 ? "book" : "books"}`,
-            description: `${sourceBooks.length} duplicate ${sourceBooks.length === 1 ? "book" : "books"} 
-            will be deleted and all user entries, tags, activity, and collections will move to #${targetBook.id}. 
-            Users keep their personal edition details.${overlapNote}`,
+            description: `${sourceBooks.length} duplicate ${sourceBooks.length === 1 ? "book" : "books"} will be deleted and all user entries, tags, activity, and collections will move to #${targetBook.id}. Users keep their personal edition details.${overlapNote}`,
         });
 
         if (!approved) return;
@@ -192,13 +190,6 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                     Refresh list
                 </LoadingButton>
             </div>
-
-            <p className="text-xs text-muted-foreground">
-                {formatNumber(data.reviewProgress.reviewedBooks)} / {formatNumber(data.reviewProgress.totalBooks)} catalog books reviewed
-                {data.reviewProgress.dismissedSuggestions > 0 &&
-                    <>{" · "}{formatNumber(data.reviewProgress.dismissedSuggestions)} dismissed</>
-                }
-            </p>
 
             {isRefreshError &&
                 <InlineErrorContainer>

@@ -84,23 +84,28 @@ describe("AdminBookCurationRepository", () => {
         }, sqlite)).rejects.toThrow(/no such table/i);
     });
 
-    it("directly updates book genres and synopses and manages curation review checkpoints", () => {
+    it("directly updates book genres and synopses without prematurely marking unreviewed books", () => {
         dbContext.db.insert(schema.booksGenre).values({ mediaId: 10, name: "Classic" }).run();
 
+        // Updating without markReviewedBookIds must NOT mark books reviewed
         const updated = AdminBookCurationRepository.updateBooksMetadata({
             updates: [
                 { bookId: 10, genres: ["Science-Fiction", "Classic"], synopsis: "Set on the desert planet Arrakis." },
                 { bookId: 20, synopsis: "" },
                 { bookId: 999, genres: ["Fantasy"] },
             ],
-            markReviewedBookIds: [20],
         });
 
         expect(updated).toEqual({
             updatedCount: 2,
-            reviewedCount: 2,
+            reviewedCount: 0,
             skipped: [{ bookId: 999, reason: "book_not_found" }],
         });
+        expect(dbContext.db.select().from(schema.bookCurationReview).all()).toEqual([]);
+
+        // Explicit markReviewedBookIds records the checkpoint
+        const marked = AdminBookCurationRepository.updateBooksMetadata({ markReviewedBookIds: [10, 20] });
+        expect(marked).toEqual({ updatedCount: 0, reviewedCount: 2, skipped: [] });
 
         const genres = dbContext.db.select({ name: schema.booksGenre.name })
             .from(schema.booksGenre)
@@ -134,11 +139,17 @@ describe("AdminBookCurationRepository", () => {
             { mediaId: 30, name: "Herbert, Frank" },
         ]).run();
 
+        // Include a nonexistent author ("Ghost Herbert") alongside real variants to verify it gets stripped
         const staged = AdminBookCurationRepository.proposeBookCuration({
             proposals: [
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [20], reason: "French edition of Dune." },
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [999], reason: "Missing book." },
-                { kind: "author_merge", targetName: "Frank Herbert", sourceNames: ["FRANK HERBERT", "Frank Herbert ", "Herbert, Frank"], reason: "Same author." },
+                {
+                    kind: "author_merge",
+                    targetName: "Frank Herbert",
+                    sourceNames: ["FRANK HERBERT", "Frank Herbert ", "Herbert, Frank", "Ghost Herbert"],
+                    reason: "Same author.",
+                },
                 { kind: "author_merge", targetName: "Isaac Asimov", sourceNames: ["I. Asimov"], reason: "Not in catalog." },
                 { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg", reason: "Clean cover." },
                 { kind: "book_cover", bookId: 10, imageUrl: "https://example.com/dune.jpg", reason: "Already has cover." },
@@ -148,7 +159,7 @@ describe("AdminBookCurationRepository", () => {
         }, new Set([6]));
 
         expect(staged.createdCount).toBe(3);
-        expect(staged.reviewedCount).toBe(4);
+        expect(staged.reviewedCount).toBe(1);
         expect(staged.skipped).toEqual([
             { index: 1, kind: "book_merge", reason: "book_not_found" },
             { index: 3, kind: "author_merge", reason: "author_not_found" },

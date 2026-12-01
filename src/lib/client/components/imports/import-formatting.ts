@@ -41,30 +41,6 @@ const MEDIA_TYPE_LABELS: Record<ImportMediaType, string> = {
 export const isImportJobActive = (status: string) => ACTIVE_JOB_STATUSES.has(status);
 
 
-export const formatImportJobStatus = (status: string, nextAttemptAt?: string | null) => {
-    if (status === ImportJobStatus.QUEUED && nextAttemptAt) return "Paused";
-
-    switch (status) {
-        case ImportJobStatus.PARSING:
-            return "Validating";
-        case ImportJobStatus.QUEUED:
-            return "Queued";
-        case ImportJobStatus.PROCESSING:
-            return "Processing";
-        case ImportJobStatus.COMPLETED:
-            return "Completed";
-        case ImportJobStatus.COMPLETED_WITH_ERRORS:
-            return "Completed with errors";
-        case ImportJobStatus.FAILED:
-            return "Failed";
-        case ImportJobStatus.CANCELLED:
-            return "Cancelled";
-        default:
-            return status.replaceAll("_", " ");
-    }
-};
-
-
 export const formatImportSource = (source: string) => {
     const normalized = source.trim().toLowerCase();
     if (normalized in SOURCE_LABELS) return SOURCE_LABELS[normalized];

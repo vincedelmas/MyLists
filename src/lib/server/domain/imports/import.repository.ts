@@ -387,21 +387,13 @@ export class ImportRepository {
             .get();
     }
 
-    static async getAllUserJobs(userId: number) {
+    static async findLatestJobForUser(userId: number) {
         return getDbClient()
-            .select({
-                id: importJobs.id,
-                source: importJobs.source,
-                status: importJobs.status,
-                updatedAt: importJobs.updatedAt,
-                finishedAt: importJobs.finishedAt,
-                nextAttemptAt: importJobs.nextAttemptAt,
-                failedCount: importJobs.failedCount,
-                skippedCount: importJobs.skippedCount,
-            })
+            .select()
             .from(importJobs)
             .where(eq(importJobs.userId, userId))
-            .orderBy(desc(importJobs.createdAt), desc(importJobs.id));
+            .orderBy(desc(importJobs.createdAt), desc(importJobs.id))
+            .get();
     }
 
     static async countJobsAhead(job: typeof importJobs.$inferSelect) {

@@ -3,10 +3,6 @@ import {MAX_IMPORT_FILE_SIZE} from "@/lib/utils/constants";
 import {coercedPositiveIntFieldSchema, paginationSchema} from "@/lib/schemas/common.schema";
 
 
-export type ImportSearch = z.infer<typeof importSearchSchema>;
-export type ImportUploadFormValues = z.input<typeof importUploadSchema>;
-
-
 const acceptedJsonMimeTypes = new Set([
     "",
     "text/plain",
@@ -30,9 +26,4 @@ export const importJobIdSchema = z.object({
 
 export const importJobIssuesSchema = paginationSchema.extend({
     jobId: coercedPositiveIntFieldSchema,
-});
-
-
-export const importSearchSchema = paginationSchema.extend({
-    jobId: coercedPositiveIntFieldSchema.optional(),
 });

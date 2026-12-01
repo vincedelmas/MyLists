@@ -1,7 +1,7 @@
 import {formatNumber} from "@/lib/utils/formatting/number";
 import type {ImportJobCounterDelta} from "@/lib/types/imports.types";
+import {AlertTriangle, CheckCircle2, SkipForward} from "lucide-react";
 import {Progress, ProgressLabel} from "@/lib/client/components/ui/progress";
-import {AlertTriangle, CheckCircle2, ClipboardList, SkipForward} from "lucide-react";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 
 
@@ -25,7 +25,7 @@ export function ImportJobProgress({ jobId, job }: ImportJobProgressProps) {
                 </span>
             </Progress>
             <CompactStatsGrid
-                columns={4}
+                columns={3}
                 items={[
                     {
                         label: "Completed",
@@ -41,11 +41,6 @@ export function ImportJobProgress({ jobId, job }: ImportJobProgressProps) {
                         label: "Failed",
                         value: formatNumber(job.failedCount),
                         icon: <AlertTriangle className="size-4"/>,
-                    },
-                    {
-                        label: "Needs review",
-                        icon: <ClipboardList className="size-4"/>,
-                        value: formatNumber(job.failedCount + job.skippedCount),
                     },
                 ]}
             />

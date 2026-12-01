@@ -1,76 +1,73 @@
+import {useQuery} from "@tanstack/react-query";
+import {createFileRoute} from "@tanstack/react-router";
 import {Button} from "@/lib/client/components/ui/button";
-import {createFileRoute, Link} from "@tanstack/react-router";
-import {importSearchSchema} from "@/lib/schemas/imports.schema";
-import {ArrowRightLeft, ExternalLink, Info} from "lucide-react";
+import {ArrowRightLeft, ExternalLink} from "lucide-react";
+import {Spinner} from "@/lib/client/components/ui/spinner";
 import {IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 import {ImportUploadForm} from "@/lib/client/components/imports/ImportUploadForm";
-import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
-import {Card, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
-import {ExistingImportsPanel} from "@/lib/client/components/user-settings/ExistingImportsPanel";
+import {LatestImportCard} from "@/lib/client/components/imports/LatestImportCard";
+import {isImportJobActive} from "@/lib/client/components/imports/import-formatting";
+import {latestImportJobOptions} from "@/lib/client/react-query/query-options/imports.options";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports")({
-    validateSearch: importSearchSchema,
     component: SettingsImportsPage,
 });
 
 
 function SettingsImportsPage() {
+    const { data: latestJob, isLoading, isError } = useQuery(latestImportJobOptions());
+    const hasActiveJob = Boolean(latestJob && isImportJobActive(latestJob.status));
+
     return (
-        <div className="flex flex-col gap-8">
-            <section className="flex flex-col gap-6">
-                <Card>
-                    <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="space-y-1">
-                            <CardTitle className="flex items-center gap-2 text-base">
-                                <ArrowRightLeft className="size-4 text-brand"/>
-                                Importing from another service?
-                            </CardTitle>
-                            <CardDescription>
-                                Convert exports from Letterboxd, IMDb, TMDB, Goodreads, MyAnimeList, Steam, and more into
-                                the MyLists JSON format right in your browser, then upload the file below.
-                            </CardDescription>
-                        </div>
-                        <Button
-                            variant="outline"
-                            nativeButton={false}
-                            className="shrink-0"
-                            render={<a href={IMPORT_CONVERTER_URL} target="_blank" rel="noopener noreferrer"/>}
-                        >
-                            Open Import Converter
-                            <ExternalLink data-icon="inline-end"/>
-                        </Button>
-                    </CardHeader>
-                </Card>
+        <div className="flex flex-col gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/25 px-4 py-3">
+                <div className="flex items-center gap-2.5 text-sm">
+                    <ArrowRightLeft className="size-4 shrink-0 text-brand"/>
+                    <span className="text-muted-foreground">
+                        Exporting from Letterboxd, IMDb, Goodreads, MyAnimeList, Steam, or others?
+                    </span>
+                </div>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    nativeButton={false}
+                    className="shrink-0"
+                    render={<a href={IMPORT_CONVERTER_URL} target="_blank" rel="noopener noreferrer"/>}
+                >
+                    Open Import Converter
+                    <ExternalLink data-icon="inline-end"/>
+                </Button>
+            </div>
 
-                <Alert variant="branded">
-                    <Info/>
-                    <AlertTitle>General Info</AlertTitle>
-                    <AlertDescription>
-                        <ul className="flex list-disc flex-col gap-1.5 pl-4">
-                            <li>One MyLists JSON file can contain any mix of movies, series, anime, books, games, and manga.</li>
-                            <li>You can leave this page while the import runs; processing is scheduled every 2 min.</li>
-                            <li>
-                                Media already in your lists are kept untouched, and entries that cannot be matched automatically appear{" "}
-                                in the issues table below.
-                            </li>
-                            <li>
-                                Make sure the corresponding media types are enabled in{" "}
-                                <Link to="/settings/content-lists">
-                                    Content &amp; Lists
-                                </Link> so they appear on your profile.
-                            </li>
-                            <li>
-                                Finished imports are automatically deleted after {IMPORT_RETENTION_DAYS} days (entries already added to your lists stay).
-                            </li>
-                        </ul>
-                    </AlertDescription>
-                </Alert>
+            {isLoading ?
+                <div className="flex justify-center rounded-xl border bg-muted/20 p-8">
+                    <Spinner/>
+                </div>
+                : isError ?
+                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+                        Could not load your import status.
+                    </div>
+                    :
+                    <>
+                        {!hasActiveJob &&
+                            <section className="flex flex-col gap-3">
+                                <ImportUploadForm/>
+                                <p className="text-xs text-muted-foreground">
+                                    Existing list entries stay untouched · Processing runs in the background every 2 min · Finished import reports are cleared
+                                    after {IMPORT_RETENTION_DAYS} days.
+                                </p>
+                            </section>
+                        }
 
-                <ImportUploadForm/>
-            </section>
-
-            <ExistingImportsPanel/>
+                        {latestJob &&
+                            <LatestImportCard
+                                job={latestJob}
+                                key={latestJob.jobId}
+                            />
+                        }
+                    </>
+            }
         </div>
     );
 }

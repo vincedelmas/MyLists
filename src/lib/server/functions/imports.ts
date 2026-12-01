@@ -31,19 +31,19 @@ export const postDeleteImportJob = createServerFn({ method: "POST" })
     .validator(importJobIdSchema)
     .handler(async ({ data: { jobId }, context: { currentUser } }) => {
         const container = await getContainer();
-        const importService = container.services.imports
+        const importService = container.services.imports;
         return importService.deleteImportJob(currentUser.id, jobId);
     });
 
 
-export const getImportJob = createServerFn({ method: "GET" })
+export const getLatestImportJob = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(importJobIdSchema)
-    .handler(async ({ data: { jobId }, context: { currentUser } }) => {
+    .handler(async ({ context: { currentUser } }) => {
         const container = await getContainer();
-        const importService = container.services.imports;
-        const { job, jobsAhead } = await importService.getImportJob(currentUser.id, jobId);
+        const result = await container.services.imports.getLatestImportJob(currentUser.id);
+        if (!result) return null;
 
+        const { job, jobsAhead } = result;
         return {
             jobsAhead,
             jobId: job.id,
@@ -52,7 +52,6 @@ export const getImportJob = createServerFn({ method: "GET" })
             status: job.status,
             createdAt: job.createdAt,
             updatedAt: job.updatedAt,
-            startedAt: job.startedAt,
             finishedAt: job.finishedAt,
             totalCount: job.totalCount,
             failedCount: job.failedCount,
@@ -61,15 +60,6 @@ export const getImportJob = createServerFn({ method: "GET" })
             completedCount: job.completedCount,
             processedCount: job.processedCount,
         };
-    });
-
-
-export const getAllUserJobs = createServerFn({ method: "GET" })
-    .middleware([requiredAuthMiddleware])
-    .handler(async ({ context: { currentUser } }) => {
-        const container = await getContainer();
-        const importService = container.services.imports;
-        return importService.getAllUserJobs(currentUser.id);
     });
 
 

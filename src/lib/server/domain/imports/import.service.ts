@@ -99,10 +99,7 @@ export class ImportService {
         return groups;
     }
 
-    async getImportJob(userId: number, jobId: number) {
-        const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw notFound();
-
+    private async withQueuePosition(job: NonNullable<Awaited<ReturnType<typeof ImportRepository.findJobForUser>>>) {
         let jobsAhead: number | null = null;
         if (job.status === ImportJobStatus.PROCESSING) {
             jobsAhead = 0;
@@ -114,8 +111,16 @@ export class ImportService {
         return { job, jobsAhead };
     }
 
-    async getAllUserJobs(userId: number) {
-        return this.repository.getAllUserJobs(userId);
+    async getImportJob(userId: number, jobId: number) {
+        const job = await this.repository.findJobForUser(jobId, userId);
+        if (!job) throw notFound();
+
+        return this.withQueuePosition(job);
+    }
+
+    async getLatestImportJob(userId: number) {
+        const job = await this.repository.findLatestJobForUser(userId);
+        return job ? this.withQueuePosition(job) : null;
     }
 
     getJobsForAdmin(search: AdminImportsSearch) {

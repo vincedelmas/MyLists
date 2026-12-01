@@ -21,7 +21,7 @@ describe("ImportService.createImportJob", () => {
         createJob: vi.fn(),
         markJobFailed: vi.fn(),
         markJobQueued: vi.fn(),
-        getIssueItems: vi.fn(),
+        getJobItems: vi.fn(),
         countJobsAhead: vi.fn(),
         findJobForUser: vi.fn(),
         insertParsedItems: vi.fn(),
@@ -81,14 +81,14 @@ it("does not expose another user's import job", async () => {
         expect(repository.countJobsAhead).not.toHaveBeenCalled();
     });
 
-it("returns paginated issues only after verifying job ownership", async () => {
+it("returns paginated items only after verifying job ownership", async () => {
         repository.findJobForUser.mockResolvedValue({ id: 10, userId: 42 });
-        repository.getIssueItems.mockResolvedValue({ items: [], total: 0 });
+        repository.getJobItems.mockResolvedValue({ items: [], total: 0 });
 
-        await expect(service.getImportIssues(42, 10, 2, 25))
+        await expect(service.getJobItems(42, 10, { page: 2, perPage: 25, filter: "issues" }))
             .resolves.toEqual({ items: [], total: 0 });
 
-        expect(repository.getIssueItems).toHaveBeenCalledWith(10, 2, 25);
+        expect(repository.getJobItems).toHaveBeenCalledWith(10, { page: 2, perPage: 25, filter: "issues" });
     });
 
 it("deletes an owned queued or terminal import job", async () => {

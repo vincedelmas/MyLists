@@ -1,5 +1,5 @@
-import {ImportItemStatus, type ImportMediaType} from "@/lib/utils/enums";
 import type {importItems} from "@/lib/server/database/schema/imports.schema";
+import {ImportItemStatus, type ImportMediaType, type MediaType} from "@/lib/utils/enums";
 
 
 export type ImportParser = (contents: string) => ParsedImport;
@@ -18,6 +18,7 @@ export interface ParsedImport {
 export interface ImportJobCounterDelta {
     failedCount: number;
     skippedCount: number;
+    existingCount: number;
     completedCount: number;
     processedCount: number;
 }
@@ -31,9 +32,10 @@ export interface MatchedImportItem {
 
 export type ImportItemOutcome = {
     itemId: number;
+    mediaType?: MediaType;
     matchedMediaId: number;
     statusReason?: string | null;
-    status: typeof ImportItemStatus.COMPLETED;
+    status: typeof ImportItemStatus.COMPLETED | typeof ImportItemStatus.EXISTING;
 } | {
     itemId: number;
     statusReason: string;

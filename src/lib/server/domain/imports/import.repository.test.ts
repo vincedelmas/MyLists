@@ -106,6 +106,7 @@ describe("ImportRepository", () => {
         await ImportRepository.incrementJobCounters(job.id, {
             failedCount: 0,
             skippedCount: 0,
+            existingCount: 0,
             completedCount: 1,
             processedCount: 1,
         });
@@ -227,6 +228,44 @@ it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s
 
         expect(remainingJobIds).toEqual([recentCompleted.id, oldQueued.id]);
         expect(remainingItemJobIds).toEqual([recentCompleted.id, oldQueued.id]);
+    });
+
+    it("resolves an unmatched item manually, updates job counters, and promotes completed_with_errors to completed", async () => {
+        const job = ImportRepository.createJob(42, "letterboxd");
+        ImportRepository.insertParsedItems(job.id, [
+            createItem(1, { mediaType: "tv", status: ImportItemStatus.SKIPPED, statusReason: "TV API match is ambiguous" }),
+        ]);
+        ImportRepository.markJobQueued(job.id, 1, 0, 1);
+        await db.update(importJobs)
+            .set({ status: ImportJobStatus.COMPLETED_WITH_ERRORS, finishedAt: sql`datetime('now')` })
+            .where(eq(importJobs.id, job.id));
+
+        const [item] = await db.select().from(importItems).where(eq(importItems.jobId, job.id));
+        const updatedJob = ImportRepository.resolveUnresolvedItem({
+            jobId: job.id,
+            itemId: item.id,
+            matchedMediaId: 555,
+            statusReason: "Matched manually",
+            resolvedMediaType: MediaType.ANIME,
+            previousStatus: ImportItemStatus.SKIPPED,
+            nextStatus: ImportItemStatus.COMPLETED,
+        });
+
+        expect(updatedJob).toMatchObject({
+            status: ImportJobStatus.COMPLETED,
+            completedCount: 1,
+            existingCount: 0,
+            skippedCount: 0,
+            failedCount: 0,
+        });
+
+        const [resolvedItem] = await db.select().from(importItems).where(eq(importItems.id, item.id));
+        expect(resolvedItem).toMatchObject({
+            matchedMediaId: 555,
+            mediaType: MediaType.ANIME,
+            status: ImportItemStatus.COMPLETED,
+            statusReason: "Matched manually",
+        });
     });
 
 });

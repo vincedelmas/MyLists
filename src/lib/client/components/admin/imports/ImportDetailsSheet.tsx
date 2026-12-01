@@ -8,7 +8,7 @@ import {ImportJobProgress} from "@/lib/client/components/imports/ImportJobProgre
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
 import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {ImportJobIssuesTable} from "@/lib/client/components/imports/ImportJobIssuesTable";
-import {formatImportProcessingTime} from "@/lib/client/components/imports/import-formatting";
+import {formatImportProcessingTime} from "@/lib/utils/imports";
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from "@/lib/client/components/ui/sheet";
 import {adminImportIssuesOptions, type AdminImportJob} from "@/lib/client/react-query/query-options/admin.options";
 

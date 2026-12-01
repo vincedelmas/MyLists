@@ -9,6 +9,7 @@ import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/li
 
 export interface MediaMatcher {
     match(context: { jobId: number; userId: number }, items: ImportItemsSelect[]): AsyncGenerator<ImportItemOutcome[], void, unknown>;
+    writeMatched(userId: number, match: MatchedImportItem, resolvedMediaType?: MediaType): Promise<ImportItemOutcome>;
 }
 
 
@@ -26,7 +27,7 @@ interface MediaMatcherParams<TRow> {
     apiProvider: ApiProviderType;
     toRow: (userId: number, match: MatchedImportItem) => TRow;
     resolveExternal: (item: ImportItemsSelect) => Promise<{ mediaId: number } | { statusReason: string }>;
-    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames"> & { bulkInsertUserMedia(rows: TRow[]): Promise<unknown> };
+    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames"> & { bulkInsertUserMedia(rows: TRow[]): Promise<{ mediaId: number }[]> };
 }
 
 
@@ -34,18 +35,28 @@ export async function writeMatchedItems<TRow>(
     userId: number,
     matches: MatchedImportItem[],
     toRow: (userId: number, match: MatchedImportItem) => TRow,
-    insertRows: (rows: TRow[]) => Promise<unknown>,
+    insertRows: (rows: TRow[]) => Promise<{ mediaId: number }[]>,
+    resolvedMediaType?: MediaType,
 ): Promise<ImportItemOutcome[]> {
     if (matches.length === 0) return [];
 
     const rows = matches.map(match => toRow(userId, match));
-    await insertRows(rows);
+    const inserted = await insertRows(rows);
+    const insertedMediaIds = new Set(inserted.map(row => row.mediaId));
+    const claimedMediaIds = new Set<number>();
 
-    return matches.map(({ item, mediaId }) => ({
-        itemId: item.id,
-        matchedMediaId: mediaId,
-        status: ImportItemStatus.COMPLETED,
-    }));
+    return matches.map(({ item, mediaId }) => {
+        const isNewlyAdded = insertedMediaIds.has(mediaId) && !claimedMediaIds.has(mediaId);
+        if (isNewlyAdded) claimedMediaIds.add(mediaId);
+
+        return {
+            itemId: item.id,
+            matchedMediaId: mediaId,
+            ...(resolvedMediaType ? { mediaType: resolvedMediaType } : {}),
+            status: isNewlyAdded ? ImportItemStatus.COMPLETED : ImportItemStatus.EXISTING,
+            ...(isNewlyAdded ? {} : { statusReason: "Already in your list" }),
+        };
+    });
 }
 
 
@@ -226,6 +237,11 @@ export const createMediaMatcher = <TRow>(params: MediaMatcherParams<TRow>): Medi
     const { mediaLabel, batchSize = 50, apiProvider, toRow, mediaService, resolveExternal } = params;
 
     return {
+        async writeMatched(userId, match) {
+            const [outcome] = await writeMatchedItems(userId, [match], toRow, mediaService.bulkInsertUserMedia);
+            return outcome;
+        },
+
         async* match(context, items) {
             if (items.length === 0) return;
 

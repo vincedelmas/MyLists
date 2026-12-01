@@ -2,10 +2,11 @@ import {notFound} from "@tanstack/react-router";
 import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {AdminImportsSearch} from "@/lib/schemas/admin.schema";
+import type {ImportItemsFilter} from "@/lib/schemas/imports.schema";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {parseMyListsJson} from "@/lib/server/domain/imports/mylists.parser";
 import {ImportRepository} from "@/lib/server/domain/imports/import.repository";
-import {ImportItemStatus, ImportJobStatus, type ImportMediaType} from "@/lib/utils/enums";
+import {ImportItemStatus, ImportJobStatus, type ImportMediaType, type MediaType} from "@/lib/utils/enums";
 import {ImportItemOutcome, ImportItemsSelect, ImportParser, ParsedImport} from "@/lib/types/imports.types";
 
 
@@ -58,6 +59,7 @@ export class ImportService {
                 const delta = {
                     failedCount: 0,
                     skippedCount: 0,
+                    existingCount: 0,
                     completedCount: 0,
                     processedCount: items.length,
                 };
@@ -65,6 +67,7 @@ export class ImportService {
                 for (const item of items) {
                     if (item.status === ImportItemStatus.FAILED) delta.failedCount++;
                     else if (item.status === ImportItemStatus.SKIPPED) delta.skippedCount++;
+                    else if (item.status === ImportItemStatus.EXISTING) delta.existingCount++;
                     else if (item.status === ImportItemStatus.COMPLETED) delta.completedCount++;
                 }
 
@@ -118,9 +121,46 @@ export class ImportService {
         return this.withQueuePosition(job);
     }
 
-    async getLatestImportJob(userId: number) {
-        const job = await this.repository.findLatestJobForUser(userId);
-        return job ? this.withQueuePosition(job) : null;
+    async getAllUserJobs(userId: number) {
+        const jobs = await this.repository.getAllUserJobs(userId);
+        return Promise.all(jobs.map(async (job) => this.withQueuePosition(job)));
+    }
+
+    async getJobItems(
+        userId: number,
+        jobId: number,
+        options: { page?: number; perPage?: number; filter?: ImportItemsFilter; search?: string } = {},
+    ) {
+        const job = await this.repository.findJobForUser(jobId, userId);
+        if (!job) throw notFound();
+
+        return this.repository.getJobItems(job.id, options);
+    }
+
+    async getUnresolvedItem(userId: number, jobId: number, itemId: number) {
+        const job = await this.repository.findJobForUser(jobId, userId);
+        if (!job) throw notFound();
+
+        const item = await this.repository.findItemForJob(job.id, itemId);
+        if (!item) throw notFound();
+
+        if (item.status !== ImportItemStatus.SKIPPED && item.status !== ImportItemStatus.FAILED) {
+            throw new FormattedError("This item has already been resolved.");
+        }
+
+        return { job, item };
+    }
+
+    commitManualItemResolution(params: {
+        jobId: number;
+        itemId: number;
+        statusReason: string;
+        matchedMediaId: number;
+        resolvedMediaType: MediaType;
+        nextStatus: typeof ImportItemStatus.COMPLETED | typeof ImportItemStatus.EXISTING;
+        previousStatus: typeof ImportItemStatus.SKIPPED | typeof ImportItemStatus.FAILED;
+    }) {
+        return withTransaction(() => this.repository.resolveUnresolvedItem(params));
     }
 
     getJobsForAdmin(search: AdminImportsSearch) {
@@ -128,7 +168,7 @@ export class ImportService {
     }
 
     getIssuesForAdmin(jobId: number, page?: number, perPage?: number) {
-        return this.repository.getIssueItems(jobId, page, perPage);
+        return this.repository.getJobItems(jobId, { page, perPage, filter: "issues" });
     }
 
     async deleteImportJob(userId: number, jobId: number) {
@@ -196,12 +236,5 @@ export class ImportService {
             logger.error({ err: error, userId }, "Could not save import job");
             throw new FormattedError("The import could not be saved. Please try again.");
         }
-    }
-
-    async getImportIssues(userId: number, jobId: number, page?: number, perPage?: number) {
-        const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw notFound();
-
-        return this.repository.getIssueItems(job.id, page, perPage);
     }
 }

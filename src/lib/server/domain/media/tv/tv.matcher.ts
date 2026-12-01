@@ -35,7 +35,7 @@ export const createTvMatcher = (
         for (const mediaType of targetTypes) {
             const group = matches.filter(match => match.mediaType === mediaType);
             if (group.length > 0) {
-                outcomes.push(...await writeTvMatches(services[mediaType], userId, group));
+                outcomes.push(...await writeTvMatches(services[mediaType], userId, group, mediaType));
             }
         }
         return outcomes;
@@ -141,6 +141,12 @@ export const createTvMatcher = (
     };
 
     return {
+        async writeMatched(userId, match, resolvedMediaType) {
+            const tvType = (resolvedMediaType ?? (targetMediaType === "tv" ? MediaType.SERIES : targetMediaType)) as TvMediaType;
+            const [outcome] = await writeTvMatches(services[tvType], userId, [match], tvType);
+            return outcome;
+        },
+
         async* match(context, items) {
             if (items.length === 0) return;
 
@@ -161,7 +167,12 @@ export const createTvMatcher = (
 };
 
 
-export const writeTvMatches = (tvService: TvService, userId: number, matches: MatchedImportItem[]) => writeMatchedItems(
+export const writeTvMatches = (
+    tvService: TvService,
+    userId: number,
+    matches: MatchedImportItem[],
+    resolvedMediaType?: TvMediaType,
+) => writeMatchedItems(
     userId,
     matches,
     (uid, { item, mediaId }) => {
@@ -213,4 +224,5 @@ export const writeTvMatches = (tvService: TvService, userId: number, matches: Ma
         });
     },
     tvService.bulkInsertUserMedia,
+    resolvedMediaType,
 );

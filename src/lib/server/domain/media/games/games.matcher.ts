@@ -75,6 +75,11 @@ export const createGamesMatcher = (
     }
 
     return {
+        async writeMatched(userId, match) {
+            const [outcome] = await writeMatches(userId, [match]);
+            return outcome;
+        },
+
         async* match(context, items) {
             if (items.length === 0) return;
 

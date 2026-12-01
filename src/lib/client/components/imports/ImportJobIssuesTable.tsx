@@ -1,19 +1,19 @@
-import {ImportItemStatus} from "@/lib/utils/enums";
-import {Badge} from "@/lib/client/components/ui/badge";
 import {AlertTriangle, CheckCircle2} from "lucide-react";
 import type {UseQueryResult} from "@tanstack/react-query";
+import {formatImportMediaType} from "@/lib/utils/imports";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
-import type {getImportJobIssues} from "@/lib/server/functions/imports";
+import type {getImportJobItems} from "@/lib/server/functions/imports";
+import {ImportItemStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
+import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/lib/client/components/ui/table";
-import {formatImportMediaType} from "@/lib/client/components/imports/import-formatting";
 
 
 interface ImportJobIssuesTableProps {
     onPageChange: (page: number) => void;
-    issueQuery: Pick<UseQueryResult<Awaited<ReturnType<typeof getImportJobIssues>>>, "data" | "isLoading" | "isError">;
+    issueQuery: Pick<UseQueryResult<Awaited<ReturnType<typeof getImportJobItems>>>, "data" | "isLoading" | "isError">;
 }
 
 
@@ -36,9 +36,9 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                 </div>
                 :
                 issueQuery.isError || !issueQuery.data ?
-                    <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive">
+                    <InlineErrorContainer>
                         Import issues could not be loaded.
-                    </div>
+                    </InlineErrorContainer>
                     :
                     <>
                         <div className="overflow-hidden rounded-xl border">
@@ -79,9 +79,7 @@ export function ImportJobIssuesTable({ issueQuery, onPageChange }: ImportJobIssu
                                                 {formatImportMediaType(item.mediaType)}
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={item.status === ImportItemStatus.FAILED ? "destructive" : "secondary"}>
-                                                    {item.status === ImportItemStatus.FAILED ? "Failed" : "Skipped"}
-                                                </Badge>
+                                                <ImportItemStatusBadge status={item.status}/>
                                             </TableCell>
                                             <TableCell className="max-w-xl whitespace-normal text-muted-foreground">
                                                 {item.statusReason}

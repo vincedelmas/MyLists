@@ -11,7 +11,7 @@ import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
 import {type ColumnDef, rowPaginationFeature, tableFeatures, useTable} from "@tanstack/react-table";
 import type {AdminImportJob, AdminImportsData} from "@/lib/client/react-query/query-options/admin.options";
-import {formatImportProcessingTime, formatImportSource} from "@/lib/client/components/imports/import-formatting";
+import {formatImportProcessingTime, formatImportSource} from "@/lib/utils/imports";
 
 
 interface ImportHistoryTableProps {
@@ -80,9 +80,10 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
                         {formatNumber(original.processedCount)} / {formatNumber(original.totalCount)} processed
                     </span>
                     <span className="text-xs text-muted-foreground">
-                        {formatNumber(original.completedCount)} completed ·{" "}
-                        {formatNumber(original.failedCount)} failed ·{" "}
-                        {formatNumber(original.skippedCount)} skipped
+                        {formatNumber(original.completedCount)} added ·{" "}
+                        {formatNumber(original.existingCount)} existing ·{" "}
+                        {formatNumber(original.skippedCount)} unmatched ·{" "}
+                        {formatNumber(original.failedCount)} failed
                     </span>
                 </div>
             ),

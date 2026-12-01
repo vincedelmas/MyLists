@@ -1,12 +1,13 @@
 import {MAX_IMPORT_ROWS} from "@/lib/utils/constants";
+import {IMPORT_MEDIA_TYPES} from "@/lib/utils/imports";
 import {ParsedImport, ParsedImportItem} from "@/lib/types/imports.types";
 import {autoTvImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {MYLISTS_FORMAT_ERROR, myListsImportEnvelopeSchema} from "@/lib/server/domain/imports/mylists-format";
-import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType, Status} from "@/lib/utils/enums";
+import {ApiProviderType, ImportItemStatus, type ImportMediaType, Status} from "@/lib/utils/enums";
 
 
-const validImportMediaTypes = new Set<string>([...Object.values(MediaType), "tv"]);
+const validImportMediaTypes = new Set<string>(IMPORT_MEDIA_TYPES);
 
 
 const legacyStatuses: Record<string, Status> = {

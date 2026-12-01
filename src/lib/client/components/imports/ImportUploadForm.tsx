@@ -13,21 +13,11 @@ import {formatBytes, formatNumber} from "@/lib/utils/formatting/number";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {AlertTriangle, FileJson, Tv, UploadCloud, X} from "lucide-react";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {Alert, AlertAction, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
+import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
+import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {useCreateImportJobMutation} from "@/lib/client/react-query/query-mutations/imports.mutations";
 import {IMPORT_CONVERTER_URL, MAX_IMPORT_FILE_SIZE, MAX_IMPORT_ROWS, MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
-import {formatImportMediaType, formatImportSource, isImportJobActive} from "@/lib/client/components/imports/import-formatting";
-
-
-const MEDIA_TYPE_ORDER: readonly ImportMediaType[] = [
-    MediaType.MOVIES,
-    MediaType.SERIES,
-    MediaType.ANIME,
-    "tv",
-    MediaType.GAMES,
-    MediaType.BOOKS,
-    MediaType.MANGA,
-];
+import {formatImportMediaType, formatImportSource, IMPORT_MEDIA_TYPES, isImportJobActive} from "@/lib/utils/imports";
 
 
 const DEV_CONVERTER_ORIGINS = [
@@ -40,9 +30,8 @@ const DEV_CONVERTER_ORIGINS = [
 ] as const;
 
 
-const VALID_IMPORT_MEDIA_TYPES = new Set<string>(MEDIA_TYPE_ORDER);
+const VALID_IMPORT_MEDIA_TYPES = new Set<string>(IMPORT_MEDIA_TYPES);
 const DEV_LOCALHOST_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
-const OPTIONAL_MEDIA_TYPES: readonly MediaType[] = [MediaType.ANIME, MediaType.GAMES, MediaType.BOOKS, MediaType.MANGA];
 
 const INVALID_ENVELOPE_MESSAGE =
     `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Content & Lists or convert your export using the Import Converter above.`;
@@ -226,6 +215,9 @@ export function ImportUploadForm() {
             if (isImportJobActive(result.status)) {
                 toast.add({ title: "Import queued.", type: "success" });
             }
+            else {
+                toast.add({ title: result.error ?? "Import failed.", type: "error" });
+            }
 
             clearSelection();
         }
@@ -235,10 +227,10 @@ export function ImportUploadForm() {
     };
 
     const preview = selection?.preview ?? null;
-    const presentMediaTypes = preview ? MEDIA_TYPE_ORDER.filter((mt) => (preview.counts[mt] ?? 0) > 0) : [];
+    const presentMediaTypes = preview ? IMPORT_MEDIA_TYPES.filter((mt) => (preview.counts[mt] ?? 0) > 0) : [];
 
-    const disabledMediaTypes = preview
-        ? OPTIONAL_MEDIA_TYPES.filter(mt => (preview.counts[mt] ?? 0) > 0 && !resolveMediaTypeActive(currentUser?.settings, mt))
+    const disabledMediaTypes = preview && currentUser?.settings
+        ? Object.values(MediaType).filter((mt) => (preview.counts[mt] ?? 0) > 0 && !resolveMediaTypeActive(currentUser.settings, mt))
         : [];
 
     return (
@@ -307,21 +299,9 @@ export function ImportUploadForm() {
             </label>
 
             {selection?.error &&
-                <Alert variant="destructive">
-                    <AlertTriangle/>
-                    <AlertTitle>
-                        Invalid import file
-                    </AlertTitle>
-                    <AlertDescription>
-                        {selection.error}
-                    </AlertDescription>
-                    <AlertAction>
-                        <Button size="xs" type="button" variant="ghost" disabled={isSubmitting} onClick={clearSelection}>
-                            <X data-icon="inline-start"/>
-                            Clear
-                        </Button>
-                    </AlertAction>
-                </Alert>
+                <InlineErrorContainer onDismiss={isSubmitting ? undefined : clearSelection}>
+                    {selection.error}
+                </InlineErrorContainer>
             }
 
             {preview &&

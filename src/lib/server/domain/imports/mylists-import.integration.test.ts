@@ -102,7 +102,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
 
         await expect(drainImportJobs(imports.importProcessor)).resolves.toEqual({ processedJobs: 1, failedJobs: 0, userIds: [43] });
         const { job: finished } = await imports.imports.getImportJob(43, job.id);
-        expect(finished).toMatchObject({ status: ImportJobStatus.COMPLETED, completedCount: 2, processedCount: 2 });
+        expect(finished).toMatchObject({ status: ImportJobStatus.COMPLETED, completedCount: 1, existingCount: 1, processedCount: 2 });
 
         const restored = await mediaModule.services[mediaType].exportMediaList(43);
         expect(restored).toHaveLength(1);
@@ -110,8 +110,11 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
         expect(externalCall).not.toHaveBeenCalled();
 
         const changed = { ...exported, rating: 1, comment: "Must not overwrite" };
-        await imports.imports.createImportJob(43, toJson([changed]));
+        const secondJob = await imports.imports.createImportJob(43, toJson([changed]));
         await drainImportJobs(imports.importProcessor);
+        expect((await imports.imports.getImportJob(43, secondJob.id)).job).toMatchObject({
+            status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,
+        });
         expect(await mediaModule.services[mediaType].exportMediaList(43)).toEqual(restored);
         expect((await mediaModule.services[mediaType].exportMediaList(42))[0]).toEqual(exported);
     });
@@ -198,7 +201,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             externalCall.mockResolvedValue(100);
 
             await expect(resumedProcessor.processNextJob()).resolves.toMatchObject({
-                id: paused.id, status: ImportJobStatus.COMPLETED, completedCount: 2, error: null, nextAttemptAt: null,
+                id: paused.id, status: ImportJobStatus.COMPLETED, completedCount: 1, existingCount: 1, error: null, nextAttemptAt: null,
             });
             expect(externalCall).toHaveBeenCalledTimes(2);
             expect(context.db.select().from(listTable).where(eq(listTable.userId, 43)).all()).toHaveLength(1);
@@ -313,7 +316,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             imports.importProcessor.requeueInterruptedJobs();
             await drainImportJobs(imports.importProcessor);
             expect((await imports.imports.getImportJob(43, job.id)).job).toMatchObject({
-                status: ImportJobStatus.COMPLETED, completedCount: 1, processedCount: 1,
+                status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,
             });
             expect((await mediaModule.services.movies.exportMediaList(43))[0]).toEqual(exported);
         });

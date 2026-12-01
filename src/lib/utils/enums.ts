@@ -231,6 +231,7 @@ export const ImportItemStatus = {
     FAILED: "failed",
     QUEUED: "queued",
     SKIPPED: "skipped",
+    EXISTING: "existing",
     COMPLETED: "completed",
     PROCESSING: "processing",
 } as const;

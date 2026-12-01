@@ -36,7 +36,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
                 imageCover: "cover.jpg", publishers: null, releaseDate: null, language: null,
             })),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 10 }]),
-            bulkInsertUserMedia: vi.fn().mockResolvedValue([]),
+            bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
         provider = {
             search: vi.fn().mockResolvedValue({ data: [], hasNextPage: false }),
@@ -97,7 +97,8 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
     };
 
     it("fetches the supplied ID before accepting a different local title/date match", async () => {
-        expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
+        const expectedMediaType = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME ? { mediaType } : {};
+        expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, ...expectedMediaType, status: ImportItemStatus.COMPLETED }]);
         expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ userId: 42, mediaId: 200 })]);
         expect(provider.search).not.toHaveBeenCalled();
         expect(service.findByNames).not.toHaveBeenCalled();
@@ -157,7 +158,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             ]);
             provider.findTvByImdbId.mockResolvedValue([{ id: 1429, mediaType }]);
 
-            expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
+            expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, mediaType, status: ImportItemStatus.COMPLETED }]);
             expect(provider.findTvByImdbId).toHaveBeenCalledWith("tt2560140");
             expect(ingestion.storeFromExternal).toHaveBeenCalledWith(1429, true, true);
             expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
@@ -284,13 +285,13 @@ describe("auto TV import matching", () => {
             findByApiIds: vi.fn().mockResolvedValue([]),
             findByNames: vi.fn().mockResolvedValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 7 }]),
-            bulkInsertUserMedia: vi.fn().mockResolvedValue([]),
+            bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
         const animeService = {
             findByApiIds: vi.fn().mockResolvedValue([]),
             findByNames: vi.fn().mockResolvedValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 25 }]),
-            bulkInsertUserMedia: vi.fn().mockResolvedValue([]),
+            bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
         const tvProvider = {
             search: vi.fn(),
@@ -322,8 +323,8 @@ describe("auto TV import matching", () => {
         for await (const batch of matcher.match({ userId: 42, jobId: 1 }, items)) outcomes.push(...batch);
 
         expect(outcomes).toEqual([
-            { itemId: 1, matchedMediaId: 10, status: ImportItemStatus.COMPLETED },
-            { itemId: 2, matchedMediaId: 20, status: ImportItemStatus.COMPLETED },
+            { itemId: 1, matchedMediaId: 10, mediaType: MediaType.SERIES, status: ImportItemStatus.COMPLETED },
+            { itemId: 2, matchedMediaId: 20, mediaType: MediaType.ANIME, status: ImportItemStatus.COMPLETED },
         ]);
         expect(seriesService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 10, rating: 10, total: 7 })]);
         expect(animeService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 20, rating: 9, total: 25 })]);
@@ -412,9 +413,9 @@ describe("import list batch writes", () => {
         expect(insertRows).not.toHaveBeenCalled();
     });
 
-    it("reports completion only after the batch has been persisted", async () => {
-        let persist!: () => void;
-        const insertRows = vi.fn(() => new Promise<void>(resolve => { persist = resolve; }));
+    it("reports completion only after the batch has been persisted and marks skipped conflicts as existing", async () => {
+        let persist!: (rows: { mediaId: number }[]) => void;
+        const insertRows = vi.fn(() => new Promise<{ mediaId: number }[]>(resolve => { persist = resolve; }));
         let completed = false;
         const result = writeMatchedItems(42, matches, (userId, { mediaId }) => ({ userId, mediaId }), insertRows)
             .then(outcomes => { completed = true; return outcomes; });
@@ -422,10 +423,11 @@ describe("import list batch writes", () => {
         await Promise.resolve();
         expect(completed).toBe(false);
         expect(insertRows).toHaveBeenCalledWith([{ userId: 42, mediaId: 10 }, { userId: 42, mediaId: 20 }]);
-        persist();
-        expect(await result).toEqual(matches.map(({ item, mediaId }) => ({
-            itemId: item.id, matchedMediaId: mediaId, status: ImportItemStatus.COMPLETED,
-        })));
+        persist([{ mediaId: 10 }]);
+        expect(await result).toEqual([
+            { itemId: 1, matchedMediaId: 10, status: ImportItemStatus.COMPLETED },
+            { itemId: 2, matchedMediaId: 20, status: ImportItemStatus.EXISTING, statusReason: "Already in your list" },
+        ]);
     });
 
     it("propagates insertion failures without reporting successful outcomes", async () => {

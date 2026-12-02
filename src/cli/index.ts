@@ -56,6 +56,17 @@ if (process.argv[2] === "activity-repair") {
         process.exitCode = 1;
     }
 }
+else if (process.argv[2] === "backfill-tv-original-language") {
+    // Keep one-off TV language backfill independent of Redis and full web app startup.
+    try {
+        const { createBackfillTvOriginalLanguageCommand } = await import("./backfill-tv-original-language-command");
+        await createBackfillTvOriginalLanguageCommand().parseAsync(process.argv.slice(3), { from: "user" });
+    }
+    catch (error) {
+        console.error(error instanceof Error ? error.message : error);
+        process.exitCode = 1;
+    }
+}
 else {
     await import("./commands");
 }

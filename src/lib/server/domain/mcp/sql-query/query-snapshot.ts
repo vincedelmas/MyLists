@@ -57,6 +57,7 @@ const tvProjection: Partial<Record<EntryColumn, string>> = {
     redo: "l.redo",
     progress_total: "l.total",
     duration_minutes: "m.duration",
+    language: "m.original_language",
     catalog_rating: "m.vote_average",
     total_seasons: "m.total_seasons",
     original_title: "m.original_name",

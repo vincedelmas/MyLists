@@ -7,6 +7,7 @@ import {getAllTasks} from "@/lib/server/tasks/registry";
 import {runImportDrainCommand} from "@/cli/import-drain-command";
 import {createActivityRepairCommand} from "@/cli/activity-repair-command";
 import {installProcessErrorHandlers} from "@/lib/server/core/process-errors";
+import {createBackfillTvOriginalLanguageCommand} from "@/cli/backfill-tv-original-language-command";
 
 
 installProcessErrorHandlers();
@@ -21,6 +22,7 @@ program
 
 
 program.addCommand(createActivityRepairCommand());
+program.addCommand(createBackfillTvOriginalLanguageCommand());
 
 const tasks = getAllTasks();
 

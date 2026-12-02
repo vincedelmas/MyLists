@@ -72,6 +72,9 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 splitValues: true,
             },
             langs: {
+                filterColumn: series.originalLanguage,
+            },
+            countries: {
                 filterColumn: series.originCountry,
             },
         }),
@@ -108,6 +111,12 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 sourceTable: series,
                 mediaIdColumn: series.id,
                 nameColumn: series.originCountry,
+                matchExact: true,
+            },
+            [MediaCategory.LANGUAGE]: {
+                sourceTable: series,
+                mediaIdColumn: series.id,
+                nameColumn: series.originalLanguage,
                 matchExact: true,
             },
             [MediaCategory.ACTOR]: {
@@ -151,11 +160,11 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 metricIdCol: seriesNetwork.mediaId,
                 filters: [notInArray(seriesList.status, [Status.RANDOM, Status.PLANNED])],
             },
-            countriesStats: {
+            langsStats: {
                 metricTable: series,
                 metricIdCol: series.id,
                 mediaLinkCol: seriesList.mediaId,
-                metricNameCol: series.originCountry,
+                metricNameCol: series.originalLanguage,
                 filters: [notInArray(seriesList.status, [Status.RANDOM, Status.PLANNED])],
             },
             actorsStats: {
@@ -171,7 +180,7 @@ export const seriesServerDefinition = defineServerMediaDefinition({
     service: {
         editableFields: [
             "name", "originalName", "releaseDate", "lastAirDate", "homepage", "createdBy",
-            "duration", "originCountry", "prodStatus", "synopsis", "lockStatus", "imageCover",
+            "duration", "originCountry", "originalLanguage", "prodStatus", "synopsis", "lockStatus", "imageCover",
         ],
         progressTotals: (state, media) => ({
             totalRedo: state?.redo ?? 0,

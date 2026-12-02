@@ -14,12 +14,14 @@ export const tvMetadataSchema = z.strictObject({
     lastAirDate: metadataDateSchema,
     originalName: metadataTextSchema,
     originCountry: metadataTextSchema,
+    originalLanguage: metadataTextSchema,
     duration: metadataIntegerSchema.optional(),
 });
 
 
 export const tvMetadataFilters = {
     langs: mediaFilterNamesSchema,
+    countries: mediaFilterNamesSchema,
     actors: mediaFilterNamesSchema,
     creators: mediaFilterNamesSchema,
     networks: mediaFilterNamesSchema,

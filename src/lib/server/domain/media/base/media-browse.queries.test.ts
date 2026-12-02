@@ -119,6 +119,14 @@ describe("collection and category media browsing", () => {
     it("matches complete metadata values while keeping locale codes as query values", async () => {
         dbContext.db.update(schema.movies).set({ originalLanguage: "fr" }).where(eq(schema.movies.id, 1)).run();
         dbContext.db.update(schema.movies).set({ originalLanguage: "fr-CA" }).where(eq(schema.movies.id, 2)).run();
+        dbContext.db.insert(schema.series).values([
+            { id: 1, apiId: 1, name: "Series one", imageCover: "1.jpg", duration: 40, totalSeasons: 1, totalEpisodes: 10, originCountry: "FR", originalLanguage: "fr" },
+            { id: 2, apiId: 2, name: "Series two", imageCover: "2.jpg", duration: 40, totalSeasons: 1, totalEpisodes: 10, originCountry: "US", originalLanguage: "fr-CA" },
+        ]).run();
+        dbContext.db.insert(schema.anime).values([
+            { id: 1, apiId: 1, name: "Anime one", imageCover: "1.jpg", duration: 24, totalSeasons: 1, totalEpisodes: 12, originCountry: "JP", originalLanguage: "ja" },
+            { id: 2, apiId: 2, name: "Anime two", imageCover: "2.jpg", duration: 24, totalSeasons: 1, totalEpisodes: 12, originCountry: "CN", originalLanguage: "zh" },
+        ]).run();
         dbContext.db.insert(schema.games).values([
             { id: 1, apiId: 1, name: "Game one", imageCover: "1.jpg", gameEngine: "Engine", playerPerspective: "First person" },
             { id: 2, apiId: 2, name: "Game two", imageCover: "2.jpg", gameEngine: "Engine Extra", playerPerspective: "First person Extra" },
@@ -126,6 +134,10 @@ describe("collection and category media browsing", () => {
 
         const cases = [
             [MediaType.MOVIES, MediaCategory.LANGUAGE, "fr"],
+            [MediaType.SERIES, MediaCategory.LANGUAGE, "fr"],
+            [MediaType.SERIES, MediaCategory.COUNTRY, "FR"],
+            [MediaType.ANIME, MediaCategory.LANGUAGE, "ja"],
+            [MediaType.ANIME, MediaCategory.COUNTRY, "JP"],
             [MediaType.GAMES, MediaCategory.ENGINE, "Engine"],
             [MediaType.GAMES, MediaCategory.PERSPECTIVE, "First person"],
         ] as const;

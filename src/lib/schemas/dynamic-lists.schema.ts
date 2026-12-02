@@ -79,7 +79,7 @@ export const dynamicListSpecSchema = z.strictObject({
         minReleaseYear: z.number().int().min(1).max(9999).optional().describe("Inclusive lower release-year bound; unknown release dates are excluded."),
         maxReleaseYear: z.number().int().min(1).max(9999).optional().describe("Inclusive upper release-year bound; unknown release dates are excluded."),
         search: mediaCommonFilterSchemas.search.trim().min(1).max(100).optional().describe("Case-insensitive literal substring of the catalog title."),
-        mediaFilters: dynamicListMediaFiltersSchema.optional().describe("Series/anime langs are origin-country codes. Games platforms refer to the user's tracked platform."),
+        mediaFilters: dynamicListMediaFiltersSchema.optional().describe("Games platforms refer to the user's tracked platform."),
         statuses: z.array(mediaCommonFilterSchemas.status).max(Object.keys(Status).length)
             .refine(statuses => new Set(statuses).size === statuses.length, "Choose each status once.")
             .describe("Match any selected status; omit for any status, or use an empty array to match none.").optional(),

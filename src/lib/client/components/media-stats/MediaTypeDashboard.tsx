@@ -326,7 +326,7 @@ export function MediaTypeDashboard({ stats, showHero = true }: MediaTypeDashboar
                         index="06"
                         color={color}
                         title="Top creators and categories"
-                        description="The most common people, genres, platforms, countries, and other categories in the collection."
+                        description="The most common people, genres, platforms, languages, and other categories in the collection."
                     />
                     <TasteShelf
                         mediaType={mediaType}

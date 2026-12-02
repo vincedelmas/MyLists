@@ -112,6 +112,14 @@ export const TvInfoGrid = ({ mediaType, media }: TvDetailsProps) => {
                     : DEFAULT_DASH_FALLBACK
                 }
             </MediaInfoGridItem>
+            <MediaInfoGridItem label="Original Lang.">
+                {media.originalLanguage ?
+                    <Link to="/details/$mediaType/$category/$name" params={{ mediaType, category: "language", name: media.originalLanguage }}>
+                        {formatLocaleName(media.originalLanguage, "language")}
+                    </Link>
+                    : DEFAULT_DASH_FALLBACK
+                }
+            </MediaInfoGridItem>
             <MediaInfoGridItem label={<EpsDurationLabel/>}>
                 {media.duration ?? DEFAULT_DASH_FALLBACK} min
             </MediaInfoGridItem>

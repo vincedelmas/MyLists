@@ -26,6 +26,7 @@ const createTvDetails = (): TmdbTvDetails => ({
     original_name: "Peacemaker",
     vote_average: 1,
     origin_country: ["US"],
+    original_language: "en",
     number_of_seasons: 2,
     number_of_episodes: 16,
     last_air_date: "2025-08-21",
@@ -92,6 +93,7 @@ describe("tmdbTransformer", () => {
         });
 
         expect(tv.mediaData.backdropPath).toBe(backdropPath);
+        expect(tv.mediaData.originalLanguage).toBe("en");
         expect(movie.mediaData.backdropPath).toBe(backdropPath);
         expect(imageMocks.saveImageFromUrl).toHaveBeenCalledTimes(2);
     });

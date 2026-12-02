@@ -61,7 +61,7 @@ export const seriesDefinition = defineMediaDefinition({
         },
         affinities: [
             { key: "genresStats", label: "Genres", category: MediaCategory.GENRE },
-            { key: "countriesStats", label: "Countries", category: MediaCategory.COUNTRY },
+            { key: "langsStats", label: "Languages", category: MediaCategory.LANGUAGE },
             { key: "actorsStats", label: "Actors", category: MediaCategory.ACTOR },
             { key: "networksStats", label: "Networks", category: MediaCategory.PLATFORM },
         ],

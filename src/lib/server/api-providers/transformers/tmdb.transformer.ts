@@ -110,6 +110,7 @@ const transformTvDetailsResults = async (rawData: TmdbTvDetails, options: TmdbTv
         duration: getTvDuration(rawData, defaultDuration),
         lastAirDate: formatDateForDb(rawData.last_air_date),
         releaseDate: formatDateForDb(rawData.first_air_date),
+        originalLanguage: rawData?.original_language?.trim() || null,
         seasonToAir: rawData?.next_episode_to_air?.season_number ?? null,
         episodeToAir: rawData?.next_episode_to_air?.episode_number ?? null,
         nextEpisodeToAir: formatDateForDb(rawData?.next_episode_to_air?.air_date),

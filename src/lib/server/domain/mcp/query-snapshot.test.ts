@@ -72,7 +72,8 @@ describe("MCP query snapshots", () => {
             source.run("INSERT INTO games_companies (media_id, name, developer, publisher) VALUES (10, 'Known company', 1, 0), (10, 'Known company', 0, 1), (10, 'Known company', 1, 1)");
             source.run("INSERT INTO games_platforms (media_id, name) VALUES (10, 'PC'), (90, 'Secret platform')");
             source.run("UPDATE movies SET original_language = 'fr', director_name = 'Known director', compositor_name = 'Known composer', budget = 1000, revenue = 2000 WHERE id = 10");
-            source.run("UPDATE series SET created_by = 'Known creator', origin_country = 'FR', prod_status = 'Ended' WHERE id = 10");
+            source.run("UPDATE series SET created_by = 'Known creator', origin_country = 'FR', original_language = 'fr', prod_status = 'Ended' WHERE id = 10");
+            source.run("UPDATE anime SET origin_country = 'JP', original_language = 'ja' WHERE id = 10");
             source.run("UPDATE books SET language = 'fr', publishers = 'Known publisher' WHERE id = 10");
             source.run("UPDATE manga SET chapters = 100, volumes = 10, publishers = 'Known publisher', prod_status = 'Finished' WHERE id = 10");
             source.run("UPDATE games SET game_engine = 'Known engine', game_modes = 'Single player', player_perspective = 'Third person', hltb_main_time = 10 WHERE id = 10");
@@ -117,6 +118,10 @@ describe("MCP query snapshots", () => {
             role: "developer",
             name: "Known company"
         }, { role: "publisher", name: "Known company" }]);
+        expect(snapshot.query("SELECT media_type, language FROM my_entries WHERE media_type IN ('series', 'anime') ORDER BY media_type").all()).toEqual([
+            { media_type: "anime", language: "ja" },
+            { media_type: "series", language: "fr" },
+        ]);
         expect(snapshot.query("SELECT kind, name FROM media_attributes WHERE media_type = 'series' ORDER BY kind").all()).toEqual([{
             kind: "country",
             name: "FR"

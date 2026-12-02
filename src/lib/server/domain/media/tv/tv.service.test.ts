@@ -48,6 +48,7 @@ describe("TvService", () => {
             homepage: "test.com",
             createdBy: "Test Creator",
             originCountry: "US",
+            originalLanguage: "en",
             prodStatus: "Ended",
             voteAverage: 8,
             voteCount: 100,

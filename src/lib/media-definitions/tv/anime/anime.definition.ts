@@ -69,7 +69,7 @@ export const animeDefinition = defineMediaDefinition({
             { key: "networksStats", label: "Networks", category: MediaCategory.PLATFORM },
             { key: "genresStats", label: "Genres", category: MediaCategory.GENRE },
             { key: "actorsStats", label: "Actors", category: MediaCategory.ACTOR },
-            { key: "countriesStats", label: "Countries", category: MediaCategory.COUNTRY },
+            { key: "langsStats", label: "Languages", category: MediaCategory.LANGUAGE },
         ],
         repeat: {
             label: "Rewatches",

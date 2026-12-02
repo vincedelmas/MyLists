@@ -26,6 +26,7 @@ export const anime = snakeCase.table("anime", {
     totalSeasons: integer().notNull(),
     totalEpisodes: integer().notNull(),
     originCountry: text(),
+    originalLanguage: text(),
     prodStatus: text(),
     voteAverage: real(),
     voteCount: real(),

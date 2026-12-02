@@ -12,7 +12,7 @@ import {TvUserDetails} from "@/lib/client/components/media/tv/TvUserDetails";
 import {TvExtraSections} from "@/lib/client/components/media/tv/TvExtraSections";
 import {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
 import {getTvContinueProgress} from "@/lib/client/components/media/tv/continue-progress";
-import {Clapperboard, Globe, RadioTower, SquareStack, UserRound, XLineTop} from "lucide-react";
+import {Clapperboard, Globe, Languages, RadioTower, SquareStack, UserRound, XLineTop} from "lucide-react";
 import {TvInfoGrid, TvOverTitle, TvUnderTitle, TvUpComingAlert} from "@/lib/client/components/media/tv/TvDetails";
 import {defineMediaConfig, MediaClientConfig, MediaStatCardDefinition} from "@/lib/client/components/media/media-config.types";
 
@@ -37,7 +37,8 @@ const tvMetadataFilters = {
     actors: { title: "Actors", type: "search" },
     creators: { title: "Creators", type: "search" },
     networks: { title: "Networks", type: "search" },
-    langs: { title: "Countries", type: "checkbox", render: name => formatLocaleName(name, "region") },
+    langs: { title: "Languages", type: "checkbox", render: name => formatLocaleName(name, "language") },
+    countries: { title: "Countries", type: "checkbox", render: name => formatLocaleName(name, "region") },
 } satisfies MediaClientConfig<TvMediaType>["metadataFilters"];
 
 
@@ -72,6 +73,13 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T) => defineMedia
             label: "Country",
             descriptionSuffix: "",
             descriptionVerb: "from",
+            sectionTitle: "Catalogue",
+        },
+        [MediaCategory.LANGUAGE]: {
+            icon: Languages,
+            label: "Language",
+            descriptionVerb: "in",
+            descriptionSuffix: "",
             sectionTitle: "Catalogue",
         },
         [MediaCategory.ACTOR]: {

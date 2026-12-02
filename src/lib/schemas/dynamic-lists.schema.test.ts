@@ -32,7 +32,7 @@ it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
         expect(dynamicListSpecSchema.parse({ ...spec, filters: { mediaFilters: {
             movies: { actors: ["  Actor  "], directors: ["Director"], langs: ["en"] },
             books: { authors: ["Author"] }, games: { companies: ["Studio"], platforms: ["PC"] },
-            series: { creators: ["Creator"], networks: ["Network"], langs: ["US"] },
+            series: { creators: ["Creator"], networks: ["Network"], langs: ["en"], countries: ["US"] },
             manga: { publishers: ["Publisher"] },
         } } })).toMatchObject({ filters: { mediaFilters: { movies: { actors: ["Actor"] } } } });
 

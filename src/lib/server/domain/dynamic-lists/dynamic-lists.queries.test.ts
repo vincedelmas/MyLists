@@ -289,11 +289,11 @@ it("ANDs filters, matches any requested tag, and scopes tags to the owner", () =
             [schema.series, schema.seriesActors, schema.seriesNetwork],
             [schema.anime, schema.animeActors, schema.animeNetwork],
         ] as const) {
-            dbContext.db.update(mediaTable).set({ createdBy: 'Other Creator, A "Quoted" Creator', originCountry: "US" }).where(eq(mediaTable.id, 1)).run();
+            dbContext.db.update(mediaTable).set({ createdBy: 'Other Creator, A "Quoted" Creator', originCountry: "US", originalLanguage: "en" }).where(eq(mediaTable.id, 1)).run();
             dbContext.db.insert(actorTable).values({ mediaId: 1, name: "Actor" }).run();
             dbContext.db.insert(networkTable).values({ mediaId: 1, name: "Network" }).run();
         }
-        const tvFilters = { actors: ["Actor"], creators: ['A "Quoted" Creator'], networks: ["Network"], langs: ["US"] };
+        const tvFilters = { actors: ["Actor"], creators: ['A "Quoted" Creator'], networks: ["Network"], langs: ["en"], countries: ["US"] };
         const mediaFilters: ScopedMediaFilters = {
             movies: { actors: ["Actor", "Actor alternate"], directors: ["Director"], langs: ["fr"] },
             books: { authors: ["Author"], langs: ["en"] },

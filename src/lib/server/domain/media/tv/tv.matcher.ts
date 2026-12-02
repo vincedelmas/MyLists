@@ -187,10 +187,16 @@ export const writeTvMatches = (
         const seasons = tvService.getMediaEpsPerSeason(mediaId);
         const totalEpsAvailable = seasons.reduce((sum, season) => sum + season.episodes, 0);
         const isUnstarted = listData.status === Status.PLANNED || listData.status === Status.RANDOM;
-        const firstWatchProgress = isUnstarted
+        const hasExplicitProgress = rawProgress !== undefined && rawProgress > 0;
+        const firstWatchProgress = isUnstarted || totalEpsAvailable === 0
             ? 0
-            : rawProgress ?? (listData.status === Status.COMPLETED ? totalEpsAvailable : 0);
-        const status = listData.status === Status.IN_PROGRESS && totalEpsAvailable > 0 && firstWatchProgress >= totalEpsAvailable
+            : Math.min(
+                hasExplicitProgress
+                    ? rawProgress
+                    : listData.status === Status.COMPLETED ? totalEpsAvailable : 1,
+                totalEpsAvailable,
+            );
+        const status = listData.status === Status.IN_PROGRESS && hasExplicitProgress && totalEpsAvailable > 0 && rawProgress >= totalEpsAvailable
             ? Status.COMPLETED
             : listData.status;
         const position = getTvSeasonPosition(firstWatchProgress, seasons);

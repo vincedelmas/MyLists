@@ -211,6 +211,33 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
                 total: 22,
             })]);
         });
+
+        it("starts active TV imports at S01.E01 when progress is omitted and clamps progress to available episodes", async () => {
+            service.getMediaEpsPerSeason.mockReturnValue([{ season: 1, episodes: 1 }]);
+            item.payload = { status: Status.IN_PROGRESS };
+
+            await processItem();
+            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+                status: Status.IN_PROGRESS,
+                total: 1,
+                currentSeason: 1,
+                currentEpisode: 1,
+            })]);
+
+            service.getMediaEpsPerSeason.mockReturnValue([
+                { season: 1, episodes: 10 },
+                { season: 2, episodes: 12 },
+            ]);
+            item.payload = { status: Status.IN_PROGRESS, firstWatchProgress: 30 };
+
+            await processItem();
+            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+                status: Status.COMPLETED,
+                total: 22,
+                currentSeason: 2,
+                currentEpisode: 12,
+            })]);
+        });
     }
 
     if (mediaType === MediaType.BOOKS) {

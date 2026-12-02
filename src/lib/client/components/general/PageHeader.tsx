@@ -5,6 +5,7 @@ import {cn} from "@/lib/utils/classnames";
 
 interface PageHeaderProps {
     title: ReactNode;
+    action?: ReactNode;
     eyebrow: ReactNode;
     className?: string;
     asideIcon?: LucideIcon;
@@ -19,7 +20,7 @@ interface PageHeaderProps {
 
 export const PageHeader = (props: PageHeaderProps) => {
     const {
-        title, eyebrow, className, asideLabel, asideValue, navigation, description,
+        title, action, eyebrow, className, asideLabel, asideValue, navigation, description,
         eyebrowClassName, asideIcon: AsideIcon, eyebrowIcon: EyebrowIcon,
     } = props;
 
@@ -43,26 +44,26 @@ export const PageHeader = (props: PageHeaderProps) => {
                     }
                 </div>
 
-                {hasAside &&
-                    <div className="flex shrink-0 flex-col items-end gap-1 max-sm:items-start">
-                        {asideLabel !== undefined &&
-                            <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
-                                {asideLabel}
-                            </span>
-                        }
-                        {asideValue !== undefined &&
-                            <div className="flex items-center gap-2 text-lg">
-                                {AsideIcon &&
-                                    <AsideIcon
-                                        aria-hidden="true"
-                                        className="size-4 text-muted-foreground"
-                                    />
-                                }
-                                {asideValue}
-                            </div>
-                        }
+                {action ?
+                    <div className="shrink-0">
+                        {action}
                     </div>
-                }
+                    :
+                    hasAside && (
+                        <div className="flex shrink-0 flex-col items-end gap-1 max-sm:items-start">
+                            {asideLabel !== undefined &&
+                                <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                                    {asideLabel}
+                                </span>
+                            }
+                            {asideValue !== undefined &&
+                                <div className="flex items-center gap-2 text-lg">
+                                    {AsideIcon && <AsideIcon className="size-4 text-muted-foreground"/>}
+                                    {asideValue}
+                                </div>
+                            }
+                        </div>
+                    )}
             </header>
 
             {navigation}

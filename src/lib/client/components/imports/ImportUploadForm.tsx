@@ -16,8 +16,8 @@ import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
 import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {useCreateImportJobMutation} from "@/lib/client/react-query/query-mutations/imports.mutations";
-import {IMPORT_CONVERTER_URL, MAX_IMPORT_FILE_SIZE, MAX_IMPORT_ROWS, MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
 import {formatImportMediaType, formatImportSource, IMPORT_MEDIA_TYPES, isImportJobActive} from "@/lib/utils/imports";
+import {IMPORT_CONVERTER_URL, MAX_IMPORT_FILE_SIZE, MAX_IMPORT_ROWS, MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
 
 
 const DEV_CONVERTER_ORIGINS = [
@@ -34,7 +34,8 @@ const VALID_IMPORT_MEDIA_TYPES = new Set<string>(IMPORT_MEDIA_TYPES);
 const DEV_LOCALHOST_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
 const INVALID_ENVELOPE_MESSAGE =
-    `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Content & Lists or convert your export using the Import Converter above.`;
+    `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Export & Cleanup or convert your export 
+    using the Import Converter above.`;
 
 
 interface ImportFilePreview {
@@ -377,7 +378,7 @@ export function ImportUploadForm() {
                         {disabledMediaTypes.map((mt) => formatImportMediaType(mt)).join(", ")}{" "}
                         {disabledMediaTypes.length === 1 ? "is" : "are"} currently disabled on your profile. These items
                         will still be imported, but won&apos;t appear until you enable them in{" "}
-                        <Link to="/settings/content-lists">Content &amp; Lists</Link>.
+                        <Link to="/settings/lists">Lists &amp; Display</Link>.
                     </AlertDescription>
                 </Alert>
             }

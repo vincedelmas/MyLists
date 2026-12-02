@@ -13,7 +13,7 @@ interface SearchProviderItem {
 }
 
 
-const searchProviders: SearchProviderItem[] = [
+export const SEARCH_PROVIDERS: readonly SearchProviderItem[] = [
     { label: "Movies & TV", value: ApiProviderType.TMDB, icon: Clapperboard },
     { label: "Books", value: ApiProviderType.BOOKS, icon: BookOpen, mediaType: MediaType.BOOKS },
     { label: "Games", value: ApiProviderType.IGDB, icon: Gamepad2, mediaType: MediaType.GAMES },
@@ -23,7 +23,7 @@ const searchProviders: SearchProviderItem[] = [
 
 
 export const getSearchProviderItems = (settings?: readonly MediaListActivationSetting[]) => {
-    return searchProviders.filter(({ mediaType }) => !mediaType || resolveMediaTypeActive(settings, mediaType));
+    return SEARCH_PROVIDERS.filter(({ mediaType }) => !mediaType || resolveMediaTypeActive(settings, mediaType));
 };
 
 

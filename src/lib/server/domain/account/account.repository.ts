@@ -53,7 +53,7 @@ export class AccountRepository {
 
         return {
             hasPassword: accounts.some(({ provider, password }) => provider === "credential" && !!password),
-            providers: accounts.flatMap(({ provider }) => provider === "google" || provider === "github" ? [provider] : []),
+            providers: [...new Set(accounts.flatMap(({ provider }) => provider === "google" || provider === "github" ? [provider] : []))],
         };
     }
 

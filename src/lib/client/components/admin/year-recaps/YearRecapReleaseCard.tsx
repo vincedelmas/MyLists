@@ -2,12 +2,13 @@ import {useId} from "react";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {formatDate} from "@/lib/utils/formatting/date";
 import {useMutationFeedback} from "@/lib/client/hooks/use-mutation-feedback";
-import {RadioGroup, RadioGroupItem} from "@/lib/client/components/ui/radio-group";
+import {RadioGroup} from "@/lib/client/components/ui/radio-group";
+import {RadioOptionCard} from "@/lib/client/components/forms/RadioOptionCard";
 import {SaveFeedbackIndicator} from "@/lib/client/components/general/SaveFeedbackIndicator";
 import type {YearRecapReleaseMode, YearRecapReleaseStatus} from "@/lib/types/year-recap.types";
 import {useAdminUpdateYearRecapReleaseMutation} from "@/lib/client/react-query/query-mutations/admin.mutations";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
-import {Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
+import {FieldError, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 
 
 const releaseModes: { value: YearRecapReleaseMode; label: string; description: string }[] = [
@@ -67,30 +68,16 @@ export function YearRecapReleaseCard({ release }: { release: YearRecapReleaseSta
                         aria-describedby={`${fieldId}-save-status`}
                         onValueChange={mode => mutation.mutate({ data: { year: release.year, mode: mode as YearRecapReleaseMode } })}
                     >
-                        {releaseModes.map(mode =>
-                            <Field
+                        {releaseModes.map((mode) => (
+                            <RadioOptionCard
                                 key={mode.value}
-                                orientation="horizontal"
-                                data-disabled={feedback.loading}
-                                className="items-start rounded-xl border p-3 transition-colors has-data-checked:border-brand/40
-                                has-data-checked:bg-brand/5"
-                            >
-                                <RadioGroupItem
-                                    value={mode.value}
-                                    className="mt-0.5"
-                                    id={`${fieldId}-${mode.value}`}
-                                    aria-describedby={`${fieldId}-${mode.value}-description`}
-                                />
-                                <FieldContent>
-                                    <FieldLabel htmlFor={`${fieldId}-${mode.value}`} className="font-medium">
-                                        {mode.label}
-                                    </FieldLabel>
-                                    <FieldDescription id={`${fieldId}-${mode.value}-description`} className="mt-1 text-xs">
-                                        {mode.description}
-                                    </FieldDescription>
-                                </FieldContent>
-                            </Field>
-                        )}
+                                value={mode.value}
+                                label={mode.label}
+                                disabled={feedback.loading}
+                                id={`${fieldId}-${mode.value}`}
+                                description={mode.description}
+                            />
+                        ))}
                     </RadioGroup>
                     <p
                         id={`${fieldId}-save-status`}

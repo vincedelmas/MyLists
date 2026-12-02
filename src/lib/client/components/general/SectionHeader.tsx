@@ -12,8 +12,8 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, description, action, className }: SectionHeaderProps) {
     return (
-        <div className={cn("flex flex-wrap items-end justify-between gap-3", className)}>
-            <div>
+        <div className={cn("flex flex-wrap items-start justify-between gap-3", className)}>
+            <div className="min-w-56 flex-1">
                 <h2 className="text-base font-medium">
                     {title}
                 </h2>

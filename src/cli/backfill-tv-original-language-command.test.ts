@@ -232,7 +232,7 @@ describe("backfillTvOriginalLanguage", () => {
         })).rejects.toThrow("HTTP 401");
     });
 
-    it("migrates saved dynamic-list series and anime langs filters to countries in the SQL migration", () => {
+    it("migrates saved dynamic-list series langs to countries and strips anime langs in the SQL migration", () => {
         sqlite.run("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (1, 'Tester', 'tester@example.invalid', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
         const legacySpec = {
             version: 2,
@@ -243,7 +243,7 @@ describe("backfillTvOriginalLanguage", () => {
             filters: {
                 mediaFilters: {
                     series: { langs: ["US", "GB"], networks: ["HBO"] },
-                    anime: { langs: ["JP"] },
+                    anime: { langs: ["JP"], networks: ["TV Tokyo"] },
                     movies: { langs: ["fr"] },
                 },
             },
@@ -262,7 +262,7 @@ describe("backfillTvOriginalLanguage", () => {
             filters: {
                 mediaFilters: {
                     series: { countries: ["US", "GB"], networks: ["HBO"] },
-                    anime: { countries: ["JP"] },
+                    anime: { networks: ["TV Tokyo"] },
                     movies: { langs: ["fr"] },
                 },
             },

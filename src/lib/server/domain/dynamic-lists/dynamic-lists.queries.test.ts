@@ -293,12 +293,14 @@ it("ANDs filters, matches any requested tag, and scopes tags to the owner", () =
             dbContext.db.insert(actorTable).values({ mediaId: 1, name: "Actor" }).run();
             dbContext.db.insert(networkTable).values({ mediaId: 1, name: "Network" }).run();
         }
-        const tvFilters = { actors: ["Actor"], creators: ['A "Quoted" Creator'], networks: ["Network"], langs: ["en"], countries: ["US"] };
+        const tvFilters = { actors: ["Actor"], creators: ['A "Quoted" Creator'], networks: ["Network"] };
         const mediaFilters: ScopedMediaFilters = {
             movies: { actors: ["Actor", "Actor alternate"], directors: ["Director"], langs: ["fr"] },
             books: { authors: ["Author"], langs: ["en"] },
             games: { companies: ["Studio"], platforms: [GamesPlatformsEnum.PC] },
-            manga: { authors: ["Author"], publishers: ["Publisher"] }, series: tvFilters, anime: tvFilters,
+            manga: { authors: ["Author"], publishers: ["Publisher"] },
+            series: { ...tvFilters, langs: ["en"], countries: ["US"] },
+            anime: tvFilters,
         };
         const saved = getDynamicListResults(1, { ...spec, filters: { mediaFilters } });
         const runtime = getDynamicListResults(1, spec, { filters: { mediaFilters } });

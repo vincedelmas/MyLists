@@ -74,12 +74,6 @@ export const animeServerDefinition = defineServerMediaDefinition({
                 splitValues: true,
                 filterColumn: anime.createdBy,
             },
-            langs: {
-                filterColumn: anime.originalLanguage,
-            },
-            countries: {
-                filterColumn: anime.originCountry,
-            },
         }),
         listQuery: {
             sorts: createMediaListSorts(animeDefinition, sortColumns, anime.id),
@@ -158,13 +152,6 @@ export const animeServerDefinition = defineServerMediaDefinition({
                 mediaLinkCol: animeList.mediaId,
                 metricNameCol: animeNetwork.name,
                 metricIdCol: animeNetwork.mediaId,
-                filters: [notInArray(animeList.status, [Status.RANDOM, Status.PLANNED])],
-            },
-            langsStats: {
-                metricTable: anime,
-                metricIdCol: anime.id,
-                mediaLinkCol: animeList.mediaId,
-                metricNameCol: anime.originalLanguage,
                 filters: [notInArray(animeList.status, [Status.RANDOM, Status.PLANNED])],
             },
             actorsStats: {

@@ -20,8 +20,6 @@ export const tvMetadataSchema = z.strictObject({
 
 
 export const tvMetadataFilters = {
-    langs: mediaFilterNamesSchema,
-    countries: mediaFilterNamesSchema,
     actors: mediaFilterNamesSchema,
     creators: mediaFilterNamesSchema,
     networks: mediaFilterNamesSchema,

@@ -38,6 +38,7 @@ it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
 
         for (const mediaFilters of [
             { books: { actors: ["Actor"] } }, { movies: { platforms: ["PC"] } },
+            { anime: { langs: ["ja"] } }, { anime: { countries: ["JP"] } },
             { books: { favorite: true } },
             { games: { platforms: ["Unrecognized platform"] } }, { unknown: { actors: ["Actor"] } },
             { movies: { actors: ["  "] } }, { movies: { actors: ["x".repeat(101)] } },

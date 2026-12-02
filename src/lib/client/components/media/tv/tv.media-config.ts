@@ -33,17 +33,23 @@ const getTvStatCards = (stats: MediaStatsFor<TvMediaType>): MediaStatCardDefinit
 ];
 
 
-const tvMetadataFilters = {
+const animeMetadataFilters = {
     actors: { title: "Actors", type: "search" },
     creators: { title: "Creators", type: "search" },
     networks: { title: "Networks", type: "search" },
+} satisfies MediaClientConfig<typeof MediaType.ANIME>["metadataFilters"];
+
+
+const seriesMetadataFilters = {
+    ...animeMetadataFilters,
     langs: { title: "Languages", type: "checkbox", render: name => formatLocaleName(name, "language") },
     countries: { title: "Countries", type: "checkbox", render: name => formatLocaleName(name, "region") },
-} satisfies MediaClientConfig<TvMediaType>["metadataFilters"];
+} satisfies MediaClientConfig<typeof MediaType.SERIES>["metadataFilters"];
 
 
-const createTvMediaConfig = <T extends TvMediaType>(mediaType: T) => defineMediaConfig<T>({
+const createTvMediaConfig = <T extends TvMediaType>(mediaType: T, metadataFilters: MediaClientConfig<T>["metadataFilters"]) => defineMediaConfig<T>({
     mediaType,
+    metadataFilters,
     infoGrid: TvInfoGrid,
     overTitle: TvOverTitle,
     underTitle: TvUnderTitle,
@@ -52,7 +58,6 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T) => defineMedia
     upComingAlert: TvUpComingAlert,
     extraSections: TvExtraSections,
     mediaUserDetails: TvUserDetails,
-    metadataFilters: tvMetadataFilters as MediaClientConfig<T>["metadataFilters"],
     continue: {
         getProgress: getTvContinueProgress,
     },
@@ -107,7 +112,7 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T) => defineMedia
 });
 
 
-export const seriesMediaConfig = createTvMediaConfig(MediaType.SERIES);
+export const seriesMediaConfig = createTvMediaConfig(MediaType.SERIES, seriesMetadataFilters);
 
 
-export const animeMediaConfig = createTvMediaConfig(MediaType.ANIME);
+export const animeMediaConfig = createTvMediaConfig(MediaType.ANIME, animeMetadataFilters);

@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.9.0](https://github.com/vincedelmas/MyLists/compare/v4.8.0...v4.9.0) (2026-12-02)
+
+
+### Features
+
+* **admin:** decouple admin from core app and create book curation system ([dbbf829](https://github.com/vincedelmas/MyLists/commit/dbbf8291ffb89ccae519a6e18c76564f4ba9a41c))
+* **settings:** redesign settings layout ([c2ea0bc](https://github.com/vincedelmas/MyLists/commit/c2ea0bc898f0dc9eaa34365ef077001b173d0eea))
+
+
+### Performance Improvements
+
+* **db:** tune SQLite reads ([204f6b4](https://github.com/vincedelmas/MyLists/commit/204f6b4241ac8a683fa767b485739f3c419a9ea8))
+
+
+### Code Refactoring
+
+* **anime:** remove language and country filters and stats ([4bf27b6](https://github.com/vincedelmas/MyLists/commit/4bf27b6f7d81e1e3e2973e5fac96fcd4d12c5790))
+* **imports:** remove legacy status mapping from v3 parser ([1cac222](https://github.com/vincedelmas/MyLists/commit/1cac2225b4774dd52c61ef9ca0e9a090df96c038))
+
 ## [4.8.0](https://github.com/vincedelmas/MyLists/compare/v4.7.0...v4.8.0) (2026-12-01)
 
 

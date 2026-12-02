@@ -7,11 +7,10 @@ interface SettingsUnsavedBarProps {
     isDirty: boolean;
     isPending: boolean;
     onDiscard: () => void;
-    submitLabel?: string;
 }
 
 
-export function SettingsUnsavedBar({ isDirty, isPending, onDiscard, submitLabel = "Save changes" }: SettingsUnsavedBarProps) {
+export function SettingsUnsavedBar({ isDirty, isPending, onDiscard }: SettingsUnsavedBarProps) {
     useConfirmBlocker({
         cancelLabel: "Stay",
         confirmLabel: "Leave",
@@ -43,7 +42,7 @@ export function SettingsUnsavedBar({ isDirty, isPending, onDiscard, submitLabel 
                     Discard
                 </Button>
                 <FormSubmitButton size="sm" isLoading={isPending}>
-                    {submitLabel}
+                    Save changes
                 </FormSubmitButton>
             </div>
         </div>

@@ -1,18 +1,19 @@
-import React, {useId} from "react";
 import {EyeOff, ListOrdered, Shuffle} from "lucide-react";
+import {type Dispatch, type SetStateAction, useId} from "react";
 import {RadioGroup} from "@/lib/client/components/ui/radio-group";
 import {Controller, useFormContext, useWatch} from "react-hook-form";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {RadioOptionCard} from "@/lib/client/components/forms/RadioOptionCard";
 import {CuratedMediaManager} from "@/lib/client/components/user-settings/CuratedMediaManager";
 import {Field, FieldError, FieldGroup, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
-import {HighlightedMediaSearchItem, HighlightedMediaSettings, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
+import type {HighlightedMediaSearchItem, HighlightedMediaSettings, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
 
 
 interface TabCustomContentProps {
+    disabled?: boolean;
     activeTab: HighlightedMediaTab;
     previewCache: Record<string, HighlightedMediaSearchItem>;
-    setPreviewCache: React.Dispatch<React.SetStateAction<Record<string, HighlightedMediaSearchItem>>>;
+    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaSearchItem>>>;
 }
 
 
@@ -23,7 +24,7 @@ const modeOptions = [
 ] as const;
 
 
-export const TabCustomContent = ({ activeTab, previewCache, setPreviewCache }: TabCustomContentProps) => {
+export const TabCustomContent = ({ activeTab, disabled, previewCache, setPreviewCache }: TabCustomContentProps) => {
     const fieldId = useId();
     const { control } = useFormContext<HighlightedMediaSettings>();
     const activeMode = useWatch({ control, name: `${activeTab}.mode` });
@@ -33,6 +34,7 @@ export const TabCustomContent = ({ activeTab, previewCache, setPreviewCache }: T
             <FormTextField
                 maxLength={50}
                 control={control}
+                disabled={disabled}
                 label="Section title"
                 id={`${fieldId}-title`}
                 name={`${activeTab}.title`}
@@ -44,13 +46,14 @@ export const TabCustomContent = ({ activeTab, previewCache, setPreviewCache }: T
                 control={control}
                 name={`${activeTab}.mode`}
                 render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
+                    <Field data-invalid={fieldState.invalid} data-disabled={disabled}>
                         <FieldSet>
                             <FieldLegend id={`${fieldId}-mode`} variant="label">
                                 What to show
                             </FieldLegend>
                             <RadioGroup
                                 value={field.value}
+                                disabled={disabled}
                                 onValueChange={field.onChange}
                                 aria-invalid={fieldState.invalid}
                                 aria-labelledby={`${fieldId}-mode`}
@@ -62,6 +65,7 @@ export const TabCustomContent = ({ activeTab, previewCache, setPreviewCache }: T
                                     return (
                                         <RadioOptionCard
                                             key={option.value}
+                                            disabled={disabled}
                                             value={option.value}
                                             description={option.description}
                                             id={`${fieldId}-mode-${option.value}`}

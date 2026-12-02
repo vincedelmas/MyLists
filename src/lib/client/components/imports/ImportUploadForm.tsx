@@ -34,8 +34,8 @@ const VALID_IMPORT_MEDIA_TYPES = new Set<string>(IMPORT_MEDIA_TYPES);
 const DEV_LOCALHOST_ORIGIN_RE = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
 const INVALID_ENVELOPE_MESSAGE =
-    `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. Export from Settings > Export & Cleanup or convert your export 
-    using the Import Converter above.`;
+    `Not a MyLists JSON v${MYLISTS_IMPORT_VERSION} file. ` +
+    "Export from Settings > Export & Cleanup or convert your export using the Import Converter above.";
 
 
 interface ImportFilePreview {

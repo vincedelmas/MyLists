@@ -23,11 +23,8 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/security")({
-    context: () => ({
-        accountSecurityOptions,
-    }),
     loader: ({ context }) => {
-        return context.queryClient.query({ ...context.accountSecurityOptions, staleTime: "static" });
+        return context.queryClient.query({ ...accountSecurityOptions, staleTime: "static" });
     },
     component: SecurityAccountPage,
 });
@@ -35,7 +32,6 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/security"
 
 function SecurityAccountPage() {
     const { currentUser, clearSession, signOut } = useAuth();
-    const { accountSecurityOptions } = Route.useRouteContext();
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const passwordMutation = usePasswordSettingsMutation({ noErrorToast: true });
 
@@ -296,8 +292,8 @@ function SecurityAccountPage() {
                                 </DialogDescription>
                             </DialogHeader>
 
-                            {hasPassword ?
-                                <FieldGroup>
+                            <FieldGroup>
+                                {hasPassword ?
                                     <FormTextField
                                         type="password"
                                         name="currentPassword"
@@ -307,9 +303,7 @@ function SecurityAccountPage() {
                                         disabled={deleteAccountMutation.isPending}
                                         rules={{ required: "Current password is required." }}
                                     />
-                                </FieldGroup>
-                                :
-                                <FieldGroup>
+                                    :
                                     <FormTextField
                                         spellCheck={false}
                                         autoComplete="off"
@@ -319,8 +313,8 @@ function SecurityAccountPage() {
                                         disabled={deleteAccountMutation.isPending}
                                         rules={{ validate: (val) => val === "DELETE" || "Type DELETE to confirm account deletion." }}
                                     />
-                                </FieldGroup>
-                            }
+                                }
+                            </FieldGroup>
 
                             <FormError/>
                             <DialogFooter>
@@ -328,10 +322,7 @@ function SecurityAccountPage() {
                                     type="button"
                                     variant="secondary"
                                     disabled={deleteAccountMutation.isPending}
-                                    onClick={() => {
-                                        deleteForm.reset();
-                                        setDeleteDialogOpen(false);
-                                    }}
+                                    onClick={() => onDeleteDialogOpenChange(false)}
                                 >
                                     Cancel
                                 </Button>

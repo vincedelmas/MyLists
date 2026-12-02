@@ -22,9 +22,13 @@ export function FormSwitchField<T extends FieldValues, TName extends FieldPathBy
 
     const generatedId = useId();
     const switchId = id ?? generatedId;
-    const descriptionId = description ? `${switchId}-description` : undefined;
     const { field, fieldState } = useController({ control, name });
     const isDisabled = disabled || field.disabled;
+
+    const describedBy = [
+        description ? `${switchId}-description` : undefined,
+        fieldState.error?.message ? `${switchId}-error` : undefined,
+    ].filter(Boolean).join(" ") || undefined;
 
     return (
         <Field
@@ -38,11 +42,14 @@ export function FormSwitchField<T extends FieldValues, TName extends FieldPathBy
                     {label}
                 </FieldLabel>
                 {description &&
-                    <FieldDescription id={descriptionId}>
+                    <FieldDescription id={`${switchId}-description`}>
                         {description}
                     </FieldDescription>
                 }
-                <FieldError errors={[fieldState.error]}/>
+                <FieldError
+                    id={`${switchId}-error`}
+                    errors={[fieldState.error]}
+                />
             </FieldContent>
             <Switch
                 id={switchId}
@@ -53,7 +60,7 @@ export function FormSwitchField<T extends FieldValues, TName extends FieldPathBy
                 checked={field.value}
                 aria-invalid={fieldState.invalid}
                 onCheckedChange={field.onChange}
-                aria-describedby={descriptionId}
+                aria-describedby={describedBy}
             />
         </Field>
     );

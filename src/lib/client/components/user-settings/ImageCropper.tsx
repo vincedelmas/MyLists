@@ -1,7 +1,8 @@
 import {UploadCloud} from "lucide-react";
-import Cropper, {Area} from "react-easy-crop";
-import React, {useId, useRef, useState} from "react";
+import Cropper, {type Area} from "react-easy-crop";
+import {toast} from "@/lib/client/components/ui/toast";
 import {Button} from "@/lib/client/components/ui/button";
+import {type ChangeEvent, useId, useRef, useState} from "react";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 
 
@@ -69,25 +70,31 @@ export function ImageCropperDialog(props: ImageCropperDialogProps) {
         onOpenChange(nextOpen);
     };
 
-    const onFileChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const onFileChange = (ev: ChangeEvent<HTMLInputElement>) => {
         const file = ev.target.files?.[0];
+        ev.target.value = "";
         if (!file) return;
 
         const reader = new FileReader();
         reader.onload = () => {
             const dataUrl = reader.result as string;
-            const img = new window.Image();
 
-            img.onload = () => {
-                setState({
-                    zoom: 1,
-                    imageSrc: dataUrl,
-                    crop: { x: 0, y: 0 },
-                    croppedAreaPixels: null,
-                    imageWidth: img.naturalWidth,
+            createImage(dataUrl)
+                .then((img) => {
+                    setState({
+                        zoom: 1,
+                        imageSrc: dataUrl,
+                        crop: { x: 0, y: 0 },
+                        croppedAreaPixels: null,
+                        imageWidth: img.naturalWidth,
+                    });
+                })
+                .catch(() => {
+                    toast.add({ title: "Could not load the selected image.", type: "error" });
                 });
-            };
-            img.src = dataUrl;
+        };
+        reader.onerror = () => {
+            toast.add({ title: "Could not read the selected file.", type: "error" });
         };
         reader.readAsDataURL(file);
     };
@@ -126,6 +133,9 @@ export function ImageCropperDialog(props: ImageCropperDialogProps) {
             onCropApplied(new File([croppedBlob], `${fileName}.jpg`, { type: "image/jpeg" }));
             resetState();
             onOpenChange(false);
+        }
+        catch {
+            toast.add({ title: "Could not crop the selected image.", type: "error" });
         }
         finally {
             setIsApplying(false);

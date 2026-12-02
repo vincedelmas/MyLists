@@ -24,12 +24,9 @@ import {SEARCH_PROVIDERS} from "@/lib/client/components/navbar/navbar-search";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {SettingsUnsavedBar} from "@/lib/client/components/user-settings/SettingsUnsavedBar";
 import {useListSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
-import {Field, FieldDescription, FieldError, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
 import {ALL_MEDIA_TYPES, RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
-
-
-type ToggleableMediaType = Extract<keyof ListSettings, MediaType>;
+import {Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet, FieldTitle} from "@/lib/client/components/ui/field";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/lists")({
@@ -37,13 +34,13 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/lists")({
 });
 
 
-const isToggleableMediaType = (mt: MediaType): mt is ToggleableMediaType => TOGGLEABLE_MEDIA_TYPES.includes(mt);
-
-
 const FEELING_PREVIEW_ITEMS = getFeelingList({ size: 13 }).slice(1);
 const NOTIFICATION_TYPES = new Set<MediaType>(RELEASE_NOTIFICATION_MEDIA_TYPES);
-const TOGGLEABLE_MEDIA_TYPES: readonly MediaType[] = [MediaType.ANIME, MediaType.GAMES, MediaType.BOOKS, MediaType.MANGA];
+const TOGGLEABLE_MEDIA_TYPES = [MediaType.ANIME, MediaType.GAMES, MediaType.BOOKS, MediaType.MANGA] as const;
 const MATRIX_GRID_CLASS = "grid grid-cols-[minmax(0,1fr)_5.75rem_5rem] items-center px-4 sm:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem]";
+
+type ToggleableMediaType = (typeof TOGGLEABLE_MEDIA_TYPES)[number];
+const isToggleableMediaType = (mt: MediaType): mt is ToggleableMediaType => (TOGGLEABLE_MEDIA_TYPES as readonly MediaType[]).includes(mt);
 
 
 function ListsDisplaySettingsPage() {
@@ -216,46 +213,51 @@ function ListsDisplaySettingsPage() {
                             control={form.control}
                             render={({ field, fieldState }) => (
                                 <Field data-invalid={fieldState.invalid} data-disabled={listSettingsMutation.isPending}>
-                                    <FieldLabel>Rating System</FieldLabel>
-                                    <RadioGroup
-                                        value={field.value}
-                                        aria-label="Rating system"
-                                        aria-invalid={fieldState.invalid}
-                                        onValueChange={(value) => {
-                                            if (value) field.onChange(value);
-                                        }}
-                                        className="grid gap-3 sm:grid-cols-2"
-                                    >
-                                        <RadioOptionCard
-                                            value={RatingSystemType.SCORE}
-                                            id={`${fieldId}-rating-score`}
-                                            description="Numerical rating from 0 to 10 in 0.5 increments."
-                                            label={
-                                                <>
-                                                    <span>Score</span>
-                                                    <Badge variant="outline" className="tabular-nums">8.5 / 10</Badge>
-                                                </>
-                                            }
-                                        />
+                                    <FieldSet>
+                                        <FieldLegend id={`${fieldId}-rating-system`} variant="label">
+                                            Rating System
+                                        </FieldLegend>
+                                        <RadioGroup
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                            aria-invalid={fieldState.invalid}
+                                            className="grid gap-3 sm:grid-cols-2"
+                                            disabled={listSettingsMutation.isPending}
+                                            aria-labelledby={`${fieldId}-rating-system`}
+                                        >
+                                            <RadioOptionCard
+                                                value={RatingSystemType.SCORE}
+                                                id={`${fieldId}-rating-score`}
+                                                disabled={listSettingsMutation.isPending}
+                                                description="Numerical rating from 0 to 10 in 0.5 increments."
+                                                label={
+                                                    <>
+                                                        <span>Score</span>
+                                                        <Badge variant="outline" className="tabular-nums">8.5 / 10</Badge>
+                                                    </>
+                                                }
+                                            />
 
-                                        <RadioOptionCard
-                                            value={RatingSystemType.FEELING}
-                                            id={`${fieldId}-rating-feeling`}
-                                            description="Emoticon-based rating with 6 different lvls."
-                                            label={
-                                                <>
-                                                    <span>Feeling</span>
-                                                    <span className="inline-flex items-center gap-1.5" aria-hidden="true">
-                                                        {FEELING_PREVIEW_ITEMS.map((item) =>
-                                                            <span key={item.label}>
-                                                                {item.value}
-                                                            </span>
-                                                        )}
-                                                    </span>
-                                                </>
-                                            }
-                                        />
-                                    </RadioGroup>
+                                            <RadioOptionCard
+                                                value={RatingSystemType.FEELING}
+                                                id={`${fieldId}-rating-feeling`}
+                                                disabled={listSettingsMutation.isPending}
+                                                description="Emoticon-based rating with 6 different levels."
+                                                label={
+                                                    <>
+                                                        <span>Feeling</span>
+                                                        <span className="inline-flex items-center gap-1.5" aria-hidden="true">
+                                                            {FEELING_PREVIEW_ITEMS.map((item) =>
+                                                                <span key={item.label}>
+                                                                    {item.value}
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </>
+                                                }
+                                            />
+                                        </RadioGroup>
+                                    </FieldSet>
                                     <FieldError errors={[fieldState.error]}/>
                                 </Field>
                             )}
@@ -267,11 +269,14 @@ function ListsDisplaySettingsPage() {
                                 control={form.control}
                                 render={({ field, fieldState }) => (
                                     <Field data-invalid={fieldState.invalid} data-disabled={listSettingsMutation.isPending}>
-                                        <FieldLabel>Default List View Mode</FieldLabel>
+                                        <FieldTitle id={`${fieldId}-view-mode`}>
+                                            Default List View Mode
+                                        </FieldTitle>
                                         <ToggleGroup
                                             spacing={0}
                                             variant="brand"
-                                            aria-label="Default list view mode"
+                                            disabled={listSettingsMutation.isPending}
+                                            aria-labelledby={`${fieldId}-view-mode`}
                                             value={[field.value ? "grid" : "table"]}
                                             onValueChange={(values) => {
                                                 if (!values.length) return;
@@ -304,6 +309,7 @@ function ListsDisplaySettingsPage() {
                                         <Select
                                             value={field.value}
                                             items={searchSelectorItems}
+                                            disabled={listSettingsMutation.isPending}
                                             onValueChange={(value) => {
                                                 if (value !== null) field.onChange(value);
                                             }}
@@ -335,25 +341,23 @@ function ListsDisplaySettingsPage() {
                         </div>
 
                         <div className="divide-y border-t">
-                            <div className="py-4">
-                                <FormSwitchField
-                                    control={form.control}
-                                    name="hideAggregateRatings"
-                                    disabled={listSettingsMutation.isPending}
-                                    label="Hide external and community ratings"
-                                    description="Hide external ratings (TMDB, IGDB etc.) and MyLists community ratings. Hover to reveal, or tap on mobile to toggle."
-                                />
-                            </div>
+                            <FormSwitchField
+                                className="py-4"
+                                control={form.control}
+                                name="hideAggregateRatings"
+                                disabled={listSettingsMutation.isPending}
+                                label="Hide external and community ratings"
+                                description="Hide external ratings (TMDB, IGDB etc.) and MyLists community ratings. Hover to reveal, or tap on mobile to toggle."
+                            />
 
-                            <div className="pt-4">
-                                <FormSwitchField
-                                    control={form.control}
-                                    name="autoMoveCompletedTvToOnHold"
-                                    disabled={listSettingsMutation.isPending}
-                                    label="Move completed shows to On Hold"
-                                    description="When a new season is detected for a completed series or anime, automatically change its status to On Hold."
-                                />
-                            </div>
+                            <FormSwitchField
+                                className="pt-4"
+                                control={form.control}
+                                name="autoMoveCompletedTvToOnHold"
+                                disabled={listSettingsMutation.isPending}
+                                label="Move completed shows to On Hold"
+                                description="When a new season is detected for a completed series or anime, automatically change its status to On Hold."
+                            />
                         </div>
                     </section>
                 </FieldSet>

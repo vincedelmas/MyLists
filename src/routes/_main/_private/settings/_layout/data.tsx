@@ -142,11 +142,12 @@ function ExportDataSection() {
                             <Select
                                 items={mediaTypesForExport}
                                 value={selectedListForExport}
+                                disabled={downloadListAsCSVMutation.isPending}
                                 onValueChange={(value) => {
                                     if (value !== null) setSelectedListForExport(value as MediaType);
                                 }}
                             >
-                                <SelectTrigger id="list-export-select" size="sm" className="w-32 text-xs">
+                                <SelectTrigger size="sm" aria-label="List to export" className="w-32 text-xs">
                                     <SelectValue/>
                                 </SelectTrigger>
                                 <SelectContent>
@@ -197,7 +198,7 @@ function ActivityCleanupSection() {
 
     const form = useForm<BulkHideActivityInput, unknown, BulkHideActivity>({
         resolver: zodResolver(bulkHideActivitySchema),
-        values: {
+        defaultValues: {
             mediaType: "all",
             startDate: accountCreatedAt,
             endDate: shiftDateInputValue(accountCreatedAt, { days: 60, max: today }),
@@ -287,6 +288,7 @@ function ActivityCleanupSection() {
                                     <Select
                                         items={mediaTypeItems}
                                         value={field.value ?? "all"}
+                                        disabled={bulkMutation.isPending}
                                         onValueChange={(value) => {
                                             if (value !== null) field.onChange(value);
                                         }}

@@ -56,10 +56,10 @@ function SettingsLayout() {
                                             key={item.id}
                                             activeOptions={{ exact: false, includeSearch: false }}
                                             activeProps={{ className: "border-brand/35 bg-brand/10 text-foreground" }}
-                                            className="group flex shrink-0 items-center gap-2.5 rounded-lg border border-transparent
-                                            px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/70
-                                            hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40
-                                            md:w-full"
+                                            inactiveProps={{ className: "border-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground" }}
+                                            className="group flex shrink-0 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-sm
+                                            font-medium transition-colors focus-visible:outline-none focus-visible:ring-2
+                                            focus-visible:ring-brand/40 md:w-full"
                                         >
                                             <Icon className="size-4 shrink-0 transition-colors group-aria-[current=page]:text-brand"/>
                                             <span className="whitespace-nowrap">

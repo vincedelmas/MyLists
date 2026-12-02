@@ -15,12 +15,12 @@ import {profileCustomizationSettingsSchema} from "@/lib/schemas";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
-import {FormSwitchField} from "@/lib/client/components/forms/FormSwitchField";
 import {profileCustomOptions} from "@/lib/client/react-query/query-options";
+import {FormSwitchField} from "@/lib/client/components/forms/FormSwitchField";
+import {type FieldErrors, FormProvider, useForm, useWatch} from "react-hook-form";
 import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
 import {TabCustomContent} from "@/lib/client/components/user-settings/TabCustomContent";
 import {SettingsUnsavedBar} from "@/lib/client/components/user-settings/SettingsUnsavedBar";
-import {type FieldErrors, FormProvider, useForm, useWatch} from "react-hook-form";
 import {useProfileCustomMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
 import {
     HIGHLIGHTED_MEDIA_TABS,
@@ -32,11 +32,8 @@ import {
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/showcase")({
-    context: () => ({
-        profileCustomQueryOptions: profileCustomOptions,
-    }),
     loader: ({ context }) => {
-        return context.queryClient.query({ ...context.profileCustomQueryOptions, staleTime: "static" });
+        return context.queryClient.query({ ...profileCustomOptions, staleTime: "static" });
     },
     component: ProfileShowcasePage,
 });
@@ -44,8 +41,7 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/showcase"
 
 function ProfileShowcasePage() {
     const { currentUser } = useAuth();
-    const { profileCustomQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(profileCustomQueryOptions).data;
+    const apiData = useSuspenseQuery(profileCustomOptions).data;
     const mutation = useProfileCustomMutation({ noErrorToast: true });
     const [activeTab, setActiveTab] = useState<HighlightedMediaTab>("overview");
     const [localPreviewCache, setLocalPreviewCache] = useState<Record<string, HighlightedMediaSearchItem>>({});
@@ -55,15 +51,20 @@ function ProfileShowcasePage() {
 
     const form = useForm<ProfileCustomizationSettings, unknown, ProfileCustomizationSettings>({
         resolver: zodResolver<ProfileCustomizationSettings, unknown, ProfileCustomizationSettings>(profileCustomizationSettingsSchema),
-        values: cloneSettings(apiData.settings),
+        values: structuredClone(apiData.settings),
     });
 
     const allFormValues = useWatch({ control: form.control });
-    const combinedPreviewCache = { ...buildPreviewCache(apiData.previews), ...localPreviewCache };
+    const combinedPreviewCache = {
+        ...Object.fromEntries(
+            Object.values(apiData.previews).flatMap(({ items }) => items.map((item) => [toItemKey(item), item])),
+        ),
+        ...localPreviewCache,
+    };
 
     const handleDiscard = () => {
         setLocalPreviewCache({});
-        form.reset(cloneSettings(apiData.settings));
+        form.reset(structuredClone(apiData.settings));
     };
 
     const onSubmit = (formData: ProfileCustomizationSettings) => {
@@ -73,7 +74,7 @@ function ProfileShowcasePage() {
             },
             onSuccess: () => {
                 setLocalPreviewCache({});
-                form.reset(cloneSettings(formData));
+                form.reset(structuredClone(formData));
                 toast.add({ title: "Customization updated", type: "success" });
             },
         });
@@ -148,6 +149,7 @@ function ProfileShowcasePage() {
                         <TabCustomContent
                             key={activeTab}
                             activeTab={activeTab}
+                            disabled={mutation.isPending}
                             previewCache={combinedPreviewCache}
                             setPreviewCache={setLocalPreviewCache}
                         />
@@ -165,22 +167,6 @@ function ProfileShowcasePage() {
         </FormProvider>
     );
 }
-
-
-const cloneSettings = (settings: ProfileCustomizationSettings) => {
-    return JSON.parse(JSON.stringify(settings)) as ProfileCustomizationSettings;
-};
-
-
-const buildPreviewCache = (previews: Record<string, { items: HighlightedMediaSearchItem[] }>) => {
-    return Object.values(previews).reduce<Record<string, HighlightedMediaSearchItem>>(
-        (acc, tabPreview) => {
-            tabPreview.items.forEach((item) => {
-                acc[toItemKey(item)] = item;
-            });
-            return acc;
-        }, {});
-};
 
 
 const getFirstErrorMessage = (error: unknown): string | undefined => {

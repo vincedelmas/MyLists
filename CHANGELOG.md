@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.9.1](https://github.com/vincedelmas/MyLists/compare/v4.9.0...v4.9.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **imports:** default active TV imports to S01.E01 and clamp episode progress ([e6c41ad](https://github.com/vincedelmas/MyLists/commit/e6c41ad0908c377a9d67b4091683316a6c152fcf))
+
 ## [4.9.0](https://github.com/vincedelmas/MyLists/compare/v4.8.0...v4.9.0) (2026-12-02)
 
 

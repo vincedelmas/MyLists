@@ -4,20 +4,10 @@ import {ParsedImport, ParsedImportItem} from "@/lib/types/imports.types";
 import {autoTvImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {MYLISTS_FORMAT_ERROR, myListsImportEnvelopeSchema} from "@/lib/server/domain/imports/mylists-format";
-import {ApiProviderType, ImportItemStatus, type ImportMediaType, Status} from "@/lib/utils/enums";
+import {ApiProviderType, ImportItemStatus, type ImportMediaType} from "@/lib/utils/enums";
 
 
 const validImportMediaTypes = new Set<string>(IMPORT_MEDIA_TYPES);
-
-
-const legacyStatuses: Record<string, Status> = {
-    "Plan to Watch": Status.PLANNED,
-    "Plan to Play": Status.PLANNED,
-    "Plan to Read": Status.PLANNED,
-    Watching: Status.IN_PROGRESS,
-    Reading: Status.IN_PROGRESS,
-    Playing: Status.IN_PROGRESS,
-};
 
 
 const parseApiProvider = (value: unknown) => {
@@ -109,14 +99,7 @@ export const parseMyListsJson = (contents: string): ParsedImport => {
             };
         }
 
-        const normalizedStatus = typeof record.status === "string"
-            ? legacyStatuses[record.status] ?? record.status
-            : record.status;
-
-        const parsedItem = getImportItemSchema(mediaType).safeParse({
-            ...record,
-            status: normalizedStatus,
-        });
+        const parsedItem = getImportItemSchema(mediaType).safeParse(record);
 
         if (!parsedItem.success) {
             return {

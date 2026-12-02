@@ -11,6 +11,8 @@ sqlite.run("PRAGMA busy_timeout = 10000");
 sqlite.run("PRAGMA foreign_keys = ON");
 sqlite.run("PRAGMA journal_mode = WAL");
 sqlite.run("PRAGMA synchronous = NORMAL");
+sqlite.run("PRAGMA temp_store = MEMORY");
+sqlite.run("PRAGMA cache_size = -64000");
 
 
 const getDbConnection = createServerOnlyFn(() => {

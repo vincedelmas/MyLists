@@ -1,207 +1,239 @@
-import Cropper, {Area} from "react-easy-crop";
-import React, {useEffect, useState} from "react";
-import {Input} from "@/lib/client/components/ui/input";
+import {UploadCloud} from "lucide-react";
+import Cropper, {type Area} from "react-easy-crop";
+import {toast} from "@/lib/client/components/ui/toast";
 import {Button} from "@/lib/client/components/ui/button";
-import {FieldDescription} from "@/lib/client/components/ui/field";
+import {type ChangeEvent, useId, useRef, useState} from "react";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 
 
-interface ImageCropperProps {
+interface ImageCropperDialogProps {
+    open: boolean;
+    title: string;
     aspect?: number;
-    inputId?: string;
     fileName: string;
-    "aria-invalid"?: boolean;
+    description: string;
     sliceHeight?: number;
-    resultClassName?: string;
     cropShape: "round" | "rect";
     onCropApplied: (file: File) => void;
+    onOpenChange: (open: boolean) => void;
 }
 
 
 interface CropState {
     zoom: number;
-    open: boolean;
     imageSrc: string;
-    showResult: boolean;
     imageWidth: number | null;
-    croppedImage: Blob | null;
-    imageHeight: number | null;
     crop: { x: number; y: number };
     croppedAreaPixels: Area | null;
 }
 
 
-export const ImageCropper = ({ aspect, inputId, fileName, sliceHeight, cropShape, onCropApplied, resultClassName = "", "aria-invalid": ariaInvalid }: ImageCropperProps) => {
-    const [croppedImageUrl, setCroppedImageUrl] = useState("");
-    const [state, setState] = useState<CropState>({
-        zoom: 1,
-        open: true,
-        imageSrc: "",
-        imageWidth: null,
-        imageHeight: null,
-        showResult: false,
-        croppedImage: null,
-        crop: { x: 0, y: 0 },
-        croppedAreaPixels: null,
+const INITIAL_STATE: CropState = {
+    zoom: 1,
+    imageSrc: "",
+    imageWidth: null,
+    crop: { x: 0, y: 0 },
+    croppedAreaPixels: null,
+};
+
+
+const createImage = (url: string): Promise<HTMLImageElement> => {
+    return new Promise((resolve, reject) => {
+        const image = new window.Image();
+        image.addEventListener("load", () => resolve(image));
+        image.addEventListener("error", reject);
+        image.src = url;
     });
+};
 
-    useEffect(() => {
-        if (!state.croppedImage) return;
 
-        const url = URL.createObjectURL(state.croppedImage);
-        setCroppedImageUrl(url);
+export function ImageCropperDialog(props: ImageCropperDialogProps) {
+    const { open, title, aspect, fileName, cropShape, description, sliceHeight, onOpenChange, onCropApplied } = props;
 
-        return () => URL.revokeObjectURL(url);
-    }, [state.croppedImage]);
+    const inputId = useId();
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [state, setState] = useState<CropState>(INITIAL_STATE);
+    const [isApplying, setIsApplying] = useState(false);
 
-    const computedAspect = (sliceHeight && state.imageWidth) ? state.imageWidth / sliceHeight : aspect ?? 1;
+    const computedAspect = (sliceHeight && state.imageWidth)
+        ? state.imageWidth / sliceHeight
+        : aspect ?? 1;
 
-    const createImage = (url: string): Promise<HTMLImageElement> => {
-        return new Promise((resolve, reject) => {
-            const image = new window.Image();
-            image.addEventListener("load", () => resolve(image));
-            image.addEventListener("error", reject);
-            image.src = url;
-        });
+    const resetState = () => {
+        setState(INITIAL_STATE);
+        if (inputRef.current) inputRef.current.value = "";
     };
 
-    const getCroppedImg = async (imageSrc: string, crop: Area) => {
-        const image = await createImage(imageSrc);
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-            throw new Error("Could not get canvas context");
-        }
-
-        // Slice mode output full width and fixed height
-        if (sliceHeight) {
-            canvas.height = sliceHeight;
-            canvas.width = image.naturalWidth;
-
-            ctx.drawImage(image, 0, crop.y, image.naturalWidth, crop.height, 0, 0, image.naturalWidth, sliceHeight);
-        }
-        else {
-            // Normal crop mode (profile picture)
-            canvas.width = crop.width;
-            canvas.height = crop.height;
-
-            ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
-        }
-
-        return new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob((blob) => {
-                if (blob) {
-                    resolve(blob);
-                }
-                else {
-                    reject(new Error("Canvas is empty"));
-                }
-            }, "image/jpeg");
-        });
+    const handleOpenChange = (nextOpen: boolean) => {
+        if (isApplying) return;
+        if (!nextOpen) resetState();
+        onOpenChange(nextOpen);
     };
 
-    const onFileChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const onFileChange = (ev: ChangeEvent<HTMLInputElement>) => {
         const file = ev.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = () => {
-                const img = new window.Image();
-                img.onload = () => {
-                    setState((prev) => ({
-                        ...prev,
-                        open: true,
-                        showResult: false,
+        ev.target.value = "";
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+            const dataUrl = reader.result as string;
+
+            createImage(dataUrl)
+                .then((img) => {
+                    setState({
+                        zoom: 1,
+                        imageSrc: dataUrl,
+                        crop: { x: 0, y: 0 },
+                        croppedAreaPixels: null,
                         imageWidth: img.naturalWidth,
-                        imageHeight: img.naturalHeight,
-                        imageSrc: reader.result as string,
-                    }));
-                };
-                img.src = reader.result as string;
-            };
-            reader.readAsDataURL(file);
+                    });
+                })
+                .catch(() => {
+                    toast.add({ title: "Could not load the selected image.", type: "error" });
+                });
+        };
+        reader.onerror = () => {
+            toast.add({ title: "Could not read the selected file.", type: "error" });
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleApplyCrop = async () => {
+        if (!state.croppedAreaPixels || !state.imageSrc || isApplying) return;
+
+        setIsApplying(true);
+
+        try {
+            const image = await createImage(state.imageSrc);
+            const canvas = document.createElement("canvas");
+
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("Could not get canvas context");
+
+            const crop = state.croppedAreaPixels;
+            if (sliceHeight) {
+                canvas.height = sliceHeight;
+                canvas.width = image.naturalWidth;
+                ctx.drawImage(image, 0, crop.y, image.naturalWidth, crop.height, 0, 0, image.naturalWidth, sliceHeight);
+            }
+            else {
+                canvas.width = crop.width;
+                canvas.height = crop.height;
+                ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
+            }
+
+            const croppedBlob = await new Promise<Blob>((resolve, reject) => {
+                canvas.toBlob((blob) => {
+                    if (blob) resolve(blob);
+                    else reject(new Error("Canvas is empty"));
+                }, "image/jpeg");
+            });
+
+            onCropApplied(new File([croppedBlob], `${fileName}.jpg`, { type: "image/jpeg" }));
+            resetState();
+            onOpenChange(false);
         }
-    };
-
-    const onCropComplete = (_: Area, croppedAreaPixels: Area) => {
-        setState((prev) => ({ ...prev, croppedAreaPixels }));
-    };
-
-    const handleApplyCrop = async (ev: React.MouseEvent<HTMLButtonElement>) => {
-        ev.preventDefault();
-        if (!state.croppedAreaPixels) return;
-
-        const croppedImage = await getCroppedImg(state.imageSrc, state.croppedAreaPixels);
-        const croppedFile = new File([croppedImage], `${fileName}.jpg`, { type: "image/jpeg" });
-
-        onCropApplied(croppedFile);
-        setState((prev) => ({ ...prev, open: false, croppedImage, showResult: true }));
-    };
-
-    const handleEditCrop = () => {
-        setState((prev) => ({ ...prev, open: true, showResult: false }));
+        catch {
+            toast.add({ title: "Could not crop the selected image.", type: "error" });
+        }
+        finally {
+            setIsApplying(false);
+        }
     };
 
     return (
-        <div>
-            <div>
-                <Input
+        <Dialog open={open} onOpenChange={handleOpenChange}>
+            <DialogContent className="sm:max-w-lg" showCloseButton={!isApplying}>
+                <DialogHeader>
+                    <DialogTitle>
+                        {title}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {description}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <input
                     type="file"
                     id={inputId}
+                    ref={inputRef}
                     accept="image/*"
+                    className="sr-only"
                     onChange={onFileChange}
-                    aria-invalid={ariaInvalid}
-                    className="file:text-muted-foreground cursor-pointer"
                 />
-                <FieldDescription className="mt-1">
-                    Choose an image to crop and resize.
-                </FieldDescription>
-            </div>
-            {(state.imageSrc && state.open) &&
-                <div className="space-y-4 mt-6 bg-card rounded-lg p-3">
-                    <div>
-                        <h4 className="font-medium">
-                            Crop Your Image
-                        </h4>
-                        <div className="text-sm text-muted-foreground">
-                            You can zoom in and out and drag the image around.
+
+                {!state.imageSrc ?
+                    <label
+                        htmlFor={inputId}
+                        className="group flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl
+                        border border-dashed border-muted-foreground/40 bg-muted/25 p-6 text-center transition
+                        hover:border-brand hover:bg-brand/5"
+                    >
+                        <UploadCloud className="size-8 text-muted-foreground transition group-hover:text-brand"/>
+                        <span className="text-sm font-medium text-foreground">
+                            Click to choose an image
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                            JPG, PNG, or WebP · Max 10 MB
+                        </span>
+                    </label>
+                    :
+                    <div className="space-y-3">
+                        <div className="relative h-64 w-full overflow-hidden rounded-lg bg-muted">
+                            <Cropper
+                                minZoom={1}
+                                crop={state.crop}
+                                cropShape={cropShape}
+                                image={state.imageSrc}
+                                aspect={computedAspect}
+                                showGrid={!sliceHeight}
+                                maxZoom={sliceHeight ? 1 : 3}
+                                zoom={sliceHeight ? 1 : state.zoom}
+                                onCropChange={(crop) => setState(prev => ({ ...prev, crop }))}
+                                onZoomChange={(zoom) => !sliceHeight && setState(prev => ({ ...prev, zoom }))}
+                                onCropComplete={(_, croppedAreaPixels) => setState(prev => ({ ...prev, croppedAreaPixels }))}
+                            />
                         </div>
+                        {!sliceHeight ?
+                            <label className="flex items-center gap-3 text-xs text-muted-foreground">
+                                <span>Zoom</span>
+                                <input
+                                    min={1} max={3}
+                                    value={state.zoom}
+                                    step={0.05} type="range"
+                                    className="flex-1 accent-primary"
+                                    onChange={(ev) => setState(prev => ({ ...prev, zoom: Number(ev.target.value) }))}
+                                />
+                            </label>
+                            :
+                            <p className="text-xs text-muted-foreground">
+                                Drag vertically to adjust the cover slice.
+                            </p>
+                        }
                     </div>
-                    <div className="relative h-60 w-full">
-                        <Cropper
-                            minZoom={1}
-                            crop={state.crop}
-                            cropShape={cropShape}
-                            image={state.imageSrc}
-                            aspect={computedAspect}
-                            showGrid={!sliceHeight}
-                            maxZoom={sliceHeight ? 1 : 3}
-                            onCropComplete={onCropComplete}
-                            zoom={sliceHeight ? 1 : state.zoom}
-                            onCropChange={(crop) => setState((prev) => ({ ...prev, crop }))}
-                            onZoomChange={(zoom) =>
-                                !sliceHeight && setState((prev) => ({ ...prev, zoom }))
-                            }
-                        />
-                    </div>
-                    <Button onClick={handleApplyCrop}>
-                        Apply Crop
+                }
+
+                <DialogFooter className="sm:items-center">
+                    {state.imageSrc &&
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isApplying}
+                            className="sm:mr-auto"
+                            onClick={() => inputRef.current?.click()}
+                        >
+                            Replace image
+                        </Button>
+                    }
+                    <Button type="button" variant="outline" disabled={isApplying} onClick={() => handleOpenChange(false)}>
+                        Cancel
                     </Button>
-                </div>
-            }
-            {(state.showResult && croppedImageUrl) &&
-                <div className="space-y-4 mt-4 bg-card rounded-lg p-3">
-                    <h4 className="font-medium">
-                        Selected Image
-                    </h4>
-                    <img
-                        alt={fileName}
-                        src={croppedImageUrl}
-                        className={resultClassName}
-                    />
-                    <Button onClick={handleEditCrop}>
-                        Edit Crop
+                    <Button type="button" onClick={() => void handleApplyCrop()} disabled={!state.croppedAreaPixels || isApplying}>
+                        Apply crop
                     </Button>
-                </div>
-            }
-        </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
-};
+}

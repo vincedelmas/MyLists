@@ -200,7 +200,7 @@ const UsernameNotice = ({ username, onDismiss }: { username: string; onDismiss: 
                     It may have been modified to fit MyLists or stay unique, and you can change it anytime.
                 </PopoverDescription>
             </PopoverHeader>
-            <Button size="sm" nativeButton={false} render={<Link to="/settings/general"/>}>
+            <Button size="sm" nativeButton={false} render={<Link to="/settings/profile"/>}>
                 Change in settings
                 <ArrowRight data-icon="inline-end" aria-hidden="true"/>
             </Button>

@@ -157,7 +157,7 @@ function ContinuePage() {
                         {isOwner &&
                             <EmptyContent>
                                 {data.mediaTypes.length === 0 ?
-                                    <Link to="/settings/content-lists" className={buttonVariants()}>
+                                    <Link to="/settings/lists" className={buttonVariants()}>
                                         Manage my lists
                                     </Link>
                                     :

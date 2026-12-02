@@ -88,7 +88,7 @@ function ImportListsOnboarding() {
                     </Button>
                     <Button
                         size="sm"
-                        variant="ghost"
+                        variant="hover"
                         nativeButton={false}
                         render={<Link to="/settings/imports"/>}
                     >

@@ -1,14 +1,16 @@
 import {clientEnv} from "@/env/client";
 import {Copy, Plug, Unplug} from "lucide-react";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {toast} from "@/lib/client/components/ui/toast";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Button} from "@/lib/client/components/ui/button";
+import {Separator} from "@/lib/client/components/ui/separator";
+import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
+import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import {connectedAppsOptions} from "@/lib/client/react-query/query-options/auth.options";
 import {useDisconnectAppMutation} from "@/lib/client/react-query/query-mutations/auth.mutations";
-import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
 
 const endpoint = new URL("/api/mcp", clientEnv.VITE_BASE_URL).href;
@@ -37,76 +39,90 @@ function ConnectedAppsPage() {
     };
 
     return (
-        <div className="flex flex-col gap-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>
-                        Your lists, through your assistant
-                    </CardTitle>
-                    <CardDescription>
-                        Use an assistant that supports custom MCP connections to track your lists through conversation.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                    <p className="text-sm">
-                        Add this connection address in your assistant, then sign in to MyLists and approve its access.
-                    </p>
-                    <code className="block select-all break-all rounded-md bg-muted p-3 text-sm">
+        <div className="flex w-full max-w-3xl flex-col gap-7">
+            <section className="space-y-4">
+                <SectionHeader
+                    title="Assistant Connection (MCP)"
+                    description="Add this connection address in an assistant that supports custom MCP connections, then sign in to MyLists and approve its access."
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-3.5 py-2.5">
+                    <code className="min-w-0 flex-1 select-all break-all font-mono text-sm text-foreground">
                         {endpoint}
                     </code>
-                </CardContent>
-                <CardFooter>
-                    <Button variant="outline" onClick={copyEndpoint}><Copy data-icon="inline-start"/>
+                    <Button size="sm" variant="outline" onClick={copyEndpoint}>
+                        <Copy data-icon="inline-start"/>
                         Copy address
                     </Button>
-                </CardFooter>
-            </Card>
-
-            {connections.length === 0 ?
-                <Alert>
-                    <Plug aria-hidden="true"/>
-                    <AlertTitle>
-                        No apps connected
-                    </AlertTitle>
-                    <AlertDescription>
-                        Apps you authorize will appear here. You can disconnect them at any time.
-                    </AlertDescription>
-                </Alert>
-                :
-                <div className="flex flex-col gap-3">
-                    {connections.map(connection => <Card key={connection.clientId} size="sm">
-                            <CardHeader>
-                                <CardTitle>
-                                    {connection.name || "Unnamed assistant"}
-                                </CardTitle>
-                                <CardDescription>
-                                    {connection.scopes.includes("mylists:write")
-                                        ? "Can read and update your lists, and save dynamic lists"
-                                        : "Can read your lists"
-                                    }
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="break-all text-xs text-muted-foreground">
-                                    {connection.clientId}
-                                </p>
-                            </CardContent>
-                            <CardFooter>
-                                <LoadingButton
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={mutation.isPending}
-                                    icon={<Unplug data-icon="inline-start"/>}
-                                    onClick={() => mutation.mutate(connection.clientId)}
-                                    isLoading={mutation.isPending && mutation.variables === connection.clientId}
-                                >
-                                    Disconnect
-                                </LoadingButton>
-                            </CardFooter>
-                        </Card>
-                    )}
                 </div>
-            }
+            </section>
+
+            <Separator/>
+
+            <section className="space-y-4">
+                <SectionHeader
+                    title="Authorized Apps"
+                    description="Apps you authorize appear here. You can disconnect them at any time."
+                    action={
+                        <Badge variant="secondary">
+                            {connections.length} connected
+                        </Badge>
+                    }
+                />
+
+                {connections.length === 0 ?
+                    <div className="rounded-xl border border-dashed py-8">
+                        <EmptyState
+                            icon={Plug}
+                            iconSize={26}
+                            message="No apps connected"
+                        />
+                    </div>
+                    :
+                    <div className="divide-y rounded-xl border bg-card">
+                        {connections.map((connection) => {
+                            const canWrite = connection.scopes.includes("mylists:write");
+
+                            return (
+                                <div
+                                    key={connection.clientId}
+                                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-4"
+                                >
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-sm font-medium text-foreground">
+                                                {connection.name || "Unnamed assistant"}
+                                            </span>
+                                            <Badge variant={canWrite ? "success" : "secondary"}>
+                                                {canWrite ? "Read & Write" : "Read only"}
+                                            </Badge>
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            {canWrite
+                                                ? "Can read and update your lists, and save dynamic lists"
+                                                : "Can read your lists"
+                                            }
+                                        </p>
+                                        <p className="break-all font-mono text-[11px] text-muted-foreground/80">
+                                            {connection.clientId}
+                                        </p>
+                                    </div>
+                                    <LoadingButton
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={mutation.isPending}
+                                        icon={<Unplug data-icon="inline-start"/>}
+                                        onClick={() => mutation.mutate(connection.clientId)}
+                                        isLoading={mutation.isPending && mutation.variables === connection.clientId}
+                                    >
+                                        Disconnect
+                                    </LoadingButton>
+                                </div>
+                            );
+                        })}
+                    </div>
+                }
+            </section>
         </div>
     );
 }

@@ -33,7 +33,7 @@ export type MyListsImportItemBase = {
 };
 
 export const MYLISTS_FORMAT_ERROR = `This file does not use the current MyLists JSON format (v${MYLISTS_IMPORT_VERSION}). ` +
-    `Export your lists from Settings > Content & Lists or convert external files at ${IMPORT_CONVERTER_URL}`;
+    `Export your lists from Settings > Export & Cleanup or convert external files at ${IMPORT_CONVERTER_URL}`;
 
 
 export const myListsImportEnvelopeSchema = z.object({

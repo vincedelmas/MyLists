@@ -3,12 +3,12 @@ import {Save} from "lucide-react";
 import {PrivacyType} from "@/lib/utils/enums";
 import type {CreateCollection} from "@/lib/schemas";
 import {Button} from "@/lib/client/components/ui/button";
-import {Switch} from "@/lib/client/components/ui/switch";
 import {Textarea} from "@/lib/client/components/ui/textarea";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {useConfirmBlocker} from "@/lib/client/hooks/use-confirm-blocker";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
+import {FormSwitchField} from "@/lib/client/components/forms/FormSwitchField";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Controller, FormProvider, type UseFormReturn} from "react-hook-form";
 import {RadioGroup, RadioGroupItem} from "@/lib/client/components/ui/radio-group";
@@ -159,33 +159,15 @@ export const CollectionEditor = ({ form, onSubmit, onCancel, submitLabel, isSubm
                                     }
                                 />
 
-                                <Controller
+                                <FormSwitchField
                                     name="ordered"
+                                    label="Ranked list"
                                     control={form.control}
-                                    render={({ field, fieldState }) =>
-                                        <Field
-                                            orientation="horizontal"
-                                            data-disabled={isSubmitting}
-                                            data-invalid={fieldState.invalid}
-                                            className="justify-between border-t pt-5"
-                                        >
-                                            <FieldContent>
-                                                <FieldLabel htmlFor={`${fieldId}-ordered`} className="text-sm font-semibold">
-                                                    Ranked list
-                                                </FieldLabel>
-                                                <FieldDescription className="text-xs">
-                                                    Show numbered ranks. Drag titles or use the arrows to change their order.
-                                                </FieldDescription>
-                                                <FieldError errors={[fieldState.error]}/>
-                                            </FieldContent>
-                                            <Switch
-                                                checked={field.value}
-                                                id={`${fieldId}-ordered`}
-                                                onCheckedChange={field.onChange}
-                                                aria-invalid={fieldState.invalid}
-                                            />
-                                        </Field>
-                                    }
+                                    disabled={isSubmitting}
+                                    id={`${fieldId}-ordered`}
+                                    className="border-t pt-5"
+                                    labelClassName="text-sm font-semibold"
+                                    description="Show numbered ranks. Drag titles or use the arrows to change their order."
                                 />
                             </FieldGroup>
                         </aside>

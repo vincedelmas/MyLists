@@ -2,9 +2,9 @@ import {Settings} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/lib/utils/enums";
-import {Card, CardContent} from "@/lib/client/components/ui/card";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {buttonVariants} from "@/lib/client/components/ui/button";
+import {Card, CardContent} from "@/lib/client/components/ui/card";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 
 
@@ -25,10 +25,7 @@ export const DisabledMediaListNotice = ({ mediaType, compact = false }: Disabled
                 <p className="text-xs text-muted-foreground">
                     Your {mediaType} list is disabled. To track this media, enable it in your settings.
                 </p>
-                <Link
-                    to="/settings/content-lists"
-                    className={buttonVariants({ size: "sm", className: cn(!compact && "w-full") })}
-                >
+                <Link to="/settings/lists" className={buttonVariants({ size: "sm", className: cn(!compact && "w-full") })}>
                     <Settings/> Enable in Settings
                 </Link>
             </div>

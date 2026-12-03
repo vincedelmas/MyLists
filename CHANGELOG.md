@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.10.0](https://github.com/vincedelmas/MyLists/compare/v4.9.1...v4.10.0) (2026-12-03)
+
+
+### Features
+
+* **admin:** tighten book cover checks, upgrade cover previews, and log direct edits ([d42f67a](https://github.com/vincedelmas/MyLists/commit/d42f67a4b4a4153d33ba98bf9dd6163f47ad7dd1))
+
 ## [4.9.1](https://github.com/vincedelmas/MyLists/compare/v4.9.0...v4.9.1) (2026-12-02)
 
 

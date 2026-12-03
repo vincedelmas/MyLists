@@ -15,7 +15,6 @@ import {getServerMediaDefinition} from "@/lib/media-definitions/definition.regis
 import {AdminAnalyticsRepository} from "@/lib/server/domain/admin/admin-analytics.repository";
 import {AdminMonitoringRepository} from "@/lib/server/domain/admin/admin-monitoring.repository";
 import {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
-import {reconcileBookCurationOnCoverUpdated} from "@/lib/server/domain/maintenance/book-curation-reconciliation";
 import {AdminApiMonitoringParams, AdminAuthorMergeResult, AdminBookMergeResult, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
 import type {
     AdminBookCurationSearch,
@@ -92,32 +91,6 @@ export class AdminService {
         }
     }
 
-    async approveBookCoverSuggestion(suggestionId: number) {
-        const suggestion = AdminBookCurationRepository.getPendingCoverSuggestion(suggestionId);
-        if (!suggestion) {
-            throw new FormattedError("This cover suggestion is no longer pending. Refresh the list to continue.");
-        }
-
-        if (!AdminCoversRepository.hasMissingCover(MediaType.BOOKS, suggestion.bookId)) {
-            reconcileBookCurationOnCoverUpdated(suggestion.bookId);
-            throw new FormattedError("This book already has a cover. Refresh the list to continue.");
-        }
-
-        const { coverDirectory: dirSaveName } = getServerMediaDefinition(MediaType.BOOKS).identity;
-        const imageCover = await saveImageFromUrl({ imageUrl: suggestion.imageUrl, dirSaveName });
-
-        if (imageCover === "default.jpg") {
-            throw new FormattedError("Could not download this cover image. Dismiss the suggestion or set a cover manually.");
-        }
-
-        withTransaction(() => {
-            if (!AdminCoversRepository.updateMissingCover(MediaType.BOOKS, suggestion.bookId, imageCover)) {
-                throw new FormattedError("A cover has already been added to this book. Refresh the list to continue.");
-            }
-            reconcileBookCurationOnCoverUpdated(suggestion.bookId);
-        });
-    }
-
     getBookMergePreview({ targetBookId, sourceBookIds }: AdminMergeBooks) {
         const existing = AdminBookCurationRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
         const existingIds = new Set(existing.map(book => book.id));
@@ -180,14 +153,9 @@ export class AdminService {
             throw new FormattedError("Could not save this cover. Please choose another image.");
         }
 
-        withTransaction(() => {
-            if (!AdminCoversRepository.updateMissingCover(mediaType, mediaId, imageCover)) {
-                throw new FormattedError("A cover has already been added to this media. Refresh the queue to continue.");
-            }
-            if (mediaType === MediaType.BOOKS) {
-                reconcileBookCurationOnCoverUpdated(mediaId);
-            }
-        });
+        if (!AdminCoversRepository.updateMissingCover(mediaType, mediaId, imageCover)) {
+            throw new FormattedError("A cover has already been added to this media. Refresh the queue to continue.");
+        }
     }
 
     async getMediaOverview() {

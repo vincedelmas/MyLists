@@ -97,11 +97,10 @@ export const apiCallRollup = snakeCase.table("api_call_rollup", {
 ]);
 
 
-export type BookCurationSuggestionKind = "book_merge" | "author_merge" | "book_cover";
+export type BookCurationSuggestionKind = "book_merge" | "author_merge";
 export type AuthorMergeSuggestionPayload = { targetName: string; sourceNames: string[] };
 export type BookMergeSuggestionPayload = { targetBookId: number; sourceBookIds: number[] };
-export type BookCoverSuggestionPayload = { bookId: number; imageUrl: string; width?: number; height?: number };
-export type BookCurationSuggestionPayload = BookMergeSuggestionPayload | AuthorMergeSuggestionPayload | BookCoverSuggestionPayload;
+export type BookCurationSuggestionPayload = BookMergeSuggestionPayload | AuthorMergeSuggestionPayload;
 
 
 export const bookCurationSuggestion = snakeCase.table("book_curation_suggestion", {
@@ -116,16 +115,10 @@ export const bookCurationSuggestion = snakeCase.table("book_curation_suggestion"
 }, (table) => [
     uniqueIndex("ux_book_curation_suggestion_dedupe_key").on(table.dedupeKey),
     index("ix_book_curation_suggestion_kind_status_created_at").on(table.kind, table.status, table.createdAt),
-    check("book_curation_suggestion_kind_check", sql`${table.kind} IN ('book_merge', 'author_merge', 'book_cover')`),
+    check("book_curation_suggestion_kind_check", sql`${table.kind} IN ('book_merge', 'author_merge')`),
     check("book_curation_suggestion_status_check", sql`${table.status} IN ('pending', 'dismissed')`),
     check("book_curation_suggestion_payload_json_check", sql`json_valid(${table.payload})`),
 ]);
-
-
-export const bookCurationReview = snakeCase.table("book_curation_review", {
-    bookId: integer("book_id").primaryKey().notNull().references(() => books.id, { onDelete: "cascade" }),
-    reviewedAt: text("reviewed_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-});
 
 
 export const bookCurationEdit = snakeCase.table("book_curation_edit", {

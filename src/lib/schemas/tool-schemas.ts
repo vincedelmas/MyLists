@@ -70,20 +70,8 @@ const adminBookMetadataUpdateSchema = z.object({
 
 
 export const adminUpdateBooksInputSchema = z.object({
-    resetReviewed: z.boolean().optional(),
-    updates: z.array(adminBookMetadataUpdateSchema).max(100).optional(),
-    markReviewedBookIds: z.array(positiveIntFieldSchema).max(500).optional(),
-}).strict().superRefine((data, ctx) => {
-    const hasUpdates = (data.updates?.length ?? 0) > 0;
-    const hasMark = (data.markReviewedBookIds?.length ?? 0) > 0;
-
-    if (!hasUpdates && !hasMark && !data.resetReviewed) {
-        ctx.addIssue({ code: "custom", message: "Provide updates, markReviewedBookIds, or resetReviewed=true." });
-    }
-    if (data.resetReviewed && (hasUpdates || hasMark)) {
-        ctx.addIssue({ code: "custom", message: "Do not combine resetReviewed=true with updates or markReviewedBookIds." });
-    }
-});
+    updates: z.array(adminBookMetadataUpdateSchema).min(1).max(100),
+}).strict();
 
 
 const bookMergeProposalSchema = z.object({
@@ -116,19 +104,9 @@ const authorMergeProposalSchema = z.object({
 });
 
 
-const bookCoverProposalSchema = z.object({
-    bookId: positiveIntFieldSchema,
-    kind: z.literal("book_cover"),
-    reason: z.string().trim().min(1).max(500).optional(),
-    imageUrl: z.url().refine(value => /^https?:\/\//i.test(value), "Use an http(s) URL."),
-}).strict();
-
-
 export const adminProposeBookCurationInputSchema = z.object({
-    markReviewedBookIds: z.array(positiveIntFieldSchema).max(500).optional(),
     proposals: z.array(z.discriminatedUnion("kind", [
         bookMergeProposalSchema,
         authorMergeProposalSchema,
-        bookCoverProposalSchema,
     ])).min(1).max(100),
 }).strict();

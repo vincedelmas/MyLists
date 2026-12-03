@@ -1,6 +1,6 @@
-import {and, asc, eq, inArray, sql} from "drizzle-orm";
+import {asc, eq, inArray, sql} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {AuthorMergeSuggestionPayload, BookCoverSuggestionPayload, bookCurationSuggestion, BookMergeSuggestionPayload} from "@/lib/server/database/schema";
+import {AuthorMergeSuggestionPayload, bookCurationSuggestion, BookMergeSuggestionPayload} from "@/lib/server/database/schema";
 
 
 export const formatBookMergeDedupeKey = (bookIds: number[]) =>
@@ -9,10 +9,6 @@ export const formatBookMergeDedupeKey = (bookIds: number[]) =>
 
 export const formatAuthorMergeDedupeKey = (targetName: string, sourceNames: string[]) =>
     `author_merge:${[...new Set([targetName, ...sourceNames])].sort().join("|")}`;
-
-
-export const formatBookCoverDedupeKey = (bookId: number, imageUrl: string) =>
-    `book_cover:${bookId}:${imageUrl}`;
 
 
 export const reconcileBookCurationOnBookRemoval = (removedBookIds: number[], replacementBookId?: number) => {
@@ -24,34 +20,23 @@ export const reconcileBookCurationOnBookRemoval = (removedBookIds: number[], rep
     const rows = db
         .select({
             id: bookCurationSuggestion.id,
-            kind: bookCurationSuggestion.kind,
             status: bookCurationSuggestion.status,
             payload: bookCurationSuggestion.payload,
             dedupeKey: bookCurationSuggestion.dedupeKey,
         }).from(bookCurationSuggestion)
-        .where(inArray(bookCurationSuggestion.kind, ["book_merge", "book_cover"]))
+        .where(eq(bookCurationSuggestion.kind, "book_merge"))
         .orderBy(
             asc(sql<number>`CASE ${bookCurationSuggestion.status} WHEN 'pending' THEN 0 ELSE 1 END`),
             asc(bookCurationSuggestion.id),
         ).all();
 
     const deleteIds: number[] = [];
-    const mergeRows: { id: number; status: "pending" | "dismissed"; dedupeKey: string; payload: BookMergeSuggestionPayload }[] = [];
-
-    for (const row of rows) {
-        if (row.kind === "book_cover") {
-            const payload = row.payload as BookCoverSuggestionPayload;
-            if (removedIdSet.has(payload.bookId)) deleteIds.push(row.id);
-        }
-        else if (row.kind === "book_merge") {
-            mergeRows.push({
-                id: row.id,
-                status: row.status,
-                dedupeKey: row.dedupeKey,
-                payload: row.payload as BookMergeSuggestionPayload,
-            });
-        }
-    }
+    const mergeRows = rows.map(row => ({
+        id: row.id,
+        status: row.status,
+        dedupeKey: row.dedupeKey,
+        payload: row.payload as BookMergeSuggestionPayload,
+    }));
 
     const claimedKeys = new Set<string>();
     const affectedMerges: typeof mergeRows = [];
@@ -106,17 +91,6 @@ export const reconcileBookCurationOnBookRemoval = (removedBookIds: number[], rep
             .where(inArray(bookCurationSuggestion.id, deleteIds))
             .run();
     }
-};
-
-
-export const reconcileBookCurationOnCoverUpdated = (bookId: number) => {
-    getDbClient()
-        .delete(bookCurationSuggestion)
-        .where(and(
-            eq(bookCurationSuggestion.kind, "book_cover"),
-            sql`json_extract(${bookCurationSuggestion.payload}, '$.bookId') = ${bookId}`,
-        ))
-        .run();
 };
 
 

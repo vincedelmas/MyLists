@@ -56,14 +56,6 @@ const adminBooksSnapshotTables = {
         },
         query: "SELECT id, kind, dedupe_key, payload, reason, status, created_at, reviewed_at FROM book_curation_suggestion",
     },
-    book_curation_review: {
-        key: "book_id",
-        columns: {
-            book_id: "INTEGER NOT NULL",
-            reviewed_at: "TEXT NOT NULL",
-        },
-        query: "SELECT book_id, reviewed_at FROM book_curation_review",
-    },
 } as const;
 
 
@@ -73,8 +65,7 @@ export const ADMIN_BOOKS_QUERY_SCHEMA = [
         `${name} (${Object.entries(columns).map(([column, type]) => `${column} ${type}`).join(", ")}); PRIMARY KEY (${key}).`,
     ),
     "books.image_cover = 'default.jpg' means the book has no cover yet.",
-    "book_curation_review tracks books already inspected by curation runs (LEFT JOIN book_curation_review r ON r.book_id = b.id WHERE r.book_id IS NULL finds unreviewed books).",
-    "book_curation_suggestion.kind is 'book_merge' | 'author_merge' | 'book_cover'; status is 'pending' | 'dismissed'; payload is JSON (use json_extract(payload, '$.bookId') etc.).",
+    "book_curation_suggestion.kind is 'book_merge' | 'author_merge'; status is 'pending' | 'dismissed'; payload is JSON (use json_extract(payload, '$.targetBookId') etc.).",
     `Allowed book genres (max ${booksDefinition.maxGenres} per book): ${booksDefinition.genres.join(", ")}.`,
 ].join("\n");
 

@@ -22,7 +22,7 @@ export type AdminUpdateMediaCoverInput = z.input<typeof adminUpdateMediaCoverSch
 
 
 export const adminBookCurationSearchSchema = simpleSearchSchema.extend({
-    view: z.enum(["book-merges", "author-merges", "covers", "edits", "catalog"]).catch("book-merges"),
+    view: z.enum(["book-merges", "author-merges", "edits", "catalog"]).catch("book-merges"),
 });
 
 

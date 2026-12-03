@@ -147,13 +147,12 @@ describe("MediaMaintenanceRepository", () => {
             { id: 4, apiId: "b4", name: "Foundation", pages: 244, imageCover: "4.jpg" },
         ]).run();
 
-        // 2-book pending suggestion (1, 2), 3-book pending suggestion with target=2 (2, 1, 3), dismissed (2, 4), and cover for book 2
+        // 2-book pending suggestion (1, 2), 3-book pending suggestion with target=2 (2, 1, 3), and dismissed (2, 4)
         AdminBookCurationRepository.proposeBookCuration({
             proposals: [
                 { kind: "book_merge", targetBookId: 1, sourceBookIds: [2], reason: "Two-book group" },
                 { kind: "book_merge", targetBookId: 2, sourceBookIds: [1, 3], reason: "Three-book group" },
                 { kind: "book_merge", targetBookId: 4, sourceBookIds: [2], reason: "Dismissed group" },
-                { kind: "book_cover", bookId: 2, imageUrl: "https://example.com/dune.jpg", reason: "Clean cover" },
             ],
         });
         const dismissedId = db.select({ id: schema.bookCurationSuggestion.id })
@@ -168,7 +167,6 @@ describe("MediaMaintenanceRepository", () => {
         expect(queue).toMatchObject({
             kind: "book-merges",
             total: 1,
-            pendingCoversCount: 0,
             pendingBookMergesCount: 1,
             items: [{
                 targetBookId: 1,

@@ -86,15 +86,6 @@ export const postAdminMergeAuthors = createServerFn({ method: "POST" })
     });
 
 
-export const postAdminApproveBookCoverSuggestion = createServerFn({ method: "POST" })
-    .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminBookCurationSuggestionIdSchema)
-    .handler(async ({ data: { suggestionId } }) => {
-        const { services } = await getContainer();
-        await services.admin.approveBookCoverSuggestion(suggestionId);
-    });
-
-
 export const postAdminDismissBookCurationSuggestion = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
     .validator(adminBookCurationSuggestionIdSchema)

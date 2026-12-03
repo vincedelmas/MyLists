@@ -3,11 +3,9 @@ import {eq} from "drizzle-orm";
 import * as schema from "@/lib/server/database/schema";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/lib/utils/enums";
-import type {ImageUrlValidationResult} from "@/lib/server/core/images/image-saver";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {runAdminBooksQuery} from "@/lib/server/domain/mcp/sql-query/admin-books-query";
 import {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
-import {reconcileBookCurationOnCoverUpdated} from "@/lib/server/domain/maintenance/book-curation-reconciliation";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof createDrizzleClient> }));
@@ -85,10 +83,9 @@ describe("AdminBookCurationRepository", () => {
         }, sqlite)).rejects.toThrow(/no such table/i);
     });
 
-    it("directly updates book genres and synopses, logs direct edits, and keeps review markers explicit", async () => {
+    it("directly updates book genres and synopses, and logs direct edits", async () => {
         dbContext.db.insert(schema.booksGenre).values({ mediaId: 10, name: "Classic" }).run();
 
-        // Updating without markReviewedBookIds must NOT mark books reviewed
         const updated = AdminBookCurationRepository.updateBooksMetadata({
             updates: [
                 { bookId: 10, genres: ["Science-Fiction", "Classic"], synopsis: "Set on the desert planet Arrakis." },
@@ -99,10 +96,8 @@ describe("AdminBookCurationRepository", () => {
 
         expect(updated).toEqual({
             updatedCount: 2,
-            reviewedCount: 0,
             skipped: [{ bookId: 999, reason: "book_not_found" }],
         });
-        expect(dbContext.db.select().from(schema.bookCurationReview).all()).toEqual([]);
 
         // Only book #10 actually changed (book #20 synopsis was already null -> null), so 1 direct edit is logged
         const editsInbox = await AdminBookCurationRepository.getBookCurationInbox({ view: "edits" });
@@ -112,7 +107,6 @@ describe("AdminBookCurationRepository", () => {
             directEditsCount: 1,
             catalogHealth: {
                 totalBooks: 2,
-                reviewedBooks: 0,
                 booksWithCovers: 2,
                 booksWithGenres: 1,
                 booksWithSynopsis: 1,
@@ -127,10 +121,6 @@ describe("AdminBookCurationRepository", () => {
             }],
         });
 
-        // Explicit markReviewedBookIds records the checkpoint
-        const marked = AdminBookCurationRepository.updateBooksMetadata({ markReviewedBookIds: [10, 20] });
-        expect(marked).toEqual({ updatedCount: 0, reviewedCount: 2, skipped: [] });
-
         const genres = dbContext.db.select({ name: schema.booksGenre.name })
             .from(schema.booksGenre)
             .where(eq(schema.booksGenre.mediaId, 10))
@@ -143,18 +133,11 @@ describe("AdminBookCurationRepository", () => {
         const duneFr = dbContext.db.select({ synopsis: schema.books.synopsis }).from(schema.books).where(eq(schema.books.id, 20)).get()!;
         expect(dune.synopsis).toBe("Set on the desert planet Arrakis.");
         expect(duneFr.synopsis).toBeNull();
-
-        expect(dbContext.db.select().from(schema.bookCurationReview).all()).toHaveLength(2);
-
-        const reset = AdminBookCurationRepository.updateBooksMetadata({ resetReviewed: true });
-        expect(reset).toEqual({ skipped: [], updatedCount: 0, reviewedCount: 0, resetClearedCount: 2 });
-        expect(dbContext.db.select().from(schema.bookCurationReview).all()).toEqual([]);
     });
 
-    it("stages book merges, author merges, and covers, enforces dismiss protection, and reconciles on approval/merge", async () => {
+    it("stages book merges and author merges, enforces dismiss protection, and reconciles on merge", async () => {
         dbContext.db.insert(schema.books).values([
             { id: 30, apiId: "work-c", name: "Dune Messiah", pages: 256, imageCover: "default.jpg" },
-            { id: 40, apiId: "work-d", name: "Foundation", pages: 244, imageCover: "default.jpg" },
         ]).run();
         dbContext.db.insert(schema.booksAuthors).values([
             { mediaId: 10, name: "Frank Herbert" },
@@ -162,13 +145,6 @@ describe("AdminBookCurationRepository", () => {
             { mediaId: 20, name: "Frank Herbert " },
             { mediaId: 30, name: "Herbert, Frank" },
         ]).run();
-
-        const coverValidations = new Map<number, ImageUrlValidationResult>([
-            [4, { ok: true, width: 400, height: 600 }],
-            [6, { ok: false, reason: "invalid_cover_url" }],
-            [7, { ok: false, reason: "cover_too_small", width: 128, height: 184 }],
-            [8, { ok: false, reason: "placeholder_cover" }],
-        ]);
 
         // Include a nonexistent author ("Ghost Herbert") alongside real variants to verify it gets stripped
         const staged = AdminBookCurationRepository.proposeBookCuration({
@@ -181,24 +157,13 @@ describe("AdminBookCurationRepository", () => {
                     sourceNames: ["FRANK HERBERT", "Frank Herbert ", "Herbert, Frank", "Ghost Herbert"],
                 },
                 { kind: "author_merge", targetName: "Isaac Asimov", sourceNames: ["I. Asimov"] },
-                { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg", reason: "Clean cover." },
-                { kind: "book_cover", bookId: 10, imageUrl: "https://example.com/dune.jpg", reason: "Already has cover." },
-                { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/broken.jpg", reason: "Broken URL." },
-                { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/tiny.jpg", reason: "Tiny thumb." },
-                { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/placeholder.png", reason: "Placeholder." },
             ],
-            markReviewedBookIds: [40],
-        }, coverValidations);
+        });
 
-        expect(staged.createdCount).toBe(3);
-        expect(staged.reviewedCount).toBe(1);
+        expect(staged.createdCount).toBe(2);
         expect(staged.skipped).toEqual([
             { index: 1, kind: "book_merge", reason: "book_not_found" },
             { index: 3, kind: "author_merge", reason: "author_not_found" },
-            { index: 5, kind: "book_cover", reason: "cover_already_set" },
-            { index: 6, kind: "book_cover", reason: "invalid_cover_url" },
-            { index: 7, kind: "book_cover", reason: "cover_too_small", width: 128, height: 184 },
-            { index: 8, kind: "book_cover", reason: "placeholder_cover" },
         ]);
 
         // Book merges tab
@@ -206,7 +171,6 @@ describe("AdminBookCurationRepository", () => {
         expect(bookMerges).toMatchObject({
             kind: "book-merges",
             total: 1,
-            pendingCoversCount: 1,
             pendingBookMergesCount: 1,
             pendingAuthorMergesCount: 1,
             items: [{ targetBookId: 10, reason: "French edition of Dune.", books: [{ id: 10 }, { id: 20 }] }],
@@ -227,14 +191,6 @@ describe("AdminBookCurationRepository", () => {
                     { name: "Herbert, Frank", bookCount: 1 },
                 ],
             }],
-        });
-
-        // Covers tab preserves validated pixel dimensions
-        const covers = await AdminBookCurationRepository.getBookCurationInbox({ view: "covers" });
-        expect(covers).toMatchObject({
-            kind: "covers",
-            total: 1,
-            items: [{ bookId: 30, width: 400, height: 600, imageUrl: "https://example.com/dune-messiah.jpg", book: { id: 30, name: "Dune Messiah" } }],
         });
 
         // Dismissing book merge prevents re-proposing even with swapped target/source
@@ -258,29 +214,6 @@ describe("AdminBookCurationRepository", () => {
 
         const afterAuthorMerge = await AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
         expect(afterAuthorMerge).toMatchObject({ total: 0, pendingAuthorMergesCount: 0, items: [] });
-
-        // Second cover for the same book is skipped while one is pending; once dismissed, same URL stays blocked but a new URL is accepted
-        const secondCoverWhilePending = AdminBookCurationRepository.proposeBookCuration({
-            proposals: [{ kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah-v2.jpg" }],
-        });
-        expect(secondCoverWhilePending.skipped).toEqual([{ index: 0, kind: "book_cover", reason: "already_pending" }]);
-
-        const coverId = covers.kind === "covers" ? covers.items[0].id : 0;
-        expect(AdminBookCurationRepository.dismissSuggestion(coverId)).toBe(true);
-
-        const retryCovers = AdminBookCurationRepository.proposeBookCuration({
-            proposals: [
-                { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg" },
-                { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah-v2.jpg" },
-            ],
-        });
-        expect(retryCovers.createdCount).toBe(1);
-        expect(retryCovers.skipped).toEqual([{ index: 0, kind: "book_cover", reason: "already_dismissed" }]);
-
-        // Updating a cover cleans up pending cover suggestions for that book
-        reconcileBookCurationOnCoverUpdated(30);
-        const afterCover = await AdminBookCurationRepository.getBookCurationInbox({ view: "covers" });
-        expect(afterCover).toMatchObject({ total: 0, pendingCoversCount: 0, items: [] });
 
         // Catalog search shows normalized author
         const catalog = await AdminBookCurationRepository.getBookCurationInbox({ view: "catalog", search: "#30" });
@@ -587,20 +520,19 @@ describe("AdminBookCurationRepository", () => {
         });
     });
 
-    it("remaps overlapping book_merge suggestions and drops book_cover suggestions for merged books", async () => {
+    it("remaps overlapping book_merge suggestions for merged books", async () => {
         dbContext.db.insert(schema.books).values([
             { id: 30, apiId: "work-c", name: "Dune (Collector)", pages: 600, imageCover: "default.jpg" },
             { id: 40, apiId: "work-d", name: "Dune (Pocket)", pages: 500, imageCover: "default.jpg" },
         ]).run();
 
-        // Overlapping suggestions: (10, 20), (20, 30), (10, 40), (20, 40), plus cover on #30
+        // Overlapping suggestions: (10, 20), (20, 30), (10, 40), (20, 40)
         AdminBookCurationRepository.proposeBookCuration({
             proposals: [
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [20], reason: "A+B" },
                 { kind: "book_merge", targetBookId: 20, sourceBookIds: [30], reason: "B+C" },
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [40], reason: "A+D" },
                 { kind: "book_merge", targetBookId: 20, sourceBookIds: [40], reason: "B+D duplicate after merge" },
-                { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/collector.jpg" },
             ],
         });
 
@@ -610,7 +542,6 @@ describe("AdminBookCurationRepository", () => {
         expect(remaining).toMatchObject({
             kind: "book-merges",
             total: 1,
-            pendingCoversCount: 0,
             pendingBookMergesCount: 1,
             items: [{ targetBookId: 10, reason: "A+D", books: [{ id: 10 }, { id: 40 }] }],
         });

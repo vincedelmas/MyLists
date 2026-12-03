@@ -75,21 +75,8 @@ export type AdminAuthorMergeSuggestion = {
 };
 
 
-export type AdminBookCoverSuggestion = {
-    id: number;
-    bookId: number;
-    imageUrl: string;
-    createdAt: string;
-    width: number | null;
-    height: number | null;
-    reason: string | null;
-    book: AdminBookMergeItem;
-};
-
-
 export type AdminBookCurationCatalogHealth = {
     totalBooks: number;
-    reviewedBooks: number;
     booksWithCovers: number;
     booksWithGenres: number;
     booksWithSynopsis: number;

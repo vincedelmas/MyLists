@@ -6,8 +6,6 @@ import {QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";
 import type {ToolContext} from "@/lib/server/core/mcp/tool-context";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/lib/server/core/mcp/config";
-import {BOOK_COVER_MIN_HEIGHT, BOOK_COVER_MIN_WIDTH} from "@/lib/utils/constants";
-import {type ImageUrlValidationResult, validateImageUrl} from "@/lib/server/core/images/image-saver";
 import {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
 import {ADMIN_BOOKS_QUERY_SCHEMA, runAdminBooksQuery} from "@/lib/server/domain/mcp/sql-query/admin-books-query";
 import {adminProposeBookCurationInputSchema, adminUpdateBooksInputSchema, myListsQueryInputSchema} from "@/lib/schemas/tool-schemas";
@@ -44,10 +42,8 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
         inputSchema: adminUpdateBooksInputSchema,
         annotations: { idempotentHint: true, destructiveHint: false },
         description: [
-            "Admin only. Directly update trusted book metadata (genres and/or cleaned synopsis) and optionally mark books reviewed in book_curation_review.",
+            "Admin only. Directly update trusted book metadata (genres and/or cleaned synopsis).",
             "Only pass genres from the allowed book genre list returned by admin_query_books(action='schema').",
-            "Include book IDs in markReviewedBookIds once metadata checks (genres and synopsis) for those books are complete; updating a book does not auto-mark it reviewed.",
-            "Use resetReviewed=true alone to clear review markers before a full re-scan.",
         ].join(" "),
     }, (data) => AdminBookCurationRepository.updateBooksMetadata(data));
 
@@ -56,43 +52,12 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
         inputSchema: adminProposeBookCurationInputSchema,
         annotations: { idempotentHint: false, destructiveHint: false },
         description: [
-            "Admin only. Stage proposals for admin review in the Book Curation inbox; never merges books/authors or saves covers directly.",
-            "Supports kind='book_merge' (duplicate editions of one Work), kind='author_merge' (duplicate/variant author names), and kind='book_cover' (verified cover imageUrl for books with image_cover='default.jpg').",
-            `Automatically validates cover URLs (minimum ${BOOK_COVER_MIN_WIDTH}x${BOOK_COVER_MIN_HEIGHT}px, rejects placeholder images) and skips already pending or dismissed proposals.`,
-            "Pass markReviewedBookIds only for books whose metadata checks (genres and synopsis) are complete.",
+            "Admin only. Stage proposals for admin review in the Book Curation inbox; never merges books or authors directly.",
+            "Supports kind='book_merge' (duplicate editions of one Work) and kind='author_merge' (duplicate/variant author names).",
+            "Skips already pending or dismissed proposals.",
         ].join(" "),
-    }, async (data) => {
-        const coverValidationByIndex = new Map<number, ImageUrlValidationResult>();
-        const uniqueUrls = [...new Set(
-            data.proposals.flatMap(proposal => proposal.kind === "book_cover" ? [proposal.imageUrl] : []),
-        )];
-
-        if (uniqueUrls.length > 0) {
-            const validationByUrl = new Map<string, ImageUrlValidationResult>();
-            const concurrency = 5;
-            let cursor = 0;
-
-            await Promise.all(
-                Array.from({ length: Math.min(concurrency, uniqueUrls.length) }, async () => {
-                    while (cursor < uniqueUrls.length) {
-                        const url = uniqueUrls[cursor++];
-                        validationByUrl.set(url, await validateImageUrl(url, {
-                            minWidth: BOOK_COVER_MIN_WIDTH,
-                            minHeight: BOOK_COVER_MIN_HEIGHT,
-                        }));
-                    }
-                }),
-            );
-
-            data.proposals.forEach((proposal, index) => {
-                if (proposal.kind === "book_cover") {
-                    const validation = validationByUrl.get(proposal.imageUrl);
-                    if (validation) coverValidationByIndex.set(index, validation);
-                }
-            });
-        }
-
-        const result = AdminBookCurationRepository.proposeBookCuration(data, coverValidationByIndex);
+    }, (data) => {
+        const result = AdminBookCurationRepository.proposeBookCuration(data);
         return {
             ...result,
             reviewUrl: new URL("/admin/book-curation", clientEnv.VITE_BASE_URL).href,
@@ -102,9 +67,9 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
     if (scopes.has(MCP_READ_SCOPE) && scopes.has(MCP_WRITE_SCOPE)) {
         server.registerPrompt("curate_books", {
             title: "Curate book catalog",
-            description: "Inspect MyLists catalog books via SQL, directly fix genres and synopses, and stage merges and missing covers for admin review.",
+            description: "Inspect MyLists catalog books via SQL, directly fix genres and synopses, and stage duplicate book and author merges for admin review.",
             argsSchema: {
-                focus: z.string().trim().max(200).optional().describe("Optional focus (e.g. 'unreviewed', 'covers', 'authors', 'merges', or an author/title)."),
+                focus: z.string().trim().max(200).optional().describe("Optional focus (e.g. 'genres', 'synopses', 'authors', 'merges', or an author/title)."),
             },
         }, ({ focus }) => ({
             messages: [{
@@ -113,7 +78,7 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
                     type: "text",
                     text: dedent`
                         Curate the MyLists book catalog using admin_query_books, admin_update_books, and admin_propose_book_curation.
-                        ${focus ? `Focus: ${focus}` : "Start by calling admin_query_books(action='schema'), then inspect unreviewed books (LEFT JOIN book_curation_review) and check pending/dismissed suggestions."}
+                        ${focus ? `Focus: ${focus}` : "Start by calling admin_query_books(action='schema'), then inspect books missing genres (LEFT JOIN books_genre) or synopses, potential duplicate works/authors, and pending/dismissed suggestions."}
 
                         1. Direct updates (trusted — apply directly via admin_update_books):
                            - Genres: assign up to 4 relevant genres from the exact allowed genre list for books missing genres.
@@ -122,11 +87,9 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
                         2. Staged proposals (admin reviews in UI — submit via admin_propose_book_curation):
                            - book_merge: group duplicate editions/translations of the same literary Work into one clean canonical targetBookId (prefer original/English title without edition clutter, tie-break by highest users_count). Never merge different books in a series, box sets/omnibuses with single volumes, companions, or graphic novel adaptations.
                            - author_merge: merge duplicate/variant/transliterated author names (e.g. "Herbert, Frank", "F. Dostoevsky", "Fiodor Dostoïevski") into one clean canonical targetName. Always check the authors' book titles first so distinct people with similar names are never merged. Omit reason for obvious accent, casing, spacing, punctuation, or honorific differences; only include a brief reason when the link isn't obvious from the names alone (e.g. initials like "D. C. ..." vs full name, pen names, or differing transliterations).
-                           - book_cover: for books with image_cover = 'default.jpg' (and no pending cover suggestion), find a clean, official high-resolution cover URL (at least ${BOOK_COVER_MIN_WIDTH}x${BOOK_COVER_MIN_HEIGHT}px, ideally >= 300px wide) matching the book's title, author, and language (prefer publisher sites, Amazon, Goodreads, or bookstore CDNs like Fnac/Babelio; avoid tiny Google Books zoom=1 thumbnails and Open Library unless no cleaner high-res cover exists). Pass direct image URLs (not redirect links or HTML pages) and never invent URLs from memory.
 
-                        3. Checkpoints & hygiene:
+                        3. Hygiene:
                            - Query book_curation_suggestion to avoid re-proposing pending or dismissed items.
-                           - Pass book IDs in markReviewedBookIds once you have finished metadata checks (genres and synopsis) for those books, even if covers or global merges are handled in separate passes.
                            - Finish with a short summary of books updated (genres/synopses), proposals staged by kind, and the reviewUrl.
                     `,
                 },

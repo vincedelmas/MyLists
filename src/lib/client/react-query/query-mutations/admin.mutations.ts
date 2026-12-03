@@ -3,7 +3,6 @@ import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/adm
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
-    postAdminApproveBookCoverSuggestion,
     postAdminDeleteArchivedTask,
     postAdminDismissBookCurationSuggestion,
     postAdminMergeAuthors,
@@ -80,22 +79,6 @@ export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMer
 
             onSuccess?.(result);
             await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
-        },
-    });
-};
-
-
-export const useAdminApproveBookCoverSuggestionMutation = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: postAdminApproveBookCoverSuggestion,
-        meta: { successToastMessage: "Cover saved." },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "missing-covers"] }),
-            ]);
         },
     });
 };

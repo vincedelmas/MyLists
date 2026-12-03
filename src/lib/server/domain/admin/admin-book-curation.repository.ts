@@ -5,19 +5,10 @@ import {getImageFilename} from "@/lib/server/core/images/image-url";
 import type {AdminBookCurationSearch} from "@/lib/schemas/admin.schema";
 import type {HighlightedMediaSettings} from "@/lib/types/profile-custom.types";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
+import type {ImageUrlValidationResult} from "@/lib/server/core/images/image-saver";
 import {and, asc, count, desc, eq, exists, inArray, like, or, sql} from "drizzle-orm";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import type {AdminProposeBookCurationInput, AdminUpdateBooksInput} from "@/lib/schemas/tool-schemas";
-import type {
-    AdminAuthorMergeResult,
-    AdminAuthorMergeSuggestion,
-    AdminAuthorVariant,
-    AdminBookCoverSuggestion,
-    AdminBookCurationReviewProgress,
-    AdminBookMergeItem,
-    AdminBookMergePreview,
-    AdminBookMergeSuggestion,
-} from "@/lib/types/admin.types";
 import {
     formatAuthorMergeDedupeKey,
     formatBookCoverDedupeKey,
@@ -25,9 +16,21 @@ import {
     reconcileBookCurationOnAuthorMerge,
     reconcileBookCurationOnBookRemoval,
 } from "@/lib/server/domain/maintenance/book-curation-reconciliation";
+import type {
+    AdminAuthorMergeResult,
+    AdminAuthorMergeSuggestion,
+    AdminAuthorVariant,
+    AdminBookCoverSuggestion,
+    AdminBookCurationCatalogHealth,
+    AdminBookCurationEditItem,
+    AdminBookMergeItem,
+    AdminBookMergePreview,
+    AdminBookMergeSuggestion,
+} from "@/lib/types/admin.types";
 import {
     type AuthorMergeSuggestionPayload,
     type BookCoverSuggestionPayload,
+    bookCurationEdit,
     bookCurationReview,
     bookCurationSuggestion,
     type BookMergeSuggestionPayload,
@@ -55,6 +58,9 @@ export class AdminBookCurationRepository {
     static async getBookCurationInbox({ view, search, ...pagination }: AdminBookCurationSearch) {
         const db = getDbClient();
         const trimmed = search?.trim();
+        const numericId = trimmed && /^#?\d+$/.test(trimmed)
+            ? Number(trimmed.replace(/^#/, ""))
+            : null;
 
         const titleOrder = sql`${books.name} COLLATE NOCASE`;
         const usersCountExpr = sql<number>`(SELECT COUNT(*) FROM ${booksList} WHERE ${booksList.mediaId} = ${books.id})`;
@@ -78,10 +84,9 @@ export class AdminBookCurationRepository {
 
         const countRows = db
             .select({
-                kind: bookCurationSuggestion.kind,
                 total: count(),
-            })
-            .from(bookCurationSuggestion)
+                kind: bookCurationSuggestion.kind,
+            }).from(bookCurationSuggestion)
             .where(eq(bookCurationSuggestion.status, "pending"))
             .groupBy(bookCurationSuggestion.kind)
             .all();
@@ -91,26 +96,38 @@ export class AdminBookCurationRepository {
         let pendingCoversCount = 0;
 
         for (const row of countRows) {
-            if (row.kind === "book_merge") {
-                pendingBookMergesCount = row.total;
-            }
-            else if (row.kind === "author_merge") {
-                pendingAuthorMergesCount = row.total;
-            }
-            else if (row.kind === "book_cover") {
-                pendingCoversCount = row.total;
-            }
+            if (row.kind === "book_merge") pendingBookMergesCount = row.total;
+            else if (row.kind === "author_merge") pendingAuthorMergesCount = row.total;
+            else if (row.kind === "book_cover") pendingCoversCount = row.total;
         }
 
-        const totalBooks = db.select({ total: count() }).from(books).get()!.total;
+        const bookTotals = db
+            .select({
+                totalBooks: count(),
+                booksWithCovers: sql<number>`COALESCE(SUM(CASE WHEN ${books.imageCover} != 'default.jpg' THEN 1 ELSE 0 END), 0)`,
+                booksWithSynopsis: sql<number>`COALESCE(SUM(CASE WHEN ${books.synopsis} IS NOT NULL AND trim(${books.synopsis}) != '' AND trim(${books.synopsis}) != 'No Description Found' THEN 1 ELSE 0 END), 0)`,
+            }).from(books)
+            .get()!;
+
+        const booksWithGenres = db
+            .select({ total: sql<number>`COUNT(DISTINCT ${booksGenre.mediaId})` })
+            .from(booksGenre)
+            .get()!.total;
+
         const reviewedBooks = db.select({ total: count() }).from(bookCurationReview).get()!.total;
-        const reviewProgress: AdminBookCurationReviewProgress = {
-            totalBooks,
+        const directEditsCount = db.select({ total: count() }).from(bookCurationEdit).get()!.total;
+
+        const catalogHealth: AdminBookCurationCatalogHealth = {
             reviewedBooks,
+            booksWithGenres,
+            totalBooks: bookTotals.totalBooks,
+            booksWithCovers: bookTotals.booksWithCovers,
+            booksWithSynopsis: bookTotals.booksWithSynopsis,
         };
 
         const counts = {
-            reviewProgress,
+            catalogHealth,
+            directEditsCount,
             pendingCoversCount,
             pendingBookMergesCount,
             pendingAuthorMergesCount,
@@ -118,9 +135,11 @@ export class AdminBookCurationRepository {
 
         const loadBooksMap = (bookIds: number[]) => {
             const uniqueIds = [...new Set(bookIds)];
+
             const rows: AdminBookMergeItem[] = uniqueIds.length > 0
                 ? db.select(bookSelection).from(books).where(inArray(books.id, uniqueIds)).all()
                 : [];
+
             return new Map(rows.map(book => [book.id, book]));
         };
 
@@ -131,19 +150,18 @@ export class AdminBookCurationRepository {
                     reason: bookCurationSuggestion.reason,
                     payload: bookCurationSuggestion.payload,
                     createdAt: bookCurationSuggestion.createdAt,
-                })
-                .from(bookCurationSuggestion)
+                }).from(bookCurationSuggestion)
                 .where(and(
                     eq(bookCurationSuggestion.kind, "book_merge"),
                     eq(bookCurationSuggestion.status, "pending"),
-                ))
-                .orderBy(desc(bookCurationSuggestion.id))
+                )).orderBy(desc(bookCurationSuggestion.id))
                 .all();
 
             const allIds = rows.flatMap(row => {
                 const payload = row.payload as BookMergeSuggestionPayload;
                 return [payload.targetBookId, ...payload.sourceBookIds];
             });
+
             const bookById = loadBooksMap(allIds);
 
             let items: AdminBookMergeSuggestion[] = rows.flatMap(row => {
@@ -160,16 +178,16 @@ export class AdminBookCurationRepository {
 
                 return [{
                     id: row.id,
-                    books: [target, ...sources],
-                    createdAt: row.createdAt,
                     reason: row.reason ?? "",
+                    createdAt: row.createdAt,
+                    books: [target, ...sources],
                     targetBookId: payload.targetBookId,
                 }];
             });
 
             if (trimmed) {
-                const numericId = /^#?\d+$/.test(trimmed) ? Number(trimmed.replace(/^#/, "")) : null;
                 const searchLower = trimmed.toLowerCase();
+
                 items = items.filter(suggestion =>
                         suggestion.reason.toLowerCase().includes(searchLower)
                         || suggestion.books.some(book =>
@@ -201,13 +219,11 @@ export class AdminBookCurationRepository {
                     reason: bookCurationSuggestion.reason,
                     payload: bookCurationSuggestion.payload,
                     createdAt: bookCurationSuggestion.createdAt,
-                })
-                .from(bookCurationSuggestion)
+                }).from(bookCurationSuggestion)
                 .where(and(
                     eq(bookCurationSuggestion.kind, "author_merge"),
                     eq(bookCurationSuggestion.status, "pending"),
-                ))
-                .orderBy(desc(bookCurationSuggestion.id))
+                )).orderBy(desc(bookCurationSuggestion.id))
                 .all();
 
             const referencedNames = [...new Set(rows.flatMap(row => {
@@ -221,8 +237,7 @@ export class AdminBookCurationRepository {
                     .select({
                         name: booksAuthors.name,
                         bookCount: count(booksAuthors.mediaId),
-                    })
-                    .from(booksAuthors)
+                    }).from(booksAuthors)
                     .where(inArray(booksAuthors.name, referencedNames))
                     .groupBy(booksAuthors.name)
                     .all();
@@ -234,6 +249,7 @@ export class AdminBookCurationRepository {
 
             let items: AdminAuthorMergeSuggestion[] = rows.flatMap(row => {
                 const payload = row.payload as AuthorMergeSuggestionPayload;
+
                 const sources: AdminAuthorVariant[] = payload.sourceNames
                     .map(name => ({ name, bookCount: authorCounts.get(name) ?? 0 }))
                     .filter(source => source.bookCount > 0)
@@ -242,8 +258,8 @@ export class AdminBookCurationRepository {
                 if (sources.length === 0) return [];
 
                 return [{
-                    id: row.id,
                     sources,
+                    id: row.id,
                     reason: row.reason,
                     createdAt: row.createdAt,
                     targetName: payload.targetName,
@@ -253,6 +269,7 @@ export class AdminBookCurationRepository {
 
             if (trimmed) {
                 const searchLower = trimmed.toLowerCase();
+
                 items = items.filter(suggestion =>
                     (suggestion.reason?.toLowerCase().includes(searchLower) ?? false)
                     || suggestion.targetName.toLowerCase().includes(searchLower)
@@ -266,8 +283,7 @@ export class AdminBookCurationRepository {
                     .select({
                         name: booksAuthors.name,
                         bookCount: count(booksAuthors.mediaId),
-                    })
-                    .from(booksAuthors)
+                    }).from(booksAuthors)
                     .where(like(booksAuthors.name, `%${trimmed}%`))
                     .groupBy(booksAuthors.name)
                     .orderBy(desc(count(booksAuthors.mediaId)), sql`${booksAuthors.name} COLLATE NOCASE`)
@@ -297,13 +313,11 @@ export class AdminBookCurationRepository {
                     reason: bookCurationSuggestion.reason,
                     payload: bookCurationSuggestion.payload,
                     createdAt: bookCurationSuggestion.createdAt,
-                })
-                .from(bookCurationSuggestion)
+                }).from(bookCurationSuggestion)
                 .where(and(
                     eq(bookCurationSuggestion.kind, "book_cover"),
                     eq(bookCurationSuggestion.status, "pending"),
-                ))
-                .orderBy(desc(bookCurationSuggestion.id))
+                )).orderBy(desc(bookCurationSuggestion.id))
                 .all();
 
             const bookIds = rows.map(row => (row.payload as BookCoverSuggestionPayload).bookId);
@@ -321,11 +335,12 @@ export class AdminBookCurationRepository {
                     bookId: payload.bookId,
                     createdAt: row.createdAt,
                     imageUrl: payload.imageUrl,
+                    width: payload.width ?? null,
+                    height: payload.height ?? null,
                 }];
             });
 
             if (trimmed) {
-                const numericId = /^#?\d+$/.test(trimmed) ? Number(trimmed.replace(/^#/, "")) : null;
                 const searchLower = trimmed.toLowerCase();
                 items = items.filter(suggestion =>
                     (numericId !== null && suggestion.bookId === numericId)
@@ -349,9 +364,54 @@ export class AdminBookCurationRepository {
             };
         }
 
-        const numericId = trimmed && /^#?\d+$/.test(trimmed)
-            ? Number(trimmed.replace(/^#/, ""))
-            : null;
+        if (view === "edits") {
+            const editsWhere = trimmed
+                ? or(
+                    numericId !== null ? eq(bookCurationEdit.bookId, numericId) : undefined,
+                    like(books.name, `%${trimmed}%`),
+                    like(books.publishers, `%${trimmed}%`),
+                    like(sql`COALESCE(${bookCurationEdit.nextGenres}, '')`, `%${trimmed}%`),
+                    exists(db.select({ id: booksAuthors.id })
+                        .from(booksAuthors)
+                        .where(and(eq(booksAuthors.mediaId, books.id), like(booksAuthors.name, `%${trimmed}%`)))
+                    ),
+                )
+                : undefined;
+
+            return {
+                ...counts,
+                kind: "edits" as const,
+                ...await paginate<AdminBookCurationEditItem>({
+                    ...pagination,
+                    maxPerPage: 50,
+                    defaultPerPage: 15,
+                    getTotal: () => db
+                        .select({ total: count() })
+                        .from(bookCurationEdit)
+                        .innerJoin(books, eq(books.id, bookCurationEdit.bookId))
+                        .where(editsWhere)
+                        .get()!.total,
+                    getItems: async ({ limit, offset }) => db
+                        .select({
+                            id: bookCurationEdit.id,
+                            bookId: bookCurationEdit.bookId,
+                            createdAt: bookCurationEdit.createdAt,
+                            nextGenres: bookCurationEdit.nextGenres,
+                            previousGenres: bookCurationEdit.previousGenres,
+                            nextSynopsis: bookCurationEdit.nextSynopsis,
+                            previousSynopsis: bookCurationEdit.previousSynopsis,
+                            synopsisUpdated: bookCurationEdit.synopsisUpdated,
+                            book: bookSelection,
+                        }).from(bookCurationEdit)
+                        .innerJoin(books, eq(books.id, bookCurationEdit.bookId))
+                        .where(editsWhere)
+                        .orderBy(desc(bookCurationEdit.id))
+                        .limit(limit)
+                        .offset(offset)
+                        .all(),
+                }),
+            };
+        }
 
         const where = trimmed
             ? or(
@@ -391,14 +451,12 @@ export class AdminBookCurationRepository {
             .select({
                 id: bookCurationSuggestion.id,
                 payload: bookCurationSuggestion.payload,
-            })
-            .from(bookCurationSuggestion)
+            }).from(bookCurationSuggestion)
             .where(and(
                 eq(bookCurationSuggestion.id, suggestionId),
                 eq(bookCurationSuggestion.kind, "book_cover"),
                 eq(bookCurationSuggestion.status, "pending"),
-            ))
-            .get();
+            )).get();
 
         if (!row) return null;
         return {
@@ -414,8 +472,7 @@ export class AdminBookCurationRepository {
             .where(and(
                 eq(bookCurationSuggestion.id, suggestionId),
                 eq(bookCurationSuggestion.status, "pending"),
-            ))
-            .returning({ id: bookCurationSuggestion.id })
+            )).returning({ id: bookCurationSuggestion.id })
             .get();
     }
 
@@ -437,13 +494,35 @@ export class AdminBookCurationRepository {
 
             const updates = input.updates ?? [];
             const requestedIds = new Set<number>(input.markReviewedBookIds ?? []);
-            for (const item of updates) requestedIds.add(item.bookId);
 
-            const existingIds = new Set(
-                requestedIds.size > 0
-                    ? db.select({ id: books.id }).from(books).where(inArray(books.id, [...requestedIds])).all().map(row => row.id)
-                    : [],
-            );
+            for (const item of updates) {
+                requestedIds.add(item.bookId);
+            }
+
+            const existingRows = requestedIds.size > 0
+                ? db.select({ id: books.id, synopsis: books.synopsis }).from(books).where(inArray(books.id, [...requestedIds])).all()
+                : [];
+
+            const existingIds = new Set(existingRows.map(row => row.id));
+            const synopsisByBookId = new Map(existingRows.map(row => [row.id, row.synopsis]));
+
+            const updateBookIds = [...new Set(updates.filter(item => existingIds.has(item.bookId)).map(item => item.bookId))];
+            const genresByBookId = new Map<number, string[]>();
+
+            if (updateBookIds.length > 0) {
+                const genreRows = db
+                    .select({ mediaId: booksGenre.mediaId, name: booksGenre.name })
+                    .from(booksGenre)
+                    .where(inArray(booksGenre.mediaId, updateBookIds))
+                    .orderBy(asc(booksGenre.name))
+                    .all();
+
+                for (const row of genreRows) {
+                    const list = genresByBookId.get(row.mediaId) ?? [];
+                    list.push(row.name);
+                    genresByBookId.set(row.mediaId, list);
+                }
+            }
 
             let updatedCount = 0;
             const skipped: { bookId: number; reason: "book_not_found" }[] = [];
@@ -455,23 +534,63 @@ export class AdminBookCurationRepository {
                     continue;
                 }
 
+                let synopsisUpdated = false;
+                let nextSynopsis: string | null = null;
+                let previousSynopsis: string | null = null;
+
                 if (item.synopsis !== undefined) {
-                    const nextSynopsis = item.synopsis === null || item.synopsis === "" ? null : item.synopsis;
-                    db.update(books)
-                        .set({ synopsis: nextSynopsis })
-                        .where(eq(books.id, item.bookId))
-                        .run();
+                    previousSynopsis = synopsisByBookId.get(item.bookId) || null;
+                    nextSynopsis = item.synopsis || null;
+                    synopsisUpdated = previousSynopsis !== nextSynopsis;
+
+                    if (synopsisUpdated || synopsisByBookId.get(item.bookId) !== nextSynopsis) {
+                        db.update(books)
+                            .set({ synopsis: nextSynopsis })
+                            .where(eq(books.id, item.bookId))
+                            .run();
+                        synopsisByBookId.set(item.bookId, nextSynopsis);
+                    }
                 }
 
+                let genresUpdated = false;
+                let nextGenres: string[] | null = null;
+                let previousGenres: string[] | null = null;
+
                 if (item.genres !== undefined) {
+                    const prev = genresByBookId.get(item.bookId) ?? [];
                     const uniqueGenres = [...new Set(item.genres)];
-                    db.delete(booksGenre).where(eq(booksGenre.mediaId, item.bookId)).run();
-                    if (uniqueGenres.length > 0) {
-                        db.insert(booksGenre)
-                            .values(uniqueGenres.map(name => ({ mediaId: item.bookId, name })))
-                            .onConflictDoNothing()
-                            .run();
+
+                    const prevSorted = [...prev].sort();
+                    const nextSorted = [...uniqueGenres].sort();
+
+                    genresUpdated = prevSorted.length !== nextSorted.length
+                        || prevSorted.some((genre, idx) => genre !== nextSorted[idx]);
+
+                    if (genresUpdated) {
+                        previousGenres = prev;
+                        nextGenres = uniqueGenres;
+
+                        db.delete(booksGenre).where(eq(booksGenre.mediaId, item.bookId)).run();
+                        if (uniqueGenres.length > 0) {
+                            db.insert(booksGenre)
+                                .values(uniqueGenres.map(name => ({ mediaId: item.bookId, name })))
+                                .onConflictDoNothing()
+                                .run();
+                        }
+                        genresByBookId.set(item.bookId, uniqueGenres);
                     }
+                }
+
+                if (synopsisUpdated || genresUpdated) {
+                    db.insert(bookCurationEdit)
+                        .values({
+                            nextGenres,
+                            previousGenres,
+                            synopsisUpdated,
+                            bookId: item.bookId,
+                            nextSynopsis: synopsisUpdated ? nextSynopsis : null,
+                            previousSynopsis: synopsisUpdated ? previousSynopsis : null,
+                        }).run();
                 }
 
                 updatedCount += 1;
@@ -487,7 +606,7 @@ export class AdminBookCurationRepository {
         });
     }
 
-    static proposeBookCuration(input: AdminProposeBookCurationInput, invalidCoverIndices = new Set<number>()) {
+    static proposeBookCuration(input: AdminProposeBookCurationInput, coverValidationByIndex = new Map<number, ImageUrlValidationResult>()) {
         return withTransaction((db) => {
             const referencedBookIds = new Set<number>(input.markReviewedBookIds ?? []);
             const referencedAuthorSources = new Set<string>();
@@ -511,6 +630,7 @@ export class AdminBookCurationRepository {
                     .where(inArray(books.id, [...referencedBookIds]))
                     .all()
                 : [];
+
             const bookCoverById = new Map(existingBooks.map(book => [book.id, getImageFilename(book.imageCover)]));
 
             const existingAuthorNames = new Set(
@@ -526,12 +646,14 @@ export class AdminBookCurationRepository {
             const normalizedProposals = input.proposals.map(proposal => {
                 if (proposal.kind === "author_merge") {
                     const validSources = proposal.sourceNames.filter(name => existingAuthorNames.has(name));
+
                     return {
                         proposal,
                         validSources,
                         dedupeKey: validSources.length > 0 ? formatAuthorMergeDedupeKey(proposal.targetName, validSources) : null,
                     };
                 }
+
                 if (proposal.kind === "book_merge") {
                     return {
                         proposal,
@@ -539,6 +661,7 @@ export class AdminBookCurationRepository {
                         dedupeKey: formatBookMergeDedupeKey([proposal.targetBookId, ...proposal.sourceBookIds]),
                     };
                 }
+
                 return {
                     proposal,
                     validSources: [] as string[],
@@ -554,8 +677,7 @@ export class AdminBookCurationRepository {
                         id: bookCurationSuggestion.id,
                         status: bookCurationSuggestion.status,
                         dedupeKey: bookCurationSuggestion.dedupeKey,
-                    })
-                        .from(bookCurationSuggestion)
+                    }).from(bookCurationSuggestion)
                         .where(inArray(bookCurationSuggestion.dedupeKey, candidateKeys))
                         .all()
                         .map(row => [row.dedupeKey, row])
@@ -568,17 +690,19 @@ export class AdminBookCurationRepository {
                     .where(and(
                         eq(bookCurationSuggestion.kind, "book_cover"),
                         eq(bookCurationSuggestion.status, "pending"),
-                    ))
-                    .all()
+                    )).all()
                     .map(row => (row.payload as BookCoverSuggestionPayload).bookId),
             );
 
             const seenKeys = new Set<string>();
             const created: { id: number; kind: AdminProposeBookCurationInput["proposals"][number]["kind"] }[] = [];
+
             const skipped: {
                 index: number;
+                width?: number;
+                height?: number;
                 kind: AdminProposeBookCurationInput["proposals"][number]["kind"];
-                reason: "book_not_found" | "author_not_found" | "cover_already_set" | "invalid_cover_url" | "already_pending" | "already_dismissed";
+                reason: "book_not_found" | "author_not_found" | "cover_already_set" | "invalid_cover_url" | "placeholder_cover" | "cover_too_small" | "already_pending" | "already_dismissed";
             }[] = [];
 
             const reviewedBookIds = new Set<number>(
@@ -586,6 +710,10 @@ export class AdminBookCurationRepository {
             );
 
             normalizedProposals.forEach(({ proposal, validSources, dedupeKey }, index) => {
+                const coverValidation = proposal.kind === "book_cover"
+                    ? coverValidationByIndex.get(index)
+                    : undefined;
+
                 if (proposal.kind === "book_merge") {
                     const memberIds = [proposal.targetBookId, ...proposal.sourceBookIds];
                     if (memberIds.some(id => !bookCoverById.has(id))) {
@@ -601,16 +729,26 @@ export class AdminBookCurationRepository {
                 }
                 else if (proposal.kind === "book_cover") {
                     const currentCover = bookCoverById.get(proposal.bookId);
+
                     if (!currentCover) {
                         skipped.push({ index, kind: proposal.kind, reason: "book_not_found" });
                         return;
                     }
+
                     if (currentCover !== "default.jpg") {
                         skipped.push({ index, kind: proposal.kind, reason: "cover_already_set" });
                         return;
                     }
-                    if (invalidCoverIndices.has(index)) {
-                        skipped.push({ index, kind: proposal.kind, reason: "invalid_cover_url" });
+
+                    if (coverValidation && !coverValidation.ok) {
+                        skipped.push({
+                            index,
+                            kind: proposal.kind,
+                            reason: coverValidation.reason,
+                            ...(coverValidation.reason === "cover_too_small"
+                                ? { width: coverValidation.width, height: coverValidation.height }
+                                : {}),
+                        });
                         return;
                     }
                 }
@@ -646,7 +784,11 @@ export class AdminBookCurationRepository {
                     ? { targetBookId: proposal.targetBookId, sourceBookIds: [...proposal.sourceBookIds].sort((a, b) => a - b) }
                     : proposal.kind === "author_merge"
                         ? { targetName: proposal.targetName, sourceNames: validSources }
-                        : { bookId: proposal.bookId, imageUrl: proposal.imageUrl };
+                        : {
+                            bookId: proposal.bookId,
+                            imageUrl: proposal.imageUrl,
+                            ...(coverValidation?.ok ? { width: coverValidation.width, height: coverValidation.height } : {}),
+                        };
 
                 const [inserted] = db
                     .insert(bookCurationSuggestion)
@@ -656,8 +798,7 @@ export class AdminBookCurationRepository {
                         status: "pending",
                         kind: proposal.kind,
                         reason: proposal.reason ?? null,
-                    })
-                    .returning({ id: bookCurationSuggestion.id })
+                    }).returning({ id: bookCurationSuggestion.id })
                     .all();
 
                 created.push({ id: inserted.id, kind: proposal.kind });
@@ -763,15 +904,13 @@ export class AdminBookCurationRepository {
             .where(and(
                 eq(collectionItems.mediaType, MediaType.BOOKS),
                 inArray(collectionItems.mediaId, sourceBookIds),
-            ))
-            .get()!.total;
+            )).get()!.total;
 
         const targetActivityKeys = new Set(
             db.select({
                 userId: userMediaMonthlyActivity.userId,
                 monthBucket: userMediaMonthlyActivity.monthBucket,
-            })
-                .from(userMediaMonthlyActivity)
+            }).from(userMediaMonthlyActivity)
                 .where(and(
                     eq(userMediaMonthlyActivity.mediaType, MediaType.BOOKS),
                     eq(userMediaMonthlyActivity.mediaId, targetBookId),
@@ -784,16 +923,15 @@ export class AdminBookCurationRepository {
             .select({
                 userId: userMediaMonthlyActivity.userId,
                 monthBucket: userMediaMonthlyActivity.monthBucket,
-            })
-            .from(userMediaMonthlyActivity)
+            }).from(userMediaMonthlyActivity)
             .where(and(
                 eq(userMediaMonthlyActivity.mediaType, MediaType.BOOKS),
                 inArray(userMediaMonthlyActivity.mediaId, sourceBookIds),
-            ))
-            .all();
+            )).all();
 
         let movedActivities = 0;
         let mergedActivities = 0;
+
         for (const row of sourceActivityRows) {
             const key = `${row.userId}:${row.monthBucket}`;
             if (targetActivityKeys.has(key)) {
@@ -828,24 +966,24 @@ export class AdminBookCurationRepository {
                 .all()
                 .map(book => [book.id, getImageFilename(book.imageCover)]),
         );
+
         const targetCoverFilename = bookCoverFilenames.get(targetBookId) ?? "default.jpg";
 
         const allListRows = db
             .select({
                 id: booksList.id,
-                userId: booksList.userId,
-                mediaId: booksList.mediaId,
-                status: booksList.status,
                 total: booksList.total,
+                userId: booksList.userId,
+                status: booksList.status,
                 rating: booksList.rating,
                 comment: booksList.comment,
+                mediaId: booksList.mediaId,
+                addedAt: booksList.addedAt,
                 favorite: booksList.favorite,
                 actualPage: booksList.actualPage,
                 customCover: booksList.customCover,
-                addedAt: booksList.addedAt,
                 lastUpdated: booksList.lastUpdated,
-            })
-            .from(booksList)
+            }).from(booksList)
             .where(inArray(booksList.mediaId, allBookIds))
             .all();
 
@@ -858,20 +996,22 @@ export class AdminBookCurationRepository {
 
         const scoreListRow = (row: (typeof allListRows)[number]) => {
             const nonPlanned = row.status !== Status.PLANNED ? 1 : 0;
+
             const richness = (row.status === Status.COMPLETED ? 2 : 0)
                 + (row.rating !== null ? 2 : 0)
                 + (row.comment?.trim() ? 2 : 0)
                 + (row.favorite ? 1 : 0)
                 + (row.total > 0 || (row.actualPage ?? 0) > 0 ? 1 : 0);
+
             const updatedMs = dateFromUTCInput(row.lastUpdated ?? row.addedAt ?? "").getTime();
 
             return {
-                nonPlanned,
                 richness,
-                total: row.total,
-                updatedMs: Number.isFinite(updatedMs) ? updatedMs : 0,
-                isTarget: row.mediaId === targetBookId ? 1 : 0,
+                nonPlanned,
                 id: row.id,
+                total: row.total,
+                isTarget: row.mediaId === targetBookId ? 1 : 0,
+                updatedMs: Number.isFinite(updatedMs) ? updatedMs : 0,
             };
         };
 
@@ -921,9 +1061,7 @@ export class AdminBookCurationRepository {
 
                 const preservedCustomCover = winner.customCover === null
                 && sourceCoverFilename !== "default.jpg"
-                && sourceCoverFilename !== targetCoverFilename
-                    ? sourceCoverFilename
-                    : undefined;
+                && sourceCoverFilename !== targetCoverFilename ? sourceCoverFilename : undefined;
 
                 db.update(booksList)
                     .set({

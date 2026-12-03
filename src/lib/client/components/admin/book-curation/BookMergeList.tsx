@@ -1,13 +1,11 @@
+import {Users} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
-import {Link} from "@tanstack/react-router";
-import {MediaType} from "@/lib/utils/enums";
-import {ExternalLink, Users} from "lucide-react";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
 import type {AdminBookMergeItem} from "@/lib/types/admin.types";
 import {MediaReleaseDate} from "@/lib/client/components/media/base/MediaReleaseDate";
-import {getMergeRowClassName, MergeRowActions} from "@/lib/client/components/admin/book-curation/MergePrimitives";
+import {BookTitleLink, getMergeRowClassName, MergeRowActions} from "@/lib/client/components/admin/book-curation/MergePrimitives";
 
 
 interface BookMergeListProps {
@@ -45,21 +43,7 @@ export function BookMergeList(props: BookMergeListProps) {
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                             <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="font-medium leading-snug wrap-anywhere">
-                                            {book.name}
-                                        </span>
-                                        <Link
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            aria-label={`Open ${book.name}`}
-                                            to="/details/$mediaType/$mediaId"
-                                            params={{ mediaType: MediaType.BOOKS, mediaId: book.id }}
-                                            className="shrink-0 text-muted-foreground hover:text-foreground"
-                                        >
-                                            <ExternalLink className="size-3.5"/>
-                                        </Link>
-                                    </div>
+                                    <BookTitleLink bookId={book.id} name={book.name} className="font-medium"/>
                                     {book.authors &&
                                         <p className="text-xs text-muted-foreground wrap-anywhere">
                                             {book.authors}

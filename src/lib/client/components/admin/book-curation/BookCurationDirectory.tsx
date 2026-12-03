@@ -7,31 +7,27 @@ import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {Separator} from "@/lib/client/components/ui/separator";
 import type {AdminBookMergeItem} from "@/lib/types/admin.types";
+import {buttonVariants} from "@/lib/client/components/ui/button";
 import {Field, FieldLabel} from "@/lib/client/components/ui/field";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import type {AdminBookCurationSearch} from "@/lib/schemas/admin.schema";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {buttonVariants} from "@/lib/client/components/ui/button";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {MediaReleaseDate} from "@/lib/client/components/media/base/MediaReleaseDate";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
-import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {BookMergeList} from "@/lib/client/components/admin/book-curation/BookMergeList";
+import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
+import {DirectEditsView} from "@/lib/client/components/admin/book-curation/DirectEditsView";
 import {AuthorCurationView} from "@/lib/client/components/admin/book-curation/AuthorCurationView";
 import {CoverSuggestionsView} from "@/lib/client/components/admin/book-curation/CoverSuggestionsView";
-import {AlertTriangle, BookOpen, GitMerge, Image, Pencil, RefreshCw, SearchX, Users} from "lucide-react";
+import {AlertTriangle, BookOpen, GitMerge, History, Image, Pencil, RefreshCw, SearchX, Users} from "lucide-react";
 import {adminBookMergePreviewOptions, type AdminBookCurationData} from "@/lib/client/react-query/query-options/admin.options";
+import {CurationEmptyState, MergePlanCard, MergePlanSourceActions, MergeSuggestionCard} from "@/lib/client/components/admin/book-curation/MergePrimitives";
 import {
     useAdminDismissBookCurationSuggestionMutation,
     useAdminMergeBooksMutation,
 } from "@/lib/client/react-query/query-mutations/admin.mutations";
-import {
-    CurationEmptyState,
-    MergePlanCard,
-    MergePlanSourceActions,
-    MergeSuggestionCard,
-} from "@/lib/client/components/admin/book-curation/MergePrimitives";
 
 
 const searchFields = {
@@ -54,6 +50,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
     const confirm = useConfirm();
     const mergePlanRef = useRef<HTMLDivElement>(null);
     const dismissMutation = useAdminDismissBookCurationSuggestionMutation();
+
     const [sourceBooks, setSourceBooks] = useState<AdminBookMergeItem[]>([]);
     const [targetBook, setTargetBook] = useState<AdminBookMergeItem | null>(null);
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
@@ -178,6 +175,15 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                             </Badge>
                         }
                     </ToggleGroupItem>
+                    <ToggleGroupItem value="edits" className="gap-1.5">
+                        <History className="size-3.5"/>
+                        Direct edits
+                        {data.directEditsCount > 0 &&
+                            <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                                {formatNumber(data.directEditsCount)}
+                            </Badge>
+                        }
+                    </ToggleGroupItem>
                     <ToggleGroupItem value="catalog">
                         All books
                     </ToggleGroupItem>
@@ -224,243 +230,254 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                         onSearchChange={handleInputChange}
                         onPageChange={page => updateFilters({ page })}
                     />
-                    :
-                    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                        <div className="flex min-w-0 flex-col gap-4">
-                            <Field>
-                                <FieldLabel htmlFor={`${fieldId}-search`}>
-                                    {searchFields[data.kind].label}
-                                </FieldLabel>
-                                <SearchInput
-                                    value={localSearch}
-                                    id={`${fieldId}-search`}
-                                    onChange={handleInputChange}
-                                    placeholder={searchFields[data.kind].placeholder}
+                    : data.kind === "edits" ?
+                        <DirectEditsView
+                            page={data.page}
+                            pages={data.pages}
+                            total={data.total}
+                            items={data.items}
+                            search={filters.search}
+                            localSearch={localSearch}
+                            onSearchChange={handleInputChange}
+                            onPageChange={page => updateFilters({ page })}
+                        />
+                        :
+                        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                            <div className="flex min-w-0 flex-col gap-4">
+                                <Field>
+                                    <FieldLabel htmlFor={`${fieldId}-search`}>
+                                        {searchFields[data.kind].label}
+                                    </FieldLabel>
+                                    <SearchInput
+                                        value={localSearch}
+                                        id={`${fieldId}-search`}
+                                        onChange={handleInputChange}
+                                        placeholder={searchFields[data.kind].placeholder}
+                                    />
+                                </Field>
+
+                                {data.items.length === 0 ?
+                                    <CurationEmptyState
+                                        isPastLastPage={isPastLastPage}
+                                        message={emptyMessages[data.kind]}
+                                        icon={filters.search ? SearchX : BookOpen}
+                                        onGoToLastPage={() => updateFilters({ page: data.pages })}
+                                    />
+                                    : data.kind === "book-merges" ?
+                                        data.items.map(suggestion => {
+                                            const [suggested, ...duplicates] = suggestion.books;
+                                            const isDismissing = dismissMutation.isPending && dismissMutation.variables?.data.suggestionId === suggestion.id;
+
+                                            const isStaged = suggestion.books.some(book => book.id === targetBook?.id)
+                                                && sourceBooks.length === duplicates.length
+                                                && sourceBooks.every(book => suggestion.books.some(item => item.id === book.id));
+
+                                            return (
+                                                <MergeSuggestionCard
+                                                    key={suggestion.id}
+                                                    isStaged={isStaged}
+                                                    title={suggested.name}
+                                                    reason={suggestion.reason}
+                                                    isDismissing={isDismissing}
+                                                    hasMergePlan={hasMergePlan}
+                                                    disabled={mergeMutation.isPending || dismissMutation.isPending}
+                                                    onDismiss={() => dismissMutation.mutate({ data: { suggestionId: suggestion.id } })}
+                                                    onStage={() => {
+                                                        setTargetBook(suggested);
+                                                        setSourceBooks(duplicates);
+                                                        mergePlanRef.current?.focus();
+                                                    }}
+                                                >
+                                                    <BookMergeList
+                                                        {...listProps}
+                                                        label={suggested.name}
+                                                        books={suggestion.books}
+                                                        suggestedBookId={suggestion.targetBookId}
+                                                    />
+                                                </MergeSuggestionCard>
+                                            );
+                                        })
+                                        :
+                                        <div className="rounded-lg border bg-card">
+                                            <BookMergeList
+                                                {...listProps}
+                                                books={data.items}
+                                                label="Catalog books"
+                                            />
+                                        </div>
+                                }
+
+                                <Pagination
+                                    totalPages={data.pages}
+                                    currentPage={data.page}
+                                    onChangePage={page => updateFilters({ page })}
                                 />
-                            </Field>
+                            </div>
 
-                            {data.items.length === 0 ?
-                                <CurationEmptyState
-                                    isPastLastPage={isPastLastPage}
-                                    message={emptyMessages[data.kind]}
-                                    icon={filters.search ? SearchX : BookOpen}
-                                    onGoToLastPage={() => updateFilters({ page: data.pages })}
-                                />
-                                : data.kind === "book-merges" ?
-                                    data.items.map(suggestion => {
-                                        const [suggested, ...duplicates] = suggestion.books;
-                                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.data.suggestionId === suggestion.id;
-
-                                        const isStaged = suggestion.books.some(book => book.id === targetBook?.id)
-                                            && sourceBooks.length === duplicates.length
-                                            && sourceBooks.every(book => suggestion.books.some(item => item.id === book.id));
-
-                                        return (
-                                            <MergeSuggestionCard
-                                                key={suggestion.id}
-                                                isStaged={isStaged}
-                                                title={suggested.name}
-                                                reason={suggestion.reason}
-                                                isDismissing={isDismissing}
-                                                hasMergePlan={hasMergePlan}
-                                                disabled={mergeMutation.isPending || dismissMutation.isPending}
-                                                onDismiss={() => dismissMutation.mutate({ data: { suggestionId: suggestion.id } })}
-                                                onStage={() => {
-                                                    setTargetBook(suggested);
-                                                    setSourceBooks(duplicates);
-                                                    mergePlanRef.current?.focus();
-                                                }}
-                                            >
-                                                <BookMergeList
-                                                    {...listProps}
-                                                    label={suggested.name}
-                                                    books={suggestion.books}
-                                                    suggestedBookId={suggestion.targetBookId}
-                                                />
-                                            </MergeSuggestionCard>
-                                        );
-                                    })
-                                    :
-                                    <div className="rounded-lg border bg-card">
-                                        <BookMergeList
-                                            {...listProps}
-                                            books={data.items}
-                                            label="Catalog books"
-                                        />
-                                    </div>
-                            }
-
-                            <Pagination
-                                totalPages={data.pages}
-                                currentPage={data.page}
-                                onChangePage={page => updateFilters({ page })}
+                            <MergePlanCard
+                                ref={mergePlanRef}
+                                title="Merge Plan"
+                                onSubmit={handleMerge}
+                                targetLabel="Work To Keep"
+                                sourcesLabel="Duplicates to merge"
+                                sourcesCount={sourceBooks.length}
+                                canClearTarget={Boolean(targetBook)}
+                                isSubmitting={mergeMutation.isPending}
+                                onClearTarget={() => setTargetBook(null)}
+                                onClearSources={() => setSourceBooks([])}
+                                canSubmit={canPreview && !previewQuery.isPending && !previewQuery.isFetching && !previewQuery.isError}
+                                description="Choose one Work to keep and one or more duplicate books to merge into it."
+                                targetSlot={
+                                    targetBook ?
+                                        <div className="flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                                            <img
+                                                alt={targetBook.name}
+                                                src={targetBook.imageCover}
+                                                className="h-16 w-11 shrink-0 rounded border object-cover"
+                                            />
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <p className="text-sm font-medium leading-snug wrap-anywhere">
+                                                    {targetBook.name}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    #{targetBook.id} · {formatNumber(targetBook.pages)} p.
+                                                    {targetBook.releaseDate && <>{" · "}<MediaReleaseDate date={targetBook.releaseDate} precision="year"/></>}
+                                                    {" · "}{formatNumber(targetBook.usersCount)} {targetBook.usersCount === 1 ? "user" : "users"}
+                                                </p>
+                                                <Link
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    to="/details/edit/$mediaType/$mediaId"
+                                                    params={{ mediaType: MediaType.BOOKS, mediaId: targetBook.id }}
+                                                    className={buttonVariants({ variant: "outline", size: "xs", className: "mt-1" })}
+                                                >
+                                                    <Pencil className="size-3"/>
+                                                    Edit Work metadata
+                                                </Link>
+                                            </div>
+                                        </div>
+                                        :
+                                        <div className="rounded-lg border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
+                                            Pick a target book from the catalog.
+                                        </div>
+                                }
+                                sourcesSlot={
+                                    sourceBooks.length > 0 ?
+                                        <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto scrollbar-thin">
+                                            {sourceBooks.map(book =>
+                                                <li key={book.id} className="flex items-center gap-2.5 rounded-lg border bg-muted/30 p-2">
+                                                    <img
+                                                        alt={book.name}
+                                                        src={book.imageCover}
+                                                        className="h-12 w-8 shrink-0 rounded border object-cover"
+                                                    />
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate text-xs font-medium">
+                                                            {book.name}
+                                                        </p>
+                                                        <p className="text-[11px] text-muted-foreground">
+                                                            #{book.id} · {formatNumber(book.pages)} p.
+                                                            {book.releaseDate && <>{" · "}<MediaReleaseDate date={book.releaseDate} precision="year"/></>}
+                                                            {" · "}{formatNumber(book.usersCount)} {book.usersCount === 1 ? "user" : "users"}
+                                                        </p>
+                                                    </div>
+                                                    <MergePlanSourceActions
+                                                        promoteTitle="Set as Work"
+                                                        removeTitle="Remove from merge"
+                                                        disabled={mergeMutation.isPending}
+                                                        onPromote={() => handleSelectTarget(book)}
+                                                        onRemove={() => handleToggleSource(book)}
+                                                    />
+                                                </li>
+                                            )}
+                                        </ul>
+                                        :
+                                        <div className="rounded-lg border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
+                                            Select one or more duplicate books to merge into the Work.
+                                        </div>
+                                }
+                                extraSlot={
+                                    canPreview &&
+                                    <>
+                                        <Separator/>
+                                        <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3 text-xs">
+                                            <p className="font-medium">
+                                                Merge impact
+                                            </p>
+                                            {previewQuery.isPending || previewQuery.isFetching ?
+                                                <p className="text-muted-foreground">
+                                                    Calculating impact...
+                                                </p>
+                                                : previewQuery.isError ?
+                                                    <p className="text-destructive">
+                                                        Could not load merge preview.
+                                                    </p>
+                                                    :
+                                                    <>
+                                                        <div className="grid grid-cols-3 gap-2 text-center">
+                                                            <div className="rounded border bg-background p-2">
+                                                                <div className="text-base font-semibold">
+                                                                    {previewQuery.data.movedListEntries}
+                                                                </div>
+                                                                <div className="text-[11px] text-muted-foreground">
+                                                                    User entries
+                                                                </div>
+                                                            </div>
+                                                            <div className="rounded border bg-background p-2">
+                                                                <div className="text-base font-semibold">
+                                                                    {previewQuery.data.movedCollectionItems}
+                                                                </div>
+                                                                <div className="text-[11px] text-muted-foreground">
+                                                                    Collections
+                                                                </div>
+                                                            </div>
+                                                            <div className="rounded border bg-background p-2">
+                                                                <div className="text-base font-semibold">
+                                                                    {previewQuery.data.movedActivities + previewQuery.data.mergedActivities}
+                                                                </div>
+                                                                <div className="text-[11px] text-muted-foreground">
+                                                                    Monthly activity
+                                                                </div>
+                                                                {(previewQuery.data.movedActivities > 0 || previewQuery.data.mergedActivities > 0) &&
+                                                                    <div className="mt-0.5 text-[10px] text-muted-foreground">
+                                                                        {previewQuery.data.mergedActivities > 0
+                                                                            ? `${previewQuery.data.movedActivities} re-pointed · ${previewQuery.data.mergedActivities} combined`
+                                                                            : "re-pointed only"}
+                                                                    </div>
+                                                                }
+                                                            </div>
+                                                        </div>
+                                                        {previewQuery.data.overlappingUsers.length > 0 &&
+                                                            <div className="mt-1 flex items-start gap-2 rounded-md border border-warning/40
+                                                        bg-warning/10 p-2.5 text-warning-foreground">
+                                                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning"/>
+                                                                <div className="space-y-1">
+                                                                    <p className="font-medium">
+                                                                        {previewQuery.data.overlappingUsers.length} overlapping{" "}
+                                                                        {previewQuery.data.overlappingUsers.length === 1 ? "user" : "users"}
+                                                                    </p>
+                                                                    <p className="text-[11px] text-muted-foreground">
+                                                                        Already in multiple selected books{" "}
+                                                                        ({previewQuery.data.overlappingUsers.map(u => u.name).join(", ")}).
+                                                                        Their entry with the most data (or latest update) will be kept and duplicates removed.
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        }
+                                                        <p className="text-[11px] text-muted-foreground">
+                                                            Moved users keep their own edition title, cover, pages, publisher, date, and language.
+                                                        </p>
+                                                    </>
+                                            }
+                                        </div>
+                                    </>
+                                }
+                                submitLabel={canPreview
+                                    ? `Merge ${sourceBooks.length} ${sourceBooks.length === 1 ? "book" : "books"} into #${targetBook.id}`
+                                    : "Select target & duplicates"
+                                }
                             />
                         </div>
-
-                        <MergePlanCard
-                            ref={mergePlanRef}
-                            title="Merge Plan"
-                            onSubmit={handleMerge}
-                            targetLabel="Work To Keep"
-                            sourcesLabel="Duplicates to merge"
-                            sourcesCount={sourceBooks.length}
-                            canClearTarget={Boolean(targetBook)}
-                            isSubmitting={mergeMutation.isPending}
-                            onClearTarget={() => setTargetBook(null)}
-                            onClearSources={() => setSourceBooks([])}
-                            canSubmit={canPreview && !previewQuery.isPending && !previewQuery.isFetching && !previewQuery.isError}
-                            description="Choose one Work to keep and one or more duplicate books to merge into it."
-                            targetSlot={
-                                targetBook ?
-                                    <div className="flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
-                                        <img
-                                            alt={targetBook.name}
-                                            src={targetBook.imageCover}
-                                            className="h-16 w-11 shrink-0 rounded border object-cover"
-                                        />
-                                        <div className="min-w-0 flex-1 space-y-1">
-                                            <p className="text-sm font-medium leading-snug wrap-anywhere">
-                                                {targetBook.name}
-                                            </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                #{targetBook.id} · {formatNumber(targetBook.pages)} p.
-                                                {targetBook.releaseDate && <>{" · "}<MediaReleaseDate date={targetBook.releaseDate} precision="year"/></>}
-                                                {" · "}{formatNumber(targetBook.usersCount)} {targetBook.usersCount === 1 ? "user" : "users"}
-                                            </p>
-                                            <Link
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                to="/details/edit/$mediaType/$mediaId"
-                                                params={{ mediaType: MediaType.BOOKS, mediaId: targetBook.id }}
-                                                className={buttonVariants({ variant: "outline", size: "xs", className: "mt-1" })}
-                                            >
-                                                <Pencil className="size-3"/>
-                                                Edit Work metadata
-                                            </Link>
-                                        </div>
-                                    </div>
-                                    :
-                                    <div className="rounded-lg border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
-                                        Pick a target book from the catalog.
-                                    </div>
-                            }
-                            sourcesSlot={
-                                sourceBooks.length > 0 ?
-                                    <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto scrollbar-thin">
-                                        {sourceBooks.map(book =>
-                                            <li key={book.id} className="flex items-center gap-2.5 rounded-lg border bg-muted/30 p-2">
-                                                <img
-                                                    alt={book.name}
-                                                    src={book.imageCover}
-                                                    className="h-12 w-8 shrink-0 rounded border object-cover"
-                                                />
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="truncate text-xs font-medium">
-                                                        {book.name}
-                                                    </p>
-                                                    <p className="text-[11px] text-muted-foreground">
-                                                        #{book.id} · {formatNumber(book.pages)} p.
-                                                        {book.releaseDate && <>{" · "}<MediaReleaseDate date={book.releaseDate} precision="year"/></>}
-                                                        {" · "}{formatNumber(book.usersCount)} {book.usersCount === 1 ? "user" : "users"}
-                                                    </p>
-                                                </div>
-                                                <MergePlanSourceActions
-                                                    promoteTitle="Set as Work"
-                                                    removeTitle="Remove from merge"
-                                                    disabled={mergeMutation.isPending}
-                                                    onPromote={() => handleSelectTarget(book)}
-                                                    onRemove={() => handleToggleSource(book)}
-                                                />
-                                            </li>
-                                        )}
-                                    </ul>
-                                    :
-                                    <div className="rounded-lg border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
-                                        Select one or more duplicate books to merge into the Work.
-                                    </div>
-                            }
-                            extraSlot={
-                                canPreview &&
-                                <>
-                                    <Separator/>
-                                    <div className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3 text-xs">
-                                        <p className="font-medium">
-                                            Merge impact
-                                        </p>
-                                        {previewQuery.isPending || previewQuery.isFetching ?
-                                            <p className="text-muted-foreground">
-                                                Calculating impact...
-                                            </p>
-                                            : previewQuery.isError ?
-                                                <p className="text-destructive">
-                                                    Could not load merge preview.
-                                                </p>
-                                                :
-                                                <>
-                                                    <div className="grid grid-cols-3 gap-2 text-center">
-                                                        <div className="rounded border bg-background p-2">
-                                                            <div className="text-base font-semibold">
-                                                                {previewQuery.data.movedListEntries}
-                                                            </div>
-                                                            <div className="text-[11px] text-muted-foreground">
-                                                                User entries
-                                                            </div>
-                                                        </div>
-                                                        <div className="rounded border bg-background p-2">
-                                                            <div className="text-base font-semibold">
-                                                                {previewQuery.data.movedCollectionItems}
-                                                            </div>
-                                                            <div className="text-[11px] text-muted-foreground">
-                                                                Collections
-                                                            </div>
-                                                        </div>
-                                                        <div className="rounded border bg-background p-2">
-                                                            <div className="text-base font-semibold">
-                                                                {previewQuery.data.movedActivities + previewQuery.data.mergedActivities}
-                                                            </div>
-                                                            <div className="text-[11px] text-muted-foreground">
-                                                                Monthly activity
-                                                            </div>
-                                                            {(previewQuery.data.movedActivities > 0 || previewQuery.data.mergedActivities > 0) &&
-                                                                <div className="mt-0.5 text-[10px] text-muted-foreground">
-                                                                    {previewQuery.data.mergedActivities > 0
-                                                                        ? `${previewQuery.data.movedActivities} re-pointed · ${previewQuery.data.mergedActivities} combined`
-                                                                        : "re-pointed only"}
-                                                                </div>
-                                                            }
-                                                        </div>
-                                                    </div>
-                                                    {previewQuery.data.overlappingUsers.length > 0 &&
-                                                        <div className="mt-1 flex items-start gap-2 rounded-md border border-warning/40
-                                                        bg-warning/10 p-2.5 text-warning-foreground">
-                                                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning"/>
-                                                            <div className="space-y-1">
-                                                                <p className="font-medium">
-                                                                    {previewQuery.data.overlappingUsers.length} overlapping{" "}
-                                                                    {previewQuery.data.overlappingUsers.length === 1 ? "user" : "users"}
-                                                                </p>
-                                                                <p className="text-[11px] text-muted-foreground">
-                                                                    Already in multiple selected books{" "}
-                                                                    ({previewQuery.data.overlappingUsers.map(u => u.name).join(", ")}).
-                                                                    Their entry with the most data (or latest update) will be kept and duplicates removed.
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    }
-                                                    <p className="text-[11px] text-muted-foreground">
-                                                        Moved users keep their own edition title, cover, pages, publisher, date, and language.
-                                                    </p>
-                                                </>
-                                        }
-                                    </div>
-                                </>
-                            }
-                            submitLabel={canPreview
-                                ? `Merge ${sourceBooks.length} ${sourceBooks.length === 1 ? "book" : "books"} into #${targetBook.id}`
-                                : "Select target & duplicates"
-                            }
-                        />
-                    </div>
             }
         </section>
     );

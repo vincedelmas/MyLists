@@ -80,14 +80,32 @@ export type AdminBookCoverSuggestion = {
     bookId: number;
     imageUrl: string;
     createdAt: string;
+    width: number | null;
+    height: number | null;
     reason: string | null;
     book: AdminBookMergeItem;
 };
 
 
-export type AdminBookCurationReviewProgress = {
+export type AdminBookCurationCatalogHealth = {
     totalBooks: number;
     reviewedBooks: number;
+    booksWithCovers: number;
+    booksWithGenres: number;
+    booksWithSynopsis: number;
+};
+
+
+export type AdminBookCurationEditItem = {
+    id: number;
+    bookId: number;
+    createdAt: string;
+    synopsisUpdated: boolean;
+    book: AdminBookMergeItem;
+    nextGenres: string[] | null;
+    nextSynopsis: string | null;
+    previousGenres: string[] | null;
+    previousSynopsis: string | null;
 };
 
 

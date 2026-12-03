@@ -3,6 +3,7 @@ import {eq} from "drizzle-orm";
 import * as schema from "@/lib/server/database/schema";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/lib/utils/enums";
+import type {ImageUrlValidationResult} from "@/lib/server/core/images/image-saver";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {runAdminBooksQuery} from "@/lib/server/domain/mcp/sql-query/admin-books-query";
 import {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
@@ -84,7 +85,7 @@ describe("AdminBookCurationRepository", () => {
         }, sqlite)).rejects.toThrow(/no such table/i);
     });
 
-    it("directly updates book genres and synopses without prematurely marking unreviewed books", () => {
+    it("directly updates book genres and synopses, logs direct edits, and keeps review markers explicit", async () => {
         dbContext.db.insert(schema.booksGenre).values({ mediaId: 10, name: "Classic" }).run();
 
         // Updating without markReviewedBookIds must NOT mark books reviewed
@@ -102,6 +103,29 @@ describe("AdminBookCurationRepository", () => {
             skipped: [{ bookId: 999, reason: "book_not_found" }],
         });
         expect(dbContext.db.select().from(schema.bookCurationReview).all()).toEqual([]);
+
+        // Only book #10 actually changed (book #20 synopsis was already null -> null), so 1 direct edit is logged
+        const editsInbox = await AdminBookCurationRepository.getBookCurationInbox({ view: "edits" });
+        expect(editsInbox).toMatchObject({
+            kind: "edits",
+            total: 1,
+            directEditsCount: 1,
+            catalogHealth: {
+                totalBooks: 2,
+                reviewedBooks: 0,
+                booksWithCovers: 2,
+                booksWithGenres: 1,
+                booksWithSynopsis: 1,
+            },
+            items: [{
+                bookId: 10,
+                synopsisUpdated: true,
+                previousGenres: ["Classic"],
+                nextGenres: ["Science-Fiction", "Classic"],
+                previousSynopsis: null,
+                nextSynopsis: "Set on the desert planet Arrakis.",
+            }],
+        });
 
         // Explicit markReviewedBookIds records the checkpoint
         const marked = AdminBookCurationRepository.updateBooksMetadata({ markReviewedBookIds: [10, 20] });
@@ -139,6 +163,13 @@ describe("AdminBookCurationRepository", () => {
             { mediaId: 30, name: "Herbert, Frank" },
         ]).run();
 
+        const coverValidations = new Map<number, ImageUrlValidationResult>([
+            [4, { ok: true, width: 400, height: 600 }],
+            [6, { ok: false, reason: "invalid_cover_url" }],
+            [7, { ok: false, reason: "cover_too_small", width: 128, height: 184 }],
+            [8, { ok: false, reason: "placeholder_cover" }],
+        ]);
+
         // Include a nonexistent author ("Ghost Herbert") alongside real variants to verify it gets stripped
         const staged = AdminBookCurationRepository.proposeBookCuration({
             proposals: [
@@ -153,9 +184,11 @@ describe("AdminBookCurationRepository", () => {
                 { kind: "book_cover", bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg", reason: "Clean cover." },
                 { kind: "book_cover", bookId: 10, imageUrl: "https://example.com/dune.jpg", reason: "Already has cover." },
                 { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/broken.jpg", reason: "Broken URL." },
+                { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/tiny.jpg", reason: "Tiny thumb." },
+                { kind: "book_cover", bookId: 40, imageUrl: "https://example.com/placeholder.png", reason: "Placeholder." },
             ],
             markReviewedBookIds: [40],
-        }, new Set([6]));
+        }, coverValidations);
 
         expect(staged.createdCount).toBe(3);
         expect(staged.reviewedCount).toBe(1);
@@ -164,6 +197,8 @@ describe("AdminBookCurationRepository", () => {
             { index: 3, kind: "author_merge", reason: "author_not_found" },
             { index: 5, kind: "book_cover", reason: "cover_already_set" },
             { index: 6, kind: "book_cover", reason: "invalid_cover_url" },
+            { index: 7, kind: "book_cover", reason: "cover_too_small", width: 128, height: 184 },
+            { index: 8, kind: "book_cover", reason: "placeholder_cover" },
         ]);
 
         // Book merges tab
@@ -194,12 +229,12 @@ describe("AdminBookCurationRepository", () => {
             }],
         });
 
-        // Covers tab
+        // Covers tab preserves validated pixel dimensions
         const covers = await AdminBookCurationRepository.getBookCurationInbox({ view: "covers" });
         expect(covers).toMatchObject({
             kind: "covers",
             total: 1,
-            items: [{ bookId: 30, imageUrl: "https://example.com/dune-messiah.jpg", book: { id: 30, name: "Dune Messiah" } }],
+            items: [{ bookId: 30, width: 400, height: 600, imageUrl: "https://example.com/dune-messiah.jpg", book: { id: 30, name: "Dune Messiah" } }],
         });
 
         // Dismissing book merge prevents re-proposing even with swapped target/source

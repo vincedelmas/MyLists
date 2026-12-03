@@ -1,11 +1,13 @@
 import type {ReactNode, Ref} from "react";
+import {Link} from "@tanstack/react-router";
+import {MediaType} from "@/lib/utils/enums";
 import {cn} from "@/lib/utils/classnames";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
 import {Separator} from "@/lib/client/components/ui/separator";
-import {GitMerge, type LucideIcon, Target, X} from "lucide-react";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
+import {ExternalLink, GitMerge, type LucideIcon, Target, X} from "lucide-react";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
 
@@ -13,6 +15,34 @@ export const getMergeRowClassName = (isTarget: boolean, isSource: boolean) => cn
     "bg-primary/5": isTarget,
     "bg-destructive/5": isSource,
 });
+
+
+interface BookTitleLinkProps {
+    bookId: number;
+    name: string;
+    className?: string;
+}
+
+
+export function BookTitleLink({ bookId, name, className }: BookTitleLinkProps) {
+    return (
+        <div className="flex items-center gap-1.5">
+            <span className={cn("font-semibold leading-snug wrap-anywhere", className)}>
+                {name}
+            </span>
+            <Link
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${name}`}
+                to="/details/$mediaType/$mediaId"
+                params={{ mediaType: MediaType.BOOKS, mediaId: bookId }}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
+                <ExternalLink className="size-3.5"/>
+            </Link>
+        </div>
+    );
+}
 
 
 interface CurationEmptyStateProps {

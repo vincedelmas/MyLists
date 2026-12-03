@@ -97,10 +97,10 @@ export const apiCallRollup = snakeCase.table("api_call_rollup", {
 ]);
 
 
-export type BookCoverSuggestionPayload = { bookId: number; imageUrl: string };
 export type BookCurationSuggestionKind = "book_merge" | "author_merge" | "book_cover";
 export type AuthorMergeSuggestionPayload = { targetName: string; sourceNames: string[] };
 export type BookMergeSuggestionPayload = { targetBookId: number; sourceBookIds: number[] };
+export type BookCoverSuggestionPayload = { bookId: number; imageUrl: string; width?: number; height?: number };
 export type BookCurationSuggestionPayload = BookMergeSuggestionPayload | AuthorMergeSuggestionPayload | BookCoverSuggestionPayload;
 
 
@@ -126,3 +126,21 @@ export const bookCurationReview = snakeCase.table("book_curation_review", {
     bookId: integer("book_id").primaryKey().notNull().references(() => books.id, { onDelete: "cascade" }),
     reviewedAt: text("reviewed_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
 });
+
+
+export const bookCurationEdit = snakeCase.table("book_curation_edit", {
+    id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+    bookId: integer("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+    nextSynopsis: text("next_synopsis"),
+    previousSynopsis: text("previous_synopsis"),
+    nextGenres: customJson<string[] | null>("next_genres"),
+    previousGenres: customJson<string[] | null>("previous_genres"),
+    createdAt: text("created_at").default(sql`(CURRENT_TIMESTAMP)`).notNull(),
+    synopsisUpdated: integer("synopsis_updated", { mode: "boolean" }).default(false).notNull(),
+}, (table) => [
+    index("ix_book_curation_edit_book_id").on(table.bookId),
+    index("ix_book_curation_edit_created_at").on(table.createdAt),
+    check("book_curation_edit_synopsis_updated_check", sql`${table.synopsisUpdated} IN (0, 1)`),
+    check("book_curation_edit_next_genres_json_check", sql`${table.nextGenres} IS NULL OR json_valid(${table.nextGenres})`),
+    check("book_curation_edit_previous_genres_json_check", sql`${table.previousGenres} IS NULL OR json_valid(${table.previousGenres})`),
+]);

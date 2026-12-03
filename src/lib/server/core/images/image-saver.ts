@@ -111,16 +111,42 @@ const fetchSafeImageBuffer = async (imageUrl: string): Promise<Buffer | null> =>
 };
 
 
-export const isValidImageUrl = async (imageUrl: string, minDimension = 50): Promise<boolean> => {
+const KNOWN_PLACEHOLDER_IMAGE_HASHES = new Set([
+    // Google Books "image not available" PNGs (zoom=0/2/3 575x750, zoom=1 128x170, zoom=5 57x80)
+    "3efa8c43e5b4348f303a528c81adf435f0111ea752fe9f0f6241478b60987fa6",
+    "e3f8c414b288cbdf4e6d1e00eb6d3826157d10a5b5628b9318f726ea490eca12",
+    "3abd7c366bd89e9e5e2fb472424b1245aacc948a34a751abca63381067628585",
+]);
+
+
+export type ImageUrlValidationResult =
+    | { ok: true; width: number; height: number }
+    | { ok: false; reason: "invalid_cover_url" | "placeholder_cover" }
+    | { ok: false; reason: "cover_too_small"; width: number; height: number };
+
+
+export const validateImageUrl = async (
+    imageUrl: string,
+    { minWidth = 50, minHeight = 50 }: { minWidth?: number; minHeight?: number } = {},
+): Promise<ImageUrlValidationResult> => {
     try {
         const buffer = await fetchSafeImageBuffer(imageUrl);
-        if (!buffer || buffer.length === 0) return false;
+        if (!buffer || buffer.length === 0) return { ok: false, reason: "invalid_cover_url" };
 
-        const metadata = await new Bun.Image(buffer).metadata();
-        return metadata.width >= minDimension && metadata.height >= minDimension;
+        const hash = crypto.createHash("sha256").update(buffer).digest("hex");
+        if (KNOWN_PLACEHOLDER_IMAGE_HASHES.has(hash)) {
+            return { ok: false, reason: "placeholder_cover" };
+        }
+
+        const { width, height } = await new Bun.Image(buffer).metadata();
+        if (width < minWidth || height < minHeight) {
+            return { ok: false, reason: "cover_too_small", width, height };
+        }
+
+        return { ok: true, width, height };
     }
     catch {
-        return false;
+        return { ok: false, reason: "invalid_cover_url" };
     }
 };
 

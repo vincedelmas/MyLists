@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.10.1](https://github.com/vincedelmas/MyLists/compare/v4.10.0...v4.10.1) (2026-12-03)
+
+
+### Code Refactoring
+
+* **admin:** remove AI book cover curation and review tracking ([cecfad9](https://github.com/vincedelmas/MyLists/commit/cecfad9ee8488321b520b3ba7ee64e8746cd1c32))
+
 ## [4.10.0](https://github.com/vincedelmas/MyLists/compare/v4.9.1...v4.10.0) (2026-12-03)
 
 

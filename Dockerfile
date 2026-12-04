@@ -5,7 +5,7 @@ COPY package.json bun.lock ./
 # Avoid pulling optional framework peers (Next.js, Playwright) into runtime
 # Prune musl variants whose package metadata does not declare their libc.
 RUN bun install --frozen-lockfile --production --omit=peer --libc=glibc \
-    && rm -rf node_modules/@libsql/linux-*-musl node_modules/lightningcss-linux-*-musl
+    && rm -rf node_modules/lightningcss-linux-*-musl
 
 
 FROM oven/bun:${BUN_VERSION} AS build
@@ -41,11 +41,9 @@ ENV NODE_ENV=production \
 
 COPY --from=production-deps --chown=bun:bun /app/node_modules ./node_modules
 COPY --from=build --chown=bun:bun /app/dist ./dist
-COPY --chown=bun:bun package.json bun.lock drizzle.config.ts tsconfig.json ./
-COPY --chown=bun:bun src ./src
-COPY --chown=bun:bun scripts/dk.ts ./scripts/dk.ts
+COPY --chown=bun:bun package.json ./
 COPY --chown=bun:bun drizzle ./drizzle
-COPY --chown=bun:bun public ./public
+COPY --chown=bun:bun public/static ./public/static
 RUN mkdir -p /data/database /data/images /data/logs && chown -R bun:bun /data
 USER bun
 EXPOSE 3000

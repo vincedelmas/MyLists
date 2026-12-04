@@ -1,10 +1,29 @@
 import Database from "bun:sqlite";
+import {resolve} from "node:path";
+
+
+if (process.argv.length === 3 && process.argv[2] === "migrate") {
+    // Keep startup migrations independent of Redis, app container, and drizzle-kit
+    try {
+        const databaseUrl = process.env.DATABASE_URL;
+        if (!databaseUrl) {
+            throw new Error("DATABASE_URL must be set to the same db used by the web app.");
+        }
+
+        const { runMigrateCommand } = await import("./migrate-command");
+        runMigrateCommand(databaseUrl, resolve(import.meta.dirname, "../../drizzle"));
+        console.log("Database migrations applied.");
+        process.exit(0);
+    }
+    catch (error) {
+        console.error("Failed to run database migrations:", error instanceof Error ? error.message : error);
+        process.exit(1);
+    }
+}
 
 
 if (process.argv.length === 3 && process.argv[2] === "import-drain") {
-    // Keep cron's idle path free of app container, ORM and task registry.
-    // Help, invalid arguments and other commands still go through Commander.
-
+    // Keep import system independent of Redis, app container, and drizzle-kit
     try {
         const databaseUrl = process.env.DATABASE_URL;
         if (!databaseUrl) {
@@ -45,28 +64,4 @@ if (process.argv.length === 3 && process.argv[2] === "import-drain") {
 }
 
 
-if (process.argv[2] === "activity-repair") {
-    // Keep repair audits independent of the application's writable DB and services.
-    try {
-        const { createActivityRepairCommand } = await import("./activity-repair-command");
-        await createActivityRepairCommand().parseAsync(process.argv.slice(3), { from: "user" });
-    }
-    catch (error) {
-        console.error(error instanceof Error ? error.message : error);
-        process.exitCode = 1;
-    }
-}
-else if (process.argv[2] === "backfill-tv-original-language") {
-    // Keep one-off TV language backfill independent of Redis and full web app startup.
-    try {
-        const { createBackfillTvOriginalLanguageCommand } = await import("./backfill-tv-original-language-command");
-        await createBackfillTvOriginalLanguageCommand().parseAsync(process.argv.slice(3), { from: "user" });
-    }
-    catch (error) {
-        console.error(error instanceof Error ? error.message : error);
-        process.exitCode = 1;
-    }
-}
-else {
-    await import("./commands");
-}
+await import("./commands");

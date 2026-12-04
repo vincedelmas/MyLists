@@ -4,10 +4,9 @@ import {serverEnv} from "@/env/server";
 import {logger} from "@/lib/server/core/logger";
 import {runTask} from "@/lib/server/tasks/task-runner";
 import {getAllTasks} from "@/lib/server/tasks/registry";
+import {runMigrateCommand} from "@/cli/migrate-command";
 import {runImportDrainCommand} from "@/cli/import-drain-command";
-import {createActivityRepairCommand} from "@/cli/activity-repair-command";
 import {installProcessErrorHandlers} from "@/lib/server/core/process-errors";
-import {createBackfillTvOriginalLanguageCommand} from "@/cli/backfill-tv-original-language-command";
 
 
 installProcessErrorHandlers();
@@ -20,9 +19,6 @@ program
     .description("CLI for MyLists")
     .version("1.0.0");
 
-
-program.addCommand(createActivityRepairCommand());
-program.addCommand(createBackfillTvOriginalLanguageCommand());
 
 const tasks = getAllTasks();
 
@@ -69,8 +65,22 @@ for (const task of tasks) {
 }
 
 
-program
-    .command("import-drain")
+program.command("migrate")
+    .description("Apply pending SQLite database migrations")
+    .action(() => {
+        try {
+            runMigrateCommand(serverEnv.DATABASE_URL);
+            console.log("Database migrations applied.");
+            process.exit(0);
+        }
+        catch (error) {
+            logger.error({ err: error }, "Failed to run database migrations");
+            process.exit(1);
+        }
+    });
+
+
+program.command("import-drain")
     .description("Drain queued import jobs sequentially")
     .action(async () => {
         try {

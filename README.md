@@ -97,36 +97,36 @@ Linux `flock` from `util-linux` prevents overlapping drain workers.
 
 Below is an explanation for each key found in `.env.example`:
 
-| Variable                                    | Description                                                 | Required | Default                        |
-|---------------------------------------------|-------------------------------------------------------------|----------|--------------------------------|
-| **Main Configuration**                      |                                                             |          |                                |
-| `DATABASE_URL`                              | SQLite database path                                        | ❌       | `./instance/site.db`           |
-| `VITE_BASE_URL`                             | Base URL used by the frontend                               | ❌       | `http://localhost:3000`        |
-| `VITE_CONTACT_MAIL`                         | Email used to be contacted by users                         | ❌       |                                |
-| **File Management**                         |                                                             |          |                                |
-| `UPLOADS_DIR_NAME`                          | Folder name where uploaded files are stored                 | ❌       | `static`                       |
-| `BASE_UPLOADS_LOCATION`                     | Path to the uploads dir (relative or absolute)              | ❌       | `./public/static/`             |
-| **Admin Access**                            |                                                             |          |                                |
-| `ADMIN_PASSWORD`                            | Admin dashboard privilege-escalation password               | ✅       |                                |
-| `ADMIN_TOKEN_SECRET`                        | Secret key for admin access token signing                   | ✅       |                                |
-| `ADMIN_TTL_COOKIE_MIN`                      | Lifespan of the admin session cookie (in minutes)           | ❌       | `10`                           |
-| **Admin Mail Service**                      |                                                             |          |                                |
-| `ADMIN_MAIL_USERNAME`                       | Gmail address used to send application emails               | ❌       |                                |
-| `ADMIN_MAIL_PASSWORD`                       | Gmail password or app password                              | ❌       |                                |
-| **Cache / Redis**                           |                                                             |          |                                |
-| `CACHE_TTL_MIN`                             | Cache duration (in minutes)                                 | ❌       | `5`                            |
-| `REDIS_ENABLED`                             | Enables Redis-backed cache, rate limits, and API monitoring | ❌       | `false`                        |
-| `REDIS_URL`                                 | Redis connection string, required only if Redis is enabled  | ❌       | `redis://localhost:6379`       |
-| **Authentication**                          |                                                             |          |                                |
-| `BETTER_AUTH_SECRET`                        | Secret used by Better Auth for encryption                   | ✅       |                                |
-| **OAuth2 Providers**                        |                                                             |          |                                |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth2 credentials                                   | ❌       |                                |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth2 credentials                                   | ❌       |                                |
-| **API Keys**                                |                                                             |          |                                |
-| `THEMOVIEDB_API_KEY`                        | Enables movie, series, and anime external data through TMDB | ❌       |                                |
-| `GOOGLE_BOOKS_API_KEY`                      | Enables external book search/details through Google Books   | ❌       |                                |
-| `MAL_CLIENT_ID`                             | Enables manga data and anime genres through MyAnimeList     | ❌       |                                |
-| `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET`     | Enables game external data through IGDB                     | ❌       |                                |
+| Variable                                    | Description                                                 | Required | Default                  |
+|---------------------------------------------|-------------------------------------------------------------|----------|--------------------------|
+| **Main Configuration**                      |                                                             |          |                          |
+| `DATABASE_URL`                              | SQLite database path                                        | ❌       | `./instance/site.db`     |
+| `VITE_BASE_URL`                             | Base URL used by the frontend                               | ❌       | `http://localhost:3000`  |
+| `VITE_CONTACT_MAIL`                         | Email used to be contacted by users                         | ❌       |                          |
+| **File Management**                         |                                                             |          |                          |
+| `UPLOADS_DIR_NAME`                          | Folder name where uploaded files are stored                 | ❌       | `static`                 |
+| `BASE_UPLOADS_LOCATION`                     | Path to the uploads dir (relative or absolute)              | ❌       | `./public/static/`       |
+| **Admin Access**                            |                                                             |          |                          |
+| `ADMIN_PASSWORD`                            | Admin dashboard privilege-escalation password               | ✅       |                          |
+| `ADMIN_TOKEN_SECRET`                        | Secret key for admin access token signing                   | ✅       |                          |
+| `ADMIN_TTL_COOKIE_MIN`                      | Lifespan of the admin session cookie (in minutes)           | ❌       | `10`                     |
+| **Admin Mail Service**                      |                                                             |          |                          |
+| `ADMIN_MAIL_USERNAME`                       | Gmail address used to send application emails               | ❌       |                          |
+| `ADMIN_MAIL_PASSWORD`                       | Gmail password or app password                              | ❌       |                          |
+| **Cache / Redis**                           |                                                             |          |                          |
+| `CACHE_TTL_MIN`                             | Cache duration (in minutes)                                 | ❌       | `5`                      |
+| `REDIS_ENABLED`                             | Enables Redis-backed cache, rate limits, and API monitoring | ❌       | `false`                  |
+| `REDIS_URL`                                 | Redis connection string, required only if Redis is enabled  | ❌       | `redis://localhost:6379` |
+| **Authentication**                          |                                                             |          |                          |
+| `BETTER_AUTH_SECRET`                        | Secret used by Better Auth for encryption                   | ✅       |                          |
+| **OAuth2 Providers**                        |                                                             |          |                          |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub OAuth2 credentials                                   | ❌       |                          |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth2 credentials                                   | ❌       |                          |
+| **API Keys**                                |                                                             |          |                          |
+| `THEMOVIEDB_API_KEY`                        | Enables movie, series, and anime external data through TMDB | ❌       |                          |
+| `GOOGLE_BOOKS_API_KEY`                      | Enables external book search/details through Google Books   | ❌       |                          |
+| `MAL_CLIENT_ID`                             | Enables manga data and anime genres through MyAnimeList     | ❌       |                          |
+| `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET`     | Enables game external data through IGDB                     | ❌       |                          |
 
 ---
 
@@ -178,10 +178,11 @@ A partial pair is treated as a config error.
 ## Database upgrades
 
 For a new database, run `bun run new:db`.
-For an existing database with migration records, back it up and run `bun run dk migrate`.
+For an existing db with migration records, back it up and run `bun run cli -- migrate` (or `bun dist/cli/index.js migrate` in the
+prod Docker image).
 
-If the last recorded migration is older than `0070`, run `bun run dk migrate` from release `v3.21.1` first,
-then run it again from the current release.
+If upgrading from a pre-`v4.0.0` database, upgrade through `v3.21.1` (if older than migration `0070`) and then `v4.0.0` before running
+migrations on the current release.
 
 If the database already has tables but has no migration records, verify its schema and data before upgrading.
 

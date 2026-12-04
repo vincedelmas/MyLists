@@ -60,6 +60,26 @@ describe("CLI entry point", () => {
         return { exitCode, stdout, stderr };
     };
 
+    it("creates and migrates a database via migrate and stays idempotent", async () => {
+        const freshDatabase = join(directory, "fresh.db");
+        const first = await runCli(["migrate"], false, { DATABASE_URL: freshDatabase });
+        expect(first, first.stderr).toMatchObject({ exitCode: 0 });
+        expect(existsSync(freshDatabase)).toBe(true);
+
+        const fresh = new Database(freshDatabase, { readonly: true });
+        try {
+            const count = fresh.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM __drizzle_migrations").get()!.count;
+            expect(count).toBeGreaterThan(0);
+
+            const second = await runCli(["migrate"], false, { DATABASE_URL: freshDatabase });
+            expect(second, second.stderr).toMatchObject({ exitCode: 0 });
+            expect(fresh.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM __drizzle_migrations").get()!.count).toBe(count);
+        }
+        finally {
+            fresh.close();
+        }
+    });
+
     it("reports a missing database without creating it", async () => {
         const missingDatabase = join(directory, "missing.db");
         const result = await runCli(["import-drain"], false, { DATABASE_URL: missingDatabase });

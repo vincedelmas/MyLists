@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.11.0](https://github.com/vincedelmas/MyLists/compare/v4.10.1...v4.11.0) (2026-12-04)
+
+
+### Features
+
+* **images:** save new images as webp and clarify export and mcp wording ([31c1d39](https://github.com/vincedelmas/MyLists/commit/31c1d394424d9b86a23f31035867e78e225a481b))
+
+
+### Code Refactoring
+
+* **cli:** run sqlite migrations via bundled cli and clean up obsolete scripts ([d1ed45c](https://github.com/vincedelmas/MyLists/commit/d1ed45c7c0e95a7e3d99f37b354138bc5803e626))
+
 ## [4.10.1](https://github.com/vincedelmas/MyLists/compare/v4.10.0...v4.10.1) (2026-12-03)
 
 

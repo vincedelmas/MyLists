@@ -1,4 +1,4 @@
-import {Newspaper, Sparkles} from "lucide-react";
+import {Compass, Newspaper} from "lucide-react";
 import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
@@ -22,7 +22,7 @@ const prompts = [
     },
     {
         id: "onboarding",
-        icon: Sparkles,
+        icon: Compass,
         title: "Onboarding",
         payload: { showOnboarding: true },
         buttonLabel: "Show onboarding to everyone",

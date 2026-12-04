@@ -1,4 +1,5 @@
 import * as z from "zod";
+import {MAX_IMAGE_BYTES} from "@/lib/utils/constants";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/lib/utils/enums";
 import {mediaTypeFieldSchema, mediaTypeMediaIdSchema, usernameSchema} from "@/lib/schemas/common.schema";
 import {
@@ -73,9 +74,9 @@ export const profileCustomizationSettingsSchema = highlightedMediaSettingsSchema
 export const generalSettingsSchema = z.object({
     privacy: z.enum(PrivacyType),
     profileImage: z.instanceof(File).optional()
-        .refine((file) => !file || file.size <= 10 * 1024 * 1000, "Image must be less than 10MB."),
+        .refine((file) => !file || file.size <= MAX_IMAGE_BYTES, "Image must be 10MB or smaller."),
     backgroundImage: z.instanceof(File).optional()
-        .refine((file) => !file || file.size <= 10 * 1024 * 1000, "Image must be less than 10MB."),
+        .refine((file) => !file || file.size <= MAX_IMAGE_BYTES, "Image must be 10MB or smaller."),
     username: usernameSchema,
 });
 
@@ -100,8 +101,8 @@ export const highlightedMediaSearchSchema = z.object({
 export const passwordSettingsSchema = z.object({
     currentPassword: z.string().min(1, "Current password is required."),
     newPassword: z.string()
-        .min(8, "The Password is too short (8 min.)")
-        .max(50, "The Password is too long (50 max)."),
+        .min(8, "The password is too short (8 min).")
+        .max(128, "The password is too long (128 max)."),
 });
 
 export const deleteAccountSchema = passwordSettingsSchema

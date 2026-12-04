@@ -6,7 +6,7 @@ import {formatDate} from "@/lib/utils/formatting/date";
 import {Badge} from "@/lib/client/components/ui/badge";
 import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {DataTable} from "@/lib/client/components/general/DataTable";
-import {CheckCircle, Newspaper, Sparkles, UserX} from "lucide-react";
+import {CheckCircle, Compass, Newspaper, UserX} from "lucide-react";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
@@ -169,7 +169,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
                     }
                     {original.showOnboarding &&
                         <Badge variant="outline">
-                            <Sparkles/> Onboarding
+                            <Compass/> Onboarding
                         </Badge>
                     }
                     {!original.showUpdateModal && !original.showOnboarding &&

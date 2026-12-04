@@ -4,7 +4,6 @@ import {MAX_IMAGE_BYTES} from "@/lib/utils/constants";
 
 
 export type SearchType = z.infer<typeof searchTypeSchema>;
-export type Pagination = z.infer<typeof paginationSchema>;
 export type SimpleSearch = z.infer<typeof simpleSearchSchema>;
 export type HallOfFameSearch = z.infer<typeof hallOfFameSearchSchema>;
 

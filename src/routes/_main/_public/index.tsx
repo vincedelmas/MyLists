@@ -10,7 +10,7 @@ import {buttonVariants} from "@/lib/client/components/ui/button";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {randomPublicProfile} from "@/lib/client/react-query/query-options";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
-import {ArrowRight, ArrowUpRight, Check, ChevronDown, CircleDollarSign, Code, Download, Import, LayoutGrid, Popcorn, Shield, Sparkles, Trophy, UserRoundPlus, Users} from "lucide-react";
+import {ArrowRight, ArrowUpRight, Check, ChevronDown, CircleDollarSign, Code, Download, Import, LayoutGrid, ListPlus, Popcorn, Shield, Trophy, UserRoundPlus, Users} from "lucide-react";
 
 
 export const Route = createFileRoute("/_main/_public/")({
@@ -459,7 +459,7 @@ function HomePage() {
                 <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20 lg:px-8 lg:py-24">
                     <div className="flex max-w-2xl flex-col items-start gap-5">
                         <Badge variant="outline">
-                            <Sparkles data-icon="inline-start"/>
+                            <ListPlus data-icon="inline-start"/>
                             Want to try it?
                         </Badge>
                         <h2 id="closing-cta-title" className="text-4xl font-bold text-balance md:text-5xl">

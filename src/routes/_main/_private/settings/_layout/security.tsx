@@ -238,7 +238,7 @@ function SecurityAccountPage() {
 
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                             <span className="text-xs text-muted-foreground">
-                                8–50 characters · Signs out other active sessions.
+                                8–128 characters · Signs out other active sessions.
                             </span>
                             <FormSubmitButton size="sm" isLoading={passwordMutation.isPending}>
                                 Update Password

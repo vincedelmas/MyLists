@@ -35,7 +35,7 @@ Bun's bundled SQLite disables that accounting starting in Bun 1.4.4.
 
 1. **Clone the repo**
    ```bash
-   git clone https://github.com/crossoufire/MyLists.git
+   git clone https://github.com/vincedelmas/MyLists.git
    cd MyLists
    ```
 
@@ -236,6 +236,7 @@ Media tools call existing website server functions and return their results:
 - `edit_media_tag` — attach or detach a tag on one entry
 - `query_mylists` — inspect the analysis schema or run read-only SQL on the connected user's data
 - `dynamic_list_schema` — get the validated JSON rules and starter specifications for dynamic lists
+- `dynamic_list_filter_options` — read available per-media filters and stable tag IDs for dynamic lists
 - `preview_dynamic_list` — check the current matches for a specification without saving it
 - `list_dynamic_lists` — read saved specifications and their page URLs
 - `create_dynamic_list` — save a specification and return its page URL (requires write access)
@@ -292,7 +293,7 @@ bun run typecheck
 bun run test
 ```
 
-Route gen is required on fresh checkout because `routeTree.gen.ts` is not committed. CI uses Bun 1.4.2. Three Redis integration tests
+Route gen is required on fresh checkout because `routeTree.gen.ts` is not committed. CI uses Bun 1.4.4. Three Redis integration tests
 require `MYLISTS_TEST_REDIS_URL` pointing to a Redis instance. They pause that server and must not use a dev or prod Redis. CI has an
 isolated Redis service.
 

@@ -25,50 +25,52 @@ export default defineConfig(({ mode }) => ({
             "@": path.resolve(import.meta.dirname, "./src"),
         },
     },
-    build: {
-        rolldownOptions: {
-            output: {
-                manualChunks: (id) => {
-                    if (
-                        id.includes("/node_modules/react/") ||
-                        id.includes("/node_modules/react-dom/") ||
-                        id.includes("/node_modules/scheduler/")
-                    ) {
-                        return "react";
-                    }
-
-                    if (
-                        id.includes("/node_modules/@tanstack/react-router") ||
-                        id.includes("/node_modules/@tanstack/router-core") ||
-                        id.includes("/node_modules/@tanstack/history")
-                    ) {
-                        return "tanstack-router";
-                    }
-
-                    if (
-                        id.includes("/node_modules/@tanstack/react-query") ||
-                        id.includes("/node_modules/@tanstack/query-core")
-                    ) {
-                        return "tanstack-query";
-                    }
-
-                    if (id.includes("/node_modules/@tanstack/charts")) {
-                        return "charts";
-                    }
-
-                    if (
-                        id.includes("/node_modules/posthog-js-lite/") ||
-                        id.includes("/node_modules/@posthog/core")
-                    ) {
-                        return "analytics";
-                    }
-
-                    if (
-                        id.includes("/node_modules/lucide-react") ||
-                        id.includes("/node_modules/react-icons")
-                    ) {
-                        return "icons";
-                    }
+    environments: {
+        client: {
+            build: {
+                rolldownOptions: {
+                    output: {
+                        codeSplitting: {
+                            includeDependenciesRecursively: false,
+                            groups: [
+                                {
+                                    name: "react",
+                                    priority: 40,
+                                    test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                                },
+                                {
+                                    name: "tanstack-router",
+                                    priority: 30,
+                                    test: /[\\/]node_modules[\\/]@tanstack[\\/](react-router|router-core|history)[\\/]/,
+                                },
+                                {
+                                    name: "tanstack-query",
+                                    priority: 20,
+                                    test: /[\\/]node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/,
+                                },
+                                {
+                                    name: "achievement-icons",
+                                    priority: 15,
+                                    test: /[\\/]node_modules[\\/]react-icons[\\/]gi[\\/]/,
+                                },
+                                {
+                                    name: "icons",
+                                    priority: 10,
+                                    test: /[\\/]node_modules[\\/](lucide-react|react-icons)[\\/]/,
+                                },
+                                {
+                                    name: "charts",
+                                    priority: 10,
+                                    test: /[\\/]node_modules[\\/]@tanstack[\\/]charts[\\/]/,
+                                },
+                                {
+                                    name: "analytics",
+                                    priority: 10,
+                                    test: /[\\/]node_modules[\\/](posthog-js-lite|@posthog[\\/]core)[\\/]/,
+                                },
+                            ],
+                        },
+                    },
                 },
             },
         },

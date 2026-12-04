@@ -1,6 +1,5 @@
 import {cn} from "@/lib/utils/classnames";
 import {Volume2, VolumeX, X} from "lucide-react";
-import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "@tanstack/react-router";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useQueryClient} from "@tanstack/react-query";
@@ -8,8 +7,8 @@ import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
 import {formatPercent} from "@/lib/utils/formatting/number";
 import {getAchievementRarityTier} from "@/lib/utils/achievements";
+import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
-import {AchievementBadge} from "@/lib/client/components/achievements/AchievementBadge";
 import {
     playAchievementUnlockSound,
     resetAchievementSession,
@@ -19,6 +18,12 @@ import {
     useAchievementSoundMuted,
     useKonamiCodeAchievement,
 } from "@/lib/client/achievements/achievement-toasts";
+
+
+const AchievementBadge = lazy(() =>
+    import("@/lib/client/components/achievements/AchievementBadge")
+        .then((m) => ({ default: m.AchievementBadge })),
+);
 
 
 type QueuedToast = {
@@ -31,19 +36,21 @@ const TOAST_DURATION_MS = 5500;
 
 
 export function AchievementToastHost() {
+    useKonamiCodeAchievement();
     const navigate = useNavigate();
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
-    useKonamiCodeAchievement();
     const isHoveredRef = useRef(false);
     const soundMuted = useAchievementSoundMuted();
+
     const startedAtRef = useRef<number>(0);
     const remainingMsRef = useRef(TOAST_DURATION_MS);
     const [paused, setPaused] = useState(false);
     const [queue, setQueue] = useState<QueuedToast[]>([]);
+
     const lastKeyRef = useRef<string | null>(null);
-    const prevUserIdRef = useRef<number | null>(currentUser?.id ?? null);
     const [overflowCount, setOverflowCount] = useState(0);
+    const prevUserIdRef = useRef<number | null>(currentUser?.id ?? null);
 
     const current = queue[0] ?? null;
     const currentKey = current?.key ?? null;
@@ -153,15 +160,17 @@ export function AchievementToastHost() {
 
     const toastBody = (
         <>
-            <AchievementBadge
-                size="sm"
-                unlocked={true}
-                icon={item.icon}
-                shape={item.shape}
-                rarity={item.rarity}
-                pattern={item.pattern}
-                category={item.category}
-            />
+            <Suspense fallback={<div aria-hidden="true" className="size-12 shrink-0"/>}>
+                <AchievementBadge
+                    size="sm"
+                    unlocked={true}
+                    icon={item.icon}
+                    shape={item.shape}
+                    rarity={item.rarity}
+                    pattern={item.pattern}
+                    category={item.category}
+                />
+            </Suspense>
 
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

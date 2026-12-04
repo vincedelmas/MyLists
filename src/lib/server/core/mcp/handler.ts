@@ -36,7 +36,7 @@ export const handleMcpRequest = requireMcpAuth(auth, async (request, accessToken
         "Search before selecting a title, ask the user to resolve ambiguous titles or seasons.",
         "Read the current entry before updating it.",
         ...(isAdmin
-            ? ["Admin book-curation tools are available to query catalog books via SQL, directly update genres/synopses, and stage merge or cover proposals for the admin inbox."]
+            ? ["Admin book-curation tools are available to query catalog books via SQL, directly update genres/synopses, and stage merge proposals for the admin inbox."]
             : []),
     ];
 

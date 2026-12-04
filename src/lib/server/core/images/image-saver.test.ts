@@ -89,8 +89,10 @@ describe("server-side cover downloads", () => {
             port: 443, path: "/cover.png", agent: false,
             headers: { Host: "covers.example", "Accept-Encoding": "identity" },
         }), expect.any(Function));
+        expect(filename).toMatch(/\.webp$/);
         const saved = await readFile(path.join(mocks.env.BASE_UPLOADS_LOCATION, "movies-covers", filename));
-        expect(saved.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+        expect(saved.subarray(0, 4).toString("ascii")).toBe("RIFF");
+        expect(saved.subarray(8, 12).toString("ascii")).toBe("WEBP");
     });
 
     it("allows public IPv6 destinations", async () => {
@@ -180,6 +182,6 @@ describe("cover uploads", () => {
 
     it("still saves an uploaded image", async () => {
         const file = new File([png], "cover.png", { type: "image/png" });
-        expect(await saveUploadedImage({ file, dirSaveName: "movies-covers" })).toMatch(/\.jpg$/);
+        expect(await saveUploadedImage({ file, dirSaveName: "movies-covers" })).toMatch(/\.webp$/);
     });
 });

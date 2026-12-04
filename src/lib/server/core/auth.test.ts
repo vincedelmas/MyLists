@@ -240,10 +240,11 @@ describe("authentication", () => {
         const user = await signInOAuth(provider, imageUrl);
         const stored = sqlite.query<{ image: string }, [number]>("SELECT image FROM user WHERE id = ?").get(user.id)!;
 
-        expect(stored.image).toMatch(/^[a-f0-9]{32}\.jpg$/);
+        expect(stored.image).toMatch(/^[a-f0-9]{32}\.webp$/);
         expect(user.image).toBe(`http://localhost:3000/static/profile-covers/${stored.image}`);
         const saved = await readFile(path.join(imageMocks.env.BASE_UPLOADS_LOCATION, "profile-covers", stored.image));
-        expect(saved.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+        expect(saved.subarray(0, 4).toString("ascii")).toBe("RIFF");
+        expect(saved.subarray(8, 12).toString("ascii")).toBe("WEBP");
         expect(await new Bun.Image(saved).metadata()).toMatchObject({ width: 300, height: 300 });
         const url = new URL(imageUrl);
         expect(imageMocks.httpsGet).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({

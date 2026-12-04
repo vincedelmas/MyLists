@@ -92,7 +92,7 @@ function ExportDataSection() {
         <section className="space-y-4">
             <SectionHeader
                 title="Export Your Data"
-                description="Download a full MyLists backup or export an individual list for spreadsheets."
+                description="Download all your lists as JSON or export an individual list for spreadsheets."
             />
 
             <div className="divide-y rounded-xl border bg-card">
@@ -100,7 +100,7 @@ function ExportDataSection() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                             <div className="text-sm font-medium text-foreground">
-                                Full backup (JSON)
+                                All lists (JSON)
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 Download all your lists in MyLists format, re-importable in{" "}

@@ -165,7 +165,7 @@ interface ProcessAndSaveImageOptions {
 
 const processAndSaveImage = async ({ buffer, dirSaveName, resize }: ProcessAndSaveImageOptions) => {
     const randomHex = crypto.randomBytes(16).toString("hex");
-    const fileName = `${randomHex}.jpg`;
+    const fileName = `${randomHex}.webp`;
 
     const base = serverEnv.BASE_UPLOADS_LOCATION;
     const saveLocation = path.isAbsolute(base)
@@ -185,7 +185,7 @@ const processAndSaveImage = async ({ buffer, dirSaveName, resize }: ProcessAndSa
         }
 
         image.resize(width, resize.height);
-        await image.jpeg({ quality: 90 }).write(filePath);
+        await image.webp({ quality: 85 }).write(filePath);
     }
     catch {
         throw new FormattedError("This image could not be processed");

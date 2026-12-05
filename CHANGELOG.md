@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.11.1](https://github.com/vincedelmas/MyLists/compare/v4.11.0...v4.11.1) (2026-12-05)
+
+
+### Performance Improvements
+
+* **backend:** add covering indexes, optimize hot queries, and parallelize TMDB refresh ([f437034](https://github.com/vincedelmas/MyLists/commit/f43703411cc751046cb464861dcc1469801b7670))
+* **client:** split achievement icons and fix Rolldown code splitting ([de17329](https://github.com/vincedelmas/MyLists/commit/de1732976b132009c332fc543ed8dea6371d8d50))
+
 ## [4.11.0](https://github.com/vincedelmas/MyLists/compare/v4.10.1...v4.11.0) (2026-12-04)
 
 

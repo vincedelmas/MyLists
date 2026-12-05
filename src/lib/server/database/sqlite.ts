@@ -10,6 +10,12 @@ export const createDrizzleClient = (client: Database) => {
 };
 
 
+export const getSqliteClient = (client: unknown): Database => {
+    const drizzleClient = client as { $client?: Database; session: { client: Database } };
+    return drizzleClient.$client ?? drizzleClient.session.client;
+};
+
+
 export const migrateDatabase = (db: SQLiteBunDatabase, config: MigrationConfig = { migrationsFolder: "./drizzle" }) => {
     return migrate<EmptyRelations>(db, config);
 };

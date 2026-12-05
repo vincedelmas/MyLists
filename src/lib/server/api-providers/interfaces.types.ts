@@ -15,6 +15,7 @@ export type IngestionContext = {
 
 export type RefreshPolicy = {
     chunkSize?: number;
+    concurrency?: number;
     shouldAbortBulkRefresh?: (reason: unknown) => boolean;
 }
 

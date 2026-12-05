@@ -16,7 +16,7 @@ import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-browse.schema"
 import {AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import {createMediaBrowseQueryParts} from "@/lib/server/domain/media/base/media-browse.queries";
 import {findSimilarMedia as findSimilarMediaQuery} from "@/lib/server/domain/media/base/media-similar.queries";
-import {and, asc, count, eq, exists, getTableColumns, gte, inArray, isNotNull, isNull, like, lte, ne, notInArray, or, sql} from "drizzle-orm";
+import {and, asc, count, eq, getTableColumns, gte, inArray, isNotNull, isNull, like, lte, ne, notInArray, or, sql} from "drizzle-orm";
 
 
 const USER_MEDIA_INSERT_BATCH_SIZE = 200;
@@ -382,10 +382,12 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
 
         const sourceCondition = (sourceTable === mediaTable)
             ? filterCondition
-            : exists(getDbClient()
-                .select({ id: mediaIdColumn })
-                .from(sourceTable)
-                .where(and(eq(mediaIdColumn, mediaTable.id), filterCondition)));
+            : inArray(
+                mediaTable.id,
+                db.select({ id: mediaIdColumn })
+                    .from(sourceTable)
+                    .where(filterCondition),
+            );
 
         const browse = createMediaBrowseQueryParts(baseDefinition, filters, viewerId);
         const { page, perPage, limit, offset } = resolvePagination({ page: filters.page, defaultPerPage: 24, maxPerPage: 24 });

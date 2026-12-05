@@ -45,6 +45,9 @@ export const getMediaStatsUserScope = (listUserId: SQLiteColumn, mediaType: Medi
 };
 
 
+const MEDIA_TYPES_WITHOUT_MEDIA_JOIN = new Set<MediaType>([MediaType.BOOKS, MediaType.GAMES, MediaType.MANGA]);
+
+
 const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinition>(definition: TDefinition) => {
     const baseDefinition: AnyServerMediaDefinition = definition;
 
@@ -69,39 +72,74 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         const expectedStatuses = getMediaDefinition(mediaType).statuses;
         const redoStat = totalRedo ?? (listTable.redo ? sql`COALESCE(SUM(${listTable.redo}), 0)` : sql`0`);
 
-        const results = getDbClient()
+        const db = getDbClient();
+
+        const aggBuilder = db
             .select({
-                userId: userMediaSettings.userId,
+                userId: listTable.userId,
+                totalRedo: redoStat.as("totalRedo"),
                 timeSpent: timeSpent.as("timeSpent"),
                 totalSpecific: totalSpecific.as("totalSpecific"),
-                statusCounts: sql`json_object(${sql.join(expectedStatuses.flatMap(status => [
-                    sql`${status}`,
-                    sql`COUNT(*) FILTER (WHERE ${listTable.status} = ${status})`,
-                ]), sql`, `)})`.mapWith((value): Record<Status, number> => JSON.parse(String(value))),
+                entriesRated: count(listTable.rating).as("entriesRated"),
+                totalEntries: count(listTable.mediaId).as("totalEntries"),
+                sumEntriesRated: sql<number>`COALESCE(SUM(${listTable.rating}), 0)`.as("sumEntriesRated"),
                 entriesFavorites: sql<number>`
                     COALESCE(SUM(CASE WHEN ${listTable.favorite} = 1 THEN 1 ELSE 0 END), 0)
                 `.as("entriesFavorites"),
-                totalRedo: redoStat.as("totalRedo"),
                 entriesCommented: sql<number>`
                     COALESCE(SUM(CASE WHEN LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) > 0 THEN 1 ELSE 0 END), 0)
                 `.as("entriesCommented"),
-                totalEntries: count(listTable.mediaId).as("totalEntries"),
-                entriesRated: count(listTable.rating).as("entriesRated"),
-                sumEntriesRated: sql<number>`COALESCE(SUM(${listTable.rating}), 0)`.as("sumEntriesRated"),
-            })
-            // Include empty lists so maintenance clears any kept stats
+                statusCounts: sql<string>`json_object(${sql.join(expectedStatuses.flatMap(status => [
+                    sql`${status}`,
+                    sql`COUNT(*) FILTER (WHERE ${listTable.status} = ${status})`,
+                ]), sql`, `)})`.as("statusCounts"),
+            }).from(listTable)
+            .$dynamic();
+
+        if (!MEDIA_TYPES_WITHOUT_MEDIA_JOIN.has(mediaType)) {
+            aggBuilder.leftJoin(mediaTable, eq(listTable.mediaId, mediaTable.id));
+        }
+
+        const aggByUser = new Map(
+            aggBuilder
+                .where(userIds === undefined ? undefined : inArray(listTable.userId, userIds))
+                .groupBy(listTable.userId)
+                .all()
+                .map((row) => [row.userId, row]),
+        );
+
+        const settingsUsers = db
+            .select({ userId: userMediaSettings.userId })
             .from(userMediaSettings)
-            .leftJoin(listTable, eq(listTable.userId, userMediaSettings.userId))
-            .leftJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
             .where(and(
                 eq(userMediaSettings.mediaType, mediaType),
                 userIds === undefined ? undefined : inArray(userMediaSettings.userId, userIds),
-            )).groupBy(userMediaSettings.userId).all();
+            )).all();
 
-        return results.map((row) => {
+        const makeEmptyStatusCounts = () =>
+            Object.fromEntries(expectedStatuses.map((status) => [status, 0])) as Record<Status, number>;
+
+        // Include empty lists so maintenance clears any kept stats
+        return settingsUsers.map(({ userId }) => {
+            const row = aggByUser.get(userId);
+
+            if (!row) {
+                return {
+                    userId,
+                    timeSpent: 0,
+                    totalRedo: 0,
+                    totalEntries: 0,
+                    entriesRated: 0,
+                    totalSpecific: 0,
+                    sumEntriesRated: 0,
+                    entriesFavorites: 0,
+                    entriesCommented: 0,
+                    statusCounts: makeEmptyStatusCounts(),
+                };
+            }
+
             return {
-                userId: row.userId,
-                statusCounts: row.statusCounts,
+                userId,
                 timeSpent: Number(row.timeSpent) || 0,
                 totalRedo: Number(row.totalRedo) || 0,
                 totalEntries: Number(row.totalEntries) || 0,
@@ -110,6 +148,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
                 sumEntriesRated: Number(row.sumEntriesRated) || 0,
                 entriesFavorites: Number(row.entriesFavorites) || 0,
                 entriesCommented: Number(row.entriesCommented) || 0,
+                statusCounts: JSON.parse(String(row.statusCounts)) as Record<Status, number>,
             };
         });
     };
@@ -154,7 +193,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
                 value: count(mediaTable.id),
             }).from(mediaTable)
             .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(forUser, isNotNull(mediaTable.releaseDate)))
+            .where(and(forUser, isNotNull(mediaTable.releaseDate), sql`${mediaTable.releaseDate} GLOB '[12][0-9][0-9][0-9]-*'`))
             .groupBy(decadeExpression)
             .orderBy(asc(decadeExpression));
 

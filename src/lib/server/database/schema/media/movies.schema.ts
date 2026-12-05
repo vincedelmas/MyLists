@@ -1,9 +1,11 @@
+import {sql} from "drizzle-orm";
 import {MediaType} from "@/lib/utils/enums";
-import {integer, real, snakeCase, text} from "drizzle-orm/sqlite-core";
+import {index, integer, real, snakeCase, text} from "drizzle-orm/sqlite-core";
 import {
     commonGenericCols,
     commonGenericIndexes,
     commonMediaCols,
+    commonMediaIndexes,
     commonMediaListCols,
     commonMediaListIndexes,
     commonMediaTagsCols,
@@ -28,7 +30,11 @@ export const movies = snakeCase.table("movies", {
     directorName: text(),
     compositorName: text(),
     ...commonMediaCols(MediaType.MOVIES),
-});
+}, (table) => [
+    ...commonMediaIndexes(table, MediaType.MOVIES),
+    index("ix_movies_director_name").on(table.directorName).where(sql`${table.directorName} IS NOT NULL`),
+    index("ix_movies_director_multi").on(table.directorName).where(sql`instr(${table.directorName}, ',') > 0`),
+]);
 
 
 export const moviesList = snakeCase.table("movies_list", {

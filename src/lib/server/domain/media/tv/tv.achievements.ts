@@ -45,34 +45,34 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
 
     const completedShows = pickStat("completed");
 
-    const networks: AchievementCalculation = (userId) => {
+    const networks: AchievementCalculation = (userId, scope) => {
         return getDbClient()
             .select({ userId: listTable.userId, value: countDistinct(networkTable.name) })
             .from(listTable)
             .innerJoin(networkTable, eq(listTable.mediaId, networkTable.mediaId))
-            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED, Status.RANDOM]), queries.userFilter(userId)))
+            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED, Status.RANDOM]), queries.userFilter(userId, scope)))
             .groupBy(listTable.userId)
             .all();
     };
 
-    const seasonRatings: AchievementCalculation = (userId) => {
+    const seasonRatings: AchievementCalculation = (userId, scope) => {
         return getDbClient()
             .select({ userId: listTable.userId, value: count(seasonStateTable.season) })
             .from(listTable)
             .innerJoin(seasonStateTable, eq(seasonStateTable.listId, listTable.id))
-            .where(and(isNotNull(seasonStateTable.rating), queries.userFilter(userId)))
+            .where(and(isNotNull(seasonStateTable.rating), queries.userFilter(userId, scope)))
             .groupBy(listTable.userId)
             .all();
     };
 
-    const episodesWatched: AchievementCalculation = (userId) => {
+    const episodesWatched: AchievementCalculation = (userId, scope) => {
         return getDbClient()
             .select({
                 userId: listTable.userId,
                 value: sql<number>`COALESCE(SUM(${listTable.total}), 0)`,
             })
             .from(listTable)
-            .where(queries.userFilter(userId))
+            .where(queries.userFilter(userId, scope))
             .groupBy(listTable.userId)
             .all();
     };

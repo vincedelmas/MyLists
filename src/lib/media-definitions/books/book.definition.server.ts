@@ -73,6 +73,7 @@ export const booksServerDefinition = defineServerMediaDefinition({
         },
         categories: {
             [MediaCategory.CREATOR]: {
+                matchExact: true,
                 sourceTable: booksAuthors,
                 nameColumn: booksAuthors.name,
                 mediaIdColumn: booksAuthors.mediaId,

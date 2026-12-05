@@ -94,7 +94,7 @@ export class MediadleRepository {
         return getDbClient()
             .select()
             .from(dailyMediadle)
-            .where(sql`${dailyMediadle.date} >= ${today}`)
+            .where(and(eq(dailyMediadle.mediaType, MediaType.MOVIES), gte(dailyMediadle.date, today)))
             .get();
     }
 

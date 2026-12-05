@@ -114,11 +114,13 @@ export const animeServerDefinition = defineServerMediaDefinition({
                 nameColumn: anime.originalLanguage,
             },
             [MediaCategory.ACTOR]: {
+                matchExact: true,
                 sourceTable: animeActors,
                 nameColumn: animeActors.name,
                 mediaIdColumn: animeActors.mediaId,
             },
             [MediaCategory.PLATFORM]: {
+                matchExact: true,
                 sourceTable: animeNetwork,
                 nameColumn: animeNetwork.name,
                 mediaIdColumn: animeNetwork.mediaId,
@@ -127,6 +129,11 @@ export const animeServerDefinition = defineServerMediaDefinition({
                 sourceTable: anime,
                 mediaIdColumn: anime.id,
                 nameColumn: anime.createdBy,
+                getFilter: (name) => sql`${anime.id} IN (
+                    SELECT id FROM anime WHERE created_by = ${name}
+                    UNION ALL
+                    SELECT id FROM anime WHERE instr(created_by, ',') > 0 AND created_by LIKE ${`%${name}%`}
+                )`,
                 postProcess: (results) => Array.from(
                     new Map(results
                         .filter((item) => item.name)

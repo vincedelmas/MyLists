@@ -1,6 +1,6 @@
 import {Status} from "@/lib/utils/enums";
-import {and, countDistinct, eq, SQL} from "drizzle-orm";
 import {getDbClient} from "@/lib/server/database/async-storage";
+import {and, countDistinct, eq, notInArray, SQL} from "drizzle-orm";
 import type {AnyMediaRepositoryDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import type {AchievementCalculation, AchievementCalculationRow, AchievementEvaluationScope} from "@/lib/server/domain/achievements/achievement-catalog";
 
@@ -53,23 +53,30 @@ export const pickTopPerUser = (rows: { userId: number; label: string | null; cou
 export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>(definition: T) => {
     const { listTable, genreTable } = definition.tables;
 
-    const userFilter = (userId?: number) => {
-        return userId !== undefined ? eq(listTable.userId, userId) : undefined;
-    }
+    const userFilter = (userId?: number, scope?: AchievementEvaluationScope) => {
+        if (userId !== undefined) return eq(listTable.userId, userId);
+        const excluded = scope?.excludeUserIds;
+
+        if (excluded && excluded.size > 0 && excluded.size <= 5000) {
+            return notInArray(listTable.userId, [...excluded]);
+        }
+
+        return undefined;
+    };
 
     const countDistinctGenres = (statusCondition: SQL = eq(listTable.status, Status.COMPLETED)): AchievementCalculation => {
-        return (userId) => {
+        return (userId, scope) => {
             return getDbClient()
                 .select({
                     userId: listTable.userId,
                     value: countDistinct(genreTable.name),
                 }).from(listTable)
                 .innerJoin(genreTable, eq(listTable.mediaId, genreTable.mediaId))
-                .where(and(statusCondition, userFilter(userId)))
+                .where(and(statusCondition, userFilter(userId, scope)))
                 .groupBy(listTable.userId)
                 .all();
         };
-    }
+    };
 
     return {
         userFilter,

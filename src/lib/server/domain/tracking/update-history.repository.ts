@@ -232,6 +232,16 @@ export class UpdateHistoryRepository {
             .where(and(eq(userMediaUpdate.mediaType, mediaType), inArray(userMediaUpdate.mediaId, mediaIds))).run();
     }
 
+    static deleteMediaUpdatesForUser(userId: number, mediaType: MediaType, mediaId: number) {
+        getDbClient()
+            .delete(userMediaUpdate)
+            .where(and(
+                eq(userMediaUpdate.userId, userId),
+                eq(userMediaUpdate.mediaType, mediaType),
+                eq(userMediaUpdate.mediaId, mediaId),
+            )).run();
+    }
+
     static deleteRecentInitialAdd(userId: number, mediaType: MediaType, mediaId: number) {
         const previousUpdate = getDbClient()
             .select()

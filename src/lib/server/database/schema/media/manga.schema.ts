@@ -4,6 +4,7 @@ import {
     commonGenericCols,
     commonGenericIndexes,
     commonMediaCols,
+    commonMediaIndexes,
     commonMediaListCols,
     commonMediaListIndexes,
     commonMediaTagsCols,
@@ -24,7 +25,7 @@ export const manga = snakeCase.table("manga", {
     publishers: text(),
     apiId: integer().unique().notNull(),
     ...commonMediaCols(MediaType.MANGA),
-});
+}, (table) => commonMediaIndexes(table, MediaType.MANGA));
 
 
 export const mangaList = snakeCase.table("manga_list", {

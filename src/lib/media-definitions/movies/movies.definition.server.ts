@@ -73,6 +73,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 nameColumn: movies.originalLanguage,
             },
             [MediaCategory.ACTOR]: {
+                matchExact: true,
                 sourceTable: moviesActors,
                 nameColumn: moviesActors.name,
                 mediaIdColumn: moviesActors.mediaId,
@@ -81,6 +82,11 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 sourceTable: movies,
                 mediaIdColumn: movies.id,
                 nameColumn: movies.directorName,
+                getFilter: (name) => sql`${movies.id} IN (
+                    SELECT id FROM movies WHERE director_name = ${name}
+                    UNION ALL
+                    SELECT id FROM movies WHERE instr(director_name, ',') > 0 AND director_name LIKE ${`%${name}%`}
+                )`,
             },
             [MediaCategory.COMPOSITOR]: {
                 sourceTable: movies,

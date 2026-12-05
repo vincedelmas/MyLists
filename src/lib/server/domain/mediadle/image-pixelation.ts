@@ -3,7 +3,20 @@ import {clientEnv} from "@/env/client";
 import {serverEnv} from "@/env/server";
 
 
+const PIXELATION_CACHE_LIMIT = 20;
+const pixelationCache = new Map<string, string>();
+
+
 export const pixelateImage = async (url: string, level: number) => {
+    const cacheKey = `${url}|${level}`;
+    const cached = pixelationCache.get(cacheKey);
+
+    if (cached !== undefined) {
+        pixelationCache.delete(cacheKey);
+        pixelationCache.set(cacheKey, cached);
+        return cached;
+    }
+
     // Derive disk path from URL
     const relativeImagePath = url.substring(`${clientEnv.VITE_BASE_URL}/${serverEnv.UPLOADS_DIR_NAME}/`.length);
     const absPath = path.join(serverEnv.BASE_UPLOADS_LOCATION, relativeImagePath);
@@ -30,8 +43,16 @@ export const pixelateImage = async (url: string, level: number) => {
         .png()
         .buffer();
 
-    return new Bun.Image(smallBuffer)
+    const encoded = await new Bun.Image(smallBuffer)
         .resize(metadata.width, metadata.height, { filter: "nearest" })
         .png()
         .toBase64();
+
+    if (pixelationCache.size >= PIXELATION_CACHE_LIMIT) {
+        const oldestKey = pixelationCache.keys().next().value;
+        if (oldestKey !== undefined) pixelationCache.delete(oldestKey);
+    }
+    pixelationCache.set(cacheKey, encoded);
+
+    return encoded;
 };

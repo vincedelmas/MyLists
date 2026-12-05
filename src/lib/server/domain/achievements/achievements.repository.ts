@@ -213,27 +213,65 @@ export class AchievementsRepository {
             };
         }
 
-        const activeMediaCondition = sql`(
-            ${achievement.mediaType} IS NULL
-            OR EXISTS (
-                SELECT 1 FROM ${userMediaSettings} ums
-                WHERE ums.user_id = ${userAchievement.userId}
-                  AND ums.media_type = ${achievement.mediaType}
-                  AND ums.active = 1
-            )
-        )`;
-
         const row = db
             .select({ unlocked: count(), rare: rareExpr })
             .from(userAchievement)
             .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
-            .where(and(eq(userAchievement.completed, true), activeMediaCondition))
-            .get();
+            .leftJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, userAchievement.userId),
+                eq(userMediaSettings.mediaType, achievement.mediaType),
+            )).where(and(
+                eq(userAchievement.completed, true),
+                or(isNull(achievement.mediaType), eq(userMediaSettings.active, true)),
+            )).get();
 
         return {
             rare: row?.rare ?? 0,
             unlocked: row?.unlocked ?? 0,
         };
+    }
+
+    static getProgressByAchievementIds(achievementIds: number[]) {
+        const byAchievement = new Map<number, Array<{
+            count: number;
+            userId: number;
+            progress: number;
+            completed: boolean;
+            metadata: AchievementMetadata;
+        }>>();
+
+        if (achievementIds.length === 0) return byAchievement;
+
+        const rows = getDbClient()
+            .select({
+                count: userAchievement.count,
+                userId: userAchievement.userId,
+                progress: userAchievement.progress,
+                metadata: userAchievement.metadata,
+                completed: userAchievement.completed,
+                achievementId: userAchievement.achievementId,
+            }).from(userAchievement)
+            .where(inArray(userAchievement.achievementId, achievementIds))
+            .all();
+
+        for (const row of rows) {
+            let list = byAchievement.get(row.achievementId);
+
+            if (!list) {
+                list = [];
+                byAchievement.set(row.achievementId, list);
+            }
+
+            list.push({
+                count: row.count,
+                userId: row.userId,
+                progress: row.progress,
+                metadata: row.metadata,
+                completed: row.completed,
+            });
+        }
+
+        return byAchievement;
     }
 
     static upsertAchievementProgress(
@@ -242,24 +280,27 @@ export class AchievementsRepository {
         scopedUserId?: number,
         preloadedUserProgress?: { count: number; progress: number; completed: boolean; metadata: AchievementMetadata } | null,
         activeUserIds?: Set<number>,
+        preloadedAchievementRows?: Array<{ userId: number; count: number; progress: number; metadata: AchievementMetadata; completed: boolean }>,
     ): UnlockedAchievementToast[] {
         const db = getDbClient();
         const now = sql`datetime('now')`;
 
-        const existingRows = scopedUserId !== undefined && preloadedUserProgress !== undefined
-            ? (preloadedUserProgress ? [{ userId: scopedUserId, ...preloadedUserProgress }] : [])
-            : db
-                .select({
-                    userId: userAchievement.userId,
-                    count: userAchievement.count,
-                    progress: userAchievement.progress,
-                    metadata: userAchievement.metadata,
-                    completed: userAchievement.completed,
-                }).from(userAchievement)
-                .where(and(
-                    eq(userAchievement.achievementId, ach.id),
-                    scopedUserId !== undefined ? eq(userAchievement.userId, scopedUserId) : undefined,
-                )).all();
+        const existingRows = preloadedAchievementRows !== undefined
+            ? preloadedAchievementRows
+            : scopedUserId !== undefined && preloadedUserProgress !== undefined
+                ? (preloadedUserProgress ? [{ userId: scopedUserId, ...preloadedUserProgress }] : [])
+                : db
+                    .select({
+                        count: userAchievement.count,
+                        userId: userAchievement.userId,
+                        progress: userAchievement.progress,
+                        metadata: userAchievement.metadata,
+                        completed: userAchievement.completed,
+                    }).from(userAchievement)
+                    .where(and(
+                        eq(userAchievement.achievementId, ach.id),
+                        scopedUserId !== undefined ? eq(userAchievement.userId, scopedUserId) : undefined,
+                    )).all();
 
         const seenUsers = new Set<number>();
         const newlyUnlocked: UnlockedAchievementToast[] = [];
@@ -277,7 +318,7 @@ export class AchievementsRepository {
             const safeValue = Math.max(0, Number(row.value) || 0);
             const completed = safeValue >= ach.target;
 
-            // Narrow single-item checks only advance progress; never regress locked counts or write zeros.
+            // Narrow single-item checks only advance progress, never regress locked counts or write zeros.
             if (row.monotonic && !completed) {
                 if (safeValue === 0) continue;
                 if (existing && safeValue <= existing.count) continue;

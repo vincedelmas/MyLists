@@ -120,6 +120,7 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 matchExact: true,
             },
             [MediaCategory.ACTOR]: {
+                matchExact: true,
                 sourceTable: seriesActors,
                 nameColumn: seriesActors.name,
                 mediaIdColumn: seriesActors.mediaId,
@@ -128,6 +129,11 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 mediaIdColumn: series.id,
                 sourceTable: series,
                 nameColumn: series.createdBy,
+                getFilter: (name) => sql`${series.id} IN (
+                    SELECT id FROM series WHERE created_by = ${name}
+                    UNION ALL
+                    SELECT id FROM series WHERE instr(created_by, ',') > 0 AND created_by LIKE ${`%${name}%`}
+                )`,
                 postProcess: (results) => Array.from(
                     new Map(results
                         .filter((item) => item.name)
@@ -139,6 +145,7 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 ),
             },
             [MediaCategory.PLATFORM]: {
+                matchExact: true,
                 sourceTable: seriesNetwork,
                 nameColumn: seriesNetwork.name,
                 mediaIdColumn: seriesNetwork.mediaId,

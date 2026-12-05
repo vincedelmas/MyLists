@@ -124,6 +124,7 @@ export const createSeriesIngestionService = (repository: TvRepository, provider:
     return createMediaIngestionService({
         provider,
         repository,
+        refreshPolicy: { concurrency: 10 },
         refreshCandidates: createTvRefreshCandidates(repository, provider),
     });
 };
@@ -133,6 +134,7 @@ export const createAnimeIngestionService = (mal: MalApi, repository: TvRepositor
     return createMediaIngestionService({
         provider,
         repository,
+        refreshPolicy: { concurrency: 10 },
         refreshCandidates: createTvRefreshCandidates(repository, provider),
         enrichers: [
             createAnimeGenresEnricher(mal, animeServerDefinition.ingestion.limits.genres),

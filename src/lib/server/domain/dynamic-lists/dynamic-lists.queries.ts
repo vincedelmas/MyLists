@@ -14,7 +14,11 @@ import type {MediaListDataByType} from "@/lib/server/domain/media/media-list.typ
 import {getMediaListSelection} from "@/lib/server/domain/media/base/media-list.queries";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
-import {getMediaMetadataFilterOptions} from "@/lib/server/domain/media/base/media-filters.queries";
+import {
+    getEmptyMediaMetadataFilterOptions,
+    getMediaMetadataFilterOptions,
+    mergeDistinctNamesNocase,
+} from "@/lib/server/domain/media/base/media-filters.queries";
 
 
 type DynamicListListItem = MediaListDataByType[MediaType]["items"][number];
@@ -68,54 +72,70 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
         sortKey = undefined;
     }
 
+    const availableTypeSet = new Set(availableMediaTypes);
+    const activeSources = sources.filter(source => availableTypeSet.has(source.mediaType));
+
     const sort = sortKey ? MEDIA_SORT_DEFINITIONS[sortKey] : spec.sort;
-    const union = sql.join(sources.map(source => sql`
-        SELECT ${source.selection}, ${source.sortColumns[sort.field] ?? sql`NULL`} AS "sortValue"
-        ${source.from}
-    `), sql` UNION ALL `);
-
     const direction = sort.direction === "asc" ? sql`ASC` : sql`DESC`;
-    const [{ total }] = db.all<{ total: number }>(sql`
-        SELECT SUM("total") AS "total"
-        FROM (${sql.join(sources.map(source => sql`SELECT COUNT(*) AS "total" ${source.from}`), sql` UNION ALL `)})
-    `);
 
-    // Preserve nullable response fields; each media's list projection fills the applicable values.
-    const rows = db.all<{ mediaType: MediaType; mediaId: number; title: string; imageCover: string; releaseDate: string | null }>(sql`
-        SELECT "mediaType", "mediaId", "title", "imageCover", "releaseDate",
-            NULL AS "redo", NULL AS "pages", NULL AS "chapters", NULL AS "playtime"
-        FROM (${union}) 
-        ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC
-        LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`);
+    let total = 0;
+    let rows: { mediaType: MediaType; mediaId: number; title: string; imageCover: string; releaseDate: string | null }[] = [];
+
+    if (activeSources.length > 0) {
+        const union = sql.join(activeSources.map(source => sql`
+            SELECT ${source.selection}, ${source.sortColumns[sort.field] ?? sql`NULL`} AS "sortValue"
+            ${source.from}
+        `), sql` UNION ALL `);
+
+        [{ total }] = db.all<{ total: number }>(sql`
+            SELECT SUM("total") AS "total"
+            FROM (${sql.join(activeSources.map(source => sql`SELECT COUNT(*) AS "total" ${source.from}`), sql` UNION ALL `)})
+        `);
+
+        // Preserve nullable response fields; each media's list projection fills the applicable values.
+        rows = db.all<{ mediaType: MediaType; mediaId: number; title: string; imageCover: string; releaseDate: string | null }>(sql`
+            SELECT "mediaType", "mediaId", "title", "imageCover", "releaseDate",
+                NULL AS "redo", NULL AS "pages", NULL AS "chapters", NULL AS "playtime"
+            FROM (${union})
+            ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC
+            LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`);
+    }
 
     const filterOptions: { genres: string[]; tags: string[]; mediaFilters: ScopedMediaFilterOptions } = {
         genres: [], tags: [], mediaFilters: {},
     };
 
     if (includeFilterOptions) {
+        const tagLists: { name: string }[][] = [];
+        const genreLists: { name: string }[][] = [];
+
         for (const source of sources) {
+            if (!availableTypeSet.has(source.mediaType)) {
+                filterOptions.mediaFilters[source.mediaType] = {
+                    ...getEmptyMediaMetadataFilterOptions(source.definition, true),
+                    genres: [],
+                    tags: [],
+                };
+                continue;
+            }
+
+            const tags = db.all<{ name: string }>(sql`SELECT DISTINCT "name" FROM (${source.tagQuery}) ORDER BY "name" COLLATE NOCASE`);
+            const genres = db.all<{ name: string }>(sql`SELECT DISTINCT "name" FROM (${source.genreQuery}) ORDER BY "name" COLLATE NOCASE`);
+
+            tagLists.push(tags);
+            genreLists.push(genres);
+
             filterOptions.mediaFilters[source.mediaType] = {
                 ...getMediaMetadataFilterOptions(source.definition, {
                     userId, mediaIds: sql`SELECT "mediaId" FROM (${source.baseQuery})`,
                 }),
-                genres: db.all<{ name: string }>(sql`SELECT DISTINCT "name" FROM (${source.genreQuery}) ORDER BY "name" COLLATE NOCASE`),
-                tags: db.all<{ name: string }>(sql`SELECT DISTINCT "name" FROM (${source.tagQuery}) ORDER BY "name" COLLATE NOCASE`),
+                tags,
+                genres,
             };
         }
-        const tags = sql.join(sources.map(s => s.tagQuery), sql` UNION ALL `);
-        const genres = sql.join(sources.map(s => s.genreQuery), sql` UNION ALL `);
 
-        filterOptions.genres = db.all<{ name: string }>(sql`
-            SELECT DISTINCT "name" 
-            FROM (${genres}) 
-            ORDER BY "name" COLLATE NOCASE
-        `).map(row => row.name);
-
-        filterOptions.tags = db.all<{ name: string }>(sql`
-          SELECT DISTINCT "name" 
-          FROM (${tags}) 
-          ORDER BY "name" COLLATE NOCASE
-        `).map(row => row.name);
+        filterOptions.tags = mergeDistinctNamesNocase(tagLists);
+        filterOptions.genres = mergeDistinctNamesNocase(genreLists);
     }
 
     return {
@@ -148,8 +168,7 @@ export const getDynamicListResults = (userId: number, spec: DynamicListSpec, opt
         const selected = db.select({
             ...getMediaListSelection(definition.repository),
             providerRating: sql<number | null>`${definition.repository.sortColumns.providerRating ?? sql`NULL`}`,
-        })
-            .from(listTable)
+        }).from(listTable)
             .innerJoin(user, eq(listTable.userId, user.id))
             .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
             .where(and(eq(listTable.userId, userId), inArray(listTable.mediaId, mediaIds)))
@@ -217,16 +236,16 @@ export const getDynamicListSummaries = (userId: number, views: { id: number; spe
                 const sort = view.spec.sort;
                 const direction = sort.direction === "asc" ? sql`ASC` : sql`DESC`;
                 return sql`
-                        SELECT ${view.id} AS "viewId", "mediaType", "mediaId", "title", "imageCover"
-                        FROM (
-                            ${sql.join(view.sources.map(source => sql`
-                                SELECT ${source.selection}, ${source.sortColumns[sort.field] ?? sql`NULL`} AS "sortValue"
-                                ${source.from}
-                            `), sql` UNION ALL `)}
-                            ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC
-                            LIMIT 4
-                        )
-                    `;
+                    SELECT ${view.id} AS "viewId", "mediaType", "mediaId", "title", "imageCover"
+                    FROM (
+                        ${sql.join(view.sources.map(source => sql`
+                            SELECT ${source.selection}, ${source.sortColumns[sort.field] ?? sql`NULL`} AS "sortValue"
+                            ${source.from}
+                        `), sql` UNION ALL `)}
+                        ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC
+                        LIMIT 4
+                    )
+                `;
             }), sql` UNION ALL `)}
             `);
 
@@ -250,47 +269,59 @@ export const getDynamicListSummary = (userId: number, spec: DynamicListSpec) => 
 export const getDynamicListEditorFilterOptions = (userId: number, selectedTypes: DynamicListSpec["mediaTypes"]) => {
     const db = getDbClient();
     const mediaTypes = selectedTypes === "all" ? ALL_MEDIA_TYPES : selectedTypes;
+    const activeTypes = new Set(
+        db.select({ mediaType: userMediaSettings.mediaType })
+            .from(userMediaSettings)
+            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+            .all()
+            .map(row => row.mediaType),
+    );
 
-    const sources = mediaTypes.map(mediaType => {
+    const mediaFilters: ScopedMediaFilterOptions<IdNamePair> = {};
+    const genreLists: { name: string }[][] = [];
+
+    for (const mediaType of mediaTypes) {
         const definition = getServerMediaDefinition(mediaType).repository;
+        if (!activeTypes.has(mediaType)) {
+            mediaFilters[mediaType] = {
+                ...getEmptyMediaMetadataFilterOptions(definition, true),
+                genres: [],
+                tags: [],
+            };
+            continue;
+        }
+
         const { listTable, genreTable } = definition.tables;
+        const ownedList = sql`SELECT ${listTable.mediaId} FROM ${listTable} WHERE ${listTable.userId} = ${userId}`;
 
-        const ownedActiveList = sql`
-            SELECT ${listTable.mediaId} 
-            FROM ${listTable}
-            INNER JOIN ${userMediaSettings} ON ${userMediaSettings.userId} = ${listTable.userId}
-                AND ${userMediaSettings.mediaType} = ${mediaType}
-            WHERE ${listTable.userId} = ${userId} 
-                AND ${userMediaSettings.active} = 1`;
-
-        return {
-            mediaType,
-            metadata: getMediaMetadataFilterOptions(definition, { mediaIds: ownedActiveList, userId }),
-            genres: definition.filters.common.genres ? sql`
-                SELECT ${genreTable.name} AS "name" 
+        const genres = definition.filters.common.genres
+            ? db.all<{ name: string }>(sql`
+                SELECT DISTINCT ${genreTable.name} AS "name"
                 FROM ${genreTable}
-                WHERE ${genreTable.mediaId} IN (${ownedActiveList})` : sql`SELECT NULL AS "name" WHERE 0`,
+                WHERE ${genreTable.mediaId} IN (${ownedList})
+                ORDER BY "name" COLLATE NOCASE
+            `)
+            : [];
 
-            tags: definition.filters.common.tags ? sql`
+        const tags = definition.filters.common.tags
+            ? db.all<{ id: number; name: string }>(sql`
                 SELECT ${mediaTags.id} AS "id", ${mediaTags.name} AS "name"
                 FROM ${mediaTags}
                 WHERE ${mediaTags.userId} = ${userId} AND ${mediaTags.mediaType} = ${mediaType}
-                    AND EXISTS (SELECT 1 FROM ${userMediaSettings}
-                        WHERE ${userMediaSettings.userId} = ${userId} AND ${userMediaSettings.mediaType} = ${mediaType}
-                            AND ${userMediaSettings.active} = 1)` : sql`SELECT NULL AS "id", NULL AS "name" WHERE 0`,
+                ORDER BY "name" COLLATE NOCASE
+            `)
+            : [];
+
+        genreLists.push(genres);
+        mediaFilters[mediaType] = {
+            ...getMediaMetadataFilterOptions(definition, { mediaIds: ownedList, userId }),
+            tags,
+            genres,
         };
-    });
+    }
 
     return {
-        mediaFilters: Object.fromEntries(sources.map(source => [source.mediaType, {
-            ...source.metadata,
-            genres: db.all<{ name: string }>(sql`SELECT DISTINCT "name" FROM (${source.genres}) ORDER BY "name" COLLATE NOCASE`),
-            tags: db.all<{ id: number; name: string }>(sql`SELECT "id", "name" FROM (${source.tags}) ORDER BY "name" COLLATE NOCASE`),
-        }])) as ScopedMediaFilterOptions<IdNamePair>,
-        genres: db.all<{ name: string }>(sql`
-            SELECT DISTINCT "name" 
-            FROM (${sql.join(sources.map(source => source.genres), sql` UNION ALL `)})
-            ORDER BY "name" COLLATE NOCASE
-        `).map(row => row.name),
+        mediaFilters,
+        genres: mergeDistinctNamesNocase(genreLists),
     };
 };

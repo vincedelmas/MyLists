@@ -16,6 +16,7 @@ export type AchievementEvaluationScope = {
     loggedAt?: string;
     mediaType?: MediaType;
     memo?: Map<unknown, unknown>;
+    excludeUserIds?: ReadonlySet<number>;
     activeMediaTypes?: readonly MediaType[];
 };
 

@@ -67,6 +67,7 @@ export const mangaServerDefinition = defineServerMediaDefinition({
         },
         categories: {
             [MediaCategory.CREATOR]: {
+                matchExact: true,
                 sourceTable: mangaAuthors,
                 nameColumn: mangaAuthors.name,
                 mediaIdColumn: mangaAuthors.mediaId,

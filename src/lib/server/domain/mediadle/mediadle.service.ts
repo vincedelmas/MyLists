@@ -25,35 +25,34 @@ export class MediadleService {
     }
 
     async getDailyMediadleData(mediaService: MoviesService, userId?: number) {
-        const { dailyMediadle, selectedMovie, userData } = withTransaction(() => {
-            let dailyMediadle = this.repository.getTodayMoviedle();
-            if (!dailyMediadle) {
-                dailyMediadle = this.repository.createDailyMoviedle();
+        let dailyMediadle = this.repository.getTodayMoviedle();
+        if (!dailyMediadle) {
+            dailyMediadle = withTransaction(() => this.repository.getTodayMoviedle() ?? this.repository.createDailyMoviedle());
+        }
+
+        const selectedMovie = mediaService.findById(dailyMediadle.mediaId);
+        if (!selectedMovie) {
+            throw new Error("mediaId for mediadle not found");
+        }
+
+        let userData = undefined;
+        if (userId) {
+            const userStats = this.getUserMediadleStats(userId);
+            let userProgress = this.repository.getUserProgress(userId, dailyMediadle.id);
+            if (!userProgress) {
+                const mediadleId = dailyMediadle.id;
+                userProgress = withTransaction(() =>
+                    this.repository.getUserProgress(userId, mediadleId) ?? this.repository.createUserProgress(userId, mediadleId),
+                );
             }
 
-            const selectedMovie = mediaService.findById(dailyMediadle.mediaId);
-            if (!selectedMovie) {
-                throw new Error("mediaId for mediadle not found");
-            }
-
-            let userData = undefined;
-            if (userId) {
-                const userStats = this.getUserMediadleStats(userId);
-                let userProgress = this.repository.getUserProgress(userId, dailyMediadle.id);
-                if (!userProgress) {
-                    userProgress = this.repository.createUserProgress(userId, dailyMediadle.id);
-                }
-
-                userData = {
-                    stats: userStats,
-                    attempts: userProgress.attempts,
-                    completed: userProgress.completed,
-                    succeeded: userProgress.succeeded,
-                };
-            }
-
-            return { dailyMediadle, selectedMovie, userData };
-        });
+            userData = {
+                stats: userStats,
+                attempts: userProgress.attempts,
+                completed: userProgress.completed,
+                succeeded: userProgress.succeeded,
+            };
+        }
 
         const currentAttempts = userData ? userData.attempts : 0;
         const isCompleted = userData ? userData.completed : false;

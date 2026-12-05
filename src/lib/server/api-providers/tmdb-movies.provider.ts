@@ -62,6 +62,7 @@ export const createMoviesIngestionService = (repository: MoviesRepository, provi
     return createMediaIngestionService({
         provider,
         repository,
+        refreshPolicy: { concurrency: 10 },
         refreshCandidates: {
             getCandidateApiIds: () => {
                 return repository.getMediaIdsToBeRefreshed();

@@ -239,9 +239,53 @@ export const getMediaMetadataFilterOptions = (definition: AnyMediaRepositoryDefi
 };
 
 
-export const searchMediaMetadataFilterOptions = (definition: AnyMediaRepositoryDefinition, scope: MediaFilterOptionsScope, field: MediaMetadataFilterKey, query: string) => {
+export const getEmptyMediaMetadataFilterOptions = (definition: AnyMediaRepositoryDefinition, hasUserId: boolean) => {
+    const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
+
+    for (const [key, filter] of Object.entries(definition.filters.metadata)) {
+        if (!filter.searchable && filter.getOptions && (!filter.personal || hasUserId)) {
+            options[key as MediaMetadataFilterKey] = [];
+        }
+    }
+
+    return options;
+};
+
+
+const foldAscii = (value: string) => {
+    return value.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+}
+
+
+export const mergeDistinctNamesNocase = (lists: Iterable<readonly NameObj[]>) => {
+    const names = new Set<string>();
+
+    for (const list of lists) {
+        for (const item of list) {
+            names.add(item.name);
+        }
+    }
+
+    return [...names].sort((a, b) => {
+        const af = foldAscii(a);
+        const bf = foldAscii(b);
+        return af < bf ? -1 : af > bf ? 1 : 0;
+    });
+};
+
+
+export const searchMediaMetadataFilterOptions = (
+    definition: AnyMediaRepositoryDefinition,
+    scope: MediaFilterOptionsScope,
+    field: MediaMetadataFilterKey,
+    query: string,
+) => {
     const filter = definition.filters.metadata[field];
-    if (!filter?.searchable || !filter.getOptions) throw new FormattedError("This search filter is not available for this media type.");
+
+    if (!filter?.searchable || !filter.getOptions) {
+        throw new FormattedError("This search filter is not available for this media type.");
+    }
+
     return filter.getOptions({ ...scope, query });
 };
 

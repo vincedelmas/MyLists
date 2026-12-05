@@ -93,34 +93,83 @@ export class AchievementsService {
         if (!catalog) return { processed: 0, total: 0 };
 
         const achievements = this.repository.getAchievementsByCategories([category]);
+
         const activeUserIds = catalog.mediaType !== null
             ? this.repository.getActiveUserIdsForMediaType(catalog.mediaType)
             : undefined;
-        const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
-        const scope: AchievementEvaluationScope = { memo: new Map() };
-        let processed = 0;
 
+        const existingByAchievement = this.repository.getProgressByAchievementIds(achievements.map(ach => ach.id));
+
+        // Users who already permanently unlocked every achievement sharing calculator can be skipped
+        const achsByCalculator = new Map<AchievementCalculation, Achievement[]>();
         for (const ach of achievements) {
             const calculator = catalog.getCalculator(ach.codeName);
             if (!calculator) continue;
 
-            let rows = calcCache.get(calculator);
-            if (!rows) {
-                rows = calculator(undefined, scope);
-                calcCache.set(calculator, rows);
+            let list = achsByCalculator.get(calculator);
+            if (!list) {
+                list = [];
+                achsByCalculator.set(calculator, list);
             }
 
-            withTransaction(() => {
-                return this.repository.upsertAchievementProgress(
+            list.push(ach);
+        }
+
+        const excludeByCalculator = new Map<AchievementCalculation, Set<number>>();
+        for (const [calculator, sharedAchs] of achsByCalculator) {
+            let intersection: Set<number> | null = null;
+
+            for (const ach of sharedAchs) {
+                const completed = new Set<number>();
+                for (const row of existingByAchievement.get(ach.id) ?? []) {
+                    if (row.completed) completed.add(row.userId);
+                }
+
+                if (intersection === null) {
+                    intersection = completed;
+                }
+                else {
+                    for (const uid of intersection) {
+                        if (!completed.has(uid)) intersection.delete(uid);
+                    }
+                }
+
+                if (intersection.size === 0) break;
+            }
+
+            if (intersection && intersection.size > 0) {
+                excludeByCalculator.set(calculator, intersection);
+            }
+        }
+
+        let processed = 0;
+        const memo = new Map<unknown, unknown>();
+        const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
+
+        withTransaction(() => {
+            for (const ach of achievements) {
+                const calculator = catalog.getCalculator(ach.codeName);
+                if (!calculator) continue;
+
+                let rows = calcCache.get(calculator);
+                if (!rows) {
+                    const excludeUserIds = excludeByCalculator.get(calculator);
+                    rows = calculator(undefined, { memo, excludeUserIds });
+                    calcCache.set(calculator, rows);
+                }
+
+                this.repository.upsertAchievementProgress(
                     ach,
                     rows,
                     undefined,
                     undefined,
                     activeUserIds,
-                )
-            });
-            processed += 1;
-        }
+                    existingByAchievement.get(ach.id) ?? [],
+                );
+
+                processed += 1;
+            }
+        });
 
         return { processed, total: achievements.length };
     }
@@ -142,10 +191,13 @@ export class AchievementsService {
         try {
             const uniqueCategories = [...new Set(categories)];
             const hasMediaCategories = uniqueCategories.some(isMediaAchievementCategory);
+
             const activeMediaTypes = hasMediaCategories
                 ? this.repository.getActiveMediaTypesForUser(userId)
                 : undefined;
+
             const activeMediaSet = activeMediaTypes ? new Set(activeMediaTypes) : null;
+
             const eligibleCategories = activeMediaSet
                 ? uniqueCategories.filter((cat) => !isMediaAchievementCategory(cat) || activeMediaSet.has(cat))
                 : uniqueCategories;
@@ -158,6 +210,7 @@ export class AchievementsService {
             const progressMap = this.repository.getUserProgressMap(userId);
             const calcCache = new Map<AchievementCalculation, AchievementCalculationRow[]>();
             const evalScope: AchievementEvaluationScope = { ...scope, activeMediaTypes, memo: new Map() };
+
             const pendingWrites: Array<{
                 ach: Achievement;
                 rows: AchievementCalculationRow[];
@@ -188,11 +241,14 @@ export class AchievementsService {
                     const safeValue = Math.max(0, Number(userRow.value) || 0);
                     const completed = safeValue >= ach.target;
                     const newLabel = userRow.label || null;
+
                     if (userRow.monotonic && !completed && (safeValue === 0 || (existing !== null && safeValue <= existing.count))) {
                         continue;
                     }
+
                     const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
                     if (!completed && !existing && safeValue === 0 && !newLabel) continue;
+
                     if (
                         !completed
                         && existing

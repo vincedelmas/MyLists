@@ -99,7 +99,8 @@ export class NotificationsRepository {
                 .innerJoin(user, eq(user.id, socialNotifications.actorId))
                 .leftJoin(featureRequests, eq(featureRequests.id, socialNotifications.featureRequestId))
                 .where(eq(socialNotifications.userId, userId))
-                .orderBy(desc(socialNotifications.createdAt));
+                .orderBy(desc(socialNotifications.createdAt))
+                .limit(limit);
         }
 
         return getDbClient()

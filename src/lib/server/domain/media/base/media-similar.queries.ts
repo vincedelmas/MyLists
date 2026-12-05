@@ -48,29 +48,40 @@ export const findSimilarMedia = async <TDef extends AnyServerMediaDefinition>(de
         : sql<number>`(SELECT COUNT(*) FROM ${listTable} WHERE ${listTable.mediaId} = ${mediaTable.id})`;
 
     if (targetGenres.length > 0) {
-        const sharedGenres = db
-            .select({ mediaId: genreTable.mediaId, shared: count(genreTable.name).as("shared") })
-            .from(genreTable)
-            .where(and(ne(genreTable.mediaId, mediaId), inArray(genreTable.name, targetGenres)))
-            .groupBy(genreTable.mediaId)
-            .as("shared_genres");
-
         const allGenres = alias(genreTable, "all_genres");
 
-        const genreTotal = db.select({ total: count() })
-            .from(allGenres)
-            .where(eq(allGenres.mediaId, sharedGenres.mediaId));
+        const queryGenreCandidates = (minShared: number) => {
+            const sharedGenres = db
+                .select({ mediaId: genreTable.mediaId, shared: count(genreTable.name).as("shared") })
+                .from(genreTable)
+                .where(and(ne(genreTable.mediaId, mediaId), inArray(genreTable.name, targetGenres)))
+                .groupBy(genreTable.mediaId)
+                .having(minShared > 1 ? sql`COUNT(${genreTable.name}) >= ${minShared}` : undefined)
+                .as("shared_genres");
 
-        const overlap = sql<number>`CAST(${sharedGenres.shared} AS REAL) / (${targetGenres.length} + (${genreTotal}) - ${sharedGenres.shared})`;
+            const genreTotal = db.select({ total: count() })
+                .from(allGenres)
+                .where(eq(allGenres.mediaId, sharedGenres.mediaId));
 
-        const genreRows = db
-            .select({ mediaId: sharedGenres.mediaId, overlap })
-            .from(sharedGenres)
-            .innerJoin(mediaTable, eq(mediaTable.id, sharedGenres.mediaId))
-            .where(excludeSameCollection)
-            .orderBy(desc(overlap), desc(qualityScore), mediaTable.name, mediaTable.id)
-            .limit(MAX_GENRE_CANDIDATES)
-            .all();
+            const overlap = sql<number>`CAST(${sharedGenres.shared} AS REAL) / (${targetGenres.length} + (${genreTotal}) - ${sharedGenres.shared})`;
+
+            return db
+                .select({ mediaId: sharedGenres.mediaId, overlap })
+                .from(sharedGenres)
+                .innerJoin(mediaTable, eq(mediaTable.id, sharedGenres.mediaId))
+                .where(excludeSameCollection)
+                .orderBy(desc(overlap), desc(qualityScore), mediaTable.name, mediaTable.id)
+                .limit(MAX_GENRE_CANDIDATES)
+                .all();
+        };
+
+        // Any item sharing only 1 genre has overlap <= 1 / targetGenres.length.
+        // If >= MAX_GENRE_CANDIDATES items with shared >= 2 strictly beat that bound,
+        // shared = 1 items cannot enter the top MAX_GENRE_CANDIDATES.
+        let genreRows = targetGenres.length >= 2 ? queryGenreCandidates(2) : [];
+        if (genreRows.length < MAX_GENRE_CANDIDATES || genreRows[MAX_GENRE_CANDIDATES - 1]!.overlap <= 1 / targetGenres.length) {
+            genreRows = queryGenreCandidates(1);
+        }
 
         for (const row of genreRows) {
             genreScores.set(row.mediaId, row.overlap);
@@ -99,16 +110,33 @@ export const findSimilarMedia = async <TDef extends AnyServerMediaDefinition>(de
                         return sql`(',' || REPLACE(${creatorCategory.nameColumn}, ', ', ',') || ',') LIKE ${`%,${escaped},%`} ESCAPE '\\'`;
                     });
 
-                    const creatorRows = db
-                        .select({ mediaId: mediaTable.id })
+                    const exactIds = db
+                        .select({ id: mediaTable.id })
                         .from(mediaTable)
-                        .where(and(ne(mediaTable.id, mediaId), excludeSameCollection, or(...matchConditions)))
-                        .orderBy(desc(qualityScore), mediaTable.name, mediaTable.id)
-                        .limit(MAX_CREATOR_CANDIDATES)
-                        .all();
+                        .where(and(ne(mediaTable.id, mediaId), inArray(creatorCategory.nameColumn, creatorNames)))
+                        .all()
+                        .map(row => row.id);
 
-                    for (const row of creatorRows) {
-                        creatorMatches.add(row.mediaId);
+                    const multiIds = db
+                        .select({ id: mediaTable.id })
+                        .from(mediaTable)
+                        .where(and(ne(mediaTable.id, mediaId), sql`instr(${creatorCategory.nameColumn}, ',') > 0`, or(...matchConditions)))
+                        .all()
+                        .map(row => row.id);
+
+                    const matchedCreatorIds = [...new Set([...exactIds, ...multiIds])];
+                    if (matchedCreatorIds.length > 0) {
+                        const creatorRows = db
+                            .select({ mediaId: mediaTable.id })
+                            .from(mediaTable)
+                            .where(and(inArray(mediaTable.id, matchedCreatorIds), excludeSameCollection))
+                            .orderBy(desc(qualityScore), mediaTable.name, mediaTable.id)
+                            .limit(MAX_CREATOR_CANDIDATES)
+                            .all();
+
+                        for (const row of creatorRows) {
+                            creatorMatches.add(row.mediaId);
+                        }
                     }
                 }
             }

@@ -19,9 +19,7 @@ export class UpdateHistoryService {
     }
 
     deleteMediaUpdatesForUser(userId: number, mediaType: MediaType, mediaId: number) {
-        const updates = this.repository.getUserMediaHistory(userId, mediaType, mediaId);
-        const updateIds = updates.map((update) => update.id);
-        this.repository.deleteUserUpdates(userId, updateIds, false);
+        this.repository.deleteMediaUpdatesForUser(userId, mediaType, mediaId);
     }
 
     deleteMediaUpdates(mediaType: MediaType, mediaIds: number[]) {

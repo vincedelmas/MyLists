@@ -16,7 +16,7 @@ import {createMediaBrowseQueryParts} from "@/lib/server/domain/media/base/media-
 import {mediaTags, collectionItems, collectionLikes, collections, user} from "@/lib/server/database/schema";
 import {and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, like, max, or, sql, type SQL} from "drizzle-orm";
 import {collectionContainsMediaType, getCollectionMediaTypesSelection} from "@/lib/server/domain/collections/collections.queries";
-import {getMediaMetadataFilterOptions, searchMediaMetadataFilterOptions} from "@/lib/server/domain/media/base/media-filters.queries";
+import {getMediaMetadataFilterOptions, mergeDistinctNamesNocase, searchMediaMetadataFilterOptions} from "@/lib/server/domain/media/base/media-filters.queries";
 
 
 const communityCollectionOrder = [desc(collections.likeCount), desc(collections.viewCount), desc(collections.id)];
@@ -221,64 +221,51 @@ export class CollectionsRepository {
         const filterMediaTypes = mediaTypes;
 
         if (includeFilterOptions && filterMediaTypes.length) {
-            const sources = filterMediaTypes.map(mediaType => {
+            const tagLists: { name: string }[][] = [];
+            const genreLists: { name: string }[][] = [];
+
+            for (const mediaType of filterMediaTypes) {
                 const definition = getServerMediaDefinition(mediaType).repository;
                 const { listTable, tagTable, genreTable } = definition.tables;
 
                 const sourceMediaIds = getCollectionFilterMediaIds(collectionId, mediaType, viewerId, filters.library);
 
-                filterOptions.mediaFilters[mediaType] = getMediaMetadataFilterOptions(definition, {
-                    userId: viewerId,
-                    mediaIds: sourceMediaIds.getSQL(),
-                });
-
-                const source = {
-                    genres: db
+                const genres = definition.filters.common.genres
+                    ? db.all<{ name: string }>(sql`
+                        SELECT DISTINCT "name"
+                        FROM (${db
                         .select({ name: genreTable.name })
                         .from(genreTable)
-                        .where(and(
-                            inArray(genreTable.mediaId, sourceMediaIds),
-                            definition.filters.common.genres ? undefined : sql`FALSE`,
-                        )).getSQL(),
-                    tags: db
+                        .where(inArray(genreTable.mediaId, sourceMediaIds))
+                        .getSQL()})
+                        ORDER BY "name" COLLATE NOCASE`)
+                    : [];
+
+                const tags = definition.filters.common.tags && viewerId !== undefined
+                    ? db.all<{ name: string }>(sql`
+                        SELECT DISTINCT "name"
+                        FROM (${db
                         .select({ name: mediaTags.name })
                         .from(tagTable)
                         .innerJoin(mediaTags, eq(mediaTags.id, tagTable.tagId))
                         .innerJoin(listTable, eq(listTable.id, tagTable.listId))
-                        .where(and(
-                            inArray(listTable.mediaId, sourceMediaIds),
-                            definition.filters.common.tags ? undefined : sql`FALSE`,
-                            viewerId === undefined ? sql`FALSE` : eq(listTable.userId, viewerId),
-                        )).getSQL(),
+                        .where(and(inArray(listTable.mediaId, sourceMediaIds), eq(listTable.userId, viewerId)))
+                        .getSQL()})
+                        ORDER BY "name" COLLATE NOCASE`)
+                    : [];
+
+                tagLists.push(tags);
+                genreLists.push(genres);
+
+                filterOptions.mediaFilters[mediaType] = {
+                    ...getMediaMetadataFilterOptions(definition, { userId: viewerId, mediaIds: sourceMediaIds.getSQL() }),
+                    tags,
+                    genres,
                 };
+            }
 
-                Object.assign(filterOptions.mediaFilters[mediaType]!, {
-                    genres: db
-                        .all<{ name: string }>(sql`
-                        SELECT DISTINCT "name"
-                        FROM (${source.genres})
-                        ORDER BY "name" COLLATE NOCASE`),
-                    tags: db
-                        .all<{ name: string }>(sql`
-                        SELECT DISTINCT "name"
-                        FROM (${source.tags})
-                        ORDER BY "name" COLLATE NOCASE`),
-                });
-
-                return source;
-            });
-
-            filterOptions.genres = db
-                .all<{ name: string }>(sql`
-                SELECT DISTINCT "name"
-                FROM (${sql.join(sources.map(source => source.genres), sql` UNION ALL `)})
-                ORDER BY "name" COLLATE NOCASE`).map(item => item.name);
-
-            filterOptions.tags = db
-                .all<{ name: string }>(sql`
-                SELECT DISTINCT "name"
-                FROM (${sql.join(sources.map(source => source.tags), sql` UNION ALL `)})
-                ORDER BY "name" COLLATE NOCASE`).map(item => item.name);
+            filterOptions.tags = mergeDistinctNamesNocase(tagLists);
+            filterOptions.genres = mergeDistinctNamesNocase(genreLists);
         }
 
         return {
@@ -301,14 +288,12 @@ export class CollectionsRepository {
                 privacy: collections.privacy,
                 itemsCount: collectionSelection.itemsCount,
                 hasMedia: sql<boolean>`CASE WHEN ${matchingItem.id} IS NULL THEN 0 ELSE 1 END`.mapWith(Boolean).as("hasMedia"),
-            })
-            .from(collections)
+            }).from(collections)
             .leftJoin(matchingItem, and(
                 eq(matchingItem.mediaId, mediaId),
                 eq(matchingItem.mediaType, mediaType),
                 eq(matchingItem.collectionId, collections.id),
-            ))
-            .where(eq(collections.ownerId, ownerId))
+            )).where(eq(collections.ownerId, ownerId))
             .orderBy(asc(collections.title));
     }
 
@@ -357,16 +342,14 @@ export class CollectionsRepository {
             .select({
                 ...collectionSelection,
                 previewItems: previewItemsSelection,
-            })
-            .from(collections)
+            }).from(collections)
             .innerJoin(user, eq(collections.ownerId, user.id))
             .where(and(
                 eq(collections.ownerId, targetUserId),
                 mediaType ? collectionContainsMediaType(mediaType) : undefined,
                 pinnedOnly ? isNotNull(collections.profilePosition) : undefined,
                 profileCollectionVisibilityCondition(actor, targetUserId),
-            ))
-            .orderBy(desc(collections.likeCount));
+            )).orderBy(desc(collections.likeCount));
     }
 
     static async getPaginatedUserCollections(targetUserId: number, actor: Actor, params: Omit<UserCollectionsSearch, "username">, publicOnly = false) {
@@ -391,8 +374,9 @@ export class CollectionsRepository {
                     .from(collections)
                     .where(conditions).get()?.count ?? 0;
             },
-
-            getItems: ({ limit, offset }) => this._getCollectionPage(conditions, limit, offset, [desc(collections.likeCount), desc(collections.id)]),
+            getItems: ({ limit, offset }) => {
+                return this._getCollectionPage(conditions, limit, offset, [desc(collections.likeCount), desc(collections.id)])
+            },
         });
     }
 
@@ -425,7 +409,9 @@ export class CollectionsRepository {
                     .where(conditions).get()?.count ?? 0;
             },
 
-            getItems: ({ limit, offset }) => this._getCollectionPage(conditions, limit, offset, communityCollectionOrder),
+            getItems: ({ limit, offset }) => {
+                return this._getCollectionPage(conditions, limit, offset, communityCollectionOrder)
+            },
         });
     }
 

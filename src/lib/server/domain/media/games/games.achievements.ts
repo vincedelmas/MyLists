@@ -106,7 +106,7 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
             .where(and(
                 notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
                 eq(gamesCompanies.developer, true),
-                queries.userFilter(userId),
+                queries.userFilter(userId, scope),
             ))
             .groupBy(gamesList.userId, gamesCompanies.name);
 

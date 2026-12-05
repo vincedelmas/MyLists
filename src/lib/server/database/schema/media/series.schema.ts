@@ -1,11 +1,12 @@
 import {sql} from "drizzle-orm";
 import {MediaType} from "@/lib/utils/enums";
-import {check, integer, real, snakeCase, text} from "drizzle-orm/sqlite-core";
+import {check, index, integer, real, snakeCase, text} from "drizzle-orm/sqlite-core";
 import {
     commMediaEpsCols,
     commonGenericCols,
     commonGenericIndexes,
     commonMediaCols,
+    commonMediaIndexes,
     commonMediaEpsIndexes,
     commonMediaListCols,
     commonMediaListIndexes,
@@ -36,7 +37,11 @@ export const series = snakeCase.table("series", {
     seasonToAir: integer(),
     nextEpisodeToAir: text(),
     ...commonMediaCols(MediaType.SERIES),
-});
+}, (table) => [
+    ...commonMediaIndexes(table, MediaType.SERIES),
+    index("ix_series_created_by").on(table.createdBy).where(sql`${table.createdBy} IS NOT NULL`),
+    index("ix_series_created_by_multi").on(table.createdBy).where(sql`instr(${table.createdBy}, ',') > 0`),
+]);
 
 
 export const seriesList = snakeCase.table("series_list", {

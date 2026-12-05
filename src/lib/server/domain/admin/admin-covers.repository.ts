@@ -1,8 +1,8 @@
 import {MediaType} from "@/lib/utils/enums";
-import {booksAuthors} from "@/lib/server/database/schema";
 import {paginate} from "@/lib/server/database/pagination";
-import {and, asc, count, eq, like, sql} from "drizzle-orm";
+import {booksAuthors} from "@/lib/server/database/schema";
 import {getDbClient} from "@/lib/server/database/async-storage";
+import {and, asc, count, eq, inArray, like, sql} from "drizzle-orm";
 import type {AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
@@ -16,18 +16,10 @@ export class AdminCoversRepository {
         const queries = mediaTypes.map(mt => {
             const { mediaTable } = getServerMediaDefinition(mt).repository.tables;
 
-            const authors = mt === MediaType.BOOKS
-                ? sql<string | null>`(${db
-                    .select({ names: sql<string>`group_concat(${booksAuthors.name}, ', ')` })
-                    .from(booksAuthors)
-                    .where(eq(booksAuthors.mediaId, mediaTable.id))})`
-                : sql<string | null>`null`;
-
             return db
                 .select({
                     name: mediaTable.name,
                     mediaId: mediaTable.id,
-                    authors: authors.as("authors"),
                     releaseDate: mediaTable.releaseDate,
                     mediaType: sql<MediaType>`${mt}`.as("media_type"),
                 }).from(mediaTable)
@@ -51,13 +43,41 @@ export class AdminCoversRepository {
                 .select({ total: count() })
                 .from(missing)
                 .get()!.total,
-            getItems: async ({ limit, offset }) => db
-                .select()
-                .from(missing)
-                .orderBy(sql`${missing.name} collate nocase`, asc(missing.mediaType), asc(missing.mediaId))
-                .limit(limit)
-                .offset(offset)
-                .all(),
+            getItems: async ({ limit, offset }) => {
+                const items = db
+                    .select()
+                    .from(missing)
+                    .orderBy(sql`${missing.name} collate nocase`, asc(missing.mediaType), asc(missing.mediaId))
+                    .limit(limit)
+                    .offset(offset)
+                    .all();
+
+                const authorsByBookId = new Map<number, string | null>();
+                const bookIds = items.filter((item) => item.mediaType === MediaType.BOOKS).map((item) => item.mediaId);
+
+                if (bookIds.length > 0) {
+                    const authorRows = db
+                        .select({
+                            mediaId: booksAuthors.mediaId,
+                            names: sql<string | null>`group_concat(${booksAuthors.name}, ', ')`,
+                        }).from(booksAuthors)
+                        .where(inArray(booksAuthors.mediaId, bookIds))
+                        .groupBy(booksAuthors.mediaId)
+                        .all();
+
+                    for (const row of authorRows) {
+                        authorsByBookId.set(row.mediaId, row.names);
+                    }
+                }
+
+                return items.map((item) => ({
+                    name: item.name,
+                    mediaId: item.mediaId,
+                    mediaType: item.mediaType,
+                    releaseDate: item.releaseDate,
+                    authors: item.mediaType === MediaType.BOOKS ? (authorsByBookId.get(item.mediaId) ?? null) : null,
+                }));
+            },
         });
     }
 

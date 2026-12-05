@@ -46,80 +46,119 @@ export class WcfRepository {
     }
 
     static findPair(runId: number, leftType: MediaType, rightType: MediaType, minDays: number, maxDays: number | null, excludeRecent: boolean) {
-        const dateDiff = sql`ABS(julianday(first_candidate.release_date) - julianday(second_candidate.release_date))`;
-        const dateFilter = maxDays === null
-            ? sql`${dateDiff} >= ${minDays}`
-            : sql`${dateDiff} BETWEEN ${minDays} AND ${maxDays}`;
+        const db = getDbClient();
+        const totalLeft = db.get<{ cnt: number }>(sql`
+            SELECT COUNT(*) AS cnt
+            FROM which_came_first_media
+            WHERE media_type = ${leftType}
+              AND release_date <= date('now')
+        `)?.cnt ?? 0;
 
-        const rows = getDbClient().all<WcfPair>(sql`
-            WITH eligible AS (
-                SELECT
-                    pool.media_id,
-                    pool.media_type,
-                    pool.release_date
-                FROM which_came_first_media pool
-                WHERE pool.media_type IN (${leftType}, ${rightType})
-                    AND pool.release_date <= date('now')
-            ),
-            recent AS (
-                SELECT 
-                    left_media_type, 
-                    left_media_id, 
-                    right_media_type, 
-                    right_media_id
+        if (totalLeft === 0) return undefined;
+
+        const randomOffset = Math.floor(Math.random() * totalLeft);
+        const recentCte = excludeRecent
+            ? sql`recent AS (
+                SELECT left_media_type, left_media_id, right_media_type, right_media_id
                 FROM which_came_first_rounds
                 WHERE run_id = ${runId}
                 ORDER BY round_number DESC
                 LIMIT 10
-            ),
-            first_candidate AS (
-                SELECT first_candidate.*
-                FROM eligible first_candidate
-                WHERE first_candidate.media_type = ${leftType}
-                    ${excludeRecent ? recentMediaFilter("first_candidate") : sql``}
+            ),`
+            : sql``;
+
+        // Avoid sorting the full pool with ORDER BY random(); probe a random index slot first.
+        let first = db.get<{ media_id: number; media_type: MediaType; release_date: string }>(sql`
+            ${excludeRecent ? sql`WITH ${recentCte} picked AS (` : sql`WITH picked AS (`}
+                SELECT media_id, media_type, release_date
+                FROM which_came_first_media
+                WHERE media_type = ${leftType}
+                  AND release_date <= date('now')
+                LIMIT 1 OFFSET ${randomOffset}
+            )
+            SELECT first_candidate.media_id, first_candidate.media_type, first_candidate.release_date
+            FROM picked first_candidate
+            WHERE 1 = 1
+                ${excludeRecent ? recentMediaFilter("first_candidate") : sql``}
+        `);
+
+        if (!first && excludeRecent) {
+            first = db.get<{ media_id: number; media_type: MediaType; release_date: string }>(sql`
+                WITH ${recentCte}
+                candidates AS (
+                    SELECT media_id, media_type, release_date
+                    FROM which_came_first_media first_candidate
+                    WHERE first_candidate.media_type = ${leftType}
+                      AND first_candidate.release_date <= date('now')
+                      ${recentMediaFilter("first_candidate")}
+                )
+                SELECT media_id, media_type, release_date
+                FROM candidates
                 ORDER BY random()
                 LIMIT 1
-            )
+            `);
+        }
+
+        if (!first) return undefined;
+
+        const lowerOffset = `-${minDays} days`;
+        const upperOffset = `+${minDays} days`;
+        const dateFilter = maxDays === null
+            ? sql`(
+                second_candidate.release_date <= date(${first.release_date}, ${lowerOffset})
+                OR second_candidate.release_date >= date(${first.release_date}, ${upperOffset})
+            )`
+            : sql`(
+                second_candidate.release_date BETWEEN date(${first.release_date}, ${`-${maxDays} days`}) AND date(${first.release_date}, ${lowerOffset})
+                OR second_candidate.release_date BETWEEN date(${first.release_date}, ${upperOffset}) AND date(${first.release_date}, ${`+${maxDays} days`})
+            )`;
+
+        return db.get<WcfPair>(sql`
+            ${excludeRecent ? sql`WITH recent AS (
+                SELECT left_media_type, left_media_id, right_media_type, right_media_id
+                FROM which_came_first_rounds
+                WHERE run_id = ${runId}
+                ORDER BY round_number DESC
+                LIMIT 10
+            )` : sql``}
             SELECT
-                first_candidate.media_type AS leftMediaType,
-                first_candidate.media_id AS leftMediaId,
-                first_candidate.release_date AS leftReleaseDate,
+                ${first.media_type} AS leftMediaType,
+                ${first.media_id} AS leftMediaId,
+                ${first.release_date} AS leftReleaseDate,
                 second_candidate.media_type AS rightMediaType,
                 second_candidate.media_id AS rightMediaId,
                 second_candidate.release_date AS rightReleaseDate
-            FROM first_candidate
-            INNER JOIN eligible second_candidate
-                ON second_candidate.media_type = ${rightType}
-                AND NOT (
-                    second_candidate.media_type = first_candidate.media_type
-                    AND second_candidate.media_id = first_candidate.media_id
-                )
-            WHERE ${dateFilter}
-                ${excludeRecent ? recentMediaFilter("second_candidate") : sql``}
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM which_came_first_rounds played
-                    WHERE played.run_id = ${runId}
-                        AND (
-                            (
-                                played.left_media_type = first_candidate.media_type
-                                AND played.left_media_id = first_candidate.media_id
-                                AND played.right_media_type = second_candidate.media_type
-                                AND played.right_media_id = second_candidate.media_id
-                            )
-                            OR (
-                                played.left_media_type = second_candidate.media_type
-                                AND played.left_media_id = second_candidate.media_id
-                                AND played.right_media_type = first_candidate.media_type
-                                AND played.right_media_id = first_candidate.media_id
-                            )
+            FROM which_came_first_media second_candidate
+            WHERE second_candidate.media_type = ${rightType}
+              AND second_candidate.release_date <= date('now')
+              AND ${dateFilter}
+              AND NOT (
+                  second_candidate.media_type = ${first.media_type}
+                  AND second_candidate.media_id = ${first.media_id}
+              )
+              ${excludeRecent ? recentMediaFilter("second_candidate") : sql``}
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM which_came_first_rounds played
+                  WHERE played.run_id = ${runId}
+                    AND (
+                        (
+                            played.left_media_type = ${first.media_type}
+                            AND played.left_media_id = ${first.media_id}
+                            AND played.right_media_type = second_candidate.media_type
+                            AND played.right_media_id = second_candidate.media_id
                         )
-                )
+                        OR (
+                            played.left_media_type = second_candidate.media_type
+                            AND played.left_media_id = second_candidate.media_id
+                            AND played.right_media_type = ${first.media_type}
+                            AND played.right_media_id = ${first.media_id}
+                        )
+                    )
+              )
             ORDER BY random()
             LIMIT 1
         `);
-
-        return rows[0];
     }
 
     static getActiveRun(userId: number) {

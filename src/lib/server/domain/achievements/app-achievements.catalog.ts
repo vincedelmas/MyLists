@@ -8,7 +8,7 @@ import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.defi
 import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
-import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, or, SQL, sql} from "drizzle-orm";
+import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, notInArray, or, SQL, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementCatalog, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 import {
     collectionItems,
@@ -57,11 +57,35 @@ const getMediaReleaseDateExpr = (mediaTable: BaseMediaTables["mediaTable"], list
 };
 
 
-const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?: number): SQL => {
-    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).repository.tables;
-    const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
-    const mediaClause = mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${mediaId}` : sql``;
+type ActiveMediaBranchFilter = (tables: BaseMediaTables) => SQL;
+
+
+const buildUserExclusionClause = (column: BaseMediaTables["listTable"]["userId"], userId?: number, excludeUserIds?: ReadonlySet<number>): SQL => {
+    if (userId !== undefined) return sql`AND ${column} = ${userId}`;
+
+    if (excludeUserIds && excludeUserIds.size > 0 && excludeUserIds.size <= 3000) {
+        return sql`AND ${notInArray(column, [...excludeUserIds])}`;
+    }
+
+    return sql``;
+};
+
+
+const buildActiveMediaBranch = (
+    mediaType: MediaType,
+    userId?: number,
+    mediaId?: number,
+    branchFilter?: ActiveMediaBranchFilter,
+    excludeUserIds?: ReadonlySet<number>,
+): SQL => {
+    const tables = getServerMediaDefinition(mediaType).repository.tables;
+
+    const { mediaTable, listTable } = tables;
+    const userClause = buildUserExclusionClause(listTable.userId, userId, excludeUserIds);
+
+    const extraClause = branchFilter ? branchFilter(tables) : sql``;
     const redoExpr = listTable.redo ? sql`${listTable.redo}` : sql`0`;
+    const mediaClause = mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${mediaId}` : sql``;
 
     return sql`
         SELECT ${listTable.userId} AS user_id,
@@ -79,7 +103,7 @@ const buildActiveMediaBranch = (mediaType: MediaType, userId?: number, mediaId?:
                ${listTable.lastUpdated} AS last_updated
         FROM ${listTable}
         INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
-        WHERE 1 = 1 ${userClause} ${mediaClause}
+        WHERE 1 = 1 ${userClause} ${mediaClause} ${extraClause}
     `;
 };
 
@@ -111,11 +135,15 @@ const resolveTargetMediaTypes = (eligible: readonly MediaType[], userId?: number
 };
 
 
-const buildActiveMediaSource = (userId?: number, scope?: AchievementEvaluationScope): SQL | null => {
+const buildActiveMediaSource = (userId?: number, scope?: AchievementEvaluationScope, branchFilter?: ActiveMediaBranchFilter): SQL | null => {
     const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
     if (mediaTypes.length === 0) return null;
 
-    const union = sql.join(mediaTypes.map((mt) => buildActiveMediaBranch(mt, userId, scope?.mediaId)), sql` UNION ALL `);
+    const union = sql.join(
+        mediaTypes.map((mt) => buildActiveMediaBranch(mt, userId, scope?.mediaId, branchFilter, scope?.excludeUserIds)),
+        sql` UNION ALL `,
+    );
+
     if (userId !== undefined) return union;
 
     return sql`
@@ -185,12 +213,13 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     const totalCommented = pickSettingsStat("commented");
     const totalFavorites = pickSettingsStat("favorites");
 
-    const veteranMembership: AchievementCalculation = (userId) => {
+    const veteranMembership: AchievementCalculation = (userId, scope) => {
+        const excluded = userId === undefined ? scope?.excludeUserIds : undefined;
         return getDbClient()
             .select({
                 userId: user.id,
-                value: sql<number>`CASE WHEN datetime(${user.createdAt}, '+2 years') <= datetime('now')
-                    AND SUM(CASE WHEN ${userMediaUpdate.timestamp} >= datetime('now', '-1 year') THEN 1 ELSE 0 END) >= ${VETERAN_MIN_UPDATES_PER_YEAR}
+                value: sql<number>`CASE WHEN
+                    SUM(CASE WHEN ${userMediaUpdate.timestamp} >= datetime('now', '-1 year') THEN 1 ELSE 0 END) >= ${VETERAN_MIN_UPDATES_PER_YEAR}
                     AND SUM(CASE WHEN ${userMediaUpdate.timestamp} < datetime('now', '-1 year') THEN 1 ELSE 0 END) >= ${VETERAN_MIN_UPDATES_PER_YEAR}
                     THEN 1 ELSE 0 END`,
             }).from(user)
@@ -202,7 +231,11 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 eq(userMediaUpdate.mediaType, userMediaSettings.mediaType),
                 gte(userMediaUpdate.timestamp, sql`datetime('now', '-2 years')`),
                 lte(userMediaUpdate.timestamp, sql`datetime('now')`),
-            )).where(userId !== undefined ? eq(user.id, userId) : undefined)
+            )).where(and(
+                sql`datetime(${user.createdAt}, '+2 years') <= datetime('now')`,
+                userId !== undefined ? eq(user.id, userId) : undefined,
+                excluded && excluded.size > 0 && excluded.size <= 5000 ? notInArray(user.id, [...excluded]) : undefined,
+            ))
             .groupBy(user.id)
             .all();
     };
@@ -264,7 +297,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             const { mediaTable, listTable } = getServerMediaDefinition(mt).repository.tables;
 
             const releaseDateExpr = getMediaReleaseDateExpr(mediaTable, listTable);
-            const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+            const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
 
             return sql`
                 SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${releaseDateExpr} AS release_date
@@ -431,6 +464,10 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 shape: "shield",
                 pattern: "rays",
                 name: "MyLists Veteran",
+                triggers: [
+                    "completed", "planned", "active-status", "dropped", "rating", "comment",
+                    "favorite", "redo", "progress", "platform", "game-achievements",
+                ],
                 description: `Be a member for at least 2 years and log ${VETERAN_MIN_UPDATES_PER_YEAR}+ media updates in each of the last two 12-month periods.`,
                 calculate: veteranMembership,
             },
@@ -1004,19 +1041,20 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     };
 
     const harshCritic: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope);
-        if (!source) return finishSingleTargetSecret([], userId, scope);
+        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
+            AND ${listTable.rating} IS NOT NULL
+            AND ${listTable.rating} <= 2
+            AND ${listTable.comment} IS NOT NULL
+            AND trim(${listTable.comment}) <> ''
+        `);
 
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
 
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT all_media.user_id AS userId, all_media.title AS label
                 FROM (${source}) AS all_media
-                WHERE all_media.rating IS NOT NULL
-                  AND all_media.rating <= 2
-                  AND all_media.comment IS NOT NULL
-                  AND trim(all_media.comment) <> ''
                 ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
                 ${limitClause}
             `);
@@ -1025,10 +1063,14 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     };
 
     const backlogSlayer: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope);
-        if (!source) return finishSingleTargetSecret([], userId, scope);
+        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
+            AND ${listTable.status} = ${Status.COMPLETED}
+            AND ${listTable.addedAt} IS NOT NULL
+        `);
 
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1037,9 +1079,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                     ON u.user_id = all_media.user_id
                    AND u.media_type = all_media.media_type
                    AND u.media_id = all_media.media_id
-                WHERE all_media.status = ${Status.COMPLETED}
-                  AND all_media.added_at IS NOT NULL
-                  AND u.update_type = ${UpdateType.STATUS}
+                WHERE u.update_type = ${UpdateType.STATUS}
                   AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
                   AND json_extract(u.payload, '$.old_value') IS NOT NULL
                   AND json_extract(u.payload, '$.old_value') <> ${Status.COMPLETED}
@@ -1064,26 +1104,25 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 const { mediaTable, listTable, seasonStateTable } = (mt === MediaType.SERIES
                     ? seriesServerDefinition : animeServerDefinition).repository.tables;
 
-                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
                 return sql`
                     SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${mediaTable.name} AS title,
                            MAX(${seasonStateTable.redo}) AS max_redo, ${listTable.addedAt} AS added_at, 
                            ${listTable.lastUpdated} AS last_updated
-                    FROM ${listTable}
+                    FROM ${seasonStateTable}
+                    INNER JOIN ${listTable} ON ${listTable.id} = ${seasonStateTable.listId}
                     INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
-                    INNER JOIN ${seasonStateTable} ON ${seasonStateTable.listId} = ${listTable.id}
-                    WHERE 1 = 1 ${userClause} ${mediaClause}
+                    WHERE ${seasonStateTable.redo} >= 3 ${userClause} ${mediaClause}
                     GROUP BY ${listTable.id}
-                    HAVING MAX(${seasonStateTable.redo}) >= 3
                 `;
             }
 
             const { mediaTable, listTable } = getServerMediaDefinition(mt).repository.tables;
 
             const titleExpr = getMediaTitleExpr(mediaTable, listTable);
-            const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+            const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
             const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
             return sql`
@@ -1112,18 +1151,20 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     };
 
     const loveLetter: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope);
-        if (!source) return finishSingleTargetSecret([], userId, scope);
+        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
+            AND ${listTable.rating} = 10
+            AND ${listTable.favorite} = 1
+            AND ${listTable.comment} IS NOT NULL
+            AND trim(${listTable.comment}) <> ''
+        `);
 
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT all_media.user_id AS userId, all_media.title AS label
                 FROM (${source}) AS all_media
-                WHERE all_media.rating = 10
-                  AND all_media.favorite = 1
-                  AND all_media.comment IS NOT NULL
-                  AND trim(all_media.comment) <> ''
                 ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
                 ${limitClause}
             `);
@@ -1132,10 +1173,13 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     };
 
     const dayOne: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope);
-        if (!source) return finishSingleTargetSecret([], userId, scope);
+        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
+            AND ${listTable.status} = ${Status.COMPLETED}
+        `);
 
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1144,8 +1188,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                     ON u.user_id = all_media.user_id
                    AND u.media_type = all_media.media_type
                    AND u.media_id = all_media.media_id
-                WHERE all_media.status = ${Status.COMPLETED}
-                  AND u.update_type = ${UpdateType.STATUS}
+                WHERE u.update_type = ${UpdateType.STATUS}
                   AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
                   AND all_media.release_date IS NOT NULL
                   AND substr(all_media.release_date, 1, 10) GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]'
@@ -1256,10 +1299,13 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     };
 
     const changeOfHeart: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope);
-        if (!source) return finishSingleTargetSecret([], userId, scope);
+        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
+            AND ${listTable.status} = ${Status.COMPLETED}
+        `);
 
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT all_media.user_id AS userId, all_media.title AS label
@@ -1268,8 +1314,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                     ON u.user_id = all_media.user_id
                    AND u.media_type = all_media.media_type
                    AND u.media_id = all_media.media_id
-                WHERE all_media.status = ${Status.COMPLETED}
-                  AND u.update_type = ${UpdateType.STATUS}
+                WHERE u.update_type = ${UpdateType.STATUS}
                   AND (
                       json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
                       OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
@@ -1432,16 +1477,18 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
     }
 
     const customTouch: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope);
-        if (!source) return finishSingleTargetSecret([], userId, scope);
+        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
+            AND ${listTable.customCover} IS NOT NULL
+            AND trim(${listTable.customCover}) <> ''
+        `);
 
+        if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT all_media.user_id AS userId, all_media.title AS label
                 FROM (${source}) AS all_media
-                WHERE all_media.custom_cover IS NOT NULL
-                  AND trim(all_media.custom_cover) <> ''
                 ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
                 ${limitClause}
             `);

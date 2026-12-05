@@ -32,12 +32,6 @@ type QuerySnapshot = {
 };
 
 
-const ownerProfile = `WITH owner_profile AS (
-    SELECT id AS profile_id, name AS username, rating_system
-    FROM user WHERE id = $userId
-)`;
-
-
 const commonProjection: Partial<Record<EntryColumn, string>> = {
     title: "m.name",
     status: "l.status",
@@ -166,10 +160,12 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
 
     let rowCount = 0;
     let snapshotAt = "";
+    let attached = false;
     const bindings = { $userId: userId };
+    const canAttach = Boolean(source.filename) && source.filename !== ":memory:" && !source.inTransaction;
 
     try {
-        snapshot.run(`PRAGMA page_size = 4096; PRAGMA max_page_count = ${Math.max(1, Math.floor(limits.maxBytes / 4096))}`);
+        snapshot.run(`PRAGMA page_size = 4096; PRAGMA max_page_count = ${Math.max(1, Math.floor(limits.maxBytes / 4096))}; PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;`);
 
         for (const [table, { columns, key }] of Object.entries(querySnapshotTables)) {
             snapshot.run(`CREATE TABLE ${table} (${Object.entries(columns).map(([column, type]) => `${column} ${type}`).join(", ")}, PRIMARY KEY (${key})) WITHOUT ROWID`);
@@ -177,87 +173,176 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
 
         snapshot.run("CREATE VIEW my_entries AS SELECT * FROM entries");
 
-        const copyRows = (table: keyof typeof querySnapshotTables, sql: string) => {
+        const s = canAttach ? "src." : "";
+        const ownerProfileCte = `WITH owner_profile AS (
+            SELECT id AS profile_id, name AS username, rating_system
+            FROM ${s}user WHERE id = $userId
+        )`;
+
+        const copyViaAttach = (table: keyof typeof querySnapshotTables, sql: string) => {
+            const remaining = limits.maxRows - rowCount;
             const columns = Object.keys(querySnapshotTables[table].columns);
-            const insert = snapshot.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`);
-            const select = source.prepare<Record<string, SQLQueryBindings>, typeof bindings>(sql);
-
+            const columnList = columns.join(", ");
+            const insertSql = `INSERT INTO main.${table} (${columnList}) SELECT ${columnList} FROM (${sql}) LIMIT ${remaining + 1}`;
+            const stmt = snapshot.prepare<unknown, typeof bindings>(insertSql);
+            let changes = 0;
             try {
-                for (const row of select.iterate(bindings)) {
-                    if (++rowCount > limits.maxRows) {
-                        throw new FormattedError(`Query snapshot exceeds the ${limits.maxRows} row limit.`);
-                    }
-
-                    insert.run(...columns.map(column => row[column]));
-                }
+                changes = stmt.run(bindings).changes;
             }
             finally {
-                select.finalize();
-                insert.finalize();
+                stmt.finalize();
+            }
+            rowCount += changes;
+            if (rowCount > limits.maxRows) {
+                throw new FormattedError(`Query snapshot exceeds the ${limits.maxRows} row limit.`);
             }
         };
 
-        source.transaction(() => {
-            snapshotAt = new Date().toISOString();
+        const copyViaBatch = (table: keyof typeof querySnapshotTables, sql: string) => {
+            const columns = Object.keys(querySnapshotTables[table].columns);
+            const columnList = columns.join(", ");
+            const batchSize = Math.max(1, Math.min(250, Math.floor(32000 / columns.length)));
+            const rowPlaceholder = `(${columns.map(() => "?").join(", ")})`;
+            const select = source.prepare<SQLQueryBindings[], typeof bindings>(`SELECT ${columnList} FROM (${sql})`);
+            let fullBatchInsert: ReturnType<Database["prepare"]> | null = null;
+            const batchParams: SQLQueryBindings[] = [];
+            let batchRows = 0;
 
-            snapshot.transaction(() => {
-                copyRows("profiles", `${ownerProfile} SELECT * FROM owner_profile`);
-
-                for (const { type, columns, people, attributes } of mediaProjections) {
-                    const activeLists = `FROM ${type}_list l
-                        JOIN owner_profile p ON p.profile_id = l.user_id
-                        JOIN user_media_settings s ON s.user_id = l.user_id AND s.media_type = '${type}' AND s.active = 1`;
-
-                    const activeActivity = `FROM user_media_monthly_activity a
-                        JOIN owner_profile p ON p.profile_id = a.user_id
-                        JOIN user_media_settings s ON s.user_id = a.user_id AND s.media_type = a.media_type AND s.active = 1
-                        WHERE a.media_type = '${type}' AND a.hidden = 0`;
-
-                    const scopedMedia = `${ownerProfile}, scoped_media AS (
-                        SELECT l.media_id ${activeLists}
-                        UNION SELECT a.media_id ${activeActivity}
-                    )`;
-
-                    const projection = { ...commonProjection, ...columns, media_type: `'${type}'` };
-
-                    copyRows("entries", `${ownerProfile} SELECT ${Object.keys(querySnapshotTables.entries.columns).map(column => `${projection[column as EntryColumn] ?? "NULL"} AS ${column}`).join(", ")}
-                        ${activeLists} JOIN ${type} m ON m.id = l.media_id`);
-
-                    copyRows("labels", `${ownerProfile} SELECT l.user_id AS profile_id, '${type}' AS media_type, l.media_id, tag.name
-                        ${activeLists} JOIN ${type}_tags t ON t.list_id = l.id
-                        JOIN media_tags tag ON tag.id = t.tag_id`);
-
-                    copyRows("activity", `${ownerProfile} SELECT a.user_id AS profile_id, a.media_type, a.media_id,
-                        ${type === "books"
-                        ? `COALESCE((SELECT custom_title FROM books_list WHERE user_id = a.user_id AND media_id = a.media_id), (SELECT name FROM books WHERE id = a.media_id))`
-                        : `(SELECT name FROM ${type} WHERE id = a.media_id)`} AS title,
-                        a.month_bucket, a.progress_gained, a.redo_gained, a.had_completion, a.last_activity_at ${activeActivity}`);
-
-                    if (type === "series" || type === "anime") {
-                        copyRows("seasons", `${ownerProfile} SELECT l.user_id AS profile_id, '${type}' AS media_type, l.media_id,
-                            r.season, r.rating, r.redo, e.episodes AS episode_count ${activeLists}
-                            JOIN ${type}_list_seasons r ON r.list_id = l.id
-                            LEFT JOIN ${type}_episodes_per_season e ON e.media_id = l.media_id AND e.season = r.season`);
+            const flush = () => {
+                if (batchRows === 0) return;
+                if (batchRows === batchSize) {
+                    fullBatchInsert ??= snapshot.prepare(
+                        `INSERT INTO ${table} (${columnList}) VALUES ${Array.from({ length: batchSize }, () => rowPlaceholder).join(", ")}`,
+                    );
+                    fullBatchInsert.run(...batchParams);
+                }
+                else {
+                    const tail = snapshot.prepare(
+                        `INSERT INTO ${table} (${columnList}) VALUES ${Array.from({ length: batchRows }, () => rowPlaceholder).join(", ")}`,
+                    );
+                    try {
+                        tail.run(...batchParams);
                     }
-
-                    copyRows("media_genres", `${scopedMedia} SELECT '${type}' AS media_type, f.media_id, f.name
-                        FROM ${type}_genre f JOIN scoped_media v ON v.media_id = f.media_id`);
-
-                    for (const [table, facets, roleColumn] of [["media_people", people, "role"], ["media_attributes", attributes, "kind"]] as const) {
-                        for (const { table: facetTable, column, fromList, role, condition } of facets) {
-                            copyRows(table, facetTable
-                                ? `${scopedMedia} SELECT DISTINCT '${type}' AS media_type, f.media_id, '${role}' AS ${roleColumn}, f.name
-                                    FROM ${facetTable} f JOIN scoped_media v ON v.media_id = f.media_id ${condition ? `WHERE ${condition}` : ""}`
-                                : fromList
-                                    ? `${ownerProfile} SELECT DISTINCT '${type}' AS media_type, l.media_id, '${role}' AS ${roleColumn}, l.${column} AS name
-                                        ${activeLists} WHERE l.${column} IS NOT NULL AND l.${column} <> ''`
-                                    : `${scopedMedia} SELECT '${type}' AS media_type, m.id AS media_id, '${role}' AS ${roleColumn}, m.${column} AS name
-                                        FROM ${type} m JOIN scoped_media v ON v.media_id = m.id WHERE m.${column} IS NOT NULL AND m.${column} <> ''`);
-                        }
+                    finally {
+                        tail.finalize();
                     }
                 }
-            })();
-        }).deferred();
+                batchParams.length = 0;
+                batchRows = 0;
+            };
+
+            try {
+                const rows = select.values(bindings);
+                if (rowCount + rows.length > limits.maxRows) {
+                    throw new FormattedError(`Query snapshot exceeds the ${limits.maxRows} row limit.`);
+                }
+                rowCount += rows.length;
+
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i]!;
+                    for (let j = 0; j < columns.length; j++) {
+                        batchParams.push(row[j]!);
+                    }
+                    if (++batchRows === batchSize) flush();
+                }
+                flush();
+            }
+            finally {
+                (fullBatchInsert as ReturnType<Database["prepare"]> | null)?.finalize();
+                select.finalize();
+            }
+        };
+
+        const copyAll = (copyRows: (table: keyof typeof querySnapshotTables, sql: string) => void, activeTypes: Set<string>) => {
+            copyRows("profiles", `${ownerProfileCte} SELECT * FROM owner_profile`);
+
+            for (const { type, columns, people, attributes } of mediaProjections) {
+                if (!activeTypes.has(type)) continue;
+
+                const activeLists = `FROM ${s}${type}_list l WHERE l.user_id = $userId`;
+                const activeActivity = `FROM ${s}user_media_monthly_activity a
+                    WHERE a.user_id = $userId AND a.media_type = '${type}' AND a.hidden = 0`;
+
+                const scopedMedia = `WITH scoped_media AS (
+                    SELECT l.media_id ${activeLists}
+                    UNION SELECT a.media_id ${activeActivity}
+                )`;
+
+                const projection = { ...commonProjection, ...columns, media_type: `'${type}'` };
+
+                copyRows("entries", `SELECT ${Object.keys(querySnapshotTables.entries.columns).map(column => `${projection[column as EntryColumn] ?? "NULL"} AS ${column}`).join(", ")}
+                    FROM ${s}${type}_list l JOIN ${s}${type} m ON m.id = l.media_id WHERE l.user_id = $userId`);
+
+                copyRows("labels", `SELECT l.user_id AS profile_id, '${type}' AS media_type, l.media_id, tag.name
+                    FROM ${s}${type}_list l
+                    JOIN ${s}${type}_tags t ON t.list_id = l.id
+                    JOIN ${s}media_tags tag ON tag.id = t.tag_id
+                    WHERE l.user_id = $userId`);
+
+                copyRows("activity", `SELECT a.user_id AS profile_id, a.media_type, a.media_id,
+                    ${type === "books"
+                    ? `COALESCE((SELECT custom_title FROM ${s}books_list WHERE user_id = a.user_id AND media_id = a.media_id), (SELECT name FROM ${s}books WHERE id = a.media_id))`
+                    : `(SELECT name FROM ${s}${type} WHERE id = a.media_id)`} AS title,
+                    a.month_bucket, a.progress_gained, a.redo_gained, a.had_completion, a.last_activity_at ${activeActivity}`);
+
+                if (type === "series" || type === "anime") {
+                    copyRows("seasons", `SELECT l.user_id AS profile_id, '${type}' AS media_type, l.media_id,
+                        r.season, r.rating, r.redo, e.episodes AS episode_count
+                        FROM ${s}${type}_list l
+                        JOIN ${s}${type}_list_seasons r ON r.list_id = l.id
+                        LEFT JOIN ${s}${type}_episodes_per_season e ON e.media_id = l.media_id AND e.season = r.season
+                        WHERE l.user_id = $userId`);
+                }
+
+                copyRows("media_genres", `${scopedMedia} SELECT '${type}' AS media_type, f.media_id, f.name
+                    FROM ${s}${type}_genre f JOIN scoped_media v ON v.media_id = f.media_id`);
+
+                for (const [table, facets, roleColumn] of [["media_people", people, "role"], ["media_attributes", attributes, "kind"]] as const) {
+                    for (const { table: facetTable, column, fromList, role, condition } of facets) {
+                        copyRows(table, facetTable
+                            ? `${scopedMedia} SELECT DISTINCT '${type}' AS media_type, f.media_id, '${role}' AS ${roleColumn}, f.name
+                                FROM ${s}${facetTable} f JOIN scoped_media v ON v.media_id = f.media_id ${condition ? `WHERE ${condition}` : ""}`
+                            : fromList
+                                ? `SELECT DISTINCT '${type}' AS media_type, l.media_id, '${role}' AS ${roleColumn}, l.${column} AS name
+                                    FROM ${s}${type}_list l WHERE l.user_id = $userId AND l.${column} IS NOT NULL AND l.${column} <> ''`
+                                : `${scopedMedia} SELECT '${type}' AS media_type, m.id AS media_id, '${role}' AS ${roleColumn}, m.${column} AS name
+                                    FROM ${s}${type} m JOIN scoped_media v ON v.media_id = m.id WHERE m.${column} IS NOT NULL AND m.${column} <> ''`);
+                    }
+                }
+            }
+        };
+
+        if (canAttach) {
+            snapshot.run("ATTACH DATABASE ? AS src", [source.filename]);
+            attached = true;
+            snapshot.run("PRAGMA busy_timeout = 10000");
+
+            snapshot.transaction(() => {
+                snapshotAt = new Date().toISOString();
+                const userExists = snapshot.query("SELECT 1 FROM src.user WHERE id = $userId").get(bindings);
+                const activeTypes = userExists
+                    ? new Set((snapshot.query("SELECT media_type FROM src.user_media_settings WHERE user_id = $userId AND active = 1").values(bindings) as [string][]).map(([mt]) => mt))
+                    : new Set<string>();
+                copyAll(copyViaAttach, activeTypes);
+            }).deferred();
+        }
+        else {
+            source.transaction(() => {
+                snapshotAt = new Date().toISOString();
+                const userExists = source.query("SELECT 1 FROM user WHERE id = $userId").get(bindings);
+                const activeTypes = userExists
+                    ? new Set((source.query("SELECT media_type FROM user_media_settings WHERE user_id = $userId AND active = 1").values(bindings) as [string][]).map(([mt]) => mt))
+                    : new Set<string>();
+                snapshot.transaction(() => {
+                    copyAll(copyViaBatch, activeTypes);
+                })();
+            }).deferred();
+        }
+
+        if (attached) {
+            snapshot.run("DETACH DATABASE src");
+            attached = false;
+        }
 
         const data = snapshot.serialize();
 
@@ -280,6 +365,9 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
         throw error;
     }
     finally {
+        if (attached) {
+            try { snapshot.run("DETACH DATABASE src"); } catch {}
+        }
         snapshot.close();
     }
 }

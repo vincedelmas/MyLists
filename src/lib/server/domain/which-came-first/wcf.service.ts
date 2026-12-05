@@ -27,32 +27,52 @@ export class WcfService {
     }
 
     getGameData(userId: number) {
-        return withTransaction(() => {
-            let poolCounts = this.repository.countPool();
-            if (countPoolMedia(poolCounts) < 2) {
-                poolCounts = this.curatePool();
-            }
+        let poolCounts = this.repository.countPool();
+        if (countPoolMedia(poolCounts) < 2) {
+            poolCounts = withTransaction(() => {
+                const current = this.repository.countPool();
+                return countPoolMedia(current) < 2 ? this.curatePool() : current;
+            });
+        }
 
-            if (countPoolMedia(poolCounts) < 2) {
-                throw new FormattedError("Not enough media found to create a Which Came First game.");
-            }
+        if (countPoolMedia(poolCounts) < 2) {
+            throw new FormattedError("Not enough media found to create a Which Came First game.");
+        }
 
-            const activeRun = this.repository.getActiveRun(userId);
-            const leaderboard = this.repository.getLeaderboard(userId);
+        const activeRun = this.repository.getActiveRun(userId);
+        const leaderboard = this.repository.getLeaderboard(userId);
+        const { highestRound, ...stats } = this.repository.getStats(userId);
 
-            const { highestRound, ...stats } = this.repository.getStats(userId);
-            const serializedActiveRun = activeRun ? this._serializeActiveRun(activeRun) : null;
+        let serializedActiveRun = null;
+        if (activeRun) {
+            const activeRound = this.repository.getActiveRound(activeRun.id);
+            const leftMedia = activeRound ? this._getMedia(activeRound.leftMediaType, activeRound.leftMediaId) : undefined;
+            const rightMedia = activeRound ? this._getMedia(activeRound.rightMediaType, activeRound.rightMediaId) : undefined;
+            serializedActiveRun = activeRound && leftMedia && rightMedia
+                ? {
+                    id: activeRun.id,
+                    score: activeRun.score,
+                    selectedMediaTypes: activeRun.selectedMediaTypes,
+                    round: {
+                        left: leftMedia,
+                        right: rightMedia,
+                        id: activeRound.id,
+                        number: activeRun.score + 1,
+                        difficulty: getGameDifficulty(activeRun.score + 1).label,
+                    },
+                }
+                : withTransaction(() => this._serializeActiveRun(activeRun));
+        }
 
-            return {
-                leaderboard,
-                activeRun: serializedActiveRun,
-                stats: {
-                    ...stats,
-                    highestTier: highestRound > 0 ? getGameDifficulty(highestRound).tier : 0,
-                    accuracy: stats.totalAnswers > 0 ? (stats.correctAnswers / stats.totalAnswers) * 100 : 0,
-                },
-            };
-        });
+        return {
+            leaderboard,
+            activeRun: serializedActiveRun,
+            stats: {
+                ...stats,
+                highestTier: highestRound > 0 ? getGameDifficulty(highestRound).tier : 0,
+                accuracy: stats.totalAnswers > 0 ? (stats.correctAnswers / stats.totalAnswers) * 100 : 0,
+            },
+        };
     }
 
     startRun(userId: number, mediaTypes: MediaType[]) {

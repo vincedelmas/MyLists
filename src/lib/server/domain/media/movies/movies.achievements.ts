@@ -1,7 +1,7 @@
 import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {movies, moviesActors, moviesList} from "@/lib/server/database/schema";
-import {and, asc, count, desc, eq, isNotNull, ne, sql} from "drizzle-orm";
+import {and, asc, count, desc, eq, gt, isNotNull, ne, sql} from "drizzle-orm";
 import {MovieServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
 import {createAchievementQueries, memoizeEvaluation, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
@@ -91,7 +91,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 eq(moviesList.status, Status.COMPLETED),
                 isNotNull(movies.directorName),
                 ne(movies.directorName, ""),
-                queries.userFilter(userId),
+                queries.userFilter(userId, scope),
             ))
             .groupBy(moviesList.userId, movies.directorName);
 
@@ -130,7 +130,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             })
             .from(moviesList)
             .innerJoin(moviesActors, eq(moviesList.mediaId, moviesActors.mediaId))
-            .where(and(eq(moviesList.status, Status.COMPLETED), queries.userFilter(userId)))
+            .where(and(eq(moviesList.status, Status.COMPLETED), queries.userFilter(userId, scope)))
             .groupBy(moviesList.userId, moviesActors.name);
 
         if (userId !== undefined) {
@@ -163,7 +163,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
                 eq(moviesList.status, Status.COMPLETED),
                 isNotNull(movies.compositorName),
                 ne(movies.compositorName, ""),
-                queries.userFilter(userId),
+                queries.userFilter(userId, scope),
             ))
             .groupBy(moviesList.userId, movies.compositorName);
 
@@ -197,7 +197,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             .where(and(
                 eq(moviesList.status, Status.COMPLETED),
                 isNotNull(movies.collectionId),
-                queries.userFilter(userId),
+                queries.userFilter(userId, scope),
             ))
             .groupBy(moviesList.userId, movies.collectionId)
             .having(sql`COUNT(${moviesList.mediaId}) >= 3`)
@@ -213,14 +213,14 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             .all();
     };
 
-    const rewatches: AchievementCalculation = (userId) => {
+    const rewatches: AchievementCalculation = (userId, scope) => {
         return getDbClient()
             .select({
                 userId: moviesList.userId,
                 value: sql<number>`COALESCE(SUM(${moviesList.redo}), 0)`,
             })
             .from(moviesList)
-            .where(queries.userFilter(userId))
+            .where(and(gt(moviesList.redo, 0), queries.userFilter(userId, scope)))
             .groupBy(moviesList.userId)
             .all();
     };

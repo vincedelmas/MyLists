@@ -26,8 +26,10 @@ export class NotificationsService {
     // --- Media Notifications -----------------------------
 
     async createMediaNotifications(mediaType: MediaType, mediaArray: UpComingMedia[]) {
-        for (const item of mediaArray) {
-            withTransaction(() => {
+        if (mediaArray.length === 0) return;
+
+        withTransaction(() => {
+            for (const item of mediaArray) {
                 const notification = this.repository.searchMediaNotification(item.userId, mediaType, item.mediaId);
 
                 if (mediaType === MediaType.SERIES || mediaType === MediaType.ANIME) {
@@ -37,7 +39,7 @@ export class NotificationsService {
                         notification.episode === item.episodeToAir &&
                         notification.season === item.seasonToAir
                     ) {
-                        return;
+                        continue;
                     }
 
                     this.repository.createMediaNotification({
@@ -53,7 +55,7 @@ export class NotificationsService {
                 }
                 else {
                     if (notification && compareCalendarDates(notification.releaseDate, item.date) === 0) {
-                        return;
+                        continue;
                     }
 
                     this.repository.createMediaNotification({
@@ -64,8 +66,8 @@ export class NotificationsService {
                         releaseDate: item.date,
                     });
                 }
-            });
-        }
+            }
+        });
     }
 
     deleteMediaNotifications(mediaType: MediaType, mediaIds: number[]) {

@@ -21,6 +21,11 @@ export const commonMediaCols = (mediaTypeName: MediaType) => {
 };
 
 
+export const commonMediaIndexes = (table: { name: SQLiteColumn; imageCover: SQLiteColumn }, mediaTypeName: MediaType) => [
+    index(`ix_${mediaTypeName}_missing_cover`).on(table.name).where(sql`${table.imageCover} = 'default.jpg'`),
+];
+
+
 export const commonMediaListCols = (modelMediaId: SQLiteColumn, mediaTypeName: MediaType) => {
     return {
         id: integer("id").primaryKey().notNull(),
@@ -43,13 +48,18 @@ export const commonMediaListIndexes = (table: {
     mediaId: SQLiteColumn;
     status: SQLiteColumn;
     rating: SQLiteColumn;
-    favorite: SQLiteColumn
+    favorite: SQLiteColumn;
+    addedAt: SQLiteColumn;
+    lastUpdated: SQLiteColumn;
 }, mediaTypeName: MediaType) => {
     return [
         uniqueIndex(`ux_${mediaTypeName}_list_user_media`).on(table.userId, table.mediaId),
-        index(`ix_${mediaTypeName}_list_media_id`).on(table.mediaId),
-        index(`ix_${mediaTypeName}_list_user_media_rated`).on(table.userId, table.mediaId).where(sql`${table.rating} IS NOT NULL`),
-        index(`ix_${mediaTypeName}_list_media_user_rated`).on(table.mediaId, table.userId).where(sql`${table.rating} IS NOT NULL`),
+        index(`ix_${mediaTypeName}_list_media_stats`).on(table.mediaId, table.status, table.userId, table.rating, table.favorite),
+        index(`ix_${mediaTypeName}_list_user_status`).on(table.userId, table.status, table.mediaId),
+        index(`ix_${mediaTypeName}_list_added_at`).on(table.addedAt),
+        index(`ix_${mediaTypeName}_list_last_updated`).on(table.lastUpdated, table.mediaId),
+        index(`ix_${mediaTypeName}_list_user_media_rating`).on(table.userId, table.mediaId, table.rating).where(sql`${table.rating} IS NOT NULL`),
+        index(`ix_${mediaTypeName}_list_media_user_rating`).on(table.mediaId, table.userId, table.rating).where(sql`${table.rating} IS NOT NULL`),
         check(`${mediaTypeName}_list_rating_check`, sql`${table.rating} IS NULL OR (${table.rating} >= 0 AND ${table.rating} <= 10)`),
         check(`${mediaTypeName}_list_favorite_check`, sql`${table.favorite} IN (0, 1)`),
     ];
@@ -114,6 +124,7 @@ export const commonTvSeasonCols = (listId: SQLiteColumn) => ({
 
 export const commonTvSeasonIndexes = (table: { listId: SQLiteColumn; season: SQLiteColumn; redo: SQLiteColumn; rating: SQLiteColumn }, tableName: string) => [
     primaryKey({ columns: [table.listId, table.season] }),
+    index(`ix_${tableName}_redo_high`).on(table.listId, table.redo).where(sql`${table.redo} >= 3`),
     check(`${tableName}_season_check`, sql`${table.season} >= 1`),
     check(`${tableName}_redo_check`, sql`${table.redo} >= 0 AND ${table.redo} <= ${sql.raw(String(REDO_MAX))}`),
     check(`${tableName}_rating_check`, sql`${table.rating} IS NULL OR (${table.rating} >= 0 AND ${table.rating} <= 10)`),

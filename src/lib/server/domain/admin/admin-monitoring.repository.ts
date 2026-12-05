@@ -7,17 +7,17 @@ import {apiCallRollup, mediaRefreshLog, user} from "@/lib/server/database/schema
 export class AdminMonitoringRepository {
     static async getMediaRefreshDailyCountsByType(days?: number | null) {
         const dateFilter = this._buildMediaRefreshDateFilter(days);
+        const dayExpr = sql<string>`substr(${mediaRefreshLog.refreshedAt}, 1, 10)`;
 
         return getDbClient()
             .select({
                 mediaType: mediaRefreshLog.mediaType,
                 count: count(mediaRefreshLog.id).as("count"),
-                date: sql<string>`date(${mediaRefreshLog.refreshedAt})`.as("date"),
-            })
-            .from(mediaRefreshLog)
+                date: dayExpr.as("date"),
+            }).from(mediaRefreshLog)
             .where(dateFilter)
-            .groupBy(sql`date(${mediaRefreshLog.refreshedAt})`, mediaRefreshLog.mediaType)
-            .orderBy(sql`date(${mediaRefreshLog.refreshedAt})`);
+            .groupBy(dayExpr, mediaRefreshLog.mediaType)
+            .orderBy(dayExpr);
     }
 
     static async getMediaRefreshTopUsers(days: number | null) {
@@ -29,8 +29,7 @@ export class AdminMonitoringRepository {
                 role: user.role,
                 userId: mediaRefreshLog.userId,
                 count: count(mediaRefreshLog.id).as("count"),
-            })
-            .from(mediaRefreshLog)
+            }).from(mediaRefreshLog)
             .innerJoin(user, eq(user.id, mediaRefreshLog.userId))
             .where(dateFilter)
             .groupBy(mediaRefreshLog.userId, user.name, user.role)
@@ -44,8 +43,7 @@ export class AdminMonitoringRepository {
                 role: user.role,
                 count: count(mediaRefreshLog.id).as("count"),
                 userCount: countDistinct(mediaRefreshLog.userId).as("userCount"),
-            })
-            .from(mediaRefreshLog)
+            }).from(mediaRefreshLog)
             .innerJoin(user, eq(user.id, mediaRefreshLog.userId))
             .groupBy(user.role)
             .orderBy(desc(sql`count(${mediaRefreshLog.id})`));
@@ -56,40 +54,51 @@ export class AdminMonitoringRepository {
             .select({
                 mediaType: mediaRefreshLog.mediaType,
                 count: count(mediaRefreshLog.id).as("count"),
-            })
-            .from(mediaRefreshLog)
+            }).from(mediaRefreshLog)
             .groupBy(mediaRefreshLog.mediaType)
             .orderBy(desc(count(mediaRefreshLog.id)));
     }
 
     static async getMediaRefreshSummary() {
-        const [summary, busiestDay] = await Promise.all([
-            getDbClient()
-                .select({
-                    total: count(mediaRefreshLog.id).as("total"),
-                    uniqueUsers: countDistinct(mediaRefreshLog.userId).as("uniqueUsers"),
-                    firstRefreshDate: sql<string | null>`min(date(${mediaRefreshLog.refreshedAt}))`.as("firstRefreshDate"),
-                })
-                .from(mediaRefreshLog)
-                .get(),
-            getDbClient()
-                .select({
-                    count: count(mediaRefreshLog.id).as("count"),
-                    date: sql<string>`date(${mediaRefreshLog.refreshedAt})`.as("date"),
-                })
-                .from(mediaRefreshLog)
-                .groupBy(sql`date(${mediaRefreshLog.refreshedAt})`)
-                .orderBy(desc(sql`count(${mediaRefreshLog.id})`), desc(sql`date(${mediaRefreshLog.refreshedAt})`))
-                .limit(1)
-                .get(),
-        ]);
+        const db = getDbClient();
+        const dayExpr = sql<string>`substr(${mediaRefreshLog.refreshedAt}, 1, 10)`;
+        const dailyRows = db
+            .select({
+                date: dayExpr.as("date"),
+                count: count().as("count"),
+            }).from(mediaRefreshLog)
+            .groupBy(dayExpr)
+            .all();
+
+        const userRow = db
+            .select({
+                uniqueUsers: countDistinct(mediaRefreshLog.userId).as("uniqueUsers"),
+            }).from(mediaRefreshLog)
+            .get();
+
+        let total = 0;
+        let busiestDay = "";
+        let busiestCount = 0;
+        let firstRefreshDate: string | null = null;
+
+        for (const row of dailyRows) {
+            const c = Number(row.count);
+            total += c;
+            if (firstRefreshDate === null || row.date < firstRefreshDate) {
+                firstRefreshDate = row.date;
+            }
+            if (c > busiestCount || (c === busiestCount && row.date > busiestDay)) {
+                busiestCount = c;
+                busiestDay = row.date;
+            }
+        }
 
         return {
-            total: Number(summary?.total ?? 0),
-            busiestDay: busiestDay?.date ?? "",
-            busiestCount: Number(busiestDay?.count ?? 0),
-            uniqueUsers: Number(summary?.uniqueUsers ?? 0),
-            firstRefreshDate: summary?.firstRefreshDate ?? null,
+            total,
+            busiestDay,
+            busiestCount,
+            firstRefreshDate,
+            uniqueUsers: Number(userRow?.uniqueUsers ?? 0),
         };
     }
 
@@ -134,20 +143,20 @@ export class AdminMonitoringRepository {
     }
 
     static async getApiCallDailyCountsByProvider(days?: number | null) {
+        const dayExpr = sql<string>`substr(${apiCallRollup.bucketStart}, 1, 10)`;
         const dateFilter = days
-            ? gte(sql`date(${apiCallRollup.bucketStart})`, sql`date('now', ${`-${Math.max(days - 1, 0)} day`})`)
+            ? gte(apiCallRollup.bucketStart, sql`date('now', ${`-${Math.max(days - 1, 0)} day`})`)
             : undefined;
 
         return getDbClient()
             .select({
                 provider: apiCallRollup.provider,
                 count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
-                date: sql<string>`date(${apiCallRollup.bucketStart})`.as("date"),
-            })
-            .from(apiCallRollup)
+                date: dayExpr.as("date"),
+            }).from(apiCallRollup)
             .where(dateFilter)
-            .groupBy(sql`date(${apiCallRollup.bucketStart})`, apiCallRollup.provider)
-            .orderBy(sql`date(${apiCallRollup.bucketStart})`);
+            .groupBy(dayExpr, apiCallRollup.provider)
+            .orderBy(dayExpr);
     }
 
     static async getApiCallTotalsByProvider(days?: number | null) {
@@ -159,43 +168,56 @@ export class AdminMonitoringRepository {
                 count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
                 errors: sql<number>`sum(${apiCallRollup.errors})`.as("errors"),
                 avgDurationMs: sql<number>`round(sum(${apiCallRollup.durationMsTotal}) / nullif(sum(${apiCallRollup.total}), 0), 0)`.as("avgDurationMs"),
-            })
-            .from(apiCallRollup)
+            }).from(apiCallRollup)
             .where(dateFilter)
             .groupBy(apiCallRollup.provider)
             .orderBy(desc(sql`sum(${apiCallRollup.total})`));
     }
 
     static async getApiCallSummary() {
-        const [summary, busiestDay] = await Promise.all([
-            getDbClient()
-                .select({
-                    total: sql<number>`coalesce(sum(${apiCallRollup.total}), 0)`.as("total"),
-                    failed: sql<number>`coalesce(sum(${apiCallRollup.errors}), 0)`.as("failed"),
-                    firstCallAt: sql<string | null>`min(${apiCallRollup.bucketStart})`.as("firstCallAt"),
-                    avgDurationMs: sql<number>`round(sum(${apiCallRollup.durationMsTotal}) / nullif(sum(${apiCallRollup.total}), 0), 0)`.as("avgDurationMs"),
-                })
-                .from(apiCallRollup)
-                .get(),
-            getDbClient()
-                .select({
-                    count: sql<number>`sum(${apiCallRollup.total})`.as("count"),
-                    date: sql<string>`date(${apiCallRollup.bucketStart})`.as("date"),
-                })
-                .from(apiCallRollup)
-                .groupBy(sql`date(${apiCallRollup.bucketStart})`)
-                .orderBy(desc(sql`sum(${apiCallRollup.total})`), desc(sql`date(${apiCallRollup.bucketStart})`))
-                .limit(1)
-                .get(),
-        ]);
+        const dayExpr = sql<string>`substr(${apiCallRollup.bucketStart}, 1, 10)`;
+        const dailyRows = getDbClient()
+            .select({
+                date: dayExpr.as("date"),
+                total: sql<number>`sum(${apiCallRollup.total})`.as("total"),
+                failed: sql<number>`sum(${apiCallRollup.errors})`.as("failed"),
+                durationMsTotal: sql<number>`sum(${apiCallRollup.durationMsTotal})`.as("durationMsTotal"),
+                firstCallAt: sql<string>`min(${apiCallRollup.bucketStart})`.as("firstCallAt"),
+            }).from(apiCallRollup)
+            .groupBy(dayExpr)
+            .all();
+
+        let total = 0;
+        let failed = 0;
+        let busiestDay = "";
+        let durationMsTotal = 0;
+        let busiestDayCount = 0;
+        let firstCallAt: string | null = null;
+
+        for (const row of dailyRows) {
+            const dayTotal = Number(row.total);
+            total += dayTotal;
+
+            failed += Number(row.failed);
+            durationMsTotal += Number(row.durationMsTotal);
+
+            if (firstCallAt === null || row.firstCallAt < firstCallAt) {
+                firstCallAt = row.firstCallAt;
+            }
+
+            if (dayTotal > busiestDayCount || (dayTotal === busiestDayCount && row.date > busiestDay)) {
+                busiestDayCount = dayTotal;
+                busiestDay = row.date;
+            }
+        }
 
         return {
-            total: Number(summary?.total ?? 0),
-            busiestDay: busiestDay?.date ?? "",
-            failed: Number(summary?.failed ?? 0),
-            firstCallAt: summary?.firstCallAt ?? null,
-            busiestDayCount: Number(busiestDay?.count ?? 0),
-            avgDurationMs: Number(summary?.avgDurationMs ?? 0),
+            total,
+            failed,
+            busiestDay,
+            firstCallAt,
+            busiestDayCount,
+            avgDurationMs: total > 0 ? Math.trunc(durationMsTotal / total) : 0,
         };
     }
 
@@ -208,6 +230,6 @@ export class AdminMonitoringRepository {
         if (!days) return undefined;
 
         const startOffset = `-${Math.max(days - 1, 0)} day`;
-        return gte(sql`date(${mediaRefreshLog.refreshedAt})`, sql`date('now', ${startOffset})`);
+        return gte(mediaRefreshLog.refreshedAt, sql`date('now', ${startOffset})`);
     }
 }

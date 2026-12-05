@@ -80,18 +80,87 @@ export const createMediaIngestionService = <TDetails>(params: {
     }
 
     async function* refreshOneByOne(apiIds: (number | string)[]) {
-        for (const apiId of apiIds) {
-            try {
-                const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
-                await updateDetails(details);
-                yield { apiId, state: "fulfilled" as const, reason: undefined };
+        const concurrency = Math.max(1, refreshPolicy?.concurrency ?? 1);
+
+        if (concurrency === 1 || apiIds.length <= 1) {
+            for (const apiId of apiIds) {
+                try {
+                    const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
+                    await updateDetails(details);
+                    yield { apiId, state: "fulfilled" as const, reason: undefined };
+                }
+                catch (reason) {
+                    yield { apiId, state: "rejected" as const, reason };
+                    if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
+                        return;
+                    }
+                }
             }
-            catch (reason) {
-                yield { apiId, state: "rejected" as const, reason };
-                if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
+            return;
+        }
+
+        type RefreshOutcome =
+            | { apiId: number | string; state: "fulfilled"; reason: undefined }
+            | { apiId: number | string; state: "rejected"; reason: unknown };
+
+        let nextIndex = 0;
+        let aborted = false;
+
+        const ready: RefreshOutcome[] = [];
+        let wake: (() => void) | null = null;
+        let activeWorkers = Math.min(concurrency, apiIds.length);
+
+        const notify = () => {
+            const resolve = wake;
+            wake = null;
+            resolve?.();
+        };
+
+        const runWorker = async () => {
+            try {
+                while (!aborted && nextIndex < apiIds.length) {
+                    const apiId = apiIds[nextIndex++]!;
+                    try {
+                        const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
+                        if (aborted) return;
+                        await updateDetails(details);
+                        ready.push({ apiId, state: "fulfilled", reason: undefined });
+                    }
+                    catch (reason) {
+                        ready.push({ apiId, state: "rejected", reason });
+                        if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
+                            aborted = true;
+                        }
+                    }
+                    notify();
+                }
+            }
+            finally {
+                activeWorkers -= 1;
+                notify();
+            }
+        };
+
+        const workers = Array.from({ length: activeWorkers }, () => runWorker());
+        try {
+            while (ready.length > 0 || activeWorkers > 0) {
+                if (ready.length === 0) {
+                    await new Promise<void>((resolve) => { wake = resolve; });
+                    continue;
+                }
+
+                const outcome = ready.shift()!;
+                yield outcome;
+
+                if (outcome.state === "rejected" && refreshPolicy?.shouldAbortBulkRefresh?.(outcome.reason)) {
+                    aborted = true;
                     return;
                 }
             }
+        }
+        finally {
+            aborted = true;
+            await Promise.allSettled(workers);
         }
     }
 

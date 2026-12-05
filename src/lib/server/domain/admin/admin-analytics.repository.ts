@@ -15,12 +15,12 @@ export class AdminAnalyticsRepository {
         const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
 
         const [addedThisMonth] = await getDbClient()
-            .select({ count: countDistinct(listTable.id) })
+            .select({ count: count() })
             .from(listTable)
             .where(gte(listTable.addedAt, sql`date('now', 'start of month')`));
 
         const [addedLastMonth] = await getDbClient()
-            .select({ count: countDistinct(listTable.id) })
+            .select({ count: count() })
             .from(listTable)
             .where(and(
                 gte(listTable.addedAt, sql`date('now', '-1 month', 'start of month')`),

@@ -12,6 +12,7 @@ export const followers = snakeCase.table("followers", {
     status: text().$type<SocialState>().default(SocialState.ACCEPTED).notNull(),
 }, (table) => [
     uniqueIndex("ux_followers_follower_followed").on(table.followerId, table.followedId),
+    index("ix_followers_follower_status_followed").on(table.followerId, table.status, table.followedId),
     index("ix_followers_followed_status_follower").on(table.followedId, table.status, table.followerId),
     check("followers_not_self_check", sql`${table.followerId} <> ${table.followedId}`),
 ]);
@@ -28,6 +29,7 @@ export const userMediaUpdate = snakeCase.table("user_media_update", {
     timestamp: text().default(sql`(CURRENT_TIMESTAMP)`).notNull(),
 }, (table) => [
     index("ix_user_media_update_media_type_media_id").on(table.mediaType, table.mediaId),
+    index("ix_user_media_update_media_type_stats").on(table.mediaType, table.userId, table.timestamp, table.updateType, table.mediaId),
     index("ix_user_media_update_user_timestamp").on(table.userId, table.timestamp),
     index("ix_user_media_update_user_media_kind_timestamp").on(table.userId, table.mediaType, table.mediaId, table.updateType, table.timestamp),
     index("ix_user_media_update_timestamp").on(table.timestamp),
@@ -53,6 +55,8 @@ export const userMediaMonthlyActivity = snakeCase.table("user_media_monthly_acti
     check("user_media_monthly_activity_progress_nonnegative_check", sql`${table.progressGained} >= 0`),
     uniqueIndex("ux_user_media_monthly_activity_bucket").on(table.userId, table.mediaId, table.mediaType, table.monthBucket),
     index("ix_user_media_monthly_activity_user_month_type_activity").on(table.userId, table.monthBucket, table.mediaType, table.lastActivityAt),
+    index("ix_user_media_monthly_activity_active_bucket").on(table.monthBucket, table.mediaType, table.userId, table.mediaId, table.progressGained)
+        .where(sql`${table.hidden} = 0 AND ${table.progressGained} > 0`),
 ]);
 
 

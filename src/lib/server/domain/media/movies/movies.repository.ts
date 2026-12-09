@@ -1,10 +1,14 @@
 import {Status} from "@/lib/utils/enums";
-import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {and, eq, getTableColumns, gte, isNull, lte, or, sql} from "drizzle-orm";
-import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
+import {
+    insertMediaRelations,
+    mediaCollectionArray,
+    namedRelationArray,
+    replaceMediaRelations,
+} from "@/lib/server/domain/media/base/media-relations.queries";
 import {movies, moviesActors, moviesGenre, moviesList} from "@/lib/server/database/schema";
 import {Movie, UpdateMovieWithDetails, UpsertMovieWithDetails} from "@/lib/server/domain/media/movies/movies.types";
 import {MovieServerDefinition, moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
@@ -66,46 +70,17 @@ export function createMoviesRepository(definition: MovieServerDefinition = movie
         const details = getDbClient()
             .select({
                 ...getTableColumns(movies),
-                genres: mediaRelationArray(moviesGenre, movies.id, { id: moviesGenre.id, name: moviesGenre.name }, moviesGenre.id),
-                actors: mediaRelationArray(moviesActors, movies.id, { id: moviesActors.id, name: moviesActors.name }, moviesActors.id),
-                collection: sql`
-                    CASE 
-                        WHEN ${movies.collectionId} IS NULL 
-                        THEN json_array()
-                        ELSE (
-                            SELECT COALESCE(json_group_array(json_object(
-                                'mediaId', x.id, 
-                                'mediaName', x.name, 
-                                'mediaCover', x.image_cover,
-                                'releaseDate', x.release_date
-                            )), json_array())
-                            FROM (
-                                SELECT
-                                    m2.id,
-                                    m2.name,
-                                    m2.image_cover,
-                                    m2.release_date
-                                FROM movies m2
-                                WHERE m2.collection_id = ${movies}.collection_id AND m2.id != ${movies}.id
-                                ORDER BY m2.release_date ASC, m2.id ASC
-                            ) AS x
-                        )
-                    END
-                `.mapWith(value => JSON.parse(String(value))),
+                genres: namedRelationArray(moviesGenre, movies.id),
+                actors: namedRelationArray(moviesActors, movies.id),
+                collection: mediaCollectionArray(movies, "movies-covers"),
             }).from(movies)
             .where(eq(movies.id, mediaId))
             .get();
 
         if (!details) return;
 
-        const collection = details.collection.map((item: { mediaId: number, mediaName: string, mediaCover: string }) => ({
-            ...item,
-            mediaCover: getImageUrl("movies-covers", item.mediaCover),
-        }));
-
         const result: Movie & AddedMediaDetails = {
             ...details,
-            collection,
             providerData: {
                 name: attribution.name,
                 url: `${attribution.mediaUrl}${details.apiId}`,
@@ -132,15 +107,8 @@ export function createMoviesRepository(definition: MovieServerDefinition = movie
             .all();
 
         const mediaId = media.id;
-        if (actorsData && actorsData.length > 0) {
-            const actorsToAdd = actorsData.map((a) => ({ mediaId, ...a }));
-            tx.insert(moviesActors).values(actorsToAdd).onConflictDoNothing().run();
-        }
-
-        if (genresData && genresData.length > 0) {
-            const genresToAdd = genresData.map((g) => ({ mediaId, ...g }));
-            tx.insert(moviesGenre).values(genresToAdd).onConflictDoNothing().run();
-        }
+        insertMediaRelations(tx, moviesActors, mediaId, actorsData);
+        insertMediaRelations(tx, moviesGenre, mediaId, genresData);
 
         return mediaId;
     }
@@ -160,36 +128,8 @@ export function createMoviesRepository(definition: MovieServerDefinition = movie
             .all();
 
         const mediaId = media.id;
-
-        if (actorsData !== undefined) {
-            tx
-                .delete(moviesActors)
-                .where(eq(moviesActors.mediaId, mediaId))
-                .run();
-
-            if (actorsData.length > 0) {
-                tx
-                    .insert(moviesActors)
-                    .values(actorsData.map(actor => ({ mediaId, ...actor })))
-                    .onConflictDoNothing()
-                    .run();
-            }
-        }
-
-        if (genresData !== undefined) {
-            tx
-                .delete(moviesGenre)
-                .where(eq(moviesGenre.mediaId, mediaId))
-                .run();
-
-            if (genresData.length > 0) {
-                tx
-                    .insert(moviesGenre)
-                    .values(genresData.map(genre => ({ mediaId, ...genre })))
-                    .onConflictDoNothing()
-                    .run();
-            }
-        }
+        replaceMediaRelations(tx, moviesActors, mediaId, actorsData);
+        replaceMediaRelations(tx, moviesGenre, mediaId, genresData);
 
         return true;
     }

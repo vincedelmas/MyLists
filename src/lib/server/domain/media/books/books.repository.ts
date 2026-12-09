@@ -5,7 +5,7 @@ import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {books, booksAuthors, booksGenre, booksList} from "@/lib/server/database/schema";
 import {insertMediaRelations, namedRelationArray, replaceMediaRelations} from "@/lib/server/domain/media/base/media-relations.queries";
-import {Book, InsertBooksWithDetails, UpdateBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
+import {Book, UpdateBooksWithDetails, UpsertBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
 import {isManualBookId, BookServerDefinition, booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 
 
@@ -68,7 +68,7 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
         return result;
     }
 
-    function storeMediaWithDetails({ mediaData, authorsData, genresData }: InsertBooksWithDetails) {
+    function storeMediaWithDetails({ mediaData, authorsData, genresData }: UpsertBooksWithDetails) {
         const tx = getDbClient();
 
         const [media] = tx

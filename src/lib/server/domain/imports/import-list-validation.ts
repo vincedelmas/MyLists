@@ -2,6 +2,16 @@ import * as z from "zod";
 import {COMMENT_MAX_LENGTH, PLAYTIME_MAX_MINUTES, PROGRESS_MAX, REDO_MAX} from "@/lib/utils/constants";
 
 
+export const COMMON_IMPORT_OMIT = {
+    id: true,
+    userId: true,
+    mediaId: true,
+    addedAt: true,
+    customCover: true,
+    lastUpdated: true,
+    releaseNotificationsEnabled: true,
+} as const;
+
 export const importFavoriteSchema = z.boolean().nullish();
 
 export const importRatingSchema = z.number().min(0).max(10).nullish();

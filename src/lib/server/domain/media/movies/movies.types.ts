@@ -3,8 +3,10 @@ import {createInsertSchema} from "drizzle-orm/zod";
 import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import {movies, moviesList} from "@/lib/server/database/schema";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
+import type {NameObj, UpdateMediaWithDetails} from "@/lib/types/media-common.types";
 import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
+    COMMON_IMPORT_OMIT,
     importCommentSchema,
     importExternalNumericIdSchema,
     importFavoriteSchema,
@@ -20,14 +22,12 @@ export type MoviesList = typeof moviesList.$inferSelect;
 
 
 export type UpsertMovieWithDetails = {
-    mediaData: typeof movies.$inferInsert,
-    actorsData?: { name: string }[],
-    genresData?: { name: string }[],
+    mediaData: typeof movies.$inferInsert;
+    actorsData?: NameObj[];
+    genresData?: NameObj[];
 };
 
-export type UpdateMovieWithDetails = Omit<UpsertMovieWithDetails, "mediaData"> & {
-    mediaData: Partial<UpsertMovieWithDetails["mediaData"]> & Pick<UpsertMovieWithDetails["mediaData"], "apiId">;
-};
+export type UpdateMovieWithDetails = UpdateMediaWithDetails<UpsertMovieWithDetails>;
 
 
 export const moviesFinalListInsertSchema = createInsertSchema(moviesList).extend({
@@ -46,17 +46,9 @@ const moviesImportListSchema = createInsertSchema(moviesList).extend({
 });
 
 
-export const moviesImportPayloadSchema = moviesImportListSchema.omit({
-    id: true,
-    userId: true,
-    mediaId: true,
-    addedAt: true,
-    customCover: true,
-    lastUpdated: true,
-    releaseNotificationsEnabled: true,
-}).extend({
-    imdbId: importImdbIdSchema,
-});
+export const moviesImportPayloadSchema = moviesImportListSchema
+    .omit(COMMON_IMPORT_OMIT)
+    .extend({ imdbId: importImdbIdSchema });
 
 
 export const moviesImportItemSchema = myListsImportBaseItemSchema.extend({

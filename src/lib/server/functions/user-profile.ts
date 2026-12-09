@@ -122,51 +122,45 @@ export const getUserProfileSummary = createServerFn({ method: "GET" })
     });
 
 
+const getPaginatedSocialList = async (
+    kind: "followers" | "follows",
+    currentUserId: number | undefined,
+    userId: number,
+    requestedPage?: number,
+) => {
+    const socialService = await getContainer().then((c) => c.services.social);
+    const counts = await socialService.getFollowCount(userId);
+    const totalItems = kind === "followers" ? counts.followersCount : counts.followsCount;
+
+    const perPage = 24;
+    const totalPages = Math.ceil(totalItems / perPage);
+    const page = Math.min(requestedPage ?? 1, Math.max(1, totalPages));
+    const offset = (page - 1) * perPage;
+
+    const users = kind === "followers"
+        ? (await socialService.getUserFollowers(currentUserId, userId, perPage, offset)).followers
+        : (await socialService.getUserFollows(currentUserId, userId, perPage, offset)).follows;
+
+    return {
+        users,
+        pagination: { page, perPage, totalItems, totalPages },
+    };
+};
+
+
 export const getUsersFollows = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
     .validator(simpleSearchUsernameSchema)
-    .handler(async ({ data, context: { user, currentUser } }) => {
-        const socialService = await getContainer().then((c) => c.services.social);
-        const { followsCount: totalItems } = await socialService.getFollowCount(user.id);
-
-        const perPage = 24;
-        const totalPages = Math.ceil(totalItems / perPage);
-        const page = Math.min(data.page ?? 1, Math.max(1, totalPages));
-        const result = await socialService.getUserFollows(currentUser?.id, user.id, perPage, (page - 1) * perPage);
-
-        return {
-            ...result,
-            pagination: {
-                page,
-                perPage,
-                totalItems,
-                totalPages,
-            },
-        };
+    .handler(({ data, context: { user, currentUser } }) => {
+        return getPaginatedSocialList("follows", currentUser?.id, user.id, data.page);
     });
 
 
 export const getUsersFollowers = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
     .validator(simpleSearchUsernameSchema)
-    .handler(async ({ data, context: { user, currentUser } }) => {
-        const socialService = await getContainer().then((c) => c.services.social);
-        const { followersCount: totalItems } = await socialService.getFollowCount(user.id);
-
-        const perPage = 24;
-        const totalPages = Math.ceil(totalItems / perPage);
-        const page = Math.min(data.page ?? 1, Math.max(1, totalPages));
-        const result = await socialService.getUserFollowers(currentUser?.id, user.id, perPage, (page - 1) * perPage);
-
-        return {
-            ...result,
-            pagination: {
-                page,
-                perPage,
-                totalItems,
-                totalPages,
-            },
-        };
+    .handler(({ data, context: { user, currentUser } }) => {
+        return getPaginatedSocialList("followers", currentUser?.id, user.id, data.page);
     });
 
 

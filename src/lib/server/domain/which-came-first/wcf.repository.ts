@@ -57,15 +57,14 @@ export class WcfRepository {
         if (totalLeft === 0) return undefined;
 
         const randomOffset = Math.floor(Math.random() * totalLeft);
-        const recentCte = excludeRecent
-            ? sql`recent AS (
-                SELECT left_media_type, left_media_id, right_media_type, right_media_id
-                FROM which_came_first_rounds
-                WHERE run_id = ${runId}
-                ORDER BY round_number DESC
-                LIMIT 10
-            ),`
-            : sql``;
+        const recentCteBody = sql`recent AS (
+            SELECT left_media_type, left_media_id, right_media_type, right_media_id
+            FROM which_came_first_rounds
+            WHERE run_id = ${runId}
+            ORDER BY round_number DESC
+            LIMIT 10
+        )`;
+        const recentCte = excludeRecent ? sql`${recentCteBody},` : sql``;
 
         // Avoid sorting the full pool with ORDER BY random(); probe a random index slot first.
         let first = db.get<{ media_id: number; media_type: MediaType; release_date: string }>(sql`
@@ -114,13 +113,7 @@ export class WcfRepository {
             )`;
 
         return db.get<WcfPair>(sql`
-            ${excludeRecent ? sql`WITH recent AS (
-                SELECT left_media_type, left_media_id, right_media_type, right_media_id
-                FROM which_came_first_rounds
-                WHERE run_id = ${runId}
-                ORDER BY round_number DESC
-                LIMIT 10
-            )` : sql``}
+            ${excludeRecent ? sql`WITH ${recentCteBody}` : sql``}
             SELECT
                 ${first.media_type} AS leftMediaType,
                 ${first.media_id} AS leftMediaId,

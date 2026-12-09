@@ -228,27 +228,16 @@ export class AdminAnalyticsRepository {
             ? or(like(collections.title, `%${search}%`), like(user.name, `%${search}%`))
             : undefined;
 
-        const orderColumn = (() => {
-            switch (sorting) {
-                case "id":
-                    return collections.id;
-                case "title":
-                    return collections.title;
-                case "privacy":
-                    return collections.privacy;
-                case "viewCount":
-                    return collections.viewCount;
-                case "likeCount":
-                    return collections.likeCount;
-                case "copiedCount":
-                    return collections.copiedCount;
-                case "ownerName":
-                    return user.name;
-                case "createdAt":
-                default:
-                    return collections.createdAt;
-            }
-        })();
+        const orderColumn = {
+            id: collections.id,
+            title: collections.title,
+            privacy: collections.privacy,
+            viewCount: collections.viewCount,
+            likeCount: collections.likeCount,
+            copiedCount: collections.copiedCount,
+            ownerName: user.name,
+            createdAt: collections.createdAt,
+        }[sorting];
 
         return paginate({
             page: data.page,

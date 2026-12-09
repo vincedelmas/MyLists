@@ -20,8 +20,8 @@ import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-gr
 import {dateFromUTCInput, extractDate, formatDate} from "@/lib/utils/formatting/date";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {WcfLeaderboard} from "@/lib/client/components/which-came-first/WcfLeaderboard";
+import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {whichCameFirstOptions} from "@/lib/client/react-query/query-options/wcf.options";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 import {useAbandonWCFRunMutation, useAnswerWCFRoundMutation, useResetWCFStatsMutation, useStartWCFRunMutation} from "@/lib/client/react-query/query-mutations/wcf.mutations";
 import {
     ArrowRight,
@@ -597,15 +597,17 @@ interface StatsProps {
 
 
 function Stats({ stats, canReset }: StatsProps) {
+    const confirm = useConfirm();
     const resetStatsMutation = useResetWCFStatsMutation();
     const hasStats = stats.runsPlayed > 0 || stats.totalAnswers > 0;
-    const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
-    const resetStats = () => {
-        resetStatsMutation.mutate(undefined, {
-            onSuccess: () => {
-                setResetDialogOpen(false);
-            },
+    const handleResetStats = () => {
+        void confirm({
+            variant: "destructive",
+            title: "Reset statistics?",
+            confirmLabel: "Reset statistics",
+            description: "This permanently deletes all your 'Which Came First' runs and answers. This action cannot be undone.",
+            onConfirm: () => resetStatsMutation.mutateAsync(undefined),
         });
     };
 
@@ -621,7 +623,7 @@ function Stats({ stats, canReset }: StatsProps) {
                         size="sm"
                         aria-label="Reset Stats"
                         variant="destructiveGhost"
-                        onClick={() => setResetDialogOpen(true)}
+                        onClick={handleResetStats}
                         disabled={!hasStats || !canReset || resetStatsMutation.isPending}
                     >
                         <Trash2 data-icon="inline-start"/>
@@ -708,31 +710,6 @@ function Stats({ stats, canReset }: StatsProps) {
                     </p>
                 </div>
             </div>
-
-            <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Reset statistics?</DialogTitle>
-                        <DialogDescription>
-                            This permanently deletes all your 'Which Came First' runs and answers.
-                            This action cannot be undone.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" disabled={resetStatsMutation.isPending} onClick={() => setResetDialogOpen(false)}>
-                            Cancel
-                        </Button>
-                        <LoadingButton
-                            variant="destructive"
-                            onClick={resetStats}
-                            isLoading={resetStatsMutation.isPending}
-                            icon={<Trash2 data-icon="inline-start"/>}
-                        >
-                            Reset statistics
-                        </LoadingButton>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </section>
     );
 }

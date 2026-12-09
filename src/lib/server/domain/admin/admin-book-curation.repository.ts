@@ -130,19 +130,35 @@ export class AdminBookCurationRepository {
             return new Map(rows.map(book => [book.id, book]));
         };
 
+        const loadPendingSuggestions = (kind: "book_merge" | "author_merge") => db
+            .select({
+                id: bookCurationSuggestion.id,
+                reason: bookCurationSuggestion.reason,
+                payload: bookCurationSuggestion.payload,
+                createdAt: bookCurationSuggestion.createdAt,
+            }).from(bookCurationSuggestion)
+            .where(and(
+                eq(bookCurationSuggestion.kind, kind),
+                eq(bookCurationSuggestion.status, "pending"),
+            )).orderBy(desc(bookCurationSuggestion.id))
+            .all();
+
+        const paginateArray = <T>(items: T[], defaultPerPage: number) => paginate({
+            ...pagination,
+            maxPerPage: 50,
+            defaultPerPage,
+            getTotal: () => items.length,
+            getItems: async ({ limit, offset }) => items.slice(offset, offset + limit),
+        });
+
+        const matchesAuthor = (term: string) => exists(db
+            .select({ id: booksAuthors.id })
+            .from(booksAuthors)
+            .where(and(eq(booksAuthors.mediaId, books.id), like(booksAuthors.name, `%${term}%`))),
+        );
+
         if (view === "book-merges") {
-            const rows = db
-                .select({
-                    id: bookCurationSuggestion.id,
-                    reason: bookCurationSuggestion.reason,
-                    payload: bookCurationSuggestion.payload,
-                    createdAt: bookCurationSuggestion.createdAt,
-                }).from(bookCurationSuggestion)
-                .where(and(
-                    eq(bookCurationSuggestion.kind, "book_merge"),
-                    eq(bookCurationSuggestion.status, "pending"),
-                )).orderBy(desc(bookCurationSuggestion.id))
-                .all();
+            const rows = loadPendingSuggestions("book_merge");
 
             const allIds = rows.flatMap(row => {
                 const payload = row.payload as BookMergeSuggestionPayload;
@@ -189,29 +205,12 @@ export class AdminBookCurationRepository {
             return {
                 ...counts,
                 kind: "book-merges" as const,
-                ...await paginate({
-                    ...pagination,
-                    maxPerPage: 50,
-                    defaultPerPage: 5,
-                    getTotal: () => items.length,
-                    getItems: async ({ limit, offset }) => items.slice(offset, offset + limit),
-                }),
+                ...await paginateArray(items, 5),
             };
         }
 
         if (view === "author-merges") {
-            const rows = db
-                .select({
-                    id: bookCurationSuggestion.id,
-                    reason: bookCurationSuggestion.reason,
-                    payload: bookCurationSuggestion.payload,
-                    createdAt: bookCurationSuggestion.createdAt,
-                }).from(bookCurationSuggestion)
-                .where(and(
-                    eq(bookCurationSuggestion.kind, "author_merge"),
-                    eq(bookCurationSuggestion.status, "pending"),
-                )).orderBy(desc(bookCurationSuggestion.id))
-                .all();
+            const rows = loadPendingSuggestions("author_merge");
 
             const referencedNames = [...new Set(rows.flatMap(row => {
                 const payload = row.payload as AuthorMergeSuggestionPayload;
@@ -283,13 +282,7 @@ export class AdminBookCurationRepository {
                 ...counts,
                 matchingAuthors,
                 kind: "author-merges" as const,
-                ...await paginate({
-                    ...pagination,
-                    maxPerPage: 50,
-                    defaultPerPage: 10,
-                    getTotal: () => items.length,
-                    getItems: async ({ limit, offset }) => items.slice(offset, offset + limit),
-                }),
+                ...await paginateArray(items, 10),
             };
         }
 
@@ -300,10 +293,7 @@ export class AdminBookCurationRepository {
                     like(books.name, `%${trimmed}%`),
                     like(books.publishers, `%${trimmed}%`),
                     like(sql`COALESCE(${bookCurationEdit.nextGenres}, '')`, `%${trimmed}%`),
-                    exists(db.select({ id: booksAuthors.id })
-                        .from(booksAuthors)
-                        .where(and(eq(booksAuthors.mediaId, books.id), like(booksAuthors.name, `%${trimmed}%`)))
-                    ),
+                    matchesAuthor(trimmed),
                 )
                 : undefined;
 
@@ -348,10 +338,7 @@ export class AdminBookCurationRepository {
                 like(books.apiId, `%${trimmed}%`),
                 like(books.publishers, `%${trimmed}%`),
                 numericId !== null ? eq(books.id, numericId) : undefined,
-                exists(db.select({ id: booksAuthors.id })
-                    .from(booksAuthors)
-                    .where(and(eq(booksAuthors.mediaId, books.id), like(booksAuthors.name, `%${trimmed}%`)))
-                ),
+                matchesAuthor(trimmed),
             )
             : undefined;
 
@@ -988,26 +975,12 @@ export class AdminBookCurationRepository {
         }
 
         // Re-point update history, stats history, notifications, and import item references
-        db.update(userMediaUpdate)
-            .set({ mediaId: targetBookId })
-            .where(and(
-                eq(userMediaUpdate.mediaType, MediaType.BOOKS),
-                inArray(userMediaUpdate.mediaId, sourceBookIds),
-            )).run();
-
-        db.update(userMediaStatsHistory)
-            .set({ mediaId: targetBookId })
-            .where(and(
-                eq(userMediaStatsHistory.mediaType, MediaType.BOOKS),
-                inArray(userMediaStatsHistory.mediaId, sourceBookIds),
-            )).run();
-
-        db.update(mediaNotifications)
-            .set({ mediaId: targetBookId })
-            .where(and(
-                eq(mediaNotifications.mediaType, MediaType.BOOKS),
-                inArray(mediaNotifications.mediaId, sourceBookIds),
-            )).run();
+        for (const table of [userMediaUpdate, userMediaStatsHistory, mediaNotifications] as const) {
+            db.update(table)
+                .set({ mediaId: targetBookId })
+                .where(and(eq(table.mediaType, MediaType.BOOKS), inArray(table.mediaId, sourceBookIds)))
+                .run();
+        }
 
         db.update(importItems)
             .set({ matchedMediaId: targetBookId })

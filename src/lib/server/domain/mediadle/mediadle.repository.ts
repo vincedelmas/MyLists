@@ -6,6 +6,23 @@ import {and, asc, count, desc, eq, gt, gte, isNotNull, lt, notInArray, or, sql} 
 import {dailyMediadle, mediadleStats, movies, user, userMediadleProgress} from "@/lib/server/database/schema";
 
 
+const winRateExpr = sql<number>`CASE
+    WHEN ${mediadleStats.totalPlayed} > 0
+    THEN (CAST(${mediadleStats.totalWon} AS REAL) / ${mediadleStats.totalPlayed}) * 100
+    ELSE 0
+END`;
+
+const userStatsSelection = {
+    id: mediadleStats.id,
+    totalWon: mediadleStats.totalWon,
+    currentStreak: mediadleStats.streak,
+    bestStreak: mediadleStats.bestStreak,
+    totalPlayed: mediadleStats.totalPlayed,
+    averageAttempts: mediadleStats.averageAttempts,
+    winRate: winRateExpr,
+};
+
+
 export class MediadleRepository {
     static getLeaderboard(currentUserId?: number) {
         const totalWon = sql<number>`coalesce(${mediadleStats.totalWon}, 0)`;
@@ -20,11 +37,7 @@ export class MediadleRepository {
             name: user.name,
             image: user.image,
             currentStreak: sql<number>`coalesce(${mediadleStats.streak}, 0)`,
-            winRate: sql<number>`CASE
-                WHEN ${mediadleStats.totalPlayed} > 0
-                THEN (CAST(${mediadleStats.totalWon} AS REAL) / ${mediadleStats.totalPlayed}) * 100
-                ELSE 0
-            END`,
+            winRate: winRateExpr,
         };
         const leaderboardFilter = and(
             eq(mediadleStats.mediaType, MediaType.MOVIES),
@@ -153,19 +166,7 @@ export class MediadleRepository {
 
     static getUserMediadleStats(userId: number) {
         return getDbClient()
-            .select({
-                id: mediadleStats.id,
-                totalWon: mediadleStats.totalWon,
-                currentStreak: mediadleStats.streak,
-                bestStreak: mediadleStats.bestStreak,
-                totalPlayed: mediadleStats.totalPlayed,
-                averageAttempts: mediadleStats.averageAttempts,
-                winRate: sql<number>`CASE 
-                    WHEN ${mediadleStats.totalPlayed} > 0 
-                    THEN (CAST(${mediadleStats.totalWon} AS REAL) / ${mediadleStats.totalPlayed}) * 100
-                    ELSE 0
-                END`,
-            })
+            .select(userStatsSelection)
             .from(mediadleStats)
             .where(eq(mediadleStats.userId, userId))
             .get();
@@ -183,19 +184,8 @@ export class MediadleRepository {
                 totalPlayed: 0,
                 averageAttempts: 0,
             })
-            .returning({
-                id: mediadleStats.id,
-                totalWon: mediadleStats.totalWon,
-                currentStreak: mediadleStats.streak,
-                bestStreak: mediadleStats.bestStreak,
-                totalPlayed: mediadleStats.totalPlayed,
-                averageAttempts: mediadleStats.averageAttempts,
-                winRate: sql<number>`CASE 
-                    WHEN ${mediadleStats.totalPlayed} > 0 
-                    THEN (CAST(${mediadleStats.totalWon} AS REAL) / ${mediadleStats.totalPlayed}) * 100
-                    ELSE 0
-                END`,
-            }).all();
+            .returning(userStatsSelection)
+            .all();
 
         return newStats;
     }

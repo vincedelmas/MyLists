@@ -23,39 +23,59 @@ const toUnlockedToast = (ach: Achievement, metadata: AchievementMetadata): Unloc
 });
 
 
+export const resolveAchievementProgressUpdate = (
+    ach: Achievement,
+    row: AchievementCalculationRow,
+    existing: { count: number; progress: number; completed: boolean; metadata: AchievementMetadata } | null | undefined,
+) => {
+    const safeValue = Math.max(0, Number(row.value) || 0);
+    const completed = safeValue >= ach.target;
+
+    // Narrow single-item checks only advance progress, never regress locked counts or write zeros.
+    if (row.monotonic && !completed && (safeValue === 0 || (existing && safeValue <= existing.count))) {
+        return null;
+    }
+
+    const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
+    const metadata: AchievementMetadata = row.label ? { label: row.label } : null;
+
+    if (!completed && !existing && safeValue === 0 && !metadata) return null;
+    if (
+        !completed
+        && existing
+        && existing.count === safeValue
+        && Math.abs(existing.progress - progress) < 0.001
+        && (existing.metadata?.label ?? null) === (metadata?.label ?? null)
+    ) {
+        return null;
+    }
+
+    return { count: safeValue, progress, completed, metadata };
+};
+
+
 export class AchievementsRepository {
     static seedAchievements(definitions: readonly AchievementSeedData[]) {
         const tx = getDbClient();
 
         for (const def of definitions) {
+            const fields = {
+                name: def.name,
+                icon: def.icon,
+                shape: def.shape,
+                target: def.target,
+                pattern: def.pattern,
+                category: def.category,
+                sortOrder: def.sortOrder,
+                mediaType: def.mediaType,
+                secret: def.secret ?? false,
+                description: def.description,
+            };
+
             tx.insert(achievement)
-                .values({
-                    name: def.name,
-                    icon: def.icon,
-                    shape: def.shape,
-                    target: def.target,
-                    pattern: def.pattern,
-                    codeName: def.codeName,
-                    category: def.category,
-                    sortOrder: def.sortOrder,
-                    mediaType: def.mediaType,
-                    secret: def.secret ?? false,
-                    description: def.description,
-                }).onConflictDoUpdate({
-                target: achievement.codeName,
-                set: {
-                    name: def.name,
-                    icon: def.icon,
-                    shape: def.shape,
-                    target: def.target,
-                    pattern: def.pattern,
-                    category: def.category,
-                    mediaType: def.mediaType,
-                    sortOrder: def.sortOrder,
-                    secret: def.secret ?? false,
-                    description: def.description,
-                },
-            }).run();
+                .values({ ...fields, codeName: def.codeName })
+                .onConflictDoUpdate({ target: achievement.codeName, set: fields })
+                .run();
         }
 
         const validCodeNames = definitions.map((def) => def.codeName);
@@ -135,18 +155,19 @@ export class AchievementsRepository {
         return { active, all };
     }
 
-    static getUserAchievements(userId: number): UserAchievementItem[] {
+    private static getVisibilityConditionForUser(userId: number) {
         const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
-
-        const visibilityCondition = activeMediaTypes.length > 0
+        return activeMediaTypes.length > 0
             ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
             : isNull(achievement.mediaType);
+    }
 
+    static getUserAchievements(userId: number): UserAchievementItem[] {
         const rows = getDbClient()
             .select({ achievement, progress: userAchievement })
             .from(achievement)
             .leftJoin(userAchievement, and(eq(userAchievement.achievementId, achievement.id), eq(userAchievement.userId, userId)))
-            .where(visibilityCondition)
+            .where(this.getVisibilityConditionForUser(userId))
             .orderBy(asc(achievement.category), asc(achievement.sortOrder), asc(achievement.id))
             .all();
 
@@ -191,12 +212,6 @@ export class AchievementsRepository {
         `;
 
         if (userId !== undefined) {
-            const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
-
-            const visibilityCondition = activeMediaTypes.length > 0
-                ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
-                : isNull(achievement.mediaType);
-
             const row = db
                 .select({ unlocked: count(), rare: rareExpr })
                 .from(userAchievement)
@@ -204,7 +219,7 @@ export class AchievementsRepository {
                 .where(and(
                     eq(userAchievement.userId, userId),
                     eq(userAchievement.completed, true),
-                    visibilityCondition,
+                    this.getVisibilityConditionForUser(userId),
                 )).get();
 
             return {
@@ -315,29 +330,10 @@ export class AchievementsRepository {
             // Permanent unlock: once earned, never overwrite completedAt, progress, or snapshot metadata.
             if (existing?.completed) continue;
 
-            const safeValue = Math.max(0, Number(row.value) || 0);
-            const completed = safeValue >= ach.target;
+            const next = resolveAchievementProgressUpdate(ach, row, existing);
+            if (!next) continue;
 
-            // Narrow single-item checks only advance progress, never regress locked counts or write zeros.
-            if (row.monotonic && !completed) {
-                if (safeValue === 0) continue;
-                if (existing && safeValue <= existing.count) continue;
-            }
-
-            const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
-            const metadata: AchievementMetadata = row.label ? { label: row.label } : null;
-            if (
-                !completed
-                && existing
-                && existing.count === safeValue
-                && Math.abs(existing.progress - progress) < 0.001
-                && (existing.metadata?.label ?? null) === (metadata?.label ?? null)
-            ) {
-                continue;
-            }
-            if (!completed && !existing && safeValue === 0 && !metadata) {
-                continue;
-            }
+            const { count: safeValue, progress, completed, metadata } = next;
 
             const saved = db.insert(userAchievement)
                 .values({
@@ -549,11 +545,6 @@ export class AchievementsRepository {
         const serverNow = db.get<{ now: string }>(sql`SELECT datetime('now') AS now`)!.now;
         if (!since) return { serverNow, totalNew: 0, seenCodes: [], items: [] };
 
-        const activeMediaTypes = this.getActiveMediaTypesForUser(userId);
-        const visibilityCondition = activeMediaTypes.length > 0
-            ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
-            : isNull(achievement.mediaType);
-
         const rows = db
             .select({
                 achievement,
@@ -562,7 +553,7 @@ export class AchievementsRepository {
             }).from(userAchievement)
             .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
             .where(and(
-                visibilityCondition,
+                this.getVisibilityConditionForUser(userId),
                 eq(userAchievement.userId, userId),
                 eq(userAchievement.completed, true),
                 gte(userAchievement.completedAt, since),

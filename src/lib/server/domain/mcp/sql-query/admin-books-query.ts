@@ -1,10 +1,8 @@
-import {serverEnv} from "@/env/server";
 import {FormattedError} from "@/lib/utils/error-classes";
 import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
+import {QUERY_SNAPSHOT_LIMITS} from "@/lib/utils/mcp/query-limits";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
-import {QUERY_LIMITS, QUERY_SNAPSHOT_LIMITS} from "@/lib/utils/mcp/query-limits";
-import {validateQuerySql} from "@/lib/server/domain/mcp/sql-query/query-validation";
-import {executeSnapshotQuery, type QueryParameters} from "@/lib/server/domain/mcp/sql-query/query-executor";
+import {createSnapshotQueryRunner} from "@/lib/server/domain/mcp/sql-query/query.service";
 
 
 const adminBooksSnapshotTables = {
@@ -68,17 +66,6 @@ export const ADMIN_BOOKS_QUERY_SCHEMA = [
     "book_curation_suggestion.kind is 'book_merge' | 'author_merge'; status is 'pending' | 'dismissed'; payload is JSON (use json_extract(payload, '$.targetBookId') etc.).",
     `Allowed book genres (max ${booksDefinition.maxGenres} per book): ${booksDefinition.genres.join(", ")}.`,
 ].join("\n");
-
-
-type AdminBooksQueryInput = {
-    sql: string;
-    userId: number;
-    maxRows: number;
-    parameters?: QueryParameters;
-};
-
-
-const activeAdminQueries = new Set<number>();
 
 
 function buildAdminBooksSnapshot(source: Database, limits = QUERY_SNAPSHOT_LIMITS) {
@@ -145,43 +132,7 @@ function buildAdminBooksSnapshot(source: Database, limits = QUERY_SNAPSHOT_LIMIT
 }
 
 
-export const runAdminBooksQuery = async (input: AdminBooksQueryInput, sourceDb?: Database) => {
-    const startedAt = performance.now();
-    const sql = validateQuerySql(input.sql);
-
-    if (activeAdminQueries.has(input.userId) || activeAdminQueries.size >= QUERY_LIMITS.maxConcurrentQueries) {
-        throw new FormattedError("A catalog query is already running or the query service is busy. Try again shortly.");
-    }
-
-    activeAdminQueries.add(input.userId);
-
-    try {
-        const ownedSource = sourceDb ? null : new Database(serverEnv.DATABASE_URL, { readonly: true });
-        try {
-            const source = sourceDb ?? ownedSource!;
-            if (ownedSource) ownedSource.run("PRAGMA busy_timeout = 1000");
-
-            const snapshot = buildAdminBooksSnapshot(source);
-            const result = await executeSnapshotQuery(snapshot.data, { ...input, sql });
-
-            return {
-                rows: result.rows,
-                columns: result.columns,
-                truncated: result.truncated,
-                snapshotAt: snapshot.snapshotAt,
-                snapshotRows: snapshot.rowCount,
-                timings: {
-                    queryMs: result.queryMs,
-                    snapshotMs: snapshot.extractionMs,
-                    totalMs: performance.now() - startedAt,
-                },
-            };
-        }
-        finally {
-            ownedSource?.close();
-        }
-    }
-    finally {
-        activeAdminQueries.delete(input.userId);
-    }
-};
+export const runAdminBooksQuery = createSnapshotQueryRunner({
+    buildSnapshot: (source) => buildAdminBooksSnapshot(source),
+    busyMessage: "A catalog query is already running or the query service is busy. Try again shortly.",
+});

@@ -9,17 +9,12 @@ import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {collectionDetailsEditOptions} from "@/lib/client/react-query/query-options";
 import {CollectionEditor} from "@/lib/client/components/collections/CollectionEditor";
 import {useUpdateCollectionMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
-import {collectionIdSchema, type CreateCollection, createCollectionSchema, collectionNavigationSchema} from "@/lib/schemas";
+import {collectionIdSchema, type CreateCollection, createCollectionSchema, collectionNavigationSchema, parseRouteParams} from "@/lib/schemas";
 
 
 export const Route = createFileRoute("/_main/_private/lists/collections/$collectionId/edit")({
     validateSearch: collectionNavigationSchema,
-    params: {
-        parse: (params) => {
-            const result = collectionIdSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(collectionIdSchema),
     context: ({ params: { collectionId } }) => ({
         collectionDetailsQueryOptions: collectionDetailsEditOptions(collectionId),
     }),

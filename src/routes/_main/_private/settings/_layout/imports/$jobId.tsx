@@ -19,18 +19,14 @@ import {ImportItemStatus, ImportJobStatus, type MediaType} from "@/lib/utils/enu
 import {useConfirmDeleteImportJob} from "@/lib/client/react-query/query-mutations/imports.mutations";
 import {ImportItemStatusBadge, ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/lib/client/components/ui/table";
+import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {importJobIdSchema, type ImportItemsFilter, importReportSearchSchema} from "@/lib/schemas/imports.schema";
 import {formatImportedPayloadSummary, formatImportMediaType, formatImportSource, isImportJobActive} from "@/lib/utils/imports";
 import {ImportJobItem, importJobItemsOptions, importJobOptions, importJobQueryKey} from "@/lib/client/react-query/query-options/imports.options";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports/$jobId")({
-    params: {
-        parse: (params) => {
-            const result = importJobIdSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(importJobIdSchema),
     validateSearch: importReportSearchSchema,
     loaderDeps: ({ search: { page, filter, search } }) => ({ page, filter, search }),
     loader: async ({ params: { jobId }, deps, context: { queryClient } }) => {

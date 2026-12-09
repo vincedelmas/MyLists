@@ -14,7 +14,7 @@ import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {postRecordCollectionView} from "@/lib/server/functions/collections";
-import {collectionBrowseSearchSchema, collectionIdSchema} from "@/lib/schemas";
+import {collectionBrowseSearchSchema, collectionIdSchema, parseRouteParams} from "@/lib/schemas";
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
 import {ArrowLeft, Copy, Heart, Layers3, List, ListOrdered, Pin} from "lucide-react";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
@@ -50,12 +50,7 @@ import {
 export const Route = createFileRoute("/_main/_viewer/lists/collections/$collectionId")({
     validateSearch: collectionBrowseSearchSchema,
     loaderDeps: ({ search: { display: _display, fromCommunity: _fromCommunity, ...filters } }) => ({ filters }),
-    params: {
-        parse: (params) => {
-            const result = collectionIdSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(collectionIdSchema),
     context: ({ params: { collectionId }, deps: { filters } }) => ({
         collectionDetailsQueryOptions: collectionDetailsReadOptions(collectionId, filters),
     }),

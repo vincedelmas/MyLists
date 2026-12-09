@@ -1,4 +1,3 @@
-import z from "zod";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Layers3, PencilLine, Pin} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";
@@ -20,7 +19,8 @@ import {DynamicListResults} from "@/lib/client/components/dynamic-lists/DynamicL
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
 import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
-import {dynamicListSearchSchema, type DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
+import {parseRouteParams} from "@/lib/schemas/common.schema";
+import {dynamicListIdParamSchema, dynamicListSearchSchema, type DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {
@@ -32,12 +32,7 @@ import {
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({
-    params: {
-        parse: params => {
-            const result = z.strictObject({ listId: z.coerce.number().int().positive() }).safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(dynamicListIdParamSchema),
     validateSearch: dynamicListSearchSchema,
     loaderDeps: ({ search: { page, view: _display, ...filters } }) => ({ page, filters }),
     loader: ({ params: { listId }, deps: { page, filters }, context: { queryClient } }) => {

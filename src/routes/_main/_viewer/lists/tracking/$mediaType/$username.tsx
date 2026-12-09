@@ -18,19 +18,14 @@ import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
-import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema} from "@/lib/schemas";
+import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({
-    params: {
-        parse: params => {
-            const result = mediaTypeUsernameSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(mediaTypeUsernameSchema),
     validateSearch: mediaListSearchSchema,
     loaderDeps: ({ search: { view: _view, ...search } }) => ({ search }),
     context: ({ params: { mediaType, username }, deps: { search } }) => ({

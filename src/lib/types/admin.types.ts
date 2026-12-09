@@ -1,21 +1,10 @@
+import type * as z from "zod";
 import type {MediaType} from "@/lib/utils/enums";
+import type {adminApiMonitoringSchema, adminRefreshSchema} from "@/lib/schemas/admin.schema";
 
 
-type MediaRefreshRange = "30d" | "90d" | "1y" | "all";
-type ApiMonitoringRange = "24h" | "7d" | "30d" | "90d" | "all";
-
-
-export type AdminMediaRefreshStatsParams = {
-    recentPage?: number;
-    topRange?: MediaRefreshRange;
-    dailyRange?: MediaRefreshRange;
-};
-
-
-export type AdminApiMonitoringParams = {
-    range?: ApiMonitoringRange;
-    dailyRange?: Exclude<ApiMonitoringRange, "24h">;
-};
+export type AdminMediaRefreshStatsParams = Partial<z.infer<typeof adminRefreshSchema>>;
+export type AdminApiMonitoringParams = Partial<z.infer<typeof adminApiMonitoringSchema>>;
 
 
 export type AdminMissingCoverMedia = {

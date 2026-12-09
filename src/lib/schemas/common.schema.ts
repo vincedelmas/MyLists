@@ -8,6 +8,14 @@ export type SimpleSearch = z.infer<typeof simpleSearchSchema>;
 export type HallOfFameSearch = z.infer<typeof hallOfFameSearchSchema>;
 
 
+export const parseRouteParams = <T extends z.ZodType>(schema: T) => ({
+    parse: (params: Record<string, string>): z.infer<T> | false => {
+        const result = schema.safeParse(params);
+        return result.success ? result.data : false;
+    },
+});
+
+
 export const USERNAME_MIN_LENGTH = 3;
 
 export const USERNAME_MAX_LENGTH = 15;

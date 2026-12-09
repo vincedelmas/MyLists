@@ -6,18 +6,13 @@ import {Pagination} from "@/lib/client/components/general/Pagination";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {mediaTypeMediaIdSchema, simpleSearchSchema} from "@/lib/schemas";
+import {mediaTypeMediaIdSchema, parseRouteParams, simpleSearchSchema} from "@/lib/schemas";
 import {mediaCommunityActivityOptions} from "@/lib/client/react-query/query-options";
 import {CommunityActivityList, CommunityActivityStats} from "@/lib/client/components/media/base/MediaCommunityActivity";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$mediaId/community")({
-    params: {
-        parse: (params) => {
-            const result = mediaTypeMediaIdSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(mediaTypeMediaIdSchema),
     validateSearch: simpleSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ params: { mediaType, mediaId }, deps: { search } }) => ({

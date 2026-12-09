@@ -3,7 +3,7 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {and, asc, count, desc, eq, sql} from "drizzle-orm";
 import {manga, mangaAuthors, mangaList} from "@/lib/server/database/schema";
 import {MangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
-import {createAchievementQueries, memoizeEvaluation, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, memoizeEvaluation} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
 
@@ -37,83 +37,19 @@ export const createMangaAchievementCatalog = (definition: MangaServerDefinition)
 
     const completedManga = pickStat("completed");
 
-    const decadeSpanManga: AchievementCalculation = (userId, scope) => {
-        const spanExpr = sql<number>`CAST(substr(${manga.endDate}, 1, 4) AS INTEGER) - CAST(substr(${manga.releaseDate}, 1, 4) AS INTEGER)`;
-        const query = getDbClient()
-            .select({
-                userId: mangaList.userId,
-                label: manga.name,
-            })
-            .from(mangaList)
-            .innerJoin(manga, eq(mangaList.mediaId, manga.id))
-            .where(and(
-                eq(mangaList.status, Status.COMPLETED),
-                sql`substr(${manga.releaseDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
-                sql`substr(${manga.endDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
-                sql`${spanExpr} >= 10`,
-                queries.userFilter(userId),
-                scope?.mediaId !== undefined ? eq(mangaList.mediaId, scope.mediaId) : undefined,
-            ))
-            .orderBy(desc(spanExpr), asc(manga.name));
+    const spanExpr = sql<number>`CAST(substr(${manga.endDate}, 1, 4) AS INTEGER) - CAST(substr(${manga.releaseDate}, 1, 4) AS INTEGER)`;
+    const decadeSpanManga = queries.firstLabeledMatch({
+        conditions: [
+            eq(mangaList.status, Status.COMPLETED),
+            sql`substr(${manga.releaseDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
+            sql`substr(${manga.endDate}, 1, 4) GLOB '[12][0-9][0-9][0-9]'`,
+            sql`${spanExpr} >= 10`,
+        ],
+        orderBy: [desc(spanExpr), asc(manga.name)],
+    });
 
-        if (userId !== undefined) {
-            const match = query.limit(1).get();
-            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
-            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
-        }
-
-        return summarizeLabeledRows(query.all());
-    };
-
-    const authors: AchievementCalculation = (userId, scope) => {
-        if (userId !== undefined && scope?.mediaId !== undefined) {
-            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
-                SELECT ml.user_id AS userId, ma.name AS label, COUNT(ml.media_id) AS value
-                FROM manga_authors target_ma
-                CROSS JOIN manga_authors ma ON ma.name = target_ma.name
-                CROSS JOIN manga_list ml ON ml.media_id = ma.media_id
-                    AND ml.user_id = ${userId}
-                    AND ml.status = ${Status.COMPLETED}
-                WHERE target_ma.media_id = ${scope.mediaId}
-                GROUP BY ml.user_id, ma.name
-                ORDER BY value DESC, ma.name ASC
-                LIMIT 1
-            `);
-
-            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
-        }
-
-        const countCol = count(mangaList.mediaId);
-        const base = getDbClient()
-            .select({
-                userId: mangaList.userId,
-                label: mangaAuthors.name,
-                count: countCol,
-            })
-            .from(mangaList)
-            .innerJoin(mangaAuthors, eq(mangaList.mediaId, mangaAuthors.mediaId))
-            .where(and(eq(mangaList.status, Status.COMPLETED), queries.userFilter(userId)))
-            .groupBy(mangaList.userId, mangaAuthors.name);
-
-        if (userId !== undefined) {
-            const top = base.orderBy(desc(countCol), asc(mangaAuthors.name)).limit(1).get();
-            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
-        }
-
-        return pickTopPerUser(base.all());
-    };
-
-    const chaptersRead: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: mangaList.userId,
-                value: sql<number>`COALESCE(SUM(${mangaList.total}), 0)`,
-            })
-            .from(mangaList)
-            .where(queries.userFilter(userId))
-            .groupBy(mangaList.userId)
-            .all();
-    };
+    const authors = queries.topEntityCount({ entityTable: mangaAuthors });
+    const chaptersRead = queries.sumListColumn(mangaList.total);
 
     return defineAchievementCatalog({
         category: AchievementCategory.MANGA,

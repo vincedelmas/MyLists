@@ -1,10 +1,10 @@
-import {and, asc, count, desc, eq, sql} from "drizzle-orm";
+import {and, count, eq, sql} from "drizzle-orm";
 import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {books, booksAuthors, booksList} from "@/lib/server/database/schema";
 import {BookServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 import {AchievementCalculation, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
-import {createAchievementQueries, memoizeEvaluation, pickTopPerUser} from "@/lib/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, memoizeEvaluation} from "@/lib/server/domain/media/base/achievements-queries";
 
 
 const BOOKS_STATS_MEMO_KEY = Symbol("booksCompletedStats");
@@ -42,62 +42,8 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
     }
 
     const completedBooks = pickStat("completed");
-
-    const authors: AchievementCalculation = (userId, scope) => {
-        if (userId !== undefined && scope?.mediaId !== undefined) {
-            const top = getDbClient()
-                .get<{ userId: number; label: string; value: number }>(sql`
-                    SELECT 
-                    bl.user_id AS userId, 
-                    ba.name AS label, 
-                    COUNT(bl.media_id) AS value
-                    FROM books_authors target_ba
-                    CROSS JOIN books_authors ba ON ba.name = target_ba.name
-                    CROSS JOIN books_list bl ON bl.media_id = ba.media_id AND bl.user_id = ${userId} AND bl.status = ${Status.COMPLETED}
-                    WHERE target_ba.media_id = ${scope.mediaId}
-                    GROUP BY bl.user_id, ba.name
-                    ORDER BY value DESC, ba.name ASC
-                    LIMIT 1
-                `);
-
-            return top
-                ? [{ ...top, monotonic: true }]
-                : [{ userId, value: 0, monotonic: true }];
-        }
-
-        const countCol = count(booksList.mediaId);
-        const base = getDbClient()
-            .select({
-                count: countCol,
-                userId: booksList.userId,
-                label: booksAuthors.name,
-            }).from(booksList)
-            .innerJoin(booksAuthors, eq(booksList.mediaId, booksAuthors.mediaId))
-            .where(and(eq(booksList.status, Status.COMPLETED), queries.userFilter(userId)))
-            .groupBy(booksList.userId, booksAuthors.name);
-
-        if (userId !== undefined) {
-            const top = base
-                .orderBy(desc(countCol), asc(booksAuthors.name))
-                .limit(1)
-                .get();
-
-            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
-        }
-
-        return pickTopPerUser(base.all());
-    };
-
-    const pagesRead: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: booksList.userId,
-                value: sql<number>`COALESCE(SUM(${booksList.total}), 0)`,
-            }).from(booksList)
-            .where(queries.userFilter(userId))
-            .groupBy(booksList.userId)
-            .all();
-    };
+    const authors = queries.topEntityCount({ entityTable: booksAuthors });
+    const pagesRead = queries.sumListColumn(booksList.total);
 
     return defineAchievementCatalog({
         mediaType: identity.mediaType,

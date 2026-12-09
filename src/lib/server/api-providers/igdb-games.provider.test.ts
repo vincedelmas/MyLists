@@ -32,7 +32,7 @@ const gameDetails: IgdbGameDetails = {
     name: "Updated game",
     url: "https://www.igdb.com/games/test-game",
     summary: "Updated synopsis",
-    cover: { id: 1, image_id: "cover" },
+    cover: { image_id: "cover" },
 };
 
 

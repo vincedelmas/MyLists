@@ -1,9 +1,10 @@
+import type {IdNamePair} from "@/lib/types/media-common.types";
 import {ApiProviderType, MediaType, PrivacyType, SocialState} from "@/lib/utils/enums";
 
 
 export interface ProviderSearchResults {
-    hasNextPage: boolean,
-    data: ProviderSearchResult[],
+    hasNextPage: boolean;
+    data: ProviderSearchResult[];
 }
 
 
@@ -21,11 +22,11 @@ export interface ProviderSearchResult {
 
 
 export interface TrendsMedia {
-    apiId: number,
-    overview: string,
-    posterPath: string,
-    displayName: string,
-    mediaType: MediaType,
+    apiId: number;
+    overview: string;
+    posterPath: string;
+    displayName: string;
+    mediaType: MediaType;
     releaseDate: string | number | undefined | null;
 }
 
@@ -34,12 +35,6 @@ export interface SearchData<T> {
     rawData: T;
     page: number;
     resultsPerPage: number;
-}
-
-
-export interface IdNamePair {
-    id: number;
-    name: string;
 }
 
 
@@ -52,60 +47,49 @@ export interface GameAdvancedSearchOptions {
 // --- IGDB Provider Types --------------------------------------------------------------
 
 export interface IgdbTokenResponse {
-    expires_in: number,
-    token_type: string,
-    access_token?: string,
+    expires_in: number;
+    access_token?: string;
+}
+
+
+interface IgdbCover {
+    image_id: string;
 }
 
 
 export interface IgdbSearchResultItem {
     id: number;
     name: string;
-    cover?: {
-        id: number;
-        image_id: string;
-    };
+    cover?: IgdbCover;
     first_release_date?: number;
 }
 
 
 export type IgdbSearchResponse = {
-    count: number,
-    result: IgdbSearchResultItem[],
-}
+    count: number;
+    result: IgdbSearchResultItem[];
+};
 
 
 export type IgdbPopularityPrimitive = {
     value: number;
     game_id?: number;
-    popularity_type: number;
-}
+};
 
 
-export type IgdbTrendingGame = {
-    id: number;
-    name: string;
+export interface IgdbTrendingGame extends IgdbSearchResultItem {
     summary?: string;
-    first_release_date?: number;
-    cover?: {
-        id: number;
-        image_id: string;
-    };
 }
 
 
-export interface IgdbGameDetails {
-    id: number;
+export interface IgdbGameDetails extends IgdbTrendingGame {
     url: string;
-    name: string;
-    summary?: string;
     total_rating?: number;
     genres?: IdNamePair[];
     themes?: IdNamePair[];
     collections?: number[];
     platforms?: IdNamePair[];
     game_modes?: IdNamePair[];
-    first_release_date?: number;
     total_rating_count?: number;
     game_engines?: IdNamePair[];
     player_perspectives?: IdNamePair[];
@@ -114,16 +98,11 @@ export interface IgdbGameDetails {
         height: number;
         image_id: string;
     }[];
-    cover?: {
-        id: number;
-        image_id: string;
-    };
     external_games?: {
         uid: string;
         external_game_source: number; // 1 = Steam
     }[];
     involved_companies?: {
-        id: number;
         developer: boolean;
         publisher: boolean;
         company: IdNamePair;
@@ -133,114 +112,60 @@ export interface IgdbGameDetails {
 
 // --- MyAnimeList Provider Types --------------------------------------------------------
 
-interface MalGenre {
-    id: number;
-    name: string;
-}
-
-
 interface MalPicture {
     medium: string;
     large?: string | null;
 }
 
 
-interface MalAlternativeTitles {
-    en?: string | null;
-    ja?: string | null;
-    synonyms?: string[] | null;
+interface MalSearchNode {
+    id: number;
+    title: string;
+    start_date?: string | null;
+    main_picture?: MalPicture | null;
+    alternative_titles?: { en?: string | null } | null;
 }
 
 
-interface MalWork {
-    id: number;
-    title: string;
-    genres?: MalGenre[];
+export interface MalMangaDetails extends MalSearchNode {
+    genres: IdNamePair[];
     mean?: number | null;
     end_date?: string | null;
     synopsis?: string | null;
-    start_date?: string | null;
     popularity?: number | null;
-    num_scoring_users?: number;
-    main_picture?: MalPicture | null;
-    alternative_titles?: MalAlternativeTitles | null;
-}
-
-
-interface MalAnimeSearchNode extends MalWork {
-    genres: MalGenre[];
-}
-
-
-type MalMangaSearchNode = MalWork;
-
-
-interface MalPersonRole {
-    role: string;
-    node: {
-        id: number;
-        last_name: string;
-        first_name: string;
-    };
-}
-
-
-interface MalSerialization {
-    role: string;
-    node: {
-        id: number;
-        name: string;
-    };
-}
-
-
-export interface MalMangaDetails extends MalWork {
-    genres: MalGenre[];
     num_volumes: number;
     num_chapters: number;
-    authors: MalPersonRole[];
     num_scoring_users: number;
-    serialization: MalSerialization[];
+    authors: { node: { last_name: string; first_name: string } }[];
+    serialization: { node: { name: string } }[];
     status: "finished" | "currently_publishing" | "not_yet_published";
 }
 
 
 interface MalListResponse<TNode> {
-    data: {
-        node: TNode,
-    }[];
-    paging?: {
-        next?: string;
-        previous?: string;
-    };
+    data: { node: TNode }[];
+    paging?: { next?: string };
 }
 
 
-export type MalAnimeSearchResponse = MalListResponse<MalAnimeSearchNode>;
-export type MalMangaSearchResponse = MalListResponse<MalMangaSearchNode>;
+export type MalAnimeSearchResponse = MalListResponse<MalSearchNode & { genres: IdNamePair[] }>;
+export type MalMangaSearchResponse = MalListResponse<MalSearchNode>;
 
 
 // --- TMDB Provider Types --------------------------------------------------------------
 
 interface TmdbBaseSearchResult {
     id: number;
-    adult?: boolean;
     overview: string;
-    popularity: number;
-    vote_count: number;
     genre_ids: number[];
-    vote_average: number;
     original_language: string;
     poster_path: string | null;
-    backdrop_path: string | null;
 }
 
 
 interface TmdbPaginatedResponse<T> {
-    page: number;
     results: T[];
     total_pages: number;
-    total_results: number;
 }
 
 
@@ -266,17 +191,15 @@ export type TmdbTrendingMoviesResponse = TmdbPaginatedResponse<TmdbMovieSearchRe
 export type TmdbTvSearchResponse = TmdbPaginatedResponse<Omit<TmdbTvSearchResult, "media_type">>;
 export type TmdbMovieSearchResponse = TmdbPaginatedResponse<Omit<TmdbMovieSearchResult, "media_type">>;
 export type TmdbMultiSearchResponse = TmdbPaginatedResponse<TmdbMovieSearchResult | TmdbTvSearchResult | { media_type: "person" }>;
+export type TmdbChangesResponse = TmdbPaginatedResponse<{ id: number }>;
 
 
 export interface TmdbMovieDetails {
     id: number;
     title: string;
-    adult: boolean;
     budget: number;
-    status: string;
     tagline: string;
     runtime: number;
-    imdb_id: string;
     revenue: number;
     homepage: string;
     overview: string;
@@ -289,75 +212,11 @@ export interface TmdbMovieDetails {
     poster_path: string | null;
     release_date: string | null;
     backdrop_path: string | null;
-    belongs_to_collection: {
-        id: number,
-        name: string,
-        poster_path: string,
-        backdrop_path: string,
-    } | null;
+    belongs_to_collection: { id: number } | null;
     credits: {
-        cast: {
-            id: number;
-            name: string;
-            order: number;
-            character: string;
-            profile_path: string | null;
-        }[];
-        crew: {
-            id: number;
-            name: string;
-            department: string;
-            profile_path: string | null;
-            job: "Director" | "Original Music Composer";
-        }[];
+        cast: { name: string }[];
+        crew: { name: string; job: "Director" | "Original Music Composer" }[];
     };
-}
-
-
-interface CreatedBy {
-    id: number;
-    name: string;
-    gender: number;
-    credit_id: string;
-    original_name: string;
-    profile_path: string | null;
-}
-
-
-interface Network {
-    id: number;
-    name: string;
-    origin_country: string;
-    logo_path: string | null;
-}
-
-
-interface Episode {
-    id: number;
-    name: string;
-    show_id: number;
-    overview: string;
-    air_date: string;
-    vote_count: number;
-    vote_average: number;
-    episode_type: string;
-    season_number: number;
-    episode_number: number;
-    runtime: number | null;
-    production_code: string;
-    still_path: string | null;
-}
-
-
-interface Season {
-    id: number;
-    name: string;
-    air_date: string;
-    overview: string;
-    vote_average: number;
-    episode_count: number;
-    season_number: number;
-    poster_path: string | null;
 }
 
 
@@ -370,27 +229,19 @@ export const TMDB_APPENDED_TV_SEASONS = [
 ] as const;
 
 
-interface TmdbTvSeasonDetails {
-    episodes: Episode[];
-}
-
-
-export interface TmdbTvDetails {
+export type TmdbTvDetails = Partial<Record<(typeof TMDB_APPENDED_TV_SEASONS)[number], {
+    episodes: { runtime: number | null }[];
+}>> & {
     id: number;
     name: string;
-    type: string;
-    adult: boolean;
     status: string;
-    tagline: string;
     homepage: string;
     overview: string;
     vote_count: number;
     popularity: number;
-    languages: string[];
     vote_average: number;
     last_air_date: string;
     original_name: string;
-    in_production: boolean;
     first_air_date: string;
     origin_country: string[];
     number_of_seasons: number;
@@ -399,117 +250,62 @@ export interface TmdbTvDetails {
     poster_path: string | null;
     number_of_episodes: number;
     backdrop_path: string | null;
-    seasons: Season[];
-    networks: Network[];
+    seasons: { episode_count: number; season_number: number }[];
+    networks: { name: string }[];
     genres: IdNamePair[];
-    created_by: CreatedBy[];
-    last_episode_to_air: Episode;
-    "season/1"?: TmdbTvSeasonDetails;
-    "season/2"?: TmdbTvSeasonDetails;
-    "season/3"?: TmdbTvSeasonDetails;
-    "season/4"?: TmdbTvSeasonDetails;
-    "season/5"?: TmdbTvSeasonDetails;
-    next_episode_to_air: Episode | null;
+    created_by: { name: string }[];
+    next_episode_to_air: {
+        air_date: string;
+        season_number: number;
+        episode_number: number;
+    } | null;
     credits: {
-        cast: {
-            id: number,
-            name: string,
-            order: number,
-            gender: number,
-            adult: boolean,
-            credit_id: string,
-            character: string,
-            popularity: number,
-            profile_path: string,
-            original_name: string,
-            known_for_department: string,
-        }[];
+        cast: { name: string }[];
         crew: {
-            id: number,
-            job: string,
-            name: string,
-            gender: number,
-            adult: boolean,
-            credit_id: string,
-            popularity: number,
-            profile_path: string,
-            original_name: string,
-            department: "Writing",
-            known_for_department: "Writing",
+            name: string;
+            popularity: number;
+            department: "Writing";
+            known_for_department: "Writing";
         }[];
     };
-}
-
-
-export interface TmdbChangesResponse {
-    page: number;
-    total_pages: number;
-    total_results: number;
-    results: {
-        id: number;
-        adult: boolean | null;
-    }[];
-}
+};
 
 
 // --- Google Books Provider ----------------------------------------------
 
 export interface GBooksSearchResults {
-    kind: string;
     totalItems: number;
-    items: GBooksSearchDetails[];
+    items: {
+        id: string;
+        volumeInfo?: {
+            title?: string;
+            publishedDate?: string;
+            imageLinks?: { thumbnail?: string };
+        };
+    }[];
 }
 
 
-interface GBooksSearchDetails {
+export interface GBooksDetails {
     id: string;
-    kind: string;
-    etag: string;
-    selfLink: string;
     volumeInfo: {
         title?: string;
-        subtitle?: string;
         authors?: string[];
         publisher?: string;
         publishedDate?: string;
         description?: string;
         pageCount?: number;
-        printType?: string;
-        categories?: string[];
-        maturityRating?: string;
-        imageLinks?: {
-            thumbnail?: string;
-            smallThumbnail?: string;
-        };
         language?: string;
-        previewLink?: string;
-        infoLink?: string;
-        canonicalVolumeLink?: string;
+        imageLinks?: {
+            medium?: string;
+            large?: string;
+            extraLarge?: string;
+        };
     };
 }
 
 
-interface GBooksMoreImageLinks {
-    thumbnail: string;
-    smallThumbnail: string;
-    small?: string;
-    medium?: string;
-    large?: string;
-    extraLarge?: string;
-}
-
-
-interface GBooksMoreVolumeInfo extends Omit<GBooksSearchDetails["volumeInfo"], "imageLinks"> {
-    imageLinks: GBooksMoreImageLinks;
-}
-
-
-export interface GBooksDetails extends Omit<GBooksSearchDetails, "volumeInfo"> {
-    volumeInfo: GBooksMoreVolumeInfo;
-}
-
-
-// --- HLTB  Games Time Provider ------------------------------------------
+// --- HLTB Games Time Provider -------------------------------------------
 
 export type HltbApiResponse = {
     data: {
@@ -525,4 +321,4 @@ export type HltbGameEntry = {
     mainStory: string | null;
     mainExtra: string | null;
     completionist: string | null;
-}
+};

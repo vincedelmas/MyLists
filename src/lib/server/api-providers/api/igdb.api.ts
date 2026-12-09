@@ -9,9 +9,9 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {coercedPositiveIntFieldSchema} from "@/lib/schemas/common.schema";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/lib/server/api-providers/api/http.base";
+import type {IdNamePair} from "@/lib/types/media-common.types";
 import {
     GameAdvancedSearchOptions,
-    IdNamePair,
     IgdbGameDetails,
     IgdbPopularityPrimitive,
     IgdbSearchResponse,

@@ -41,9 +41,9 @@ const createTvDetails = (): TmdbTvDetails => ({
         { season_number: 2, episode_count: 8 },
     ],
     networks: [
-        { id: 3186, name: "HBO Max", origin_country: "" },
-        { id: 8304, name: "HBO Max", origin_country: "" },
-        { id: 213, name: "Discovery", origin_country: "US" },
+        { name: "HBO Max" },
+        { name: "HBO Max" },
+        { name: "Discovery" },
     ],
     credits: {
         cast: [
@@ -58,7 +58,7 @@ const createTvDetails = (): TmdbTvDetails => ({
         { id: 2, name: "Action" },
         { id: 3, name: "Comedy" },
     ],
-} as unknown as TmdbTvDetails);
+});
 
 
 const seriesTransformOptions = {
@@ -126,7 +126,7 @@ describe("tmdbTransformer", () => {
             { name: "First", popularity: 100 },
             { name: "Second", popularity: 10 },
             { name: "Third", popularity: 1 },
-        ].map(writer => ({ ...writer, department: "Writing", known_for_department: "Writing" })) as TmdbTvDetails["credits"]["crew"];
+        ].map(writer => ({ ...writer, department: "Writing", known_for_department: "Writing" }));
 
         const result = await tmdbTransformer.transformTvDetailsResults(details, { ...seriesTransformOptions, maxWriters: 2 });
         expect(result.mediaData.createdBy).toBe("Second, First");
@@ -140,12 +140,12 @@ describe("tmdbTransformer", () => {
                 { runtime: 20 },
                 { runtime: 20 },
             ],
-        } as typeof details["season/1"];
+        };
         details["season/2"] = {
             episodes: [
                 { runtime: 50 },
             ],
-        } as typeof details["season/2"];
+        };
 
         const result = await tmdbTransformer.transformTvDetailsResults(details, seriesTransformOptions);
 

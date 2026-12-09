@@ -189,14 +189,5 @@ function Toaster({ children, toastManager = toast, ...props }: ToastPrimitive.Pr
 
 export {
     Toaster,
-    Toast,
-    ToastAction,
-    ToastClose,
-    ToastContent,
-    ToastDescription,
-    ToastPortal,
-    ToastProvider,
-    ToastTitle,
-    ToastViewport,
     toast,
 }

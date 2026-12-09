@@ -151,21 +151,6 @@ export class MediadleRepository {
         return newUserProgress;
     }
 
-    static async updateUserProgress(userId: number, mediadleId: number, attempts: number, completed: boolean, succeeded: boolean) {
-        const [updatedProgress] = await getDbClient()
-            .update(userMediadleProgress)
-            .set({
-                attempts,
-                completed,
-                succeeded,
-                completionTime: completed ? sql`datetime('now')` : undefined,
-            })
-            .where(and(eq(userMediadleProgress.userId, userId), eq(userMediadleProgress.dailyMediadleId, mediadleId)))
-            .returning();
-
-        return updatedProgress;
-    }
-
     static getUserMediadleStats(userId: number) {
         return getDbClient()
             .select({

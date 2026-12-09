@@ -5,7 +5,6 @@ import {YearRecap} from "@/lib/types/year-recap.types";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {StatsHero} from "@/lib/client/components/media-stats/StatsHero";
 import {extractYear, formatMonthYear} from "@/lib/utils/formatting/date";
 import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
 import {DisplayRating} from "@/lib/client/components/media/base/DisplayRating";
@@ -32,12 +31,11 @@ import {
 
 interface YearRecapDashboardProps {
     recap: YearRecap;
-    showHero?: boolean;
     canGenerateImage?: boolean;
 }
 
 
-export function YearRecapDashboard({ recap, canGenerateImage = false, showHero = true }: YearRecapDashboardProps) {
+export function YearRecapDashboard({ recap, canGenerateImage = false }: YearRecapDashboardProps) {
     const color = recap.scope === "all" ? "var(--brand)" : getThemeColor(recap.scope);
 
     const activeMedia = recap.media[0];
@@ -63,34 +61,6 @@ export function YearRecapDashboard({ recap, canGenerateImage = false, showHero =
 
     return (
         <div className="pb-12">
-            {showHero &&
-                <StatsHero
-                    color={color}
-                    category="Year recap"
-                    metricLabel="Time tracked this year"
-                    metricValue={formatHours(recap.totals.hours)}
-                    title={<>{recap.user.name}&apos;s {recap.year}</>}
-                    context={recap.scope === "all" ? "All media" : recap.scope}
-                    metricNote={`across ${formatNumber(recap.totals.titleCount)} titles`}
-                    description="A summary of time tracked, titles completed, and repeats during the year."
-                    decoration={
-                        <>
-                            <div className="pointer-events-none absolute right-0 top-1/2 -z-10 -translate-y-1/2
-                            text-[15rem] font-black leading-none text-foreground/2.5 sm:text-[22rem]">
-                                {String(recap.year).slice(-2)}
-                            </div>
-                            {recap.scope !== "all" &&
-                                <MainThemeIcon
-                                    size={390}
-                                    type={recap.scope}
-                                    className="pointer-events-none absolute -right-12 -top-16 -z-10 opacity-[0.035]"
-                                />
-                            }
-                        </>
-                    }
-                />
-            }
-
             <section className="mt-6 rounded-xl border p-5 shadow-xs sm:p-6">
                 <CompactStatsGrid
                     color={color}

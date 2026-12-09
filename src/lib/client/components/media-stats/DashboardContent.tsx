@@ -5,20 +5,16 @@ import {MediaTypeDashboard} from "@/lib/client/components/media-stats/MediaTypeD
 
 
 interface DashboardContentProps {
-    subjectName?: string;
-    showHero?: boolean;
     data: UserStatsResult;
     onSelectMediaType?: (mediaType: MediaType) => void;
 }
 
 
-export const DashboardContent = ({ data, subjectName, onSelectMediaType, showHero = true }: DashboardContentProps) => {
+export const DashboardContent = ({ data, onSelectMediaType }: DashboardContentProps) => {
     if (data.kind === "overview") {
         return (
             <OverviewDashboard
                 stats={data}
-                showHero={showHero}
-                subjectName={subjectName}
                 onSelectMediaType={onSelectMediaType}
             />
         );
@@ -27,7 +23,6 @@ export const DashboardContent = ({ data, subjectName, onSelectMediaType, showHer
     return (
         <MediaTypeDashboard
             stats={data}
-            showHero={showHero}
         />
     );
 };

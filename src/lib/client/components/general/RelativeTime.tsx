@@ -8,14 +8,13 @@ interface RelativeTimeProps {
     prefix?: string;
     className?: string;
     date: string | number | null | undefined;
-    formatOptions?: Intl.RelativeTimeFormatOptions;
 }
 
 
-export function RelativeTime({ date, className, prefix, formatOptions }: RelativeTimeProps) {
+export function RelativeTime({ date, className, prefix }: RelativeTimeProps) {
     const dateTime = formatDateTime(date);
     const dateTimeAttribute = toDateTimeAttribute(date);
-    const relativeTime = formatRelativeTime(date, formatOptions);
+    const relativeTime = formatRelativeTime(date);
 
     return (
         <Popover>

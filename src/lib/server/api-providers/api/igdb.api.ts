@@ -366,10 +366,6 @@ export const createIgdbApi = async () => {
                 .sort((gameA, gameB) => candidateScores.get(gameB.id)! - candidateScores.get(gameA.id)!)
                 .slice(0, TRENDING_GAMES_LIMIT);
         },
-
-        refreshAccessToken,
-
-        fetchNewIgdbToken,
     };
 };
 

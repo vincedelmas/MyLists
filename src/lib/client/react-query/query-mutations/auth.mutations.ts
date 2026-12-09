@@ -5,7 +5,7 @@ import {MutationMeta, useMutation} from "@tanstack/react-query";
 
 
 export type SocialProvider = "google" | "github";
-export type AuthMutationError = Error & { code?: string };
+type AuthMutationError = Error & { code?: string };
 
 
 export const useEmailLoginMutation = (meta?: MutationMeta) => {

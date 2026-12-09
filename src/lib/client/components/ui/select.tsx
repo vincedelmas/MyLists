@@ -114,17 +114,6 @@ function SelectContent({
 }
 
 
-function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) {
-    return (
-        <SelectPrimitive.GroupLabel
-            data-slot="select-label"
-            className={cn("px-1.5 py-1 text-xs text-muted-foreground", className)}
-            {...props}
-        />
-    )
-}
-
-
 function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Props) {
     return (
         <SelectPrimitive.Item
@@ -149,17 +138,6 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
                 }
             />
         </SelectPrimitive.Item>
-    )
-}
-
-
-function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
-    return (
-        <SelectPrimitive.Separator
-            data-slot="select-separator"
-            className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
-            {...props}
-        />
     )
 }
 
@@ -195,10 +173,6 @@ export {
     SelectContent,
     SelectGroup,
     SelectItem,
-    SelectLabel,
-    SelectScrollDownButton,
-    SelectScrollUpButton,
-    SelectSeparator,
     SelectTrigger,
     SelectValue,
 }

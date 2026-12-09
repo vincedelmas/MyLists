@@ -30,17 +30,6 @@ export function createMoviesRepository(definition: MovieServerDefinition = movie
         return count;
     }
 
-    async function findByTitleAndYear(title: string, year: number) {
-        return getDbClient()
-            .select()
-            .from(movies)
-            .where(and(
-                eq(movies.name, title),
-                eq(sql`strftime('%Y', ${movies.releaseDate})`, String(year)),
-            ))
-            .get();
-    }
-
     async function getMediaIdsToBeRefreshed() {
         const staleAfter = `-${ingestion.refresh.staleAfterDays} days`;
         const releaseGrace = `-${ingestion.refresh.releaseGraceMonths} months`;
@@ -208,7 +197,6 @@ export function createMoviesRepository(definition: MovieServerDefinition = movie
     return {
         ...queries,
         lockOldMovies,
-        findByTitleAndYear,
         addMediaToUserList,
         storeMediaWithDetails,
         updateMediaWithDetails,

@@ -133,8 +133,6 @@ function AllTimeStatsPage({ releases, queryOptions }: {
 
             <DashboardContent
                 data={apiData}
-                showHero={false}
-                subjectName={username}
                 onSelectMediaType={(val) => void navigate({ search: (prev) => ({ ...prev, activeTab: val }) })}
             />
         </div>
@@ -172,7 +170,6 @@ function RecapStatsPage({ releases, queryOptions }: {
 
             <YearRecapDashboard
                 recap={recap}
-                showHero={false}
                 canGenerateImage={currentUser?.name.toLocaleLowerCase() === username.toLocaleLowerCase()}
             />
         </div>

@@ -83,7 +83,6 @@ function PlatformStatsPage() {
 
             <DashboardContent
                 data={apiData}
-                showHero={false}
                 onSelectMediaType={handleTabChange}
             />
         </div>

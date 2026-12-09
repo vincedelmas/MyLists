@@ -2,7 +2,7 @@ import type React from "react";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 
 
-type SubmitButtonProps = Omit<React.ComponentProps<typeof LoadingButton>, "type" | "delayLoading">;
+type SubmitButtonProps = Omit<React.ComponentProps<typeof LoadingButton>, "type">;
 
 
 export function FormSubmitButton(props: SubmitButtonProps) {
@@ -10,7 +10,6 @@ export function FormSubmitButton(props: SubmitButtonProps) {
         <LoadingButton
             {...props}
             type="submit"
-            delayLoading={true}
         />
     );
 }

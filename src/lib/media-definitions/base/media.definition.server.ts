@@ -227,32 +227,8 @@ export interface ServerMediaDefinition<
 }
 
 
-export type AnyMediaRepositoryDefinition = {
-    readonly tables: BaseMediaTables;
-    readonly sortColumns: MediaSortColumns;
-    readonly continuePreviewCondition?: SQL;
-    readonly filters: MediaFilterDefinitions;
-    readonly popularity?: { readonly eligibility: SQL };
-    readonly categories: Partial<Record<MediaCategory, MediaCategoryDefinition>>;
-    readonly communityActivity: {
-        readonly aggregates: Partial<Record<"totalRedo" | "totalSpecific" | "totalPlaytime", SQL<number>>>;
-    };
-    readonly listQuery: {
-        readonly defaultSort: string;
-        readonly sorts: SortDefinitions;
-        readonly selection: BaseSelection;
-    };
-};
-
-
-type AnyMediaStatisticsDefinition = {
-    readonly affinity: AffinityDefinitions;
-    readonly allUsers: {
-        readonly timeSpent: SQL<number>;
-        readonly totalSpecific: SQL<number>;
-        readonly totalRedo?: SQL<number>;
-    };
-};
+export type AnyMediaRepositoryDefinition = MediaRepositoryDefinition;
+type AnyMediaStatisticsDefinition = MediaStatisticsDefinition;
 
 
 export type AnyServerMediaDefinition = {

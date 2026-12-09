@@ -22,6 +22,23 @@ import {and, asc, count, eq, getTableColumns, gte, inArray, isNotNull, isNull, l
 const USER_MEDIA_INSERT_BATCH_SIZE = 200;
 
 
+export async function queryInChunks<TInput, TResult>(
+    items: readonly TInput[],
+    runChunk: (chunk: TInput[]) => TResult[] | Promise<TResult[]>,
+    chunkSize = 300,
+): Promise<TResult[]> {
+    const uniqueItems = [...new Set(items)];
+    if (uniqueItems.length === 0) return [];
+
+    const matches: TResult[] = [];
+    for (let offset = 0; offset < uniqueItems.length; offset += chunkSize) {
+        matches.push(...await runChunk(uniqueItems.slice(offset, offset + chunkSize)));
+    }
+
+    return matches;
+}
+
+
 export function createMediaQueries<TDef extends AnyServerMediaDefinition>(definition: TDef) {
     const baseDefinition: AnyServerMediaDefinition = definition;
     const { identity, repository: repoDefinition } = baseDefinition;
@@ -169,27 +186,16 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             .get() as TMediaTableSelect | undefined;
     }
 
-    async function findByApiIds(apiIds: (number | string)[]) {
+    function findByApiIds(apiIds: (number | string)[]) {
         const { mediaTable } = repoDefinition.tables;
 
-        if (apiIds.length === 0) return [];
-        const uniqueApiIds = [...new Set(apiIds)];
-        const matches: { id: number; apiId: number | string }[] = [];
-
-        for (let offset = 0; offset < uniqueApiIds.length; offset += 300) {
-            const chunk = uniqueApiIds.slice(offset, offset + 300);
-            const rows = await getDbClient()
-                .select({
-                    id: sql<number>`${mediaTable.id}`,
-                    apiId: sql<number | string>`${mediaTable.apiId}`,
-                })
-                .from(mediaTable)
-                .where(inArray(mediaTable.apiId, chunk));
-
-            matches.push(...rows);
-        }
-
-        return matches;
+        return queryInChunks(apiIds, (chunk) => getDbClient()
+            .select({
+                id: sql<number>`${mediaTable.id}`,
+                apiId: sql<number | string>`${mediaTable.apiId}`,
+            })
+            .from(mediaTable)
+            .where(inArray(mediaTable.apiId, chunk)));
     }
 
     async function findUserMediaIds(userId: number, mediaIds: number[]) {
@@ -204,30 +210,19 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             .then((rows) => rows.map(({ mediaId }) => mediaId));
     }
 
-    async function findByNames(names: string[]) {
+    function findByNames(names: string[]) {
         const { mediaTable } = repoDefinition.tables;
-
-        if (names.length === 0) return [];
-
-        const uniqueNames = [...new Set(names.map(name => name.trim().toLowerCase()).filter(Boolean))];
-        const matches: { id: number; name: string; releaseDate: string | null }[] = [];
+        const normalizedNames = names.map(name => name.trim().toLowerCase()).filter(Boolean);
         const lowerNames = sql<string>`lower(trim(${mediaTable.name}))`;
 
-        for (let offset = 0; offset < uniqueNames.length; offset += 300) {
-            const chunk = uniqueNames.slice(offset, offset + 300);
-            const rows = await getDbClient()
-                .select({
-                    id: sql<number>`${mediaTable.id}`,
-                    name: sql<string>`${mediaTable.name}`,
-                    releaseDate: sql<string | null>`${mediaTable.releaseDate}`,
-                })
-                .from(mediaTable)
-                .where(inArray(lowerNames, chunk));
-
-            matches.push(...rows);
-        }
-
-        return matches;
+        return queryInChunks(normalizedNames, (chunk) => getDbClient()
+            .select({
+                id: sql<number>`${mediaTable.id}`,
+                name: sql<string>`${mediaTable.name}`,
+                releaseDate: sql<string | null>`${mediaTable.releaseDate}`,
+            })
+            .from(mediaTable)
+            .where(inArray(lowerNames, chunk)));
     }
 
     function updateUserMediaDetails(userId: number, mediaId: number, updateData: Partial<TListTableSelect> | { releaseNotificationsEnabled: boolean } | {

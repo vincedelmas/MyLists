@@ -225,60 +225,42 @@ const transformMoviesDetailsResults = async (rawData: TmdbMovieDetails, options:
 };
 
 
-const transformMoviesTrends = async (
+const transformMoviesTrends = (
     rawData: TmdbTrendingMoviesResponse,
     identity: { mediaType: typeof MediaType.MOVIES; coverDirectory: CoverType },
-) => {
-    const moviesTrends: TrendsMedia[] = [];
-
-    const rawResults = rawData?.results ?? [];
-    for (const result of rawResults) {
-        const mediaData: TrendsMedia = {
-            apiId: result.id,
-            overview: result?.overview,
-            displayName: result?.title,
-            mediaType: identity.mediaType,
-            releaseDate: result?.release_date,
-            posterPath: result?.poster_path ? `${IMAGE_BASE_URL}${result.poster_path}` : getImageUrl(identity.coverDirectory),
-        }
-
-        moviesTrends.push(mediaData);
-    }
-
-    return moviesTrends.slice(0, 18);
+): TrendsMedia[] => {
+    return (rawData?.results ?? []).slice(0, 18).map((result) => ({
+        apiId: result.id,
+        overview: result?.overview,
+        displayName: result?.title,
+        mediaType: identity.mediaType,
+        releaseDate: result?.release_date,
+        posterPath: result?.poster_path ? `${IMAGE_BASE_URL}${result.poster_path}` : getImageUrl(identity.coverDirectory),
+    }));
 };
 
 
-const transformTvTrends = async (
+const transformTvTrends = (
     rawData: TmdbTrendingTvResponse,
     identities: TmdbMediaIdentities,
-) => {
+): TrendsMedia[] => {
     const seriesIdentity = identities[MediaType.SERIES];
     const animeIdentity = identities[MediaType.ANIME];
-    const tvTrends: TrendsMedia[] = [];
 
-    const rawResults = rawData?.results ?? [];
-    for (const result of rawResults) {
-        const mediaData: TrendsMedia = {
+    return (rawData?.results ?? []).slice(0, 18).map((result) => {
+        const isJap = result?.origin_country.some((c) => c.toLowerCase() === "jp" || c.toLowerCase() === "ja") ?? false;
+        const isAnimation = result?.genre_ids.includes(16) ?? false;
+        const identity = isJap && isAnimation ? animeIdentity : seriesIdentity;
+
+        return {
             apiId: result.id,
             displayName: result?.name,
             overview: result?.overview,
-            mediaType: seriesIdentity.mediaType,
+            mediaType: identity.mediaType,
             releaseDate: result?.first_air_date,
-            posterPath: result?.poster_path ? `${IMAGE_BASE_URL}${result.poster_path}` : getImageUrl(seriesIdentity.coverDirectory),
-        }
-
-        const isJap = result?.origin_country.find((c) => c.toLowerCase() === "jp" || c.toLowerCase() === "ja") ?? false;
-        const isAnimation = result?.genre_ids.find((g) => g === 16) ?? false;
-        if (isJap && isAnimation) {
-            mediaData.mediaType = animeIdentity.mediaType;
-            if (!result?.poster_path) mediaData.posterPath = getImageUrl(animeIdentity.coverDirectory);
-        }
-
-        tvTrends.push(mediaData);
-    }
-
-    return tvTrends.slice(0, 18);
+            posterPath: result?.poster_path ? `${IMAGE_BASE_URL}${result.poster_path}` : getImageUrl(identity.coverDirectory),
+        };
+    });
 };
 
 

@@ -6,19 +6,31 @@ import {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.types
 import {UpsertMovieWithDetails} from "@/lib/server/domain/media/movies/movies.types";
 import {createMediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {animeServerDefinition, seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {TmdbMediaIdentities, tmdbTransformer} from "@/lib/server/api-providers/transformers/tmdb.transformer";
+
+
+export const TMDB_IDENTITIES: TmdbMediaIdentities = {
+    [moviesServerDefinition.identity.mediaType]: moviesServerDefinition.identity,
+    [seriesServerDefinition.identity.mediaType]: seriesServerDefinition.identity,
+    [animeServerDefinition.identity.mediaType]: animeServerDefinition.identity,
+};
+
+
+export const createTmdbSearch = (tmdb: TmdbApi) => {
+    return async (query: string, page = 1, advancedFilters?: AdvancedSearchFilters) => {
+        const filters = advancedFilters?.provider === ApiProviderType.TMDB
+            ? advancedFilters
+            : undefined;
+
+        const raw = await tmdb.search(query, page, filters);
+        return tmdbTransformer.transformSearchResults(raw, TMDB_IDENTITIES);
+    };
+};
 
 
 export const createTmdbMoviesProvider = (tmdb: TmdbApi) => {
     const { identity, ingestion } = moviesServerDefinition;
-
-    const tmdbIdentities: TmdbMediaIdentities = {
-        [moviesServerDefinition.identity.mediaType]: moviesServerDefinition.identity,
-        [seriesServerDefinition.identity.mediaType]: seriesServerDefinition.identity,
-        [animeServerDefinition.identity.mediaType]: animeServerDefinition.identity,
-    };
 
     const transformOptions = {
         maxGenres: ingestion.limits.genres,
@@ -28,15 +40,7 @@ export const createTmdbMoviesProvider = (tmdb: TmdbApi) => {
     };
 
     return ({
-        async search(query: string, page = 1, advancedFilters?: AdvancedSearchFilters) {
-            const filters = advancedFilters?.provider === ApiProviderType.TMDB
-                ? advancedFilters
-                : undefined;
-
-            const raw = await tmdb.search(query, page, filters);
-
-            return tmdbTransformer.transformSearchResults(raw, tmdbIdentities);
-        },
+        search: createTmdbSearch(tmdb),
 
         findMovieIdsByImdbId(imdbId: string) {
             return tmdb.findMovieIdsByImdbId(imdbId);
@@ -52,7 +56,7 @@ export const createTmdbMoviesProvider = (tmdb: TmdbApi) => {
             return tmdbTransformer.transformMoviesTrends(raw, identity);
         },
     });
-}
+};
 
 
 export type TmdbMoviesProvider = ReturnType<typeof createTmdbMoviesProvider>;

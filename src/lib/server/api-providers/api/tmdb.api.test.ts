@@ -17,7 +17,8 @@ vi.mock("@/lib/server/api-providers/api/http.base", () => ({
 
 import {createTmdbApi} from "./tmdb.api";
 
-import {createTmdbSeriesProvider} from "@/lib/server/api-providers/tmdb-tv.provider";
+import {createTmdbTvProvider} from "@/lib/server/api-providers/tmdb-tv.provider";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 
 
@@ -90,7 +91,7 @@ describe("TMDB filtered search", () => {
                 }],
             }),
         });
-        const provider = createTmdbSeriesProvider(await createTmdbApi());
+        const provider = createTmdbTvProvider(await createTmdbApi(), seriesServerDefinition);
 
         const result = await provider.search("Dune", 2, { provider: ApiProviderType.TMDB, mediaType, releaseYear: 2021 });
 

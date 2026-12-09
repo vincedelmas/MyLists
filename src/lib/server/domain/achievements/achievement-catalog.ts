@@ -48,26 +48,46 @@ export type AchievementTrigger =
     | "feature-vote";
 
 
-type AchievementEntry = Omit<AchievementSeedData, "codeName" | "category" | "mediaType" | "sortOrder"> & {
+type AchievementEntryDefinition = Omit<AchievementSeedData, "codeName" | "category" | "mediaType" | "sortOrder">;
+type DefaultableEntryKey = "shape" | "pattern" | "secret" | "target";
+type AchievementEntryDefaults = Partial<Pick<AchievementEntryDefinition, DefaultableEntryKey>>;
+
+type AchievementEntryBehavior = {
     mediaTypes?: readonly MediaType[];
     calculate?: AchievementCalculation;
     triggers?: readonly AchievementTrigger[];
 };
 
+type AchievementEntry = AchievementEntryDefinition & AchievementEntryBehavior;
 
-type AchievementCatalogOptions<TCategory extends AchievementCategory, TEntries extends Record<string, AchievementEntry>> = {
+type CatalogEntryInput<TDefaults extends AchievementEntryDefaults> =
+    Omit<AchievementEntryDefinition, keyof TDefaults>
+    & Partial<Pick<AchievementEntryDefinition, keyof TDefaults & DefaultableEntryKey>>
+    & AchievementEntryBehavior;
+
+
+type AchievementCatalogOptions<
+    TCategory extends AchievementCategory,
+    TDefaults extends AchievementEntryDefaults,
+    TEntries extends Record<string, CatalogEntryInput<TDefaults>>,
+> = {
     entries: TEntries;
     category: TCategory;
+    defaults?: TDefaults;
     mediaType: MediaType | null;
 };
 
 
 export const defineAchievementCatalog = <
     TCategory extends AchievementCategory,
-    TEntries extends Record<string, AchievementEntry>,
->({ category, mediaType, entries }: AchievementCatalogOptions<TCategory, TEntries>) => {
+    TDefaults extends AchievementEntryDefaults = Record<never, never>,
+    TEntries extends Record<string, CatalogEntryInput<TDefaults>> = Record<string, CatalogEntryInput<TDefaults>>,
+>({ category, mediaType, defaults, entries }: AchievementCatalogOptions<TCategory, TDefaults, TEntries>) => {
     const definitions: AchievementSeedData[] = Object.entries(entries).map(([codeName, entry], index) => {
-        const { calculate: _calculate, triggers: _triggers, mediaTypes: _mediaTypes, ...definition } = entry;
+        const { calculate: _calculate, triggers: _triggers, mediaTypes: _mediaTypes, ...definition } = {
+            ...defaults,
+            ...entry,
+        } as AchievementEntry;
 
         return {
             ...definition,

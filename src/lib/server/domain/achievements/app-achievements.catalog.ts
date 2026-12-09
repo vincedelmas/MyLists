@@ -4,8 +4,7 @@ import type {BaseMediaTables} from "@/lib/media-definitions/base/media.definitio
 import {booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 import {mangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {animeServerDefinition, seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
 import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, notInArray, or, SQL, sql} from "drizzle-orm";
@@ -135,6 +134,13 @@ const resolveTargetMediaTypes = (eligible: readonly MediaType[], userId?: number
 };
 
 
+const buildActiveMediaJoin = (alias: string, userId?: number): SQL => {
+    if (userId !== undefined) return sql``;
+    const ref = sql.raw(alias);
+    return sql`INNER JOIN user_media_settings ums ON ums.user_id = ${ref}.user_id AND ums.media_type = ${ref}.media_type AND ums.active = 1`;
+};
+
+
 const buildActiveMediaSource = (userId?: number, scope?: AchievementEvaluationScope, branchFilter?: ActiveMediaBranchFilter): SQL | null => {
     const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
     if (mediaTypes.length === 0) return null;
@@ -149,10 +155,7 @@ const buildActiveMediaSource = (userId?: number, scope?: AchievementEvaluationSc
     return sql`
         SELECT raw.*
         FROM (${union}) AS raw
-        INNER JOIN user_media_settings ums
-            ON ums.user_id = raw.user_id
-           AND ums.media_type = raw.media_type
-           AND ums.active = 1
+        ${buildActiveMediaJoin("raw")}
     `;
 };
 
@@ -309,17 +312,13 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             `;
         });
 
-        const activeJoin = userId !== undefined
-            ? sql``
-            : sql`INNER JOIN user_media_settings ums ON ums.user_id = raw.user_id AND ums.media_type = raw.media_type AND ums.active = 1`;
-
         return getDbClient()
             .all<{ userId: number; value: number }>(sql`
                 SELECT
                     raw.user_id AS userId,
                     COUNT(DISTINCT (CAST(substr(raw.release_date, 1, 4) AS INTEGER) / 10)) AS value
                 FROM (${sql.join(branches, sql` UNION ALL `)}) AS raw
-                ${activeJoin}
+                ${buildActiveMediaJoin("raw", userId)}
                 GROUP BY raw.user_id
             `);
     };
@@ -506,12 +505,10 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
     // --- Minigames (Moviedle + Which Came First) ------------------------------
 
-    const moviedleWins: AchievementCalculation = (userId) => {
+    const createMoviedleStat = (valueExpr: SQL<number>): AchievementCalculation => (userId) => {
         return getDbClient()
-            .select({
-                userId: mediadleStats.userId,
-                value: sql<number>`COALESCE(SUM(${mediadleStats.totalWon}), 0)`,
-            }).from(mediadleStats)
+            .select({ userId: mediadleStats.userId, value: valueExpr })
+            .from(mediadleStats)
             .where(and(
                 eq(mediadleStats.mediaType, MediaType.MOVIES),
                 userId !== undefined ? eq(mediadleStats.userId, userId) : undefined,
@@ -519,31 +516,16 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             .all();
     };
 
-    const moviedleBestStreak: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: mediadleStats.userId,
-                value: sql<number>`COALESCE(MAX(${mediadleStats.bestStreak}), 0)`,
-            }).from(mediadleStats)
-            .where(and(
-                eq(mediadleStats.mediaType, MediaType.MOVIES),
-                userId !== undefined ? eq(mediadleStats.userId, userId) : undefined,
-            )).groupBy(mediadleStats.userId)
-            .all();
-    };
-
-    const moviedleSniper: AchievementCalculation = (userId) => {
+    const createMoviedleWinMatch = (attemptCondition: SQL): AchievementCalculation => (userId) => {
         const query = getDbClient()
-            .select({
-                userId: userMediadleProgress.userId,
-                label: movies.name,
-            }).from(userMediadleProgress)
+            .select({ userId: userMediadleProgress.userId, label: movies.name })
+            .from(userMediadleProgress)
             .innerJoin(dailyMediadle, eq(userMediadleProgress.dailyMediadleId, dailyMediadle.id))
             .innerJoin(movies, eq(dailyMediadle.mediaId, movies.id))
             .where(and(
                 eq(dailyMediadle.mediaType, MediaType.MOVIES),
                 eq(userMediadleProgress.succeeded, true),
-                eq(userMediadleProgress.attempts, 1),
+                attemptCondition,
                 userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
             )).orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
 
@@ -555,29 +537,24 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         return summarizeLabeledRows(query.all());
     };
 
-    const wcfMaxScore: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({
-                userId: whichCameFirstRuns.userId,
-                value: sql<number>`COALESCE(${max(whichCameFirstRuns.score)}, 0)`,
-            }).from(whichCameFirstRuns)
-            .where(userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined)
-            .groupBy(whichCameFirstRuns.userId)
-            .all();
-    };
-
-    const wcfMixedMaxScore: AchievementCalculation = (userId) => {
+    const createWcfMaxScore = (extraCondition?: SQL): AchievementCalculation => (userId) => {
         return getDbClient()
             .select({
                 userId: whichCameFirstRuns.userId,
                 value: sql<number>`COALESCE(${max(whichCameFirstRuns.score)}, 0)`,
             }).from(whichCameFirstRuns)
             .where(and(
-                sql`json_array_length(${whichCameFirstRuns.selectedMediaTypes}) >= 4`,
+                extraCondition,
                 userId !== undefined ? eq(whichCameFirstRuns.userId, userId) : undefined,
             )).groupBy(whichCameFirstRuns.userId)
             .all();
     };
+
+    const moviedleWins = createMoviedleStat(sql<number>`COALESCE(SUM(${mediadleStats.totalWon}), 0)`);
+    const moviedleBestStreak = createMoviedleStat(sql<number>`COALESCE(MAX(${mediadleStats.bestStreak}), 0)`);
+    const moviedleSniper = createMoviedleWinMatch(eq(userMediadleProgress.attempts, 1));
+    const wcfMaxScore = createWcfMaxScore();
+    const wcfMixedMaxScore = createWcfMaxScore(sql`json_array_length(${whichCameFirstRuns.selectedMediaTypes}) >= 4`);
 
     const wcfPhotoFinish: AchievementCalculation = (userId) => {
         return getDbClient()
@@ -726,25 +703,19 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
     // --- Community & Curation -------------------------------------------------
 
-    const collectionCount: AchievementCalculation = (userId) => {
-        return getDbClient()
-            .select({ userId: collections.ownerId, value: count(collections.id) })
-            .from(collections)
-            .where(userId !== undefined ? eq(collections.ownerId, userId) : undefined)
-            .groupBy(collections.ownerId)
-            .all();
-    };
-
-    const publicCollectionCount: AchievementCalculation = (userId) => {
+    const createCollectionCount = (extraCondition?: SQL): AchievementCalculation => (userId) => {
         return getDbClient()
             .select({ userId: collections.ownerId, value: count(collections.id) })
             .from(collections)
             .where(and(
-                eq(collections.privacy, PrivacyType.PUBLIC),
+                extraCondition,
                 userId !== undefined ? eq(collections.ownerId, userId) : undefined,
             )).groupBy(collections.ownerId)
             .all();
     };
+
+    const collectionCount = createCollectionCount();
+    const publicCollectionCount = createCollectionCount(eq(collections.privacy, PrivacyType.PUBLIC));
 
     const collectionLikesReceived: AchievementCalculation = (userId) => {
         return getDbClient()
@@ -845,14 +816,10 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             `;
         });
 
-        const activeJoin = userId !== undefined
-            ? sql``
-            : sql`INNER JOIN user_media_settings ums ON ums.user_id = tagged.user_id AND ums.media_type = tagged.media_type AND ums.active = 1`;
-
         return getDbClient().all<{ userId: number; value: number }>(sql`
             SELECT tagged.user_id AS userId, COUNT(*) AS value
             FROM (${sql.join(branches, sql` UNION ALL `)}) AS tagged
-            ${activeJoin}
+            ${buildActiveMediaJoin("tagged", userId)}
             GROUP BY tagged.user_id
         `);
     };
@@ -1017,79 +984,64 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             .all();
     };
 
-    const moviedleBuzzerBeater: AchievementCalculation = (userId) => {
-        const query = getDbClient()
-            .select({
-                userId: userMediadleProgress.userId,
-                label: movies.name,
-            }).from(userMediadleProgress)
-            .innerJoin(dailyMediadle, eq(userMediadleProgress.dailyMediadleId, dailyMediadle.id))
-            .innerJoin(movies, eq(dailyMediadle.mediaId, movies.id))
-            .where(and(
-                eq(dailyMediadle.mediaType, MediaType.MOVIES),
-                eq(userMediadleProgress.succeeded, true),
-                eq(userMediadleProgress.attempts, dailyMediadle.pixelationLevels),
-                userId !== undefined ? eq(userMediadleProgress.userId, userId) : undefined,
-            )).orderBy(desc(userMediadleProgress.completionTime), asc(userMediadleProgress.id));
+    const createActiveMediaSecret = (branchFilter: ActiveMediaBranchFilter): AchievementCalculation => (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope, branchFilter);
+        if (!source) return finishSingleTargetSecret([], userId, scope);
 
-        if (userId !== undefined) {
-            const match = query.limit(1).get();
-            return match ? [{ userId: match.userId, value: 1, label: match.label }] : [];
-        }
+        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
+        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
+            SELECT all_media.user_id AS userId, all_media.title AS label
+            FROM (${source}) AS all_media
+            ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
+            ${limitClause}
+        `);
 
-        return summarizeLabeledRows(query.all());
+        return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const harshCritic: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
-            AND ${listTable.rating} IS NOT NULL
-            AND ${listTable.rating} <= 2
-            AND ${listTable.comment} IS NOT NULL
-            AND trim(${listTable.comment}) <> ''
+    const createCompletedStatusUpdateSecret = (updateClause: SQL, extraBranchFilter?: ActiveMediaBranchFilter): AchievementCalculation => (userId, scope) => {
+        const source = buildActiveMediaSource(userId, scope, (tables) => sql`
+            AND ${tables.listTable.status} = ${Status.COMPLETED}
+            ${extraBranchFilter ? extraBranchFilter(tables) : sql``}
         `);
 
         if (!source) return finishSingleTargetSecret([], userId, scope);
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
 
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT all_media.user_id AS userId, all_media.title AS label
-                FROM (${source}) AS all_media
-                ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
-                ${limitClause}
-            `);
-
-        return finishSingleTargetSecret(rows, userId, scope);
-    };
-
-    const backlogSlayer: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
-            AND ${listTable.status} = ${Status.COMPLETED}
-            AND ${listTable.addedAt} IS NOT NULL
+        const rows = getDbClient().all<{ userId: number; label: string | null }>(sql`
+            SELECT all_media.user_id AS userId, all_media.title AS label
+            FROM (${source}) AS all_media
+            INNER JOIN user_media_update u
+                ON u.user_id = all_media.user_id
+               AND u.media_type = all_media.media_type
+               AND u.media_id = all_media.media_id
+            WHERE u.update_type = ${UpdateType.STATUS}
+              ${updateClause}
+            ORDER BY u.timestamp DESC, all_media.title ASC
+            ${limitClause}
         `);
 
-        if (!source) return finishSingleTargetSecret([], userId, scope);
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT all_media.user_id AS userId, all_media.title AS label
-                FROM (${source}) AS all_media
-                INNER JOIN user_media_update u
-                    ON u.user_id = all_media.user_id
-                   AND u.media_type = all_media.media_type
-                   AND u.media_id = all_media.media_id
-                WHERE u.update_type = ${UpdateType.STATUS}
-                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
-                  AND json_extract(u.payload, '$.old_value') IS NOT NULL
-                  AND json_extract(u.payload, '$.old_value') <> ${Status.COMPLETED}
-                  AND (julianday(u.timestamp) - julianday(all_media.added_at)) >= 365
-                ORDER BY u.timestamp DESC, all_media.title ASC
-                ${limitClause}
-            `);
-
         return finishSingleTargetSecret(rows, userId, scope);
     };
+
+    const moviedleBuzzerBeater = createMoviedleWinMatch(eq(userMediadleProgress.attempts, dailyMediadle.pixelationLevels));
+
+    const harshCritic = createActiveMediaSecret(({ listTable }) => sql`
+        AND ${listTable.rating} IS NOT NULL
+        AND ${listTable.rating} <= 2
+        AND ${listTable.comment} IS NOT NULL
+        AND trim(${listTable.comment}) <> ''
+    `);
+
+    const backlogSlayer = createCompletedStatusUpdateSecret(
+        sql`
+            AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+            AND json_extract(u.payload, '$.old_value') IS NOT NULL
+            AND json_extract(u.payload, '$.old_value') <> ${Status.COMPLETED}
+            AND (julianday(u.timestamp) - julianday(all_media.added_at)) >= 365
+        `,
+        ({ listTable }) => sql`AND ${listTable.addedAt} IS NOT NULL`,
+    );
 
     const superfan: AchievementCalculation = (userId, scope) => {
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
@@ -1134,15 +1086,11 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             `;
         });
 
-        const activeJoin = userId !== undefined
-            ? sql``
-            : sql`INNER JOIN user_media_settings ums ON ums.user_id = repeats.user_id AND ums.media_type = repeats.media_type AND ums.active = 1`;
-
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT repeats.user_id AS userId, repeats.title AS label
                 FROM (${sql.join(branches, sql` UNION ALL `)}) AS repeats
-                ${activeJoin}
+                ${buildActiveMediaJoin("repeats", userId)}
                 ORDER BY repeats.max_redo DESC, COALESCE(repeats.last_updated, repeats.added_at) DESC, repeats.title ASC
                 ${limitClause}
             `);
@@ -1150,56 +1098,20 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const loveLetter: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
-            AND ${listTable.rating} = 10
-            AND ${listTable.favorite} = 1
-            AND ${listTable.comment} IS NOT NULL
-            AND trim(${listTable.comment}) <> ''
-        `);
+    const loveLetter = createActiveMediaSecret(({ listTable }) => sql`
+        AND ${listTable.rating} = 10
+        AND ${listTable.favorite} = 1
+        AND ${listTable.comment} IS NOT NULL
+        AND trim(${listTable.comment}) <> ''
+    `);
 
-        if (!source) return finishSingleTargetSecret([], userId, scope);
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT all_media.user_id AS userId, all_media.title AS label
-                FROM (${source}) AS all_media
-                ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
-                ${limitClause}
-            `);
-
-        return finishSingleTargetSecret(rows, userId, scope);
-    };
-
-    const dayOne: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
-            AND ${listTable.status} = ${Status.COMPLETED}
-        `);
-
-        if (!source) return finishSingleTargetSecret([], userId, scope);
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT all_media.user_id AS userId, all_media.title AS label
-                FROM (${source}) AS all_media
-                INNER JOIN user_media_update u
-                    ON u.user_id = all_media.user_id
-                   AND u.media_type = all_media.media_type
-                   AND u.media_id = all_media.media_id
-                WHERE u.update_type = ${UpdateType.STATUS}
-                  AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
-                  AND all_media.release_date IS NOT NULL
-                  AND substr(all_media.release_date, 1, 10) GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]'
-                  AND (julianday(substr(u.timestamp, 1, 10)) - julianday(substr(all_media.release_date, 1, 10))) BETWEEN -1 AND 3
-                  AND (all_media.added_at IS NULL OR julianday(substr(u.timestamp, 1, 10)) >= julianday(substr(all_media.added_at, 1, 10)) - 1)
-                ORDER BY u.timestamp DESC, all_media.title ASC
-                ${limitClause}
-            `);
-
-        return finishSingleTargetSecret(rows, userId, scope);
-    };
+    const dayOne = createCompletedStatusUpdateSecret(sql`
+        AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+        AND all_media.release_date IS NOT NULL
+        AND substr(all_media.release_date, 1, 10) GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]'
+        AND (julianday(substr(u.timestamp, 1, 10)) - julianday(substr(all_media.release_date, 1, 10))) BETWEEN -1 AND 3
+        AND (all_media.added_at IS NULL OR julianday(substr(u.timestamp, 1, 10)) >= julianday(substr(all_media.added_at, 1, 10)) - 1)
+    `);
 
     const sunkCost: AchievementCalculation = (userId, scope) => {
         const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
@@ -1282,15 +1194,11 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             return sql`SELECT 0 AS user_id, '' AS media_type, '' AS title, '' AS added_at, '' AS last_updated WHERE 0`;
         });
 
-        const activeJoin = userId !== undefined
-            ? sql``
-            : sql`INNER JOIN user_media_settings ums ON ums.user_id = dropped.user_id AND ums.media_type = dropped.media_type AND ums.active = 1`;
-
         const rows = getDbClient()
             .all<{ userId: number; label: string | null }>(sql`
                 SELECT dropped.user_id AS userId, dropped.title AS label
                 FROM (${sql.join(branches, sql` UNION ALL `)}) AS dropped
-                ${activeJoin}
+                ${buildActiveMediaJoin("dropped", userId)}
                 ORDER BY COALESCE(dropped.last_updated, dropped.added_at) DESC, dropped.title ASC
                 ${limitClause}
             `);
@@ -1298,33 +1206,12 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
-    const changeOfHeart: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
-            AND ${listTable.status} = ${Status.COMPLETED}
-        `);
-
-        if (!source) return finishSingleTargetSecret([], userId, scope);
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT all_media.user_id AS userId, all_media.title AS label
-                FROM (${source}) AS all_media
-                INNER JOIN user_media_update u
-                    ON u.user_id = all_media.user_id
-                   AND u.media_type = all_media.media_type
-                   AND u.media_id = all_media.media_id
-                WHERE u.update_type = ${UpdateType.STATUS}
-                  AND (
-                      json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
-                      OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
-                  )
-                ORDER BY u.timestamp DESC, all_media.title ASC
-                ${limitClause}
-            `);
-
-        return finishSingleTargetSecret(rows, userId, scope);
-    };
+    const changeOfHeart = createCompletedStatusUpdateSecret(sql`
+        AND (
+            json_extract(u.payload, '$.old_value') = ${Status.DROPPED}
+            OR json_extract(u.payload, '$.new_value') = ${Status.DROPPED}
+        )
+    `);
 
     const getGamesHltbCandidates = (userId?: number, scope?: AchievementEvaluationScope) => {
         return memoizeEvaluation(scope, GAMES_HLTB_SECRETS_MEMO_KEY, () => {
@@ -1476,83 +1363,51 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
     }
 
-    const customTouch: AchievementCalculation = (userId, scope) => {
-        const source = buildActiveMediaSource(userId, scope, ({ listTable }) => sql`
-            AND ${listTable.customCover} IS NOT NULL
-            AND trim(${listTable.customCover}) <> ''
-        `);
-
-        if (!source) return finishSingleTargetSecret([], userId, scope);
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT all_media.user_id AS userId, all_media.title AS label
-                FROM (${source}) AS all_media
-                ORDER BY COALESCE(all_media.last_updated, all_media.added_at) DESC, all_media.title ASC
-                ${limitClause}
-            `);
-
-        return finishSingleTargetSecret(rows, userId, scope);
-    };
+    const customTouch = createActiveMediaSecret(({ listTable }) => sql`
+        AND ${listTable.customCover} IS NOT NULL
+        AND trim(${listTable.customCover}) <> ''
+    `);
 
     const secretsCatalog = defineAchievementCatalog({
         mediaType: null,
         category: AchievementCategory.SECRETS,
+        defaults: { shape: "diamond", secret: true, target: 1 },
         entries: {
             secret_privacy_policy: {
                 name: "Wait, Someone Actually Read It?",
                 description: "Actually visit the Privacy Policy page. Respect.",
                 icon: "secret-book",
-                shape: "diamond",
                 pattern: "rings",
-                secret: true,
-                target: 1,
             },
             secret_command_palette: {
                 name: "Mouse? Never Heard of Her",
                 description: "Open the Command Palette with a keyboard shortcut.",
                 icon: "keyboard",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
             },
             secret_night_owl: {
                 name: "Just One More...",
                 description: "Log a media update between 2:00 AM and 5:00 AM your local time.",
                 icon: "owl",
-                shape: "diamond",
                 pattern: "rings",
-                secret: true,
-                target: 1,
             },
             secret_not_found: {
                 name: "Lost in the Archives",
                 description: "Wander onto a 404 page that doesn't exist.",
                 icon: "maze",
-                shape: "diamond",
                 pattern: "rings",
-                secret: true,
-                target: 1,
             },
             secret_konami_code: {
                 name: "Up, Up, Down, Down...",
                 description: "Enter the Konami Code anywhere on MyLists.",
                 icon: "retro-controller",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
             },
             secret_wcf_round1_loss: {
                 name: "Time Is a Flat Circle",
                 description: "Lose a Which Came First run on the very first round.",
                 icon: "jester",
-                shape: "diamond",
                 pattern: "dots",
-                secret: true,
-                target: 1,
                 triggers: ["wcf-run-end"],
                 calculate: wcfRoundOneLoss,
             },
@@ -1560,10 +1415,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Buzzer Beater",
                 description: "Solve a daily Moviedle on your very last guess.",
                 icon: "checkered-flag",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 triggers: ["moviedle"],
                 calculate: moviedleBuzzerBeater,
             },
@@ -1571,10 +1423,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Professional Hater",
                 description: "Give a title a low rating (2 or below, or Angry/Poop) and write a comment explaining why.",
                 icon: "thumb-down",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 triggers: ["rating", "comment"],
                 calculate: harshCritic,
             },
@@ -1582,10 +1431,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Certified Masterpiece",
                 description: "Give a title a top rating (10 or Love), favorite it, and write a comment about it.",
                 icon: "love-letter",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 triggers: ["rating", "favorite", "comment"],
                 calculate: loveLetter,
             },
@@ -1593,19 +1439,13 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "The Backlog Remembers",
                 description: "Complete a title that sat in your list for over a year.",
                 icon: "cobweb",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 triggers: ["completed"],
                 calculate: backlogSlayer,
             },
             secret_superfan: {
-                target: 1,
-                secret: true,
                 icon: "infinity",
                 pattern: "rings",
-                shape: "diamond",
                 triggers: ["redo"],
                 calculate: superfan,
                 name: "Memorized Every Line",
@@ -1616,10 +1456,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Day One Fan",
                 description: "Complete a title within 3 days of its release date.",
                 icon: "rocket",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 triggers: ["completed", "book-details"],
                 calculate: dayOne,
             },
@@ -1627,10 +1464,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "So Close, Yet So Dropped",
                 description: "Drop a series, anime, book, or manga after reaching at least 75% progress.",
                 icon: "broken-heart",
-                shape: "diamond",
                 pattern: "dots",
-                secret: true,
-                target: 1,
                 mediaTypes: [MediaType.SERIES, MediaType.ANIME, MediaType.BOOKS, MediaType.MANGA],
                 triggers: ["dropped", "progress", "book-details"],
                 calculate: sunkCost,
@@ -1639,10 +1473,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Change of Heart",
                 description: "Complete a title you had previously dropped. Second chances pay off.",
                 icon: "heart-plus",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 triggers: ["completed"],
                 calculate: changeOfHeart,
             },
@@ -1650,10 +1481,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Speedrunner",
                 description: "Complete a game (5h+ on HowLongToBeat) in under 60% of its main story time.",
                 icon: "sprint",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 mediaTypes: [MediaType.GAMES],
                 triggers: ["completed", "progress"],
                 calculate: speedrunner,
@@ -1662,10 +1490,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Took the Scenic Route",
                 description: "Spend at least 2.5x the HowLongToBeat main story time on a completed game (5h+ HLTB).",
                 icon: "snail",
-                shape: "diamond",
                 pattern: "rings",
-                secret: true,
-                target: 1,
                 mediaTypes: [MediaType.GAMES],
                 triggers: ["completed", "progress"],
                 calculate: scenicRoute,
@@ -1674,10 +1499,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Spooky Season",
                 description: "Complete a Horror title during October.",
                 icon: "pumpkin",
-                shape: "diamond",
                 pattern: "dots",
-                secret: true,
-                target: 1,
                 triggers: ["completed"],
                 calculate: spookySeason,
             },
@@ -1685,10 +1507,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Triple Feature",
                 description: "Complete 3 movies on the same day. Cinema marathon mode.",
                 icon: "popcorn",
-                shape: "diamond",
                 pattern: "rays",
-                secret: true,
-                target: 1,
                 mediaTypes: [MediaType.MOVIES],
                 triggers: ["completed"],
                 calculate: tripleFeature,
@@ -1697,10 +1516,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Backlog Hoarder",
                 description: "Have 100 or more titles sitting in Planned at once. You'll get to them eventually.",
                 icon: "backpack",
-                shape: "diamond",
                 pattern: "dots",
-                secret: true,
-                target: 1,
                 triggers: ["planned"],
                 calculate: backlogHoarder,
             },
@@ -1708,10 +1524,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Life's Too Short",
                 description: "Drop 15 titles across your active lists. No shame in moving on.",
                 icon: "broken-heart",
-                shape: "diamond",
                 pattern: "dots",
-                secret: true,
-                target: 1,
                 triggers: ["dropped"],
                 calculate: lifesTooShort,
             },
@@ -1719,10 +1532,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 name: "Custom Touch",
                 description: "Set a custom cover image on any title in your library.",
                 icon: "paint-brush",
-                shape: "diamond",
                 pattern: "rings",
-                secret: true,
-                target: 1,
                 triggers: ["custom-cover"],
                 calculate: customTouch,
             },

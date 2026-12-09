@@ -2,7 +2,8 @@ import {createMoviesService} from "@/lib/server/domain/media/movies/movies.servi
 import {createMoviesRepository} from "@/lib/server/domain/media/movies/movies.repository";
 import {moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
 import {createMoviesAchievementCatalog} from "@/lib/server/domain/media/movies/movies.achievements";
-import {createMoviesMonthlyActivity, createMoviesStatistics} from "@/lib/server/domain/media/movies/movies.statistics";
+import {createMoviesStatistics} from "@/lib/server/domain/media/movies/movies.statistics";
+import {createMediaMonthlyActivity} from "@/lib/server/domain/media/base/base.monthly-activity";
 
 
 export function createMoviesModule() {
@@ -15,7 +16,7 @@ export function createMoviesModule() {
         statistics: createMoviesStatistics(definition),
         service: createMoviesService(repository, definition),
         achievements: createMoviesAchievementCatalog(definition),
-        monthlyActivity: createMoviesMonthlyActivity(definition, repository),
+        monthlyActivity: createMediaMonthlyActivity({ definition, repository }),
     };
 }
 

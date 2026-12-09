@@ -1,48 +1,13 @@
 import {Status} from "@/lib/utils/enums";
-import {toHistogramBins} from "@/lib/utils/stats/histogram";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {and, asc, count, eq, isNotNull, ne, sql} from "drizzle-orm";
-import type {MoviesRepository} from "@/lib/server/domain/media/movies/movies.repository";
-import {createMediaMonthlyActivity} from "@/lib/server/domain/media/base/base.monthly-activity";
+import {and, eq, isNotNull, ne, sql} from "drizzle-orm";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/lib/server/domain/media/base/base.statistics";
 import {MovieServerDefinition, moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
 
 
 export const createMoviesStatistics = (definition: MovieServerDefinition = moviesServerDefinition) => {
     const { mediaTable, listTable } = definition.repository.tables;
-
-    const computeAverageDuration = async (userId?: number) => {
-        const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
-
-        const result = getDbClient()
-            .select({
-                average: sql<number | null>`avg(${mediaTable.duration})`,
-            })
-            .from(mediaTable)
-            .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(forUser, ne(listTable.status, Status.PLANNED), isNotNull(mediaTable.duration)))
-            .get();
-
-        return result?.average ?? null;
-    };
-
-    const computeDurationDistribution = async (userId?: number) => {
-        const durationBucket = sql<number>`floor(${mediaTable.duration} / 30.0) * 30`;
-        const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
-
-        const rows = await getDbClient()
-            .select({
-                value: count(mediaTable.id),
-                name: durationBucket.mapWith(String),
-            })
-            .from(mediaTable)
-            .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(forUser, ne(listTable.status, Status.PLANNED), isNotNull(mediaTable.duration)))
-            .groupBy(durationBucket)
-            .orderBy(asc(durationBucket));
-
-        return toHistogramBins(rows, (start) => start + 30);
-    };
+    const durationFilters = [ne(listTable.status, Status.PLANNED), isNotNull(mediaTable.duration)];
 
     const computeBudgetRevenue = async (userId?: number) => {
         const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
@@ -65,24 +30,22 @@ export const createMoviesStatistics = (definition: MovieServerDefinition = movie
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, mediaAvgRating, userId }) => {
-            const [budgetRevenue, avgDuration, durationDistrib, affinities] = await Promise.all([
+        calculateSpecific: async ({ queries, userId }) => {
+            const [budgetRevenue, avgDuration, durationDistrib] = await Promise.all([
                 computeBudgetRevenue(userId),
-                computeAverageDuration(userId),
-                computeDurationDistribution(userId),
-                queries.computeAffinityStats(mediaAvgRating, userId),
+                queries.computeAverage(sql`${mediaTable.duration}`, durationFilters, { userId }),
+                queries.computeFixedBucketDistribution({
+                    userId,
+                    binWidth: 30,
+                    extraFilters: durationFilters,
+                    bucketExpr: sql<number>`floor(${mediaTable.duration} / 30.0) * 30`,
+                }),
             ]);
 
-            return { ...budgetRevenue, avgDuration, durationDistrib, affinityStats: affinities };
+            return { ...budgetRevenue, avgDuration, durationDistrib };
         },
     });
 };
 
 
 export type MoviesStatistics = ReturnType<typeof createMoviesStatistics>;
-
-
-export function createMoviesMonthlyActivity(definition: MovieServerDefinition, repository: MoviesRepository) {
-    const { duration: durationColumn } = definition.repository.tables.mediaTable;
-    return createMediaMonthlyActivity({ definition, repository, durationColumn });
-}

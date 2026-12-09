@@ -1,4 +1,3 @@
-import {createGamesMonthlyActivity} from "@/lib/server/domain/media/games/games.statistics";
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
@@ -72,7 +71,7 @@ describe("progress corrections", () => {
         };
         const monthly = {
             [MediaType.BOOKS]: createMediaMonthlyActivity({ definition: booksServerDefinition, repository: booksRepository }),
-            [MediaType.GAMES]: createGamesMonthlyActivity(gamesServerDefinition, gamesRepository),
+            [MediaType.GAMES]: createMediaMonthlyActivity({ definition: gamesServerDefinition, repository: gamesRepository }),
         };
         const activity = new MonthlyActivityService(MonthlyActivityRepository, { get: type => monthly[type as keyof typeof monthly] } as MediaMonthlyActivityRegistry);
         tracking = new MediaTrackingService(

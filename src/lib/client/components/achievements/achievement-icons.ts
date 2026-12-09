@@ -86,10 +86,9 @@ import {
     GiVote,
 } from "react-icons/gi";
 import {AchievementCategory} from "@/lib/utils/enums";
-import type {AchievementIconKey} from "@/lib/types/achievements.types";
 
 
-export const ACHIEVEMENT_ICON_MAP: Record<AchievementIconKey, IconType> = {
+export const ACHIEVEMENT_ICON_MAP = {
     tv: GiTv,
     cycle: GiCycle,
     crown: GiCrown,
@@ -174,7 +173,7 @@ export const ACHIEVEMENT_ICON_MAP: Record<AchievementIconKey, IconType> = {
     "paint-brush": GiPaintBrush,
     maze: GiMaze,
     question: GiHelp,
-};
+} satisfies Record<string, IconType>;
 
 
 export const ACHIEVEMENT_CATEGORY_COLORS: Record<AchievementCategory, string> = {

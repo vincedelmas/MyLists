@@ -7,7 +7,7 @@ import {Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger} fr
 
 
 interface OverflowBadgesProps {
-    badges: readonly { key: string; content: ReactNode }[];
+    badges: readonly { key: string; title?: string; content: ReactNode }[];
     label: string;
     itemLabel: string;
     overflowTitle: string;
@@ -62,7 +62,12 @@ export const OverflowBadges = ({ badges, label, itemLabel, overflowTitle, classN
 
     const hiddenBadges = badges.slice(visibleCount);
     const renderBadge = (badge: typeof badges[number], wrap = false) => (
-        <Badge key={badge.key} variant="outline" className={wrap ? "h-auto max-w-full [&>span]:whitespace-normal [&>span]:break-words" : undefined}>
+        <Badge
+            key={badge.key}
+            variant="outline"
+            title={badge.title}
+            className={wrap ? "h-auto max-w-full [&>span]:whitespace-normal [&>span]:break-words" : undefined}
+        >
             {badge.content}
         </Badge>
     );

@@ -1,10 +1,6 @@
 import {MEDIA_RATING_MAX} from "@/lib/utils/constants";
-import {capitalize} from "@/lib/utils/formatting/text";
-import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import {
     formatActivityFilterLabel,
     formatRangeBand,
@@ -90,18 +86,3 @@ export const dynamicListRules = (spec: DynamicListSpec, tagNames: Record<number,
 
     return rules;
 };
-
-
-export const dynamicListBadgeLabels = (spec: DynamicListSpec, tagNames: Record<number, string>, sortLabel?: string) => {
-    const mediaTypesLabels = spec.mediaTypes === "all"
-        ? ["All media"]
-        : spec.mediaTypes.map(type => capitalize(type));
-
-    const sortingLabel = sortLabel ?? getMediaSortOptions(spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes, true)
-        .find(option => {
-            const sort = MEDIA_SORT_DEFINITIONS[option.value];
-            return sort.field === spec.sort.field && sort.direction === spec.sort.direction;
-        })!.label;
-
-    return [...mediaTypesLabels, ...dynamicListRules(spec, tagNames), sortingLabel];
-}

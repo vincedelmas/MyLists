@@ -9,7 +9,8 @@ import {ListCoverStrip} from "@/lib/client/components/lists/ListCoverStrip";
 import {OverflowBadges} from "@/lib/client/components/general/OverflowBadges";
 import type {CollectionSummaryData} from "@/lib/client/react-query/query-options";
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
-import {MainThemeIcon, PrivacyIcon} from "@/lib/client/components/general/MainIcons";
+import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
+import {createMediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
@@ -74,10 +75,7 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true }
                         itemLabel="collection detail"
                         overflowTitle="More collection details"
                         badges={[
-                            ...collection.mediaTypes.map(mediaType => ({
-                                key: mediaType,
-                                content: <><MainThemeIcon type={mediaType}/><span className="capitalize">{mediaType}</span></>,
-                            })),
+                            ...createMediaTypeBadges(collection.mediaTypes),
                             {
                                 key: "order",
                                 content: <>{collection.ordered ? <ListOrdered/> : <List/>}<span>{collection.ordered ? "Ranked" : "Unranked"}</span></>,

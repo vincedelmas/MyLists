@@ -21,7 +21,7 @@ import {CollectionActions} from "@/lib/client/components/collections/CollectionA
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {CollectionMediaTypes} from "@/lib/client/components/collections/CollectionMediaTypes";
+import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 import {
     collectionDetailsReadOptions,
@@ -300,7 +300,7 @@ function CollectionViewer() {
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                        <CollectionMediaTypes mediaTypes={collection.mediaTypes}/>
+                        <MediaTypeBadges mediaTypes={collection.mediaTypes}/>
                         <Badge variant="outline">
                             {collection.ordered
                                 ? <><ListOrdered className="size-3"/> Ranked</>

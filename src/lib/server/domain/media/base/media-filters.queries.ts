@@ -229,7 +229,9 @@ export const defineMediaFilterDefinitions = <const TDef extends Pick<MediaDefini
     { mediaTable, listTable, genreTable }: Pick<BaseMediaTables, "mediaTable" | "listTable" | "tagTable" | "genreTable">,
     metadata: Readonly<Record<NoInfer<Extract<keyof TDef["filters"]["metadata"], string>>, MediaFilterSource>>,
 ): MediaFilterDefinitions => {
-    const releaseDateColumn = listTable.customReleaseDate ?? mediaTable.releaseDate;
+    const releaseDateColumn = listTable.customReleaseDate
+        ? sql`CASE WHEN ${listTable.id} IS NOT NULL THEN ${listTable.customReleaseDate} ELSE ${mediaTable.releaseDate} END`
+        : mediaTable.releaseDate;
     const releaseYear = sql`CAST(STRFTIME('%Y', ${releaseDateColumn}) AS INTEGER)`;
     const searchableSet = new Set(definition.filters.searchableMetadata ?? []);
 

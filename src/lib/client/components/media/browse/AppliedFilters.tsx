@@ -241,9 +241,9 @@ export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
     const displayLabel = itemLabel ?? (total === 1 ? "title" : "titles");
 
     return (
-        <div className="flex min-h-6 items-center justify-between gap-3" role="group" aria-label="Browsing results and filters">
+        <div className="flex min-h-7 items-center justify-between gap-3" role="group" aria-label="Browsing results and filters">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="inline-flex h-6 shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <span className="inline-flex h-7 shrink-0 items-center gap-1 text-xs text-muted-foreground">
                     <span className="text-sm font-semibold tabular-nums text-foreground">
                         {formatNumber(total)}
                     </span>

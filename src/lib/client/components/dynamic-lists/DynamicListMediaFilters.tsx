@@ -6,7 +6,7 @@ import {FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import type {ScopedMediaFilterOptions} from "@/lib/types/media-list.types";
-import {MAX_MEDIA_FILTER_VALUES} from "@/lib/media-definitions/base/media-filters";
+import {MAX_MEDIA_FILTER_VALUES} from "@/lib/utils/constants";
 import {MediaSpecificFilters} from "@/lib/client/components/media/browse/MediaSpecificFilters";
 import {DynamicListTagFilters} from "@/lib/client/components/dynamic-lists/DynamicListTagFilters";
 import {DynamicListEditorSection} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";

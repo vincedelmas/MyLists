@@ -1,6 +1,7 @@
 import {DeltaStats} from "@/lib/types/stats.types";
 import type {ActivitySort} from "@/lib/schemas/activity.schema";
 import {ActivityKind, MediaType, UpdateType} from "@/lib/utils/enums";
+import type {MediaCommonFilters, ScopedMediaFilters} from "@/lib/schemas/media-filters.schema";
 
 
 export type MonthlyActivityEditor = {
@@ -53,9 +54,8 @@ export type ActivityCorrectionAllocation = {
 };
 
 
-export type PaginatedMonthlyActivityFilter = {
+export type PaginatedMonthlyActivityFilter = Omit<MediaCommonFilters, "activity"> & {
     page?: number;
-    search?: string;
     perPage?: number;
     endMonth: string;
     startMonth: string;
@@ -63,7 +63,8 @@ export type PaginatedMonthlyActivityFilter = {
     hiddenOnly?: boolean;
     mediaType?: MediaType;
     activityKind?: ActivityKind;
-}
+    mediaFilters?: ScopedMediaFilters;
+};
 
 
 export type MonthlyActivityMediaRef = {

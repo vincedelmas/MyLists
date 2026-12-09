@@ -1,12 +1,16 @@
 import {useId} from "react";
+import {MAX_MEDIA_FILTER_VALUES} from "@/lib/utils/constants";
+import type {MediaFilterMatch} from "@/lib/schemas/media-filters.schema";
 import {Field, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
-import type {ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
-import {MAX_MEDIA_FILTER_VALUES} from "@/lib/media-definitions/base/media-filters";
 import {MediaTagBrowser} from "@/lib/client/components/media/browse/MediaTagBrowser";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 
 
-type TagFilters = Pick<ScopedMediaFilterValues, "tags" | "tagsMatch" | "excludeTags">;
+type TagFilters = {
+    tags?: string[];
+    excludeTags?: string[];
+    tagsMatch?: MediaFilterMatch;
+};
 
 
 interface MediaTagFiltersProps {

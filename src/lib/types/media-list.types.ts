@@ -1,19 +1,28 @@
+import type {ActivityPeriod} from "@/lib/schemas/activity.schema";
 import {MediaType, RatingSystemType} from "@/lib/utils/enums";
-import {NameObj} from "@/lib/types/media-common.types";
+import type {NameObj} from "@/lib/types/media-common.types";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 
 
 export type MediaMetadataFilterOptions = Partial<Record<MediaMetadataFilterKey, NameObj[]>>;
-export type ExpandedListFilters = { tags: NameObj[]; genres: NameObj[] } & MediaMetadataFilterOptions;
 
 
 export type ScopedMediaFilterOptions<TagOption extends NameObj = NameObj> = Partial<Record<MediaType, MediaMetadataFilterOptions
     & { genres?: NameObj[]; tags?: TagOption[] }>>;
 
 
+export type BrowseFilterOptions<TagOption extends NameObj = NameObj> = {
+    mediaTypes?: MediaType[];
+    activityYears?: number[];
+    mediaFilters: ScopedMediaFilterOptions<TagOption>;
+};
+
+
 export type MediaFilterSearchSource =
     | { type: "tracking"; username: string }
-    | { type: "collection"; collectionId: number; library?: "in" | "out" };
+    | { type: "dynamicList"; listId: number }
+    | { type: "collection"; collectionId: number; library?: "in" | "out" }
+    | { type: "activity"; username: string; year: string; month: string; view: ActivityPeriod; hiddenOnly?: boolean };
 
 
 export type MediaListData<TList> = {
@@ -33,12 +42,6 @@ export type MediaListData<TList> = {
         totalItems: number;
         availableSorting: string[];
     };
-}
-
-
-export type UserTag = {
-    totalCount: number;
-    tagName: string;
 };
 
 
@@ -46,4 +49,4 @@ export type ExportMediaList = {
     mediaName: string;
     externalApiId: string;
     releaseDate: string | null;
-}
+};

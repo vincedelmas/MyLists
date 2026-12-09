@@ -174,17 +174,21 @@ describe("collection and category media browsing", () => {
         expect(fromDetails).toEqual(fromStats);
     });
 
-it("uses the viewer's tracking data for collection filters and never the collection owner's", async () => {
-        const completed = await collections.getCollectionDetails(collectionId, "read", viewer, { status: Status.COMPLETED });
+    it("uses the viewer's tracking data for collection filters and never the collection owner's", async () => {
+        const completed = await collections.getCollectionDetails(collectionId, "read", viewer, { status: [Status.COMPLETED] });
         expect(completed.items.map(item => item.mediaId)).toEqual([1]);
-        const favorite = await collections.getCollectionDetails(collectionId, "read", viewer, { favorite: true, minRating: 8, tags: ["Viewer tag"] });
+        const favorite = await collections.getCollectionDetails(collectionId, "read", viewer, {
+            favorite: true, minRating: 8, mediaFilters: { movies: { tags: ["Viewer tag"] } },
+        });
         expect(favorite.items).toMatchObject([{ mediaId: 55, inUserList: true }]);
         const nonFavorites = await collections.getCollectionDetails(collectionId, "read", viewer, { favorite: false });
         expect(nonFavorites.total).toBe(54);
         expect(nonFavorites.items.some(item => item.mediaId === 1 && item.inUserList)).toBe(true);
         expect(nonFavorites.items.some(item => item.mediaId === 2 && !item.inUserList)).toBe(true);
         expect(nonFavorites.items.some(item => item.mediaId === 55)).toBe(false);
-        const foreignTag = await collections.getCollectionDetails(collectionId, "read", viewer, { tags: ["Owner secret"] });
+        const foreignTag = await collections.getCollectionDetails(collectionId, "read", viewer, {
+            mediaFilters: { movies: { tags: ["Owner secret"] } },
+        });
         expect(foreignTag.total).toBe(0);
         const out = await collections.getCollectionDetails(collectionId, "read", viewer, { library: "out" });
         expect(out.total).toBe(53);
@@ -197,21 +201,21 @@ it("uses the viewer's tracking data for collection filters and never the collect
         ]).run();
         const filters: MediaBrowseFilters = { mediaFilters: { movies: { actors: ["Rare actor"], directors: ["Test director"] } } };
         const result = await collections.getCollectionDetails(collectionId, "read", viewer, filters);
-        expect(result).toMatchObject({ total: 1, items: [{ mediaId: 55, orderIndex: 55 }], filterOptions: { mediaFilters: {} } });
-        const ordinary = await createMediaListQueries(moviesServerDefinition).getMediaList(undefined, 2, filters.mediaFilters!.movies!);
+        expect(result).toMatchObject({ total: 1, items: [{ mediaId: 55, orderIndex: 55 }] });
+        const ordinary = await createMediaListQueries(moviesServerDefinition).getMediaList(undefined, 2, { mediaFilters: filters.mediaFilters });
         expect(ordinary.items.map(item => item.mediaId)).toEqual([55]);
 
         const before = CollectionsRepository.getCollectionById(collectionId)!.viewCount;
-        const options = await collections.getCollectionDetails(collectionId, "read", toActor(), {}, true);
-        expect(options.filterOptions).not.toHaveProperty("mediaFilters.movies.actors");
+        const options = await collections.getCollectionFilterOptions(collectionId, toActor());
+        expect(options).not.toHaveProperty("mediaFilters.movies.actors");
         const search = { collectionId, mediaType: MediaType.MOVIES, field: "actors" as const, query: "actor" };
         expect(collections.searchCollectionFilters(search, toActor())).toEqual([
             { name: "Rare actor" }, { name: "Test actor" }, { name: "Test actor alternate" }, { name: "Untracked actor" },
         ]);
         expect(collections.searchCollectionFilters({ ...search, query: "Untracked", library: "out" }, viewer)).toEqual([{ name: "Untracked actor" }]);
         expect(collections.searchCollectionFilters({ ...search, query: "Untracked", library: "in" }, viewer)).toEqual([]);
-        expect(options.filterOptions.genres).toEqual(["Drama", "Rare", "Science fiction"]);
-        expect(options.filterOptions.tags).toEqual([]);
+        expect(options.mediaFilters.movies?.genres).toEqual([{ name: "Drama" }, { name: "Rare" }, { name: "Science fiction" }]);
+        expect(options.mediaFilters.movies?.tags).toEqual([]);
         expect(CollectionsRepository.getCollectionById(collectionId)!.viewCount).toBe(before);
         expect(() => createMediaBrowseQueryParts(getServerMediaDefinition(MediaType.GAMES), {
             mediaFilters: { games: { platforms: [GamesPlatformsEnum.PC] } },
@@ -230,10 +234,13 @@ it("filters stored viewer comments without reading the collection owner's commen
 
     it("allows guest catalogue filters but rejects personal filters and sorting", async () => {
         const guest = toActor();
-        const catalog = await collections.getCollectionDetails(collectionId, "read", guest, { genres: ["Rare"], sorting: "title_desc", tags: [] });
+        const catalog = await collections.getCollectionDetails(collectionId, "read", guest, {
+            mediaFilters: { movies: { genres: ["Rare"] } }, sorting: "title_desc",
+        });
         expect(catalog.total).toBe(1);
         const personal: MediaBrowseFilters[] = [
-            { library: "out" }, { status: Status.COMPLETED }, { favorite: false }, { tags: ["Viewer tag"] },
+            { library: "out" }, { status: [Status.COMPLETED] }, { favorite: false },
+            { mediaFilters: { movies: { tags: ["Viewer tag"] } } },
             { minRating: 0 }, { sorting: "rating_highest" }, { sorting: "added_oldest" },
         ];
         for (const filters of personal) {
@@ -241,11 +248,16 @@ it("filters stored viewer comments without reading the collection owner's commen
         }
     });
 
-it("keeps private collection authorization ahead of filtered item loading", async () => {
+    it("keeps private collection authorization ahead of filtered item loading", async () => {
         dbContext.db.update(schema.collections).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.collections.id, collectionId)).run();
         const before = CollectionsRepository.getCollectionById(collectionId)!.viewCount;
         await expect(collections.getCollectionDetails(collectionId, "read", viewer, { search: "original sentinel" }))
             .rejects.toMatchObject({ name: "UnauthorizedError", type: "private" });
         expect(CollectionsRepository.getCollectionById(collectionId)!.viewCount).toBe(before);
+    });
+
+    it("rejects anonymous hideCommon on tracking lists", async () => {
+        await expect(createMediaListQueries(moviesServerDefinition).getMediaList(undefined, 2, { hideCommon: true }))
+            .rejects.toThrow("Sign in");
     });
 });

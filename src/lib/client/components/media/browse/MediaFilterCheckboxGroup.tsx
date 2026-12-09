@@ -13,7 +13,7 @@ interface MediaFilterCheckboxProps {
 }
 
 
-export const MediaFilterCheckbox = ({ label, checked, disabled, onChange }: MediaFilterCheckboxProps) => {
+const MediaFilterCheckbox = ({ label, checked, disabled, onChange }: MediaFilterCheckboxProps) => {
     const fieldId = useId();
 
     return (

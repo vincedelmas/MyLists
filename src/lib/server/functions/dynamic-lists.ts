@@ -1,4 +1,4 @@
-import {DenialReason} from "@/lib/utils/enums";
+import {DenialReason, type MediaType} from "@/lib/utils/enums";
 import {toActor} from "@/lib/server/authorization";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
@@ -7,8 +7,57 @@ import {mcpRequestContext} from "@/lib/server/core/mcp/tool-context";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {dynamicListsRepository} from "@/lib/server/domain/dynamic-lists/dynamic-lists.repository";
 import {optionalMediaAuthMiddleware, requiredMediaReadMiddleware, requiredMediaWriteMiddleware} from "@/lib/server/middlewares/media-authentication";
-import {getDynamicListEditorFilterOptions, getDynamicListResults, getDynamicListSummary} from "@/lib/server/domain/dynamic-lists/dynamic-lists.queries";
-import {dynamicListDetailsSchema, dynamicListIdSchema, dynamicListPreviewSchema, dynamicListSpecSchema, dynamicListUpdateSchema} from "@/lib/schemas/dynamic-lists.schema";
+import {
+    getDynamicListEditorFilterOptions,
+    getDynamicListFilterOptions,
+    getDynamicListResults,
+    getDynamicListSummary,
+    searchDynamicListFilters,
+} from "@/lib/server/domain/dynamic-lists/dynamic-lists.queries";
+import {
+    dynamicListDetailsSchema,
+    dynamicListFilterSearchSchema,
+    dynamicListIdSchema,
+    dynamicListPreviewSchema,
+    dynamicListSpecSchema,
+    dynamicListUpdateSchema,
+} from "@/lib/schemas/dynamic-lists.schema";
+
+
+const resolveDynamicListAccess = async (id: number, currentUser?: Parameters<typeof toActor>[0]) => {
+    const access = mcpRequestContext.getStore();
+    if (access) {
+        return {
+            isOwner: true,
+            ownerId: access.userId,
+            viewerId: access.userId,
+            activeMediaTypes: [] as MediaType[],
+            owner: { username: access.username },
+            view: dynamicListsRepository.get(access.userId, id),
+        };
+    }
+
+    const owner = dynamicListsRepository.getOwner(id);
+    const isOwner = currentUser?.id === owner.id;
+
+    if (!isOwner) {
+        const container = await getContainer();
+        const decision = await container.services.authorization.decideProfile(toActor(currentUser), owner);
+
+        if (!decision.allowed) {
+            throw new UnauthorizedError(decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private");
+        }
+    }
+
+    return {
+        isOwner,
+        ownerId: owner.id,
+        viewerId: currentUser?.id,
+        owner: { username: owner.username },
+        activeMediaTypes: owner.activeMediaTypes,
+        view: dynamicListsRepository.get(owner.id, id),
+    };
+};
 
 
 export const getDynamicLists = createServerFn({ method: "GET" })
@@ -37,37 +86,34 @@ export const getDynamicListEditorFilters = createServerFn({ method: "GET" })
 export const getDynamicList = createServerFn({ method: "GET" })
     .middleware([optionalMediaAuthMiddleware])
     .validator(dynamicListDetailsSchema)
-    .handler(async ({ data: { id, page, filters, includeFilterOptions }, context: { currentUser } }) => {
-        const access = mcpRequestContext.getStore();
-        if (access) {
-            const view = dynamicListsRepository.get(access.userId, id);
-
-            return {
-                isOwner: true, owner: { username: access.username },
-                activeMediaTypes: dynamicListsRepository.getOwner(id).activeMediaTypes,
-                view, results: getDynamicListResults(access.userId, view.spec, { page, filters, includeFilterOptions, viewerId: access.userId }),
-            };
-        }
-
-        const owner = dynamicListsRepository.getOwner(id);
-        const isOwner = currentUser?.id === owner.id;
-
-        if (!isOwner) {
-            const container = await getContainer();
-            const decision = await container.services.authorization.decideProfile(toActor(currentUser), owner);
-
-            if (!decision.allowed) {
-                throw new UnauthorizedError(decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private");
-            }
-        }
-
-        const view = dynamicListsRepository.get(owner.id, id);
+    .handler(async ({ data: { id, page, filters }, context: { currentUser } }) => {
+        const { isOwner, ownerId, viewerId, owner, activeMediaTypes, view } = await resolveDynamicListAccess(id, currentUser);
 
         return {
-            isOwner, owner: { username: owner.username },
-            activeMediaTypes: owner.activeMediaTypes,
-            view, results: getDynamicListResults(owner.id, view.spec, { page, filters, includeFilterOptions, viewerId: currentUser?.id }),
+            view,
+            owner,
+            isOwner,
+            activeMediaTypes,
+            results: getDynamicListResults(ownerId, view.spec, { page, filters, viewerId }),
         };
+    });
+
+
+export const getDynamicListFilters = createServerFn({ method: "GET" })
+    .middleware([optionalMediaAuthMiddleware])
+    .validator(dynamicListIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
+        const { ownerId, view } = await resolveDynamicListAccess(id, currentUser);
+        return getDynamicListFilterOptions(ownerId, view.spec);
+    });
+
+
+export const getDynamicListSearchFilters = createServerFn({ method: "GET" })
+    .middleware([optionalMediaAuthMiddleware])
+    .validator(dynamicListFilterSearchSchema)
+    .handler(async ({ data: { id, mediaType, field, query }, context: { currentUser } }) => {
+        const { ownerId, view } = await resolveDynamicListAccess(id, currentUser);
+        return searchDynamicListFilters(ownerId, view.spec, { mediaType, field, query });
     });
 
 
@@ -114,5 +160,3 @@ export const postDeleteDynamicList = createServerFn({ method: "POST" })
     .handler(({ data: { id }, context: { currentUser } }) => {
         return dynamicListsRepository.delete(currentUser.id, id);
     });
-
-

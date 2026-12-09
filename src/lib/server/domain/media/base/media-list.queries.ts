@@ -1,19 +1,19 @@
 import type {InferSelectModel} from "drizzle-orm";
 import {user} from "@/lib/server/database/schema";
+import {FormattedError} from "@/lib/utils/error-classes";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
-import {and, asc, count, eq, inArray, notInArray, sql} from "drizzle-orm";
-import {getMediaTagNames} from "@/lib/server/domain/media/base/media-tag.queries";
+import {and, asc, count, eq, inArray, notInArray} from "drizzle-orm";
 import {resolvePagination, resolveSorting} from "@/lib/server/database/pagination";
-import type {ExpandedListFilters, MediaListData} from "@/lib/types/media-list.types";
+import type {BrowseFilterOptions, MediaListData} from "@/lib/types/media-list.types";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import type {AnyMediaRepositoryDefinition, AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import {
+    collectStaticMediaFilterOptions,
     getMediaCommonFilterConditions,
-    getMediaMetadataFilterConditions,
-    getMediaMetadataFilterOptions,
     getMediaNameSearchCondition,
-    searchMediaMetadataFilterOptions
+    getMediaScopedFilterConditions,
+    searchMediaMetadataFilterOptions,
 } from "@/lib/server/domain/media/base/media-filters.queries";
 
 
@@ -34,47 +34,30 @@ export const getMediaListSelection = <TRepoDef extends AnyMediaRepositoryDefinit
 
 export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(serverDefinition: TDef) => {
     const { repository: definition, identity: { mediaType } } = serverDefinition;
-    const { listQuery, tables: { listTable, mediaTable, genreTable } } = definition;
+    const { listQuery, tables: { listTable, mediaTable } } = definition;
+
+    const getUserMediaIdsSql = (userId: number) => getDbClient()
+        .select({ mediaId: listTable.mediaId })
+        .from(listTable)
+        .where(eq(listTable.userId, userId))
+        .getSQL();
 
     return {
-        async getListFilters(userId: number, metadataFields?: readonly MediaMetadataFilterKey[]): Promise<ExpandedListFilters> {
-            const genresPromise = definition.filters.common.genres
-                ? getDbClient()
-                    .selectDistinct({ name: sql<string>`${genreTable.name}` })
-                    .from(genreTable)
-                    .innerJoin(listTable, eq(listTable.mediaId, genreTable.mediaId))
-                    .where(eq(listTable.userId, userId))
-                    .orderBy(asc(genreTable.name))
-                : [];
-
-            const tagsPromise = definition.filters.common.tags
-                ? getMediaTagNames(mediaType, userId)
-                : [];
-
-            const [genres, tags] = await Promise.all([genresPromise, tagsPromise]);
-
-            const mediaIds = getDbClient()
-                .select({
-                    mediaId: listTable.mediaId
-                }).from(listTable)
-                .where(eq(listTable.userId, userId))
-                .getSQL();
-
-            return {
-                tags,
-                genres,
-                ...getMediaMetadataFilterOptions(definition, { mediaIds, userId }, metadataFields),
-            };
+        async getListFilters(userId: number): Promise<BrowseFilterOptions> {
+            return collectStaticMediaFilterOptions({
+                userId,
+                allUserTags: true,
+                includeActivityYears: true,
+                sources: [{
+                    mediaType,
+                    definition,
+                    mediaIds: getUserMediaIdsSql(userId),
+                }],
+            });
         },
 
         async getSearchListFilters(userId: number, query: string, field: MediaMetadataFilterKey) {
-            const mediaIds = getDbClient()
-                .select({ mediaId: listTable.mediaId })
-                .from(listTable)
-                .where(eq(listTable.userId, userId))
-                .getSQL();
-
-            return searchMediaMetadataFilterOptions(definition, { mediaIds, userId }, field, query);
+            return searchMediaMetadataFilterOptions(definition, { mediaIds: getUserMediaIdsSql(userId), userId }, field, query);
         },
 
         async getUserFavorites(userId: number, limit = 7) {
@@ -112,17 +95,18 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
             const { page, perPage, offset, limit } = resolvePagination({ page: args.page, perPage: args.perPage, defaultPerPage: 24 });
             const sortKeyName = resolveSorting(args.sorting, Object.keys(listQuery.sorts), listQuery.defaultSort);
             const selectedSort = listQuery.sorts[sortKeyName];
-            const filterArgs = { ...args, currentUserId, userId };
+
+            if (args.hideCommon && currentUserId === undefined) {
+                throw new FormattedError("Sign in to hide media in your own list.");
+            }
 
             const conditions = [
                 eq(listTable.userId, userId),
-                ...getMediaCommonFilterConditions(definition, {
-                    ...filterArgs, favorite: filterArgs.favorite === true ? true : undefined,
-                }, userId),
-                ...getMediaMetadataFilterConditions(definition, filterArgs, userId),
+                ...getMediaCommonFilterConditions(definition, args, userId),
+                ...getMediaScopedFilterConditions(definition, args.mediaFilters?.[mediaType], userId),
             ];
 
-            if (filterArgs.hideCommon && currentUserId && currentUserId !== userId) {
+            if (args.hideCommon && currentUserId && currentUserId !== userId) {
                 conditions.push(notInArray(listTable.mediaId, getDbClient()
                     .select({ mediaId: listTable.mediaId })
                     .from(listTable)
@@ -131,7 +115,6 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
 
             const whereClause = and(...conditions);
 
-            // Main query builder
             const finalQuery = getDbClient()
                 .select(getMediaListSelection(definition))
                 .from(listTable)
@@ -142,23 +125,19 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                 .limit(limit)
                 .offset(offset);
 
-            // Count query builder
             const countQueryBuilder = getDbClient()
                 .select({ count: count() })
                 .from(listTable)
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(whereClause);
 
-            // Execute query
             const [results, totalResult] = await Promise.all([finalQuery.execute(), countQueryBuilder.get()]);
 
-            // Calculate total pages
             const totalItems = totalResult?.count ?? 0;
             const totalPages = Math.ceil(totalItems / perPage);
 
-            // Fetch common IDs (if in filter)
             let commonIdsSet = new Set<number>();
-            if (currentUserId && currentUserId !== userId && !filterArgs.hideCommon && results.length > 0) {
+            if (currentUserId && currentUserId !== userId && !args.hideCommon && results.length > 0) {
                 const mediaIds = results.map(m => m.mediaId);
                 const commonMediaIdsResult = await getDbClient()
                     .select({ mediaId: listTable.mediaId })
@@ -168,7 +147,6 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                 commonIdsSet = new Set(commonMediaIdsResult.map(m => m.mediaId));
             }
 
-            // Process results - add `common` field and replace `imageCover` with user's `customCover`
             const processedResults = results.map(item => ({
                 ...item,
                 common: commonIdsSet.has(item.mediaId),

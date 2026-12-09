@@ -13,6 +13,7 @@ import {useConfirmBlocker} from "@/lib/client/hooks/use-confirm-blocker";
 import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {DynamicListPreview} from "@/lib/client/components/dynamic-lists/DynamicListPreview";
@@ -23,7 +24,7 @@ import {DynamicListMediaFilters} from "@/lib/client/components/dynamic-lists/Dyn
 import {DynamicListCommonFilters} from "@/lib/client/components/dynamic-lists/DynamicListCommonFilters";
 import {useSaveDynamicListMutation} from "@/lib/client/react-query/query-mutations/dynamic-lists.mutations";
 import {dynamicListEditorFiltersOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
-import {getMediaCommonFilterKeys, mergeScopedMediaFilter} from "@/lib/client/components/media/browse/media-filter.utils";
+import {finalizeScopedMediaFilters, mergeScopedMediaFilter} from "@/lib/client/components/media/browse/media-filter.utils";
 import {DynamicListEditorSection, DynamicListEditorSelect} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 
@@ -68,7 +69,6 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
     const activeMediaTypes = getActiveMediaTypes(currentUser!.settings);
     const filterMediaTypes = spec.mediaTypes === "all" ? activeMediaTypes : spec.mediaTypes;
 
-    const availableFilters = getMediaCommonFilterKeys(filterMediaTypes);
     const selectableMediaTypes = ALL_MEDIA_TYPES.filter(type => activeMediaTypes.includes(type)
         || (spec.mediaTypes !== "all" && spec.mediaTypes.includes(type)));
 
@@ -80,8 +80,23 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
         ev.preventDefault();
         if (saveMutation.isPending) return;
 
-        const result = dynamicListSpecSchema.safeParse(spec);
-        setErrors(result.success ? {} : Object.fromEntries(result.error.issues.map(i => [i.path.join("."), i.message])));
+        const normalizedSpec: DynamicListSpec = {
+            ...spec,
+            filters: {
+                ...spec.filters,
+                mediaFilters: finalizeScopedMediaFilters(spec.filters.mediaFilters),
+            },
+        };
+
+        const result = dynamicListSpecSchema.safeParse(normalizedSpec);
+        const nextErrors: Record<string, string> = {};
+        if (!result.success) {
+            for (const issue of result.error.issues) {
+                const path = issue.path.join(".");
+                if (!nextErrors[path]) nextErrors[path] = issue.message;
+            }
+        }
+        setErrors(nextErrors);
 
         if (result.success) {
             saveMutation.mutate(result.data, { onSuccess: saved => onSaved(saved.id) });
@@ -115,7 +130,7 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
                 }
             />
 
-            <form aria-label="Dynamic list editor" onSubmit={handleSubmit} className="flex flex-col gap-6">
+            <form aria-label="Dynamic list editor" noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:gap-8">
                     <FieldSet disabled={saveMutation.isPending} className="min-w-0 gap-5">
                         <FieldLegend className="sr-only">
@@ -140,7 +155,7 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
                                     List name
                                 </FieldLabel>
                                 <Input
-                                    maxLength={100}
+                                    maxLength={MEDIA_FILTER_NAME_MAX_LENGTH}
                                     value={spec.title}
                                     autoComplete="off"
                                     id={`${fieldId}-title`}
@@ -184,24 +199,22 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
                                     {errors.mediaTypes}
                                 </FieldError>
                             </FieldSet>
-                            {availableFilters.has("search") &&
-                                <Field data-invalid={!!errors["filters.search"]}>
-                                    <FieldLabel htmlFor={`${fieldId}-search`}>
-                                        Title contains
-                                    </FieldLabel>
-                                    <Input
-                                        maxLength={100}
-                                        placeholder="Any title"
-                                        id={`${fieldId}-search`}
-                                        value={spec.filters.search ?? ""}
-                                        aria-invalid={!!errors["filters.search"]}
-                                        onChange={event => updateFilters({ search: event.target.value.trim() ? event.target.value : undefined })}
-                                    />
-                                    <FieldError>
-                                        {errors["filters.search"]}
-                                    </FieldError>
-                                </Field>
-                            }
+                            <Field data-invalid={!!errors["filters.search"]}>
+                                <FieldLabel htmlFor={`${fieldId}-search`}>
+                                    Title contains
+                                </FieldLabel>
+                                <Input
+                                    maxLength={MEDIA_FILTER_NAME_MAX_LENGTH}
+                                    placeholder="Any title"
+                                    id={`${fieldId}-search`}
+                                    value={spec.filters.search ?? ""}
+                                    aria-invalid={!!errors["filters.search"]}
+                                    onChange={event => updateFilters({ search: event.target.value.trim() ? event.target.value : undefined })}
+                                />
+                                <FieldError>
+                                    {errors["filters.search"]}
+                                </FieldError>
+                            </Field>
                         </DynamicListEditorSection>
 
                         <MediaTypeFilterTabs
@@ -222,6 +235,7 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
                                     optionsError={filterOptions.isError}
                                     optionsLoading={filterOptions.isPending}
                                     genreOptions={filterOptions.data?.genres ?? []}
+                                    activityYears={filterOptions.data?.activityYears}
                                     onRetryOptions={() => void filterOptions.refetch()}
                                 />
                             }

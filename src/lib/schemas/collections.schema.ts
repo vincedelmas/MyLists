@@ -1,7 +1,9 @@
 import * as z from "zod";
 import {PrivacyType} from "@/lib/utils/enums";
-import {mediaBrowseFiltersSchema} from "@/lib/schemas/media-browse.schema";
+import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
+import {sanitizeMediaRangeFilters, withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
+import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
 import {
     coercedPositiveIntFieldSchema,
     mediaTypeFieldSchema,
@@ -9,7 +11,7 @@ import {
     optionalSearchFieldSchema,
     paginationSchema,
     positiveIntFieldSchema,
-    usernameFieldSchema
+    usernameFieldSchema,
 } from "@/lib/schemas/common.schema";
 
 
@@ -34,7 +36,7 @@ export const createCollectionSchema = z.object({
     description: z.string().trim().max(400, "Description cannot exceed 400 characters").optional().nullable(),
     title: z.string().trim()
         .min(3, "Title must be at least 3 characters long")
-        .max(100, "Title is too long (max 100 characters)"),
+        .max(MEDIA_FILTER_NAME_MAX_LENGTH, `Title is too long (max ${MEDIA_FILTER_NAME_MAX_LENGTH} characters)`),
 });
 
 export const updateCollectionSchema = createCollectionSchema.extend({
@@ -45,13 +47,19 @@ export const collectionIdSchema = z.object({
     collectionId: coercedPositiveIntFieldSchema,
 });
 
-export const collectionDetailsReadSchema = mediaBrowseFiltersSchema.extend({
-    includeFilterOptions: z.boolean().optional(),
+export const collectionDetailsReadSchema = withMediaRangeRefinements(mediaBrowseFiltersBaseSchema.extend({
     collectionId: coercedPositiveIntFieldSchema,
+}));
+
+export const collectionFilterOptionsSchema = z.strictObject({
+    collectionId: coercedPositiveIntFieldSchema,
+    library: mediaBrowseFiltersBaseSchema.shape.library,
 });
 
-export const collectionFilterSearchSchema = mediaListSearchFiltersSchema.extend(collectionIdSchema.shape).extend({
-    library: mediaBrowseFiltersSchema.shape.library,
+export const collectionFilterSearchSchema = z.strictObject({
+    ...mediaListSearchFiltersSchema.omit({ username: true }).shape,
+    ...collectionIdSchema.shape,
+    library: mediaBrowseFiltersBaseSchema.shape.library,
 });
 
 export const collectionsBrowseFiltersSchema = paginationSchema.extend({
@@ -64,13 +72,19 @@ export const userCollectionsSearchSchema = collectionsBrowseFiltersSchema.extend
     pinnedOnly: z.boolean().optional(),
 });
 
-export const collectionBrowseSearchSchema = mediaBrowseFiltersSchema.extend({
-    display: z.enum(["grid", "table"]).optional(),
-    sorting: mediaBrowseFiltersSchema.shape.sorting.catch(undefined),
-    fromCommunity: collectionsBrowseFiltersSchema.optional(),
+const collectionBrowseSearchBaseSchema = mediaBrowseFiltersBaseSchema.extend({
+    ...mediaBrowseSafeSearchShape,
+    page: paginationSchema.shape.page,
+    display: z.enum(["grid", "table"]).optional().catch(undefined),
+    library: mediaBrowseFiltersBaseSchema.shape.library.catch(undefined),
+    sorting: mediaBrowseFiltersBaseSchema.shape.sorting.catch(undefined),
+    mediaType: mediaBrowseFiltersBaseSchema.shape.mediaType.catch(undefined),
+    fromCommunity: collectionsBrowseFiltersSchema.optional().catch(undefined),
 });
 
-export const collectionNavigationSchema = collectionBrowseSearchSchema.pick({ fromCommunity: true });
+export const collectionBrowseSearchSchema = collectionBrowseSearchBaseSchema.transform(sanitizeMediaRangeFilters);
+
+export const collectionNavigationSchema = collectionBrowseSearchBaseSchema.pick({ fromCommunity: true });
 
 export const collectionMediaItemActionSchema = mediaTypeMediaIdSchema.extend({
     collectionId: coercedPositiveIntFieldSchema,

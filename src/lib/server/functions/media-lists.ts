@@ -41,25 +41,13 @@ export const getMediaListSF = createServerFn({ method: "GET" })
     });
 
 
-export const getTagsViewFn = createServerFn({ method: "GET" })
-    .middleware([activeMediaListAuthorizationMiddleware])
-    .validator(mediaTypeUsernameSchema)
-    .handler(async ({ data: { mediaType }, context: { user } }) => {
-        const targetUserId = user.id;
-        const container = await getContainer();
-        const mediaService = container.registries.mediaService.get(mediaType);
-
-        return mediaService.getTagsView(targetUserId);
-    });
-
-
 export const getMediaListFilters = createServerFn({ method: "GET" })
     .middleware([activeMediaListAuthorizationMiddleware])
     .validator(mediaListFiltersSchema)
-    .handler(async ({ data: { mediaType, metadataFields }, context: { user } }) => {
+    .handler(async ({ data: { mediaType }, context: { user } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);
-        return mediaService.getListFilters(user.id, metadataFields);
+        return mediaService.getListFilters(user.id);
     });
 
 

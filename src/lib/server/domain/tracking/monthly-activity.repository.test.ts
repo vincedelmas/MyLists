@@ -3,8 +3,9 @@ import Database from "bun:sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {user, userMediaMonthlyActivity, userMediaSettings} from "@/lib/server/database/schema";
-import {MediaType} from "@/lib/utils/enums";
+import {books, booksGenre, booksList, user, userMediaMonthlyActivity, userMediaSettings} from "@/lib/server/database/schema";
+import {seedMediaTags} from "@/lib/server/domain/media/tag-test-utils";
+import {MediaType, Status} from "@/lib/utils/enums";
 
 const dbContext = vi.hoisted(() => ({ db: undefined as any }));
 
@@ -231,5 +232,43 @@ describe("MonthlyActivityRepository", () => {
 
         expect(activities).toHaveLength(0);
         expect(mediaTypes).toEqual([]);
+    });
+
+    it("filters monthly activity by shared browse filters and exposes static filter options", async () => {
+        await db.insert(books).values([
+            { id: 10, apiId: "b10", name: "Incremental Book", pages: 200, imageCover: "10.jpg" },
+            { id: 11, apiId: "b11", name: "Other Book", pages: 150, imageCover: "11.jpg" },
+        ]);
+        await db.insert(booksList).values([
+            { userId: 1, mediaId: 10, status: Status.COMPLETED, favorite: true, rating: 9, customTitle: "Incremental Book", customPages: 200 },
+            { userId: 1, mediaId: 11, status: Status.IN_PROGRESS, favorite: false, rating: 6, customTitle: "Other Book", customPages: 150 },
+        ]);
+        await db.insert(booksGenre).values([
+            { mediaId: 10, name: "Fantasy" },
+            { mediaId: 11, name: "History" },
+        ]);
+        seedMediaTags(db, MediaType.BOOKS, [
+            { userId: 1, mediaId: 10, name: "incremental" },
+            { userId: 1, mediaId: 10, name: "2026-fav" },
+            { userId: 1, mediaId: 11, name: "incremental" },
+        ]);
+        await db.insert(userMediaMonthlyActivity).values([
+            { userId: 1, mediaType: MediaType.BOOKS, mediaId: 10, monthBucket: "2026-06", progressGained: 100 },
+            { userId: 1, mediaType: MediaType.BOOKS, mediaId: 11, monthBucket: "2026-06", progressGained: 50 },
+        ]);
+
+        const bothTags = await MonthlyActivityRepository.getPaginatedMonthlyActivities(1, {
+            startMonth: "2026-06",
+            endMonth: "2026-06",
+            status: [Status.COMPLETED],
+            mediaFilters: { books: { tags: ["incremental", "2026-fav"], tagsMatch: "all" } },
+        });
+        expect(bothTags.items.map(item => item.mediaId)).toEqual([10]);
+
+        const options = MonthlyActivityRepository.getActivityFilterOptions(1, [MediaType.BOOKS], {
+            startMonth: "2026-06", endMonth: "2026-06",
+        });
+        expect(options.mediaFilters.books?.genres).toEqual([{ name: "Fantasy" }, { name: "History" }]);
+        expect(options.mediaFilters.books?.tags).toEqual([{ name: "2026-fav" }, { name: "incremental" }]);
     });
 });

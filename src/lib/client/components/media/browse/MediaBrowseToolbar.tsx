@@ -1,7 +1,6 @@
 import {cn} from "@/lib/utils/classnames";
-import {Filter, Grid2X2, List} from "lucide-react";
+import {Grid2X2, List} from "lucide-react";
 import {ChangeEventHandler, ReactNode} from "react";
-import {Button} from "@/lib/client/components/ui/button";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
@@ -14,8 +13,8 @@ interface MediaBrowseToolbarProps {
     trailing?: ReactNode;
     searchLabel?: string;
     onGridClick: () => void;
+    filterControl?: ReactNode;
     searchPlaceholder?: string;
-    onFiltersClick?: () => void;
     onSearchChange: ChangeEventHandler<HTMLInputElement>;
     selects?: {
         key: string;
@@ -29,7 +28,7 @@ interface MediaBrowseToolbarProps {
 
 export const MediaBrowseToolbar = (props: MediaBrowseToolbarProps) => {
     const {
-        search, isGrid, actions, trailing, onGridClick, selects = [], onFiltersClick,
+        search, isGrid, actions, trailing, onGridClick, selects = [], filterControl,
         onSearchChange, searchLabel = "Search media", searchPlaceholder = "Search titles...",
     } = props;
 
@@ -71,12 +70,7 @@ export const MediaBrowseToolbar = (props: MediaBrowseToolbarProps) => {
                         </Select>
                     )}
                     <div className="flex items-center justify-between gap-3 max-sm:col-span-2">
-                        {onFiltersClick &&
-                            <Button variant="outline" onClick={onFiltersClick} title="Advanced filters">
-                                <Filter data-icon="inline-start"/>{" "}
-                                Filters
-                            </Button>
-                        }
+                        {filterControl}
 
                         <div className="ml-auto flex shrink-0 items-center gap-1">
                             <ViewModeToggle

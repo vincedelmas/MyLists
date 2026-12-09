@@ -7,10 +7,11 @@ import {InputGroup, InputGroupAddon, InputGroupInput} from "@/lib/client/compone
 interface SearchInputProps extends Omit<React.ComponentProps<typeof InputGroupInput>, "className" | "type"> {
     className?: string;
     inputClassName?: string;
+    trailing?: React.ReactNode;
 }
 
 
-export const SearchInput = ({ className, inputClassName, ...props }: SearchInputProps) => {
+export const SearchInput = ({ className, inputClassName, trailing, ...props }: SearchInputProps) => {
     return (
         <InputGroup className={className}>
             <InputGroupInput
@@ -21,6 +22,11 @@ export const SearchInput = ({ className, inputClassName, ...props }: SearchInput
             <InputGroupAddon>
                 <Search aria-hidden="true"/>
             </InputGroupAddon>
+            {trailing &&
+                <InputGroupAddon align="inline-end">
+                    {trailing}
+                </InputGroupAddon>
+            }
         </InputGroup>
     );
 };

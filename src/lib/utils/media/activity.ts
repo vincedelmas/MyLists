@@ -6,6 +6,33 @@ import {shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date
 import type {ActivityCorrectionAllocation, ActivityCorrectionPreview} from "@/lib/types/activity.types";
 
 
+export type ActivityPeriodFilter = {
+    year?: number;
+    endMonth?: string;
+    startMonth?: string;
+};
+
+
+export const isActivityFilterActive = (activity?: ActivityPeriodFilter): activity is ActivityPeriodFilter => {
+    return Boolean(activity && (activity.year !== undefined || activity.startMonth || activity.endMonth));
+};
+
+
+export const normalizeActivityFilter = (activity?: ActivityPeriodFilter): ActivityPeriodFilter | undefined => {
+    if (!activity) return undefined;
+
+    const startMonth = activity.startMonth?.trim() || undefined;
+    const endMonth = activity.endMonth?.trim() || undefined;
+    const next: ActivityPeriodFilter = {
+        ...(activity.year !== undefined && { year: activity.year }),
+        ...(startMonth && { startMonth }),
+        ...(endMonth && { endMonth }),
+    };
+
+    return isActivityFilterActive(next) ? next : undefined;
+};
+
+
 export const allocateActivityCorrection = (preview: ActivityCorrectionPreview, startMonth?: string): ActivityCorrectionAllocation => {
     let unrecordedRedo = preview.redoRemoved;
     let unrecordedProgress = preview.progressRemoved;

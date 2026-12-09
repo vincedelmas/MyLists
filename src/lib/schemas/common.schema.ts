@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
-import {MAX_IMAGE_BYTES} from "@/lib/utils/constants";
+import {MAX_IMAGE_BYTES, MAX_MEDIA_FILTER_VALUES, MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 
 
 export type SearchType = z.infer<typeof searchTypeSchema>;
@@ -34,7 +34,9 @@ export const sortingFieldSchema = z.string().optional().catch(undefined);
 export const coercedPositiveIntFieldSchema = z.coerce.number().int().positive();
 export const optionalSearchFieldSchema = z.string().optional().catch(undefined);
 export const optionalTrimmedSearchFieldSchema = z.string().trim().optional().catch(undefined);
-export const optionalCoercedBooleanFieldSchema = z.coerce.boolean().optional().catch(undefined);
+export const coercedBooleanFieldSchema = z.preprocess(v => (v === "true" ? true : v === "false" ? false : v), z.boolean());
+export const optionalCoercedBooleanFieldSchema = coercedBooleanFieldSchema.optional().catch(undefined);
+export const mediaFilterNamesSchema = z.array(z.string().trim().min(1).max(MEDIA_FILTER_NAME_MAX_LENGTH)).max(MAX_MEDIA_FILTER_VALUES);
 
 
 export const mediaTypeApiIdSchema = z.object({

@@ -4,12 +4,18 @@ import {ActivityKind, MediaType} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {resolvePagination} from "@/lib/server/database/pagination";
 import type {ActivitySort, UpdateMonthlyActivity} from "@/lib/schemas";
-import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
+import {getMediaDefinition, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import {dateFromUTCInput, monthBucketFromDateInput} from "@/lib/utils/formatting/date";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {user, userMediaMonthlyActivity, userMediaSettings} from "@/lib/server/database/schema";
 import type {ActivityCorrectionAllocation, LogMonthlyActivity, PaginatedMonthlyActivityFilter} from "@/lib/types/activity.types";
-import {and, asc, count, desc, eq, exists, getTableColumns, gt, gte, inArray, isNull, like, lte, ne, or, SQL, sql, sum} from "drizzle-orm";
+import {and, asc, count, desc, eq, exists, getTableColumns, gt, gte, inArray, isNull, lte, ne, or, SQL, sql, sum} from "drizzle-orm";
+import {
+    collectStaticMediaFilterOptions,
+    getMediaCommonFilterConditions,
+    getMediaScopedFilterConditions,
+    searchMediaMetadataFilterOptions,
+} from "@/lib/server/domain/media/base/media-filters.queries";
 
 
 const BULK_IMPORT_GRACE_MONTHS = 2;
@@ -60,50 +66,57 @@ const getFilteredActivityConditions = (userId: number, filters: PaginatedMonthly
         }
     }
 
-    const search = filters.search?.trim();
-    if (search) {
-        const pattern = `%${search}%`;
+    const mediaTypes = filters.mediaType ? [filters.mediaType] : Object.values(MediaType);
+    const perTypeMatches = mediaTypes.map((mediaType) => {
+        const definition = getServerMediaDefinition(mediaType).repository;
+        const { mediaTable, listTable } = definition.tables;
+        const mediaConditions = [
+            ...getMediaCommonFilterConditions(definition, filters, userId),
+            ...getMediaScopedFilterConditions(definition, filters.mediaFilters?.[mediaType], userId),
+        ];
 
-        const mediaTypes = filters.mediaType
-            ? [filters.mediaType]
-            : Object.values(MediaType);
+        if (mediaConditions.length === 0) {
+            return { filtered: false, condition: eq(userMediaMonthlyActivity.mediaType, mediaType) };
+        }
 
-        const searchConditions = mediaTypes.map((mediaType) => {
-            const { mediaTable, listTable } = getServerMediaDefinition(mediaType).repository.tables;
-            const nameCondition = like(mediaTable.name, pattern);
-
-            const mediaMatch = exists(getDbClient()
-                .select({ id: mediaTable.id })
-                .from(mediaTable)
-                .where(and(
-                    eq(mediaTable.id, userMediaMonthlyActivity.mediaId),
-                    mediaTable.originalName
-                        ? or(nameCondition, like(mediaTable.originalName, pattern))
-                        : nameCondition,
-                )));
-
-            const customTitleMatch = listTable.customTitle
-                ? exists(getDbClient()
-                    .select({ id: listTable.id })
-                    .from(listTable)
-                    .where(and(
-                        eq(listTable.userId, userId),
-                        eq(listTable.mediaId, userMediaMonthlyActivity.mediaId),
-                        like(listTable.customTitle, pattern),
-                    )))
-                : undefined;
-
-            return and(
+        return {
+            filtered: true,
+            condition: and(
                 eq(userMediaMonthlyActivity.mediaType, mediaType),
-                customTitleMatch ? or(mediaMatch, customTitleMatch) : mediaMatch,
-            );
-        });
+                exists(getDbClient()
+                    .select({ id: mediaTable.id })
+                    .from(mediaTable)
+                    .leftJoin(listTable, and(eq(listTable.mediaId, mediaTable.id), eq(listTable.userId, userId)))
+                    .where(and(eq(mediaTable.id, userMediaMonthlyActivity.mediaId), ...mediaConditions))),
+            )!,
+        };
+    });
 
-        conditions.push(or(...searchConditions)!);
+    if (perTypeMatches.some(entry => entry.filtered)) {
+        const typeConditions = perTypeMatches.map(entry => entry.condition);
+        conditions.push(typeConditions.length > 1 ? or(...typeConditions)! : typeConditions[0]);
     }
 
     return conditions;
 };
+
+
+const getActivityMediaIdsSql = (
+    userId: number,
+    scope: { startMonth: string; endMonth: string; hiddenOnly?: boolean },
+    mediaType: MediaType,
+) => getDbClient()
+    .selectDistinct({ mediaId: userMediaMonthlyActivity.mediaId })
+    .from(userMediaMonthlyActivity)
+    .innerJoin(userMediaSettings, activeMediaSettingsJoin)
+    .where(and(
+        eq(userMediaMonthlyActivity.userId, userId),
+        eq(userMediaMonthlyActivity.mediaType, mediaType),
+        gte(userMediaMonthlyActivity.monthBucket, scope.startMonth),
+        lte(userMediaMonthlyActivity.monthBucket, scope.endMonth),
+        eq(userMediaMonthlyActivity.hidden, scope.hiddenOnly === true),
+    ))
+    .getSQL();
 
 
 const getActivitySort = (sort: ActivitySort, grouped = false): { value: SQL; direction: SQL } => {
@@ -352,6 +365,34 @@ export class MonthlyActivityRepository {
             .orderBy(asc(userMediaMonthlyActivity.mediaType));
 
         return rows.map((row) => row.mediaType);
+    }
+
+    static getActivityFilterOptions(
+        userId: number,
+        mediaTypes: MediaType[],
+        scope: { startMonth: string; endMonth: string; hiddenOnly?: boolean },
+    ) {
+        return collectStaticMediaFilterOptions({
+            userId,
+            includeActivityYears: false,
+            sources: mediaTypes.map(mediaType => ({
+                mediaType,
+                definition: getServerMediaDefinition(mediaType).repository,
+                mediaIds: getActivityMediaIdsSql(userId, scope, mediaType),
+            })),
+        });
+    }
+
+    static searchActivityFilters(
+        userId: number,
+        scope: { startMonth: string; endMonth: string; hiddenOnly?: boolean },
+        mediaType: MediaType,
+        field: MediaMetadataFilterKey,
+        query: string,
+    ) {
+        const definition = getServerMediaDefinition(mediaType).repository;
+        const mediaIds = getActivityMediaIdsSql(userId, scope, mediaType);
+        return searchMediaMetadataFilterOptions(definition, { mediaIds, userId }, field, query);
     }
 
     static async getPaginatedMonthlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {

@@ -14,6 +14,22 @@ export const PLAYTIME_MAX_MINUTES = 15000 * 60;
 
 export const MIN_ACTIVITY_DATE = "1900-01-01";
 
+export const MIN_ACTIVITY_YEAR = 1900;
+
+export const MAX_ACTIVITY_YEAR = 9999;
+
+export const MEDIA_RATING_MIN = 0;
+
+export const MEDIA_RATING_MAX = 10;
+
+export const MAX_MEDIA_FILTER_VALUES = 20;
+
+export const MEDIA_FILTER_NAME_MAX_LENGTH = 100;
+
+export const DYNAMIC_LIST_MIN_RELATIVE_MONTHS = 1;
+
+export const DYNAMIC_LIST_MAX_RELATIVE_MONTHS = 120;
+
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;

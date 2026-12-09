@@ -5,7 +5,13 @@ import type {McpAccess} from "@/lib/server/core/mcp/tool-context";
 import {PrivacyType, RoleType, SocialState} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
-import {getDynamicList, getDynamicListEditor, getDynamicListEditorFilters, previewDynamicListSummary} from "./dynamic-lists";
+import {
+    getDynamicList,
+    getDynamicListEditor,
+    getDynamicListEditorFilters,
+    getDynamicListFilters,
+    previewDynamicListSummary,
+} from "./dynamic-lists";
 
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     getOwner: vi.fn(),
     getView: vi.fn(),
     getResults: vi.fn(),
+    getFilters: vi.fn(),
     getSummary: vi.fn(),
     getEditorFilters: vi.fn(),
     getFollowingStatus: vi.fn(),
@@ -85,7 +92,9 @@ vi.mock("@/lib/server/domain/dynamic-lists/dynamic-lists.repository", () => ({
 vi.mock("@/lib/server/domain/dynamic-lists/dynamic-lists.queries", () => ({
     getDynamicListResults: mocks.getResults,
     getDynamicListSummary: mocks.getSummary,
+    getDynamicListFilterOptions: mocks.getFilters,
     getDynamicListEditorFilterOptions: mocks.getEditorFilters,
+    searchDynamicListFilters: vi.fn(),
 }));
 
 const view = {
@@ -122,7 +131,7 @@ describe("canonical dynamic list access", () => {
             view, isOwner: true, owner: { username: "view-owner" },
         });
         expect(mocks.getContainer).not.toHaveBeenCalled();
-        expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, { page: 1, filters: undefined, includeFilterOptions: undefined, viewerId: 10 });
+        expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, { page: 1, filters: undefined, viewerId: 10 });
     });
 
     it("authorizes lazy facet options and passes the actual visitor for common-media filtering", async () => {
@@ -130,13 +139,15 @@ describe("canonical dynamic list access", () => {
         mocks.owner.privacy = PrivacyType.PRIVATE;
         mocks.getFollowingStatus.mockReturnValue({ status: SocialState.ACCEPTED });
         const filters = { hideCommon: true, mediaFilters: { movies: { actors: ["Actor"] } } };
-        await getDynamicList({ data: { id: 30, includeFilterOptions: true, filters } });
+        await getDynamicList({ data: { id: 30, filters } });
         expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, {
-            page: 1, filters, viewerId: 20, includeFilterOptions: true,
+            page: 1, filters, viewerId: 20,
         });
+        await getDynamicListFilters({ data: { id: 30 } });
+        expect(mocks.getFilters).toHaveBeenCalledWith(10, view.spec);
         mocks.getFollowingStatus.mockReturnValue(null);
-        await expect(getDynamicList({ data: { id: 30, includeFilterOptions: true } })).rejects.toMatchObject({ name: "UnauthorizedError" });
-        expect(mocks.getResults).toHaveBeenCalledTimes(1);
+        await expect(getDynamicListFilters({ data: { id: 30 } })).rejects.toMatchObject({ name: "UnauthorizedError" });
+        expect(mocks.getFilters).toHaveBeenCalledTimes(1);
     });
 
     it("loads editor records for their owner and hides even pinned records from other users", async () => {
@@ -176,7 +187,7 @@ describe("canonical dynamic list access", () => {
             view, isOwner: false, owner: { username: "view-owner" },
         });
         expect(mocks.getView).toHaveBeenCalledWith(10, 30);
-        expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, { page: 2, filters: undefined, includeFilterOptions: undefined, viewerId: undefined });
+        expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, { page: 2, filters: undefined, viewerId: undefined });
     });
 
     it.each([null, 1])("requires sign-in for restricted profile views with pin position %s", async profilePosition => {
@@ -230,7 +241,7 @@ describe("canonical dynamic list access", () => {
         mocks.owner.id = 20;
         view.profilePosition = null;
         await expect(getDynamicList({ data: { id: 30 } })).resolves.toMatchObject({ isOwner: true, owner: { username: "assistant-owner" } });
-        expect(mocks.getResults).toHaveBeenCalledWith(20, view.spec, { page: 1, filters: undefined, includeFilterOptions: undefined, viewerId: 20 });
+        expect(mocks.getResults).toHaveBeenCalledWith(20, view.spec, { page: 1, filters: undefined, viewerId: 20 });
     });
 
 });

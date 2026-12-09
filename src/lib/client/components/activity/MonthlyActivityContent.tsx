@@ -1,11 +1,11 @@
 import {useState} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Label} from "@/lib/client/components/ui/label";
-import {useSuspenseQuery} from "@tanstack/react-query";
 import {Switch} from "@/lib/client/components/ui/switch";
 import {Button} from "@/lib/client/components/ui/button";
 import {ActivityKind, MediaType} from "@/lib/utils/enums";
 import {CalendarDays, History, LayoutGrid, Plus} from "lucide-react";
+import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
@@ -14,12 +14,12 @@ import type {ActivitySort, MonthlyActivitySearch} from "@/lib/schemas";
 import {CalendarNav} from "@/lib/client/components/activity/CalendarNav";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {formatMonth, formatMonthYear} from "@/lib/utils/formatting/date";
+import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {formatMinutes, formatNumber} from "@/lib/utils/formatting/number";
 import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
-import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {MediaCardEditAction} from "@/lib/client/components/media/base/MediaCardEditAction";
 import {MonthlyActivityStats} from "@/lib/client/components/activity/MonthlyActivityStats";
 import {MonthlyActivityTable} from "@/lib/client/components/activity/MonthlyActivityTable";
@@ -28,8 +28,17 @@ import type {MonthlyActivityEditor, MonthlyActivityOccurrence} from "@/lib/types
 import {MonthlyActivityAddDialog} from "@/lib/client/components/activity/MonthlyActivityAddDialog";
 import {MonthlyActivityEditDialog} from "@/lib/client/components/activity/MonthlyActivityEditDialog";
 import {MonthlyActivityStatusIcons} from "@/lib/client/components/activity/MonthlyActivityStatusIcons";
-import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/react-query/query-options";
 import {YearlyActivityOccurrencesDialog} from "@/lib/client/components/activity/YearlyActivityOccurrencesDialog";
+import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
+import {ACTIVITY_KIND_OPTIONS, createToolbarMediaTypeSelect} from "@/lib/client/components/media/browse/media-browse.config";
+import {monthlyActivityFilterOptionsQuery, monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/react-query/query-options";
+import {
+    EMPTY_ADVANCED_FILTERS,
+    pickAdvancedBrowseFilters,
+    pruneFiltersForMediaTypes,
+    type MediaBrowseFilterKey,
+    type MediaBrowseFilterScope,
+} from "@/lib/client/components/media/browse/media-filter.utils";
 import {
     MediaCard,
     MediaCardDetails,
@@ -43,15 +52,7 @@ import {
 } from "@/lib/client/components/media/base/MediaCard";
 
 
-const activityKindFilters: { label: string, value: ActivityKind }[] = [
-    { label: "All summaries", value: ActivityKind.ALL },
-    { label: "Completed", value: ActivityKind.COMPLETED },
-    { label: "Progressed", value: ActivityKind.PROGRESSED },
-    { label: "Re-experienced", value: ActivityKind.REDO },
-];
-
-
-const activitySortItems: { label: string, value: ActivitySort }[] = [
+const activitySortItems: { label: string; value: ActivitySort }[] = [
     { label: "Latest activity", value: "latest" },
     { label: "Oldest activity", value: "oldest" },
     { label: MEDIA_SORT_DEFINITIONS.title_asc.label, value: "title_asc" },
@@ -81,51 +82,111 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
 
     const apiData = useSuspenseQuery(activityQueryOptions).data;
     const activityStats = useSuspenseQuery(activityStatsQueryOptions).data;
-    const mediaTypeFilters = createMediaSelectItems(apiData.mediaTypes, { leading: "all", leadingLabel: "All types" });
 
     const { page, view, display, sort, activeTab, hiddenOnly, activityKind, year, month, search = "" } = filters;
+    const trimmedSearch = search.trim() || undefined;
+
+    const sheetMediaTypes = activeTab === "all"
+        ? apiData.mediaTypes
+        : apiData.mediaTypes.filter(type => type === activeTab);
+    const canFilter = sheetMediaTypes.length > 0;
+
+    const browse = useBrowseFilters({
+        includeStatus: true,
+        scopeTypes: activeTab !== "all" ? [activeTab] : undefined,
+        filters: {
+            page,
+            ...pickAdvancedBrowseFilters(filters),
+            search: trimmedSearch,
+            mediaType: activeTab !== "all" ? activeTab : undefined,
+        },
+    });
+
+    const filterOptionsQuery = useQuery({
+        ...monthlyActivityFilterOptionsQuery(username, { year, month, view, hiddenOnly }),
+        enabled: browse.open && canFilter,
+    });
 
     const activeMediaTypes = currentUser
         ? getActiveMediaTypes(currentUser.settings)
         : apiData.mediaTypes;
 
     const handleFilterChange = (next: Partial<MonthlyActivitySearch>) => {
-        void updateFilters({ page: 1, ...next });
+        return updateFilters({ page: 1, ...next });
+    };
+
+    const handleFilterRemove = (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => {
+        if (key === "mediaType") {
+            void handleFilterChange({ activeTab: "all" });
+            return;
+        }
+        if (key === "search") {
+            void handleFilterChange({ search: undefined });
+            return;
+        }
+        const { mediaType: _mt, library: _lib, hideCommon: _hc, activity: _act, ...patch } = browse.removeFilter(key, scope);
+        void handleFilterChange(patch);
     };
 
     const handleOccurrenceSelect = (occurrence: MonthlyActivityOccurrence) => {
         const [year, month] = occurrence.monthBucket.split("-");
         setOccurrencesActivity(null);
-        handleFilterChange({ year, month, view: "month" });
+        void handleFilterChange({ year, month, view: "month" });
     };
 
-    const periodLabel = view === "year"
-        ? year
-        : `${formatMonth(month)} ${year}`;
+    const periodLabel = view === "year" ? year : `${formatMonth(month)} ${year}`;
+    const hasActiveFilters = browse.activeCount > 0 || activeTab !== "all" || activityKind !== ActivityKind.ALL || !!trimmedSearch;
 
     const calendarNavigation = (
         <CalendarNav
             view={view}
             activeYear={Number(year)}
             activeMonth={Number(month)}
-            onDateChange={(year, month, nextView) => handleFilterChange({
-                year, month, view: nextView, activeTab: "all",
-            })}
+            onDateChange={(year, month, nextView) => handleFilterChange({ year, month, view: nextView, activeTab: "all" })}
         />
     );
 
-    const activityContent = (
-        <>
-            <MonthlyActivityStats
-                stats={activityStats}
+    const filterControl = canFilter ? (
+        <MediaBrowseFilterMenu
+            personal={true}
+            open={browse.open}
+            showActivityFilter={false}
+            onOpenChange={browse.setOpen}
+            filters={browse.scopedFilters}
+            error={filterOptionsQuery.error}
+            activeCount={browse.activeCount}
+            isPending={filterOptionsQuery.isPending}
+            onRetry={() => void filterOptionsQuery.refetch()}
+            options={{ mediaFilters: {}, ...filterOptionsQuery.data, mediaTypes: sheetMediaTypes }}
+            searchSource={{ type: "activity", username, year, month, view, hiddenOnly }}
+            onApply={({ hideCommon: _hc, activity: _act, ...next }) => handleFilterChange(next)}
+        />
+    ) : undefined;
+
+    return (
+        <div className="mb-8 flex flex-col pt-8">
+            <PageHeader
+                eyebrow="Month by month"
+                asideIcon={CalendarDays}
+                asideValue={periodLabel}
+                eyebrowIcon={CalendarDays}
+                asideLabel="Current period"
+                navigation={calendarNavigation}
+                title={`${username}'s activity`}
+                description={`See what ${username} watched, read, played, month by month.`}
             />
+
+            <MonthlyActivityStats stats={activityStats}/>
+
             <section className="pt-6">
                 <MediaBrowseToolbar
                     search={localSearch}
                     isGrid={display === "grid"}
+                    filterControl={filterControl}
                     onSearchChange={handleInputChange}
                     searchLabel="Search recorded activity"
                     onGridClick={() => updateFilters({ display: display === "grid" ? "table" : "grid" })}
+                    trailing={<QuickActions username={username} mediaType={activeTab === "all" ? undefined : activeTab}/>}
                     searchPlaceholder={view === "year"
                         ? `Search ${year} activity by title...`
                         : "Search monthly activity by title..."
@@ -134,17 +195,20 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                         {
                             key: "kind",
                             value: activityKind,
-                            items: activityKindFilters,
+                            items: [...ACTIVITY_KIND_OPTIONS],
                             label: "Filter by activity kind",
                             onChange: (value: string) => handleFilterChange({ activityKind: value as ActivityKind }),
                         },
-                        {
-                            value: activeTab,
-                            key: "media-type",
-                            items: mediaTypeFilters,
-                            label: "Filter by media type",
-                            onChange: (value: string) => handleFilterChange({ activeTab: value as MediaType | "all" }),
-                        },
+                        createToolbarMediaTypeSelect(
+                            apiData.mediaTypes,
+                            activeTab === "all" ? undefined : activeTab,
+                            nextMediaType => {
+                                void handleFilterChange({
+                                    activeTab: nextMediaType ?? "all",
+                                    ...pruneFiltersForMediaTypes(filters, nextMediaType ? [nextMediaType] : undefined),
+                                });
+                            },
+                        ),
                         {
                             key: "sort",
                             value: sort,
@@ -163,7 +227,7 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                                 <Switch
                                     id="hidden-only"
                                     checked={hiddenOnly}
-                                    onCheckedChange={checked => handleFilterChange({ hiddenOnly: checked })}
+                                    onCheckedChange={checked => handleFilterChange({ hiddenOnly: checked, activeTab: "all" })}
                                 />
                                 <Label htmlFor="hidden-only" className="whitespace-nowrap text-sm">
                                     Hidden only
@@ -177,27 +241,34 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                     <BrowseAppliedFilters
                         total={apiData.total}
                         totalPages={apiData.pages}
-                        filters={{ page, search, mediaType: activeTab !== "all" ? activeTab : undefined }}
-                        onRemove={key => handleFilterChange(key === "search" ? { search: undefined } : { activeTab: "all" })}
-                        onReset={() => handleFilterChange({
-                            hiddenOnly: false,
-                            search: undefined,
-                            activityKind: ActivityKind.ALL,
-                            activeTab: "all",
-                        })}
+                        hasCustomSort={sort !== "latest"}
+                        filters={browse.scopedFilters}
+                        onRemove={handleFilterRemove}
+                        singleMediaType={sheetMediaTypes.length === 1 ? sheetMediaTypes[0] : undefined}
+                        onReset={() => {
+                            const { hideCommon: _hc, activity: _act, ...browseReset } = EMPTY_ADVANCED_FILTERS;
+                            void handleFilterChange({
+                                ...browseReset,
+                                sort: "latest",
+                                activeTab: "all",
+                                search: undefined,
+                                hiddenOnly: false,
+                                activityKind: ActivityKind.ALL,
+                            });
+                        }}
                         additionalGroups={[
                             ...(activityKind !== ActivityKind.ALL ? [{
                                 key: "activityKind", label: "Activity", items: [{
                                     key: activityKind,
-                                    label: activityKindFilters.find(filter => filter.value === activityKind)!.label,
+                                    label: ACTIVITY_KIND_OPTIONS.find(filter => filter.value === activityKind)!.label,
                                     removeLabel: "Remove activity kind filter",
-                                    onRemove: () => handleFilterChange({ activityKind: ActivityKind.ALL }),
+                                    onRemove: () => void handleFilterChange({ activityKind: ActivityKind.ALL }),
                                 }],
                             }] : []),
                             ...(hiddenOnly ? [{
                                 key: "hiddenOnly", label: "Visibility", items: [{
                                     key: "hiddenOnly", label: "Hidden only", removeLabel: "Remove hidden-only filter",
-                                    onRemove: () => handleFilterChange({ hiddenOnly: false }),
+                                    onRemove: () => void handleFilterChange({ hiddenOnly: false }),
                                 }],
                             }] : []),
                         ]}
@@ -209,9 +280,13 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                         iconSize={44}
                         icon={LayoutGrid}
                         className="mt-5 min-h-64 rounded-xl border shadow-xs"
-                        message={hiddenOnly
-                            ? `No hidden ${view === "year" ? "yearly" : "monthly"} activity.`
-                            : `No activity recorded ${view === "year" ? "this year" : "this month"}.`
+                        message={apiData.total > 0
+                            ? "There are no titles on this page."
+                            : hasActiveFilters
+                                ? "No activity matches these filters."
+                                : hiddenOnly
+                                    ? `No hidden ${view === "year" ? "yearly" : "monthly"} activity.`
+                                    : `No activity recorded ${view === "year" ? "this year" : "this month"}.`
                         }
                     />
                 }
@@ -222,8 +297,8 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                         canEdit={canEdit}
                         rows={apiData.items}
                         onEdit={setEditActivity}
-                        onOccurrences={setOccurrencesActivity}
                         showMediaType={activeTab === "all"}
+                        onOccurrences={setOccurrencesActivity}
                     />
                 }
 
@@ -276,9 +351,7 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                                             {formatMinutes(row.timeGained)}
 
                                             {view === "year" && row.occurrences?.length === 1 &&
-                                                <span>
-                                                    {formatMonthYear(row.lastActivityAt, { month: "short" })}
-                                                </span>
+                                                <span>{formatMonthYear(row.lastActivityAt, { month: "short" })}</span>
                                             }
                                         </MediaCardDetails>
                                     </MediaCardMeta>
@@ -321,23 +394,6 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                     onOpenChange={() => setOccurrencesActivity(null)}
                 />
             }
-        </>
-    );
-
-    return (
-        <div className="mb-8 flex flex-col pt-8">
-            <PageHeader
-                eyebrow="Month by month"
-                asideIcon={CalendarDays}
-                asideValue={periodLabel}
-                eyebrowIcon={CalendarDays}
-                asideLabel="Current period"
-                navigation={calendarNavigation}
-                title={`${username}'s activity`}
-                description={`See what ${username} watched, read, played, month by month.`}
-            />
-
-            {activityContent}
         </div>
     );
 }

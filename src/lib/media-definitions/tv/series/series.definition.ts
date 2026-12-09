@@ -1,7 +1,13 @@
+import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {commonMediaFilters, mediaFilterNamesSchema} from "@/lib/media-definitions/base/media-filters";
-import {tvContinueDefinition, tvMetadataFilters, tvMetadataSchema} from "@/lib/media-definitions/tv/tv.definition";
+import {
+    TV_MULTI_VALUE_METADATA,
+    TV_SEARCHABLE_METADATA,
+    tvContinueDefinition,
+    tvMetadataFilters,
+    tvMetadataSchema,
+} from "@/lib/media-definitions/tv/tv.definition";
 
 
 export const SERIES_FALLBACK_DURATION = 40;
@@ -13,7 +19,8 @@ export const seriesDefinition = defineMediaDefinition({
     metadataSchema: tvMetadataSchema,
     statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.RANDOM, Status.DROPPED, Status.PLANNED],
     filters: {
-        common: commonMediaFilters,
+        searchableMetadata: TV_SEARCHABLE_METADATA,
+        multiValueMetadata: TV_MULTI_VALUE_METADATA,
         metadata: {
             langs: mediaFilterNamesSchema,
             countries: mediaFilterNamesSchema,

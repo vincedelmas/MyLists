@@ -1,19 +1,24 @@
 import {X} from "lucide-react";
-import {Fragment} from "react";
-import {MediaType} from "@/lib/utils/enums";
-import type {MediaListArgs} from "@/lib/schemas";
-import {Badge} from "@/lib/client/components/ui/badge";
+import type {MediaType} from "@/lib/utils/enums";
+import {getThemeColor} from "@/lib/client/theme";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {Button} from "@/lib/client/components/ui/button";
 import {formatNumber} from "@/lib/utils/formatting/number";
+import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
-import {getMediaFilterDefinitions, getMediaFilterGroups, type MediaBrowseFilterKey, type MediaBrowseFilterScope} from "@/lib/client/components/media/browse/media-filter.utils";
+import {PERSONAL_FLAG_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
+import {
+    formatActivityFilterLabel,
+    formatRangeBand,
+    getMediaFilterGroups,
+    type MediaBrowseFilterKey,
+    type MediaBrowseFilterScope,
+} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 interface AppliedFilterGroup {
     key: string;
     label: string;
-    alternatives?: boolean;
     items: {
         key: string;
         label: string;
@@ -23,20 +28,217 @@ interface AppliedFilterGroup {
 }
 
 
-interface AppliedFiltersProps {
-    total: number;
-    page?: number;
-    canReset: boolean;
-    totalPages: number;
-    itemLabel?: string;
-    resetLabel: string;
-    onReset: () => void;
-    groups: AppliedFilterGroup[];
+interface CompoundFilterPill {
+    key: string;
+    field: string;
+    value: string;
+    dotColor?: string;
+    operator?: string;
+    valueTitle?: string;
+    removeLabel: string;
+    onRemove: () => void;
 }
 
 
-const AppliedFilters = (props: AppliedFiltersProps) => {
-    const { page = 1, total, totalPages, itemLabel, groups, resetLabel, canReset, onReset } = props;
+const formatPillValues = (labels: string[]) => {
+    if (labels.length <= 2) return labels.join(", ");
+    return `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
+};
+
+
+const CompoundPill = ({ pill }: { pill: CompoundFilterPill }) => (
+    <div className="inline-flex h-7 max-w-full items-stretch divide-x divide-border/75 overflow-hidden rounded-md border border-border bg-background/80 text-xs">
+        <span className="inline-flex shrink-0 items-center gap-1.5 px-2 font-medium text-muted-foreground">
+            {pill.dotColor &&
+                <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: pill.dotColor }}
+                />
+            }
+            {pill.field}
+        </span>
+
+        {pill.operator &&
+            <span className="inline-flex shrink-0 items-center px-2 font-medium text-muted-foreground">
+                {pill.operator}
+            </span>
+        }
+
+        <span title={pill.valueTitle ?? pill.value} className="inline-flex min-w-0 max-w-56 items-center px-2 font-medium text-foreground">
+            <span className="truncate">{pill.value}</span>
+        </span>
+
+        <button
+            type="button"
+            onClick={pill.onRemove}
+            aria-label={pill.removeLabel}
+            className="inline-flex shrink-0 items-center justify-center px-1.5 text-muted-foreground
+            transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent"
+        >
+            <X className="size-3" aria-hidden="true"/>
+        </button>
+    </div>
+);
+
+
+interface BrowseAppliedFiltersProps {
+    total: number;
+    totalPages: number;
+    itemLabel?: string;
+    hasCustomSort?: boolean;
+    onReset: () => void;
+    singleMediaType?: MediaType;
+    additionalGroups?: AppliedFilterGroup[];
+    filters: MediaBrowseFilters & { hideCommon?: boolean };
+    onRemove: (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => void;
+}
+
+
+export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
+    const {
+        filters, total, totalPages, itemLabel, singleMediaType, hasCustomSort = false,
+        onRemove, onReset, additionalGroups = [],
+    } = props;
+
+    const pills: CompoundFilterPill[] = [];
+
+    const trimmedSearch = filters.search?.trim();
+    if (trimmedSearch) {
+        pills.push({
+            key: "search",
+            field: "Search",
+            value: trimmedSearch,
+            onRemove: () => onRemove("search"),
+            removeLabel: `Remove Search: ${trimmedSearch}`,
+        });
+    }
+
+    if (filters.mediaType) {
+        const label = capitalize(filters.mediaType);
+        pills.push({
+            key: "mediaType",
+            field: "Type",
+            value: label,
+            dotColor: getThemeColor(filters.mediaType),
+            onRemove: () => onRemove("mediaType"),
+            removeLabel: `Remove Type: ${label}`,
+        });
+    }
+
+    if (filters.library) {
+        const label = filters.library === "in" ? "In my list" : "Not in my list";
+        pills.push({
+            key: "library",
+            field: "Library",
+            value: label,
+            onRemove: () => onRemove("library"),
+            removeLabel: `Remove Library: ${label}`,
+        });
+    }
+
+    if (filters.status?.length) {
+        pills.push({
+            key: "status",
+            field: "Status",
+            value: formatPillValues(filters.status),
+            valueTitle: filters.status.join(", "),
+            operator: filters.status.length > 1 ? "is any of" : "is",
+            dotColor: filters.status.length === 1 ? getThemeColor(filters.status[0]) : undefined,
+            onRemove: () => onRemove("status"),
+            removeLabel: `Remove Status: ${filters.status.join(", ")}`,
+        });
+    }
+
+    const flagLabels = [
+        ...PERSONAL_FLAG_FILTERS.filter(flag => filters[flag.key] === true).map(flag => flag.pillLabel),
+        ...(filters.hideCommon ? ["Hide in my list"] : []),
+    ];
+    if (flagLabels.length > 0) {
+        pills.push({
+            key: "flags",
+            field: "Flags",
+            value: flagLabels.join(", "),
+            valueTitle: flagLabels.join(", "),
+            onRemove: () => onRemove("flags"),
+            removeLabel: `Remove Flags: ${flagLabels.join(", ")}`,
+        });
+    }
+
+    const ratingLabel = formatRangeBand(filters.minRating, filters.maxRating, {
+        both: (min, max) => `${min}–${max}`,
+        min: min => `≥ ${min}`,
+        max: max => `≤ ${max}`,
+    });
+    if (ratingLabel) {
+        pills.push({
+            key: "ratingRange",
+            field: "Rating",
+            value: ratingLabel,
+            onRemove: () => onRemove("ratingRange"),
+            removeLabel: `Remove Rating ${ratingLabel}`,
+        });
+    }
+
+    const releaseYearLabel = formatRangeBand(filters.minReleaseYear, filters.maxReleaseYear, {
+        both: (min, max) => `${min}–${max}`,
+        min: min => `≥ ${min}`,
+        max: max => `≤ ${max}`,
+    });
+    if (releaseYearLabel) {
+        pills.push({
+            key: "releaseYearRange",
+            field: "Release year",
+            value: releaseYearLabel,
+            onRemove: () => onRemove("releaseYearRange"),
+            removeLabel: `Remove Release year ${releaseYearLabel}`,
+        });
+    }
+
+    if (isActivityFilterActive(filters.activity)) {
+        const label = formatActivityFilterLabel(filters.activity);
+        pills.push({
+            key: "activity",
+            field: "Activity",
+            value: label,
+            onRemove: () => onRemove("activity"),
+            removeLabel: `Remove Activity: ${label}`,
+        });
+    }
+
+    for (const group of getMediaFilterGroups(filters.mediaFilters, { singleMediaType })) {
+        if (group.field === "excludeTags") continue;
+
+        const field = group.field;
+        const labels = group.items.map(item => item.label);
+
+        pills.push({
+            key: `${group.mediaType}.${field}`,
+            field: group.fieldLabel,
+            value: formatPillValues(labels),
+            valueTitle: labels.join(", "),
+            dotColor: singleMediaType ? undefined : getThemeColor(group.mediaType),
+            operator: group.items.length > 1 ? (group.matchAll ? "is all of" : "is any of") : "is",
+            onRemove: () => onRemove("mediaFilters", { mediaType: group.mediaType, field }),
+            removeLabel: `Remove ${group.label}: ${labels.join(", ")}`,
+        });
+    }
+
+    for (const group of additionalGroups) {
+        for (const item of group.items) {
+            pills.push({
+                key: `${group.key}-${item.key}`,
+                field: group.label,
+                value: item.label,
+                onRemove: item.onRemove,
+                removeLabel: item.removeLabel,
+            });
+        }
+    }
+
+    const hasCustomSorting = hasCustomSort || (filters.sorting !== undefined && filters.sorting !== "default");
+    const canReset = pills.length > 0 || hasCustomSorting;
+    const displayLabel = itemLabel ?? (total === 1 ? "title" : "titles");
 
     return (
         <div className="flex min-h-6 items-center justify-between gap-3" role="group" aria-label="Browsing results and filters">
@@ -45,267 +247,34 @@ const AppliedFilters = (props: AppliedFiltersProps) => {
                     <span className="text-sm font-semibold tabular-nums text-foreground">
                         {formatNumber(total)}
                     </span>
-                    {" "}{itemLabel ?? (total === 1 ? "title" : "titles")}
+                    {" "}{displayLabel}
                 </span>
 
-                {groups.length > 0 && <span className="h-4 shrink-0 border-l" aria-hidden="true"/>}
+                {canReset &&
+                    <>
+                        <span className="h-4 shrink-0 border-l" aria-hidden="true"/>
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                            {pills.map(pill => <CompoundPill key={pill.key} pill={pill}/>)}
 
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-                    {groups.map(group =>
-                        <div key={group.key} className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                                {group.label}
-                            </span>
-                            {group.items.map((item, index) =>
-                                <Fragment key={item.key}>
-                                    <Badge variant="outline" className="h-auto max-w-full">
-                                        <span className="truncate">
-                                            {item.label}
-                                        </span>
-                                        <Button
-                                            size="bare"
-                                            type="button"
-                                            variant="ghost"
-                                            onClick={item.onRemove}
-                                            aria-label={item.removeLabel}
-                                        >
-                                            <X data-icon="inline-end" aria-hidden="true"/>
-                                        </Button>
-                                    </Badge>
-
-                                    {group.alternatives && index < group.items.length - 1 &&
-                                        <span className="px-0.5 text-[10px] font-medium text-muted-foreground">
-                                            OR
-                                        </span>
-                                    }
-                                </Fragment>
-                            )}
+                            <Button
+                                size="xs"
+                                type="button"
+                                variant="ghost"
+                                onClick={onReset}
+                                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            >
+                                Clear all
+                            </Button>
                         </div>
-                    )}
-
-                    {canReset &&
-                        <Button size="xs" type="button" variant="ghost" onClick={onReset} className="-ml-1.5">
-                            {resetLabel}
-                        </Button>
-                    }
-                </div>
+                    </>
+                }
             </div>
 
             {totalPages > 1 &&
                 <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                    Page {page} / {totalPages}
+                    Page {filters.page ?? 1} / {totalPages}
                 </span>
             }
         </div>
-    );
-};
-
-
-interface BrowseAppliedFiltersProps {
-    total: number;
-    totalPages: number;
-    itemLabel?: string;
-    onReset: () => void;
-    filters: MediaBrowseFilters;
-    additionalGroups?: AppliedFilterGroup[];
-    onRemove: (key: MediaBrowseFilterKey, value?: string, scope?: MediaBrowseFilterScope) => void;
-}
-
-
-export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
-    const { filters, total, totalPages, itemLabel, onRemove, onReset, additionalGroups = [] } = props;
-    const groups: AppliedFilterGroup[] = [];
-
-    if (filters.search) {
-        groups.push({
-            key: "search",
-            label: "Search",
-            items: [{
-                key: "search",
-                label: filters.search,
-                onRemove: () => onRemove("search"),
-                removeLabel: `Remove Search: ${filters.search}`,
-            }],
-        });
-    }
-
-    if (filters.mediaType) {
-        groups.push({
-            label: "Type",
-            key: "mediaType",
-            items: [{
-                key: "mediaType",
-                label: capitalize(filters.mediaType),
-                removeLabel: `Remove ${filters.mediaType}`,
-                onRemove: () => onRemove("mediaType"),
-            }],
-        });
-    }
-
-    if (filters.status) {
-        groups.push({
-            key: "status", label: "Status", items: [{
-                key: "status", label: capitalize(filters.status), removeLabel: `Remove ${filters.status}`,
-                onRemove: () => onRemove("status"),
-            }],
-        });
-    }
-
-    if (filters.library) {
-        const label = filters.library === "in" ? "In my list" : "Not in my list";
-        groups.push({
-            key: "library", label: "List", items: [{
-                key: "library", label, removeLabel: `Remove ${label}`, onRemove: () => onRemove("library"),
-            }],
-        });
-    }
-
-    for (const key of ["genres", "tags"] as const) {
-        if (filters[key]?.length) {
-            groups.push({
-                key, label: key, alternatives: true,
-                items: filters[key].map(value => ({
-                    key: value, label: value, removeLabel: `Remove ${key === "genres" ? "Genre" : "Tag"}: ${value}`,
-                    onRemove: () => onRemove(key, value),
-                })),
-            });
-        }
-    }
-
-    if (filters.favorite) {
-        groups.push({
-            key: "favorite", label: "Misc", items: [{
-                key: "favorite", label: "Favorites", removeLabel: "Remove Favorites only", onRemove: () => onRemove("favorite"),
-            }],
-        });
-    }
-
-    if (filters.comment) {
-        groups.push({
-            key: "comment", label: "Misc", items: [{
-                key: "comment", label: "Commented", removeLabel: "Remove Comments only", onRemove: () => onRemove("comment"),
-            }],
-        });
-    }
-
-    for (const group of getMediaFilterGroups(filters.mediaFilters)) {
-        groups.push({
-            key: `${group.mediaType}.${group.field}`,
-            label: group.label,
-            alternatives: !group.matchAll,
-            items: group.items.map(item => ({
-                key: item.value,
-                label: item.label,
-                removeLabel: `Remove ${group.label}: ${item.label}`,
-                onRemove: () => onRemove("mediaFilters", item.value, { mediaType: group.mediaType, field: group.field }),
-            })),
-        });
-    }
-
-    if (filters.minRating !== undefined) {
-        const label = `Rated at least ${filters.minRating} / 10`;
-        groups.push({
-            key: "minRating", label: "Rating", items: [{
-                key: "minRating", label, removeLabel: `Remove ${label}`, onRemove: () => onRemove("minRating"),
-            }],
-        });
-    }
-
-    groups.push(...additionalGroups);
-
-    return (
-        <AppliedFilters
-            total={total}
-            groups={groups}
-            onReset={onReset}
-            page={filters.page}
-            itemLabel={itemLabel}
-            totalPages={totalPages}
-            resetLabel="Reset filters"
-            canReset={groups.length > 0 || (filters.sorting !== undefined && filters.sorting !== "default")}
-        />
-    );
-};
-
-
-interface ListAppliedFiltersProps {
-    totalItems: number;
-    totalPages: number;
-    mediaType: MediaType;
-    filters: MediaListArgs & { view?: "grid" | "list" };
-    onFilterRemove: (filters: Partial<MediaListArgs>) => void;
-}
-
-
-export const ListAppliedFilters = ({ mediaType, filters, totalItems, totalPages, onFilterRemove }: ListAppliedFiltersProps) => {
-    const {
-        page,
-        view: _view,
-        status: _status,
-        search: _search,
-        userId: _userId,
-        perPage: _perPage,
-        sorting: _sorting,
-        currentUserId: _currentUserId,
-        ...rawFilters
-    } = filters;
-
-    const groups: AppliedFilterGroup[] = [];
-    const resetFilters: Partial<MediaListArgs> = {};
-    const miscItems: AppliedFilterGroup["items"] = [];
-    const metadataFilters = getMediaFilterDefinitions(mediaType);
-
-    for (const [key, value] of Object.entries(rawFilters)) {
-        const filterKey = key as keyof typeof rawFilters;
-
-        if (Array.isArray(value) && value.length > 0) {
-            resetFilters[filterKey] = undefined;
-            const definition = metadataFilters.find(filter => filter.key === key);
-
-            groups.push({
-                key,
-                label: key,
-                alternatives: true,
-                items: value.map(item => ({
-                    key: item,
-                    removeLabel: `Remove ${item} filter`,
-                    onRemove: () => onFilterRemove({ [filterKey]: [item] }),
-                    label: definition?.render ? definition.render(item) : capitalize(item),
-                })),
-            });
-        }
-        else if (value === true) {
-            resetFilters[filterKey] = undefined;
-
-            const label = key === "favorite"
-                ? "Favorites"
-                : key === "comment"
-                    ? "Commented"
-                    : "No Common";
-
-            miscItems.push({
-                key,
-                label,
-                removeLabel: `Remove ${label} filter`,
-                onRemove: () => onFilterRemove({ [filterKey]: false }),
-            });
-        }
-    }
-
-    if (miscItems.length > 0) {
-        groups.push({ key: "misc", label: "Misc", items: miscItems });
-    }
-
-    return (
-        <AppliedFilters
-            page={page}
-            groups={groups}
-            total={totalItems}
-            resetLabel="Clear all"
-            totalPages={totalPages}
-            canReset={groups.length > 0}
-            itemLabel={capitalize(mediaType)}
-            onReset={() => onFilterRemove({ ...resetFilters, search: "" })}
-        />
     );
 };

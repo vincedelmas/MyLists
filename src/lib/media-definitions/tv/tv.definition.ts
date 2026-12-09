@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {Status, UpdateType} from "@/lib/utils/enums";
 import type {EpsPerSeasonType} from "@/lib/types/media-common.types";
-import {mediaFilterNamesSchema} from "@/lib/media-definitions/base/media-filters";
+import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";
 import {commonEditableFields, metadataUrlSchema, metadataTextSchema, metadataDateSchema, metadataIntegerSchema} from "@/lib/media-definitions/base/media-metadata";
 
@@ -24,6 +24,9 @@ export const tvMetadataFilters = {
     creators: mediaFilterNamesSchema,
     networks: mediaFilterNamesSchema,
 };
+
+export const TV_SEARCHABLE_METADATA = ["actors", "creators", "networks"] as const;
+export const TV_MULTI_VALUE_METADATA = ["actors", "creators", "networks"] as const;
 
 
 export const tvContinueDefinition: ContinueDefinition<{

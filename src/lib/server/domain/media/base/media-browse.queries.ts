@@ -28,9 +28,7 @@ export const createMediaBrowseQueryParts = (definition: AnyServerMediaDefinition
     }
 
     const conditions: SQL[] = [
-        ...getMediaCommonFilterConditions(definition.repository, {
-            ...filters, status: filters.status === undefined ? undefined : [filters.status],
-        }, viewerId),
+        ...getMediaCommonFilterConditions(definition.repository, filters, viewerId),
         ...getMediaScopedFilterConditions(definition.repository, filters.mediaFilters?.[definition.identity.mediaType], viewerId),
     ];
 

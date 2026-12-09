@@ -5,10 +5,16 @@ import {Checkbox} from "@/lib/client/components/ui/checkbox";
 import {Separator} from "@/lib/client/components/ui/separator";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
-import {MAX_MEDIA_FILTER_VALUES} from "@/lib/media-definitions/base/media-filters";
-import {getMediaCommonFilterKeys} from "@/lib/client/components/media/browse/media-filter.utils";
+import {
+    DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
+    DYNAMIC_LIST_MIN_RELATIVE_MONTHS,
+    MAX_MEDIA_FILTER_VALUES,
+    MEDIA_RATING_MAX,
+    MEDIA_RATING_MIN,
+} from "@/lib/utils/constants";
+import {getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
 import {MediaFilterCheckboxGroup} from "@/lib/client/components/media/browse/MediaFilterCheckboxGroup";
-import {createMediaBrowseStatusOptions} from "@/lib/client/components/media/browse/media-browse.config";
+import {ActivityMonthInputs, useActivityFilterState} from "@/lib/client/components/media/browse/FilterPrimitives";
 import {DynamicListEditorSection, DynamicListEditorSelect} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 
@@ -19,6 +25,7 @@ interface DynamicListCommonFiltersProps {
     optionsError: boolean;
     genreOptions: string[];
     optionsLoading: boolean;
+    activityYears?: number[];
     onRetryOptions: () => void;
     errors: Record<string, string>;
     mediaTypes: readonly MediaType[];
@@ -28,13 +35,40 @@ interface DynamicListCommonFiltersProps {
 
 
 export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) => {
-    const { fieldId, filters, mediaTypes, errors, disabled, genreOptions, optionsLoading, optionsError, onRetryOptions, onChange } = props;
+    const {
+        fieldId, filters, mediaTypes, errors, disabled, genreOptions,
+        activityYears, optionsLoading, optionsError, onRetryOptions, onChange,
+    } = props;
 
-    const availableFilters = getMediaCommonFilterKeys(mediaTypes);
     const statuses = [...new Set([
-        ...createMediaBrowseStatusOptions(mediaTypes).flatMap(option => option.value === "all" ? [] : [option.value]),
+        ...getAvailableMediaStatuses(mediaTypes),
         ...(filters.statuses ?? []),
     ])];
+
+    const activityState = useActivityFilterState({
+        commitInvalid: true,
+        value: filters.activity,
+        availableYears: activityYears,
+        onChange: activity => onChange({ activity }),
+    });
+
+    const activityPeriodValue = activityState.customActive
+        ? "custom"
+        : filters.activity?.year !== undefined
+            ? String(filters.activity.year)
+            : "any";
+
+    const handleActivityPeriodChange = (value: string) => {
+        if (value === "any") {
+            activityState.reset();
+            return;
+        }
+        if (value === "custom") {
+            activityState.openCustomRange();
+            return;
+        }
+        activityState.selectYear(Number(value));
+    };
 
     const handleStatusChange = (status: Status, checked: boolean) => {
         const statuses = checked
@@ -48,44 +82,42 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
         <FieldGroup>
             <DynamicListEditorSection number="02" title="Progress & rating" description="Bring together your plans, ongoing titles or finished favorites.">
                 <FieldGroup className="grid sm:grid-cols-2">
-                    {(["favorite", "rated", "hasComment"] as const)
-                        .filter(key => availableFilters.has(key === "rated" ? "minRating" : key === "hasComment" ? "comment" : key))
-                        .map(key =>
-                            <Field key={key}>
-                                <FieldLabel htmlFor={`${fieldId}-${key}`}>
-                                    {key === "favorite" ? "Favorites" : key === "rated" ? "Rating state" : "Comments"}
-                                </FieldLabel>
-                                <DynamicListEditorSelect
-                                    id={`${fieldId}-${key}`}
-                                    value={filters[key] === undefined ? "any" : String(filters[key])}
-                                    onChange={value => onChange({ [key]: value === "any" ? undefined : value === "true" })}
-                                    options={[
-                                        { value: "any", label: "All titles" },
-                                        {
-                                            value: "true", label: key === "favorite"
-                                                ? "Favorites only" : key === "rated"
-                                                    ? "Rated only" : "With a comment"
-                                        },
-                                        {
-                                            value: "false",
-                                            label: key === "favorite" ? "Exclude favorites" : key === "rated"
-                                                ? "Unrated only"
-                                                : "Without a comment"
-                                        },
-                                    ]}
-                                />
-                            </Field>
-                        )}
-                    {availableFilters.has("minRating") && (["minRating", "maxRating"] as const).map((key, idx) =>
+                    {(["favorite", "rated", "hasComment"] as const).map(key =>
+                        <Field key={key}>
+                            <FieldLabel htmlFor={`${fieldId}-${key}`}>
+                                {key === "favorite" ? "Favorites" : key === "rated" ? "Rating state" : "Comments"}
+                            </FieldLabel>
+                            <DynamicListEditorSelect
+                                id={`${fieldId}-${key}`}
+                                value={filters[key] === undefined ? "any" : String(filters[key])}
+                                onChange={value => onChange({ [key]: value === "any" ? undefined : value === "true" })}
+                                options={[
+                                    { value: "any", label: "All titles" },
+                                    {
+                                        value: "true", label: key === "favorite"
+                                            ? "Favorites only" : key === "rated"
+                                                ? "Rated only" : "With a comment"
+                                    },
+                                    {
+                                        value: "false",
+                                        label: key === "favorite" ? "Exclude favorites" : key === "rated"
+                                            ? "Unrated only"
+                                            : "Without a comment"
+                                    },
+                                ]}
+                            />
+                        </Field>
+                    )}
+                    {(["minRating", "maxRating"] as const).map((key, idx) =>
                         <Field key={key} data-invalid={!!errors[`filters.${key}`]}>
                             <FieldLabel htmlFor={`${fieldId}-${key}`}>
-                                {idx === 0 ? "Minimum rating / 10" : "Maximum rating / 10"}
+                                {idx === 0 ? `Minimum rating / ${MEDIA_RATING_MAX}` : `Maximum rating / ${MEDIA_RATING_MAX}`}
                             </FieldLabel>
 
                             <Input
                                 id={`${fieldId}-${key}`}
                                 value={filters[key] ?? ""}
-                                type="number" min={0} max={10} step={0.5}
+                                type="number" min={MEDIA_RATING_MIN} max={MEDIA_RATING_MAX} step={0.5}
                                 aria-invalid={!!errors[`filters.${key}`]}
                                 placeholder={idx === 0 ? "No minimum" : "No maximum"}
                                 onChange={ev => onChange({ [key]: ev.target.value === "" ? undefined : Number(ev.target.value) })}
@@ -95,33 +127,31 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                         </Field>
                     )}
                 </FieldGroup>
-                {availableFilters.has("status") &&
-                    <FieldSet>
-                        <FieldLegend variant="label">
-                            Statuses
-                        </FieldLegend>
-                        <FieldDescription>
-                            {filters.statuses?.length === 0
-                                ? "No statuses match these saved rules. Select a status to include titles."
-                                : "Match any selected status. Leave all unchecked to include any status."}
-                        </FieldDescription>
-                        <FieldGroup className="grid grid-cols-2 gap-3">
-                            {statuses.map((status, index) =>
-                                <Field key={status} orientation="horizontal">
-                                    <Checkbox
-                                        id={`${fieldId}-status-${index}`}
-                                        checked={filters.statuses?.includes(status) ?? false}
-                                        onCheckedChange={checked => handleStatusChange(status, checked)}
-                                    />
-                                    <FieldLabel htmlFor={`${fieldId}-status-${index}`}>
-                                        {status}
-                                    </FieldLabel>
-                                </Field>
-                            )}
-                        </FieldGroup>
-                        <FieldError>{errors["filters.statuses"]}</FieldError>
-                    </FieldSet>
-                }
+                <FieldSet>
+                    <FieldLegend variant="label">
+                        Statuses
+                    </FieldLegend>
+                    <FieldDescription>
+                        {filters.statuses?.length === 0
+                            ? "No statuses match these saved rules. Select a status to include titles."
+                            : "Match any selected status. Leave all unchecked to include any status."}
+                    </FieldDescription>
+                    <FieldGroup className="grid grid-cols-2 gap-3">
+                        {statuses.map((status, index) =>
+                            <Field key={status} orientation="horizontal">
+                                <Checkbox
+                                    id={`${fieldId}-status-${index}`}
+                                    checked={filters.statuses?.includes(status) ?? false}
+                                    onCheckedChange={checked => handleStatusChange(status, checked)}
+                                />
+                                <FieldLabel htmlFor={`${fieldId}-status-${index}`}>
+                                    {status}
+                                </FieldLabel>
+                            </Field>
+                        )}
+                    </FieldGroup>
+                    <FieldError>{errors["filters.statuses"]}</FieldError>
+                </FieldSet>
             </DynamicListEditorSection>
 
             {filters.genres?.length ?
@@ -133,17 +163,15 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                         These existing genre rules apply to every media type.
                     </FieldDescription>
 
-                    {availableFilters.has("genres") &&
-                        <MediaFilterCheckboxGroup
-                            title="Genres"
-                            items={genreOptions}
-                            selected={filters.genres}
-                            error={errors["filters.genres"]}
-                            maxSelected={MAX_MEDIA_FILTER_VALUES}
-                            disabled={disabled || optionsLoading}
-                            onChange={values => onChange({ genres: values.length ? values : undefined })}
-                        />
-                    }
+                    <MediaFilterCheckboxGroup
+                        title="Genres"
+                        items={genreOptions}
+                        selected={filters.genres}
+                        error={errors["filters.genres"]}
+                        maxSelected={MAX_MEDIA_FILTER_VALUES}
+                        disabled={disabled || optionsLoading}
+                        onChange={values => onChange({ genres: values.length ? values : undefined })}
+                    />
 
                     {optionsError &&
                         <Alert variant="destructive">
@@ -175,7 +203,7 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                                 placeholder="Any time"
                                 id={`${fieldId}-${key}`}
                                 value={filters[key]?.monthsAgo ?? ""}
-                                type="number" min={1} max={120} step={1}
+                                type="number" min={DYNAMIC_LIST_MIN_RELATIVE_MONTHS} max={DYNAMIC_LIST_MAX_RELATIVE_MONTHS} step={1}
                                 aria-invalid={!!(errors[`filters.${key}.monthsAgo`] || errors[`filters.${key}`])}
                                 onChange={ev => onChange({ [key]: ev.target.value === "" ? undefined : { monthsAgo: Number(ev.target.value) } })}
                             />
@@ -188,6 +216,36 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                 <FieldDescription>
                     These periods move with the calendar, so a six-month rule stays six months old.
                 </FieldDescription>
+                <Separator/>
+                <FieldGroup>
+                    <Field data-invalid={!!(errors["filters.activity"] || errors["filters.activity.year"])}>
+                        <FieldLabel htmlFor={`${fieldId}-activity-period`}>
+                            Activity period
+                        </FieldLabel>
+                        <DynamicListEditorSelect
+                            id={`${fieldId}-activity-period`}
+                            value={activityPeriodValue}
+                            onChange={handleActivityPeriodChange}
+                            options={[
+                                { value: "any", label: "Any time" },
+                                ...activityState.years.map(year => ({ value: String(year), label: `Active in ${year}` })),
+                                { value: "custom", label: "Custom month range" },
+                            ]}
+                        />
+                        <FieldError>{errors["filters.activity"] || errors["filters.activity.year"]}</FieldError>
+                    </Field>
+                    {activityState.customActive &&
+                        <ActivityMonthInputs
+                            disabled={disabled}
+                            id={`${fieldId}-activity`}
+                            onChange={activityState.updateMonths}
+                            endMonth={activityState.draft.endMonth}
+                            startMonth={activityState.draft.startMonth}
+                            endError={errors["filters.activity.endMonth"] ?? activityState.endMonthError}
+                            startError={errors["filters.activity.startMonth"] ?? activityState.startMonthError}
+                        />
+                    }
+                </FieldGroup>
                 <Separator/>
                 <FieldGroup className="grid sm:grid-cols-2">
                     {(["minReleaseYear", "maxReleaseYear"] as const).map((key, index) =>

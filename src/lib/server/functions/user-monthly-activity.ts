@@ -5,6 +5,8 @@ import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authoriza
 import {
     addMonthlyActivitySchema,
     bulkHideActivitySchema,
+    monthlyActivityFilterOptionsSchema,
+    monthlyActivityFilterSearchSchema,
     monthlyActivityMediaSearchSchema,
     monthlyActivitySchema,
     monthlyActivityStatsSchema,
@@ -28,6 +30,24 @@ export const getMonthlyActivity = createServerFn({ method: "GET" })
     .handler(async ({ data, context: { user, currentUser } }) => {
         const activityService = await getContainer().then(c => c.services.activity);
         return activityService.getMonthlyActivity(user.id, data, currentUser?.id === user.id);
+    });
+
+
+export const getMonthlyActivityFilterOptions = createServerFn({ method: "GET" })
+    .middleware([contentAuthorizationMiddleware])
+    .validator(monthlyActivityFilterOptionsSchema)
+    .handler(async ({ data, context: { user, currentUser } }) => {
+        const activityService = await getContainer().then(c => c.services.activity);
+        return activityService.getMonthlyActivityFilterOptions(user.id, data, currentUser?.id === user.id);
+    });
+
+
+export const getMonthlyActivityFilterSearch = createServerFn({ method: "GET" })
+    .middleware([contentAuthorizationMiddleware])
+    .validator(monthlyActivityFilterSearchSchema)
+    .handler(async ({ data, context: { user, currentUser } }) => {
+        const activityService = await getContainer().then(c => c.services.activity);
+        return activityService.searchMonthlyActivityFilters(user.id, data, currentUser?.id === user.id);
     });
 
 

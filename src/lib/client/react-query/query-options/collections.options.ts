@@ -3,11 +3,12 @@ import {queryOptions} from "@tanstack/react-query";
 import {CommunitySearch} from "@/lib/schemas";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {
+    getCollectionFilters,
     getCommunityCollections,
     getEditCollectionDetails,
     getMediaCommunityCollections,
     getReadCollectionDetails,
-    getUserCollectionMemberships
+    getUserCollectionMemberships,
 } from "@/lib/server/functions/collections";
 
 
@@ -17,12 +18,23 @@ export type CollectionSummaryData = Awaited<ReturnType<typeof getCommunityCollec
 
 export const collectionDetailsReadQueryKey = (collectionId: number) => {
     return ["collections", "details", "read", collectionId] as const;
-}
+};
 
 
-export const collectionDetailsReadOptions = (collectionId: number, filters: MediaBrowseFilters, includeFilterOptions = false) => queryOptions({
-    queryKey: [...collectionDetailsReadQueryKey(collectionId), filters, includeFilterOptions] as const,
-    queryFn: () => getReadCollectionDetails({ data: { collectionId, ...filters, includeFilterOptions } }),
+export const collectionFilterOptionsQueryKey = (collectionId: number) => {
+    return ["collections", "filters", collectionId] as const;
+};
+
+
+export const collectionDetailsReadOptions = (collectionId: number, filters: MediaBrowseFilters) => queryOptions({
+    queryKey: [...collectionDetailsReadQueryKey(collectionId), filters] as const,
+    queryFn: () => getReadCollectionDetails({ data: { collectionId, ...filters } }),
+});
+
+
+export const collectionFilterOptionsQuery = (collectionId: number, library?: MediaBrowseFilters["library"]) => queryOptions({
+    queryKey: [...collectionFilterOptionsQueryKey(collectionId), library] as const,
+    queryFn: () => getCollectionFilters({ data: { collectionId, library } }),
 });
 
 

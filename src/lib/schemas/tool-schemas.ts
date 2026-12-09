@@ -16,9 +16,7 @@ export type AdminProposeBookCurationInput = z.infer<typeof adminProposeBookCurat
 export const tvSeasonsInputSchema = tvSeasonsQuerySchema.omit({ userId: true });
 
 
-export const mediaListInputSchema = mediaListSchema.omit({ username: true }).extend({
-    args: mediaListSchema.shape.args.omit({ userId: true, currentUserId: true }).strict(),
-});
+export const mediaListInputSchema = mediaListSchema.omit({ username: true });
 
 
 export const mediaSearchInputSchema = navbarSearchSchema.safeExtend({

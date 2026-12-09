@@ -1,27 +1,48 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
-import {scopedMediaFiltersSchema} from "@/lib/schemas/media-filters.schema";
-import {createMediaFiltersSchema} from "@/lib/media-definitions/base/media-filters";
-import {mediaCommonFilterSchemas} from "@/lib/media-definitions/definition.registry";
-import {paginationSchema} from "@/lib/schemas/common.schema";
 import {MEDIA_CATALOG_SORT_KEYS, MEDIA_SORT_KEYS} from "@/lib/media-definitions/base/media-sorting";
+import {coercedPositiveIntFieldSchema, optionalSearchFieldSchema, paginationSchema} from "@/lib/schemas/common.schema";
+import {
+    commonMediaFilters,
+    createMediaFiltersSchema,
+    scopedMediaFiltersSchema,
+} from "@/lib/schemas/media-filters.schema";
 
 
-export type MediaBrowseFilters = z.infer<typeof mediaBrowseFiltersSchema>;
+export type MediaBrowseFilters = z.infer<typeof mediaBrowseFiltersBaseSchema>;
 export type MediaCatalogBrowseFilters = z.infer<typeof mediaCatalogBrowseFiltersSchema>;
 
 
-export const mediaBrowseFiltersSchema = paginationSchema.pick({ page: true }).extend({
-    ...createMediaFiltersSchema(mediaCommonFilterSchemas).shape,
-    search: mediaCommonFilterSchemas.search.optional().catch(undefined),
+export const mediaBrowseCommonFiltersShape = {
+    ...createMediaFiltersSchema(commonMediaFilters).shape,
+    mediaFilters: scopedMediaFiltersSchema.optional(),
+};
+
+
+export const mediaBrowseSafeSearchShape = {
+    search: optionalSearchFieldSchema,
+    status: commonMediaFilters.status.optional().catch(undefined),
+    comment: commonMediaFilters.comment.optional().catch(undefined),
+    favorite: commonMediaFilters.favorite.optional().catch(undefined),
+    activity: commonMediaFilters.activity.optional().catch(undefined),
+    minRating: commonMediaFilters.minRating.optional().catch(undefined),
+    maxRating: commonMediaFilters.maxRating.optional().catch(undefined),
+    minReleaseYear: commonMediaFilters.minReleaseYear.optional().catch(undefined),
+    maxReleaseYear: commonMediaFilters.maxReleaseYear.optional().catch(undefined),
+    mediaFilters: scopedMediaFiltersSchema.optional().catch(undefined),
+};
+
+
+export const mediaBrowseFiltersBaseSchema = z.strictObject({
+    page: coercedPositiveIntFieldSchema.optional(),
+    ...mediaBrowseCommonFiltersShape,
     mediaType: z.enum(MediaType).optional(),
     library: z.enum(["in", "out"]).optional(),
-    mediaFilters: scopedMediaFiltersSchema.optional(),
     sorting: z.enum(["default", ...MEDIA_SORT_KEYS]).optional(),
 });
 
 
-export const mediaCatalogBrowseFiltersSchema = mediaBrowseFiltersSchema.pick({
+export const mediaCatalogBrowseFiltersSchema = mediaBrowseFiltersBaseSchema.pick({
     page: true, search: true, library: true, sorting: true,
 }).extend({
     sorting: z.enum(["default", ...MEDIA_CATALOG_SORT_KEYS]).optional(),
@@ -29,6 +50,9 @@ export const mediaCatalogBrowseFiltersSchema = mediaBrowseFiltersSchema.pick({
 
 
 export const mediaCatalogBrowseSearchSchema = mediaCatalogBrowseFiltersSchema.extend({
-    display: z.enum(["grid", "table"]).optional(),
+    page: paginationSchema.shape.page,
+    search: optionalSearchFieldSchema,
+    display: z.enum(["grid", "table"]).optional().catch(undefined),
+    library: mediaCatalogBrowseFiltersSchema.shape.library.catch(undefined),
     sorting: mediaCatalogBrowseFiltersSchema.shape.sorting.catch(undefined),
 });

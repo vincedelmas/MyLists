@@ -1,6 +1,5 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {MediaType, Status} from "@/lib/utils/enums";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
@@ -21,15 +20,31 @@ import {ArrowLeft, Copy, Heart, Layers3, List, ListOrdered, Pin} from "lucide-re
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
-import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {CollectionMediaTypes} from "@/lib/client/components/collections/CollectionMediaTypes";
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
-import {MediaBrowseFiltersSheet} from "@/lib/client/components/media/browse/MediaBrowseFiltersSheet";
-import {collectionDetailsReadOptions, collectionDetailsReadQueryKey} from "@/lib/client/react-query/query-options";
-import {createMediaBrowseStatusOptions, MEDIA_BROWSE_LIBRARY_OPTIONS} from "@/lib/client/components/media/browse/media-browse.config";
+import {
+    collectionDetailsReadOptions,
+    collectionDetailsReadQueryKey,
+    collectionFilterOptionsQuery,
+    collectionFilterOptionsQueryKey,
+} from "@/lib/client/react-query/query-options";
+import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
+import {
+    createToolbarMediaTypeSelect,
+    createToolbarStatusSelect,
+    getAvailableMediaStatuses,
+    MEDIA_BROWSE_LIBRARY_OPTIONS,
+} from "@/lib/client/components/media/browse/media-browse.config";
 import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
-import {removeMediaBrowseFilter, type MediaBrowseFilterKey, type MediaBrowseFilterScope} from "@/lib/client/components/media/browse/media-filter.utils";
+import {
+    CLEARED_PERSONAL_COMMON_FILTERS,
+    EMPTY_ADVANCED_FILTERS,
+    pruneFiltersForMediaTypes,
+    stripPersonalScopedFilters,
+    type MediaBrowseFilterKey,
+    type MediaBrowseFilterScope,
+} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/collections/$collectionId")({
@@ -39,7 +54,7 @@ export const Route = createFileRoute("/_main/_viewer/lists/collections/$collecti
         parse: (params) => {
             const result = collectionIdSchema.safeParse(params);
             return result.success ? result.data : false;
-        }
+        },
     },
     context: ({ params: { collectionId }, deps: { filters } }) => ({
         collectionDetailsQueryOptions: collectionDetailsReadOptions(collectionId, filters),
@@ -69,18 +84,12 @@ function CollectionViewer() {
         recordView({ data: { collectionId } });
     }, [collectionId, recordView]);
 
-    const searchInput = useSearchNavigate(filters);
     const copyMutation = useCopyCollectionMutation();
-    const [filtersOpen, setFiltersOpen] = useState(false);
+    const searchInput = useSearchNavigate(filters, { resetScroll: false });
 
     const { collectionDetailsQueryOptions } = Route.useRouteContext();
     const apiData = useSuspenseQuery(collectionDetailsQueryOptions).data;
     const toggleLikeMutation = useToggleCollectionLikeMutation(collectionId);
-
-    const filterOptionsQuery = useQuery({
-        ...collectionDetailsReadOptions(collectionId, filters, true),
-        enabled: filtersOpen,
-    });
 
     const { collection, items, isLiked, capabilities } = apiData;
     const CollectionTypeIcon = collection.ordered ? ListOrdered : List;
@@ -88,40 +97,54 @@ function CollectionViewer() {
     const isGrid = filters.display !== "table";
     const hasActions = capabilities.like || capabilities.copy;
 
-    const availableMediaTypes = apiData.filterOptions.mediaTypes;
-    const selectedMediaTypes = filters.mediaType ? [filters.mediaType] : availableMediaTypes;
+    const availableMediaTypes = collection.mediaTypes;
+    const selectedMediaTypes = filters.mediaType
+        ? availableMediaTypes.filter(type => type === filters.mediaType)
+        : availableMediaTypes;
 
+    const personal = !isAnonymous && filters.library !== "out";
     const showTrackingControls = !isAnonymous && filters.library === "in";
-    const mediaTypeItems = createMediaSelectItems(availableMediaTypes, { leading: "all", leadingLabel: "All types" });
+    const browse = useBrowseFilters({
+        filters,
+        personal,
+        allowHideCommon: false,
+        scopeTypes: selectedMediaTypes,
+        includeStatus: !showTrackingControls,
+    });
 
-    const statusOptions = createMediaBrowseStatusOptions(selectedMediaTypes);
+    const filterOptionsQuery = useQuery({
+        ...collectionFilterOptionsQuery(collectionId, filters.library),
+        enabled: browse.open && selectedMediaTypes.length > 0,
+    });
+
+    const availableStatuses = getAvailableMediaStatuses(selectedMediaTypes);
     const sortingOptions = getMediaSortOptions(selectedMediaTypes, showTrackingControls);
+    const effectiveSorting = filters.sorting && sortingOptions.some(option => option.value === filters.sorting)
+        ? filters.sorting
+        : "default";
 
     const handleFilterChange = (patch: Partial<typeof filters>) => {
         return searchInput.updateFilters({ ...patch, page: 1 });
     };
 
-    const handleRemoveFilter = (key: MediaBrowseFilterKey, value?: string, scope?: MediaBrowseFilterScope) => {
+    const handleRemoveFilter = (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => {
         if (key === "library") {
             handleLibraryChange("all");
             return;
         }
 
-        void handleFilterChange({ ...removeMediaBrowseFilter(filters, key, value, scope), ...(key === "mediaType" && { sorting: undefined }) });
+        const { hideCommon: _hideCommon, ...patch } = browse.removeFilter(key, scope);
+        void handleFilterChange({ ...patch, ...(key === "mediaType" && { sorting: undefined }) });
     };
 
     const handleLibraryChange = (library: string) => {
         const availableSorting = getMediaSortOptions(selectedMediaTypes, !isAnonymous && library === "in");
 
         void handleFilterChange({
-            tags: undefined,
-            status: undefined,
-            comment: undefined,
-            favorite: undefined,
-            minRating: undefined,
-            mediaFilters: filters.mediaFilters && Object.fromEntries(Object.entries(filters.mediaFilters).map(([type, {
-                tags: _tags, tagsMatch: _tagsMatch, excludeTags: _excludeTags, ...remainingFilters
-            }]) => [type, remainingFilters])),
+            ...(library === "out" && {
+                ...CLEARED_PERSONAL_COMMON_FILTERS,
+                mediaFilters: stripPersonalScopedFilters(filters.mediaFilters),
+            }),
             library: library === "all" ? undefined : library as typeof filters.library,
             sorting: filters.sorting === "default" || availableSorting.some(option => option.value === filters.sorting)
                 ? filters.sorting
@@ -130,23 +153,21 @@ function CollectionViewer() {
     };
 
     const handleResetFilters = () => {
+        const { hideCommon: _hideCommon, ...browseReset } = EMPTY_ADVANCED_FILTERS;
         void handleFilterChange({
-            tags: undefined,
-            genres: undefined,
-            status: undefined,
+            ...browseReset,
             search: undefined,
             library: undefined,
             sorting: undefined,
-            comment: undefined,
-            favorite: undefined,
             mediaType: undefined,
-            minRating: undefined,
-            mediaFilters: undefined,
         });
     };
 
     const handleEdited = async () => {
-        await queryClient.invalidateQueries({ queryKey: collectionDetailsReadQueryKey(collectionId) });
+        await Promise.all([
+            queryClient.invalidateQueries({ queryKey: collectionDetailsReadQueryKey(collectionId) }),
+            queryClient.invalidateQueries({ queryKey: collectionFilterOptionsQueryKey(collectionId) }),
+        ]);
     };
 
     const handleLikeCollection = () => {
@@ -161,6 +182,22 @@ function CollectionViewer() {
     const onChangePage = (nextPage: number) => {
         void navigate({ search: prev => ({ ...prev, page: nextPage }) });
     };
+
+    const filterControl = selectedMediaTypes.length > 0 ? (
+        <MediaBrowseFilterMenu
+            open={browse.open}
+            personal={personal}
+            onApply={handleFilterChange}
+            onOpenChange={browse.setOpen}
+            filters={browse.scopedFilters}
+            error={filterOptionsQuery.error}
+            activeCount={browse.activeCount}
+            isPending={filterOptionsQuery.isPending}
+            onRetry={() => void filterOptionsQuery.refetch()}
+            searchSource={{ type: "collection", collectionId, library: filters.library }}
+            options={{ mediaFilters: {}, ...filterOptionsQuery.data, mediaTypes: selectedMediaTypes }}
+        />
+    ) : undefined;
 
     return (
         <div className="mb-8 flex min-w-0 flex-col pt-8">
@@ -185,9 +222,7 @@ function CollectionViewer() {
                         <ArrowLeft className="size-4"/> Community collections
                     </Link>
                     :
-                    <ListsBackLink
-                        username={collection.ownerName}
-                    />
+                    <ListsBackLink username={collection.ownerName}/>
                 }
                 description={
                     <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -207,10 +242,10 @@ function CollectionViewer() {
                 <MediaBrowseToolbar
                     isGrid={isGrid}
                     search={searchInput.localSearch}
+                    filterControl={filterControl}
                     searchLabel="Search this collection"
                     searchPlaceholder="Search this collection..."
                     onSearchChange={searchInput.handleInputChange}
-                    onFiltersClick={() => setFiltersOpen(true)}
                     onGridClick={() => navigate({ replace: true, search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }) })}
                     trailing={
                         <QuickActions mediaType={filters.mediaType} username={collection.ownerName}>
@@ -232,38 +267,29 @@ function CollectionViewer() {
                         </QuickActions>
                     }
                     selects={[
-                        ...(availableMediaTypes.length > 1 ? [{
-                            key: "mediaType",
-                            items: mediaTypeItems,
-                            label: "Filter by media type",
-                            value: filters.mediaType ?? "all",
-                            onChange: (mediaType: string) => handleFilterChange({
-                                sorting: undefined,
-                                mediaType: mediaType === "all" ? undefined : mediaType as MediaType,
+                        ...(availableMediaTypes.length > 1 || filters.mediaType !== undefined ? [
+                            createToolbarMediaTypeSelect(availableMediaTypes, filters.mediaType, nextMediaType => {
+                                void handleFilterChange({
+                                    sorting: undefined,
+                                    mediaType: nextMediaType,
+                                    ...pruneFiltersForMediaTypes(filters, nextMediaType ? [nextMediaType] : undefined),
+                                });
                             }),
-                        }] : []),
-                        ...(!isAnonymous ? [
-                            {
-                                key: "library",
-                                label: "Filter by library",
-                                onChange: handleLibraryChange,
-                                value: filters.library ?? "all",
-                                items: MEDIA_BROWSE_LIBRARY_OPTIONS,
-                            },
                         ] : []),
-                        ...(showTrackingControls ? [{
-                            key: "status",
-                            items: statusOptions,
-                            label: "Filter by status",
-                            value: filters.status ?? "all",
-                            onChange: (status: string) => handleFilterChange({
-                                status: status === "all" ? undefined : status as Status,
-                            }),
+                        ...(!isAnonymous ? [{
+                            key: "library",
+                            label: "Filter by library",
+                            onChange: handleLibraryChange,
+                            value: filters.library ?? "all",
+                            items: MEDIA_BROWSE_LIBRARY_OPTIONS,
                         }] : []),
+                        ...(showTrackingControls ? [
+                            createToolbarStatusSelect(availableStatuses, filters.status, status => void handleFilterChange({ status })),
+                        ] : []),
                         {
                             key: "sorting",
                             label: "Sort collection titles",
-                            value: filters.sorting ?? "default",
+                            value: effectiveSorting,
                             items: [{ value: "default", label: "Collection order" }, ...sortingOptions],
                             onChange: (sorting: string) => handleFilterChange({
                                 sorting: sorting as typeof filters.sorting,
@@ -274,9 +300,7 @@ function CollectionViewer() {
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <CollectionMediaTypes
-                            mediaTypes={collection.mediaTypes}
-                        />
+                        <CollectionMediaTypes mediaTypes={collection.mediaTypes}/>
                         <Badge variant="outline">
                             {collection.ordered
                                 ? <><ListOrdered className="size-3"/> Ranked</>
@@ -284,18 +308,13 @@ function CollectionViewer() {
                             }
                         </Badge>
                         <Badge variant="outline">
-                            <PrivacyIcon
-                                className="size-4"
-                                type={collection.privacy}
-                            />
+                            <PrivacyIcon className="size-4" type={collection.privacy}/>
                             {collection.privacy}
                         </Badge>
 
                         <span className="h-4 border-l max-sm:hidden" aria-hidden="true"/>
 
-                        <CollectionStats
-                            collection={collection}
-                        />
+                        <CollectionStats collection={collection}/>
                     </div>
 
                     {hasActions &&
@@ -329,20 +348,18 @@ function CollectionViewer() {
                 </div>
 
                 {collection.description &&
-                    <p
-                        className="w-full whitespace-pre-line rounded-r-lg border-l-2 border-brand/30 bg-muted/30 px-4 py-3
-                        text-sm leading-relaxed text-muted-foreground"
-                    >
+                    <p className="w-full whitespace-pre-line rounded-r-lg border-l-2 border-brand/30 bg-muted/30 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
                         {collection.description}
                     </p>
                 }
 
                 <BrowseAppliedFilters
-                    filters={filters}
                     total={apiData.total}
                     totalPages={apiData.pages}
                     onReset={handleResetFilters}
                     onRemove={handleRemoveFilter}
+                    filters={{ ...browse.scopedFilters, sorting: effectiveSorting }}
+                    singleMediaType={selectedMediaTypes.length === 1 ? selectedMediaTypes[0] : undefined}
                 />
             </div>
 
@@ -374,22 +391,6 @@ function CollectionViewer() {
                 totalPages={apiData.pages}
                 onChangePage={onChangePage}
             />
-
-            {filtersOpen &&
-                <MediaBrowseFiltersSheet
-                    filters={filters}
-                    open={filtersOpen}
-                    personal={!isAnonymous}
-                    onApply={handleFilterChange}
-                    personalLabel="Your tracking"
-                    onOpenChange={setFiltersOpen}
-                    error={filterOptionsQuery.error}
-                    isPending={filterOptionsQuery.isPending}
-                    onRetry={() => void filterOptionsQuery.refetch()}
-                    options={filterOptionsQuery.data?.filterOptions ?? apiData.filterOptions}
-                    searchSource={{ type: "collection", collectionId, library: filters.library }}
-                />
-            }
         </div>
     );
 }

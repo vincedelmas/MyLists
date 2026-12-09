@@ -235,7 +235,6 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
         updateUserMediaNotifications,
         findById: repository.findById,
         editUserTag: tagQueries.editUserTag,
-        getTagsView: tagQueries.getTagsView,
         getTagNames: tagQueries.getTagNames,
         findByNames: repository.findByNames,
         searchByName: repository.searchByName,

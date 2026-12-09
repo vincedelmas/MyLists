@@ -191,6 +191,7 @@ export const PopoverResetFooter = ({ leading, disabled, hasActive, onReset }: Po
                     variant="ghost"
                     disabled={disabled}
                     onClick={onReset}
+                    onMouseDown={ev => ev.preventDefault()}
                     className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                 >
                     Reset

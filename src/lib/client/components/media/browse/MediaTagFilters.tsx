@@ -43,7 +43,7 @@ export const MediaTagFilters = ({ options, filters, disabled, errors, onChange }
                 </FieldLabel>
                 <ToggleGroup
                     variant="outline"
-                    disabled={disabled}
+                    disabled={disabled || !filters.tags?.length}
                     aria-labelledby={id}
                     value={[filters.tagsMatch ?? "any"]}
                     onValueChange={values => values[0] && onChange({ tagsMatch: values[0] as "any" | "all" })}

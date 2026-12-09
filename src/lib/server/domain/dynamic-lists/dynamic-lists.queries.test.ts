@@ -367,7 +367,7 @@ it("loads small facets and searches tracking-list names on demand", async () => 
         addEntry(MediaType.MOVIES, 2);
         addEntry(MediaType.MOVIES, 3, { comment: "" });
         addEntry(MediaType.MOVIES, 1, { userId: 2 });
-        expect(getDynamicListResults(1, spec, { filters: { comment: true } }).items.map(item => item.mediaId)).toEqual([1, 3]);
+        expect(getDynamicListResults(1, spec, { filters: { comment: true } }).items.map(item => item.mediaId)).toEqual([1]);
         expect(getDynamicListResults(1, spec, { viewerId: 2, filters: { hideCommon: true } }).items.map(item => item.mediaId)).toEqual([2, 3]);
         expect(getDynamicListResults(1, spec, { viewerId: 1, filters: { hideCommon: true } }).total).toBe(3);
         expect(() => getDynamicListResults(1, spec, { filters: { hideCommon: true } })).toThrow("Sign in");

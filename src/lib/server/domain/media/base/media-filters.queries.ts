@@ -10,7 +10,7 @@ import type {MediaDefinition} from "@/lib/media-definitions/base/media.definitio
 import {getMediaTagNames} from "@/lib/server/domain/media/base/media-tag.queries";
 import type {MediaMetadataFilterKey, MediaMetadataFilters} from "@/lib/media-definitions/definition.registry";
 import type {AnyMediaRepositoryDefinition, BaseMediaTables} from "@/lib/media-definitions/base/media.definition.server";
-import {and, asc, eq, exists, gte, inArray, isNotNull, isNull, lte, or, type SQL, sql} from "drizzle-orm";
+import {and, asc, eq, exists, gte, inArray, isNotNull, lte, or, type SQL, sql} from "drizzle-orm";
 import type {
     MediaActivityFilter,
     MediaCommonFilterKey,
@@ -254,7 +254,9 @@ export const defineMediaFilterDefinitions = <const TDef extends Pick<MediaDefini
         comment: {
             personal: true,
             isActive: args => args.comment !== undefined,
-            getCondition: args => args.comment ? isNotNull(listTable.comment) : isNull(listTable.comment),
+            getCondition: args => args.comment
+                ? sql`LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) > 0`
+                : sql`LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) = 0`,
         },
         minRating: {
             personal: true,

@@ -32,7 +32,7 @@ const mediaListArgsBaseSchema = z.strictObject({
 const mediaListArgsSchema = withMediaRangeRefinements(mediaListArgsBaseSchema);
 
 
-export const mediaListSearchSchema = mediaListArgsBaseSchema.extend({
+export const mediaListSearchSchema = z.object(mediaListArgsBaseSchema.shape).extend({
     ...paginationSchema.shape,
     ...mediaBrowseSafeSearchShape,
     sorting: sortingFieldSchema,

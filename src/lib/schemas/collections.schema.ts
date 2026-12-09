@@ -72,7 +72,7 @@ export const userCollectionsSearchSchema = collectionsBrowseFiltersSchema.extend
     pinnedOnly: z.boolean().optional(),
 });
 
-const collectionBrowseSearchBaseSchema = mediaBrowseFiltersBaseSchema.extend({
+const collectionBrowseSearchBaseSchema = z.object(mediaBrowseFiltersBaseSchema.shape).extend({
     ...mediaBrowseSafeSearchShape,
     page: paginationSchema.shape.page,
     display: z.enum(["grid", "table"]).optional().catch(undefined),

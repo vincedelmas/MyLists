@@ -41,7 +41,14 @@ export const MediaTypeFilterTabs = ({ mediaTypes, filters, common, commonCount =
                 }
                 {mediaTypes.map(mediaType => {
                     const label = mediaType === "series" ? "TV series" : capitalize(mediaType);
-                    const count = Object.entries(filters[mediaType] ?? {}).reduce((sum, [key, value]) => sum + (key !== "tagsMatch" && Array.isArray(value) ? value.length : 0), 0);
+                    const count = Object.entries(filters[mediaType] ?? {}).reduce((sum, [key, value]) => {
+                        if (!Array.isArray(value)) return sum;
+                        if (key === "tagRules") {
+                            return sum + (value as { tags?: unknown[]; excludeTags?: unknown[] }[])
+                                .reduce((acc, rule) => acc + (rule.tags?.length ?? 0) + (rule.excludeTags?.length ?? 0), 0);
+                        }
+                        return sum + value.length;
+                    }, 0);
                     return <ToggleGroupItem key={mediaType} value={mediaType} aria-label={`${label} filters`} className="min-w-0 justify-start">
                         <MainThemeIcon type={mediaType}/>
                         <span className="truncate">{label}</span>

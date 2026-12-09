@@ -22,8 +22,8 @@ export const mediaBrowseCommonFiltersShape = {
 export const mediaBrowseSafeSearchShape = {
     search: optionalSearchFieldSchema,
     status: commonMediaFilters.status.optional().catch(undefined),
-    comment: commonMediaFilters.comment.optional().catch(undefined),
-    favorite: commonMediaFilters.favorite.optional().catch(undefined),
+    comment: commonMediaFilters.comment.transform((v): boolean | undefined => (v ? true : undefined)).optional().catch(undefined),
+    favorite: commonMediaFilters.favorite.transform((v): boolean | undefined => (v ? true : undefined)).optional().catch(undefined),
     activity: commonMediaFilters.activity.optional().catch(undefined),
     minRating: commonMediaFilters.minRating.optional().catch(undefined),
     maxRating: commonMediaFilters.maxRating.optional().catch(undefined),
@@ -49,7 +49,7 @@ export const mediaCatalogBrowseFiltersSchema = mediaBrowseFiltersBaseSchema.pick
 });
 
 
-export const mediaCatalogBrowseSearchSchema = mediaCatalogBrowseFiltersSchema.extend({
+export const mediaCatalogBrowseSearchSchema = z.object(mediaCatalogBrowseFiltersSchema.shape).extend({
     page: paginationSchema.shape.page,
     search: optionalSearchFieldSchema,
     display: z.enum(["grid", "table"]).optional().catch(undefined),

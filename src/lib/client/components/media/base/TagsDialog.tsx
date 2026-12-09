@@ -122,11 +122,23 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
         }
     };
 
+    const cancelRename = () => {
+        setEditingTag(null);
+        mutation.reset();
+    };
+
+    const closeDialog = () => {
+        setEditingTag(null);
+        setSearchQuery("");
+        mutation.reset();
+        setOpen(false);
+    };
+
     const handleOpenChange = (open: boolean, ev: DialogRootChangeEventDetails) => {
         if (!open && ev.reason === "escape-key") {
             if (editingTag) {
                 ev.cancel();
-                setEditingTag(null);
+                cancelRename();
                 return;
             }
             if (searchQuery.length > 0) {
@@ -136,10 +148,10 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
             }
         }
         if (!open) {
-            setEditingTag(null);
-            setSearchQuery("");
+            closeDialog();
+            return;
         }
-        setOpen(open);
+        setOpen(true);
     };
 
     return (
@@ -183,7 +195,7 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
                 footer={
                     <div className="ml-auto flex items-center gap-2">
                         <SaveFeedbackIndicator {...feedback}/>
-                        <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>
+                        <Button size="sm" variant="secondary" onClick={closeDialog}>
                             Done
                         </Button>
                     </div>
@@ -209,7 +221,7 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
                                         if (ev.key === "Escape") {
                                             ev.preventDefault();
                                             ev.stopPropagation();
-                                            setEditingTag(null);
+                                            cancelRename();
                                         }
                                     }}
                                 />
@@ -229,7 +241,7 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
                                     variant="ghost"
                                     disabled={isBusy}
                                     aria-label="Cancel rename"
-                                    onClick={() => setEditingTag(null)}
+                                    onClick={cancelRename}
                                 >
                                     <X className="size-3.5"/>
                                 </Button>

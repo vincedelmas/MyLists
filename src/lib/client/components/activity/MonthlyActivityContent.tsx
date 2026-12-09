@@ -93,7 +93,7 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
 
     const browse = useBrowseFilters({
         includeStatus: true,
-        scopeTypes: activeTab !== "all" ? [activeTab] : undefined,
+        scopeTypes: sheetMediaTypes,
         filters: {
             page,
             ...pickAdvancedBrowseFilters(filters),

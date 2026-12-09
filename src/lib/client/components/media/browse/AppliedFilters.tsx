@@ -217,7 +217,7 @@ export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
             field: group.fieldLabel,
             value: formatPillValues(labels),
             valueTitle: labels.join(", "),
-            dotColor: singleMediaType ? undefined : getThemeColor(group.mediaType),
+            dotColor: singleMediaType === group.mediaType ? undefined : getThemeColor(group.mediaType),
             operator: group.items.length > 1 ? (group.matchAll ? "is all of" : "is any of") : "is",
             onRemove: () => onRemove("mediaFilters", { mediaType: group.mediaType, field }),
             removeLabel: `Remove ${group.label}: ${labels.join(", ")}`,

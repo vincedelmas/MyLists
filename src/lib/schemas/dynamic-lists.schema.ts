@@ -116,7 +116,7 @@ const dynamicListRuntimeFiltersBaseSchema = mediaBrowseFiltersBaseSchema.omit({ 
 const dynamicListRuntimeFiltersSchema = withMediaRangeRefinements(dynamicListRuntimeFiltersBaseSchema);
 
 
-export const dynamicListSearchSchema = dynamicListRuntimeFiltersBaseSchema.extend({
+export const dynamicListSearchSchema = z.object(dynamicListRuntimeFiltersBaseSchema.shape).extend({
     ...mediaBrowseSafeSearchShape,
     page: z.coerce.number().int().min(1).max(100_000).optional().default(1).catch(1),
     hideCommon: optionalCoercedBooleanFieldSchema,

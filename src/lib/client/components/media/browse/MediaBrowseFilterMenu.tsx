@@ -197,10 +197,12 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
             details.cancel?.();
             return;
         }
-        const target = details?.event?.target;
-        if (target instanceof Element && target.closest("[data-slot='popover-content']")) {
-            details?.cancel?.();
-            return;
+        if (details?.reason === "outside-press") {
+            const target = details.event?.target;
+            if (target instanceof Element && target.closest("[data-slot='popover-content']")) {
+                details.cancel?.();
+                return;
+            }
         }
         close();
     };

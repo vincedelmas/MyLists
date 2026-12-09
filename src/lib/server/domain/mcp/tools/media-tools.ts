@@ -70,9 +70,9 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
 
     register("search_my_list_filters", {
         inputSchema: mediaListSearchFiltersSchema.omit({ username: true }),
-        description: "Find filter values for people and companies. " +
-            "creator maps to movie directors, TV creators, book/manga authors or game developers; " +
-            "actor to movies/TV actors; platform to TV networks; publisher to manga/game publishers.",
+        description: "Find filter values for searchable people and companies: " +
+            "movies (actors, directors), series/anime (actors, creators, networks), " +
+            "games (companies), books (authors), manga (authors, publishers).",
     }, (data) => getMediaListSearchFilters({ data: { ...data, username } }));
 
     register("my_tags", {

@@ -4,8 +4,8 @@ import type {BaseMediaTables} from "@/lib/media-definitions/base/media.definitio
 import {booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 import {mangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/lib/utils/enums";
 import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, notInArray, or, SQL, sql} from "drizzle-orm";

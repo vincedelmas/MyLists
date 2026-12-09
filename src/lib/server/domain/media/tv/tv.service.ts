@@ -10,8 +10,8 @@ import {TvRepository} from "@/lib/server/domain/media/tv/tv.repository";
 import {createMediaService} from "@/lib/server/domain/media/base/media.service";
 import {formatMyListsExportItems} from "@/lib/server/domain/imports/mylists-format";
 import {TvList, TvListUpdate, TvType} from "@/lib/server/domain/media/tv/tv.types";
-import {AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {AnimeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {SeriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {EpsSeasonPayload, RatingPayload, RedoTvPayload, StatusPayload} from "@/lib/types/user-media.types";
 import {createMediaEditPayloadSchema, type EditMediaDetailsPayloadByType} from "@/lib/schemas/media-details.schema";
 

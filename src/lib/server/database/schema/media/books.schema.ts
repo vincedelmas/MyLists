@@ -2,14 +2,12 @@ import {sql} from "drizzle-orm";
 import {MediaType} from "@/lib/utils/enums";
 import {check, integer, snakeCase, text} from "drizzle-orm/sqlite-core";
 import {
-    commonGenericCols,
-    commonGenericIndexes,
     commonMediaCols,
     commonMediaIndexes,
     commonMediaListCols,
     commonMediaListIndexes,
-    commonMediaTagsCols,
-    commonMediaTagsIndexes
+    createGenericTable,
+    createMediaTagsTable,
 } from "@/lib/server/database/schema/media/_helper";
 
 
@@ -38,16 +36,6 @@ export const booksList = snakeCase.table("books_list", {
 ]);
 
 
-export const booksGenre = snakeCase.table("books_genre", {
-    ...commonGenericCols(books.id),
-}, (table) => commonGenericIndexes(table, "books_genre"));
-
-
-export const booksAuthors = snakeCase.table("books_authors", {
-    ...commonGenericCols(books.id),
-}, (table) => commonGenericIndexes(table, "books_authors"));
-
-
-export const booksTags = snakeCase.table("books_tags", {
-    ...commonMediaTagsCols(booksList.id),
-}, (table) => commonMediaTagsIndexes(table, MediaType.BOOKS));
+export const booksGenre = createGenericTable("books_genre", books.id);
+export const booksAuthors = createGenericTable("books_authors", books.id);
+export const booksTags = createMediaTagsTable(MediaType.BOOKS, booksList.id);

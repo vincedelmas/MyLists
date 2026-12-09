@@ -7,8 +7,8 @@ import {moviesServerDefinition} from "@/lib/media-definitions/movies/movies.defi
 import {createMediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {ExternalMediaProvider, MediaDetailsEnricher} from "@/lib/server/api-providers/interfaces.types";
 import {TmdbMediaIdentities, tmdbTransformer} from "@/lib/server/api-providers/transformers/tmdb.transformer";
-import {animeServerDefinition, AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {seriesServerDefinition, SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {animeServerDefinition, AnimeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {seriesServerDefinition, SeriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 
 
 type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;

@@ -6,7 +6,11 @@ import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
 import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import {movies, moviesActors, moviesGenre, moviesList, moviesTags} from "@/lib/server/database/schema/media/movies.schema";
-import {defineAffinityDefinitions, defineServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
+import {
+    createCommaSplitCategoryFilter,
+    defineAffinityDefinitions,
+    defineServerMediaDefinition,
+} from "@/lib/media-definitions/base/media.definition.server";
 
 
 const tables = {
@@ -82,11 +86,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 sourceTable: movies,
                 mediaIdColumn: movies.id,
                 nameColumn: movies.directorName,
-                getFilter: (name) => sql`${movies.id} IN (
-                    SELECT id FROM movies WHERE director_name = ${name}
-                    UNION ALL
-                    SELECT id FROM movies WHERE instr(director_name, ',') > 0 AND director_name LIKE ${`%${name}%`}
-                )`,
+                getFilter: createCommaSplitCategoryFilter(movies.id, "movies", "director_name"),
             },
             [MediaCategory.COMPOSITOR]: {
                 sourceTable: movies,

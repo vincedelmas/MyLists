@@ -2,7 +2,7 @@ import {MalAnimeSearchResponse, TmdbMovieDetails, TmdbTvDetails} from "@/lib/typ
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {tmdbTransformer} from "@/lib/server/api-providers/transformers/tmdb.transformer";
 
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
 
 

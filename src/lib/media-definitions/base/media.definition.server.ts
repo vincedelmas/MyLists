@@ -1,6 +1,5 @@
 import type z from "zod";
-import type {SQL} from "drizzle-orm";
-import type {InferSelectModel} from "drizzle-orm";
+import {sql, type InferSelectModel, type SQL} from "drizzle-orm";
 import type {CoverType} from "@/lib/types/media-common.types";
 import type {MediaEditFieldByType} from "@/lib/schemas/media-details.schema";
 import type {MyListsImportItemBase} from "@/lib/server/domain/imports/mylists-format";
@@ -306,3 +305,15 @@ export const defineAffinityDefinitions = <const TDefinition extends Pick<MediaDe
     _definition: TDefinition,
     affinities: Readonly<Record<SpecificAffinityKey<TDefinition>, TopAffinityDefinition>>,
 ) => affinities;
+
+
+export const createCommaSplitCategoryFilter = (mediaIdColumn: SQLiteColumn, tableName: string, columnName: string) => {
+    const table = sql.raw(tableName);
+    const col = sql.raw(columnName);
+
+    return (name: string) => sql`${mediaIdColumn} IN (
+        SELECT id FROM ${table} WHERE ${col} = ${name}
+        UNION ALL
+        SELECT id FROM ${table} WHERE instr(${col}, ',') > 0 AND ${col} LIKE ${`%${name}%`}
+    )`;
+};

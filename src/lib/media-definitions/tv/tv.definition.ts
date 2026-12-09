@@ -1,12 +1,13 @@
 import * as z from "zod";
-import {Status, UpdateType} from "@/lib/utils/enums";
 import type {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
+import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";
-import {commonEditableFields, metadataUrlSchema, metadataTextSchema, metadataDateSchema, metadataIntegerSchema} from "@/lib/media-definitions/base/media-metadata";
+import {ApiProviderType, MediaCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
+import {commonEditableFields, metadataDateSchema, metadataIntegerSchema, metadataTextSchema, metadataUrlSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
-export const tvMetadataSchema = z.strictObject({
+const tvMetadataSchema = z.strictObject({
     ...commonEditableFields,
     homepage: metadataUrlSchema,
     createdBy: metadataTextSchema,
@@ -18,15 +19,48 @@ export const tvMetadataSchema = z.strictObject({
     duration: metadataIntegerSchema.optional(),
 });
 
-
-export const tvMetadataFilters = {
+const tvMetadataFilters = {
     actors: mediaFilterNamesSchema,
     creators: mediaFilterNamesSchema,
     networks: mediaFilterNamesSchema,
 };
 
-export const TV_SEARCHABLE_METADATA = ["actors", "creators", "networks"] as const;
-export const TV_MULTI_VALUE_METADATA = ["actors", "creators", "networks"] as const;
+const TV_SEARCHABLE_METADATA = ["actors", "creators", "networks"] as const;
+const TV_MULTI_VALUE_METADATA = ["actors", "creators", "networks"] as const;
+
+const TV_STATUSES = [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.RANDOM, Status.DROPPED, Status.PLANNED] as const;
+
+const TV_SORTING = {
+    default: "title_asc",
+    options: [
+        "title_asc", "title_desc", "release_newest", "release_oldest",
+        "provider_rating_highest", "provider_rating_lowest", "added_newest", "added_oldest",
+        "modified_newest", "modified_oldest", "rating_highest", "rating_lowest", "redo_highest",
+    ],
+    labels: {
+        redo_highest: "Re-watched",
+        provider_rating_lowest: "TMDB Rating -",
+        provider_rating_highest: "TMDB Rating +",
+    },
+} as const;
+
+const TV_PROGRESS_UNIT = {
+    short: "eps",
+    long: "Episodes",
+    plural: "episodes",
+    singular: "episode",
+} as const;
+
+const TV_STATISTICS_COMMON = {
+    repeat: {
+        label: "Rewatches",
+        rateLabel: "Rewatch rate",
+    },
+    progress: {
+        redoLabel: "seasons re-watched",
+        totalSpecificLabel: "Total Episodes Watched",
+    },
+} as const;
 
 
 export const tvContinueDefinition: ContinueDefinition<{
@@ -53,3 +87,94 @@ export const tvContinueDefinition: ContinueDefinition<{
             : null;
     },
 };
+
+
+export const ANIME_FALLBACK_DURATION = 24;
+export const SERIES_FALLBACK_DURATION = 40;
+
+
+export const animeDefinition = defineMediaDefinition({
+    releaseNotifications: true,
+    continue: tvContinueDefinition,
+    metadataSchema: tvMetadataSchema,
+    statuses: TV_STATUSES,
+    sorting: TV_SORTING,
+    externalSearch: { provider: ApiProviderType.TMDB },
+    identity: { mediaType: MediaType.ANIME },
+    terminology: { entry: { plural: "anime", singular: "anime" } },
+    filters: {
+        searchableMetadata: TV_SEARCHABLE_METADATA,
+        multiValueMetadata: TV_MULTI_VALUE_METADATA,
+        metadata: tvMetadataFilters,
+    },
+    progress: {
+        inputStep: 1,
+        unit: TV_PROGRESS_UNIT,
+        timing: { kind: "media-duration", fallbackMinutes: ANIME_FALLBACK_DURATION },
+    },
+    statistics: {
+        ...TV_STATISTICS_COMMON,
+        affinities: [
+            { key: "networksStats", label: "Networks", category: MediaCategory.PLATFORM },
+            { key: "genresStats", label: "Genres", category: MediaCategory.GENRE },
+            { key: "actorsStats", label: "Actors", category: MediaCategory.ACTOR },
+        ],
+        timeComparison: {
+            referenceHours: 37.5,
+            secondaryHours: 1.5 / 60,
+            secondaryLabel: "90-second anime opening sequences",
+            referenceLabel: "complete watches of Attack on Titan",
+        },
+        durationDistribution: {
+            unit: "h",
+            rangeMode: "integer",
+            label: "Anime Duration Distribution",
+        },
+    },
+});
+
+
+export const seriesDefinition = defineMediaDefinition({
+    releaseNotifications: true,
+    continue: tvContinueDefinition,
+    metadataSchema: tvMetadataSchema,
+    statuses: TV_STATUSES,
+    sorting: TV_SORTING,
+    externalSearch: { provider: ApiProviderType.TMDB },
+    identity: { mediaType: MediaType.SERIES },
+    terminology: { entry: { plural: "series", singular: "series" } },
+    filters: {
+        searchableMetadata: TV_SEARCHABLE_METADATA,
+        multiValueMetadata: TV_MULTI_VALUE_METADATA,
+        metadata: {
+            langs: mediaFilterNamesSchema,
+            countries: mediaFilterNamesSchema,
+            ...tvMetadataFilters,
+        },
+    },
+    progress: {
+        inputStep: 1,
+        unit: TV_PROGRESS_UNIT,
+        timing: { kind: "media-duration", fallbackMinutes: SERIES_FALLBACK_DURATION },
+    },
+    statistics: {
+        ...TV_STATISTICS_COMMON,
+        affinities: [
+            { key: "genresStats", label: "Genres", category: MediaCategory.GENRE },
+            { key: "langsStats", label: "Languages", category: MediaCategory.LANGUAGE },
+            { key: "actorsStats", label: "Actors", category: MediaCategory.ACTOR },
+            { key: "networksStats", label: "Networks", category: MediaCategory.PLATFORM },
+        ],
+        timeComparison: {
+            referenceHours: 49,
+            secondaryHours: 0.75,
+            referenceLabel: "complete watches of Breaking Bad",
+            secondaryLabel: "45-minute ‘just one more’ episodes",
+        },
+        durationDistribution: {
+            unit: "h",
+            rangeMode: "integer",
+            label: "Series Duration Distribution",
+        },
+    },
+});

@@ -4,8 +4,8 @@ import * as schema from "@/lib/server/database/schema";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {
     games,
     gamesCompanies,

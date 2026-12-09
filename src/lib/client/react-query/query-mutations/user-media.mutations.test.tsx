@@ -134,21 +134,21 @@ afterEach(() => {
 describe("list filter freshness", () => {
     it("marks tag names and counts stale for next load after removing the last tagged title", async () => {
         const namesOptions = tagNamesOptions(MediaType.MOVIES, true);
-        const tagsKey = ["tagsView", MediaType.MOVIES, "alice"];
+        const listFiltersKey = ["listFilters", MediaType.MOVIES, "alice"];
         const excludedKey = ["currentUser"];
         queryClient.setQueryData(namesOptions.queryKey, [{ name: "Favorites" }]);
-        queryClient.setQueryData(tagsKey, [{ tagName: "Favorites", totalCount: 1 }]);
+        queryClient.setQueryData(listFiltersKey, { activityYears: [], mediaFilters: { movies: { tags: [{ name: "Favorites" }] } } });
         queryClient.setQueryData(excludedKey, { id: 1, name: "alice" });
-        const fetchTags = vi.fn().mockResolvedValue([]);
+        const fetchFilters = vi.fn().mockResolvedValue({ activityYears: [], mediaFilters: { movies: { tags: [] } } });
 
         server.remove.mockResolvedValueOnce(undefined);
         server.tagNames.mockResolvedValueOnce([]);
         await useRemoveMediaFromListMutation(MediaType.MOVIES, 3)
             .mutateAsync({ data: { mediaType: MediaType.MOVIES, mediaId: 3 } });
 
-        expect(queryClient.getQueryState(tagsKey)?.isInvalidated).toBe(true);
-        expect(await queryClient.query({ queryKey: tagsKey, queryFn: fetchTags })).toEqual([]);
-        expect(fetchTags).toHaveBeenCalledTimes(1);
+        expect(queryClient.getQueryState(listFiltersKey)?.isInvalidated).toBe(true);
+        expect(await queryClient.query({ queryKey: listFiltersKey, queryFn: fetchFilters })).toEqual({ activityYears: [], mediaFilters: { movies: { tags: [] } } });
+        expect(fetchFilters).toHaveBeenCalledTimes(1);
         expect(await queryClient.query(namesOptions)).toEqual([]);
         expect(server.tagNames).toHaveBeenCalledTimes(1);
         expect(queryClient.getQueryState(excludedKey)?.isInvalidated).toBe(false);
@@ -602,25 +602,25 @@ describe("authoritative editor caches", () => {
 
     it("finishes a tag edit without refetching the editor or unrelated active queries", async () => {
         const namesKey = ["tagNames", MediaType.SERIES];
-        const tagsKey = ["tagsView", MediaType.SERIES, "alice"];
+        const listFiltersKey = ["listFilters", MediaType.SERIES, "alice"];
         const detailsKey = ["details", MediaType.SERIES, 1];
         const tag = { name: "Favorites" };
         queryClient.setQueryData(namesKey, [tag]);
-        queryClient.setQueryData(tagsKey, [{ tagName: tag.name, totalCount: 1 }]);
+        queryClient.setQueryData(listFiltersKey, { activityYears: [], mediaFilters: { series: { tags: [tag] } } });
         queryClient.setQueryData(detailsKey, { media: {}, userMedia: { ...item, tags: [tag] } });
         const fetchNames = vi.fn();
-        const fetchTags = vi.fn();
+        const fetchFilters = vi.fn();
         const stopNames = new QueryObserver(queryClient, { queryKey: namesKey, queryFn: fetchNames }).subscribe(() => {});
-        const stopTags = new QueryObserver(queryClient, { queryKey: tagsKey, queryFn: fetchTags }).subscribe(() => {});
+        const stopFilters = new QueryObserver(queryClient, { queryKey: listFiltersKey, queryFn: fetchFilters }).subscribe(() => {});
         try {
             server.editTag.mockResolvedValueOnce({ tagNames: [tag] });
             await useEditTagMutation(MediaType.SERIES, 1).mutateAsync({ tag, action: TagAction.DELETE_ONE });
             expect(queryClient.getQueryData(namesKey)).toEqual([tag]);
             expect(queryClient.getQueryData<{ userMedia: { tags: unknown[] } }>(detailsKey)?.userMedia.tags).toEqual([]);
-            expect(queryClient.getQueryState(tagsKey)?.isInvalidated).toBe(true);
+            expect(queryClient.getQueryState(listFiltersKey)?.isInvalidated).toBe(true);
             expect(fetchNames).not.toHaveBeenCalled();
-            expect(fetchTags).not.toHaveBeenCalled();
+            expect(fetchFilters).not.toHaveBeenCalled();
         }
-        finally { stopNames(); stopTags(); }
+        finally { stopNames(); stopFilters(); }
     });
 });

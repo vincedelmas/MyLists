@@ -8,7 +8,14 @@ import {allocateActivityCorrection, getActivityMonthRange} from "@/lib/utils/med
 import {resolveMonthlyActivityMedia} from "@/lib/server/domain/media/base/base.monthly-activity";
 import {MonthlyActivityRepository} from "@/lib/server/domain/tracking/monthly-activity.repository";
 import {calendarDateRangeToISOString, monthBucketFromDateInput} from "@/lib/utils/formatting/date";
-import {AddMonthlyActivity, MonthlyActivityFilters, MonthlyActivityStatsFilters, UpdateMonthlyActivity} from "@/lib/schemas";
+import {
+    AddMonthlyActivity,
+    MonthlyActivityFilterOptions,
+    MonthlyActivityFilterSearch,
+    MonthlyActivityFilters,
+    MonthlyActivityStatsFilters,
+    UpdateMonthlyActivity,
+} from "@/lib/schemas";
 import {
     ActivityCorrectionChoice,
     ActivityCorrectionPreview,
@@ -119,19 +126,16 @@ export class MonthlyActivityService {
             throw new FormattedError("Hidden activity is only available to the profile owner");
         }
 
-        const range = getActivityMonthRange(filters.year, filters.month, filters.view);
+        const { username: _username, year, month, view, activeTab, ...filterFields } = filters;
+        const range = getActivityMonthRange(year, month, view);
 
         const [availableMediaTypes, result] = await Promise.all([
             this.repository.getMonthlyMediaTypes(userId, range.startMonth, range.endMonth, filters.hiddenOnly),
-            this.repository[filters.view === "year" ? "getPaginatedYearlyActivities" : "getPaginatedMonthlyActivities"](userId, {
+            this.repository[view === "year" ? "getPaginatedYearlyActivities" : "getPaginatedMonthlyActivities"](userId, {
+                ...filterFields,
                 ...range,
                 perPage: 48,
-                page: filters.page,
-                sort: filters.sort,
-                search: filters.search,
-                hiddenOnly: filters.hiddenOnly,
-                activityKind: filters.activityKind,
-                mediaType: filters.activeTab === "all" ? undefined : filters.activeTab,
+                mediaType: activeTab === "all" ? undefined : activeTab,
             }),
         ]);
 
@@ -180,6 +184,35 @@ export class MonthlyActivityService {
             items: rows,
             mediaTypes: availableMediaTypes,
         };
+    }
+
+    async getMonthlyActivityFilterOptions(userId: number, filters: MonthlyActivityFilterOptions, canViewHidden = false) {
+        if (filters.hiddenOnly && !canViewHidden) {
+            throw new FormattedError("Hidden activity is only available to the profile owner");
+        }
+
+        const range = getActivityMonthRange(filters.year, filters.month, filters.view);
+        const mediaTypes = await this.repository.getMonthlyMediaTypes(userId, range.startMonth, range.endMonth, filters.hiddenOnly);
+
+        return this.repository.getActivityFilterOptions(userId, mediaTypes, {
+            ...range,
+            hiddenOnly: filters.hiddenOnly,
+        });
+    }
+
+    searchMonthlyActivityFilters(userId: number, filters: MonthlyActivityFilterSearch, canViewHidden = false) {
+        if (filters.hiddenOnly && !canViewHidden) {
+            throw new FormattedError("Hidden activity is only available to the profile owner");
+        }
+
+        const range = getActivityMonthRange(filters.year, filters.month, filters.view);
+        return this.repository.searchActivityFilters(
+            userId,
+            { ...range, hiddenOnly: filters.hiddenOnly },
+            filters.mediaType,
+            filters.field,
+            filters.query,
+        );
     }
 
     addMonthlyActivity(userId: number, payload: AddMonthlyActivity) {

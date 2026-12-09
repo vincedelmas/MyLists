@@ -34,7 +34,6 @@ profile/list and derived public features. Normal list endpoints do not give admi
 |---------------------------|----------------------------------------|
 | getUserListHeaderSF       | activeMediaListPreviewMiddleware       |
 | getMediaListSF            | activeMediaListAuthorizationMiddleware |
-| getTagsViewFn             | activeMediaListAuthorizationMiddleware |
 | getMediaListFilters       | activeMediaListAuthorizationMiddleware |
 | getMediaListSearchFilters | activeMediaListAuthorizationMiddleware |
 

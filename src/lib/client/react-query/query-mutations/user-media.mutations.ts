@@ -289,9 +289,12 @@ export const useEditTagMutation = (mediaType: MediaType, mediaId?: number, meta?
             }
             else {
                 await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: ["tagsView", mediaType, currentUser!.name] }),
+                    queryClient.invalidateQueries({ queryKey: ["listFilters", mediaType, currentUser!.name] }),
                     ...(action === TagAction.RENAME || action === TagAction.DELETE_ALL
-                        ? [queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] })]
+                        ? [
+                            queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] }),
+                            queryClient.invalidateQueries({ queryKey: ["details", mediaType] }),
+                        ]
                         : []),
                 ]);
             }

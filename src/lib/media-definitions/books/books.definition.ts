@@ -1,8 +1,8 @@
 import * as z from "zod";
 import {PROGRESS_MAX} from "@/lib/utils/constants";
+import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
-import {commonMediaFilters, mediaFilterNamesSchema} from "@/lib/media-definitions/base/media-filters";
 import {commonEditableFields, metadataTextSchema, metadataIntegerSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
@@ -30,7 +30,9 @@ export const booksDefinition = defineMediaDefinition({
         "Science-Fiction", "Short story", "Suspense", "Testimony", "Thriller", "Western", "Young adult",
     ] as const,
     filters: {
-        common: commonMediaFilters,
+        personalMetadata: ["langs"],
+        searchableMetadata: ["authors"],
+        multiValueMetadata: ["authors"],
         metadata: {
             authors: mediaFilterNamesSchema,
             langs: mediaFilterNamesSchema,

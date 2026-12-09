@@ -26,7 +26,7 @@ export const MediaSearchResult = ({ item, isPending = false }: MediaSearchResult
                     <ProfileIcon
                         fallbackSize="text-lg"
                         user={{ name: item.name, image: item.image }}
-                        className={cn("size-14 border-2 transition-opacity duration-200", isPending && "opacity-20")}
+                        className={cn("size-14 transition-opacity duration-200", isPending && "opacity-20")}
                     />
                     :
                     <img

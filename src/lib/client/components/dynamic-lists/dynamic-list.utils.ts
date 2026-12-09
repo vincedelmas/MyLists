@@ -1,9 +1,11 @@
-import {capitalize} from "@/lib/utils/formatting/text";
-import {getMediaSortOptions} from "@/lib/utils/media/sorting";
+import {MEDIA_RATING_MAX} from "@/lib/utils/constants";
+import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
-import {getMediaFilterGroups} from "@/lib/client/components/media/browse/media-filter.utils";
+import {
+    formatActivityFilterLabel,
+    formatRangeBand,
+    getMediaFilterGroups,
+} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const dynamicListRules = (spec: DynamicListSpec, tagNames: Record<number, string>) => {
@@ -11,7 +13,7 @@ export const dynamicListRules = (spec: DynamicListSpec, tagNames: Record<number,
 
     const {
         search, statuses, addedBefore, addedWithin, updatedBefore, minRating, maxRating,
-        rated, favorite, hasComment, minReleaseYear, maxReleaseYear, genres,
+        rated, favorite, hasComment, minReleaseYear, maxReleaseYear, genres, activity,
     } = spec.filters;
 
     if (search) {
@@ -46,25 +48,23 @@ export const dynamicListRules = (spec: DynamicListSpec, tagNames: Record<number,
         rules.push(`Genre: ${genres.join(" or ")}`);
     }
 
-    if (minReleaseYear !== undefined && maxReleaseYear !== undefined) {
-        rules.push(`Released ${minReleaseYear}–${maxReleaseYear}`);
-    }
-    else if (minReleaseYear !== undefined) {
-        rules.push(`Released from ${minReleaseYear}`);
-    }
-    else if (maxReleaseYear !== undefined) {
-        rules.push(`Released through ${maxReleaseYear}`);
+    if (isActivityFilterActive(activity)) {
+        rules.push(formatActivityFilterLabel(activity!));
     }
 
-    if (minRating !== undefined && maxRating !== undefined) {
-        rules.push(`Rated ${minRating}–${maxRating} / 10`);
-    }
-    else if (minRating !== undefined) {
-        rules.push(`Rated at least ${minRating} / 10`);
-    }
-    else if (maxRating !== undefined) {
-        rules.push(`Rated at most ${maxRating} / 10`);
-    }
+    const releaseRule = formatRangeBand(minReleaseYear, maxReleaseYear, {
+        both: (min, max) => `Released ${min}–${max}`,
+        min: min => `Released from ${min}`,
+        max: max => `Released through ${max}`,
+    });
+    if (releaseRule) rules.push(releaseRule);
+
+    const ratingRule = formatRangeBand(minRating, maxRating, {
+        both: (min, max) => `Rated ${min}–${max} / ${MEDIA_RATING_MAX}`,
+        min: min => `Rated at least ${min} / ${MEDIA_RATING_MAX}`,
+        max: max => `Rated at most ${max} / ${MEDIA_RATING_MAX}`,
+    });
+    if (ratingRule) rules.push(ratingRule);
 
     if (favorite !== undefined) {
         rules.push(favorite ? "Favorites only" : "Excluding favorites");
@@ -86,18 +86,3 @@ export const dynamicListRules = (spec: DynamicListSpec, tagNames: Record<number,
 
     return rules;
 };
-
-
-export const dynamicListBadgeLabels = (spec: DynamicListSpec, tagNames: Record<number, string>, sortLabel?: string) => {
-    const mediaTypesLabels = spec.mediaTypes === "all"
-        ? ["All media"]
-        : spec.mediaTypes.map(type => capitalize(type));
-
-    const sortingLabel = sortLabel ?? getMediaSortOptions(spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes, true)
-        .find(option => {
-            const sort = MEDIA_SORT_DEFINITIONS[option.value];
-            return sort.field === spec.sort.field && sort.direction === spec.sort.direction;
-        })!.label;
-
-    return [...mediaTypesLabels, ...dynamicListRules(spec, tagNames), sortingLabel];
-}

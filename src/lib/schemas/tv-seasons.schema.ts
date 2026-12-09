@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
-import {PROGRESS_MAX, REDO_MAX} from "@/lib/utils/constants";
+import {MEDIA_RATING_MAX, MEDIA_RATING_MIN, PROGRESS_MAX, REDO_MAX} from "@/lib/utils/constants";
 
 
 export type TvSeasonState = z.infer<typeof tvSeasonStateSchema>;
@@ -10,7 +10,7 @@ export type TvSeasonDetails = TvSeasonState & { episodes: number | null };
 export const tvSeasonStateSchema = z.object({
     redo: z.number().int().min(0).max(REDO_MAX),
     season: z.number().int().min(1).max(PROGRESS_MAX),
-    rating: z.number().min(0).max(10).nullable(),
+    rating: z.number().min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX).nullable(),
 });
 
 

@@ -1,7 +1,12 @@
-import {commonMediaFilters} from "@/lib/media-definitions/base/media-filters";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
-import {tvContinueDefinition, tvMetadataFilters, tvMetadataSchema} from "@/lib/media-definitions/tv/tv.definition";
+import {
+    TV_MULTI_VALUE_METADATA,
+    TV_SEARCHABLE_METADATA,
+    tvContinueDefinition,
+    tvMetadataFilters,
+    tvMetadataSchema,
+} from "@/lib/media-definitions/tv/tv.definition";
 
 
 export const ANIME_FALLBACK_DURATION = 24;
@@ -13,7 +18,8 @@ export const animeDefinition = defineMediaDefinition({
     metadataSchema: tvMetadataSchema,
     statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.RANDOM, Status.DROPPED, Status.PLANNED],
     filters: {
-        common: commonMediaFilters,
+        searchableMetadata: TV_SEARCHABLE_METADATA,
+        multiValueMetadata: TV_MULTI_VALUE_METADATA,
         metadata: tvMetadataFilters,
     },
     sorting: {

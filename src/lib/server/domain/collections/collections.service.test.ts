@@ -33,7 +33,11 @@ const createService = () => {
             total: 0,
             items: [],
             perPage: 24,
-            filterOptions: { genres: [], tags: [], mediaTypes: [MediaType.MOVIES], mediaFilters: {} },
+        }),
+        getCollectionFilterOptions: vi.fn().mockResolvedValue({
+            activityYears: [],
+            mediaTypes: [MediaType.MOVIES],
+            mediaFilters: {},
         }),
         findLikedCollection: vi.fn().mockReturnValue(null),
         incrementViewCount: vi.fn().mockResolvedValue(undefined),
@@ -140,12 +144,11 @@ describe("CollectionsService authorization", () => {
             total: 50,
             items: [],
             perPage: 24,
-            filterOptions: { genres: [], tags: [], mediaTypes: [MediaType.MOVIES], mediaFilters: {} },
         });
 
         const result = await service.getCollectionDetails(7, "read", actor, { page: 2 });
 
-        expect(repository.getPaginatedCollectionItems).toHaveBeenCalledWith(7, [MediaType.MOVIES], { page: 2 }, undefined, false);
+        expect(repository.getPaginatedCollectionItems).toHaveBeenCalledWith(7, [MediaType.MOVIES], { page: 2 }, undefined);
         expect(repository.getCollectionItems).not.toHaveBeenCalled();
         expect(result).toMatchObject({ page: 2, pages: 3, total: 50, perPage: 24 });
         expect(repository.incrementViewCount).not.toHaveBeenCalled();
@@ -156,9 +159,9 @@ describe("CollectionsService authorization", () => {
     it("loads lazy facet options after authorization without counting another page view", async () => {
         const { repository, authorizationService, collection, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
-        await service.getCollectionDetails(7, "read", actor, {}, true);
+        await service.getCollectionFilterOptions(7, actor);
         expect(authorizationService.decideCollection).toHaveBeenCalledWith(actor, "read", collection);
-        expect(repository.getPaginatedCollectionItems).toHaveBeenCalledWith(7, [MediaType.MOVIES], {}, 20, true);
+        expect(repository.getCollectionFilterOptions).toHaveBeenCalledWith(7, [MediaType.MOVIES], 20, undefined);
         expect(repository.incrementViewCount).not.toHaveBeenCalled();
     });
 

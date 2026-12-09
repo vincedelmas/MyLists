@@ -23,7 +23,7 @@ export class CollectionsService {
     ) {
     }
 
-    async getCollectionDetails(collectionId: number, mode: "read" | "edit", actor: Actor, filters: MediaBrowseFilters = { page: 1 }, includeFilterOptions = false) {
+    async getCollectionDetails(collectionId: number, mode: "read" | "edit", actor: Actor, filters: MediaBrowseFilters = { page: 1 }) {
         const collection = this._getAuthorizedCollection(collectionId, mode, actor);
 
         const viewerId = actor.kind === "user" ? actor.id : undefined;
@@ -33,7 +33,7 @@ export class CollectionsService {
         ]);
 
         if (mode === "read") {
-            const results = await this.repository.getPaginatedCollectionItems(collectionId, collection.mediaTypes, filters, viewerId, includeFilterOptions);
+            const results = await this.repository.getPaginatedCollectionItems(collectionId, collection.mediaTypes, filters, viewerId);
 
             return {
                 ...results,
@@ -70,17 +70,22 @@ export class CollectionsService {
             items: detailedItems,
             pages: items.length > 0 ? 1 : 0,
             perPage: Math.max(items.length, 1),
-            filterOptions: {
-                tags: [],
-                genres: [],
-                mediaTypes: collection.mediaTypes,
-            },
         };
     }
 
     recordCollectionView(collectionId: number, actor: Actor) {
         this._getAuthorizedCollection(collectionId, "read", actor);
         return this.repository.incrementViewCount(collectionId);
+    }
+
+    getCollectionFilterOptions(collectionId: number, actor: Actor, library?: MediaBrowseFilters["library"]) {
+        const collection = this._getAuthorizedCollection(collectionId, "read", actor);
+        return this.repository.getCollectionFilterOptions(
+            collectionId,
+            collection.mediaTypes,
+            actor.kind === "user" ? actor.id : undefined,
+            library,
+        );
     }
 
     searchCollectionFilters(search: CollectionFilterSearch, actor: Actor) {

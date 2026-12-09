@@ -7,16 +7,15 @@ import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {CommunitySearch, UserCollectionsSearch} from "@/lib/schemas";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
-import type {ScopedMediaFilterOptions} from "@/lib/types/media-list.types";
 import type {CollectionFilterSearch} from "@/lib/schemas/collections.schema";
 import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import {Actor, profileCollectionVisibilityCondition} from "@/lib/server/authorization";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {createMediaBrowseQueryParts} from "@/lib/server/domain/media/base/media-browse.queries";
-import {mediaTags, collectionItems, collectionLikes, collections, user} from "@/lib/server/database/schema";
+import {collectionItems, collectionLikes, collections, user} from "@/lib/server/database/schema";
 import {and, asc, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, like, max, or, sql, type SQL} from "drizzle-orm";
 import {collectionContainsMediaType, getCollectionMediaTypesSelection} from "@/lib/server/domain/collections/collections.queries";
-import {getMediaMetadataFilterOptions, mergeDistinctNamesNocase, searchMediaMetadataFilterOptions} from "@/lib/server/domain/media/base/media-filters.queries";
+import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/lib/server/domain/media/base/media-filters.queries";
 
 
 const communityCollectionOrder = [desc(collections.likeCount), desc(collections.viewCount), desc(collections.id)];
@@ -148,7 +147,20 @@ export class CollectionsRepository {
         return searchMediaMetadataFilterOptions(definition, { mediaIds, userId: viewerId }, field, query);
     }
 
-    static async getPaginatedCollectionItems(collectionId: number, mediaTypes: MediaType[], filters: MediaBrowseFilters, viewerId?: number, includeFilterOptions = false) {
+    static getCollectionFilterOptions(collectionId: number, mediaTypes: MediaType[], viewerId?: number, library?: MediaBrowseFilters["library"]) {
+        return collectStaticMediaFilterOptions({
+            userId: viewerId,
+            includeActivityYears: true,
+            includePersonal: viewerId !== undefined && library !== "out",
+            sources: mediaTypes.map(mediaType => ({
+                mediaType,
+                definition: getServerMediaDefinition(mediaType).repository,
+                mediaIds: getCollectionFilterMediaIds(collectionId, mediaType, viewerId, library).getSQL(),
+            })),
+        });
+    }
+
+    static async getPaginatedCollectionItems(collectionId: number, mediaTypes: MediaType[], filters: MediaBrowseFilters, viewerId?: number) {
         const selectedTypes = filters.mediaType ? mediaTypes.filter(type => type === filters.mediaType) : mediaTypes;
         const sortKey = filters.sorting && filters.sorting !== "default" ? filters.sorting : undefined;
         const sort = sortKey ? MEDIA_SORT_DEFINITIONS[sortKey] : undefined;
@@ -214,63 +226,8 @@ export class CollectionsRepository {
                 : Promise.resolve([]),
         });
 
-        const filterOptions: { tags: string[]; genres: string[]; mediaTypes: MediaType[]; mediaFilters: ScopedMediaFilterOptions } = {
-            tags: [], genres: [], mediaTypes, mediaFilters: {},
-        };
-
-        const filterMediaTypes = mediaTypes;
-
-        if (includeFilterOptions && filterMediaTypes.length) {
-            const tagLists: { name: string }[][] = [];
-            const genreLists: { name: string }[][] = [];
-
-            for (const mediaType of filterMediaTypes) {
-                const definition = getServerMediaDefinition(mediaType).repository;
-                const { listTable, tagTable, genreTable } = definition.tables;
-
-                const sourceMediaIds = getCollectionFilterMediaIds(collectionId, mediaType, viewerId, filters.library);
-
-                const genres = definition.filters.common.genres
-                    ? db.all<{ name: string }>(sql`
-                        SELECT DISTINCT "name"
-                        FROM (${db
-                        .select({ name: genreTable.name })
-                        .from(genreTable)
-                        .where(inArray(genreTable.mediaId, sourceMediaIds))
-                        .getSQL()})
-                        ORDER BY "name" COLLATE NOCASE`)
-                    : [];
-
-                const tags = definition.filters.common.tags && viewerId !== undefined
-                    ? db.all<{ name: string }>(sql`
-                        SELECT DISTINCT "name"
-                        FROM (${db
-                        .select({ name: mediaTags.name })
-                        .from(tagTable)
-                        .innerJoin(mediaTags, eq(mediaTags.id, tagTable.tagId))
-                        .innerJoin(listTable, eq(listTable.id, tagTable.listId))
-                        .where(and(inArray(listTable.mediaId, sourceMediaIds), eq(listTable.userId, viewerId)))
-                        .getSQL()})
-                        ORDER BY "name" COLLATE NOCASE`)
-                    : [];
-
-                tagLists.push(tags);
-                genreLists.push(genres);
-
-                filterOptions.mediaFilters[mediaType] = {
-                    ...getMediaMetadataFilterOptions(definition, { userId: viewerId, mediaIds: sourceMediaIds.getSQL() }),
-                    tags,
-                    genres,
-                };
-            }
-
-            filterOptions.tags = mergeDistinctNamesNocase(tagLists);
-            filterOptions.genres = mergeDistinctNamesNocase(genreLists);
-        }
-
         return {
             ...result,
-            filterOptions,
             items: result.items.map(({ imageCover, sortValue: _sortValue, ...item }) => ({
                 ...item,
                 mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, imageCover),

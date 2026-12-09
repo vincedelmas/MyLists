@@ -2,7 +2,10 @@ import type z from "zod";
 import type {MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
 import type {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";
-import type {commonMediaFilters, MediaFilterSchemas} from "@/lib/media-definitions/base/media-filters";
+
+
+export type MediaFilterArraySchema = z.core.$ZodArray<z.core.$ZodType<string>> & { readonly element: z.core.SomeType };
+type MediaFilterSchemas = Readonly<Record<string, MediaFilterArraySchema>>;
 
 
 type MediaProgressTiming =
@@ -67,7 +70,9 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
     }>;
     filters: Readonly<{
         metadata: MediaFilterSchemas;
-        common: Readonly<Partial<typeof commonMediaFilters>>;
+        personalMetadata?: readonly string[];
+        searchableMetadata?: readonly string[];
+        multiValueMetadata?: readonly string[];
     }>;
     sorting: Readonly<{
         default: MediaSortKey;

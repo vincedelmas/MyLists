@@ -16,7 +16,13 @@ import {createMediaListQueries} from "@/lib/server/domain/media/base/media-list.
 
 import {dynamicListsRepository} from "./dynamic-lists.repository";
 import {createMediaTagQueries} from "@/lib/server/domain/media/base/media-tag.queries";
-import {getDynamicListEditorFilterOptions, getDynamicListResults, getDynamicListSummaries, getDynamicListSummary} from "./dynamic-lists.queries";
+import {
+    getDynamicListEditorFilterOptions,
+    getDynamicListFilterOptions,
+    getDynamicListResults,
+    getDynamicListSummaries,
+    getDynamicListSummary,
+} from "./dynamic-lists.queries";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -239,12 +245,19 @@ it("ANDs filters, matches any requested tag, and scopes tags to the owner", () =
         ]);
         seedMediaTags(dbContext.db, MediaType.BOOKS, { userId: 1, mediaId: 2, name: "learning" });
         const saved: DynamicListSpec = { ...spec, filters: { statuses: [Status.COMPLETED], minRating: 8 } };
-        const result = getDynamicListResults(1, saved, { filters: { genres: ["Drama"], tags: ["cozy"], favorite: true } });
-        expect(result.items.map(item => item.mediaId)).toEqual([1]);
-        expect(result.filterOptions).toEqual({ genres: [], tags: [], mediaFilters: {} });
-        const options = getDynamicListResults(1, saved, { includeFilterOptions: true });
-        expect(options.filterOptions).toMatchObject({ genres: ["Drama", "History"], tags: ["cozy", "learning"] });
-        expect(getDynamicListResults(1, saved, { filters: { status: Status.PLANNED } }).total).toBe(0);
+        const result = getDynamicListResults(1, saved, {
+            filters: {
+                favorite: true,
+                mediaFilters: { movies: { genres: ["Drama"], tags: ["cozy"] } },
+            },
+        });
+        expect(result.items.map(item => [item.mediaType, item.mediaId])).toEqual([[MediaType.MOVIES, 1]]);
+        const options = getDynamicListFilterOptions(1, saved);
+        expect(options.mediaFilters).toMatchObject({
+            movies: { genres: [{ name: "Drama" }], tags: [{ name: "cozy" }] },
+            books: { genres: [{ name: "History" }], tags: [{ name: "learning" }] },
+        });
+        expect(getDynamicListResults(1, saved, { filters: { status: [Status.PLANNED] } }).total).toBe(0);
         expect(getDynamicListResults(1, saved).total).toBe(2);
         expect(saved.filters).toEqual({ statuses: [Status.COMPLETED], minRating: 8 });
     });
@@ -317,7 +330,7 @@ it("ANDs filters, matches any requested tag, and scopes tags to the owner", () =
 
         for (const mediaType of ALL_MEDIA_TYPES) {
             const list = await createMediaListQueries(getServerMediaDefinition(mediaType))
-                .getMediaList(undefined, 1, mediaFilters[mediaType]!);
+                .getMediaList(undefined, 1, { mediaFilters: { [mediaType]: mediaFilters[mediaType]! } });
             expect(list.items.map(item => item.mediaId)).toEqual([1]);
         }
     });
@@ -331,16 +344,15 @@ it("loads small facets and searches tracking-list names on demand", async () => 
         ]).run();
         const saved: DynamicListSpec = { ...spec, filters: { minRating: 8 } };
         dbContext.db.update(schema.movies).set({ originalLanguage: "en" }).where(eq(schema.movies.id, 1)).run();
-        expect(getDynamicListResults(1, saved, { filters: {} }).filterOptions.mediaFilters).toEqual({});
-        const options = getDynamicListResults(1, saved, { includeFilterOptions: true }).filterOptions.mediaFilters;
+        const options = getDynamicListFilterOptions(1, saved).mediaFilters;
         expect(options.movies).not.toHaveProperty("actors");
         const editorOptions = getDynamicListEditorFilterOptions(1, [MediaType.MOVIES]);
         expect(editorOptions.mediaFilters.movies).not.toHaveProperty("actors");
         expect(editorOptions.mediaFilters.movies?.langs).toEqual([{ name: "en" }]);
         const listQueries = createMediaListQueries(getServerMediaDefinition(MediaType.MOVIES));
         const ordinary = await listQueries.getListFilters(1);
-        expect(ordinary).not.toHaveProperty("actors");
-        expect(await listQueries.getListFilters(1, ["langs"])).not.toHaveProperty("actors");
+        expect(ordinary.mediaFilters.movies).not.toHaveProperty("actors");
+        expect(ordinary.mediaFilters.movies?.langs).toEqual([{ name: "en" }]);
         expect(await listQueries.getSearchListFilters(1, "actor", "actors")).toEqual([
             { name: "Excluded actor" }, { name: "Saved actor" },
         ]);
@@ -355,7 +367,7 @@ it("loads small facets and searches tracking-list names on demand", async () => 
         addEntry(MediaType.MOVIES, 2);
         addEntry(MediaType.MOVIES, 3, { comment: "" });
         addEntry(MediaType.MOVIES, 1, { userId: 2 });
-        expect(getDynamicListResults(1, spec, { filters: { comment: true } }).items.map(item => item.mediaId)).toEqual([1, 3]);
+        expect(getDynamicListResults(1, spec, { filters: { comment: true } }).items.map(item => item.mediaId)).toEqual([1]);
         expect(getDynamicListResults(1, spec, { viewerId: 2, filters: { hideCommon: true } }).items.map(item => item.mediaId)).toEqual([2, 3]);
         expect(getDynamicListResults(1, spec, { viewerId: 1, filters: { hideCommon: true } }).total).toBe(3);
         expect(() => getDynamicListResults(1, spec, { filters: { hideCommon: true } })).toThrow("Sign in");
@@ -440,7 +452,7 @@ it("matches all requested tags and excludes any owner tag while ignoring other u
         expect(tagId(mediaType, "Temporary")).toBe(id);
         expect(await tags.getTagNames(1)).toEqual([{ name: "Temporary" }]);
         expect(await tags.getTagsView(1)).toEqual([{ tagName: "Temporary", totalCount: 0 }]);
-        expect((await createMediaListQueries(getServerMediaDefinition(mediaType)).getListFilters(1)).tags)
+        expect((await createMediaListQueries(getServerMediaDefinition(mediaType)).getListFilters(1)).mediaFilters.movies?.tags)
             .toEqual([{ name: "Temporary" }]);
         expect(getDynamicListResults(1, saved.spec).total).toBe(0);
 
@@ -518,6 +530,35 @@ it("rejects tag IDs owned by another user or a different media type", () => {
             expect(() => getDynamicListResults(1, { ...spec, filters: { mediaFilters } })).toThrow("Choose tags from your own tracking list");
             expect(() => dynamicListsRepository.create(1, { ...spec, filters: { mediaFilters } })).toThrow("Choose tags from your own tracking list");
         }
+    });
+
+    it("filters by activity period and multi-value AND matching while exposing available activity years", () => {
+        addEntry(MediaType.MOVIES, 1);
+        addEntry(MediaType.MOVIES, 2);
+        addEntry(MediaType.BOOKS, 3);
+        dbContext.db.insert(schema.moviesGenre).values([
+            { mediaId: 1, name: "Drama" }, { mediaId: 1, name: "Sci-Fi" },
+            { mediaId: 2, name: "Drama" },
+        ]).run();
+        dbContext.db.insert(schema.userMediaMonthlyActivity).values([
+            { userId: 1, mediaType: MediaType.MOVIES, mediaId: 1, monthBucket: "2026-02", progressGained: 1 },
+            { userId: 1, mediaType: MediaType.MOVIES, mediaId: 2, monthBucket: "2026-04", progressGained: 1, hidden: true },
+            { userId: 1, mediaType: MediaType.BOOKS, mediaId: 3, monthBucket: "2025-11", progressGained: 40 },
+        ]).run();
+
+        expect(getDynamicListResults(1, { ...spec, filters: { activity: { year: 2026 } } }).items.map(i => i.mediaId)).toEqual([1]);
+        expect(getDynamicListResults(1, spec, {
+            filters: { activity: { startMonth: "2025-10", endMonth: "2026-03" } },
+        }).items.map(i => i.mediaId).sort()).toEqual([1, 3]);
+        expect(getDynamicListFilterOptions(1, spec).activityYears).toEqual([2026, 2025]);
+        expect(getDynamicListEditorFilterOptions(1, "all").activityYears).toEqual([2026, 2025]);
+
+        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.MOVIES] }, {
+            filters: { mediaFilters: { movies: { genres: ["Drama", "Sci-Fi"], match: { genres: "all" } } } },
+        }).items.map(i => i.mediaId)).toEqual([1]);
+        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.MOVIES] }, {
+            filters: { mediaFilters: { movies: { genres: ["Drama", "Sci-Fi"], match: { genres: "any" } } } },
+        }).items.map(i => i.mediaId).sort()).toEqual([1, 2]);
     });
 
 });

@@ -244,7 +244,7 @@ function MediadlePage() {
                                                             <span aria-hidden="true">
                                                                 <ProfileIcon
                                                                     fallbackSize="text-xs"
-                                                                    className="size-9 border"
+                                                                    className="size-9"
                                                                     user={{ image: null, name: item.name }}
                                                                 />
                                                             </span>

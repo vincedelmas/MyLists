@@ -5,6 +5,7 @@ import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
 import {publicAuthMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     collectionDetailsReadSchema,
+    collectionFilterOptionsSchema,
     collectionFilterSearchSchema,
     collectionIdSchema,
     collectionMediaItemActionSchema,
@@ -38,10 +39,19 @@ export const getMediaCommunityCollections = createServerFn({ method: "GET" })
 export const getReadCollectionDetails = createServerFn({ method: "GET" })
     .middleware([publicAuthMiddleware])
     .validator(collectionDetailsReadSchema)
-    .handler(async ({ data: { collectionId, includeFilterOptions, ...filters }, context: { currentUser } }) => {
+    .handler(async ({ data: { collectionId, ...filters }, context: { currentUser } }) => {
         const container = await getContainer();
         const collectionService = container.services.collections;
-        return collectionService.getCollectionDetails(collectionId, "read", toActor(currentUser), filters, includeFilterOptions);
+        return collectionService.getCollectionDetails(collectionId, "read", toActor(currentUser), filters);
+    });
+
+
+export const getCollectionFilters = createServerFn({ method: "GET" })
+    .middleware([publicAuthMiddleware])
+    .validator(collectionFilterOptionsSchema)
+    .handler(async ({ data: { collectionId, library }, context: { currentUser } }) => {
+        const container = await getContainer();
+        return container.services.collections.getCollectionFilterOptions(collectionId, toActor(currentUser), library);
     });
 
 

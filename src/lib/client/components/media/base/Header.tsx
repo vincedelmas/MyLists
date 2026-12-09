@@ -1,51 +1,43 @@
-import type {ReactNode} from "react";
+import type {ChangeEventHandler, ReactNode} from "react";
 import type {Status} from "@/lib/utils/enums";
-import type {MediaListArgs} from "@/lib/schemas";
 import type {ListPagination} from "@/lib/types/query.options.types";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
+import {createToolbarStatusSelect} from "@/lib/client/components/media/browse/media-browse.config";
 
 
 interface HeaderProps {
+    search: string;
     isGrid: boolean;
+    status?: Status[];
     trailing?: ReactNode;
-    filters: MediaListArgs;
     onGridClick: () => void;
-    onFilterClick: () => void;
+    filterControl?: ReactNode;
     pagination: ListPagination;
     allStatuses: readonly Status[];
+    onSearchChange: ChangeEventHandler<HTMLInputElement>;
     onSortChange: ({ sorting }: { sorting: string }) => void;
-    onStatusChange: ({ status }: { status: Status[] }) => void;
+    onStatusChange: ({ status }: { status?: Status[] }) => void;
 }
 
 
 export const Header = (props: HeaderProps) => {
-    const { allStatuses, filters, isGrid, trailing, onGridClick, onFilterClick, pagination, onSortChange, onStatusChange } = props;
-
-    const { localSearch, handleInputChange } = useSearchNavigate(filters);
-    const statusItems = ["All Statuses", ...allStatuses].map(status => ({ label: status, value: status }));
-    const selectedStatus = filters.status?.find(status => allStatuses.includes(status)) ?? "All Statuses";
+    const {
+        allStatuses, search, status, isGrid, trailing, filterControl,
+        onGridClick, onSearchChange, pagination, onSortChange, onStatusChange,
+    } = props;
 
     return (
         <MediaBrowseToolbar
             isGrid={isGrid}
+            search={search}
             trailing={trailing}
-            search={localSearch}
             onGridClick={onGridClick}
-            onFiltersClick={onFilterClick}
-            onSearchChange={handleInputChange}
+            filterControl={filterControl}
+            onSearchChange={onSearchChange}
             searchLabel="Search this media list"
             searchPlaceholder="Search this list..."
             selects={[
-                {
-                    key: "status",
-                    items: statusItems,
-                    value: selectedStatus,
-                    label: "Filter by status",
-                    onChange: status => onStatusChange({
-                        status: status === "All Statuses" ? [] : [...(filters.status ?? []), status as Status],
-                    }),
-                },
+                createToolbarStatusSelect(allStatuses, status, next => onStatusChange({ status: next })),
                 {
                     key: "sorting",
                     label: "Sort media list",

@@ -23,7 +23,7 @@ export function RecentUsers({ users }: { users: AdminUserOverview }) {
                 <li key={user.id} className="flex min-w-0 items-center gap-3">
                     <ProfileIcon
                         fallbackSize="text-sm"
-                        className="size-9 shrink-0 border-2"
+                        className="size-9 shrink-0"
                         user={{ image: user.image, name: user.name }}
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">

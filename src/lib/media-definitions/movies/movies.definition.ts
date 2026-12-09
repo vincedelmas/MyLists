@@ -1,7 +1,7 @@
 import * as z from "zod";
+import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {commonMediaFilters, mediaFilterNamesSchema} from "@/lib/media-definitions/base/media-filters";
 import {commonEditableFields, metadataTextSchema, metadataUrlSchema, nullableMetadataNumberSchema, metadataIntegerSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
@@ -27,7 +27,8 @@ export const moviesDefinition = defineMediaDefinition({
     metadataSchema: movieMetadataSchema,
     statuses: [Status.COMPLETED, Status.PLANNED],
     filters: {
-        common: commonMediaFilters,
+        multiValueMetadata: ["actors"],
+        searchableMetadata: ["actors", "directors"],
         metadata: {
             actors: mediaFilterNamesSchema,
             directors: mediaFilterNamesSchema,

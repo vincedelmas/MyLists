@@ -1,8 +1,8 @@
 import * as z from "zod";
 import {PROGRESS_MAX} from "@/lib/utils/constants";
+import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
-import {commonMediaFilters, mediaFilterNamesSchema} from "@/lib/media-definitions/base/media-filters";
 import {commonEditableFields, metadataTextSchema, metadataIntegerSchema, blankMetadataFieldSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
@@ -25,7 +25,8 @@ export const mangaDefinition = defineMediaDefinition({
     metadataSchema: mangaMetadataSchema,
     statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.DROPPED, Status.PLANNED],
     filters: {
-        common: commonMediaFilters,
+        multiValueMetadata: ["authors"],
+        searchableMetadata: ["authors", "publishers"],
         metadata: {
             authors: mediaFilterNamesSchema,
             publishers: mediaFilterNamesSchema,

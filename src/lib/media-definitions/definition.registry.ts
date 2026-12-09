@@ -5,27 +5,18 @@ import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
 import {mangaDefinition} from "@/lib/media-definitions/manga/manga.definition";
 import {animeDefinition} from "@/lib/media-definitions/tv/anime/anime.definition";
 import {moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
-import type {AnyMediaDefinition, MediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import {seriesDefinition} from "@/lib/media-definitions/tv/series/series.definition";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";
-import type {MediaFilterArraySchema} from "@/lib/media-definitions/base/media-filters";
+import type {AnyMediaDefinition, MediaDefinition, MediaFilterArraySchema} from "@/lib/media-definitions/base/media.definition";
 
 
-type DeclaredCommonFilterSchemas = typeof mediaDefinitions[MediaType]["filters"]["common"];
 type DeclaredMediaFilterSchemas = typeof mediaDefinitions[MediaType]["filters"]["metadata"];
 type ContinueStateByType = { [T in MediaType]: Parameters<NonNullable<MediaDefinitions[T]["continue"]>["getUpdate"]>[0] };
 type MediaDefinitions = typeof mediaDefinitions;
 
 
 export type MediaMetadataFilterKey = MediaFilterKeyFor<MediaType>;
-export type MediaCommonFilterKey = MediaCommonFilterKeyFor<MediaType>;
-export type MediaCommonFilters = { [Key in MediaCommonFilterKey]?: z.infer<MediaCommonFilterSchemas[Key]> };
 export type MediaMetadataFilters = { [Key in MediaMetadataFilterKey]?: z.infer<MediaMetadataFilterSchemas[Key]> };
-
-
-type MediaCommonFilterKeyFor<T extends MediaType> = T extends MediaType
-    ? Extract<keyof typeof mediaDefinitions[T]["filters"]["common"], string>
-    : never;
 
 
 export type MediaFilterKeyFor<T extends MediaType> = T extends MediaType
@@ -33,12 +24,7 @@ export type MediaFilterKeyFor<T extends MediaType> = T extends MediaType
     : never;
 
 
-export type MediaCommonFilterSchemas = {
-    [Key in MediaCommonFilterKey]: Extract<DeclaredCommonFilterSchemas, Record<Key, z.core.$ZodType>>[Key];
-};
-
-
-export type MediaMetadataFilterSchemas = {
+type MediaMetadataFilterSchemas = {
     [Key in MediaMetadataFilterKey]: Extract<DeclaredMediaFilterSchemas, Record<Key, MediaFilterArraySchema>>[Key];
 };
 
@@ -66,9 +52,19 @@ export const ALL_MEDIA_TYPES: readonly MediaType[] = [
 export const RELEASE_NOTIFICATION_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(m => mediaDefinitions[m].releaseNotifications);
 
 
-export const mediaCommonFilterSchemas = Object.fromEntries(
-    ALL_MEDIA_TYPES.flatMap(mediaType => Object.entries(mediaDefinitions[mediaType].filters.common)),
-) as unknown as MediaCommonFilterSchemas;
+export const SEARCHABLE_MEDIA_METADATA_KEYS = [...new Set(
+    ALL_MEDIA_TYPES.flatMap(mediaType => (mediaDefinitions[mediaType].filters.searchableMetadata ?? []) as readonly MediaMetadataFilterKey[]),
+)] as [MediaMetadataFilterKey, ...MediaMetadataFilterKey[]];
+
+
+export const getMultiValueMediaFilterKeys = (mediaType: MediaType): MediaMetadataFilterKey[] => {
+    return [...(mediaDefinitions[mediaType].filters.multiValueMetadata ?? [])] as MediaMetadataFilterKey[];
+};
+
+
+export const isMultiValueMediaFilter = (mediaType: MediaType, field: MediaMetadataFilterKey): boolean => {
+    return ((mediaDefinitions[mediaType].filters.multiValueMetadata ?? []) as readonly string[]).includes(field);
+};
 
 
 export function getMediaDefinition<T extends MediaType>(mediaType: T): Omit<MediaDefinition<T>, "filters" | "metadataSchema" | "continue"> & {

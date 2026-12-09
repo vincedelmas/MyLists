@@ -42,7 +42,7 @@ export const TagsLists = ({ mediaType, mediaId, tags }: TagListsProps) => {
                     tags.map((tag) =>
                         <Link
                             key={tag.name}
-                            search={{ tags: [tag.name] }}
+                            search={{ mediaFilters: { [mediaType]: { tags: [tag.name] } } }}
                             to="/lists/tracking/$mediaType/$username"
                             params={{ mediaType, username: currentUser!.name }}
                         >

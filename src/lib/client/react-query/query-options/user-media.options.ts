@@ -2,8 +2,7 @@ import {MediaType} from "@/lib/utils/enums";
 import {MediaListArgs} from "@/lib/schemas";
 import {queryOptions} from "@tanstack/react-query";
 import {getUserMediaHistory, getUserTagNames} from "@/lib/server/functions/user-media";
-import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
-import {getMediaListFilters, getMediaListSF, getTagsViewFn, getUserListHeaderSF} from "@/lib/server/functions/media-lists";
+import {getMediaListFilters, getMediaListSF, getUserListHeaderSF} from "@/lib/server/functions/media-lists";
 
 
 export const mediaListOptions = (mediaType: MediaType, username: string, search: MediaListArgs) => queryOptions({
@@ -18,15 +17,9 @@ export const userListHeaderOption = (mediaType: MediaType, username: string) => 
 });
 
 
-export const tagsViewOptions = (mediaType: MediaType, username: string) => queryOptions({
-    queryKey: ["tagsView", mediaType, username] as const,
-    queryFn: () => getTagsViewFn({ data: { mediaType, username } }),
-})
-
-
-export const listFiltersOptions = (mediaType: MediaType, username: string, metadataFields: MediaMetadataFilterKey[]) => queryOptions({
-    queryKey: ["listFilters", mediaType, username, metadataFields],
-    queryFn: () => getMediaListFilters({ data: { mediaType, username, metadataFields } }),
+export const listFiltersOptions = (mediaType: MediaType, username: string) => queryOptions({
+    queryKey: ["listFilters", mediaType, username] as const,
+    queryFn: () => getMediaListFilters({ data: { mediaType, username } }),
     staleTime: Infinity,
 });
 

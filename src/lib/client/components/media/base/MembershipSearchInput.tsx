@@ -5,6 +5,7 @@ interface MembershipSearchInputProps {
     value: string;
     disabled: boolean;
     canCreate: boolean;
+    maxLength?: number;
     placeholder: string;
     isCreating: boolean;
     onCreate: () => void;
@@ -13,7 +14,7 @@ interface MembershipSearchInputProps {
 
 
 export const MembershipSearchInput = (props: MembershipSearchInputProps) => {
-    const { value, placeholder, canCreate, disabled, isCreating, onChange, onCreate } = props;
+    const { value, placeholder, canCreate, maxLength, disabled, isCreating, onChange, onCreate } = props;
 
     return (
         <InputGroup className="h-9">
@@ -21,6 +22,7 @@ export const MembershipSearchInput = (props: MembershipSearchInputProps) => {
                 autoFocus
                 value={value}
                 disabled={disabled}
+                maxLength={maxLength}
                 aria-label={placeholder}
                 placeholder={placeholder}
                 onChange={ev => onChange(ev.target.value)}

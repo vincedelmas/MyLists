@@ -1,9 +1,9 @@
 import {eq, inArray, notInArray, sql} from "drizzle-orm";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {mediaTags, userMediaSettings} from "@/lib/server/database/schema";
-import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
+import {userMediaSettings} from "@/lib/server/database/schema";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {getMediaCommonFilterConditions, getMediaScopedFilterConditions} from "@/lib/server/domain/media/base/media-filters.queries";
 
@@ -39,7 +39,7 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
 
     return mediaTypes.map(mediaType => {
         const definition = getServerMediaDefinition(mediaType).repository;
-        const { tables: { mediaTable, listTable, tagTable, genreTable }, sortColumns } = definition;
+        const { tables: { mediaTable, listTable }, sortColumns } = definition;
 
         const titleColumn = listTable.customTitle ?? mediaTable.name;
         const releaseDateColumn = listTable.customReleaseDate ?? mediaTable.releaseDate;
@@ -47,18 +47,20 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
         const conditions = [sql`${listTable.userId} = ${userId}`, sql`${userMediaSettings.active} = 1`];
         conditions.push(
             ...getMediaCommonFilterConditions(definition, {
-                minRating: filters.minRating, favorite: filters.favorite, genres: filters.genres,
+                search: filters.search,
+                favorite: filters.favorite,
+                comment: filters.hasComment,
+                activity: filters.activity,
+                minRating: filters.minRating,
+                maxRating: filters.maxRating,
+                minReleaseYear: filters.minReleaseYear,
+                maxReleaseYear: filters.maxReleaseYear,
             }, userId),
             ...getMediaScopedFilterConditions(definition, filters.mediaFilters?.[mediaType], userId),
+            ...(filters.genres?.length ? getMediaScopedFilterConditions(definition, { genres: filters.genres }, userId) : []),
         );
 
-        if (definition.filters.common.search && filters.search) {
-            conditions.push(listTable.customTitle
-                ? sql`(INSTR(LOWER(${listTable.customTitle}), LOWER(${filters.search})) > 0 OR INSTR(LOWER(${mediaTable.name}), LOWER(${filters.search})) > 0)`
-                : sql`INSTR(LOWER(${mediaTable.name}), LOWER(${filters.search})) > 0`);
-        }
-
-        if (definition.filters.common.status && filters.statuses) {
+        if (filters.statuses) {
             conditions.push(inArray(listTable.status, filters.statuses));
         }
 
@@ -74,42 +76,22 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
             conditions.push(sql`JULIANDAY(${listTable.lastUpdated}) < JULIANDAY(${cutoffs.updatedBefore})`);
         }
 
-        if (definition.filters.common.minRating && filters.maxRating !== undefined) {
-            conditions.push(sql`${listTable.rating} <= ${filters.maxRating}`);
-        }
-
-        if (definition.filters.common.minRating && filters.rated !== undefined) {
+        if (filters.rated !== undefined) {
             conditions.push(filters.rated ? sql`${listTable.rating} IS NOT NULL` : sql`${listTable.rating} IS NULL`);
-        }
-
-        if (definition.filters.common.comment && filters.hasComment !== undefined) {
-            conditions.push(filters.hasComment
-                ? sql`LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) > 0`
-                : sql`LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) = 0`);
-        }
-
-        const releaseYear = sql`CAST(STRFTIME('%Y', ${releaseDateColumn}) AS INTEGER)`;
-
-        if (filters.minReleaseYear !== undefined) {
-            conditions.push(sql`${releaseYear} >= ${filters.minReleaseYear}`);
-        }
-
-        if (filters.maxReleaseYear !== undefined) {
-            conditions.push(sql`${releaseYear} <= ${filters.maxReleaseYear}`);
         }
 
         for (const rule of filters.mediaFilters?.[mediaType]?.tagRules ?? []) {
             conditions.push(...getMediaScopedFilterConditions(definition, {
-                tags: rule.tags?.map(id => tagNames[id]),
                 tagsMatch: rule.tagsMatch,
+                tags: rule.tags?.map(id => tagNames[id]),
                 excludeTags: rule.excludeTags?.map(id => tagNames[id]),
             }, userId));
         }
 
         const selection = sql`
             ${titleColumn} AS "title",
-            ${mediaType} AS "mediaType", 
-            ${listTable.mediaId} AS "mediaId", 
+            ${mediaType} AS "mediaType",
+            ${listTable.mediaId} AS "mediaId",
             ${releaseDateColumn} AS "releaseDate",
             COALESCE(${listTable.customCover}, ${mediaTable.imageCover}) AS "imageCover"`;
 
@@ -120,13 +102,10 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
             WHERE ${sql.join(conditions, sql` AND `)}`;
 
         const baseQuery = sql`SELECT ${selection} ${from}`;
+        const baseMediaIds = sql`SELECT "mediaId" FROM (${baseQuery})`;
 
         const browseConditions = [
-            ...getMediaCommonFilterConditions(definition, {
-                ...browseFilters, search: undefined,
-                status: browseFilters.status ? [browseFilters.status] : undefined,
-                favorite: browseFilters.favorite === true ? true : undefined,
-            }, userId),
+            ...getMediaCommonFilterConditions(definition, browseFilters, userId),
             ...getMediaScopedFilterConditions(definition, browseFilters.mediaFilters?.[mediaType], userId),
         ];
 
@@ -135,41 +114,16 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
                 .select({ mediaId: listTable.mediaId }).from(listTable).where(eq(listTable.userId, viewerId!))));
         }
 
-        if (browseFilters.mediaType && browseFilters.mediaType !== mediaType) {
-            browseConditions.push(sql`0`);
-        }
-
-        if (definition.filters.common.search && browseFilters.search) {
-            browseConditions.push(listTable.customTitle
-                ? sql`(INSTR(LOWER(${listTable.customTitle}), LOWER(${browseFilters.search})) > 0 OR INSTR(LOWER(${mediaTable.name}), LOWER(${browseFilters.search})) > 0)`
-                : sql`INSTR(LOWER(${mediaTable.name}), LOWER(${browseFilters.search})) > 0`);
-        }
-
-        if (browseFilters.library === "out") {
-            browseConditions.push(sql`0`);
-        }
-
         return {
             mediaType,
             selection,
             baseQuery,
             definition,
             sortColumns,
-
+            baseMediaIds,
             from: browseConditions.length
                 ? sql`${from} AND ${sql.join(browseConditions, sql` AND `)}`
                 : from,
-
-            genreQuery: definition.filters.common.genres ? sql`SELECT ${genreTable.name} AS "name" 
-                FROM ${genreTable}
-                WHERE ${genreTable.mediaId} IN (SELECT "mediaId" FROM (${baseQuery}))` : sql`SELECT NULL AS "name" WHERE 0`,
-
-            tagQuery: definition.filters.common.tags ? sql`SELECT ${mediaTags.name} AS "name"
-                FROM ${tagTable}
-                INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
-                INNER JOIN ${listTable} ON ${listTable.id} = ${tagTable.listId}
-                WHERE ${listTable.userId} = ${userId}
-                    AND ${listTable.mediaId} IN (SELECT "mediaId" FROM (${baseQuery}))` : sql`SELECT NULL AS "name" WHERE 0`,
         };
     });
 };

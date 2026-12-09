@@ -1,207 +1,315 @@
-import type {Status} from "@/lib/utils/enums";
-import {mediaTags} from "@/lib/server/database/schema";
+import type {MediaType} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
 import type {NameObj} from "@/lib/types/media-common.types";
 import {getDbClient} from "@/lib/server/database/async-storage";
+import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import type {SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
-import type {ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
+import type {BrowseFilterOptions} from "@/lib/types/media-list.types";
+import {mediaTags, userMediaMonthlyActivity} from "@/lib/server/database/schema";
 import type {MediaDefinition} from "@/lib/media-definitions/base/media.definition";
-import {and, asc, eq, gte, inArray, isNotNull, like, or, type SQL, sql} from "drizzle-orm";
+import {getMediaTagNames} from "@/lib/server/domain/media/base/media-tag.queries";
+import type {MediaMetadataFilterKey, MediaMetadataFilters} from "@/lib/media-definitions/definition.registry";
 import type {AnyMediaRepositoryDefinition, BaseMediaTables} from "@/lib/media-definitions/base/media.definition.server";
-import type {MediaCommonFilters, MediaMetadataFilterKey, MediaMetadataFilters} from "@/lib/media-definitions/definition.registry";
+import {and, asc, eq, exists, gte, inArray, isNotNull, lte, or, type SQL, sql} from "drizzle-orm";
+import type {
+    MediaActivityFilter,
+    MediaCommonFilterKey,
+    MediaCommonFilters,
+    MediaFilterMatch,
+    ScopedMediaFilterValues,
+} from "@/lib/schemas/media-filters.schema";
 
 
 type MediaFilterOptionsScope = { mediaIds: SQL; userId?: number; query?: string };
-type MediaFilterSource = Omit<ArrayFilterDefinition, "argName" | "mediaTable">;
-type MediaCommonFilterArgs = Omit<MediaCommonFilters, "status"> & { status?: Status[] };
-type MediaFilterArgs = MediaCommonFilterArgs & MediaMetadataFilters & { userId?: number };
+type MediaFilterSource = Omit<ArrayFilterSpec, "mediaTable">;
+type MediaFilterArgs = MediaCommonFilters & MediaMetadataFilters & { userId?: number };
 
-
-type FilterDefinition = {
-    personal?: boolean;
-    searchable?: boolean;
-    isActive: (args: MediaFilterArgs) => boolean;
-    getCondition: (args: MediaFilterArgs) => SQL;
-    getOptions?: (scope: MediaFilterOptionsScope) => NameObj[];
-};
-
-
-type ArrayFilterDefinition = {
+type ArrayFilterSpec = {
     searchable?: boolean;
     splitValues?: boolean;
     filterColumn: SQLiteColumn;
-    argName: keyof MediaFilterArgs;
     mediaTable: SQLiteTable & { id: SQLiteColumn };
     entityTable?: SQLiteTable & { mediaId: SQLiteColumn };
     optionsTable?: SQLiteTable & { mediaId: SQLiteColumn; userId: SQLiteColumn };
 };
 
 
+type CommonFilterDefinition = {
+    personal?: boolean;
+    isActive: (args: MediaFilterArgs) => boolean;
+    getCondition: (args: MediaFilterArgs) => SQL;
+};
+
+
+type ArrayFilterRuntime = {
+    personal?: boolean;
+    searchable?: boolean;
+    getCondition: (values: readonly string[], match?: MediaFilterMatch) => SQL;
+    getOptions: (scope: MediaFilterOptionsScope) => NameObj[];
+};
+
+
 export type MediaFilterDefinitions = {
-    common: Partial<Record<keyof MediaCommonFilters, FilterDefinition>>;
-    metadata: Partial<Record<MediaMetadataFilterKey, FilterDefinition>>;
+    genres: ArrayFilterRuntime;
+    common: Record<MediaCommonFilterKey, CommonFilterDefinition>;
+    metadata: Partial<Record<MediaMetadataFilterKey, ArrayFilterRuntime>>;
+};
+
+
+export type StaticMediaFilterSource = {
+    empty?: boolean;
+    mediaIds: SQL;
+    mediaType: MediaType;
+    definition: AnyMediaRepositoryDefinition;
 };
 
 
 export const getMediaNameSearchCondition = (mediaTable: BaseMediaTables["mediaTable"], query: string, listTitleColumn?: SQLiteColumn) => {
-    const pattern = `%${query}%`;
-    const conditions: SQL[] = [like(mediaTable.name, pattern)];
+    const trimmed = query.trim();
+    const conditions: SQL[] = [sql`INSTR(LOWER(${mediaTable.name}), LOWER(${trimmed})) > 0`];
 
     if (mediaTable.originalName) {
-        conditions.push(like(mediaTable.originalName, pattern));
+        conditions.push(sql`INSTR(LOWER(${mediaTable.originalName}), LOWER(${trimmed})) > 0`);
     }
 
     if (listTitleColumn) {
-        conditions.push(like(listTitleColumn, pattern));
+        conditions.push(sql`INSTR(LOWER(${listTitleColumn}), LOWER(${trimmed})) > 0`);
     }
 
     return conditions.length > 1 ? or(...conditions)! : conditions[0];
 };
 
 
-const createArrayFilter = ({ argName, entityTable, filterColumn, mediaTable, optionsTable, splitValues, searchable }: ArrayFilterDefinition): FilterDefinition => {
+const getMediaActivityFilterCondition = (
+    mediaType: MediaType,
+    listTable: BaseMediaTables["listTable"],
+    userId: number,
+    activity: MediaActivityFilter,
+): SQL => {
+    const startMonth = activity.year !== undefined ? `${activity.year}-01` : activity.startMonth;
+    const endMonth = activity.year !== undefined ? `${activity.year}-12` : activity.endMonth;
+
+    return exists(getDbClient()
+        .select({ id: userMediaMonthlyActivity.id })
+        .from(userMediaMonthlyActivity)
+        .where(and(
+            eq(userMediaMonthlyActivity.userId, userId),
+            eq(userMediaMonthlyActivity.mediaType, mediaType),
+            eq(userMediaMonthlyActivity.mediaId, listTable.mediaId),
+            eq(userMediaMonthlyActivity.hidden, false),
+            startMonth ? gte(userMediaMonthlyActivity.monthBucket, startMonth) : undefined,
+            endMonth ? lte(userMediaMonthlyActivity.monthBucket, endMonth) : undefined,
+        )));
+};
+
+
+export const getAvailableActivityYears = (
+    userId: number,
+    sources: readonly { mediaType: MediaType; mediaIds: SQL }[],
+): number[] => {
+    if (sources.length === 0) return [];
+
+    const scopeConditions = sources.map(({ mediaType, mediaIds }) => and(
+        eq(userMediaMonthlyActivity.mediaType, mediaType),
+        sql`${userMediaMonthlyActivity.mediaId} IN (${mediaIds})`,
+    ));
+
+    return getDbClient()
+        .selectDistinct({ year: sql<number>`CAST(SUBSTR(${userMediaMonthlyActivity.monthBucket}, 1, 4) AS INTEGER)` })
+        .from(userMediaMonthlyActivity)
+        .where(and(
+            eq(userMediaMonthlyActivity.userId, userId),
+            eq(userMediaMonthlyActivity.hidden, false),
+            scopeConditions.length > 1 ? or(...scopeConditions)! : scopeConditions[0],
+        ))
+        .orderBy(sql`1 DESC`)
+        .all()
+        .map(row => row.year);
+};
+
+
+const buildArrayValuesCondition = (
+    { entityTable, filterColumn, mediaTable, splitValues }: ArrayFilterSpec,
+    rawValues: readonly string[],
+    match: MediaFilterMatch = "any",
+): SQL => {
+    const values = [...new Set(rawValues)];
+    const valueList = sql.join(values.map(value => sql`${value}`), sql`, `);
+
+    if (splitValues) {
+        if (match === "all" && values.length > 1) {
+            return sql`(
+                SELECT COUNT(DISTINCT TRIM(value))
+                FROM JSON_EACH('[' || REPLACE(JSON_QUOTE(${filterColumn}), ',', '","') || ']')
+                WHERE TRIM(value) IN (${valueList})
+            ) = ${values.length}`;
+        }
+
+        return sql`EXISTS (
+            SELECT 1 FROM JSON_EACH('[' || REPLACE(JSON_QUOTE(${filterColumn}), ',', '","') || ']')
+            WHERE TRIM(value) IN (${valueList})
+        )`;
+    }
+
+    if (!entityTable) {
+        if (match === "all" && values.length > 1) {
+            return sql`0`;
+        }
+        return inArray(filterColumn, values);
+    }
+
+    if (match === "all" && values.length > 1) {
+        return sql`(
+            SELECT COUNT(DISTINCT ${filterColumn})
+            FROM ${entityTable}
+            WHERE ${entityTable.mediaId} = ${mediaTable.id}
+                AND ${filterColumn} IN (${valueList})
+        ) = ${values.length}`;
+    }
+
+    return exists(getDbClient()
+        .select({ mediaId: entityTable.mediaId })
+        .from(entityTable)
+        .where(and(
+            eq(entityTable.mediaId, mediaTable.id),
+            inArray(filterColumn, values),
+        )));
+};
+
+
+const createArrayFilter = (spec: ArrayFilterSpec): ArrayFilterRuntime => {
+    const { entityTable, filterColumn, mediaTable, optionsTable, splitValues, searchable } = spec;
+
     return {
         searchable,
         personal: optionsTable !== undefined,
 
-        isActive: (args) => {
-            return Array.isArray(args[argName]) && args[argName].length > 0;
-        },
-
-        getCondition: (args) => {
-            const values = args[argName] as string[];
-            if (splitValues) {
-                return sql`EXISTS (
-                    SELECT 1 FROM JSON_EACH('[' || REPLACE(JSON_QUOTE(${filterColumn}), ',', '","') || ']')
-                    WHERE TRIM(value) IN (${sql.join(values.map(value => sql`${value}`), sql`, `)})
-                )`;
-            }
-
-            if (!entityTable) {
-                return inArray(filterColumn, values);
-            }
-
-            const subQuery = getDbClient()
-                .select({ mediaId: entityTable.mediaId })
-                .from(entityTable)
-                .where(inArray(filterColumn, values));
-
-            return inArray(mediaTable.id, subQuery);
-        },
+        getCondition: (values, match = "any") => buildArrayValuesCondition(spec, values, match),
 
         getOptions: ({ mediaIds, userId, query }) => {
             const table = entityTable ?? optionsTable ?? mediaTable;
             const mediaIdColumn = entityTable?.mediaId ?? optionsTable?.mediaId ?? mediaTable.id;
+            const trimmedQuery = query?.trim();
 
             const optionsQuery = getDbClient()
                 .selectDistinct({ name: sql<string>`${filterColumn}` })
                 .from(table)
                 .where(and(
-                    sql`${mediaIdColumn} IN (${mediaIds})`, isNotNull(filterColumn),
+                    sql`${mediaIdColumn} IN (${mediaIds})`,
+                    isNotNull(filterColumn),
                     optionsTable ? eq(optionsTable.userId, userId!) : undefined,
-                    query ? like(filterColumn, `%${query}%`) : undefined,
+                    trimmedQuery ? sql`INSTR(LOWER(${filterColumn}), LOWER(${trimmedQuery})) > 0` : undefined,
                 ))
                 .orderBy(asc(filterColumn))
                 .$dynamic();
 
-            if (query && !splitValues) {
+            if (trimmedQuery && !splitValues) {
                 optionsQuery.limit(8);
             }
 
             const rows = optionsQuery.all();
-            const normalizedQuery = query?.toLowerCase();
+            const normalizedQuery = trimmedQuery?.toLowerCase();
 
             const names = rows.flatMap(row => splitValues
                 ? row.name.split(",").map(name => name.trim())
-                : [row.name]
+                : [row.name],
             );
 
             const matches = [...new Set(names.filter(name => name && (!normalizedQuery || name.toLowerCase().includes(normalizedQuery))))]
                 .sort((a, b) => a.localeCompare(b));
 
-            return (query ? matches.slice(0, 8) : matches).map(name => ({ name }));
+            return (trimmedQuery ? matches.slice(0, 8) : matches).map(name => ({ name }));
         },
     };
 };
 
 
-export const defineMediaFilterDefinitions = <const TDef extends Pick<MediaDefinition, "filters">>(
+export const defineMediaFilterDefinitions = <const TDef extends Pick<MediaDefinition, "filters" | "identity">>(
     definition: TDef,
-    { mediaTable, listTable, tagTable, genreTable }: Pick<BaseMediaTables, "mediaTable" | "listTable" | "tagTable" | "genreTable">,
+    { mediaTable, listTable, genreTable }: Pick<BaseMediaTables, "mediaTable" | "listTable" | "tagTable" | "genreTable">,
     metadata: Readonly<Record<NoInfer<Extract<keyof TDef["filters"]["metadata"], string>>, MediaFilterSource>>,
-) => {
-    const commonFilters = {
+): MediaFilterDefinitions => {
+    const releaseDateColumn = listTable.customReleaseDate
+        ? sql`CASE WHEN ${listTable.id} IS NOT NULL THEN ${listTable.customReleaseDate} ELSE ${mediaTable.releaseDate} END`
+        : mediaTable.releaseDate;
+    const releaseYear = sql`CAST(STRFTIME('%Y', ${releaseDateColumn}) AS INTEGER)`;
+    const searchableSet = new Set(definition.filters.searchableMetadata ?? []);
+
+    const common: Record<MediaCommonFilterKey, CommonFilterDefinition> = {
         search: {
-            isActive: (args) => !!args.search,
-            getCondition: (args) => getMediaNameSearchCondition(mediaTable, args.search!, listTable.customTitle),
+            isActive: args => Boolean(args.search?.trim()),
+            getCondition: args => getMediaNameSearchCondition(mediaTable, args.search!, listTable.customTitle),
         },
         status: {
-            ...createArrayFilter({
-                mediaTable,
-                argName: "status",
-                filterColumn: listTable.status,
-            }),
             personal: true,
+            isActive: args => Boolean(args.status?.length),
+            getCondition: args => inArray(listTable.status, args.status!),
         },
         favorite: {
             personal: true,
-            isActive: (args) => args.favorite !== undefined,
-            // Titles not in current user list count as not favorites (of course, like in collections)
-            getCondition: (args) => sql`COALESCE(${listTable.favorite}, 0) = ${Number(args.favorite)}`,
+            isActive: args => args.favorite !== undefined,
+            // Titles not in current user list count as not favorites (e.g. in collections)
+            getCondition: args => sql`COALESCE(${listTable.favorite}, 0) = ${Number(args.favorite)}`,
         },
         comment: {
             personal: true,
-            getCondition: () => isNotNull(listTable.comment),
-            isActive: (args) => args.comment === true,
+            isActive: args => args.comment !== undefined,
+            getCondition: args => args.comment
+                ? sql`LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) > 0`
+                : sql`LENGTH(TRIM(COALESCE(${listTable.comment}, ''))) = 0`,
         },
         minRating: {
             personal: true,
-            isActive: (args) => args.minRating !== undefined,
-            getCondition: (args) => gte(listTable.rating, args.minRating!),
+            isActive: args => args.minRating !== undefined,
+            getCondition: args => gte(listTable.rating, args.minRating!),
         },
-        tags: {
+        maxRating: {
             personal: true,
-            isActive: (args) => !!args.tags?.length,
-            getCondition: (args) => inArray(listTable.id, getDbClient()
-                .select({ listId: tagTable.listId }).from(tagTable)
-                .innerJoin(mediaTags, eq(mediaTags.id, tagTable.tagId))
-                .where(and(
-                    eq(mediaTags.userId, args.userId!),
-                    inArray(mediaTags.name, args.tags!),
-                ))),
+            isActive: args => args.maxRating !== undefined,
+            getCondition: args => lte(listTable.rating, args.maxRating!),
         },
-        genres: createArrayFilter({
-            mediaTable,
-            argName: "genres",
-            entityTable: genreTable,
-            filterColumn: genreTable.name,
-        }),
-    } satisfies Record<keyof MediaCommonFilters, FilterDefinition>;
-
-    return {
-        common: Object.fromEntries(Object.keys(definition.filters.common).map(key => [
-            key, commonFilters[key as keyof MediaCommonFilters],
-        ])) as Record<Extract<keyof TDef["filters"]["common"], string>, FilterDefinition>,
-
-        metadata: Object.fromEntries(Object.keys(definition.filters.metadata).map(argName => [
-            argName,
-            createArrayFilter({
-                ...metadata[argName as Extract<keyof TDef["filters"]["metadata"], string>],
-                mediaTable,
-                argName: argName as keyof MediaFilterArgs,
-            }),
-        ])) as Record<Extract<keyof TDef["filters"]["metadata"], string>, FilterDefinition>,
+        minReleaseYear: {
+            isActive: args => args.minReleaseYear !== undefined,
+            getCondition: args => sql`${releaseYear} >= ${args.minReleaseYear}`,
+        },
+        maxReleaseYear: {
+            isActive: args => args.maxReleaseYear !== undefined,
+            getCondition: args => sql`${releaseYear} <= ${args.maxReleaseYear}`,
+        },
+        activity: {
+            personal: true,
+            isActive: args => isActivityFilterActive(args.activity),
+            getCondition: args => getMediaActivityFilterCondition(definition.identity.mediaType, listTable, args.userId!, args.activity!),
+        },
     };
+
+    const genres = createArrayFilter({
+        mediaTable,
+        entityTable: genreTable,
+        filterColumn: genreTable.name,
+    });
+
+    const metadataDefs = Object.fromEntries(Object.keys(definition.filters.metadata).map(argName => [
+        argName,
+        createArrayFilter({
+            ...metadata[argName as Extract<keyof TDef["filters"]["metadata"], string>],
+            mediaTable,
+            searchable: searchableSet.has(argName),
+        }),
+    ])) as Partial<Record<MediaMetadataFilterKey, ArrayFilterRuntime>>;
+
+    return { common, genres, metadata: metadataDefs };
 };
 
 
-const getMediaFilterConditions = (definitions: Readonly<Record<string, FilterDefinition>>, args: MediaFilterArgs) => {
+export const getMediaCommonFilterConditions = (definition: AnyMediaRepositoryDefinition, filters: MediaCommonFilters, userId?: number) => {
+    const args: MediaFilterArgs = { ...filters, userId };
     const conditions: SQL[] = [];
 
-    for (const filter of Object.values(definitions)) {
+    for (const filter of Object.values(definition.filters.common)) {
         if (!filter.isActive(args)) continue;
 
-        if (filter.personal && args.userId === undefined) {
+        if (filter.personal && userId === undefined) {
             throw new FormattedError("Sign in to filter by your own list.");
         }
 
@@ -212,25 +320,73 @@ const getMediaFilterConditions = (definitions: Readonly<Record<string, FilterDef
 };
 
 
-export const getMediaCommonFilterConditions = (definition: AnyMediaRepositoryDefinition, filters: MediaCommonFilterArgs, userId?: number) => {
-    return getMediaFilterConditions(definition.filters.common, { ...filters, userId });
+export const getMediaScopedFilterConditions = (
+    definition: AnyMediaRepositoryDefinition,
+    filters: (ScopedMediaFilterValues & { excludeTags?: string[] }) = {},
+    userId?: number,
+) => {
+    const conditions: SQL[] = [];
+
+    if (filters.genres?.length) {
+        conditions.push(definition.filters.genres.getCondition(filters.genres, filters.match?.genres));
+    }
+
+    for (const [key, filter] of Object.entries(definition.filters.metadata)) {
+        const values = filters[key as MediaMetadataFilterKey];
+        if (!filter || !values?.length) continue;
+
+        if (filter.personal && userId === undefined) {
+            throw new FormattedError("Sign in to filter by your own list.");
+        }
+
+        conditions.push(filter.getCondition(values, filters.match?.[key as MediaMetadataFilterKey]));
+    }
+
+    if (!filters.tags?.length && !filters.excludeTags?.length) {
+        return conditions;
+    }
+
+    if (userId === undefined) {
+        throw new FormattedError("Sign in to filter by your own list.");
+    }
+
+    const { tagTable, listTable } = definition.tables;
+
+    if (filters.tags?.length) {
+        conditions.push(isNotNull(listTable.userId));
+        const tags = [...new Set(filters.tags)];
+        const matching = sql`SELECT DISTINCT ${mediaTags.id} FROM ${tagTable}
+            INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
+            WHERE ${tagTable.listId} = ${listTable.id}
+                AND ${mediaTags.userId} = ${userId}
+                AND ${mediaTags.name} IN (${sql.join(tags.map(tag => sql`${tag}`), sql`, `)})`;
+        conditions.push(filters.tagsMatch === "all"
+            ? sql`(SELECT COUNT(*) FROM (${matching})) = ${tags.length}`
+            : sql`EXISTS (${matching})`);
+    }
+
+    if (filters.excludeTags?.length) {
+        conditions.push(sql`NOT EXISTS (SELECT 1 FROM ${tagTable}
+            INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
+            WHERE ${tagTable.listId} = ${listTable.id}
+                AND ${mediaTags.userId} = ${userId}
+                AND ${mediaTags.name} IN (${sql.join(filters.excludeTags.map(tag => sql`${tag}`), sql`, `)}))`);
+    }
+
+    return conditions;
 };
 
 
-export const getMediaMetadataFilterConditions = (definition: AnyMediaRepositoryDefinition, filters: MediaMetadataFilters = {}, userId?: number) => {
-    return getMediaFilterConditions(definition.filters.metadata, { ...filters, userId });
-};
-
-
-export const getMediaMetadataFilterOptions = (definition: AnyMediaRepositoryDefinition, scope: MediaFilterOptionsScope, fields?: readonly MediaMetadataFilterKey[]) => {
+export const getMediaMetadataFilterOptions = (
+    definition: AnyMediaRepositoryDefinition,
+    scope: MediaFilterOptionsScope,
+) => {
     const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
-        if (fields ? !fields.includes(key as MediaMetadataFilterKey) : filter.searchable) {
-            continue;
-        }
+        if (!filter || filter.searchable) continue;
 
-        if (filter.getOptions && (!filter.personal || scope.userId !== undefined)) {
+        if (!filter.personal || scope.userId !== undefined) {
             options[key as MediaMetadataFilterKey] = filter.getOptions(scope);
         }
     }
@@ -243,34 +399,12 @@ export const getEmptyMediaMetadataFilterOptions = (definition: AnyMediaRepositor
     const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
-        if (!filter.searchable && filter.getOptions && (!filter.personal || hasUserId)) {
+        if (filter && !filter.searchable && (!filter.personal || hasUserId)) {
             options[key as MediaMetadataFilterKey] = [];
         }
     }
 
     return options;
-};
-
-
-const foldAscii = (value: string) => {
-    return value.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
-}
-
-
-export const mergeDistinctNamesNocase = (lists: Iterable<readonly NameObj[]>) => {
-    const names = new Set<string>();
-
-    for (const list of lists) {
-        for (const item of list) {
-            names.add(item.name);
-        }
-    }
-
-    return [...names].sort((a, b) => {
-        const af = foldAscii(a);
-        const bf = foldAscii(b);
-        return af < bf ? -1 : af > bf ? 1 : 0;
-    });
 };
 
 
@@ -282,48 +416,80 @@ export const searchMediaMetadataFilterOptions = (
 ) => {
     const filter = definition.filters.metadata[field];
 
-    if (!filter?.searchable || !filter.getOptions) {
+    if (!filter?.searchable) {
         throw new FormattedError("This search filter is not available for this media type.");
+    }
+
+    if (filter.personal && scope.userId === undefined) {
+        throw new FormattedError("Sign in to filter by your own list.");
     }
 
     return filter.getOptions({ ...scope, query });
 };
 
 
-export const getMediaScopedFilterConditions = (definition: AnyMediaRepositoryDefinition, filters: ScopedMediaFilterValues = {}, userId?: number) => {
-    const conditions = [
-        ...getMediaCommonFilterConditions(definition, { genres: filters.genres }, userId),
-        ...getMediaMetadataFilterConditions(definition, filters, userId),
-    ];
+export const collectStaticMediaFilterOptions = (options: {
+    userId?: number;
+    allUserTags?: boolean;
+    includePersonal?: boolean;
+    includeActivityYears?: boolean;
+    sources: readonly StaticMediaFilterSource[];
+}): BrowseFilterOptions => {
+    const { userId, sources, allUserTags = false, includePersonal = true, includeActivityYears = false } = options;
+    const db = getDbClient();
+    const effectiveUserId = includePersonal ? userId : undefined;
+    const mediaFilters: NonNullable<BrowseFilterOptions["mediaFilters"]> = {};
+    const nonEmptySources: { mediaType: MediaType; mediaIds: SQL }[] = [];
 
-    if (!definition.filters.common.tags || (!filters.tags?.length && !filters.excludeTags?.length)) {
-        return conditions;
+    for (const source of sources) {
+        if (source.empty) {
+            mediaFilters[source.mediaType] = {
+                ...getEmptyMediaMetadataFilterOptions(source.definition, effectiveUserId !== undefined),
+                genres: [],
+                tags: [],
+            };
+            continue;
+        }
+
+        nonEmptySources.push({ mediaType: source.mediaType, mediaIds: source.mediaIds });
+        const { genreTable, listTable, tagTable } = source.definition.tables;
+
+        const genres = db.all<NameObj>(sql`
+            SELECT DISTINCT ${genreTable.name} AS "name"
+            FROM ${genreTable}
+            WHERE ${genreTable.mediaId} IN (${source.mediaIds})
+            ORDER BY "name" COLLATE NOCASE
+        `);
+
+        const tags: NameObj[] = effectiveUserId === undefined
+            ? []
+            : allUserTags
+                ? getMediaTagNames(source.mediaType, effectiveUserId)
+                : db.all<NameObj>(sql`
+                    SELECT DISTINCT ${mediaTags.name} AS "name"
+                    FROM ${tagTable}
+                    INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
+                    INNER JOIN ${listTable} ON ${listTable.id} = ${tagTable.listId}
+                    WHERE ${listTable.userId} = ${effectiveUserId}
+                        AND ${listTable.mediaId} IN (${source.mediaIds})
+                    ORDER BY "name" COLLATE NOCASE
+                `);
+
+        mediaFilters[source.mediaType] = {
+            ...getMediaMetadataFilterOptions(source.definition, {
+                userId: effectiveUserId,
+                mediaIds: source.mediaIds,
+            }),
+            genres,
+            tags,
+        };
     }
 
-    if (userId === undefined) {
-        throw new FormattedError("Sign in to filter by your own list.");
-    }
-
-    const { tagTable, listTable } = definition.tables;
-    conditions.push(isNotNull(listTable.userId));
-
-    if (filters.tags?.length) {
-        const tags = [...new Set(filters.tags)];
-        const matching = sql`SELECT DISTINCT ${mediaTags.id} FROM ${tagTable}
-            INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
-            WHERE ${tagTable.listId} = ${listTable.id}
-                AND ${mediaTags.name} IN (${sql.join(tags.map(tag => sql`${tag}`), sql`, `)})`;
-        conditions.push(filters.tagsMatch === "all"
-            ? sql`(SELECT COUNT(*) FROM (${matching})) = ${tags.length}`
-            : sql`EXISTS (${matching})`);
-    }
-
-    if (filters.excludeTags?.length) {
-        conditions.push(sql`NOT EXISTS (SELECT 1 FROM ${tagTable}
-            INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
-            WHERE ${tagTable.listId} = ${listTable.id}
-                AND ${mediaTags.name} IN (${sql.join(filters.excludeTags.map(tag => sql`${tag}`), sql`, `)}))`);
-    }
-
-    return conditions;
+    return {
+        mediaFilters,
+        mediaTypes: sources.map(source => source.mediaType),
+        ...(includeActivityYears && {
+            activityYears: effectiveUserId !== undefined ? getAvailableActivityYears(effectiveUserId, nonEmptySources) : [],
+        }),
+    };
 };

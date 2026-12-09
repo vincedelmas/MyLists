@@ -1,73 +1,62 @@
 import * as z from "zod";
-import {createMediaFiltersSchema} from "@/lib/media-definitions/base/media-filters";
-import {ALL_MEDIA_TYPES, getMediaDefinition, mediaCommonFilterSchemas, type MediaMetadataFilterKey, type MediaMetadataFilterSchemas} from "@/lib/media-definitions/definition.registry";
+import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
+import {SEARCHABLE_MEDIA_METADATA_KEYS} from "@/lib/media-definitions/definition.registry";
+import {sanitizeMediaRangeFilters, withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
+import {mediaBrowseCommonFiltersShape, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
 import {
+    coercedBooleanFieldSchema,
+    coercedPositiveIntFieldSchema,
+    mediaTypeFieldSchema,
+    optionalCoercedBooleanFieldSchema,
     paginationSchema,
     sortingFieldSchema,
     usernameFieldSchema,
-    mediaTypeFieldSchema,
-    optionalCoercedBooleanFieldSchema,
 } from "@/lib/schemas/common.schema";
 
 
 export type MediaListArgs = z.infer<typeof mediaListArgsSchema>;
 
 
-// Tracking-list URLs keep their existing unbounded arrays and ignore malformed values.
-const mediaFilterSchemas = Object.fromEntries(
-    ALL_MEDIA_TYPES.flatMap(mediaType => Object.entries(getMediaDefinition(mediaType).filters.metadata)),
-) as unknown as MediaMetadataFilterSchemas;
-
-const metadataFieldSchema = z.enum(Object.keys(mediaFilterSchemas) as [MediaMetadataFilterKey, ...MediaMetadataFilterKey[]]);
+const searchableMediaMetadataFieldSchema = z.enum(SEARCHABLE_MEDIA_METADATA_KEYS);
 
 
-const mediaListMetadataFiltersSchema = z.strictObject(Object.fromEntries(
-    Object.entries(mediaFilterSchemas).map(([key, schema]) => {
-        const valueSchema = schema.element;
-        return [key, z.array(valueSchema instanceof z.ZodString ? z.string() : valueSchema).optional().catch(undefined)];
-    }),
-) as unknown as {
-    [Key in MediaMetadataFilterKey]: z.ZodCatch<z.ZodOptional<z.ZodArray<MediaMetadataFilterSchemas[Key]["element"]>>>;
+const mediaListArgsBaseSchema = z.strictObject({
+    page: coercedPositiveIntFieldSchema.optional(),
+    perPage: coercedPositiveIntFieldSchema.max(50).optional(),
+    ...mediaBrowseCommonFiltersShape,
+    sorting: z.string().optional(),
+    hideCommon: coercedBooleanFieldSchema.optional(),
 });
 
 
-const mediaListCommonFiltersSchema = createMediaFiltersSchema(mediaCommonFilterSchemas).omit({ minRating: true }).extend({
-    search: mediaCommonFilterSchemas.search.optional().catch(undefined),
-    comment: z.coerce.boolean().pipe(mediaCommonFilterSchemas.comment).optional().catch(undefined),
-    favorite: z.coerce.boolean().pipe(mediaCommonFilterSchemas.favorite).optional().catch(undefined),
-    tags: z.array(z.string()).optional().catch(undefined),
-    genres: z.array(z.string()).optional().catch(undefined),
-    status: z.array(mediaCommonFilterSchemas.status).optional().catch(undefined),
-});
+const mediaListArgsSchema = withMediaRangeRefinements(mediaListArgsBaseSchema);
 
 
-const mediaListArgsSchema = paginationSchema.extend({
-    ...mediaListCommonFiltersSchema.shape,
+export const mediaListSearchSchema = z.object(mediaListArgsBaseSchema.shape).extend({
+    ...paginationSchema.shape,
+    ...mediaBrowseSafeSearchShape,
     sorting: sortingFieldSchema,
     hideCommon: optionalCoercedBooleanFieldSchema,
-    userId: z.coerce.number().int().optional().catch(undefined),
-    currentUserId: z.coerce.number().int().optional().catch(undefined),
-    ...mediaListMetadataFiltersSchema.shape,
-});
-
-export const mediaListSearchSchema = mediaListArgsSchema.extend({
     view: z.enum(["grid", "list"]).optional().catch(undefined),
-    filtersTab: z.enum(["filters", "tags"]).optional().catch(undefined),
-});
+}).transform(sanitizeMediaRangeFilters);
 
-export const mediaListSchema = z.object({
+
+export const mediaListSchema = z.strictObject({
     args: mediaListArgsSchema,
     username: usernameFieldSchema,
     mediaType: mediaTypeFieldSchema,
 });
 
-export const mediaListFiltersSchema = z.looseObject({
+
+export const mediaListFiltersSchema = z.strictObject({
+    username: usernameFieldSchema,
     mediaType: mediaTypeFieldSchema,
-    metadataFields: z.array(metadataFieldSchema).optional(),
 });
 
-export const mediaListSearchFiltersSchema = z.looseObject({
-    field: metadataFieldSchema,
+
+export const mediaListSearchFiltersSchema = z.strictObject({
+    username: usernameFieldSchema,
     mediaType: mediaTypeFieldSchema,
-    query: z.string().trim().min(2).max(100),
+    field: searchableMediaMetadataFieldSchema,
+    query: z.string().trim().min(2).max(MEDIA_FILTER_NAME_MAX_LENGTH),
 });

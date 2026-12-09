@@ -1,5 +1,6 @@
 import {MediaType} from "@/lib/utils/enums";
 import {createFileRoute} from "@tanstack/react-router";
+import {Button} from "@/lib/client/components/ui/button";
 import {Header} from "@/lib/client/components/media/base/Header";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {DisplayRedoValue} from "@/lib/client/components/media/base/DisplayRedoValue";
@@ -42,14 +43,20 @@ function ListsOnboarding() {
             >
                 <OnboardingDemoBox>
                     <Header
-                        filters={{}}
+                        search=""
                         isGrid={true}
                         pagination={onboardingListPagination}
                         onGridClick={() => undefined}
                         onSortChange={() => undefined}
-                        onFilterClick={() => undefined}
+                        onSearchChange={() => undefined}
                         onStatusChange={() => undefined}
                         allStatuses={getMediaDefinition(MediaType.MOVIES).statuses}
+                        filterControl={
+                            <Button type="button" variant="outline" size="sm">
+                                <ListFilter data-icon="inline-start"/>
+                                Filters
+                            </Button>
+                        }
                     />
                 </OnboardingDemoBox>
 

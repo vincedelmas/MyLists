@@ -8,7 +8,7 @@ import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {Controller, useFieldArray, useFormContext, useWatch} from "react-hook-form";
 import {CollectionSearch} from "@/lib/client/components/collections/CollectionSearch";
-import {CollectionMediaTypes} from "@/lib/client/components/collections/CollectionMediaTypes";
+import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionItemEditor} from "@/lib/client/components/collections/CollectionItemEditor";
 import {Field, FieldDescription, FieldError, FieldTitle} from "@/lib/client/components/ui/field";
 
@@ -64,7 +64,7 @@ export const CollectionItemsEditor = ({ disabled }: CollectionItemsEditorProps) 
 
                     {mediaTypes.length > 0 &&
                         <div className="flex flex-wrap gap-2">
-                            <CollectionMediaTypes
+                            <MediaTypeBadges
                                 mediaTypes={mediaTypes}
                             />
                         </div>

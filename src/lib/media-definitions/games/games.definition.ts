@@ -1,8 +1,8 @@
 import * as z from "zod";
-import {PLAYTIME_MAX_MINUTES} from "@/lib/utils/constants";
+import {MAX_MEDIA_FILTER_VALUES, PLAYTIME_MAX_MINUTES} from "@/lib/utils/constants";
+import {mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import {defineMediaDefinition} from "@/lib/media-definitions/base/media.definition";
 import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
-import {commonMediaFilters, MAX_MEDIA_FILTER_VALUES, mediaFilterNamesSchema} from "@/lib/media-definitions/base/media-filters";
 import {commonEditableFields, metadataTextSchema, nullableMetadataNumberSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
@@ -22,7 +22,9 @@ export const gamesDefinition = defineMediaDefinition({
     metadataSchema: gameMetadataSchema,
     statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ENDLESS, Status.MULTIPLAYER, Status.ON_HOLD, Status.DROPPED, Status.PLANNED],
     filters: {
-        common: commonMediaFilters,
+        personalMetadata: ["platforms"],
+        searchableMetadata: ["companies"],
+        multiValueMetadata: ["companies"],
         metadata: {
             companies: mediaFilterNamesSchema,
             platforms: z.array(z.enum(GamesPlatformsEnum)).max(MAX_MEDIA_FILTER_VALUES),

@@ -37,7 +37,7 @@ function ActiveListsOnboarding() {
                         <div className="flex items-center gap-2 px-6 py-2 bg-background border rounded-lg shadow-xs">
                             <ProfileIcon
                                 fallbackSize="text-base"
-                                className="size-10 border-none"
+                                className="size-10"
                                 user={{ name: ONBOARDING_PROFILE_NAME, image: "" }}
                             />
                         </div>

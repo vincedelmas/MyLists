@@ -4,7 +4,16 @@ import {isValidActivityDate} from "@/lib/utils/media/activity";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
 import {tvSeasonStateSchema} from "@/lib/schemas/tv-seasons.schema";
 import {GamesPlatformsEnum, MediaType, Status, TagAction, UpdateType} from "@/lib/utils/enums";
-import {COMMENT_MAX_LENGTH, MIN_ACTIVITY_DATE, PLAYTIME_MAX_MINUTES, PROGRESS_MAX, REDO_MAX} from "@/lib/utils/constants";
+import {
+    COMMENT_MAX_LENGTH,
+    MEDIA_FILTER_NAME_MAX_LENGTH,
+    MEDIA_RATING_MAX,
+    MEDIA_RATING_MIN,
+    MIN_ACTIVITY_DATE,
+    PLAYTIME_MAX_MINUTES,
+    PROGRESS_MAX,
+    REDO_MAX,
+} from "@/lib/utils/constants";
 import {coercedPositiveIntFieldSchema, imageFileSchema, imageUrlSchema, mediaTypeFieldSchema, mediaTypeMediaIdSchema, positiveIntFieldSchema} from "@/lib/schemas/common.schema";
 
 
@@ -104,7 +113,7 @@ export const updateUserMediaSchema = z.object({
         favorite: z.boolean().optional(),
         status: z.enum(Status).optional(),
         redo: z.number().int().min(0).max(REDO_MAX).optional(),
-        rating: z.number().min(0).max(10).optional().nullable(),
+        rating: z.number().min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX).optional().nullable(),
         platform: z.enum(GamesPlatformsEnum).optional().nullable(),
         seasonRating: tvSeasonStateSchema.pick({ season: true, rating: true }).optional(),
         achievementsTotal: z.number().int().min(1).max(PROGRESS_MAX).optional().nullable(),
@@ -216,8 +225,8 @@ export const editUserTagSchema = z.object({
     mediaType: mediaTypeFieldSchema,
     mediaId: coercedPositiveIntFieldSchema.optional(),
     tag: z.object({
-        name: z.string(),
-        oldName: z.string().min(1).optional(),
+        name: z.string().max(MEDIA_FILTER_NAME_MAX_LENGTH),
+        oldName: z.string().min(1).max(MEDIA_FILTER_NAME_MAX_LENGTH).optional(),
     }),
 }).refine(data => data.action === TagAction.DELETE_ONE || data.action === TagAction.DELETE_ALL || data.tag.name.trim().length > 0, {
     message: "Tag name is required.", path: ["tag", "name"],

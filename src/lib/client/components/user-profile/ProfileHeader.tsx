@@ -46,7 +46,7 @@ export const ProfileHeader = ({ profileUser, social, showUsernameNotice, onDismi
                     <div className="relative">
                         <ProfileIcon
                             fallbackSize="text-4xl"
-                            className="w-full h-full size-26"
+                            className="size-26 border-4 border-background shadow-2xl"
                             user={{ name: profileUser.name, image: profileUser.image }}
                         />
                         <div className="absolute -bottom-2 left-12 w-18 h-7 z-20 flex items-center justify-center
@@ -104,7 +104,7 @@ export const ProfileHeader = ({ profileUser, social, showUsernameNotice, onDismi
                         <div className="relative group">
                             <ProfileIcon
                                 fallbackSize="text-4xl"
-                                className="w-full h-full size-32"
+                                className="size-32 border-4 border-background shadow-2xl"
                                 user={{ name: profileUser.name, image: profileUser.image }}
                             />
                             <div className="absolute -bottom-2 -right-2 w-18 h-7 z-20 flex items-center justify-center

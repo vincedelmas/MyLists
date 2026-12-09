@@ -231,7 +231,8 @@ describe("collection media references", () => {
         const books = await service.getCollectionDetails(collectionId, "read", toActor(), { mediaType: MediaType.BOOKS, sorting: "title_asc" });
         expect(books.total).toBe(16);
         expect(books.items.every(item => item.mediaType === MediaType.BOOKS)).toBe(true);
-        expect(books.filterOptions.mediaTypes).toEqual(expect.arrayContaining([MediaType.MOVIES, MediaType.BOOKS]));
+        expect((await service.getCollectionFilterOptions(collectionId, toActor())).mediaTypes)
+            .toEqual(expect.arrayContaining([MediaType.MOVIES, MediaType.BOOKS]));
         const absent = await service.getCollectionDetails(collectionId, "read", toActor(), { mediaType: MediaType.MANGA });
         expect(absent).toMatchObject({ total: 0, items: [], pages: 0 });
     });
@@ -322,31 +323,45 @@ describe("collection media references", () => {
         seedMediaTags(dbContext.db, MediaType.BOOKS, { userId: 2, mediaId: 1, name: "Bookshelf" });
         const viewer = toActor({ id: 2, role: RoleType.USER });
         const filtered = await service.getCollectionDetails(collectionId, "read", viewer, {
-            library: "in", status: Status.COMPLETED, favorite: true, minRating: 8, tags: ["Watch again"], genres: ["Drama"], sorting: "rating_highest",
-        }, true);
+            library: "in",
+            status: [Status.COMPLETED],
+            favorite: true,
+            minRating: 8,
+            sorting: "rating_highest",
+            mediaFilters: { movies: { tags: ["Watch again"], genres: ["Drama"] } },
+        });
         expect(filtered).toMatchObject({ total: 1, items: [{ mediaType: MediaType.MOVIES }] });
-        expect(filtered.filterOptions).toMatchObject({ genres: ["Drama", "Fantasy"], tags: ["Bookshelf", "Watch again"] });
+        const trackedOptions = await service.getCollectionFilterOptions(collectionId, viewer, "in");
+        expect(trackedOptions).toMatchObject({
+            mediaFilters: {
+                movies: { genres: [{ name: "Drama" }], tags: [{ name: "Watch again" }] },
+                books: { genres: [{ name: "Fantasy" }], tags: [{ name: "Bookshelf" }] },
+            },
+        });
         const narrowed = await service.getCollectionDetails(collectionId, "read", viewer, {
             library: "in", mediaType: MediaType.BOOKS, search: "does not match",
-        }, true);
+        });
         expect(narrowed.total).toBe(0);
-        expect(narrowed.filterOptions).toMatchObject({ genres: ["Drama", "Fantasy"], tags: ["Bookshelf", "Watch again"] });
-        expect(narrowed.filterOptions.mediaTypes).toEqual(filtered.filterOptions.mediaTypes);
         const scoped = await service.getCollectionDetails(collectionId, "read", viewer, {
             page: 1, mediaFilters: { movies: { genres: ["Missing"], tags: ["Watch again"] } },
-        }, true);
+        });
         expect(scoped.items.map(item => item.mediaType).sort()).toEqual([MediaType.BOOKS, MediaType.GAMES]);
-        expect(scoped.filterOptions).toMatchObject({ mediaFilters: { movies: { genres: [{ name: "Drama" }], tags: [{ name: "Watch again" }] } } });
-        expect(scoped.filterOptions).toMatchObject({ mediaFilters: { books: { genres: [{ name: "Fantasy" }], tags: [{ name: "Bookshelf" }] } } });
+        const allOptions = await service.getCollectionFilterOptions(collectionId, viewer);
+        expect(allOptions).toMatchObject({
+            mediaFilters: {
+                movies: { genres: [{ name: "Drama" }], tags: [{ name: "Watch again" }] },
+                books: { genres: [{ name: "Fantasy" }], tags: [{ name: "Bookshelf" }] },
+                games: { genres: [{ name: "Untracked genre" }] },
+            },
+        });
         const guest = await service.getCollectionDetails(collectionId, "read", toActor(null), {
             page: 1, mediaFilters: { books: { genres: ["Missing"] } },
         });
         expect(guest.items.map(item => item.mediaType).sort()).toEqual([MediaType.GAMES, MediaType.MOVIES]);
         const absentType = await service.getCollectionDetails(collectionId, "read", viewer, {
             mediaType: MediaType.MANGA,
-        }, true);
+        });
         expect(absentType).toMatchObject({ total: 0, items: [] });
-        expect(absentType.filterOptions).toEqual(scoped.filterOptions);
     });
 
     it("filters pinned collections before pagination while preserving visibility and media filters", async () => {

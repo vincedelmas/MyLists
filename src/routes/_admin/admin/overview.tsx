@@ -181,7 +181,7 @@ function OverviewPage() {
                                                 <ProfileIcon
                                                     user={user}
                                                     fallbackSize="text-sm"
-                                                    className="size-9 shrink-0 border-2"
+                                                    className="size-9 shrink-0"
                                                 />
                                                 <span className="truncate text-sm font-medium">
                                                     {user.name}

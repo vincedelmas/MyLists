@@ -1,22 +1,27 @@
 import {useEffect, useState} from "react";
+import {Tag} from "lucide-react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {useSuspenseQuery} from "@tanstack/react-query";
 import {capitalize} from "@/lib/utils/formatting/text";
+import {createFileRoute} from "@tanstack/react-router";
+import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {Header} from "@/lib/client/components/media/base/Header";
-import {createFileRoute, useRouter} from "@tanstack/react-router";
+import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {MediaLevel} from "@/lib/client/components/general/MediaLevel";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {MediaGrid} from "@/lib/client/components/media/base/MediaGrid";
 import MediaTable from "@/lib/client/components/media/base/MediaTable";
+import {TagsDialog} from "@/lib/client/components/media/base/TagsDialog";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
+import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {FiltersSideSheet} from "@/lib/client/components/media/base/FiltersSideSheet";
-import {ListAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
-import type {MediaFiltersTab} from "@/lib/client/components/media/browse/MediaFiltersSheet";
+import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
+import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
 import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema} from "@/lib/schemas";
-import {mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
+import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
+import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
+import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({
@@ -27,7 +32,7 @@ export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$
         },
     },
     validateSearch: mediaListSearchSchema,
-    loaderDeps: ({ search: { view: _view, filtersTab: _filtersTab, ...search } }) => ({ search }),
+    loaderDeps: ({ search: { view: _view, ...search } }) => ({ search }),
     context: ({ params: { mediaType, username }, deps: { search } }) => ({
         mediaListQueryOptions: mediaListOptions(mediaType, username, search),
         userListHeaderQueryOptions: userListHeaderOption(mediaType, username),
@@ -48,19 +53,31 @@ export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$
 
 
 function TrackingListPage() {
-    const router = useRouter();
     const filters = Route.useSearch();
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { username, mediaType } = Route.useParams();
+    const [manageTagsOpen, setManageTagsOpen] = useState(false);
     const { mediaListQueryOptions, userListHeaderQueryOptions } = Route.useRouteContext();
 
     const { timeSpent } = useSuspenseQuery(userListHeaderQueryOptions).data;
-    const [filtersPanelOpen, setFiltersPanelOpen] = useState(false);
     const { userData, ...apiData } = useSuspenseQuery(mediaListQueryOptions).data;
-    const [filtersTab, setFiltersTab] = useState<MediaFiltersTab>("filters");
+    const searchInput = useSearchNavigate(filters, { resetScroll: false });
 
-    const isCurrent = (currentUser?.id === userData.id);
+    const isCurrent = currentUser?.id === userData.id;
+    const allowHideCommon = !isCurrent && !!currentUser;
+    const definition = getMediaDefinition(mediaType);
+    const { sorting: _labelSorting, ...browseInputFilters } = filters;
+    const browse = useBrowseFilters({
+        allowHideCommon,
+        scopeTypes: [mediaType],
+        filters: browseInputFilters,
+    });
+
+    const filterOptionsQuery = useQuery({
+        ...listFiltersOptions(mediaType, username),
+        enabled: browse.open,
+    });
 
     const lastPage = Math.max(1, apiData.results.pagination.totalPages);
     const isGrid = filters.view ? filters.view === "grid" : (currentUser?.gridListView ?? true);
@@ -75,42 +92,33 @@ function TrackingListPage() {
         void navigate({ search: prev => ({ ...prev, view: isGrid ? "list" : "grid" }), replace: true });
     };
 
-    const handleFilterChange = (newFilters: Partial<MediaListArgs>) => {
-        const page = newFilters.page || 1;
-        void navigate({
-            search: (prev) => {
-                const updatedSearch = { ...prev };
-
-                Object.entries(newFilters).forEach(([key, item]) => {
-                    const typedKey = key as keyof MediaListArgs;
-                    const prevValue = prev[typedKey];
-
-                    if (item === false || item === null || (Array.isArray(item) && item.length === 0)) {
-                        delete updatedSearch[typedKey];
-                    }
-                    else if (Array.isArray(prevValue) && Array.isArray(item)) {
-                        const oldSet = new Set(prevValue);
-                        const newSet = new Set(item);
-                        const toAdd = item.filter((i) => !oldSet.has(i));
-                        const toKeep = prevValue.filter((i) => !newSet.has(i));
-                        const merged = [...toKeep, ...toAdd];
-                        if (merged.length === 0) {
-                            delete updatedSearch[typedKey];
-                        }
-                        else {
-                            updatedSearch[typedKey] = merged as any;
-                        }
-                    }
-                    else {
-                        updatedSearch[typedKey] = item as any;
-                    }
-                });
-
-                return { ...updatedSearch, page };
-            },
-            resetScroll: false,
-        });
+    const handleFilterChange = (patch: Partial<MediaListArgs>) => {
+        const page = patch.page ?? 1;
+        return searchInput.updateFilters({ ...patch, page });
     };
+
+    const handleResetFilters = () => {
+        void handleFilterChange({ ...EMPTY_ADVANCED_FILTERS, search: undefined, sorting: undefined });
+    };
+
+    const hasCustomSort = apiData.results.pagination.sorting !== getMediaSortLabel(definition, definition.sorting.default);
+
+    const filterControl = (
+        <MediaBrowseFilterMenu
+            personal={true}
+            open={browse.open}
+            filters={browse.scopedFilters}
+            error={filterOptionsQuery.error}
+            activeCount={browse.activeCount}
+            onOpenChange={browse.setOpen}
+            allowHideCommon={allowHideCommon}
+            isPending={filterOptionsQuery.isPending}
+            onApply={patch => handleFilterChange(patch)}
+            searchSource={{ type: "tracking", username }}
+            onRetry={() => void filterOptionsQuery.refetch()}
+            options={{ mediaFilters: {}, ...filterOptionsQuery.data, mediaTypes: [mediaType] }}
+        />
+    );
 
     return (
         <div className="mb-8 flex min-w-0 flex-col gap-4 pt-8">
@@ -118,41 +126,47 @@ function TrackingListPage() {
                 eyebrow={<ListsBackLink username={username}/>}
                 asideLabel={`${capitalize(mediaType)} level`}
                 title={isCurrent ? `Your ${capitalize(mediaType)}` : `${username}'s ${capitalize(mediaType)}`}
+                asideValue={<MediaLevel className="text-lg" mediaType={mediaType} timeSpentMin={timeSpent} containerClassName="mx-0"/>}
                 description={isCurrent
                     ? "Everything you track here, with your ratings and progress."
                     : `Everything ${username} tracks here, with their ratings and progress.`
                 }
-                asideValue={
-                    <MediaLevel
-                        className="text-lg"
-                        mediaType={mediaType}
-                        timeSpentMin={timeSpent}
-                        containerClassName="mx-0"
-                    />
-                }
             />
 
             <Header
-                trailing={<QuickActions username={username} mediaType={mediaType}/>}
                 isGrid={isGrid}
-                filters={filters}
+                status={filters.status}
+                filterControl={filterControl}
                 onGridClick={handleGridToggle}
+                search={searchInput.localSearch}
+                allStatuses={definition.statuses}
                 pagination={apiData.results.pagination}
-                allStatuses={getMediaDefinition(mediaType).statuses}
-                onSortChange={({ sorting }) => handleFilterChange({ sorting })}
-                onStatusChange={({ status }) => handleFilterChange({ status })}
-                onFilterClick={() => {
-                    setFiltersTab("filters");
-                    setFiltersPanelOpen(true);
-                }}
+                onSearchChange={searchInput.handleInputChange}
+                onSortChange={({ sorting }) => void handleFilterChange({ sorting })}
+                onStatusChange={({ status }) => void handleFilterChange({ status })}
+                trailing={
+                    <QuickActions username={username} mediaType={mediaType}>
+                        {isCurrent &&
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem onClick={() => setManageTagsOpen(true)}>
+                                    <Tag/>
+                                    Manage tags
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
+                        }
+                    </QuickActions>
+                }
             />
 
-            <ListAppliedFilters
-                filters={filters}
-                mediaType={mediaType}
-                totalItems={apiData.results.pagination.totalItems}
+            <BrowseAppliedFilters
+                singleMediaType={mediaType}
+                onReset={handleResetFilters}
+                hasCustomSort={hasCustomSort}
+                filters={browse.scopedFilters}
+                itemLabel={capitalize(mediaType)}
+                total={apiData.results.pagination.totalItems}
                 totalPages={apiData.results.pagination.totalPages}
-                onFilterRemove={(filters) => handleFilterChange(filters)}
+                onRemove={(key, scope) => void handleFilterChange(browse.removeFilter(key, scope))}
             />
 
             <div className="animate-in fade-in duration-500">
@@ -168,7 +182,7 @@ function TrackingListPage() {
                         mediaType={mediaType}
                         isCurrent={isCurrent}
                         results={apiData.results}
-                        onChangePage={(filters) => handleFilterChange(filters)}
+                        onChangePage={patch => void handleFilterChange(patch)}
                     />
                 }
             </div>
@@ -178,45 +192,18 @@ function TrackingListPage() {
                     <Pagination
                         currentPage={apiData.results.pagination.page}
                         totalPages={apiData.results.pagination.totalPages}
-                        onChangePage={(page) => handleFilterChange({ page })}
+                        onChangePage={(page) => void handleFilterChange({ page })}
                     />
                 </div>
             }
 
-            <FiltersSideSheet
-                filters={filters}
-                username={username}
-                mediaType={mediaType}
-                isCurrent={isCurrent}
-                activeTab={filters.filtersTab ?? filtersTab}
-                open={filtersPanelOpen || filters.filtersTab !== undefined}
-                onTabChange={tab => {
-                    setFiltersTab(tab);
-                    if (filters.filtersTab) {
-                        void navigate({ search: prev => ({ ...prev, filtersTab: tab }), replace: true, resetScroll: false });
-                    }
-                }}
-                onOpenChange={open => {
-                    setFiltersPanelOpen(open);
-                    if (!open && router.state.location.search.filtersTab) {
-                        void navigate({ search: prev => ({ ...prev, filtersTab: undefined }), replace: true, resetScroll: false });
-                    }
-                }}
-                onTagChange={({ oldName, newName }) => {
-                    void navigate({
-                        resetScroll: false,
-                        search: prev => {
-                            if (!prev.tags?.includes(oldName)) return prev;
-                            const tags = prev.tags?.flatMap(name => name === oldName ? newName ? [newName] : [] : [name]);
-                            return { ...prev, tags: tags?.length ? tags : undefined, page: 1 };
-                        },
-                    });
-                }}
-                onFilterApply={advancedFilters => navigate({
-                    resetScroll: false,
-                    search: prev => ({ ...prev, ...advancedFilters, filtersTab: undefined, page: 1 }),
-                })}
-            />
+            {isCurrent &&
+                <TagsDialog
+                    mediaType={mediaType}
+                    open={manageTagsOpen}
+                    onOpenChange={setManageTagsOpen}
+                />
+            }
         </div>
     );
 }

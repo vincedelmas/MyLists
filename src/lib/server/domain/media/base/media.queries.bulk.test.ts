@@ -143,7 +143,7 @@ it("scopes tag filters to the owner of the requested list", async () => {
             { userId: 42, mediaId: 101, name: "private-tag" },
         ]);
 
-        const result = await service.getMediaList(undefined, 42, { tags: ["private-tag"] });
+        const result = await service.getMediaList(undefined, 42, { mediaFilters: { movies: { tags: ["private-tag"] } } });
 
         expect(result.items.map((item) => item.mediaId)).toEqual([101]);
     });

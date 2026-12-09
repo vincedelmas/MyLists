@@ -53,7 +53,7 @@ export const HofCard = ({ userData }: HofCardProps) => {
                 <div className="flex min-w-0 items-center gap-2.5">
                     <ProfileIcon
                         fallbackSize="text-xs"
-                        className="size-9 shrink-0 border shadow-none"
+                        className="size-9 shrink-0"
                         user={{ image: userData.image, name: userData.name }}
                     />
                     <div className="flex min-w-0 items-center gap-2">

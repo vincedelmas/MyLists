@@ -47,4 +47,17 @@ it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
         ]) expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { mediaFilters } }).success).toBe(false);
     });
 
+    it("validates activity period rules strictly without coercion or unknown keys", () => {
+        expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { activity: { year: 2026 } } }).success).toBe(true);
+        expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { activity: { startMonth: "2025-06", endMonth: "2026-03" } } }).success).toBe(true);
+        for (const activity of [
+            { year: "2026" },
+            { year: 2026, startMonth: "2026-01" },
+            { startMonth: "2026-08", endMonth: "2026-02" },
+            { year: 2026, kind: "completed" },
+        ]) {
+            expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { activity } }).success).toBe(false);
+        }
+    });
+
 });

@@ -369,7 +369,7 @@ function FeatureVotesPage() {
                                                             className="inline-flex items-center gap-1.5 text-foreground hover:text-brand"
                                                         >
                                                             <ProfileIcon
-                                                                className="size-5 border"
+                                                                className="size-5"
                                                                 fallbackSize="text-[0.6rem]"
                                                                 user={{ image: req.author.image, name: req.author.name }}
                                                             />

@@ -141,7 +141,7 @@ const UserResult = ({ item, currentUserId, onNavigate }: UserResultProps) => {
                 <ProfileIcon
                     fallbackSize="text-sm"
                     user={{ name: item.name, image: item.image }}
-                    className="size-12 border-2 shadow-sm transition-transform duration-200 group-hover/result:scale-[1.03]"
+                    className="size-12 transition-transform duration-200 group-hover/result:scale-[1.03]"
                 />
 
                 <div className="min-w-0 flex-1">

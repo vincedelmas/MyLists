@@ -201,7 +201,7 @@ const UserIdentity = ({ match, featured = false }: { match: TasteMatch; featured
             <ProfileIcon
                 user={{ name: match.name, image: match.image }}
                 fallbackSize={featured ? "text-xl" : "text-base"}
-                className={featured ? "size-20 border-2" : "size-14 border-2"}
+                className={featured ? "size-20" : "size-14"}
             />
             <div className="min-w-0">
                 <Link

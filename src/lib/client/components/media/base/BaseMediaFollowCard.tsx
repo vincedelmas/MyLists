@@ -51,7 +51,7 @@ export const BaseMediaFollowCard = ({ followData, rating, ratingDisplay, redoDis
             <Link className="shrink-0" to="/profile/$username" params={{ username: followData.name }}>
                 <ProfileIcon
                     fallbackSize="text-md"
-                    className="size-10 border-0"
+                    className="size-10"
                     user={{ image: followData.image, name: followData.name }}
                 />
             </Link>

@@ -77,7 +77,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
                     <ProfileIcon
                         user={original}
                         fallbackSize="text-sm"
-                        className="size-9 shrink-0 border-2"
+                        className="size-9 shrink-0"
                     />
                     <div className="flex min-w-0 flex-col gap-1">
                         <Link

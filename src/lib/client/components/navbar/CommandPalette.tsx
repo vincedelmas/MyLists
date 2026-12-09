@@ -416,7 +416,7 @@ export const CommandPalette = () => {
                                             >
                                                 <ProfileIcon
                                                     fallbackSize="text-[10px]"
-                                                    className="size-6 border-none"
+                                                    className="size-6"
                                                     user={{ name: person.name, image: person.image ?? "" }}
                                                 />
                                                 <span className="min-w-0 flex-1 truncate">

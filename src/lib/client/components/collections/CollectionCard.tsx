@@ -97,8 +97,8 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true }
                                 className="pointer-events-auto relative flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-brand"
                             >
                                 <ProfileIcon
-                                    fallbackSize="text-xs"
-                                    className="border-popover"
+                                    className="size-6"
+                                    fallbackSize="text-[10px]"
                                     user={{ image: collection.ownerImage, name: collection.ownerName }}
                                 />
                                 <span className="truncate">{collection.ownerName}</span>

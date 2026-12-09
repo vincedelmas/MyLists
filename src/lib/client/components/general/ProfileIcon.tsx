@@ -14,7 +14,7 @@ interface ProfileIconProps {
 
 export const ProfileIcon = ({ user, className, fallbackSize }: ProfileIconProps) => {
     return (
-        <Avatar className={cn("rounded-full object-cover border-4 border-background bg-accent overflow-hidden shadow-2xl", className)}>
+        <Avatar className={cn("rounded-full object-cover bg-accent overflow-hidden", className)}>
             <AvatarImage
                 alt={user.name}
                 src={user.image ?? ""}

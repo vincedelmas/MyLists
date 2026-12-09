@@ -184,7 +184,7 @@ export const Navbar = () => {
                                             <ProfileIcon
                                                 fallbackSize="text-base"
                                                 user={{ name: currentUser.name, image: currentUser.image! }}
-                                                className="size-10 border-none hover:ring-2 hover:ring-brand"
+                                                className="size-10 hover:ring-2 hover:ring-brand"
                                             />
                                         </DropdownMenuTrigger>
                                         {currentUser.showUpdateModal &&

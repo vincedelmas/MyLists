@@ -135,7 +135,7 @@ const LeaderboardRow = ({ entry, children, isCurrentUser, isPinned = false }: Le
                 <div className="flex w-36 items-center gap-2.5 sm:w-auto sm:min-w-36">
                     <ProfileIcon
                         fallbackSize="text-xs"
-                        className="size-8 border shadow-none"
+                        className="size-8"
                         user={{ image: entry.image, name: entry.name }}
                     />
                     <div className="min-w-0">

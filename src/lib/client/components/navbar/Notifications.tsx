@@ -223,7 +223,7 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
                 <Link to="/profile/$username" params={{ username: notification.actor.name }}>
                     <ProfileIcon
                         fallbackSize="text-sm"
-                        className="size-10 border-2"
+                        className="size-10"
                         user={{ image: notification.actor.image, name: notification.actor.name }}
                     />
                 </Link>

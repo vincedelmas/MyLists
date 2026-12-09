@@ -45,7 +45,7 @@ export const ProfileFollows = ({ username, followsCount, follows }: ProfileFollo
                                                     <ProfileIcon
                                                         fallbackSize="text-lg"
                                                         user={{ image: follow.image, name: follow.username }}
-                                                        className="size-12 border-none hover:ring-2 hover:ring-brand"
+                                                        className="size-12 hover:ring-2 hover:ring-brand"
                                                     />
                                                 </Link>
                                             }

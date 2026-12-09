@@ -1,44 +1,17 @@
-import {MutationMeta, useMutation} from "@tanstack/react-query";
-import {postAdminDeleteFeatureRequest, postAdminUpdateFeatureStatus, postCreateFeatureRequest, postToggleFeatureVote} from "@/lib/server/functions/feature-votes";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
+import {
+    postAdminDeleteFeatureRequest,
+    postAdminUpdateFeatureStatus,
+    postCreateFeatureRequest,
+    postToggleFeatureVote,
+} from "@/lib/server/functions/feature-votes";
 
 
-export const useCreateFeatureRequestMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postCreateFeatureRequest,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Feature request submitted successfully!",
-            ...meta,
-        },
-    });
-};
+export const useCreateFeatureRequestMutation = createMutationHook(postCreateFeatureRequest, {
+    invalidation: "active",
+    successToastMessage: "Feature request submitted successfully!",
+});
 
-
-export const useToggleFeatureVoteMutation = () => {
-    return useMutation({
-        mutationFn: postToggleFeatureVote,
-        meta: { invalidation: "active" },
-    });
-};
-
-
-export const useAdminUpdateFeatureMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postAdminUpdateFeatureStatus,
-        meta: {
-            invalidation: "active",
-            ...meta,
-        },
-    });
-};
-
-
-export const useAdminDeleteFeatureMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postAdminDeleteFeatureRequest,
-        meta: {
-            invalidation: "active",
-            ...meta,
-        },
-    });
-};
+export const useToggleFeatureVoteMutation = createMutationHook(postToggleFeatureVote, { invalidation: "active" });
+export const useAdminUpdateFeatureMutation = createMutationHook(postAdminUpdateFeatureStatus, { invalidation: "active" });
+export const useAdminDeleteFeatureMutation = createMutationHook(postAdminDeleteFeatureRequest, { invalidation: "active" });

@@ -1,5 +1,6 @@
-import {useMutation, useQueryClient} from "@tanstack/react-query";
+import {useMutation} from "@tanstack/react-query";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {postCreateDynamicList, postDeleteDynamicList, postUpdateDynamicList} from "@/lib/server/functions/dynamic-lists";
 
 
@@ -13,15 +14,10 @@ export const useSaveDynamicListMutation = (listId?: number) => {
 };
 
 
-export const useDeleteDynamicListMutation = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: (listId: number) => postDeleteDynamicList({ data: { id: listId } }),
-        meta: { successToastMessage: "Dynamic list deleted." },
-        onSuccess: () => Promise.all([
-            queryClient.invalidateQueries({ queryKey: ["profile-pins"] }),
-            queryClient.invalidateQueries({ queryKey: ["dynamic-lists", "user"] }),
-        ]),
-    });
-};
+export const useDeleteDynamicListMutation = createMutationHook(
+    (listId: number) => postDeleteDynamicList({ data: { id: listId } }),
+    {
+        successToastMessage: "Dynamic list deleted.",
+        invalidateKeys: [["profile-pins"], ["dynamic-lists", "user"]],
+    },
+);

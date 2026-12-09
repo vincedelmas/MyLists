@@ -1,6 +1,7 @@
 import {toast} from "@/lib/client/components/ui/toast";
 import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
     postAdminDeleteArchivedTask,
@@ -15,12 +16,7 @@ import {
 } from "@/lib/server/functions/admin";
 
 
-export const useAdminImpersonateUserMutation = () => {
-    return useMutation({
-        mutationFn: postImpersonateUser,
-        meta: { invalidation: "none" },
-    });
-};
+export const useAdminImpersonateUserMutation = createMutationHook(postImpersonateUser, { invalidation: "none" });
 
 
 export const useAdminUpdateMediaCoverMutation = (onSuccess?: () => void) => {
@@ -84,28 +80,15 @@ export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMer
 };
 
 
-export const useAdminDismissBookCurationSuggestionMutation = () => {
-    const queryClient = useQueryClient();
+export const useAdminDismissBookCurationSuggestionMutation = createMutationHook(postAdminDismissBookCurationSuggestion, {
+    successToastMessage: "Suggestion dismissed.",
+    invalidateKeys: [["admin", "book-curation"]],
+});
 
-    return useMutation({
-        mutationFn: postAdminDismissBookCurationSuggestion,
-        meta: { successToastMessage: "Suggestion dismissed." },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] }),
-    });
-};
-
-
-export const useAdminUpdateYearRecapReleaseMutation = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: postAdminUpdateYearRecapRelease,
-        meta: {
-            successToastMessage: "Year recap release updated.",
-        },
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: adminYearRecapReleasesOptions.queryKey }),
-    });
-};
+export const useAdminUpdateYearRecapReleaseMutation = createMutationHook(postAdminUpdateYearRecapRelease, {
+    successToastMessage: "Year recap release updated.",
+    invalidateKeys: [adminYearRecapReleasesOptions.queryKey],
+});
 
 
 export const useAdminUpdateUserMutation = () => {
@@ -145,9 +128,4 @@ export const useAdminTriggerTaskMutation = (meta?: MutationMeta) => {
 };
 
 
-export const useAdminDeleteTaskMutation = () => {
-    return useMutation({
-        mutationFn: postAdminDeleteArchivedTask,
-        meta: { invalidation: "active" },
-    });
-};
+export const useAdminDeleteTaskMutation = createMutationHook(postAdminDeleteArchivedTask, { invalidation: "active" });

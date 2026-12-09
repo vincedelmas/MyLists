@@ -3,8 +3,9 @@ import {toast} from "@/lib/client/components/ui/toast";
 import {ApiProviderType, SocialState} from "@/lib/utils/enums";
 import {ProviderSearchResults} from "@/lib/types/provider.types";
 import {postUpdateShowOnboarding} from "@/lib/server/functions/user-profile";
-import {MutationMeta, QueryClient, useMutation, useQueryClient} from "@tanstack/react-query";
+import {QueryClient, useMutation, useQueryClient} from "@tanstack/react-query";
 import {markAllNotifAsRead, postDeleteSocialNotif} from "@/lib/server/functions/notifications";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {postReorderPinnedAchievements, postTogglePinnedAchievement} from "@/lib/server/functions/user-achievements";
 import {postFollow, postRemoveFollower, postRespondToFollowRequest, postUnfollow} from "@/lib/server/functions/social";
 import {notificationsCountOptions, notificationsOptions, profileHeaderOptions} from "@/lib/client/react-query/query-options";
@@ -72,45 +73,19 @@ export const useUnfollowMutation = (profileUsername: string) => {
 };
 
 
-export const useRespondFollowRequest = () => {
-    const queryClient = useQueryClient();
+export const useRespondFollowRequest = createMutationHook(postRespondToFollowRequest, {
+    invalidateKeys: [notificationsCountOptions.queryKey, notificationsOptions(false, "social").queryKey],
+});
 
-    return useMutation({
-        mutationFn: postRespondToFollowRequest,
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: notificationsCountOptions.queryKey }),
-                queryClient.invalidateQueries({ queryKey: notificationsOptions(false, "social").queryKey }),
-            ]);
-        },
-    });
-};
+export const useDeleteSocialNotif = createMutationHook(postDeleteSocialNotif, {
+    invalidation: "none",
+    invalidateKeys: [notificationsOptions(false, "social").queryKey],
+});
 
-
-export const useDeleteSocialNotif = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: postDeleteSocialNotif,
-        meta: { invalidation: "none" },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: notificationsOptions(false, "social").queryKey });
-        },
-    });
-};
-
-
-export const useMarkAllNotifAsRead = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: markAllNotifAsRead,
-        meta: { invalidation: "none" },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: notificationsCountOptions.queryKey });
-        },
-    });
-};
+export const useMarkAllNotifAsRead = createMutationHook(markAllNotifAsRead, {
+    invalidation: "none",
+    invalidateKeys: [notificationsCountOptions.queryKey],
+});
 
 
 export const useRemoveFollowerMutation = (profileUsername: string) => {
@@ -123,77 +98,28 @@ export const useRemoveFollowerMutation = (profileUsername: string) => {
 };
 
 
-export const useGeneralSettingsMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: ({ data }: { data: FormData }) => postGeneralSettings({ data }),
-        meta: {
-            successToastMessage: "Your settings have been updated.",
-            ...meta,
-        },
-    });
-};
+export const useGeneralSettingsMutation = createMutationHook(
+    ({ data }: { data: FormData }) => postGeneralSettings({ data }),
+    { successToastMessage: "Your settings have been updated." },
+);
 
+export const useListSettingsMutation = createMutationHook(postMediaListSettings, {
+    successToastMessage: "Your list settings have been updated.",
+});
 
-export const useListSettingsMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postMediaListSettings,
-        meta: {
-            successToastMessage: "Your list settings have been updated.",
-            ...meta,
-        },
-    });
-};
+export const useProfileCustomMutation = createMutationHook(postProfileCustomSettings, { invalidation: "active" });
+export const useDownloadListAsCSVMutation = createMutationHook(getDownloadListAsCSV, { invalidation: "none" });
+export const useExportAllListsAsJsonMutation = createMutationHook(getExportAllListsAsJson, { invalidation: "none" });
 
+export const usePasswordSettingsMutation = createMutationHook(postPasswordSettings, {
+    invalidation: "none",
+    successToastMessage: "Your password has been updated.",
+});
 
-export const useProfileCustomMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postProfileCustomSettings,
-        meta: {
-            invalidation: "active",
-            ...meta,
-        },
-    });
-};
-
-
-export const useDownloadListAsCSVMutation = () => {
-    return useMutation({
-        mutationFn: getDownloadListAsCSV,
-        meta: { invalidation: "none" },
-    });
-};
-
-
-export const useExportAllListsAsJsonMutation = () => {
-    return useMutation({
-        mutationFn: getExportAllListsAsJson,
-        meta: { invalidation: "none" },
-    });
-};
-
-
-export const usePasswordSettingsMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postPasswordSettings,
-        meta: {
-            invalidation: "none",
-            successToastMessage: "Your password has been updated.",
-            ...meta,
-        },
-    });
-};
-
-
-export const useDeleteAccountMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postDeleteUserAccount,
-        meta: {
-            invalidation: "none",
-            successToastMessage: "Your account has been deleted.",
-            ...meta,
-        },
-    });
-};
+export const useDeleteAccountMutation = createMutationHook(postDeleteUserAccount, {
+    invalidation: "none",
+    successToastMessage: "Your account has been deleted.",
+});
 
 
 export const useFeatureFlagMutation = () => {
@@ -232,9 +158,7 @@ export const useTogglePinnedAchievementMutation = () => {
 };
 
 
-export const useReorderPinnedAchievementsMutation = () => {
-    return useMutation({
-        mutationFn: (codeNames: string[]) => postReorderPinnedAchievements({ data: { codeNames } }),
-        meta: { invalidation: "active" },
-    });
-};
+export const useReorderPinnedAchievementsMutation = createMutationHook(
+    (codeNames: string[]) => postReorderPinnedAchievements({ data: { codeNames } }),
+    { invalidation: "active" },
+);

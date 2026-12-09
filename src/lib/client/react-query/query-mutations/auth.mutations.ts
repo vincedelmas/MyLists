@@ -2,6 +2,7 @@ import authClient from "@/lib/client/auth-client";
 import {disconnectApp} from "@/lib/server/functions/mcp";
 import {ForgotPassword, Login, Register} from "@/lib/schemas";
 import {MutationMeta, useMutation} from "@tanstack/react-query";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 
 
 export type SocialProvider = "google" | "github";
@@ -68,16 +69,10 @@ export const useResendVerificationEmailMutation = (callbackURL: string, meta?: M
 };
 
 
-export const useDisconnectAppMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: (clientId: string) => disconnectApp({ data: { clientId } }),
-        meta: {
-            invalidation: "active",
-            successToastMessage: "App disconnected.",
-            ...meta,
-        },
-    });
-};
+export const useDisconnectAppMutation = createMutationHook(
+    (clientId: string) => disconnectApp({ data: { clientId } }),
+    { invalidation: "active", successToastMessage: "App disconnected." },
+);
 
 
 export const useMcpConsentMutation = ({ oauthQuery, scopes, readOnly }: { oauthQuery: string; scopes: string[]; readOnly: boolean }) => {

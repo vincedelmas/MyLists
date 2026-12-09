@@ -1,4 +1,4 @@
-import {MutationMeta, useMutation} from "@tanstack/react-query";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {
     postAddMonthlyActivity,
     postBulkHideActivity,
@@ -7,48 +7,19 @@ import {
 } from "@/lib/server/functions/user-monthly-activity";
 
 
-export const useAddMonthlyActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postAddMonthlyActivity,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Monthly activity added!",
-            ...meta,
-        },
-    });
-};
+export const useAddMonthlyActivityMutation = createMutationHook(postAddMonthlyActivity, {
+    invalidation: "active",
+    successToastMessage: "Monthly activity added!",
+});
 
+export const useUpdateMonthlyActivityMutation = createMutationHook(postUpdateMonthlyActivity, {
+    invalidation: "active",
+    successToastMessage: "Monthly activity updated!",
+});
 
-export const useUpdateMonthlyActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postUpdateMonthlyActivity,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Monthly activity updated!",
-            ...meta,
-        },
-    });
-};
+export const useRemoveMonthlyActivityMutation = createMutationHook(postRemoveMonthlyActivity, {
+    invalidation: "active",
+    successToastMessage: "Media removed from the month!",
+});
 
-
-export const useRemoveMonthlyActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postRemoveMonthlyActivity,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Media removed from the month!",
-            ...meta,
-        },
-    });
-};
-
-
-export const useBulkHideActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postBulkHideActivity,
-        meta: {
-            invalidation: "active",
-            ...meta,
-        },
-    });
-};
+export const useBulkHideActivityMutation = createMutationHook(postBulkHideActivity, { invalidation: "active" });

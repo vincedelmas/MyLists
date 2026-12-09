@@ -1,7 +1,8 @@
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {postCreateBook} from "@/lib/server/functions/books";
-import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {maybeTriggerNightOwl} from "@/lib/client/achievements/achievement-toasts";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {postEditMediaDetails, refreshMediaDetails, resolveExternalMedia} from "@/lib/server/functions/media-details";
 
 
@@ -17,20 +18,9 @@ export const useRefreshMediaMutation = (onSuccess?: () => void) => {
 };
 
 
-export const useEditMediaMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postEditMediaDetails,
-        meta: { ...meta },
-    });
-};
+export const useEditMediaMutation = createMutationHook(postEditMediaDetails);
 
-
-export const useResolveExternalMediaMutation = () => {
-    return useMutation({
-        mutationFn: resolveExternalMedia,
-        meta: { invalidation: "none" },
-    });
-};
+export const useResolveExternalMediaMutation = createMutationHook(resolveExternalMedia, { invalidation: "none" });
 
 
 export const useCreateBookMutation = () => {

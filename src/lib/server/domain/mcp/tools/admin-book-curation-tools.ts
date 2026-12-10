@@ -1,5 +1,4 @@
 import z from "zod";
-import dedent from "dedent";
 import {clientEnv} from "@/env/client";
 import {RoleType} from "@/lib/utils/enums";
 import {QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";
@@ -76,22 +75,24 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
                 role: "user",
                 content: {
                     type: "text",
-                    text: dedent`
-                        Curate the MyLists book catalog using admin_query_books, admin_update_books, and admin_propose_book_curation.
-                        ${focus ? `Focus: ${focus}` : "Start by calling admin_query_books(action='schema'), then inspect books missing genres (LEFT JOIN books_genre) or synopses, potential duplicate works/authors, and pending/dismissed suggestions."}
-
-                        1. Direct updates (trusted — apply directly via admin_update_books):
-                           - Genres: assign up to 4 relevant genres from the exact allowed genre list for books missing genres.
-                           - Synopsis: clean synopses that contain review blurbs ("New York Times bestseller", critic quotes, award hype, publisher marketing fluff, or broken HTML/whitespace), keeping a clean neutral plot summary; if synopsis is empty/null, write a concise neutral summary when you know the book well.
-
-                        2. Staged proposals (admin reviews in UI — submit via admin_propose_book_curation):
-                           - book_merge: group duplicate editions/translations of the same literary Work into one clean canonical targetBookId (prefer original/English title without edition clutter, tie-break by highest users_count). Never merge different books in a series, box sets/omnibuses with single volumes, companions, or graphic novel adaptations.
-                           - author_merge: merge duplicate/variant/transliterated author names (e.g. "Herbert, Frank", "F. Dostoevsky", "Fiodor Dostoïevski") into one clean canonical targetName. Always check the authors' book titles first so distinct people with similar names are never merged. Omit reason for obvious accent, casing, spacing, punctuation, or honorific differences; only include a brief reason when the link isn't obvious from the names alone (e.g. initials like "D. C. ..." vs full name, pen names, or differing transliterations).
-
-                        3. Hygiene:
-                           - Query book_curation_suggestion to avoid re-proposing pending or dismissed items.
-                           - Finish with a short summary of books updated (genres/synopses), proposals staged by kind, and the reviewUrl.
-                    `,
+                    text: [
+                        "Curate the MyLists book catalog using admin_query_books, admin_update_books, and admin_propose_book_curation.",
+                        focus
+                            ? `Focus: ${focus}`
+                            : "Start by calling admin_query_books(action='schema'), then inspect books missing genres (LEFT JOIN books_genre) or synopses, potential duplicate works/authors, and pending/dismissed suggestions.",
+                        "",
+                        "1. Direct updates (trusted — apply directly via admin_update_books):",
+                        "   - Genres: assign up to 4 relevant genres from the exact allowed genre list for books missing genres.",
+                        "   - Synopsis: clean synopses that contain review blurbs (\"New York Times bestseller\", critic quotes, award hype, publisher marketing fluff, or broken HTML/whitespace), keeping a clean neutral plot summary; if synopsis is empty/null, write a concise neutral summary when you know the book well.",
+                        "",
+                        "2. Staged proposals (admin reviews in UI — submit via admin_propose_book_curation):",
+                        "   - book_merge: group duplicate editions/translations of the same literary Work into one clean canonical targetBookId (prefer original/English title without edition clutter, tie-break by highest users_count). Never merge different books in a series, box sets/omnibuses with single volumes, companions, or graphic novel adaptations.",
+                        "   - author_merge: merge duplicate/variant/transliterated author names (e.g. \"Herbert, Frank\", \"F. Dostoevsky\", \"Fiodor Dostoïevski\") into one clean canonical targetName. Always check the authors' book titles first so distinct people with similar names are never merged. Omit reason for obvious accent, casing, spacing, punctuation, or honorific differences; only include a brief reason when the link isn't obvious from the names alone (e.g. initials like \"D. C. ...\" vs full name, pen names, or differing transliterations).",
+                        "",
+                        "3. Hygiene:",
+                        "   - Query book_curation_suggestion to avoid re-proposing pending or dismissed items.",
+                        "   - Finish with a short summary of books updated (genres/synopses), proposals staged by kind, and the reviewUrl.",
+                    ].join("\n"),
                 },
             }],
         }));

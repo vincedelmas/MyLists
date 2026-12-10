@@ -19,7 +19,7 @@ import {userStatsOptions, yearRecapOptions, yearRecapReleasesOptions} from "@/li
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
-export const Route = createFileRoute("/_main/_viewer/stats/$username/_header/")({
+export const Route = createFileRoute("/_main/_viewer/stats/$username")({
     validateSearch: statsActiveTabSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ params: { username }, deps: { search } }) => ({

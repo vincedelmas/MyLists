@@ -15,7 +15,7 @@ import {AchievementCategoryTabs} from "@/lib/client/components/achievements/Achi
 import {type AchievementCategoryFilter, useAchievementsPage} from "@/lib/client/components/achievements/use-achievements-page";
 
 
-export const Route = createFileRoute("/_main/_viewer/achievements/$username/_header/")({
+export const Route = createFileRoute("/_main/_viewer/achievements/$username")({
     validateSearch: achievementTabSearchSchema,
     context: ({ params: { username } }) => ({
         achievementQueryOptions: achievementOptions(username),
@@ -24,6 +24,9 @@ export const Route = createFileRoute("/_main/_viewer/achievements/$username/_hea
         return context.queryClient.query({ ...context.achievementQueryOptions, staleTime: Infinity });
     },
     component: AchievementPage,
+    head: ({ params: { username } }) => ({
+        meta: [{ title: `${username} Achievements - MyLists` }],
+    }),
 });
 
 

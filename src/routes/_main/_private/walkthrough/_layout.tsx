@@ -1,8 +1,7 @@
 import {BookOpenCheck} from "lucide-react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {LinkSidebarItem} from "@/lib/client/components/general/LinkSidebar";
-import {OnboardingNav} from "@/lib/client/components/onboarding/OnBoardingShared";
+import {LinkSidebarItem, OnboardingNav} from "@/lib/client/components/onboarding/OnBoardingShared";
 import {createFileRoute, Link, Outlet, useLocation} from "@tanstack/react-router";
 
 

@@ -1,15 +1,21 @@
-import {formatHours} from "@/lib/utils/formatting/number";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
-import type {YearRecapMonth} from "@/lib/types/year-recap.types";
+import {formatHours, formatNumber} from "@/lib/utils/formatting/number";
 
 
-interface YearRecapTimelineProps {
-    color: string;
-    months: YearRecapMonth[];
+interface MonthlyTimelineItem {
+    month: string;
+    hours: number;
+    titleCount: number;
 }
 
 
-export function YearRecapTimeline({ months, color }: YearRecapTimelineProps) {
+interface MonthlyTimelineProps {
+    color: string;
+    months: MonthlyTimelineItem[];
+}
+
+
+export function MonthlyTimeline({ months, color }: MonthlyTimelineProps) {
     const maximum = Math.max(...months.map((month) => month.hours), 0);
 
     return (
@@ -22,7 +28,7 @@ export function YearRecapTimeline({ months, color }: YearRecapTimelineProps) {
                         <div key={month.month} className="group flex min-w-0 flex-1 flex-col items-center">
                             <div className="relative flex h-44 w-full items-end justify-center border-b">
                                 <div
-                                    className="w-[68%] min-w-3 opacity-80 transition-all group-hover:w-[80%] group-hover:opacity-100"
+                                    className="w-[68%] min-w-3 opacity-80 transition-all duration-300 group-hover:w-[80%] group-hover:opacity-100"
                                     style={{
                                         backgroundColor: color,
                                         height: `${Math.max(month.hours > 0 ? 5 : 1, height)}%`,
@@ -34,7 +40,7 @@ export function YearRecapTimeline({ months, color }: YearRecapTimelineProps) {
                                         {formatMonthYear(month.month, { month: "long" })}
                                     </div>
                                     <div className="mt-1 text-muted-foreground">
-                                        {formatHours(month.hours)} · {month.titleCount} titles
+                                        {formatHours(month.hours)} · {formatNumber(month.titleCount)} {month.titleCount === 1 ? "title" : "titles"}
                                     </div>
                                 </div>
                             </div>

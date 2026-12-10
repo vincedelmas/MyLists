@@ -3,9 +3,9 @@ import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {DYNAMIC_LIST_PRESETS} from "@/lib/utils/dynamic-lists/presets";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {DynamicListEditor} from "@/lib/client/components/dynamic-lists/DynamicListEditor";
 import {DYNAMIC_LIST_PRESET_ICONS} from "@/lib/client/components/dynamic-lists/dynamic-list.config";
-import {DynamicListEditorSelect} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
 
 
 export const Route = createFileRoute("/_main/_private/lists/dynamic/create")({
@@ -48,12 +48,12 @@ function DynamicListCreatePage() {
         onSaved={listId => void navigate({ to: "/lists/dynamic/$listId", params: { listId }, search: { page: 1 } })}
         onCancel={() => void navigate({ to: "/lists/$username", params: { username: currentUser!.name } })}
         startingPoint={(disabled, id) =>
-            <DynamicListEditorSelect
+            <FilterSelect
                 id={id}
                 disabled={disabled}
-                className="sm:max-w-md"
                 options={startingPoints}
-                aria-label="List starting point"
+                label="List starting point"
+                className="w-full sm:max-w-md"
                 value={preset === undefined ? "blank" : String(preset)}
                 onChange={value => void navigate({ search: { preset: value === "blank" ? undefined : Number(value) }, replace: true })}
             />

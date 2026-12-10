@@ -4,7 +4,6 @@ import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {adminAllUpdatesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {UpdateHistoryTable} from "@/lib/client/components/admin/update-history/UpdateHistoryTable";
 
@@ -28,7 +27,7 @@ function AdminGlobalHistory() {
     const history = useSuspenseQuery(adminHistoryQueryOptions).data;
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 eyebrowIcon={History}
                 title="Update history"
@@ -41,6 +40,6 @@ function AdminGlobalHistory() {
                 history={history}
                 filters={filters}
             />
-        </DashboardShell>
+        </>
     );
 }

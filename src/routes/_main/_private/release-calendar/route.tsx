@@ -6,6 +6,7 @@ import {Input} from "@/lib/client/components/ui/input";
 import {Button} from "@/lib/client/components/ui/button";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {Field, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
 import {authOptions} from "@/lib/client/react-query/query-options/auth.options";
 import {CalendarClock, CalendarDays, ChevronLeft, ChevronRight} from "lucide-react";
@@ -17,7 +18,6 @@ import {ReleaseCalendarGrid} from "@/lib/client/components/release-calendar/Rele
 import {getReleaseCalendarPeriod} from "@/lib/client/components/release-calendar/release-calendar.utils";
 import {ReleaseCalendarSearch, releaseCalendarSearchSchema} from "@/lib/schemas/release-calendar.schema";
 import {dateFromUTCInput, formatMonthYear, shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_private/release-calendar")({
@@ -140,27 +140,15 @@ function ReleaseCalendarPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                        <Select
-                            items={mediaItems}
+                        <FilterSelect
+                            className="min-w-36"
+                            options={mediaItems}
                             value={currentMediaType}
-                            onValueChange={value => updateCalendar({
-                                mediaType: value === "all"
-                                    ? undefined
-                                    : value as ReleaseCalendarSearch["mediaType"]
+                            label="Filter by media type"
+                            onChange={value => updateCalendar({
+                                mediaType: value === "all" ? undefined : value as ReleaseCalendarSearch["mediaType"],
                             })}
-                        >
-                            <SelectTrigger className="min-w-36" aria-label="Filter by media type">
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {mediaItems.map(item =>
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>)}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
+                        />
 
                         <ToggleGroup
                             spacing={0}

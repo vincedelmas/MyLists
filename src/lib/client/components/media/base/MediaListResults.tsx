@@ -3,38 +3,16 @@ import {toItemKey} from "@/lib/utils/media/item-key";
 import type {UserMediaItem} from "@/lib/types/query.options.types";
 import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
 import {MediaListItem} from "@/lib/client/components/media/base/MediaListItem";
-import {QuickAddMedia} from "@/lib/client/components/media/base/QuickAddMedia";
-import {DisplayComment} from "@/lib/client/components/media/base/DisplayComment";
-import {MediaReleaseDate} from "@/lib/client/components/media/base/MediaReleaseDate";
 import {MediaListResultsTable} from "@/lib/client/components/media/base/MediaListResultsTable";
 import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {
-    MediaCard,
-    MediaCardDetails,
-    MediaCardFooter,
-    MediaCardLeftCorner,
-    MediaCardMeta,
-    MediaCardRightCorner,
-    MediaCardSignals,
-    MediaCardTitle,
-    MediaCardType,
-} from "@/lib/client/components/media/base/MediaCard";
 
 
-interface MediaListResultItem {
-    rank?: number;
-    mediaId: number;
-    mediaName: string;
-    imageCover: string;
+export type MediaListResultItem = UserMediaItem & {
     mediaType: MediaType;
-    annotation?: string | null;
-    releaseDate?: string | null;
-    userMedia: UserMediaItem | null;
-}
+};
 
 
 export interface MediaListResultsProps {
-    username: string;
     isCurrent: boolean;
     isConnected: boolean;
     display: "grid" | "table";
@@ -57,66 +35,18 @@ export const MediaListResults = (props: MediaListResultsProps) => {
 
     return (
         <MediaListGrid>
-            {items.map(item => item.userMedia ?
+            {items.map(item =>
                 <MediaListItem
-                    rank={item.rank}
+                    userMedia={item}
                     onEdited={onEdited}
                     showMediaType={true}
                     key={toItemKey(item)}
                     isCurrent={isCurrent}
                     isConnected={isConnected}
                     mediaType={item.mediaType}
-                    userMedia={item.userMedia}
-                    annotation={item.annotation}
                     allStatuses={getMediaDefinition(item.mediaType).statuses}
                     isMediaTypeActive={activeMediaTypes.includes(item.mediaType)}
                 />
-                :
-                <MediaCard key={toItemKey(item)} item={item} mediaType={item.mediaType}>
-                    {item.rank !== undefined &&
-                        <MediaCardLeftCorner>
-                            #{item.rank}
-                        </MediaCardLeftCorner>
-                    }
-                    <MediaCardType
-                        mediaType={item.mediaType}
-                    />
-
-                    {isConnected &&
-                        <MediaCardRightCorner>
-                            <QuickAddMedia
-                                rounded={true}
-                                onAdded={onEdited}
-                                mediaId={item.mediaId}
-                                mediaType={item.mediaType}
-                                allStatuses={getMediaDefinition(item.mediaType).statuses}
-                                isMediaTypeActive={activeMediaTypes.includes(item.mediaType)}
-                            />
-                        </MediaCardRightCorner>
-                    }
-
-                    <MediaCardFooter>
-                        <MediaCardTitle title={item.mediaName} className="tracking-tight">
-                            {item.mediaName}
-                        </MediaCardTitle>
-                        <MediaCardMeta>
-                            <MediaCardDetails>
-                                <MediaReleaseDate
-                                    date={item.releaseDate ?? null}
-                                />
-                            </MediaCardDetails>
-                            {item.annotation &&
-                                <MediaCardSignals>
-                                    <span role="group" aria-label="Collection note">
-                                        <DisplayComment
-                                            content={item.annotation}
-                                        />
-                                    </span>
-                                </MediaCardSignals>
-                            }
-                        </MediaCardMeta>
-                    </MediaCardFooter>
-                </MediaCard>
             )}
         </MediaListGrid>
     );

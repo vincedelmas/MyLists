@@ -8,7 +8,6 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {UserPrompts} from "@/lib/client/components/admin/users/UserPrompts";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {UserDirectory} from "@/lib/client/components/admin/users/UserDirectory";
 import {userAdminOptions, type AdminUser} from "@/lib/client/react-query/query-options/admin.options";
 import {useAdminImpersonateUserMutation, useAdminUpdateUserMutation} from "@/lib/client/react-query/query-mutations/admin.mutations";
@@ -62,7 +61,7 @@ function UserManagementPage() {
     };
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 eyebrowIcon={Users}
                 title="User management"
@@ -92,6 +91,6 @@ function UserManagementPage() {
                     }
                 })}
             />
-        </DashboardShell>
+        </>
     );
 }

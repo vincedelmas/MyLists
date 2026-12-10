@@ -4,7 +4,6 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {adminApiMonitoringSchema} from "@/lib/schemas/admin.schema";
 import type {AdminApiMonitoringParams} from "@/lib/types/admin.types";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {adminApiMonitoringOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {ApiRequestTraffic} from "@/lib/client/components/admin/api-requests/ApiRequestTraffic";
 import {ApiRequestOverview} from "@/lib/client/components/admin/api-requests/ApiRequestOverview";
@@ -51,7 +50,7 @@ function ApiMonitoringPage() {
     };
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 eyebrowIcon={Radio}
                 title="API requests"
@@ -71,6 +70,6 @@ function ApiMonitoringPage() {
                 colors={colors}
                 onRangeChange={range => updateFilters({ range })}
             />
-        </DashboardShell>
+        </>
     );
 }

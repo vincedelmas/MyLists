@@ -4,7 +4,6 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {ArrowLeftRight, BadgePlus, LibraryBig, ListChecks} from "lucide-react";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {StatsSectionHeader} from "@/lib/client/components/media-stats/StatsSectionHeader";
@@ -27,7 +26,7 @@ function MediaDashboardPage() {
     const apiData = useSuspenseQuery(mediaOverviewQueryOptions).data;
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 asideValue="This month"
                 eyebrow="Administration"
@@ -99,6 +98,6 @@ function MediaDashboardPage() {
                     />
                 </div>
             </section>
-        </DashboardShell>
+        </>
     );
 }

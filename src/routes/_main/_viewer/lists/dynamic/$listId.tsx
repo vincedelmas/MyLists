@@ -214,7 +214,6 @@ function DynamicListPage() {
                 <DynamicListResults
                     isOwner={isOwner}
                     items={results.items}
-                    username={owner.username}
                     display={isGrid ? "grid" : "table"}
                 />
                 :

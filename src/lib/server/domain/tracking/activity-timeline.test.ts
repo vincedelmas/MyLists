@@ -10,12 +10,12 @@ describe("activity timeline", () => {
             endMonth: "2026-03",
             mediaTypes: [MediaType.BOOKS],
             data: [
-                { month: "2026-01", total: 2, books: 2 },
+                { month: "2026-01", total: 2, titleCount: 1, books: 2 },
             ],
         })).toEqual([
-            { month: "2026-01", total: 2, books: 2 },
-            { month: "2026-02", total: 0, books: 0 },
-            { month: "2026-03", total: 0, books: 0 },
+            { month: "2026-01", total: 2, titleCount: 1, books: 2 },
+            { month: "2026-02", total: 0, titleCount: 0, books: 0 },
+            { month: "2026-03", total: 0, titleCount: 0, books: 0 },
         ]);
     });
 });

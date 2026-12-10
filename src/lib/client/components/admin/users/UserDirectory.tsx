@@ -17,7 +17,6 @@ import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import type {ColumnDef, OnChangeFn, SortingState} from "@tanstack/react-table";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {UserActionsMenu} from "@/lib/client/components/admin/users/UserActionsMenu";
-import {SortableColumnHeader} from "@/lib/client/components/general/SortableColumnHeader";
 import type {AdminUser, AdminUsersData} from "@/lib/client/react-query/query-options/admin.options";
 import {rowPaginationFeature, rowSortingFeature, tableFeatures, useTable} from "@tanstack/react-table";
 
@@ -54,11 +53,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
     const columns: ColumnDef<typeof features, AdminUser>[] = [
         {
             accessorKey: "id",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    ID
-                </SortableColumnHeader>
-            ),
+            header: "ID",
             cell: ({ row: { original } }) => (
                 <span className="text-muted-foreground">
                     #{original.id}
@@ -67,11 +62,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
         },
         {
             accessorKey: "name",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Account
-                </SortableColumnHeader>
-            ),
+            header: "Account",
             cell: ({ row: { original } }) => (
                 <div className="flex min-w-0 items-center gap-3">
                     <ProfileIcon
@@ -96,11 +87,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
         },
         {
             accessorKey: "role",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Role
-                </SortableColumnHeader>
-            ),
+            header: "Role",
             cell: ({ row: { original } }) => (
                 <Badge variant={original.role === RoleType.ADMIN ? "info" : original.role === RoleType.MANAGER ? "achievement" : "secondary"}>
                     {capitalize(original.role)}
@@ -109,11 +96,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
         },
         {
             accessorKey: "privacy",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Privacy
-                </SortableColumnHeader>
-            ),
+            header: "Privacy",
             cell: ({ row: { original } }) => (
                 <span className="flex items-center gap-2">
                     <PrivacyIcon type={original.privacy}/>
@@ -123,11 +106,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
         },
         {
             accessorKey: "emailVerified",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Email
-                </SortableColumnHeader>
-            ),
+            header: "Email",
             cell: ({ row: { original } }) => (
                 <Badge variant={original.emailVerified ? "success" : "warning"}>
                     {original.emailVerified ? <CheckCircle/> : <UserX/>}
@@ -137,29 +116,17 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
         },
         {
             accessorKey: "createdAt",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Registered
-                </SortableColumnHeader>
-            ),
+            header: "Registered",
             cell: ({ row: { original } }) => formatDate(original.createdAt),
         },
         {
             accessorKey: "updatedAt",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Last seen
-                </SortableColumnHeader>
-            ),
+            header: "Last seen",
             cell: ({ row: { original } }) => <RelativeTime date={original.updatedAt}/>,
         },
         {
             accessorKey: "showUpdateModal",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Pending prompts
-                </SortableColumnHeader>
-            ),
+            header: "Pending prompts",
             cell: ({ row: { original } }) => (
                 <div className="flex flex-col items-start gap-1">
                     {original.showUpdateModal &&

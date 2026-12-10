@@ -5,6 +5,12 @@ import {Checkbox} from "@/lib/client/components/ui/checkbox";
 import {Separator} from "@/lib/client/components/ui/separator";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
+import {getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
+import {DynamicListEditorSection} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
+import {MediaFilterCheckboxGroup} from "@/lib/client/components/media/browse/MediaFilterCheckboxGroup";
+import {ActivityMonthInputs, useActivityFilterState} from "@/lib/client/components/media/browse/FilterPrimitives";
+import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 import {
     DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
     DYNAMIC_LIST_MIN_RELATIVE_MONTHS,
@@ -12,11 +18,6 @@ import {
     MEDIA_RATING_MAX,
     MEDIA_RATING_MIN,
 } from "@/lib/utils/constants";
-import {getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
-import {MediaFilterCheckboxGroup} from "@/lib/client/components/media/browse/MediaFilterCheckboxGroup";
-import {ActivityMonthInputs, useActivityFilterState} from "@/lib/client/components/media/browse/FilterPrimitives";
-import {DynamicListEditorSection, DynamicListEditorSelect} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
-import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 
 
 interface DynamicListCommonFiltersProps {
@@ -87,7 +88,8 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                             <FieldLabel htmlFor={`${fieldId}-${key}`}>
                                 {key === "favorite" ? "Favorites" : key === "rated" ? "Rating state" : "Comments"}
                             </FieldLabel>
-                            <DynamicListEditorSelect
+                            <FilterSelect
+                                className="w-full"
                                 id={`${fieldId}-${key}`}
                                 value={filters[key] === undefined ? "any" : String(filters[key])}
                                 onChange={value => onChange({ [key]: value === "any" ? undefined : value === "true" })}
@@ -222,9 +224,10 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                         <FieldLabel htmlFor={`${fieldId}-activity-period`}>
                             Activity period
                         </FieldLabel>
-                        <DynamicListEditorSelect
-                            id={`${fieldId}-activity-period`}
+                        <FilterSelect
+                            className="w-full"
                             value={activityPeriodValue}
+                            id={`${fieldId}-activity-period`}
                             onChange={handleActivityPeriodChange}
                             options={[
                                 { value: "any", label: "Any time" },
@@ -232,7 +235,9 @@ export const DynamicListCommonFilters = (props: DynamicListCommonFiltersProps) =
                                 { value: "custom", label: "Custom month range" },
                             ]}
                         />
-                        <FieldError>{errors["filters.activity"] || errors["filters.activity.year"]}</FieldError>
+                        <FieldError>
+                            {errors["filters.activity"] || errors["filters.activity.year"]}
+                        </FieldError>
                     </Field>
                     {activityState.customActive &&
                         <ActivityMonthInputs

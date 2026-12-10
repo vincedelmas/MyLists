@@ -13,14 +13,12 @@ import {DataBarChart} from "@/lib/client/components/charts/DataBarChart";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {Copy, Eye, FolderKanban, Heart, ListFilter, Users} from "lucide-react";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {MainThemeIcon, PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {adminListsSearchSchema, type AdminListsSearch} from "@/lib/schemas/admin.schema";
-import {SortableColumnHeader} from "@/lib/client/components/general/SortableColumnHeader";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {adminListsOptions, adminListsOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {ColumnDef, OnChangeFn, rowPaginationFeature, rowSortingFeature, SortingState, tableFeatures, useTable} from "@tanstack/react-table";
@@ -98,11 +96,7 @@ function AdminListsActivityPage() {
         },
         {
             accessorKey: "title",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    List
-                </SortableColumnHeader>
-            ),
+            header: "List",
             cell: ({ row: { original } }) => (
                 <div className="truncate line-clamp-1">
                     {isDynamic ?
@@ -119,11 +113,7 @@ function AdminListsActivityPage() {
         },
         {
             accessorKey: "ownerName",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Creator
-                </SortableColumnHeader>
-            ),
+            header: "Creator",
             cell: ({ row: { original } }) => (
                 <Link to="/profile/$username" params={{ username: original.ownerName }}>
                     {original.ownerName}
@@ -131,53 +121,34 @@ function AdminListsActivityPage() {
             ),
         },
         {
+            enableSorting: false,
             accessorKey: "itemsCount",
             header: () => <span className="text-xs">Items</span>,
             cell: ({ row: { original } }) => formatNumber(original.itemsCount),
         },
         {
             accessorKey: "viewCount",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Views
-                </SortableColumnHeader>
-            ),
+            header: "Views",
             cell: ({ row: { original } }) => formatNumber(original.viewCount),
         },
         {
             accessorKey: "likeCount",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Likes
-                </SortableColumnHeader>
-            ),
+            header: "Likes",
             cell: ({ row: { original } }) => formatNumber(original.likeCount),
         },
         {
             accessorKey: "copiedCount",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Copies
-                </SortableColumnHeader>
-            ),
+            header: "Copies",
             cell: ({ row: { original } }) => formatNumber(original.copiedCount),
         },
         {
             accessorKey: "createdAt",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Created
-                </SortableColumnHeader>
-            ),
+            header: "Created",
             cell: ({ row: { original } }) => <RelativeTime date={original.createdAt}/>,
         },
         {
             accessorKey: "privacy",
-            header: ({ column }) => (
-                <SortableColumnHeader column={column}>
-                    Visibility
-                </SortableColumnHeader>
-            ),
+            header: "Visibility",
             cell: ({ row: { original } }) => (
                 <span title={isDynamic ? `Inherited from owner’s ${original.privacy} profile` : capitalize(original.privacy)}>
                     <PrivacyIcon
@@ -204,7 +175,7 @@ function AdminListsActivityPage() {
     });
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Lists activity"
                 eyebrow="Administration"
@@ -391,6 +362,6 @@ function AdminListsActivityPage() {
                     />
                 </CardContent>
             </Card>
-        </DashboardShell>
+        </>
     );
 }

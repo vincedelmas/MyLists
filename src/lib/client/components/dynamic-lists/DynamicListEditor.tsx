@@ -14,6 +14,7 @@ import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {DynamicListPreview} from "@/lib/client/components/dynamic-lists/DynamicListPreview";
@@ -21,11 +22,11 @@ import {MediaTypeFilterTabs} from "@/lib/client/components/media/browse/MediaTyp
 import {dynamicListSpecSchema, type DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {DYNAMIC_LIST_SORT_OPTIONS} from "@/lib/client/components/dynamic-lists/dynamic-list.config";
 import {DynamicListMediaFilters} from "@/lib/client/components/dynamic-lists/DynamicListMediaFilters";
+import {DynamicListEditorSection} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
 import {DynamicListCommonFilters} from "@/lib/client/components/dynamic-lists/DynamicListCommonFilters";
 import {useSaveDynamicListMutation} from "@/lib/client/react-query/query-mutations/dynamic-lists.mutations";
 import {dynamicListEditorFiltersOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 import {finalizeScopedMediaFilters, mergeScopedMediaFilter} from "@/lib/client/components/media/browse/media-filter.utils";
-import {DynamicListEditorSection, DynamicListEditorSelect} from "@/lib/client/components/dynamic-lists/DynamicListEditorFields";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
 
 
@@ -272,7 +273,8 @@ export const DynamicListEditor = ({ listId, initialSpec, initialTagNames = {}, o
                                     <FieldLabel htmlFor={`${fieldId}-sort`}>
                                         Sort by
                                     </FieldLabel>
-                                    <DynamicListEditorSelect
+                                    <FilterSelect
+                                        className="w-full"
                                         id={`${fieldId}-sort`}
                                         value={spec.sort.field}
                                         options={DYNAMIC_LIST_SORT_OPTIONS}

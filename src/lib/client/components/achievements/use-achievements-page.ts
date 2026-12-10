@@ -8,10 +8,10 @@ import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation
 
 export type AchievementStatusFilter = "all" | "unlocked" | "locked" | "rare";
 export type AchievementCategoryFilter = "all" | "pinned" | AchievementCategory;
-export type AchievementSortMode = "default" | "closest" | "rarest" | "recent" | "common";
+type AchievementSortMode = "default" | "closest" | "rarest" | "recent" | "common";
 
 
-export interface AchievementCategoryStats {
+interface AchievementCategoryStats {
     total: number;
     unlocked: number;
 }
@@ -174,6 +174,9 @@ interface UseAchievementsPageParams {
 }
 
 
+export type AchievementsPageView = ReturnType<typeof useAchievementsPage>;
+
+
 export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: UseAchievementsPageParams) {
     const togglePin = useTogglePinnedAchievementMutation();
     const reorderPins = useReorderPinnedAchievementsMutation();
@@ -234,19 +237,7 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         ? orderedItems
         : orderedItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-    const latestNavContextRef = useRef({
-        search,
-        currentCategory,
-        revealAllSecrets,
-        effectiveSortMode,
-        availableCategories,
-        onNavigateCategory,
-        items: apiData.items,
-        statusFilter: effectiveStatusFilter,
-        pinnedCodeNames: apiData.pinnedCodeNames,
-    });
-
-    latestNavContextRef.current = {
+    const navContext = {
         search,
         currentCategory,
         revealAllSecrets,
@@ -257,6 +248,9 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         statusFilter: effectiveStatusFilter,
         pinnedCodeNames: apiData.pinnedCodeNames,
     };
+
+    const latestNavContextRef = useRef(navContext);
+    latestNavContextRef.current = navContext;
 
     // Handle hash navigation (e.g. from Profile Showcase or Live Unlock Toast)
     useEffect(() => {

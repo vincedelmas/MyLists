@@ -7,9 +7,9 @@ import {getMediaConfig} from "@/lib/client/components/media/media-config";
 import {UpdatesDial} from "@/lib/client/components/media-stats/UpdatesDial";
 import {RatingsChart} from "@/lib/client/components/media-stats/RatingsChart";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {PulseTimeline} from "@/lib/client/components/media-stats/PulseTimeline";
 import {HistogramChart} from "@/lib/client/components/media-stats/HistogramChart";
 import {StatsRecordList} from "@/lib/client/components/media-stats/StatsRecordList";
+import {MonthlyTimeline} from "@/lib/client/components/media-stats/MonthlyTimeline";
 import {StatsMetricGrid} from "@/lib/client/components/media-stats/StatsMetricGrid";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {StatsSectionHeader} from "@/lib/client/components/media-stats/StatsSectionHeader";
@@ -215,9 +215,9 @@ export function MediaTypeDashboard({ stats }: MediaTypeDashboardProps) {
                     title="Progress this year"
                     description="Monthly time tracked from January to December."
                 />
-                <PulseTimeline
-                    mediaType={mediaType}
-                    activity={stats.activityByMonth.data}
+                <MonthlyTimeline
+                    color={color}
+                    months={stats.activityByMonth.data.map(({ month, total, titleCount }) => ({ month, hours: total, titleCount }))}
                 />
             </section>
 

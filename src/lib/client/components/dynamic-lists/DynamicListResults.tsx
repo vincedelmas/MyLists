@@ -8,13 +8,12 @@ type DynamicListItem = Awaited<ReturnType<NonNullable<ReturnType<typeof dynamicL
 
 interface DynamicListResultsProps {
     isOwner: boolean;
-    username: string;
     items: DynamicListItem[];
     display: "grid" | "table";
 }
 
 
-export const DynamicListResults = ({ items, display, isOwner, username }: DynamicListResultsProps) => {
+export const DynamicListResults = ({ items, display, isOwner }: DynamicListResultsProps) => {
     const queryClient = useQueryClient();
 
     const handleEdited = async () => {
@@ -23,12 +22,11 @@ export const DynamicListResults = ({ items, display, isOwner, username }: Dynami
 
     return (
         <MediaListResults
+            items={items}
             display={display}
-            username={username}
             isCurrent={isOwner}
             isConnected={isOwner}
             onEdited={handleEdited}
-            items={items.map(item => ({ ...item, userMedia: item }))}
         />
     );
 };

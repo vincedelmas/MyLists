@@ -58,7 +58,9 @@ function AdminLayout() {
                     </Button>
                 </header>
                 <div className="flex flex-col gap-4 p-4 pb-0">
-                    <Outlet/>
+                    <div className="mx-auto mb-30 flex w-full max-w-300 flex-col">
+                        <Outlet/>
+                    </div>
                 </div>
             </main>
         </div>

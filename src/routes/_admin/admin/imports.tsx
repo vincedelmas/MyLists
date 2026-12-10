@@ -4,7 +4,6 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {adminImportsSchema} from "@/lib/schemas/imports.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {ImportDirectory} from "@/lib/client/components/admin/imports/ImportDirectory";
 import {adminImportsOptions} from "@/lib/client/react-query/query-options/admin.options";
 
@@ -28,7 +27,7 @@ function AdminImportsPage() {
     const history = useSuspenseQuery(importsQueryOptions);
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Imports"
                 eyebrowIcon={Upload}
@@ -44,6 +43,6 @@ function AdminImportsPage() {
                 isRefreshError={history.isError}
                 isRefreshing={history.isFetching}
             />
-        </DashboardShell>
+        </>
     );
 }

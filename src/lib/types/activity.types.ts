@@ -77,6 +77,7 @@ export type MonthlyActivityMediaRef = {
 export type MonthlyActivityChartDatum = {
     month: string;
     total: number;
+    titleCount: number;
 } & Partial<Record<MediaType, number>>;
 
 

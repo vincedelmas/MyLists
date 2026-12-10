@@ -2,6 +2,7 @@ import {cn} from "@/lib/utils/classnames";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Label} from "@/lib/client/components/ui/label";
 import {useSuspenseQuery} from "@tanstack/react-query";
+import {tasteMatchesSearchSchema} from "@/lib/schemas";
 import {HeartHandshake, UsersRound} from "lucide-react";
 import {Switch} from "@/lib/client/components/ui/switch";
 import {formatNumber} from "@/lib/utils/formatting/number";
@@ -13,11 +14,10 @@ import {Pagination} from "@/lib/client/components/general/Pagination";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {tasteMatchesOptions} from "@/lib/client/react-query/query-options";
-import {TasteMatchesSearch, tasteMatchesSearchSchema} from "@/lib/schemas";
 import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
 import {FeaturedTasteMatch, TasteMatchCard} from "@/lib/client/components/taste-matches/TasteMatchCard";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_private/taste-matches")({
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/_main/_private/taste-matches")({
 const sortingItems = [
     { label: "Best match", value: "match" },
     { label: "Shared ratings", value: "overlap" },
-];
+] as const;
 
 
 function TasteMatchesPage() {
@@ -51,11 +51,6 @@ function TasteMatchesPage() {
     const activeMediaTypes = getActiveMediaTypes(currentUser?.settings);
     const mediaTabs = createMediaTabItems(activeMediaTypes, { leading: "all" });
     const currentActiveTab = activeTab !== "all" && activeMediaTypes.includes(activeTab) ? activeTab : "all";
-
-    const handleSortChange = (value: TasteMatchesSearch["sorting"] | null) => {
-        if (value === null) return;
-        void updateFilters({ page: 1, sorting: value as TasteMatchesSearch["sorting"] });
-    }
 
     return (
         <div className="mb-8 flex flex-col pt-8">
@@ -92,20 +87,13 @@ function TasteMatchesPage() {
                     placeholder="Search by username..."
                     className="w-full max-w-md max-sm:col-span-2"
                 />
-                <Select items={sortingItems} value={sorting} onValueChange={handleSortChange}>
-                    <SelectTrigger aria-label="Sort taste matches" className="w-full">
-                        <SelectValue/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectGroup>
-                            {sortingItems.map((item) =>
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            )}
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
+                <FilterSelect
+                    value={sorting}
+                    className="w-full"
+                    options={sortingItems}
+                    label="Sort taste matches"
+                    onChange={sorting => void updateFilters({ page: 1, sorting })}
+                />
                 <div className="flex shrink-0 items-center gap-2">
                     <Switch
                         id="hide-followed"

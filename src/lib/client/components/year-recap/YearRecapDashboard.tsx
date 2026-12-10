@@ -11,8 +11,8 @@ import {DisplayRating} from "@/lib/client/components/media/base/DisplayRating";
 import {DisplayFavorite} from "@/lib/client/components/media/base/DisplayFavorite";
 import {StatsRecordList} from "@/lib/client/components/media-stats/StatsRecordList";
 import {StatsMetricGrid} from "@/lib/client/components/media-stats/StatsMetricGrid";
+import {MonthlyTimeline} from "@/lib/client/components/media-stats/MonthlyTimeline";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {YearRecapTimeline} from "@/lib/client/components/year-recap/YearRecapTimeline";
 import {formatHours, formatNumber, formatPercent} from "@/lib/utils/formatting/number";
 import {YearRecapShareCard} from "@/lib/client/components/year-recap/YearRecapShareCard";
 import {StatsSectionHeader} from "@/lib/client/components/media-stats/StatsSectionHeader";
@@ -101,7 +101,7 @@ export function YearRecapDashboard({ recap, canGenerateImage = false }: YearReca
                     description="Time tracked each month, from January to December. Hidden activity is excluded."
                 />
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.55fr)]">
-                    <YearRecapTimeline months={recap.months} color={color}/>
+                    <MonthlyTimeline months={recap.months} color={color}/>
                     <StatsRecordList
                         color={color}
                         records={[

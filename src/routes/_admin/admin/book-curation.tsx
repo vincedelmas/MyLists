@@ -4,7 +4,6 @@ import {BookCheck, FileText, Image, Tag} from "lucide-react";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {adminBookCurationSearchSchema} from "@/lib/schemas/admin.schema";
 import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {adminBookCurationOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {BookCurationDirectory} from "@/lib/client/components/admin/book-curation/BookCurationDirectory";
@@ -33,7 +32,7 @@ function BookCurationPage() {
     const coverage = (value: number) => (totalBooks > 0 ? formatPercent((value / totalBooks) * 100) : "0%");
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Book curation"
                 eyebrowIcon={BookCheck}
@@ -74,6 +73,6 @@ function BookCurationPage() {
                 isRefreshError={curationQuery.isError}
                 isRefreshing={curationQuery.isFetching}
             />
-        </DashboardShell>
+        </>
     );
 }

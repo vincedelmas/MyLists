@@ -2,7 +2,6 @@ import {Terminal} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {adminLogFilesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {RuntimeLogBrowser} from "@/lib/client/components/admin/runtime-logs/RuntimeLogBrowser";
 
@@ -23,7 +22,7 @@ function AdminRuntimeLogsPage() {
     const filesQuery = useSuspenseQuery(logFilesQueryOptions);
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Runtime logs"
                 eyebrowIcon={Terminal}
@@ -38,6 +37,6 @@ function AdminRuntimeLogsPage() {
                 isFilesRefreshError={filesQuery.isError}
                 isRefreshingFiles={filesQuery.isFetching}
             />
-        </DashboardShell>
+        </>
     );
 }

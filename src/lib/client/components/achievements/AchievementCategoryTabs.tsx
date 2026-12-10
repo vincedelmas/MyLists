@@ -1,12 +1,13 @@
 import {cn} from "@/lib/utils/classnames";
 import {AchievementCategory} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
+import type {AchPageData} from "@/lib/types/query.options.types";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/lib/types/profile-custom.types";
-import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {Check, Compass, Gamepad2, LayoutGrid, Lock, Pin, Users} from "lucide-react";
+import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {ACHIEVEMENT_CATEGORY_LABELS, isMediaAchievementCategory} from "@/lib/utils/achievements";
-import type {AchievementCategoryFilter, AchievementCategoryStats} from "@/lib/client/components/achievements/use-achievements-page";
+import type {AchievementCategoryFilter, AchievementsPageView} from "@/lib/client/components/achievements/use-achievements-page";
 
 
 export const AchievementCategoryIcon = ({ category }: { category: AchievementCategoryFilter }) => {
@@ -22,24 +23,13 @@ export const AchievementCategoryIcon = ({ category }: { category: AchievementCat
 
 
 interface AchievementCategoryTabsProps {
-    isOwner: boolean;
-    pinnedCount: number;
-    totalUnlocked: number;
-    totalAvailable: number;
-    currentCategory: AchievementCategoryFilter;
-    availableCategories: AchievementCategory[];
-    perfectCategories: Set<AchievementCategory>;
-    onCategoryChange: (next: AchievementCategoryFilter) => void;
-    categoryStats: Map<AchievementCategory, AchievementCategoryStats>;
+    apiData: AchPageData;
+    view: AchievementsPageView;
 }
 
 
-export function AchievementCategoryTabs(props: AchievementCategoryTabsProps) {
-    const {
-        isOwner, pinnedCount, totalUnlocked, totalAvailable, currentCategory,
-        availableCategories, perfectCategories, categoryStats, onCategoryChange,
-    } = props;
-    
+export function AchievementCategoryTabs({ view, apiData }: AchievementCategoryTabsProps) {
+    const { totalUnlocked, totalAvailable } = apiData.summary;
     const isAllComplete = totalAvailable > 0 && totalUnlocked === totalAvailable;
 
     return (
@@ -48,10 +38,10 @@ export function AchievementCategoryTabs(props: AchievementCategoryTabsProps) {
                 spacing={2}
                 variant="outline"
                 className="flex-wrap"
-                value={[currentCategory]}
+                value={[view.currentCategory]}
                 onValueChange={(values) => {
                     const [next] = values as AchievementCategoryFilter[];
-                    if (next) onCategoryChange(next);
+                    if (next) view.handleCategoryChange(next);
                 }}
             >
                 <ToggleGroupItem value="all" className="gap-2 text-muted-foreground">
@@ -65,9 +55,9 @@ export function AchievementCategoryTabs(props: AchievementCategoryTabsProps) {
                     </span>
                 </ToggleGroupItem>
 
-                {availableCategories.map((category) => {
-                    const isPerfect = perfectCategories.has(category);
-                    const stats = categoryStats.get(category) ?? { unlocked: 0, total: 0 };
+                {view.availableCategories.map((category) => {
+                    const isPerfect = view.perfectSet.has(category);
+                    const stats = view.categoryStats.get(category) ?? { unlocked: 0, total: 0 };
 
                     return (
                         <ToggleGroupItem key={category} value={category} className="gap-2 text-muted-foreground">
@@ -83,12 +73,12 @@ export function AchievementCategoryTabs(props: AchievementCategoryTabsProps) {
                     );
                 })}
 
-                {isOwner &&
+                {apiData.isOwner &&
                     <ToggleGroupItem value="pinned" className="gap-2 text-muted-foreground">
                         <AchievementCategoryIcon category="pinned"/>
                         <span>Pinned</span>
                         <span className="tabular-nums text-muted-foreground">
-                            {pinnedCount}/{PROFILE_MAX_PINNED_ACHIEVEMENTS}
+                            {apiData.pinnedCodeNames.length}/{PROFILE_MAX_PINNED_ACHIEVEMENTS}
                         </span>
                     </ToggleGroupItem>
                 }

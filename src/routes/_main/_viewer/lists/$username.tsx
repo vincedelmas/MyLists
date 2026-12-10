@@ -10,6 +10,7 @@ import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {Layers3, LibraryBig, ListOrdered, LockKeyhole, Plus} from "lucide-react";
 import {CollectionCard} from "@/lib/client/components/collections/CollectionCard";
 import {DynamicListCard} from "@/lib/client/components/dynamic-lists/DynamicListCard";
@@ -17,7 +18,6 @@ import {TrackingListsSection} from "@/lib/client/components/lists/TrackingListsS
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {listsCollectionsOptions, userListViewsOptions} from "@/lib/client/react-query/query-options/lists.options";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/$username")({
@@ -104,49 +104,20 @@ function ListsPage() {
                     aria-label="Search lists & collections"
                     placeholder="Search lists & collections…"
                 />
-                <Select
-                    items={kindItems}
+                <FilterSelect
+                    options={kindItems}
+                    label="Filter by kind"
                     value={filters.kind ?? "all"}
-                    onValueChange={value => {
-                        if (value !== null) {
-                            updateFilters({ kind: value === "all" ? undefined : value as typeof filters.kind, page: 1, dynamicPage: 1 });
-                        }
-                    }}
-                >
-                    <SelectTrigger aria-label="Filter by kind" className="w-[175px] max-sm:grow">
-                        <SelectValue/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectGroup>
-                            {kindItems.map(item =>
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            )}
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
-                <Select
-                    items={mediaItems}
+                    className="w-43.75 max-sm:grow"
+                    onChange={v => updateFilters({ page: 1, dynamicPage: 1, kind: v === "all" ? undefined : v as typeof filters.kind })}
+                />
+                <FilterSelect
+                    options={mediaItems}
+                    label="Filter by media type"
+                    className="w-37.5 max-sm:grow"
                     value={filters.mediaType ?? "all"}
-                    onValueChange={value => {
-                        if (value !== null) {
-                            updateFilters({ mediaType: value === "all" ? undefined : value as MediaType, page: 1, dynamicPage: 1 });
-                        }
-                    }}
-                >
-                    <SelectTrigger aria-label="Filter by media type" className="w-[150px] max-sm:grow">
-                        <SelectValue/>
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectGroup>{mediaItems.map(item =>
-                            <SelectItem key={item.value} value={item.value}>
-                                {item.label}
-                            </SelectItem>
-                        )}
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
+                    onChange={v => updateFilters({ mediaType: v === "all" ? undefined : v as MediaType, page: 1, dynamicPage: 1 })}
+                />
 
                 <QuickActions
                     username={username}

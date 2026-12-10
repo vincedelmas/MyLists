@@ -129,7 +129,7 @@ export const adminTriggerTaskSchema = z.object({
 });
 
 export const adminDeleteArchivedTaskSchema = z.object({
-    taskId: z.string(),
+    taskId: z.string().optional(),
 });
 
 export const adminRefreshSchema = z.object({

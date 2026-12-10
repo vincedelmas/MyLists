@@ -1,12 +1,12 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import type {SaveTaskToDb} from "@/lib/types/tasks.types";
+import type {TaskResult} from "@/lib/types/tasks.types";
 import type {TaskContext} from "@/lib/server/tasks/task-context";
 import {runTask} from "@/lib/server/tasks/task-runner";
 
 
 const { handler, saveTaskToDb } = vi.hoisted(() => ({
     handler: vi.fn<(ctx: TaskContext, input: Record<string, never>) => Promise<void>>(),
-    saveTaskToDb: vi.fn<(data: SaveTaskToDb) => Promise<void>>(),
+    saveTaskToDb: vi.fn<(data: TaskResult) => Promise<void>>(),
 }));
 
 vi.mock("@/lib/server/tasks/registry", () => ({ getTask: () => ({ handler }) }));
@@ -45,9 +45,7 @@ describe("runTask", () => {
         expect(saveTaskToDb).toHaveBeenCalledWith(expect.objectContaining({
             status: "failed",
             errorMessage: "Provider unavailable",
-            logs: expect.objectContaining({
-                steps: [expect.objectContaining({ name: "refresh", status: "failed" })],
-            }),
+            steps: [expect.objectContaining({ name: "refresh", status: "failed" })],
         }));
 
         finishSaving();

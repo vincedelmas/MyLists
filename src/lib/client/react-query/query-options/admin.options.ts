@@ -32,7 +32,6 @@ export type AdminUsersData = Awaited<ReturnType<typeof getAdminAllUsers>>;
 export type AdminImportsData = Awaited<ReturnType<typeof getAdminImports>>;
 export type AdminLogFilesData = Awaited<ReturnType<typeof getAdminListLogFiles>>;
 export type AdminMissingCoversData = Awaited<ReturnType<typeof getAdminMissingCovers>>;
-export type AdminArchivedTasksData = Awaited<ReturnType<typeof getAdminArchivedTasks>>;
 export type AdminApiRequestsData = Awaited<ReturnType<typeof getAdminApiMonitoringStats>>;
 export type AdminBookCurationData = Awaited<ReturnType<typeof getAdminBookCurationInbox>>;
 export type AdminMediaRefreshData = Awaited<ReturnType<typeof getAdminMediaRefreshStats>>;

@@ -36,17 +36,7 @@ export const runTask = async <T extends TaskName>(options: RunTaskOptions<T>) =>
     }
     finally {
         result = finalize(status, errorMessage);
-
-        await TaskHistoryRepository.saveTaskToDb({
-            taskId,
-            taskName,
-            triggeredBy,
-            logs: result,
-            status: result.status,
-            startedAt: result.startedAt,
-            finishedAt: result.finishedAt,
-            errorMessage: result.errorMessage,
-        });
+        await TaskHistoryRepository.saveTaskToDb(result);
     }
 
     if (result.status !== "completed") {

@@ -26,48 +26,36 @@ type TaskContextOptions = {
 };
 
 
-export const createTaskContext = (options: TaskContextOptions) => {
-    const { taskId, taskName, triggeredBy } = options;
-
+export const createTaskContext = ({ taskId, taskName, triggeredBy }: TaskContextOptions) => {
     const startedAtMs = Date.now();
     const startedAt = new Date().toISOString();
     const taskLogger = logger.child({ taskId, taskName });
 
     const logs: TaskLog[] = [];
     const steps: TaskStep[] = [];
+    const stepStack: TaskStep[] = [];
+    const stepsWithErrors = new WeakSet<TaskStep>();
     const metrics: Record<string, number | string> = {};
 
-    const stepStack: TaskStep[] = [];
-    const stepErrorCounts = new WeakMap<TaskStep, { errors: number; warnings: number }>();
-
-    const getCurrentStepName = () => {
-        return stepStack.at(-1)?.name;
-    }
-
     const addLog = (level: "info" | "warn" | "error", message: string, data?: Record<string, any>) => {
-        const logEntry: TaskLog = {
+        const currentStep = stepStack.at(-1);
+
+        if (process.env.NODE_ENV !== "test") {
+            taskLogger[level]({ step: currentStep?.name, ...data }, message);
+        }
+
+        if (level === "info") return;
+
+        logs.push({
             data,
             level,
             message,
-            step: getCurrentStepName(),
+            step: currentStep?.name,
             time: new Date().toISOString(),
-        };
+        });
 
-        if (process.env.NODE_ENV !== "test") {
-            taskLogger[level]({ step: getCurrentStepName(), ...data }, message);
-        }
-
-        if (level !== "info") {
-            logs.push(logEntry);
-
-            // Track errors/warnings for current step
-            const currentStep = stepStack.at(-1);
-            if (currentStep) {
-                const counts = stepErrorCounts.get(currentStep) ?? { errors: 0, warnings: 0 };
-                if (level === "error") counts.errors++;
-                if (level === "warn") counts.warnings++;
-                stepErrorCounts.set(currentStep, counts);
-            }
+        if (level === "error" && currentStep) {
+            stepsWithErrors.add(currentStep);
         }
     };
 
@@ -77,34 +65,15 @@ export const createTaskContext = (options: TaskContextOptions) => {
         triggeredBy,
         step: async <T>(name: string, fn: StepFn<T>): Promise<T | undefined> => {
             const stepStart = Date.now();
-            const stepStartedAt = new Date().toISOString();
-
-            const originalMetric = ctx.metric;
-            const originalIncrement = ctx.increment;
-            const stepMetrics: Record<string, number | string> = {};
-
-            ctx.metric = (key, value) => {
-                metrics[key] = value;
-                stepMetrics[key] = value;
-            };
-
-            ctx.increment = (key, by = 1) => {
-                const current = (stepMetrics[key] as number) || 0;
-                stepMetrics[key] = current + by;
-                metrics[key] = ((metrics[key] as number) || 0) + by;
-            };
-
             const stepObj: TaskStep = {
                 name,
+                metrics: {},
                 children: [],
                 durationMs: 0,
                 finishedAt: "",
                 status: "completed",
-                metrics: stepMetrics,
-                startedAt: stepStartedAt,
+                startedAt: new Date().toISOString(),
             };
-
-            stepErrorCounts.set(stepObj, { errors: 0, warnings: 0 });
 
             const parentStep = stepStack.at(-1);
             if (parentStep) {
@@ -120,62 +89,50 @@ export const createTaskContext = (options: TaskContextOptions) => {
             try {
                 addLog("info", `Starting step: ${name}`);
                 const result = await fn();
-                const durationMs = Date.now() - stepStart;
-
-                stepObj.durationMs = durationMs;
+                stepObj.durationMs = Date.now() - stepStart;
                 stepObj.finishedAt = new Date().toISOString();
 
-                const counts = stepErrorCounts.get(stepObj);
-                const hasDirectErrors = counts && counts.errors > 0;
-
-                const hasFailedChildren = stepObj.children?.some((c) => c.status === "failed");
-                const hasPartialChildren = stepObj.children?.some((c) => c.status === "partial");
+                const children = stepObj.children ?? [];
+                const hasFailedChildren = children.some(c => c.status === "failed");
+                const hasPartialChildren = children.some(c => c.status === "partial");
 
                 if (hasFailedChildren) {
-                    const allChildrenFailed = stepObj.children?.length && stepObj.children.every((c) => c.status === "failed");
-                    stepObj.status = allChildrenFailed ? "failed" : "partial";
+                    stepObj.status = children.every(c => c.status === "failed") ? "failed" : "partial";
                 }
-                else if (hasDirectErrors || hasPartialChildren) {
+                else if (stepsWithErrors.has(stepObj) || hasPartialChildren) {
                     stepObj.status = "partial";
                 }
-                else {
-                    stepObj.status = "completed";
-                }
 
-                if (stepObj.children?.length === 0) {
-                    delete stepObj.children;
-                }
-
-                addLog("info", `Completed step: ${name}`, { durationMs, ...stepMetrics });
+                addLog("info", `Completed step: ${name}`, { durationMs: stepObj.durationMs, ...stepObj.metrics });
                 return result;
             }
             catch (err) {
-                const durationMs = Date.now() - stepStart;
                 const errorMessage = err instanceof Error ? err.message : String(err);
 
                 stepObj.status = "failed";
                 stepObj.error = errorMessage;
-                stepObj.durationMs = durationMs;
+                stepObj.durationMs = Date.now() - stepStart;
                 stepObj.finishedAt = new Date().toISOString();
 
-                if (stepObj.children?.length === 0) {
-                    delete stepObj.children;
-                }
-
-                addLog("error", `Step failed: ${name}`, { error: errorMessage, durationMs });
+                addLog("error", `Step failed: ${name}`, { error: errorMessage, durationMs: stepObj.durationMs });
                 return undefined;
             }
             finally {
-                ctx.metric = originalMetric;
-                ctx.increment = originalIncrement;
+                if (stepObj.children?.length === 0) {
+                    delete stepObj.children;
+                }
                 stepStack.pop();
             }
         },
         metric: (key, value) => {
             metrics[key] = value;
+            const currentStep = stepStack.at(-1);
+            if (currentStep) currentStep.metrics[key] = value;
         },
         increment: (key, by = 1) => {
             metrics[key] = ((metrics[key] as number) || 0) + by;
+            const currentStep = stepStack.at(-1);
+            if (currentStep) currentStep.metrics[key] = ((currentStep.metrics[key] as number) || 0) + by;
         },
         info: (message, data) => addLog("info", message, data),
         warn: (message, data) => addLog("warn", message, data),
@@ -187,13 +144,14 @@ export const createTaskContext = (options: TaskContextOptions) => {
         const durationMs = Date.now() - startedAtMs;
 
         // Parent step statuses already include failures from their children.
-        const allStepsFailed = steps.length > 0 && steps.every((step) => step.status === "failed");
+        const allStepsFailed = steps.length > 0 && steps.every(step => step.status === "failed");
+        const hasErrors = steps.some(step => step.status !== "completed") || logs.some(log => log.level === "error");
 
-        const hasErrors = steps.some((step) => step.status === "failed" || step.status === "partial")
-            || logs.some((log) => log.level === "error");
-
-        const actualStatus: TaskStatus = status === "failed" || errorMessage || allStepsFailed ? "failed"
-            : hasErrors ? "partial" : status;
+        const actualStatus: TaskStatus = status === "failed" || errorMessage || allStepsFailed
+            ? "failed"
+            : hasErrors
+                ? "partial"
+                : status;
 
         const findFirstError = (stepList: TaskStep[]): string | undefined => {
             for (const s of stepList) {
@@ -217,7 +175,7 @@ export const createTaskContext = (options: TaskContextOptions) => {
             finishedAt,
             triggeredBy,
             status: actualStatus,
-            errorMessage: errorMessage || findFirstError(steps) || null,
+            errorMessage: errorMessage || findFirstError(steps) || logs.find(log => log.level === "error")?.message || null,
         };
     };
 

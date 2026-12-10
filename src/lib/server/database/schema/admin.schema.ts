@@ -9,20 +9,11 @@ import {check, index, integer, snakeCase, text, uniqueIndex} from "drizzle-orm/s
 
 
 export const taskHistory = snakeCase.table("task_history", {
-    id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-    taskId: text("task_id").notNull(),
-    userId: integer("user_id").references(() => user.id, { onDelete: "cascade" }),
-    status: text("status").notNull(),
-    errorMessage: text("error_message"),
-    taskName: text("task_name").notNull(),
-    triggeredBy: text("triggered_by").notNull(),
-    logs: customJson<TaskResult>("logs").notNull(),
+    taskId: text("task_id").primaryKey().notNull(),
     startedAt: dateAsString("started_at").notNull(),
-    finishedAt: dateAsString("finished_at").notNull(),
+    logs: customJson<TaskResult>("logs").notNull(),
 }, (table) => [
-    index("ix_task_history_task_id").on(table.taskId),
-    index("ix_task_history_status").on(table.status),
-    index("ix_task_history_user_id").on(table.userId),
+    index("ix_task_history_started_at").on(table.startedAt),
     check("task_history_logs_json_check", sql`json_valid(${table.logs})`),
 ]);
 

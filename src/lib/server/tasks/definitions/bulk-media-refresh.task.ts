@@ -21,7 +21,6 @@ export const bulkMediaRefreshTask = defineTask({
 
         for (const mediaType of typesToProcess) {
             await ctx.step(`refresh-${mediaType}`, async () => {
-                let errorCount = 0;
                 let processedCount = 0;
 
                 const startTime = Date.now();
@@ -32,7 +31,6 @@ export const bulkMediaRefreshTask = defineTask({
                         ctx.increment(`${mediaType}.success`);
                     }
                     else {
-                        errorCount += 1;
                         ctx.increment(`${mediaType}.errors`);
                         ctx.error(`Failed to refresh ${mediaType}`, { apiId: result.apiId, reason: result.reason });
                     }
@@ -49,10 +47,6 @@ export const bulkMediaRefreshTask = defineTask({
 
                 ctx.metric(`${mediaType}.total_processed`, processedCount);
                 ctx.metric(`${mediaType}.rps`, rps.toFixed(2));
-
-                if (errorCount > 0) {
-                    ctx.warn(`${mediaType} refresh completed with ${errorCount} failures.`);
-                }
             });
         }
     },

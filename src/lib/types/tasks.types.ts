@@ -11,9 +11,9 @@ export type TaskStep = {
     startedAt: string;
     finishedAt: string;
     durationMs: number;
+    status: TaskStatus;
     children?: TaskStep[];
     metrics: Record<string, number | string>;
-    status: "completed" | "failed" | "skipped" | "partial";
 };
 
 
@@ -21,8 +21,8 @@ export type TaskLog = {
     time: string;
     step?: string;
     message: string;
+    level: "warn" | "error";
     data?: Record<string, any>;
-    level: "info" | "warn" | "error";
 };
 
 
@@ -70,16 +70,3 @@ export type TaskMetadata = {
     visibility: TaskVisibility;
     inputSchema: TaskInputSchema;
 }
-
-
-export type SaveTaskToDb = {
-    taskId: string;
-    userId?: number;
-    logs: TaskResult;
-    taskName: string;
-    startedAt: string;
-    finishedAt: string;
-    status: TaskStatus;
-    triggeredBy: TaskTrigger;
-    errorMessage: string | null;
-};

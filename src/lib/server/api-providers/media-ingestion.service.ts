@@ -1,3 +1,4 @@
+import {isNotFound} from "@tanstack/react-router";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {
@@ -14,7 +15,7 @@ export const createMediaIngestionService = <TDetails>(params: {
     provider: ExternalMediaProvider<TDetails>;
     refreshCandidates?: RefreshCandidateSource;
     enrichers?: MediaDetailsEnricher<TDetails>[];
-    repository: Pick<MediaQueries, "findByApiId" | "findByApiIds"> & {
+    repository: Pick<MediaQueries, "findByApiId" | "findByApiIds" | "lockByApiId"> & {
         storeMediaWithDetails(details: NoInfer<TDetails>): number;
         updateMediaWithDetails(details: NoInfer<TDetails>): boolean;
     };
@@ -90,6 +91,10 @@ export const createMediaIngestionService = <TDetails>(params: {
                     yield { apiId, state: "fulfilled" as const, reason: undefined };
                 }
                 catch (reason) {
+                    if (isNotFound(reason)) {
+                        repository.lockByApiId(apiId);
+                        continue;
+                    }
                     yield { apiId, state: "rejected" as const, reason };
                     if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
                         return;
@@ -127,6 +132,10 @@ export const createMediaIngestionService = <TDetails>(params: {
                         ready.push({ apiId, state: "fulfilled", reason: undefined });
                     }
                     catch (reason) {
+                        if (isNotFound(reason)) {
+                            repository.lockByApiId(apiId);
+                            continue;
+                        }
                         ready.push({ apiId, state: "rejected", reason });
                         if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
                             aborted = true;

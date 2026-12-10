@@ -186,6 +186,16 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             .get() as TMediaTableSelect | undefined;
     }
 
+    function lockByApiId(apiId: number | string) {
+        const { mediaTable } = repoDefinition.tables;
+
+        getDbClient()
+            .update(mediaTable)
+            .set({ lockStatus: true })
+            .where(eq(mediaTable.apiId, apiId))
+            .run();
+    }
+
     function findByApiIds(apiIds: (number | string)[]) {
         const { mediaTable } = repoDefinition.tables;
 
@@ -421,6 +431,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
     return {
         findById,
         findByApiId,
+        lockByApiId,
         findByNames,
         findByApiIds,
         searchByName,

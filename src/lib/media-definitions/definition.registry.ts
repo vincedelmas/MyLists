@@ -3,9 +3,9 @@ import {MediaType} from "@/lib/utils/enums";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
 import {mangaDefinition} from "@/lib/media-definitions/manga/manga.definition";
-import {animeDefinition} from "@/lib/media-definitions/tv/anime/anime.definition";
+import {animeDefinition} from "@/lib/media-definitions/tv/tv.definition";
 import {moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
-import {seriesDefinition} from "@/lib/media-definitions/tv/series/series.definition";
+import {seriesDefinition} from "@/lib/media-definitions/tv/tv.definition";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";
 import type {AnyMediaDefinition, MediaDefinition, MediaFilterArraySchema} from "@/lib/media-definitions/base/media.definition";
 

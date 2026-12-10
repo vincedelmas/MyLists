@@ -3,7 +3,6 @@ import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {TaskDirectory} from "@/lib/client/components/admin/tasks/TaskDirectory";
 import {adminTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
 
@@ -24,7 +23,7 @@ function AdminTasksPage() {
     const tasks = useSuspenseQuery(tasksQueryOptions).data;
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Tasks"
                 eyebrowIcon={ListTodo}
@@ -36,6 +35,6 @@ function AdminTasksPage() {
             <TaskDirectory
                 tasks={tasks}
             />
-        </DashboardShell>
+        </>
     );
 }

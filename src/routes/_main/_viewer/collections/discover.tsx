@@ -12,11 +12,11 @@ import {Pagination} from "@/lib/client/components/general/Pagination";
 import {LibraryBig, ListOrdered, Plus, UsersRound} from "lucide-react";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {CollectionCard} from "@/lib/client/components/collections/CollectionCard";
 import {communityCollectionsOptions} from "@/lib/client/react-query/query-options";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_viewer/collections/discover")({
@@ -66,31 +66,13 @@ function CollectionsDiscoverPage() {
                 />
 
                 <div className={cn("w-full", isAnonymous && "max-sm:col-span-2")}>
-                    <Select
-                        items={mediaTypeItems}
+                    <FilterSelect
+                        options={mediaTypeItems}
                         value={mediaType ?? "all"}
-                        onValueChange={(value) => {
-                            if (value !== null) {
-                                void updateFilters({
-                                    page: 1,
-                                    mediaType: value === "all" ? undefined : value as MediaType,
-                                });
-                            }
-                        }}
-                    >
-                        <SelectTrigger aria-label="Filter by media type" className="w-full capitalize">
-                            <SelectValue/>
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectGroup>
-                                {mediaTypeItems.map((item) =>
-                                    <SelectItem key={item.value} value={item.value} className="capitalize">
-                                        {item.label}
-                                    </SelectItem>
-                                )}
-                            </SelectGroup>
-                        </SelectContent>
-                    </Select>
+                        label="Filter by media type"
+                        className="w-full capitalize"
+                        onChange={v => void updateFilters({ page: 1, mediaType: v === "all" ? undefined : v as MediaType })}
+                    />
                 </div>
 
                 {!isAnonymous &&
@@ -126,7 +108,11 @@ function CollectionsDiscoverPage() {
                 :
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {apiData.items.map((collection) =>
-                        <CollectionCard key={collection.id} collection={collection} communitySearch={filters}/>
+                        <CollectionCard
+                            key={collection.id}
+                            collection={collection}
+                            communitySearch={filters}
+                        />
                     )}
                 </div>
             }

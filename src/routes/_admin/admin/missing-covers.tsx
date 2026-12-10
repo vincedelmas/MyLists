@@ -4,7 +4,6 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {adminMissingCoversSchema} from "@/lib/schemas/admin.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {adminMissingCoversOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {MissingCoverDirectory} from "@/lib/client/components/admin/missing-covers/MissingCoverDirectory";
 
@@ -28,7 +27,7 @@ function MissingCoversPage() {
     const coversQuery = useSuspenseQuery(missingCoversQueryOptions);
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Missing covers"
                 eyebrowIcon={ImageOff}
@@ -44,6 +43,6 @@ function MissingCoversPage() {
                 isRefreshError={coversQuery.isError}
                 isRefreshing={coversQuery.isFetching}
             />
-        </DashboardShell>
+        </>
     );
 }

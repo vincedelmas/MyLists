@@ -5,6 +5,7 @@ import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
 import {
     coercedBooleanFieldSchema,
+    coercedPositiveIntFieldSchema,
     mediaFilterNamesSchema,
     optionalCoercedBooleanFieldSchema,
 } from "@/lib/schemas/common.schema";
@@ -33,6 +34,7 @@ export type DynamicListRuntimeFilters = z.infer<typeof dynamicListRuntimeFilters
 
 
 export const dynamicListIdSchema = z.strictObject({ id: z.number().int().positive() });
+export const dynamicListIdParamSchema = z.strictObject({ listId: coercedPositiveIntFieldSchema });
 
 
 const relativeMonthsSchema = z.strictObject({

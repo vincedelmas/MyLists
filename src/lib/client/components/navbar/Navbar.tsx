@@ -53,6 +53,28 @@ const mobileNavStyle = "flex min-h-24 flex-col justify-center items-center gap-2
     "hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/50";
 
 
+const mobileMoreLinks = [
+    { to: "/moviedle", label: "Moviedle", icon: Clapperboard },
+    { to: "/which-came-first", label: "Which Came First?", icon: GitCompareArrows },
+    { to: "/collections/discover", label: "Collections", icon: ListOrdered },
+    { to: "/hall-of-fame", label: "Hall of Fame", icon: Trophy },
+    { to: "/platform-stats", label: "Stats", icon: BarChart2 },
+    { to: "/trends", label: "Trends", icon: TrendingUp },
+    { to: "/features-vote", label: "Feature voting", icon: Lightbulb },
+    { to: "/taste-matches", label: "Matches", icon: UsersRound, authOnly: true },
+] as const;
+
+
+const brandLogo = (
+    <div className="flex shrink-0 items-center gap-2">
+        <img alt="MyLists logo" className="size-5" src="/logo192.png"/>
+        <span className="text-xl font-bold text-foreground block tracking-tight max-sm:hidden">
+            MyLists
+        </span>
+    </div>
+);
+
+
 export const Navbar = () => {
     const location = useLocation();
     const featureFlagMutation = useFeatureFlagMutation();
@@ -85,24 +107,9 @@ export const Navbar = () => {
         <nav className="sticky top-0 z-50 w-full bg-background border-b">
             <div className="max-w-7xl mx-auto px-4 md:px-8">
                 <div className="flex items-center justify-between h-16 gap-4">
-                    {isAnonymous ?
-                        <Link to="/">
-                            <div className="flex shrink-0 items-center gap-2">
-                                <img alt="MyLists logo" className="size-5" src="/logo192.png"/>
-                                <span className="text-xl font-bold text-foreground block tracking-tight max-sm:hidden">
-                                    MyLists
-                                </span>
-                            </div>
-                        </Link>
-                        :
-                        <Link to="/profile/$username" params={{ username: currentUser.name }}>
-                            <div className="flex shrink-0 items-center gap-2">
-                                <img alt="MyLists logo" className="size-5" src="/logo192.png"/>
-                                <span className="text-xl font-bold text-foreground block tracking-tight max-sm:hidden">
-                                    MyLists
-                                </span>
-                            </div>
-                        </Link>
+                    {isAnonymous
+                        ? <Link to="/">{brandLogo}</Link>
+                        : <Link to="/profile/$username" params={{ username: currentUser.name }}>{brandLogo}</Link>
                     }
 
                     <div className="flex-1 max-w-md z-50 block max-lg:hidden">
@@ -279,65 +286,16 @@ export const Navbar = () => {
                         <p className="px-3 text-sm font-semibold">More</p>
                         <div className="p-2 max-h-[70vh] overflow-y-auto scrollbar-thin mt-3">
                             <div className="grid grid-cols-3 gap-2">
-                                <Link className={mobileNavStyle} to="/moviedle" onClick={() => setIsMobileMenuOpen(false)}>
-                                    <Clapperboard className="size-7"/>
-                                    <span className="text-xs">
-                                        Moviedle
-                                    </span>
-                                </Link>
-                                <Link
-                                    to="/which-came-first"
-                                    className={mobileNavStyle}
-                                    aria-label="Which Came First?"
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                >
-                                    <GitCompareArrows className="size-7"/>
-                                    <span className="text-xs">
-                                        Which Came First?
-                                    </span>
-                                </Link>
-                                <Link className={mobileNavStyle} to="/collections/discover" onClick={() => setIsMobileMenuOpen(false)}>
-                                    <ListOrdered className="size-7"/>
-                                    <span className="text-xs">
-                                        Collections
-                                    </span>
-                                </Link>
-                                <Link
-                                    to="/hall-of-fame"
-                                    aria-label="Hall of Fame"
-                                    className={mobileNavStyle}
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                >
-                                    <Trophy className="size-7"/>
-                                    <span className="text-xs">
-                                        Hall of Fame
-                                    </span>
-                                </Link>
-                                <Link className={mobileNavStyle} to="/platform-stats" onClick={() => setIsMobileMenuOpen(false)}>
-                                    <BarChart2 className="size-7"/>
-                                    <span className="text-xs">
-                                        Stats
-                                    </span>
-                                </Link>
-                                <Link className={mobileNavStyle} to="/trends" onClick={() => setIsMobileMenuOpen(false)}>
-                                    <TrendingUp className="size-7"/>
-                                    <span className="text-xs">
-                                        Trends
-                                    </span>
-                                </Link>
-                                <Link className={mobileNavStyle} to="/features-vote" onClick={() => setIsMobileMenuOpen(false)}>
-                                    <Lightbulb className="size-7"/>
-                                    <span className="text-xs">
-                                        Feature voting
-                                    </span>
-                                </Link>
-                                {!isAnonymous &&
-                                    <Link className={mobileNavStyle} to="/taste-matches" onClick={() => setIsMobileMenuOpen(false)}>
-                                        <UsersRound className="size-7"/>
-                                        <span className="text-xs">
-                                            Matches
-                                        </span>
-                                    </Link>
+                                {mobileMoreLinks
+                                    .filter((item) => !("authOnly" in item && item.authOnly && isAnonymous))
+                                    .map(({ to, label, icon: Icon }) =>
+                                        <Link key={to} to={to} className={mobileNavStyle} onClick={() => setIsMobileMenuOpen(false)}>
+                                            <Icon className="size-7"/>
+                                            <span className="text-xs">
+                                                {label}
+                                            </span>
+                                        </Link>
+                                    )
                                 }
                             </div>
                         </div>

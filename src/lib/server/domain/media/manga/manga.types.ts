@@ -3,8 +3,10 @@ import {createInsertSchema} from "drizzle-orm/zod";
 import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import {manga, mangaList} from "@/lib/server/database/schema";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
+import type {NameObj, UpdateMediaWithDetails} from "@/lib/types/media-common.types";
 import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
+    COMMON_IMPORT_OMIT,
     importCommentSchema,
     importExternalNumericIdSchema,
     importFavoriteSchema,
@@ -20,14 +22,12 @@ export type MangaList = typeof mangaList.$inferSelect;
 
 
 export type UpsertMangaWithDetails = {
-    mediaData: typeof manga.$inferInsert,
-    genresData?: { name: string }[],
-    authorsData?: { name: string }[],
+    mediaData: typeof manga.$inferInsert;
+    genresData?: NameObj[];
+    authorsData?: NameObj[];
 };
 
-export type UpdateMangaWithDetails = Omit<UpsertMangaWithDetails, "mediaData"> & {
-    mediaData: Partial<UpsertMangaWithDetails["mediaData"]> & Pick<UpsertMangaWithDetails["mediaData"], "apiId">;
-};
+export type UpdateMangaWithDetails = UpdateMediaWithDetails<UpsertMangaWithDetails>;
 
 
 export const mangaFinalListInsertSchema = createInsertSchema(mangaList).extend({
@@ -47,15 +47,7 @@ const mangaImportListSchema = createInsertSchema(mangaList).extend({
 });
 
 
-export const mangaImportPayloadSchema = mangaImportListSchema.omit({
-    id: true,
-    userId: true,
-    mediaId: true,
-    addedAt: true,
-    customCover: true,
-    lastUpdated: true,
-    releaseNotificationsEnabled: true,
-});
+export const mangaImportPayloadSchema = mangaImportListSchema.omit(COMMON_IMPORT_OMIT);
 
 
 export const mangaImportItemSchema = myListsImportBaseItemSchema.extend({

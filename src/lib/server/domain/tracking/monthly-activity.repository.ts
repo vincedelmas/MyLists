@@ -183,6 +183,33 @@ const getActivitySort = (sort: ActivitySort, grouped = false): { value: SQL; dir
 };
 
 
+const MONTHLY_ACTIVITY_CONFLICT_TARGET = [
+    userMediaMonthlyActivity.userId,
+    userMediaMonthlyActivity.mediaId,
+    userMediaMonthlyActivity.mediaType,
+    userMediaMonthlyActivity.monthBucket,
+];
+
+const selectDistinctActivityMediaTypes = async (conditions: SQL[]) => {
+    const rows = await getDbClient()
+        .selectDistinct({ mediaType: userMediaMonthlyActivity.mediaType })
+        .from(userMediaMonthlyActivity)
+        .innerJoin(userMediaSettings, activeMediaSettingsJoin)
+        .where(and(...conditions))
+        .orderBy(asc(userMediaMonthlyActivity.mediaType));
+
+    return rows.map((row) => row.mediaType);
+};
+
+const formatActivityPage = <T>(items: T[], total: number, pagination: { page: number; perPage: number }) => ({
+    items,
+    total,
+    page: pagination.page,
+    perPage: pagination.perPage,
+    pages: Math.ceil(total / pagination.perPage),
+});
+
+
 export class MonthlyActivityRepository {
     static getCorrectionMonths(userId: number, mediaType: MediaType, mediaId: number, endMonth: string) {
         return getDbClient()
@@ -245,12 +272,7 @@ export class MonthlyActivityRepository {
             .insert(userMediaMonthlyActivity)
             .values(newActivity)
             .onConflictDoUpdate({
-                target: [
-                    userMediaMonthlyActivity.userId,
-                    userMediaMonthlyActivity.mediaId,
-                    userMediaMonthlyActivity.mediaType,
-                    userMediaMonthlyActivity.monthBucket,
-                ],
+                target: MONTHLY_ACTIVITY_CONFLICT_TARGET,
                 set: {
                     hidden: sql`${userMediaMonthlyActivity.hidden} AND excluded.hidden`,
                     redoGained: sql`${userMediaMonthlyActivity.redoGained} + excluded.redo_gained`,
@@ -340,31 +362,17 @@ export class MonthlyActivityRepository {
             .orderBy(asc(userMediaMonthlyActivity.monthBucket), asc(userMediaMonthlyActivity.mediaType));
     }
 
-    static async getYearRecapMediaTypes(userId: number, year: number) {
-        const rows = await getDbClient()
-            .selectDistinct({ mediaType: userMediaMonthlyActivity.mediaType })
-            .from(userMediaMonthlyActivity)
-            .innerJoin(userMediaSettings, activeMediaSettingsJoin)
-            .where(and(...getYearActivityConditions(userId, year)))
-            .orderBy(asc(userMediaMonthlyActivity.mediaType));
-
-        return rows.map((row) => row.mediaType);
+    static getYearRecapMediaTypes(userId: number, year: number) {
+        return selectDistinctActivityMediaTypes(getYearActivityConditions(userId, year));
     }
 
-    static async getMonthlyMediaTypes(userId: number, startMonth: string, endMonth: string, hiddenOnly = false) {
-        const rows = await getDbClient()
-            .selectDistinct({ mediaType: userMediaMonthlyActivity.mediaType })
-            .from(userMediaMonthlyActivity)
-            .innerJoin(userMediaSettings, activeMediaSettingsJoin)
-            .where(and(
-                eq(userMediaMonthlyActivity.userId, userId),
-                gte(userMediaMonthlyActivity.monthBucket, startMonth),
-                lte(userMediaMonthlyActivity.monthBucket, endMonth),
-                eq(userMediaMonthlyActivity.hidden, hiddenOnly),
-            ))
-            .orderBy(asc(userMediaMonthlyActivity.mediaType));
-
-        return rows.map((row) => row.mediaType);
+    static getMonthlyMediaTypes(userId: number, startMonth: string, endMonth: string, hiddenOnly = false) {
+        return selectDistinctActivityMediaTypes([
+            eq(userMediaMonthlyActivity.userId, userId),
+            gte(userMediaMonthlyActivity.monthBucket, startMonth),
+            lte(userMediaMonthlyActivity.monthBucket, endMonth),
+            eq(userMediaMonthlyActivity.hidden, hiddenOnly),
+        ]);
     }
 
     static getActivityFilterOptions(
@@ -422,22 +430,11 @@ export class MonthlyActivityRepository {
             .limit(pagination.limit)
             .offset(pagination.offset);
 
-        return {
-            items,
-            total,
-            page: pagination.page,
-            perPage: pagination.perPage,
-            pages: Math.ceil(total / pagination.perPage),
-        };
+        return formatActivityPage(items, total, pagination);
     }
 
     static async getPaginatedYearlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {
-        const pagination = resolvePagination({
-            maxPerPage: 48,
-            page: filters.page,
-            defaultPerPage: 48,
-            perPage: filters.perPage,
-        });
+        const pagination = resolvePagination({ page: filters.page, perPage: filters.perPage, defaultPerPage: 48, maxPerPage: 48 });
 
         const conditions = getFilteredActivityConditions(userId, filters);
         const sort = getActivitySort(filters.sort ?? "latest", true);
@@ -471,13 +468,7 @@ export class MonthlyActivityRepository {
             .offset(pagination.offset);
 
         if (groups.length === 0) {
-            return {
-                total,
-                items: [],
-                page: pagination.page,
-                perPage: pagination.perPage,
-                pages: Math.ceil(total / pagination.perPage),
-            };
+            return formatActivityPage([], total, pagination);
         }
 
         const groupConditions = groups.map((group) => and(
@@ -514,13 +505,7 @@ export class MonthlyActivityRepository {
             }];
         });
 
-        return {
-            items,
-            total,
-            page: pagination.page,
-            perPage: pagination.perPage,
-            pages: Math.ceil(total / pagination.perPage),
-        };
+        return formatActivityPage(items, total, pagination);
     }
 
     static updateMonthlyActivity(userId: number, activityId: number, payload: UpdateMonthlyActivity) {
@@ -550,12 +535,7 @@ export class MonthlyActivityRepository {
                     monthBucket: newMonthBucket,
                 })
                 .onConflictDoUpdate({
-                    target: [
-                        userMediaMonthlyActivity.userId,
-                        userMediaMonthlyActivity.mediaId,
-                        userMediaMonthlyActivity.mediaType,
-                        userMediaMonthlyActivity.monthBucket,
-                    ],
+                    target: MONTHLY_ACTIVITY_CONFLICT_TARGET,
                     set: {
                         lastActivityAt: sql`MAX(${userMediaMonthlyActivity.lastActivityAt}, ${payload.lastActivityAt ?? existing.lastActivityAt})`,
                         hadCompletion: sql`${userMediaMonthlyActivity.hadCompletion} OR ${movedHadCompletion}`,

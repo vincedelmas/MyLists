@@ -58,21 +58,7 @@ function ProgressLabel({ className, ...props }: ProgressPrimitive.Label.Props) {
 }
 
 
-function ProgressValue({ className, ...props }: ProgressPrimitive.Value.Props) {
-    return (
-        <ProgressPrimitive.Value
-            data-slot="progress-value"
-            className={cn("ml-auto text-sm text-muted-foreground tabular-nums", className)}
-            {...props}
-        />
-    )
-}
-
-
 export {
     Progress,
-    ProgressTrack,
-    ProgressIndicator,
     ProgressLabel,
-    ProgressValue,
 }

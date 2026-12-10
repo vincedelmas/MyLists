@@ -55,17 +55,46 @@ export const UpdateComment = ({ content, updateComment, disabled = false, maxCha
         setIsDialogEditing(!isDialogEditing);
     };
 
-    const handleSave = (onSuccess?: () => void) => {
+    const handleSave = () => {
         if (content === comment || isOverLimit) return;
 
         updateComment.mutate({ payload: { comment: comment, type: UpdateType.COMMENT } }, {
             onSuccess: () => {
                 setIsEditing(false);
                 setIsDialogEditing(false);
-                onSuccess?.();
             },
         });
     };
+
+    const renderEditor = (textareaClassName: string, onCancel: () => void) => (
+        <div className="space-y-2">
+            <Textarea
+                value={comment ?? ""}
+                className={textareaClassName}
+                disabled={updateComment.isPending}
+                onChange={(ev) => setComment(ev.target.value)}
+                placeholder={"Enter your comment, you can:\n\n- Add bullet points\n- Leave blank lines between paragraphs"}
+            />
+            <div className="flex items-center justify-between">
+                <span className={`-mt-4 text-xs ${isOverLimit ? "text-destructive" : "text-muted-foreground"}`}>
+                    {currentLength} / {maxChars}
+                </span>
+                <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={onCancel} disabled={updateComment.isPending}>
+                        Cancel
+                    </Button>
+                    <LoadingButton
+                        size="sm"
+                        onClick={handleSave}
+                        isLoading={savingComment}
+                        disabled={content === comment || isOverLimit || (updateComment.isPending && !savingComment)}
+                    >
+                        Save
+                    </LoadingButton>
+                </div>
+            </div>
+        </div>
+    );
 
     return (
         <div className="mt-5 border-t pt-4">
@@ -83,38 +112,7 @@ export const UpdateComment = ({ content, updateComment, disabled = false, maxCha
                 </div>
             </h4>
             {isEditing ?
-                <div className="space-y-2">
-                    <Textarea
-                        value={comment ?? ""}
-                        disabled={updateComment.isPending}
-                        className="mt-2 h-35 scrollbar-thin"
-                        onChange={(ev) => setComment(ev.target.value)}
-                        placeholder={"Enter your comment, you can:\n\n- Add bullet points\n- Leave blank lines between paragraphs"}
-                    />
-                    <div className="flex items-center justify-between">
-                        <span className={`text-xs -mt-4 ${isOverLimit ? "text-destructive" : "text-muted-foreground"}`}>
-                            {currentLength} / {maxChars}
-                        </span>
-                        <div className="flex gap-2">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={handleEditToggle}
-                                disabled={updateComment.isPending}
-                            >
-                                Cancel
-                            </Button>
-                            <LoadingButton
-                                size="sm"
-                                isLoading={savingComment}
-                                onClick={() => handleSave()}
-                                disabled={content === comment || isOverLimit || (updateComment.isPending && !savingComment)}
-                            >
-                                Save
-                            </LoadingButton>
-                        </div>
-                    </div>
-                </div>
+                renderEditor("mt-2 h-35 scrollbar-thin", handleEditToggle)
                 :
                 <div className="mt-1 text-muted-foreground text-xs leading-relaxed wrap-break-word max-h-37 overflow-y-auto scrollbar-thin pr-1">
                     {content
@@ -140,38 +138,7 @@ export const UpdateComment = ({ content, updateComment, disabled = false, maxCha
                         </DialogDescription>
                     </DialogHeader>
                     {isDialogEditing ?
-                        <div className="space-y-2">
-                            <Textarea
-                                value={comment ?? ""}
-                                disabled={updateComment.isPending}
-                                className="min-h-80 max-h-[65vh] scrollbar-thin"
-                                onChange={(ev) => setComment(ev.target.value)}
-                                placeholder={"Enter your comment, you can:\n\n- Add bullet points\n- Leave blank lines between paragraphs"}
-                            />
-                            <div className="flex items-center justify-between">
-                                <span className={`-mt-5 text-xs ${isOverLimit ? "text-destructive" : "text-muted-foreground"}`}>
-                                    {currentLength} / {maxChars}
-                                </span>
-                                <div className="flex gap-2">
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={handleDialogEditToggle}
-                                        disabled={updateComment.isPending}
-                                    >
-                                        Cancel
-                                    </Button>
-                                    <LoadingButton
-                                        size="sm"
-                                        isLoading={savingComment}
-                                        onClick={() => handleSave()}
-                                        disabled={content === comment || isOverLimit || (updateComment.isPending && !savingComment)}
-                                    >
-                                        Save
-                                    </LoadingButton>
-                                </div>
-                            </div>
-                        </div>
+                        renderEditor("min-h-80 max-h-[65vh] scrollbar-thin", handleDialogEditToggle)
                         :
                         <div className="-mr-3 max-h-[70vh] overflow-y-auto pr-4 text-sm leading-relaxed scrollbar-thin sm:text-sm">
                             {content &&

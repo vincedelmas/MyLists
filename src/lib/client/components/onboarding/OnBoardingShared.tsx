@@ -1,9 +1,16 @@
 import React from "react";
 import {cn} from "@/lib/utils/classnames";
 import {Button} from "@/lib/client/components/ui/button";
-import {useLocation, useNavigate} from "@tanstack/react-router";
-import {LinkSidebarItem} from "@/lib/client/components/general/LinkSidebar";
 import {ChevronLeft, ChevronRight, Info, LucideIcon, X} from "lucide-react";
+import {type LinkProps, useLocation, useNavigate} from "@tanstack/react-router";
+
+
+export interface LinkSidebarItem {
+    id: string;
+    label: string;
+    to: LinkProps["to"];
+    type?: "item" | "separator";
+}
 
 
 interface OnboardingSectionProps {

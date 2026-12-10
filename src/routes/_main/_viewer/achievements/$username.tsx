@@ -15,7 +15,7 @@ import {AchievementCategoryTabs} from "@/lib/client/components/achievements/Achi
 import {type AchievementCategoryFilter, useAchievementsPage} from "@/lib/client/components/achievements/use-achievements-page";
 
 
-export const Route = createFileRoute("/_main/_viewer/achievements/$username/_header/")({
+export const Route = createFileRoute("/_main/_viewer/achievements/$username")({
     validateSearch: achievementTabSearchSchema,
     context: ({ params: { username } }) => ({
         achievementQueryOptions: achievementOptions(username),
@@ -24,6 +24,9 @@ export const Route = createFileRoute("/_main/_viewer/achievements/$username/_hea
         return context.queryClient.query({ ...context.achievementQueryOptions, staleTime: Infinity });
     },
     component: AchievementPage,
+    head: ({ params: { username } }) => ({
+        meta: [{ title: `${username} Achievements - MyLists` }],
+    }),
 });
 
 
@@ -75,71 +78,23 @@ function AchievementPageContent({ username, apiData, activeTab, onNavigateCatego
                     : `Explore ${username}'s unlocked trophies, rarest badges, and category masteries.`
                 }
             />
-
-            <AchievementSummary summary={apiData.summary}/>
-
+            <AchievementSummary
+                summary={apiData.summary}
+            />
             <AchievementToolbar
-                search={view.search}
+                toolbar={view.toolbar}
                 isOwner={apiData.isOwner}
-                sortItems={view.sortItems}
-                toolbarRef={view.toolbarRef}
-                canCompare={view.canCompare}
-                compareMode={view.compareMode}
-                statusFilter={view.statusFilter}
-                sortMode={view.effectiveSortMode}
-                onSortChange={view.handleSortChange}
-                onCompareChange={view.setCompareMode}
-                onSearchChange={view.handleSearchChange}
-                onStatusChange={view.handleStatusChange}
-                revealAllSecrets={view.revealAllSecrets}
-                allGroupsCollapsed={view.allGroupsCollapsed}
-                isPinnedTab={view.currentCategory === "pinned"}
-                showCollapseAll={view.groupedCategories.length > 1}
-                onToggleRevealSecrets={view.toggleRevealAllSecrets}
-                onToggleAllCollapsed={view.toggleAllGroupsCollapsed}
-                visibleHiddenLockedCount={view.visibleHiddenLockedCount}
             />
-
             <AchievementCategoryTabs
-                isOwner={apiData.isOwner}
-                categoryStats={view.categoryStats}
-                perfectCategories={view.perfectSet}
-                currentCategory={view.currentCategory}
-                pinnedCount={apiData.pinnedCodeNames.length}
-                onCategoryChange={view.handleCategoryChange}
-                totalUnlocked={apiData.summary.totalUnlocked}
-                availableCategories={view.availableCategories}
-                totalAvailable={apiData.summary.totalAvailable}
+                tabs={view.tabs}
+                apiData={apiData}
             />
-
             <AchievementList
-                search={view.search}
-                isEmpty={view.isEmpty}
-                isOwner={apiData.isOwner}
-                pinnedSet={view.pinnedSet}
-                onMovePin={view.handleMovePin}
-                compareMode={view.compareMode}
-                statusFilter={view.statusFilter}
-                onTogglePin={view.handleTogglePin}
-                flatMainItems={view.flatMainItems}
-                pinPending={view.pinMutationPending}
-                flatHiddenItems={view.flatHiddenItems}
-                currentCategory={view.currentCategory}
-                highlightedCode={view.highlightedCode}
-                revealAllSecrets={view.revealAllSecrets}
-                pinnedCodeNames={apiData.pinnedCodeNames}
-                effectiveSortMode={view.effectiveSortMode}
-                groupedCategories={view.groupedCategories}
-                collapsedCategories={view.collapsedCategories}
-                shouldGroupByCategory={view.shouldGroupByCategory}
-                visibleHiddenLockedCount={view.visibleHiddenLockedCount}
-                onToggleCategoryCollapsed={view.toggleCategoryCollapsed}
+                list={view.list}
+                apiData={apiData}
             />
-
             <Pagination
-                currentPage={view.safePage}
-                totalPages={view.totalPages}
-                onChangePage={view.handlePageChange}
+                {...view.pagination}
             />
         </div>
     );

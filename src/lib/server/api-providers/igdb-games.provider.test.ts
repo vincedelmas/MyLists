@@ -24,8 +24,6 @@ const igdb = {
     getGamesDetails: vi.fn<IgdbApi["getGamesDetails"]>(),
     findGameIdsBySteamAppIds: vi.fn<IgdbApi["findGameIdsBySteamAppIds"]>(),
     getTrendingGames: vi.fn<IgdbApi["getTrendingGames"]>(),
-    refreshAccessToken: vi.fn<IgdbApi["refreshAccessToken"]>(),
-    fetchNewIgdbToken: vi.fn<IgdbApi["fetchNewIgdbToken"]>(),
 };
 const hltb = { search: vi.fn<HltbApi["search"]>() };
 const ingestion = createGamesIngestionService(hltb, createGamesRepository(), createIgdbGamesProvider(igdb));
@@ -34,7 +32,7 @@ const gameDetails: IgdbGameDetails = {
     name: "Updated game",
     url: "https://www.igdb.com/games/test-game",
     summary: "Updated synopsis",
-    cover: { id: 1, image_id: "cover" },
+    cover: { image_id: "cover" },
 };
 
 

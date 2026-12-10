@@ -5,7 +5,7 @@ import {TvList, TvType} from "@/lib/server/domain/media/tv/tv.types";
 import {RatingSystemType, Status} from "@/lib/utils/enums";
 import {TvRepository} from "@/lib/server/domain/media/tv/tv.repository";
 import {createListTableStub, createRepoStub} from "@/lib/server/domain/media/service-test-utils";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 
 vi.mock("@/lib/server/database/async-storage", () => ({
     withTransaction: <T>(action: () => T) => action(),

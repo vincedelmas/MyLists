@@ -9,9 +9,13 @@ import {StatsRepository} from "@/lib/server/domain/stats/stats.repository";
 import {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
-import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
-import {AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {
+    insertMediaRelations,
+    mediaRelationArray,
+    namedRelationArray,
+    replaceMediaRelations,
+} from "@/lib/server/domain/media/base/media-relations.queries";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/lib/utils/media/tv-seasons";
 import {and, asc, eq, getTableColumns, gte, inArray, isNotNull, lte, notInArray, or, sql} from "drizzle-orm";
 import {TvListUpdate, TvType, UpdateTvWithDetails, UpsertTvWithDetails} from "@/lib/server/domain/media/tv/tv.types";
@@ -285,13 +289,13 @@ export function createTvRepository(definition: TvDefinition) {
         const details = getDbClient()
             .select({
                 ...getTableColumns(mediaTable),
-                actors: mediaRelationArray(actorTable, mediaTable.id, { id: actorTable.id, name: actorTable.name }, actorTable.id),
-                genres: mediaRelationArray(genreTable, mediaTable.id, { id: genreTable.id, name: genreTable.name }, genreTable.id),
+                actors: namedRelationArray(actorTable, mediaTable.id),
+                genres: namedRelationArray(genreTable, mediaTable.id),
                 epsPerSeason: mediaRelationArray(epsPerSeasonTable, mediaTable.id, {
                     season: epsPerSeasonTable.season,
                     episodes: epsPerSeasonTable.episodes
                 }, epsPerSeasonTable.season),
-                networks: mediaRelationArray(networkTable, mediaTable.id, { id: networkTable.id, name: networkTable.name }, networkTable.id),
+                networks: namedRelationArray(networkTable, mediaTable.id),
             })
             .from(mediaTable)
             .where(eq(mediaTable.id, mediaId))
@@ -329,25 +333,10 @@ export function createTvRepository(definition: TvDefinition) {
             .returning().all();
 
         const mediaId = media.id;
-        if (actorsData && actorsData.length > 0) {
-            const actorsToAdd = actorsData.map((a) => ({ mediaId, ...a }));
-            tx.insert(actorTable).values(actorsToAdd).onConflictDoNothing().run();
-        }
-
-        if (genresData && genresData.length > 0) {
-            const genresToAdd = genresData.map((g) => ({ mediaId, ...g }));
-            tx.insert(genreTable).values(genresToAdd).onConflictDoNothing().run();
-        }
-
-        if (seasonsData && seasonsData.length > 0) {
-            const epsPerSeasonToAdd = seasonsData.map((data) => ({ mediaId, ...data }));
-            tx.insert(epsPerSeasonTable).values(epsPerSeasonToAdd).onConflictDoNothing().run();
-        }
-
-        if (networkData && networkData.length > 0) {
-            const networkToAdd = networkData.map((n) => ({ mediaId, ...n }));
-            tx.insert(networkTable).values(networkToAdd).onConflictDoNothing().run();
-        }
+        insertMediaRelations(tx, actorTable, mediaId, actorsData);
+        insertMediaRelations(tx, genreTable, mediaId, genresData);
+        insertMediaRelations(tx, epsPerSeasonTable, mediaId, seasonsData);
+        insertMediaRelations(tx, networkTable, mediaId, networkData);
 
         return mediaId;
     }
@@ -355,13 +344,14 @@ export function createTvRepository(definition: TvDefinition) {
     function updateMediaWithDetails({ mediaData, actorsData, seasonsData, networkData, genresData }: UpdateTvWithDetails) {
         const { mediaTable, actorTable, genreTable, epsPerSeasonTable, networkTable } = repoDefinition.tables;
 
-        const previousMedia = getDbClient()
+        const tx = getDbClient();
+        const previousMedia = tx
             .select()
             .from(mediaTable)
             .where(eq(mediaTable.apiId, mediaData.apiId))
             .get()!;
 
-        const [media] = getDbClient()
+        const [media] = tx
             .update(mediaTable)
             .set({
                 ...mediaData,
@@ -373,74 +363,19 @@ export function createTvRepository(definition: TvDefinition) {
             .all();
 
         const mediaId = media.id;
-
-        if (actorsData !== undefined) {
-            getDbClient()
-                .delete(actorTable)
-                .where(eq(actorTable.mediaId, mediaId))
-                .run();
-
-            if (actorsData.length > 0) {
-                const actorsToAdd = actorsData.map((a) => ({ mediaId, ...a }));
-                getDbClient()
-                    .insert(actorTable)
-                    .values(actorsToAdd)
-                    .onConflictDoNothing()
-                    .run();
-            }
-        }
-
-        if (Array.isArray(genresData)) {
-            getDbClient()
-                .delete(genreTable)
-                .where(eq(genreTable.mediaId, mediaId))
-                .run();
-
-            if (genresData.length > 0) {
-                const genresToAdd = genresData.map((g) => ({ mediaId, ...g }));
-                getDbClient()
-                    .insert(genreTable)
-                    .values(genresToAdd)
-                    .onConflictDoNothing()
-                    .run();
-            }
-        }
+        replaceMediaRelations(tx, actorTable, mediaId, actorsData);
+        replaceMediaRelations(tx, genreTable, mediaId, genresData);
 
         if (seasonsData && seasonsData.length > 0) {
             _updateUsersWithMedia(mediaId, seasonsData, previousMedia.duration, media.duration);
-
-            getDbClient()
-                .delete(epsPerSeasonTable)
-                .where(eq(epsPerSeasonTable.mediaId, mediaId))
-                .run();
-
-            const epsPerSeasonToAdd = seasonsData.map((data) => ({ mediaId, ...data }));
-            getDbClient()
-                .insert(epsPerSeasonTable)
-                .values(epsPerSeasonToAdd)
-                .onConflictDoNothing()
-                .run();
+            replaceMediaRelations(tx, epsPerSeasonTable, mediaId, seasonsData);
         }
 
         if (!seasonsData?.length && previousMedia.duration !== media.duration) {
             _updateUsersWithMedia(mediaId, getMediaEpsPerSeason(mediaId), previousMedia.duration, media.duration);
         }
 
-        if (networkData !== undefined) {
-            getDbClient()
-                .delete(networkTable)
-                .where(eq(networkTable.mediaId, mediaId))
-                .run();
-
-            if (networkData.length > 0) {
-                const networkToAdd = networkData.map((n) => ({ mediaId, ...n }));
-                getDbClient()
-                    .insert(networkTable)
-                    .values(networkToAdd)
-                    .onConflictDoNothing()
-                    .run();
-            }
-        }
+        replaceMediaRelations(tx, networkTable, mediaId, networkData);
 
         return true;
     }

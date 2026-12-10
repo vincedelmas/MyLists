@@ -1,5 +1,4 @@
-import type {ReactNode} from "react";
-import {Store, useSelector} from "@tanstack/react-store";
+import {type ReactNode, useSyncExternalStore} from "react";
 
 
 export interface ConfirmOptions {
@@ -29,11 +28,25 @@ const initialState: ConfirmState = {
     inputValue: "",
 };
 
-
-const confirmStore = new Store<ConfirmState>(initialState);
-
-
+let state: ConfirmState = initialState;
+const listeners = new Set<() => void>();
 let pendingResolve: ((confirmed: boolean) => void) | null = null;
+
+
+const setState = (updater: (current: ConfirmState) => ConfirmState) => {
+    state = updater(state);
+    for (const listener of listeners) {
+        listener();
+    }
+};
+
+
+const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+};
 
 
 const settleConfirm = (confirmed: boolean) => {
@@ -45,7 +58,7 @@ const settleConfirm = (confirmed: boolean) => {
     pendingResolve = null;
 
     // Preserve options and input during closing animation
-    confirmStore.setState((state) => ({ ...state, open: false, pending: false }));
+    setState((current) => ({ ...current, open: false, pending: false }));
 
     resolve(confirmed);
 };
@@ -57,7 +70,7 @@ export const requestConfirm = (options: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
         pendingResolve = resolve;
 
-        confirmStore.setState(() => ({
+        setState(() => ({
             open: true,
             pending: false,
             inputValue: "",
@@ -73,15 +86,13 @@ export const requestConfirm = (options: ConfirmOptions) => {
 
 
 const confirmActions = {
-    request: requestConfirm,
-
     confirm: async () => {
-        const { pending, options } = confirmStore.state;
+        const { pending, options } = state;
 
         if (pending) return;
         if (!options?.onConfirm) return settleConfirm(true);
 
-        confirmStore.setState(state => ({ ...state, pending: true }));
+        setState((current) => ({ ...current, pending: true }));
 
         try {
             await options.onConfirm();
@@ -89,32 +100,32 @@ const confirmActions = {
         }
         catch {
             // Mutation error feedback owned by caller, leave dialog open for retry
-            confirmStore.setState(state => ({ ...state, pending: false }));
+            setState((current) => ({ ...current, pending: false }));
         }
     },
 
     cancel: () => {
-        if (!confirmStore.state.pending) {
+        if (!state.pending) {
             settleConfirm(false);
         }
     },
 
     setInputValue: (inputValue: string) => {
-        return confirmStore.setState(state => ({ ...state, inputValue }));
+        setState((current) => ({ ...current, inputValue }));
     },
 };
 
 
 export const useConfirm = () => {
     return requestConfirm;
-}
+};
 
 
 export function useConfirmState() {
-    const state = useSelector(confirmStore, (currentState) => currentState);
+    const currentState = useSyncExternalStore(subscribe, () => state, () => initialState);
 
     return {
-        ...state,
+        ...currentState,
         cancel: confirmActions.cancel,
         confirm: confirmActions.confirm,
         setInputValue: confirmActions.setInputValue,

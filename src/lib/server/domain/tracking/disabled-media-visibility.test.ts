@@ -22,7 +22,7 @@ const { StatsRepository } = await import("@/lib/server/domain/stats/stats.reposi
 const { UpdateHistoryRepository } = await import("@/lib/server/domain/tracking/update-history.repository");
 const { TasteSimilarityRepository } = await import("@/lib/server/domain/social/taste-similarity.repository");
 const { MonthlyActivityRepository } = await import("@/lib/server/domain/tracking/monthly-activity.repository");
-const { animeServerDefinition } = await import("@/lib/media-definitions/tv/anime/anime.definition.server");
+const { animeServerDefinition } = await import("@/lib/media-definitions/tv/tv.definition.server");
 const { AchievementsRepository } = await import("@/lib/server/domain/achievements/achievements.repository");
 
 

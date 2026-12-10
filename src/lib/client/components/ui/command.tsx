@@ -101,17 +101,6 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
 }
 
 
-function CommandEmpty({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
-    return (
-        <CommandPrimitive.Empty
-            data-slot="command-empty"
-            className={cn("py-6 text-center text-sm text-muted-foreground", className)}
-            {...props}
-        />
-    );
-}
-
-
 function CommandGroup({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>) {
     return (
         <CommandPrimitive.Group
@@ -155,28 +144,12 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
 }
 
 
-function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
-    return (
-        <span
-            data-slot="command-shortcut"
-            className={cn(
-                "ml-auto text-xs tracking-widest text-muted-foreground group-data-[selected=true]/command-item:text-foreground",
-                className,
-            )}
-            {...props}
-        />
-    );
-}
-
-
 export {
     Command,
     CommandDialog,
-    CommandEmpty,
     CommandGroup,
     CommandInput,
     CommandItem,
     CommandList,
     CommandSeparator,
-    CommandShortcut,
 };

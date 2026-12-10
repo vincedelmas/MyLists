@@ -3,8 +3,10 @@ import {createInsertSchema} from "drizzle-orm/zod";
 import {games, gamesList} from "@/lib/server/database/schema";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
 import {ApiProviderType, GamesPlatformsEnum, MediaType} from "@/lib/utils/enums";
+import type {NameObj, UpdateMediaWithDetails} from "@/lib/types/media-common.types";
 import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
+    COMMON_IMPORT_OMIT,
     importCommentSchema,
     importExternalNumericIdSchema,
     importFavoriteSchema,
@@ -20,15 +22,13 @@ export type GamesList = typeof gamesList.$inferSelect;
 
 
 export type UpsertGameWithDetails = {
-    mediaData: typeof games.$inferInsert,
-    genresData?: { name: string }[],
-    platformsData?: { name: string }[],
-    companiesData?: { name: string, developer: boolean, publisher: boolean }[],
+    mediaData: typeof games.$inferInsert;
+    genresData?: NameObj[];
+    platformsData?: NameObj[];
+    companiesData?: { name: string, developer: boolean, publisher: boolean }[];
 };
 
-export type UpdateGameWithDetails = Omit<UpsertGameWithDetails, "mediaData"> & {
-    mediaData: Partial<UpsertGameWithDetails["mediaData"]> & Pick<UpsertGameWithDetails["mediaData"], "apiId">;
-};
+export type UpdateGameWithDetails = UpdateMediaWithDetails<UpsertGameWithDetails>;
 
 
 export const gamesFinalListInsertSchema = createInsertSchema(gamesList).extend({
@@ -84,17 +84,9 @@ const refineGameAchievementsPair = (data: { achievementsUnlocked?: number | null
 };
 
 
-const gamesImportPayloadBaseSchema = gamesImportListSchema.omit({
-    id: true,
-    userId: true,
-    mediaId: true,
-    addedAt: true,
-    customCover: true,
-    lastUpdated: true,
-    releaseNotificationsEnabled: true,
-}).extend({
-    steamAppId: importSteamAppIdSchema,
-});
+const gamesImportPayloadBaseSchema = gamesImportListSchema
+    .omit(COMMON_IMPORT_OMIT)
+    .extend({ steamAppId: importSteamAppIdSchema });
 
 
 export const gamesImportPayloadSchema = gamesImportPayloadBaseSchema.superRefine(refineGameAchievementsPair);

@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import crypto from "crypto";
 import {eq} from "drizzle-orm";
 import {mcp} from "@better-auth/mcp";
@@ -314,9 +313,11 @@ const getAuthConfig = createServerOnlyFn(() => betterAuth({
         } : {}),
         password: {
             hash: hashPassword,
-            verify: ({ hash, password }) => hash.startsWith("$2")
-                ? bcrypt.compare(password, hash)
-                : verifyPassword({ hash, password }),
+            verify: ({ hash, password }) => {
+                if (!hash.startsWith("$2")) return verifyPassword({ hash, password });
+                const bytes = new TextEncoder().encode(password);
+                return Bun.password.verify(bytes.length > 72 ? bytes.subarray(0, 72) : password, hash).catch(() => false);
+            },
         },
     },
     ...(mailEnabled ? {

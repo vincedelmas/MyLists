@@ -1,96 +1,11 @@
 import {AchievementCategory, MediaType} from "@/lib/utils/enums";
+import type {ACHIEVEMENT_ICON_MAP} from "@/lib/client/components/achievements/achievement-icons";
 
 
 export type AchievementBadgePattern = "rings" | "rays" | "dots";
 export type AchievementRarityTier = "common" | "rare" | "ultra";
 export type AchievementBadgeShape = "circle" | "hex" | "octagon" | "shield" | "diamond";
-
-
-export type AchievementIconKey =
-    | "film-projector"
-    | "ticket"
-    | "popcorn"
-    | "crown"
-    | "stars"
-    | "chat"
-    | "clapperboard"
-    | "masks"
-    | "globe"
-    | "hourglass"
-    | "stopwatch"
-    | "palette"
-    | "film-strip"
-    | "tv"
-    | "radio-tower"
-    | "video-camera"
-    | "ninja"
-    | "katana"
-    | "punch"
-    | "bridge"
-    | "gamepad"
-    | "controller"
-    | "joystick"
-    | "trophy"
-    | "diamond-trophy"
-    | "clockwork"
-    | "castle"
-    | "swords"
-    | "open-book"
-    | "book-cover"
-    | "bookshelf"
-    | "quill"
-    | "spell-book"
-    | "dragon"
-    | "scroll"
-    | "book-pile"
-    | "sparkles"
-    | "compass"
-    | "hearts"
-    | "cycle"
-    | "calendar"
-    | "card-random"
-    | "eye-target"
-    | "flame"
-    | "laurel-crown"
-    | "alarm-clock"
-    | "bookmark"
-    | "archive"
-    | "funnel"
-    | "tag"
-    | "team"
-    | "vote"
-    | "secret-book"
-    | "magnifying-glass"
-    | "keyboard"
-    | "owl"
-    | "thumb-down"
-    | "cobweb"
-    | "jester"
-    | "bullseye"
-    | "medal"
-    | "broken-heart"
-    | "rocket"
-    | "love-letter"
-    | "infinity"
-    | "musical-notes"
-    | "stack"
-    | "binoculars"
-    | "tv-remote"
-    | "passport"
-    | "retro-controller"
-    | "eyeball"
-    | "scroll-quill"
-    | "finish-line"
-    | "notebook"
-    | "heart-plus"
-    | "sprint"
-    | "snail"
-    | "checkered-flag"
-    | "pumpkin"
-    | "backpack"
-    | "paint-brush"
-    | "maze"
-    | "question";
+export type AchievementIconKey = keyof typeof ACHIEVEMENT_ICON_MAP;
 
 
 export type AchievementMetadata = {
@@ -125,33 +40,13 @@ export type Achievement = {
 };
 
 
-export type AchievementSeedData = {
-    name: string;
-    target: number;
+export type AchievementSeedData = Omit<Achievement, "id" | "rarity" | "secret"> & {
     secret?: boolean;
-    codeName: string;
-    sortOrder: number;
-    description: string;
-    icon: AchievementIconKey;
-    mediaType: MediaType | null;
-    shape: AchievementBadgeShape;
-    category: AchievementCategory;
-    pattern: AchievementBadgePattern;
 };
 
 
-export type UnlockedAchievementToast = {
-    id: number;
-    name: string;
-    secret: boolean;
-    codeName: string;
-    description: string;
-    rarity: number | null;
-    icon: AchievementIconKey;
-    shape: AchievementBadgeShape;
-    category: AchievementCategory;
+export type UnlockedAchievementToast = Omit<Achievement, "target" | "sortOrder" | "mediaType"> & {
     metadata: AchievementMetadata;
-    pattern: AchievementBadgePattern;
 };
 
 
@@ -164,20 +59,9 @@ export type UserAchievementItem = Achievement & {
 };
 
 
-export type ProfileAchievementItem = {
-    id: number;
-    name: string;
-    secret: boolean;
-    codeName: string;
-    description: string;
+export type ProfileAchievementItem = Omit<Achievement, "target" | "sortOrder"> & {
     completedAt: string;
-    rarity: number | null;
-    icon: AchievementIconKey;
-    mediaType: MediaType | null;
-    shape: AchievementBadgeShape;
-    category: AchievementCategory;
     metadata: AchievementMetadata;
-    pattern: AchievementBadgePattern;
 };
 
 

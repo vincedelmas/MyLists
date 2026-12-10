@@ -60,7 +60,7 @@ export const userMediaMonthlyActivity = snakeCase.table("user_media_monthly_acti
 ]);
 
 
-export const userMediaSettings = snakeCase.table("user_media_settings", {
+const createUserMediaStatsColumns = () => ({
     id: integer().primaryKey().notNull(),
     userId: integer().notNull().references(() => user.id, { onDelete: "cascade" }),
     mediaType: text().$type<MediaType>().notNull(),
@@ -75,6 +75,11 @@ export const userMediaSettings = snakeCase.table("user_media_settings", {
     entriesFavorites: integer().default(0).notNull(),
     totalSpecific: integer().default(0).notNull(),
     statusCounts: customJson<Record<Status, number>>("status_counts").default(sql`'{}'`).notNull(),
+});
+
+
+export const userMediaSettings = snakeCase.table("user_media_settings", {
+    ...createUserMediaStatsColumns(),
     releaseNotificationsEnabled: integer("release_notifications_enabled", { mode: "boolean" }).default(true).notNull(),
 }, (table) => [
     index("ix_user_media_settings_media_type").on(table.mediaType),
@@ -90,20 +95,7 @@ export const userMediaSettings = snakeCase.table("user_media_settings", {
 
 
 export const userMediaStatsHistory = snakeCase.table("user_media_stats_history", {
-    id: integer().primaryKey().notNull(),
-    userId: integer().notNull().references(() => user.id, { onDelete: "cascade" }),
-    mediaType: text().$type<MediaType>().notNull(),
-    timeSpent: integer().default(0).notNull(),
-    views: integer().default(0).notNull(),
-    active: integer({ mode: "boolean" }).notNull(),
-    totalEntries: integer().default(0).notNull(),
-    totalRedo: integer().default(0).notNull(),
-    entriesRated: integer().default(0).notNull(),
-    sumEntriesRated: integer().default(0).notNull(),
-    entriesCommented: integer().default(0).notNull(),
-    entriesFavorites: integer().default(0).notNull(),
-    totalSpecific: integer().default(0).notNull(),
-    statusCounts: customJson<Record<Status, number>>("status_counts").default(sql`'{}'`).notNull(),
+    ...createUserMediaStatsColumns(),
     timestamp: text().default(sql`(CURRENT_TIMESTAMP)`).notNull(),
     mediaId: integer().notNull(),
 }, (table) => [

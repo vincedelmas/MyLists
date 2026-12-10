@@ -1,4 +1,4 @@
-import {and, asc, count, eq, sql} from "drizzle-orm";
+import {and, asc, eq} from "drizzle-orm";
 import {MediaType, TagAction} from "@/lib/utils/enums";
 import {mediaTags} from "@/lib/server/database/schema";
 import type {Tag} from "@/lib/types/media-common.types";
@@ -107,19 +107,6 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                     removeDynamicListTagReferences(userId, mediaType, [identity.id]);
                 }
             });
-        },
-
-        async getTagsView(userId: number) {
-            return getDbClient()
-                .select({
-                    tagName: mediaTags.name,
-                    totalCount: count(tagTable.listId),
-                }).from(mediaTags)
-                .leftJoin(tagTable, eq(mediaTags.id, tagTable.tagId))
-                .where(and(eq(mediaTags.userId, userId), eq(mediaTags.mediaType, mediaType)))
-                .groupBy(mediaTags.id)
-                .orderBy(sql`${mediaTags.name} COLLATE NOCASE`, asc(mediaTags.name))
-                .all();
         },
     };
 };

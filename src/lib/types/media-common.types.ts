@@ -6,6 +6,9 @@ export type Tag = { oldName?: string, name: string };
 export type IdNamePair = { id: number, name: string };
 export type EpsPerSeasonType = { season: number, episodes: number };
 export type CoverType = `${MediaType}-covers` | "profile-covers" | "profile-back-covers";
+export type UpdateMediaWithDetails<T extends { mediaData: { apiId: string | number } }> = Omit<T, "mediaData"> & {
+    mediaData: Partial<T["mediaData"]> & Pick<T["mediaData"], "apiId">;
+};
 
 
 export type MediaInfo = {

@@ -1,27 +1,19 @@
 import {ImportJobStatus} from "@/lib/utils/enums";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {postCreateImportJob, postDeleteImportJob, postResolveImportItem} from "@/lib/server/functions/imports";
-import {
-    importJobItemsQueryKey,
-    importJobQueryKey,
-    importJobsQueryKey,
-    type UserImportJob,
-} from "@/lib/client/react-query/query-options/imports.options";
+import {importJobItemsQueryKey, importJobQueryKey, importJobsQueryKey, UserImportJob} from "@/lib/client/react-query/query-options/imports.options";
 
 
-export const useCreateImportJobMutation = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
+export const useCreateImportJobMutation = createMutationHook(
+    ({ data }: { data: FormData }) => postCreateImportJob({ data }),
+    {
+        invalidation: "none",
         mutationKey: ["imports", "create"],
-        mutationFn: ({ data }: { data: FormData }) => postCreateImportJob({ data }),
-        meta: { invalidation: "none" },
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });
-        },
-    });
-};
+        invalidateKeys: [importJobsQueryKey],
+    },
+);
 
 
 export const useConfirmDeleteImportJob = () => {

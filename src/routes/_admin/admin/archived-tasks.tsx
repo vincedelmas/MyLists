@@ -4,7 +4,6 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {TaskArchive} from "@/lib/client/components/admin/tasks/TaskArchive";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {adminArchivedTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
 
 
@@ -24,7 +23,7 @@ function AdminArchivedTasksPage() {
     const archivedTasks = useSuspenseQuery(archivedTasksQueryOptions).data;
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 title="Task archive"
                 eyebrowIcon={Archive}
@@ -36,6 +35,6 @@ function AdminArchivedTasksPage() {
             <TaskArchive
                 tasks={archivedTasks}
             />
-        </DashboardShell>
+        </>
     );
 }

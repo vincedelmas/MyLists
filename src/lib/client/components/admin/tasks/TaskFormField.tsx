@@ -32,44 +32,6 @@ export function TaskFormField({ name, property, required, control }: TaskFormFie
             name={name}
             control={control}
             render={({ field, fieldState }) => {
-                if (enumValues?.length) {
-                    return (
-                        <Field data-invalid={fieldState.invalid}>
-                            <TaskFormLabel
-                                id={fieldId}
-                                name={name}
-                                required={required}
-                            />
-                            <Select
-                                items={enumItems}
-                                value={String(field.value ?? "")}
-                                onValueChange={(value) => {
-                                    if (value !== null) field.onChange(value);
-                                }}
-                            >
-                                <SelectTrigger id={fieldId} className="w-full" aria-invalid={fieldState.invalid}>
-                                    <SelectValue placeholder={`Select ${name.toLowerCase()}`}/>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectGroup>
-                                        {enumItems.map((item) =>
-                                            <SelectItem key={item.value} value={item.value}>
-                                                {item.label}
-                                            </SelectItem>
-                                        )}
-                                    </SelectGroup>
-                                </SelectContent>
-                            </Select>
-                            <TaskFormDescription
-                                description={property.description}
-                            />
-                            <FieldError
-                                errors={[fieldState.error]}
-                            />
-                        </Field>
-                    );
-                }
-
                 if (type === "boolean") {
                     return (
                         <Field orientation="horizontal" data-invalid={fieldState.invalid}>
@@ -85,128 +47,114 @@ export function TaskFormField({ name, property, required, control }: TaskFormFie
                                     id={fieldId}
                                     required={required}
                                 />
-                                <TaskFormDescription
-                                    description={property.description}
-                                />
-                                <FieldError
-                                    errors={[fieldState.error]}
-                                />
+                                <TaskFormDescription description={property.description}/>
+                                <FieldError errors={[fieldState.error]}/>
                             </FieldContent>
                         </Field>
                     );
                 }
 
-                if (type === "number" || type === "integer") {
-                    return (
-                        <Field data-invalid={fieldState.invalid}>
-                            <TaskFormLabel
-                                name={name}
-                                id={fieldId}
-                                required={required}
-                            />
-                            <Input
-                                id={fieldId}
-                                type="number"
-                                ref={field.ref}
-                                name={field.name}
-                                onBlur={field.onBlur}
-                                min={property.minimum}
-                                max={property.maximum}
-                                value={field.value ?? ""}
-                                aria-invalid={fieldState.invalid}
-                                step={property.multipleOf ?? (type === "integer" ? 1 : undefined)}
-                                onChange={ev => field.onChange(ev.target.value === "" ? undefined : ev.target.valueAsNumber)}
-                            />
-                            <TaskFormDescription
-                                description={property.description}
-                            />
-                            <FieldError
-                                errors={[fieldState.error]}
-                            />
-                        </Field>
-                    );
-                }
-
-                if (type === "array") {
+                if (type === "array" && arrayEnumValues?.length) {
                     const arrayValue = Array.isArray(field.value) ? field.value : [];
 
-                    if (arrayEnumValues?.length) {
-                        return (
-                            <Field data-invalid={fieldState.invalid}>
-                                <FieldSet>
-                                    <FieldLegend variant="label">
-                                        {formatTaskLabel(name)}
-                                        {required &&
-                                            <span className="ml-1 text-destructive">
-                                                *
-                                            </span>
-                                        }
-                                    </FieldLegend>
-                                    <FieldGroup data-slot="checkbox-group" className="grid grid-cols-2 gap-2 rounded-md border p-3">
-                                        {arrayEnumValues.map((option, index) =>
-                                            <Field key={option} orientation="horizontal">
-                                                <Checkbox
-                                                    id={`${fieldId}-option-${index}`}
-                                                    aria-invalid={fieldState.invalid}
-                                                    checked={arrayValue.includes(option)}
-                                                    onCheckedChange={(checked) => {
-                                                        field.onChange(checked
-                                                            ? [...arrayValue, option]
-                                                            : arrayValue.filter((value) => value !== option)
-                                                        );
-                                                    }}
-                                                />
-                                                <FieldLabel htmlFor={`${fieldId}-option-${index}`} className="font-normal capitalize">
-                                                    {option}
-                                                </FieldLabel>
-                                            </Field>
-                                        )}
-                                    </FieldGroup>
-                                </FieldSet>
-                                <TaskFormDescription
-                                    description={property.description}
-                                />
-                                <FieldError
-                                    errors={[fieldState.error]}
-                                />
-                            </Field>
-                        );
-                    }
-
                     return (
                         <Field data-invalid={fieldState.invalid}>
-                            <TaskFormLabel id={fieldId} name={name} required={required}/>
-                            <Input
-                                type="text"
-                                id={fieldId}
-                                ref={field.ref}
-                                name={field.name}
-                                onBlur={field.onBlur}
-                                aria-invalid={fieldState.invalid}
-                                placeholder="Comma-separated values"
-                                value={arrayValue.join(", ")}
-                                onChange={(ev) => {
-                                    const value = ev.target.value.trim();
-                                    field.onChange(value ? value.split(",").map((item) => item.trim()) : []);
-                                }}
-                            />
-                            <TaskFormDescription
-                                description={property.description}
-                            />
-                            <FieldError
-                                errors={[fieldState.error]}
-                            />
+                            <FieldSet>
+                                <FieldLegend variant="label">
+                                    {formatTaskLabel(name)}
+                                    {required && <span className="ml-1 text-destructive">*</span>}
+                                </FieldLegend>
+                                <FieldGroup data-slot="checkbox-group" className="grid grid-cols-2 gap-2 rounded-md border p-3">
+                                    {arrayEnumValues.map((option, index) =>
+                                        <Field key={option} orientation="horizontal">
+                                            <Checkbox
+                                                id={`${fieldId}-option-${index}`}
+                                                aria-invalid={fieldState.invalid}
+                                                checked={arrayValue.includes(option)}
+                                                onCheckedChange={(checked) => {
+                                                    field.onChange(checked
+                                                        ? [...arrayValue, option]
+                                                        : arrayValue.filter((value) => value !== option)
+                                                    );
+                                                }}
+                                            />
+                                            <FieldLabel htmlFor={`${fieldId}-option-${index}`} className="font-normal capitalize">
+                                                {option}
+                                            </FieldLabel>
+                                        </Field>
+                                    )}
+                                </FieldGroup>
+                            </FieldSet>
+                            <TaskFormDescription description={property.description}/>
+                            <FieldError errors={[fieldState.error]}/>
                         </Field>
                     );
                 }
 
-                return (
-                    <Field data-invalid={fieldState.invalid}>
-                        <TaskFormLabel
-                            name={name}
+                let controlElement: React.ReactNode;
+
+                if (enumValues?.length) {
+                    controlElement = (
+                        <Select
+                            items={enumItems}
+                            value={String(field.value ?? "")}
+                            onValueChange={(value) => {
+                                if (value !== null) field.onChange(value);
+                            }}
+                        >
+                            <SelectTrigger id={fieldId} className="w-full" aria-invalid={fieldState.invalid}>
+                                <SelectValue placeholder={`Select ${name.toLowerCase()}`}/>
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    {enumItems.map((item) =>
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    )}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    );
+                }
+                else if (type === "number" || type === "integer") {
+                    controlElement = (
+                        <Input
                             id={fieldId}
-                            required={required}
+                            type="number"
+                            ref={field.ref}
+                            name={field.name}
+                            onBlur={field.onBlur}
+                            min={property.minimum}
+                            max={property.maximum}
+                            value={field.value ?? ""}
+                            aria-invalid={fieldState.invalid}
+                            step={property.multipleOf ?? (type === "integer" ? 1 : undefined)}
+                            onChange={ev => field.onChange(ev.target.value === "" ? undefined : ev.target.valueAsNumber)}
                         />
+                    );
+                }
+                else if (type === "array") {
+                    const arrayValue = Array.isArray(field.value) ? field.value : [];
+                    controlElement = (
+                        <Input
+                            type="text"
+                            id={fieldId}
+                            ref={field.ref}
+                            name={field.name}
+                            onBlur={field.onBlur}
+                            aria-invalid={fieldState.invalid}
+                            placeholder="Comma-separated values"
+                            value={arrayValue.join(", ")}
+                            onChange={(ev) => {
+                                const value = ev.target.value.trim();
+                                field.onChange(value ? value.split(",").map((item) => item.trim()) : []);
+                            }}
+                        />
+                    );
+                }
+                else {
+                    controlElement = (
                         <Input
                             {...field}
                             id={fieldId}
@@ -216,12 +164,15 @@ export function TaskFormField({ name, property, required, control }: TaskFormFie
                             aria-invalid={fieldState.invalid}
                             type={property.format === "email" ? "email" : "text"}
                         />
-                        <TaskFormDescription
-                            description={property.description}
-                        />
-                        <FieldError
-                            errors={[fieldState.error]}
-                        />
+                    );
+                }
+
+                return (
+                    <Field data-invalid={fieldState.invalid}>
+                        <TaskFormLabel id={fieldId} name={name} required={required}/>
+                        {controlElement}
+                        <TaskFormDescription description={property.description}/>
+                        <FieldError errors={[fieldState.error]}/>
                     </Field>
                 );
             }}

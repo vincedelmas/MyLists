@@ -2,10 +2,16 @@ import authClient from "@/lib/client/auth-client";
 import {disconnectApp} from "@/lib/server/functions/mcp";
 import {ForgotPassword, Login, Register} from "@/lib/schemas";
 import {MutationMeta, useMutation} from "@tanstack/react-query";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 
 
 export type SocialProvider = "google" | "github";
-export type AuthMutationError = Error & { code?: string };
+type AuthMutationError = Error & { code?: string };
+
+
+export const useDisconnectAppMutation = createMutationHook((clientId: string) => disconnectApp({ data: { clientId } }),
+    { invalidation: "active", successToastMessage: "App disconnected." },
+);
 
 
 export const useEmailLoginMutation = (meta?: MutationMeta) => {
@@ -42,17 +48,6 @@ export const useEmailRegistrationMutation = (callbackURL: string, meta?: Mutatio
 };
 
 
-export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorCallbackURL: string; newUserCallbackURL: string }, meta?: MutationMeta) => {
-    return useMutation<void, AuthMutationError, SocialProvider>({
-        mutationFn: async (provider) => {
-            const { error } = await authClient.signIn.social({ provider, ...callbacks });
-            if (error) throw error;
-        },
-        meta: { invalidation: "none", ...meta },
-    });
-};
-
-
 export const useResendVerificationEmailMutation = (callbackURL: string, meta?: MutationMeta) => {
     return useMutation<void, AuthMutationError, ForgotPassword>({
         mutationFn: async ({ email }) => {
@@ -62,18 +57,6 @@ export const useResendVerificationEmailMutation = (callbackURL: string, meta?: M
         meta: {
             invalidation: "none",
             successToastMessage: "If the account still needs verification, a new email is on its way.",
-            ...meta,
-        },
-    });
-};
-
-
-export const useDisconnectAppMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: (clientId: string) => disconnectApp({ data: { clientId } }),
-        meta: {
-            invalidation: "active",
-            successToastMessage: "App disconnected.",
             ...meta,
         },
     });
@@ -95,5 +78,16 @@ export const useMcpConsentMutation = ({ oauthQuery, scopes, readOnly }: { oauthQ
         },
         meta: { invalidation: "none" },
         onSuccess: result => window.location.assign(result.url),
+    });
+};
+
+
+export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorCallbackURL: string; newUserCallbackURL: string }, meta?: MutationMeta) => {
+    return useMutation<void, AuthMutationError, SocialProvider>({
+        mutationFn: async (provider) => {
+            const { error } = await authClient.signIn.social({ provider, ...callbacks });
+            if (error) throw error;
+        },
+        meta: { invalidation: "none", ...meta },
     });
 };

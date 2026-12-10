@@ -1,8 +1,7 @@
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AchievementCategory, MediaType, Status} from "@/lib/utils/enums";
-import {and, count, countDistinct, eq, isNotNull, notInArray, sql} from "drizzle-orm";
-import {AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {and, count, eq, isNotNull, notInArray, sql} from "drizzle-orm";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {createAchievementQueries, memoizeEvaluation} from "@/lib/server/domain/media/base/achievements-queries";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
 
@@ -45,15 +44,10 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
 
     const completedShows = pickStat("completed");
 
-    const networks: AchievementCalculation = (userId, scope) => {
-        return getDbClient()
-            .select({ userId: listTable.userId, value: countDistinct(networkTable.name) })
-            .from(listTable)
-            .innerJoin(networkTable, eq(listTable.mediaId, networkTable.mediaId))
-            .where(and(notInArray(listTable.status, [Status.DROPPED, Status.PLANNED, Status.RANDOM]), queries.userFilter(userId, scope)))
-            .groupBy(listTable.userId)
-            .all();
-    };
+    const networks = queries.countDistinctEntity(
+        networkTable,
+        notInArray(listTable.status, [Status.DROPPED, Status.PLANNED, Status.RANDOM]),
+    );
 
     const seasonRatings: AchievementCalculation = (userId, scope) => {
         return getDbClient()
@@ -65,17 +59,7 @@ export const createTvAchievementCatalog = (definition: TvDefinition) => {
             .all();
     };
 
-    const episodesWatched: AchievementCalculation = (userId, scope) => {
-        return getDbClient()
-            .select({
-                userId: listTable.userId,
-                value: sql<number>`COALESCE(SUM(${listTable.total}), 0)`,
-            })
-            .from(listTable)
-            .where(queries.userFilter(userId, scope))
-            .groupBy(listTable.userId)
-            .all();
-    };
+    const episodesWatched = queries.sumListColumn(listTable.total);
 
     if (isAnime) {
         return defineAchievementCatalog({

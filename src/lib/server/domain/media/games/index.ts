@@ -2,7 +2,8 @@ import {createGamesService} from "@/lib/server/domain/media/games/games.service"
 import {createGamesRepository} from "@/lib/server/domain/media/games/games.repository";
 import {gamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
 import {createGamesAchievementCatalog} from "@/lib/server/domain/media/games/games.achievements";
-import {createGamesMonthlyActivity, createGamesStatistics} from "@/lib/server/domain/media/games/games.statistics";
+import {createGamesStatistics} from "@/lib/server/domain/media/games/games.statistics";
+import {createMediaMonthlyActivity} from "@/lib/server/domain/media/base/base.monthly-activity";
 
 
 export function createGamesModule() {
@@ -15,7 +16,7 @@ export function createGamesModule() {
         statistics: createGamesStatistics(definition),
         service: createGamesService(repository, definition),
         achievements: createGamesAchievementCatalog(definition),
-        monthlyActivity: createGamesMonthlyActivity(definition, repository),
+        monthlyActivity: createMediaMonthlyActivity({ definition, repository }),
     };
 }
 

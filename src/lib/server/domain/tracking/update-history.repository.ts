@@ -14,24 +14,26 @@ import {and, count, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, S
 const BULK_IMPORT_GRACE_MONTHS = 2;
 const BULK_IMPORT_UPDATE_THRESHOLD = 200;
 
+const activeMediaSettingsJoin = and(
+    eq(userMediaSettings.userId, userMediaUpdate.userId),
+    eq(userMediaSettings.mediaType, userMediaUpdate.mediaType),
+    eq(userMediaSettings.active, true),
+);
+
+const selectUserUpdatesQuery = (userId: number, limit: number) => getDbClient()
+    .select({ ...getTableColumns(userMediaUpdate) })
+    .from(userMediaUpdate)
+    .innerJoin(userMediaSettings, activeMediaSettingsJoin)
+    .where(eq(userMediaUpdate.userId, userId))
+    .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
+    .limit(limit);
+
 
 export class UpdateHistoryRepository {
     static readonly updateThresholdSec = 300;
 
     static async getUserUpdates(userId: number, limit = 8) {
-        return getDbClient()
-            .select({
-                ...getTableColumns(userMediaUpdate),
-            })
-            .from(userMediaUpdate)
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, userMediaUpdate.userId),
-                eq(userMediaSettings.mediaType, userMediaUpdate.mediaType),
-                eq(userMediaSettings.active, true),
-            ))
-            .where(eq(userMediaUpdate.userId, userId))
-            .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
-            .limit(limit);
+        return selectUserUpdatesQuery(userId, limit);
     }
 
     static async getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
@@ -111,11 +113,7 @@ export class UpdateHistoryRepository {
             })
             .from(userMediaUpdate)
             .innerJoin(user, eq(userMediaUpdate.userId, user.id))
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.userId, userMediaUpdate.userId),
-                eq(userMediaSettings.mediaType, userMediaUpdate.mediaType),
-                eq(userMediaSettings.active, true),
-            ))
+            .innerJoin(userMediaSettings, activeMediaSettingsJoin)
             .where(and(
                 // Limit updates to people User B follows
                 inArray(userMediaUpdate.userId, followedByB),
@@ -142,11 +140,7 @@ export class UpdateHistoryRepository {
                 updateType: userMediaUpdate.updateType,
             })
             .from(userMediaUpdate)
-            .innerJoin(userMediaSettings, and(
-                eq(userMediaSettings.active, true),
-                eq(userMediaSettings.userId, userMediaUpdate.userId),
-                eq(userMediaSettings.mediaType, userMediaUpdate.mediaType),
-            )).$dynamic();
+            .innerJoin(userMediaSettings, activeMediaSettingsJoin).$dynamic();
 
         if (likelyBulkMonths) {
             updatesQuery.leftJoin(likelyBulkMonths, and(
@@ -209,20 +203,7 @@ export class UpdateHistoryRepository {
             .run();
 
         if (returnData) {
-            const updates = getDbClient()
-                .select({ ...getTableColumns(userMediaUpdate) })
-                .from(userMediaUpdate)
-                .innerJoin(userMediaSettings, and(
-                    eq(userMediaSettings.active, true),
-                    eq(userMediaSettings.userId, userMediaUpdate.userId),
-                    eq(userMediaSettings.mediaType, userMediaUpdate.mediaType),
-                ))
-                .where(eq(userMediaUpdate.userId, userId))
-                .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
-                .limit(6)
-                .all();
-
-            return updates.at(-1) ?? null;
+            return selectUserUpdatesQuery(userId, 6).all().at(-1) ?? null;
         }
     }
 

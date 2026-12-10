@@ -451,7 +451,7 @@ it("matches all requested tags and excludes any owner tag while ignoring other u
         expect(saved.spec.filters.mediaFilters?.[mediaType]?.tagRules).toEqual([{ tags: [id] }]);
         expect(tagId(mediaType, "Temporary")).toBe(id);
         expect(await tags.getTagNames(1)).toEqual([{ name: "Temporary" }]);
-        expect(await tags.getTagsView(1)).toEqual([{ tagName: "Temporary", totalCount: 0 }]);
+        expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
         expect((await createMediaListQueries(getServerMediaDefinition(mediaType)).getListFilters(1)).mediaFilters.movies?.tags)
             .toEqual([{ name: "Temporary" }]);
         expect(getDynamicListResults(1, saved.spec).total).toBe(0);
@@ -486,7 +486,6 @@ it("matches all requested tags and excludes any owner tag while ignoring other u
         expect(await tags.getTagNames(1)).toEqual([{ name: "Keep" }]);
         expect(await tags.getTagNames(2)).toEqual([]);
         expect(await createMediaTagQueries(getServerMediaDefinition(MediaType.BOOKS)).getTagNames(1)).toEqual([]);
-        expect(await tags.getTagsView(1)).toEqual([{ tagName: "Keep", totalCount: 0 }]);
         tags.editUserTag(1, { name: "Keep" }, TagAction.ADD, 1);
         const id = tagId(MediaType.MOVIES, "Keep");
         const saved = dynamicListsRepository.create(1, { ...spec, filters: {
@@ -497,7 +496,8 @@ it("matches all requested tags and excludes any owner tag while ignoring other u
 
         expect(dynamicListsRepository.get(1, saved.id).spec.filters.mediaFilters?.movies?.tagRules).toEqual([{ tags: [id] }]);
         expect(tagId(MediaType.MOVIES, "Keep")).toBe(id);
-        expect(await tags.getTagsView(1)).toEqual([{ tagName: "Keep", totalCount: 0 }]);
+        expect(await tags.getTagNames(1)).toEqual([{ name: "Keep" }]);
+        expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
         expect(getDynamicListResults(1, dynamicListsRepository.get(1, saved.id).spec).total).toBe(0);
     });
 

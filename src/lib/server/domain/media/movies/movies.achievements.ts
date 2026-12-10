@@ -69,111 +69,49 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
 
     const completedMovies = pickStat("completed");
 
-    const director: AchievementCalculation = (userId, scope) => {
-        if (userId !== undefined && scope?.mediaId !== undefined) {
-            const target = getTargetMovieMeta(scope);
-            if (!target?.directorName) return [{ userId, value: 0, monotonic: true }];
+    const topCreditCount = (
+        column: typeof movies.directorName | typeof movies.compositorName,
+        metaKey: "directorName" | "compositorName",
+        countKey: "targetDirectorCount" | "targetComposerCount",
+    ): AchievementCalculation => {
+        return (userId, scope) => {
+            if (userId !== undefined && scope?.mediaId !== undefined) {
+                const label = getTargetMovieMeta(scope)?.[metaKey];
+                if (!label) return [{ userId, value: 0, monotonic: true }];
 
-            const row = getCompletedStats(userId, scope)[0];
-            return [{ userId, value: row?.targetDirectorCount ?? 0, label: target.directorName, monotonic: true }];
-        }
+                const row = getCompletedStats(userId, scope)[0];
+                return [{ userId, value: row?.[countKey] ?? 0, label, monotonic: true }];
+            }
 
-        const countCol = count(moviesList.mediaId);
-        const base = getDbClient()
-            .select({
-                userId: moviesList.userId,
-                label: movies.directorName,
-                count: countCol,
-            })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(
-                eq(moviesList.status, Status.COMPLETED),
-                isNotNull(movies.directorName),
-                ne(movies.directorName, ""),
-                queries.userFilter(userId, scope),
-            ))
-            .groupBy(moviesList.userId, movies.directorName);
+            const countCol = count(moviesList.mediaId);
+            const base = getDbClient()
+                .select({
+                    userId: moviesList.userId,
+                    label: column,
+                    count: countCol,
+                })
+                .from(moviesList)
+                .innerJoin(movies, eq(moviesList.mediaId, movies.id))
+                .where(and(
+                    eq(moviesList.status, Status.COMPLETED),
+                    isNotNull(column),
+                    ne(column, ""),
+                    queries.userFilter(userId, scope),
+                ))
+                .groupBy(moviesList.userId, column);
 
-        if (userId !== undefined) {
-            const top = base.orderBy(desc(countCol), asc(movies.directorName)).limit(1).get();
-            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
-        }
+            if (userId !== undefined) {
+                const top = base.orderBy(desc(countCol), asc(column)).limit(1).get();
+                return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
+            }
 
-        return pickTopPerUser(base.all());
+            return pickTopPerUser(base.all());
+        };
     };
 
-    const actor: AchievementCalculation = (userId, scope) => {
-        if (userId !== undefined && scope?.mediaId !== undefined) {
-            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
-                SELECT ml.user_id AS userId, ma.name AS label, COUNT(ml.media_id) AS value
-                FROM movies_actors target_ma
-                CROSS JOIN movies_actors ma ON ma.name = target_ma.name
-                CROSS JOIN movies_list ml ON ml.media_id = ma.media_id
-                    AND ml.user_id = ${userId}
-                    AND ml.status = ${Status.COMPLETED}
-                WHERE target_ma.media_id = ${scope.mediaId}
-                GROUP BY ml.user_id, ma.name
-                ORDER BY value DESC, ma.name ASC
-                LIMIT 1
-            `);
-
-            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
-        }
-
-        const countCol = count(moviesList.mediaId);
-        const base = getDbClient()
-            .select({
-                userId: moviesList.userId,
-                label: moviesActors.name,
-                count: countCol,
-            })
-            .from(moviesList)
-            .innerJoin(moviesActors, eq(moviesList.mediaId, moviesActors.mediaId))
-            .where(and(eq(moviesList.status, Status.COMPLETED), queries.userFilter(userId, scope)))
-            .groupBy(moviesList.userId, moviesActors.name);
-
-        if (userId !== undefined) {
-            const top = base.orderBy(desc(countCol), asc(moviesActors.name)).limit(1).get();
-            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
-        }
-
-        return pickTopPerUser(base.all());
-    };
-
-    const composer: AchievementCalculation = (userId, scope) => {
-        if (userId !== undefined && scope?.mediaId !== undefined) {
-            const target = getTargetMovieMeta(scope);
-            if (!target?.compositorName) return [{ userId, value: 0, monotonic: true }];
-
-            const row = getCompletedStats(userId, scope)[0];
-            return [{ userId, value: row?.targetComposerCount ?? 0, label: target.compositorName, monotonic: true }];
-        }
-
-        const countCol = count(moviesList.mediaId);
-        const base = getDbClient()
-            .select({
-                userId: moviesList.userId,
-                label: movies.compositorName,
-                count: countCol,
-            })
-            .from(moviesList)
-            .innerJoin(movies, eq(moviesList.mediaId, movies.id))
-            .where(and(
-                eq(moviesList.status, Status.COMPLETED),
-                isNotNull(movies.compositorName),
-                ne(movies.compositorName, ""),
-                queries.userFilter(userId, scope),
-            ))
-            .groupBy(moviesList.userId, movies.compositorName);
-
-        if (userId !== undefined) {
-            const top = base.orderBy(desc(countCol), asc(movies.compositorName)).limit(1).get();
-            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
-        }
-
-        return pickTopPerUser(base.all());
-    };
+    const director = topCreditCount(movies.directorName, "directorName", "targetDirectorCount");
+    const composer = topCreditCount(movies.compositorName, "compositorName", "targetComposerCount");
+    const actor = queries.topEntityCount({ entityTable: moviesActors });
 
     const franchises: AchievementCalculation = (userId, scope) => {
         if (userId !== undefined && scope?.mediaId !== undefined) {
@@ -213,17 +151,7 @@ export const createMoviesAchievementCatalog = (definition: MovieServerDefinition
             .all();
     };
 
-    const rewatches: AchievementCalculation = (userId, scope) => {
-        return getDbClient()
-            .select({
-                userId: moviesList.userId,
-                value: sql<number>`COALESCE(SUM(${moviesList.redo}), 0)`,
-            })
-            .from(moviesList)
-            .where(and(gt(moviesList.redo, 0), queries.userFilter(userId, scope)))
-            .groupBy(moviesList.userId)
-            .all();
-    };
+    const rewatches = queries.sumListColumn(moviesList.redo, gt(moviesList.redo, 0));
 
     return defineAchievementCatalog({
         category: AchievementCategory.MOVIES,

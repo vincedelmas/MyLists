@@ -5,7 +5,7 @@ import {withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaRegistry} from "@/lib/server/domain/media/media.registries";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/lib/types/profile-custom.types";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/lib/utils/enums";
-import {AchievementsRepository} from "@/lib/server/domain/achievements/achievements.repository";
+import {AchievementsRepository, resolveAchievementProgressUpdate} from "@/lib/server/domain/achievements/achievements.repository";
 import {createAppAchievementCatalogs, WCF_PHOTO_FINISH_MAX_DAYS} from "@/lib/server/domain/achievements/app-achievements.catalog";
 import {getRaritySortValue, isMediaAchievementCategory, isRareAchievement, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
 import {Achievement, AchievementMetadata, ProfileAchievementItem, ProfileAchievementsShowcase, UnlockedAchievementToast, UserAchievementItem} from "@/lib/types/achievements.types";
@@ -237,27 +237,8 @@ export class AchievementsService {
                 if (!userRow) {
                     if (!existing || (existing.count === 0 && existing.metadata === null)) continue;
                 }
-                else {
-                    const safeValue = Math.max(0, Number(userRow.value) || 0);
-                    const completed = safeValue >= ach.target;
-                    const newLabel = userRow.label || null;
-
-                    if (userRow.monotonic && !completed && (safeValue === 0 || (existing !== null && safeValue <= existing.count))) {
-                        continue;
-                    }
-
-                    const progress = completed ? 100 : Math.min(100, (safeValue * 100) / ach.target);
-                    if (!completed && !existing && safeValue === 0 && !newLabel) continue;
-
-                    if (
-                        !completed
-                        && existing
-                        && existing.count === safeValue
-                        && Math.abs(existing.progress - progress) < 0.001
-                        && (existing.metadata?.label ?? null) === newLabel
-                    ) {
-                        continue;
-                    }
+                else if (!resolveAchievementProgressUpdate(ach, userRow, existing)) {
+                    continue;
                 }
 
                 pendingWrites.push({ ach, rows, existing });
@@ -407,21 +388,7 @@ export class AchievementsService {
 
         const unlockedItems: ProfileAchievementItem[] = allItems
             .filter((item): item is UserAchievementItem & { completedAt: string } => item.completed && item.completedAt !== null)
-            .map((item) => ({
-                id: item.id,
-                name: item.name,
-                icon: item.icon,
-                shape: item.shape,
-                secret: item.secret,
-                rarity: item.rarity,
-                pattern: item.pattern,
-                codeName: item.codeName,
-                category: item.category,
-                metadata: item.metadata,
-                mediaType: item.mediaType,
-                description: item.description,
-                completedAt: item.completedAt,
-            }));
+            .map(({ target: _target, sortOrder: _sortOrder, count: _count, progress: _progress, completed: _completed, ...item }) => item);
 
         const unlockedByCode = new Map(unlockedItems.map((item) => [item.codeName, item]));
         const pinnedItems = pinnedCodeNames

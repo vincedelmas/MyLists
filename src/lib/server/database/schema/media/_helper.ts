@@ -1,10 +1,9 @@
 import {sql} from "drizzle-orm";
-import {REDO_MAX} from "@/lib/utils/constants";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {user} from "@/lib/server/database/schema/auth.schema";
 import {mediaTags} from "@/lib/server/database/schema/media-tags.schema";
 import {imageUrl, nullableImageUrl} from "@/lib/server/database/custom-types";
-import {check, index, integer, primaryKey, real, SQLiteColumn, text, uniqueIndex} from "drizzle-orm/sqlite-core";
+import {check, index, integer, primaryKey, real, snakeCase, SQLiteColumn, text, uniqueIndex} from "drizzle-orm/sqlite-core";
 
 
 export const commonMediaCols = (mediaTypeName: MediaType) => {
@@ -75,57 +74,20 @@ export const commonGenericCols = (modelMediaId: SQLiteColumn) => {
 };
 
 
-export const commonGenericIndexes = (table: { mediaId: SQLiteColumn; name: SQLiteColumn }, tableName: string) => {
-    return [
+export const createGenericTable = <TName extends string>(tableName: TName, modelMediaId: SQLiteColumn) => {
+    return snakeCase.table(tableName, commonGenericCols(modelMediaId), (table) => [
         uniqueIndex(`ux_${tableName}_media_name`).on(table.mediaId, table.name),
         index(`ix_${tableName}_name_media`).on(table.name, table.mediaId),
-    ];
+    ]);
 };
 
 
-export const commonMediaTagsCols = (listId: SQLiteColumn) => {
-    return {
+export const createMediaTagsTable = <TType extends MediaType>(mediaTypeName: TType, listId: SQLiteColumn) => {
+    return snakeCase.table(`${mediaTypeName}_tags`, {
         listId: integer().notNull().references(() => listId, { onDelete: "cascade" }),
         tagId: integer().notNull().references(() => mediaTags.id, { onDelete: "cascade" }),
-    };
-};
-
-
-export const commonMediaTagsIndexes = (table: { listId: SQLiteColumn; tagId: SQLiteColumn }, mediaTypeName: MediaType) => {
-    return [
+    }, (table) => [
         primaryKey({ columns: [table.listId, table.tagId] }),
         index(`ix_${mediaTypeName}_tags_tag_list`).on(table.tagId, table.listId),
-    ];
+    ]);
 };
-
-
-export const commMediaEpsCols = (modelMediaId: SQLiteColumn) => {
-    return {
-        id: integer().primaryKey().notNull(),
-        mediaId: integer().notNull().references(() => modelMediaId, { onDelete: "cascade" }),
-        season: integer().notNull(),
-        episodes: integer().notNull(),
-    };
-};
-
-
-export const commonMediaEpsIndexes = (table: { mediaId: SQLiteColumn; season: SQLiteColumn }, tableName: string) => {
-    return [uniqueIndex(`ux_${tableName}_media_season`).on(table.mediaId, table.season)];
-};
-
-
-export const commonTvSeasonCols = (listId: SQLiteColumn) => ({
-    rating: real(),
-    season: integer().notNull(),
-    redo: integer().default(0).notNull(),
-    listId: integer().notNull().references(() => listId, { onDelete: "cascade" }),
-});
-
-
-export const commonTvSeasonIndexes = (table: { listId: SQLiteColumn; season: SQLiteColumn; redo: SQLiteColumn; rating: SQLiteColumn }, tableName: string) => [
-    primaryKey({ columns: [table.listId, table.season] }),
-    index(`ix_${tableName}_redo_high`).on(table.listId, table.redo).where(sql`${table.redo} >= 3`),
-    check(`${tableName}_season_check`, sql`${table.season} >= 1`),
-    check(`${tableName}_redo_check`, sql`${table.redo} >= 0 AND ${table.redo} <= ${sql.raw(String(REDO_MAX))}`),
-    check(`${tableName}_rating_check`, sql`${table.rating} IS NULL OR (${table.rating} >= 0 AND ${table.rating} <= 10)`),
-];

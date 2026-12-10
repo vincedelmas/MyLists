@@ -5,7 +5,7 @@ import {MonthlyActivityContent} from "@/lib/client/components/activity/MonthlyAc
 import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/react-query/query-options";
 
 
-export const Route = createFileRoute("/_main/_viewer/activity/$username/_header/")({
+export const Route = createFileRoute("/_main/_viewer/activity/$username")({
     validateSearch: monthlyActivitySearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ params: { username }, deps: { search } }) => ({

@@ -4,7 +4,7 @@ import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVal
 
 interface FilterSelectProps<T extends string> {
     id?: string;
-    label: string;
+    label?: string;
     value: T | null;
     disabled?: boolean;
     className?: string;

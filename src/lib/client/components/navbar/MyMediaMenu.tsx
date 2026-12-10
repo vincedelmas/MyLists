@@ -82,29 +82,19 @@ const MyMediaMenuContent = ({ preview, username, settings, currentYear, currentM
                     <MenuLabel preview={preview}>
                         Tracking Lists
                     </MenuLabel>
-                    {getActiveMediaSettings(settings)
-                        .map((setting) =>
-                            <MenuEntry
-                                preview={preview}
-                                key={setting.mediaType}
-                                renderLink={(children) =>
-                                    <Link to="/lists/tracking/$mediaType/$username" params={{ mediaType: setting.mediaType, username }}>
-                                        {children}
-                                    </Link>
-                                }
-                            >
-                                <MainThemeIcon type={setting.mediaType}/>
-                                {capitalize(setting.mediaType)} List
-                            </MenuEntry>
-                        )}
-                    <MenuEntry
-                        preview={preview}
-                        renderLink={(children) =>
-                            <Link to="/lists/continue/$username" params={{ username }}>
-                                {children}
-                            </Link>
-                        }
-                    >
+
+                    {getActiveMediaSettings(settings).map((setting) =>
+                        <MenuEntry
+                            preview={preview}
+                            key={setting.mediaType}
+                            link={<Link to="/lists/tracking/$mediaType/$username" params={{ mediaType: setting.mediaType, username }}/>}
+                        >
+                            <MainThemeIcon type={setting.mediaType}/>
+                            {capitalize(setting.mediaType)} List
+                        </MenuEntry>
+                    )}
+
+                    <MenuEntry preview={preview} link={<Link to="/lists/continue/$username" params={{ username }}/>}>
                         <Play/> Continue
                     </MenuEntry>
                 </MenuGroup>
@@ -113,34 +103,24 @@ const MyMediaMenuContent = ({ preview, username, settings, currentYear, currentM
             <div className="px-3 pt-1 pb-2 lg:border-l">
                 <MenuGroup
                     preview={preview}
-                    className="max-lg:grid max-lg:grid-cols-2 max-lg:[&_[data-slot=dropdown-menu-item]]:min-h-16
-                    max-lg:[&_[data-slot=dropdown-menu-item]]:flex-col max-lg:[&_[data-slot=dropdown-menu-item]]:justify-center
+                    className="max-lg:grid max-lg:grid-cols-2 max-lg:**:data-[slot=dropdown-menu-item]:min-h-16
+                    max-lg:**:data-[slot=dropdown-menu-item]:flex-col max-lg:**:data-[slot=dropdown-menu-item]:justify-center
                     max-lg:[&_svg]:size-6"
                 >
                     <MenuLabel preview={preview} className="max-lg:col-span-2">
                         Personal
                     </MenuLabel>
-                    <MenuEntry
-                        preview={preview}
-                        renderLink={(children) =>
-                            <Link to="/stats/$username" params={{ username }}>
-                                {children}
-                            </Link>
-                        }
-                    >
+                    <MenuEntry preview={preview} link={<Link to="/stats/$username" params={{ username }}/>}>
                         <ChartNoAxesColumn className="size-4"/> My Stats
                     </MenuEntry>
                     {currentYear && currentMonth &&
                         <MenuEntry
                             preview={preview}
-                            renderLink={(children) =>
+                            link={
                                 <Link
-                                    params={{ username }}
-                                    to="/activity/$username"
+                                    params={{ username }} to="/activity/$username"
                                     search={{ year: currentYear, month: String(Number(currentMonth)) }}
-                                >
-                                    {children}
-                                </Link>
+                                />
                             }
                         >
                             <Zap className="size-4"/> My Activity
@@ -148,29 +128,15 @@ const MyMediaMenuContent = ({ preview, username, settings, currentYear, currentM
                     }
                     <MenuEntry
                         preview={preview}
-                        renderLink={(children) => <Link to="/release-calendar">{children}</Link>}
+                        link={<Link to="/release-calendar"/>}
                         className={highlightReleaseCalendar ? "bg-brand/20 font-bold text-brand ring-1 ring-brand/30" : undefined}
                     >
                         <Calendar className="size-4"/> Release Calendar
                     </MenuEntry>
-                    <MenuEntry
-                        preview={preview}
-                        renderLink={(children) =>
-                            <Link to="/lists/$username" params={{ username }}>
-                                {children}
-                            </Link>
-                        }
-                    >
+                    <MenuEntry preview={preview} link={<Link to="/lists/$username" params={{ username }}/>}>
                         <LibraryBig/> Lists & collections
                     </MenuEntry>
-                    <MenuEntry
-                        preview={preview}
-                        renderLink={(children) =>
-                            <Link to="/achievements/$username" params={{ username }}>
-                                {children}
-                            </Link>
-                        }
-                    >
+                    <MenuEntry preview={preview} link={<Link to="/achievements/$username" params={{ username }}/>}>
                         <Award className="size-4"/> My Achievements
                     </MenuEntry>
                 </MenuGroup>
@@ -217,12 +183,12 @@ const MenuGroup = ({ preview, children, className }: { preview: boolean; childre
 interface MenuEntryProps {
     preview: boolean;
     className?: string;
+    link: ReactElement;
     children: ReactNode;
-    renderLink: (children: ReactNode) => ReactElement;
 }
 
 
-const MenuEntry = ({ preview, children, className, renderLink }: MenuEntryProps) => {
+const MenuEntry = ({ preview, children, className, link }: MenuEntryProps) => {
     if (preview) {
         return (
             <div data-slot="dropdown-menu-item" className={cn(previewItemClassName, className)}>
@@ -232,9 +198,8 @@ const MenuEntry = ({ preview, children, className, renderLink }: MenuEntryProps)
     }
 
     return (
-        <DropdownMenuItem
-            className={className}
-            render={renderLink(children)}
-        />
+        <DropdownMenuItem className={className} render={link}>
+            {children}
+        </DropdownMenuItem>
     );
 };

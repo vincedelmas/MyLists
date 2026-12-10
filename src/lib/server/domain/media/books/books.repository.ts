@@ -4,8 +4,8 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {books, booksAuthors, booksGenre, booksList} from "@/lib/server/database/schema";
-import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
-import {Book, InsertBooksWithDetails, UpdateBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
+import {insertMediaRelations, namedRelationArray, replaceMediaRelations} from "@/lib/server/domain/media/base/media-relations.queries";
+import {Book, UpdateBooksWithDetails, UpsertBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
 import {isManualBookId, BookServerDefinition, booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 
 
@@ -47,8 +47,8 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
         const details = getDbClient()
             .select({
                 ...getTableColumns(books),
-                genres: mediaRelationArray(booksGenre, books.id, { id: booksGenre.id, name: booksGenre.name }, booksGenre.id),
-                authors: mediaRelationArray(booksAuthors, books.id, { id: booksAuthors.id, name: booksAuthors.name }, booksAuthors.id),
+                genres: namedRelationArray(booksGenre, books.id),
+                authors: namedRelationArray(booksAuthors, books.id),
             }).from(books)
             .where(eq(books.id, mediaId))
             .get();
@@ -68,7 +68,7 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
         return result;
     }
 
-    function storeMediaWithDetails({ mediaData, authorsData, genresData }: InsertBooksWithDetails) {
+    function storeMediaWithDetails({ mediaData, authorsData, genresData }: UpsertBooksWithDetails) {
         const tx = getDbClient();
 
         const [media] = tx
@@ -84,21 +84,8 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
             .returning().all();
 
         const mediaId = media.id;
-
-        if (genresData && genresData.length > 0) {
-            tx.insert(booksGenre)
-                .values(genresData.map(genre => ({ mediaId, ...genre })))
-                .onConflictDoNothing()
-                .run();
-        }
-
-        if (authorsData && authorsData.length > 0) {
-            const authorsToAdd = authorsData.map(a => ({ mediaId, ...a }));
-            tx.insert(booksAuthors)
-                .values(authorsToAdd)
-                .onConflictDoNothing()
-                .run();
-        }
+        insertMediaRelations(tx, booksGenre, mediaId, genresData);
+        insertMediaRelations(tx, booksAuthors, mediaId, authorsData);
 
         return mediaId;
     }
@@ -117,20 +104,8 @@ export const createBooksRepository = (definition: BookServerDefinition = booksSe
 
         if (!media) return false;
         const mediaId = media.id;
-
-        if (authorsData !== undefined) {
-            tx.delete(booksAuthors).where(eq(booksAuthors.mediaId, mediaId)).run();
-            if (authorsData.length > 0) {
-                tx.insert(booksAuthors).values(authorsData.map(author => ({ mediaId, ...author }))).onConflictDoNothing().run();
-            }
-        }
-
-        if (genresData !== undefined) {
-            tx.delete(booksGenre).where(eq(booksGenre.mediaId, mediaId)).run();
-            if (genresData.length > 0) {
-                tx.insert(booksGenre).values(genresData.map(genre => ({ mediaId, ...genre }))).onConflictDoNothing().run();
-            }
-        }
+        replaceMediaRelations(tx, booksAuthors, mediaId, authorsData);
+        replaceMediaRelations(tx, booksGenre, mediaId, genresData);
 
         return true;
     }

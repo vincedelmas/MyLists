@@ -78,8 +78,7 @@ export class WcfService {
     startRun(userId: number, mediaTypes: MediaType[]) {
         return withTransaction(() => {
             const poolCounts = this.repository.countPool(mediaTypes);
-            const totalEligible = poolCounts.reduce((total, row) => total + row.count, 0);
-            if (totalEligible < 2) {
+            if (countPoolMedia(poolCounts) < 2) {
                 throw new FormattedError("There are not enough media in the selected categories.");
             }
 

@@ -1,9 +1,10 @@
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/lib/utils/enums";
+import {getThemeColor} from "@/lib/client/theme";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {zeroPad} from "@/lib/utils/formatting/number";
 import {ReleaseCalendarItem} from "@/lib/types/release-calendar.types";
-import {StatusBadge} from "@/lib/client/components/general/StatusBadge";
 import {MediaTypeIcon} from "@/lib/client/components/media/base/MediaTypeIndicator";
 
 
@@ -44,9 +45,9 @@ export function ReleaseCalendarEvent({ item, compact = false }: { item: ReleaseC
                 </div>
             </div>
             {!compact &&
-                <StatusBadge
-                    status={item.status}
-                />
+                <Badge style={{ color: "var(--background)", background: getThemeColor(item.status) }}>
+                    {item.status}
+                </Badge>
             }
         </Link>
     );

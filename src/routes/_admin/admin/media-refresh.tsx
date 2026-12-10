@@ -7,7 +7,6 @@ import {adminRefreshSchema} from "@/lib/schemas/admin.schema";
 import {BarChart3, Flame, RefreshCw, Users} from "lucide-react";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import type {AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {adminMediaRefreshOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {MediaRefreshUsers} from "@/lib/client/components/admin/media-refresh/MediaRefreshUsers";
@@ -38,7 +37,7 @@ function MediaRefreshPage() {
     };
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 eyebrowIcon={RefreshCw}
                 eyebrow="Administration"
@@ -87,6 +86,6 @@ function MediaRefreshPage() {
                 history={data.recentRefreshes}
                 onPageChange={recentPage => updateFilters({ recentPage })}
             />
-        </DashboardShell>
+        </>
     );
 }

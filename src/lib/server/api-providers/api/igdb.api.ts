@@ -9,9 +9,9 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {coercedPositiveIntFieldSchema} from "@/lib/schemas/common.schema";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/lib/server/api-providers/api/http.base";
+import type {IdNamePair} from "@/lib/types/media-common.types";
 import {
     GameAdvancedSearchOptions,
-    IdNamePair,
     IgdbGameDetails,
     IgdbPopularityPrimitive,
     IgdbSearchResponse,
@@ -165,6 +165,24 @@ export const createIgdbApi = async () => {
         };
     };
 
+    const getGamesDetails = async (apiIds: number[]): Promise<IgdbGameDetails[]> => {
+        if (apiIds.length === 0) return [];
+
+        const body = `
+            fields name, cover.image_id, artworks.image_id, artworks.width, artworks.height,
+            game_engines.name, game_modes.name, platforms.name, genres.name,
+            player_perspectives.name, total_rating, total_rating_count, first_release_date,
+            involved_companies.company.name, involved_companies.developer, involved_companies.publisher,
+            summary, themes.name, collections, url, external_games.uid, external_games.external_game_source;
+            where id = (${apiIds.join(",")});
+            limit ${apiIds.length};
+        `;
+
+        const headers = await getHeaders();
+        const response = await http.call(config.baseUrl, "post", { headers, body });
+        return await response.json() as IgdbGameDetails[];
+    };
+
     return {
         async search(query: string, page: number = 1, advancedFilters?: GameAdvancedSearchFilters): Promise<SearchData<IgdbSearchResponse>> {
             const offset = (page - 1) * resultsPerPage;
@@ -238,42 +256,14 @@ export const createIgdbApi = async () => {
             };
         },
 
+        getGamesDetails,
+
         async getGameDetails(apiId: number | string): Promise<IgdbGameDetails> {
             const gameId = coercedPositiveIntFieldSchema.parse(apiId);
-            const body = `
-                fields name, cover.image_id, artworks.image_id, artworks.width, artworks.height,
-                game_engines.name, game_modes.name, platforms.name, genres.name,
-                player_perspectives.name, total_rating, total_rating_count, first_release_date, 
-                involved_companies.company.name, involved_companies.developer, involved_companies.publisher,
-                summary, themes.name, collections, url, external_games.uid, external_games.external_game_source;
-                where id = ${gameId};
-            `;
+            const [game] = await getGamesDetails([gameId]);
+            if (!game) throw notFound();
 
-            const headers = await getHeaders();
-            const response = await http.call(`${config.baseUrl}`, "post", { headers, body });
-
-            const rawData = await response.json() as IgdbGameDetails[];
-            if (rawData.length === 0) throw notFound();
-
-            return rawData[0];
-        },
-
-        async getGamesDetails(apiIds: number[]): Promise<IgdbGameDetails[]> {
-            if (apiIds.length === 0) return [];
-
-            const body = `
-                fields name, cover.image_id, artworks.image_id, artworks.width, artworks.height,
-                game_engines.name, game_modes.name, platforms.name, genres.name,
-                player_perspectives.name, total_rating, total_rating_count, first_release_date, 
-                involved_companies.company.name, involved_companies.developer, involved_companies.publisher,
-                summary, themes.name, collections, url, external_games.uid, external_games.external_game_source;
-                where id = (${apiIds.join(",")});
-                limit ${apiIds.length};
-            `;
-
-            const headers = await getHeaders();
-            const response = await http.call(config.baseUrl, "post", { headers, body });
-            return await response.json() as Promise<IgdbGameDetails[]>;
+            return game;
         },
 
         async findGameIdsBySteamAppIds(steamAppIds: string[]): Promise<Map<string, number[]>> {
@@ -366,10 +356,6 @@ export const createIgdbApi = async () => {
                 .sort((gameA, gameB) => candidateScores.get(gameB.id)! - candidateScores.get(gameA.id)!)
                 .slice(0, TRENDING_GAMES_LIMIT);
         },
-
-        refreshAccessToken,
-
-        fetchNewIgdbToken,
     };
 };
 

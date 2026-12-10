@@ -17,7 +17,7 @@ vi.mock("@/lib/server/database/async-storage", () => ({
 
 const { createTvRepository } = await import("@/lib/server/domain/media/tv/tv.repository");
 const { createTvService } = await import("@/lib/server/domain/media/tv/tv.service");
-const { animeServerDefinition } = await import("@/lib/media-definitions/tv/anime/anime.definition.server");
+const { animeServerDefinition } = await import("@/lib/media-definitions/tv/tv.definition.server");
 
 
 describe("media community activity visibility", () => {

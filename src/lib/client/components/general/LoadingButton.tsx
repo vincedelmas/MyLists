@@ -7,13 +7,11 @@ import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
 type LoadingButtonProps = React.ComponentProps<typeof Button> & {
     isLoading?: boolean;
     icon?: React.ReactNode;
-    delayLoading?: boolean;
 };
 
 
-export function LoadingButton({ children, disabled, icon, isLoading = false, delayLoading = true, ...props }: LoadingButtonProps) {
-    const delayedLoading = useDelayedLoading(isLoading && delayLoading);
-    const showLoading = delayLoading ? delayedLoading : isLoading;
+export function LoadingButton({ children, disabled, icon, isLoading = false, ...props }: LoadingButtonProps) {
+    const showLoading = useDelayedLoading(isLoading);
 
     return (
         <Button

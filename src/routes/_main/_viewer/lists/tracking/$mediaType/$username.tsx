@@ -6,8 +6,9 @@ import {createFileRoute} from "@tanstack/react-router";
 import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {Header} from "@/lib/client/components/media/base/Header";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
+import {getThemeColor} from "@/lib/client/theme";
+import {calculateMediaLevel} from "@/lib/utils/media/level";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {MediaLevel} from "@/lib/client/components/general/MediaLevel";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {MediaGrid} from "@/lib/client/components/media/base/MediaGrid";
 import MediaTable from "@/lib/client/components/media/base/MediaTable";
@@ -18,19 +19,14 @@ import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
-import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema} from "@/lib/schemas";
+import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({
-    params: {
-        parse: params => {
-            const result = mediaTypeUsernameSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(mediaTypeUsernameSchema),
     validateSearch: mediaListSearchSchema,
     loaderDeps: ({ search: { view: _view, ...search } }) => ({ search }),
     context: ({ params: { mediaType, username }, deps: { search } }) => ({
@@ -126,7 +122,11 @@ function TrackingListPage() {
                 eyebrow={<ListsBackLink username={username}/>}
                 asideLabel={`${capitalize(mediaType)} level`}
                 title={isCurrent ? `Your ${capitalize(mediaType)}` : `${username}'s ${capitalize(mediaType)}`}
-                asideValue={<MediaLevel className="text-lg" mediaType={mediaType} timeSpentMin={timeSpent} containerClassName="mx-0"/>}
+                asideValue={
+                    <span className="font-bold" style={{ color: getThemeColor(mediaType) }}>
+                        {Math.floor(calculateMediaLevel(timeSpent))}
+                    </span>
+                }
                 description={isCurrent
                     ? "Everything you track here, with your ratings and progress."
                     : `Everything ${username} tracks here, with their ratings and progress.`

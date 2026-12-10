@@ -2,7 +2,8 @@ import {createBooksService} from "@/lib/server/domain/media/books/books.service"
 import {createBooksRepository} from "@/lib/server/domain/media/books/books.repository";
 import {booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 import {createBooksAchievementCatalog} from "@/lib/server/domain/media/books/books.achievements";
-import {createBooksMonthlyActivity, createBooksStatistics} from "@/lib/server/domain/media/books/books.statistics";
+import {createBooksStatistics} from "@/lib/server/domain/media/books/books.statistics";
+import {createMediaMonthlyActivity} from "@/lib/server/domain/media/base/base.monthly-activity";
 
 
 export function createBooksModule() {
@@ -15,7 +16,7 @@ export function createBooksModule() {
         statistics: createBooksStatistics(definition),
         service: createBooksService(repository, definition),
         achievements: createBooksAchievementCatalog(definition),
-        monthlyActivity: createBooksMonthlyActivity(definition, repository),
+        monthlyActivity: createMediaMonthlyActivity({ definition, repository }),
     };
 }
 

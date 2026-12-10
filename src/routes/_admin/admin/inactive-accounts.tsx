@@ -4,7 +4,6 @@ import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {InactiveAccountStats} from "@/lib/client/components/admin/inactive-accounts/InactiveAccountStats";
 import {inactiveAccountDeletionsAdminOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {InactiveAccountsTable} from "@/lib/client/components/admin/inactive-accounts/InactiveAccountsTable";
@@ -29,7 +28,7 @@ function InactiveAccountsPage() {
     const apiData = useSuspenseQuery(inactiveAccountsQueryOptions).data;
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 eyebrowIcon={History}
                 eyebrow="Administration"
@@ -45,6 +44,6 @@ function InactiveAccountsPage() {
                 apiData={apiData}
                 filters={filters}
             />
-        </DashboardShell>
+        </>
     );
 }

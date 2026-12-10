@@ -46,24 +46,29 @@ export class SocialService {
         });
     }
 
-    acceptFollowRequest(followerId: number, followedId: number) {
+    private respondToFollowRequest(followerId: number, followedId: number, accept: boolean) {
         return withTransaction(() => {
-            const result = this.repository.acceptFollowRequest(followerId, followedId);
+            const result = accept
+                ? this.repository.acceptFollowRequest(followerId, followedId)
+                : this.repository.declineFollowRequest(followerId, followedId);
+
             if (result.length === 0) throw new FormattedError("This follow request was canceled.");
 
             this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [SocialNotifType.FOLLOW_REQUESTED]);
-            this.notifications.createSocialNotification({ userId: followerId, actorId: followedId, type: SocialNotifType.FOLLOW_ACCEPTED });
+            this.notifications.createSocialNotification({
+                userId: followerId,
+                actorId: followedId,
+                type: accept ? SocialNotifType.FOLLOW_ACCEPTED : SocialNotifType.FOLLOW_DECLINED,
+            });
         });
     }
 
-    declineFollowRequest(followerId: number, followedId: number) {
-        return withTransaction(() => {
-            const result = this.repository.declineFollowRequest(followerId, followedId);
-            if (result.length === 0) throw new FormattedError("This follow request was canceled.");
+    acceptFollowRequest(followerId: number, followedId: number) {
+        return this.respondToFollowRequest(followerId, followedId, true);
+    }
 
-            this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [SocialNotifType.FOLLOW_REQUESTED]);
-            this.notifications.createSocialNotification({ userId: followerId, actorId: followedId, type: SocialNotifType.FOLLOW_DECLINED });
-        });
+    declineFollowRequest(followerId: number, followedId: number) {
+        return this.respondToFollowRequest(followerId, followedId, false);
     }
 
     removeFollower(followerId: number, followedId: number) {

@@ -2,8 +2,8 @@ import {cn} from "@/lib/utils/classnames";
 import {Grid2X2, List} from "lucide-react";
 import {ChangeEventHandler, ReactNode} from "react";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
+import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
 
 interface MediaBrowseToolbarProps {
@@ -44,30 +44,16 @@ export const MediaBrowseToolbar = (props: MediaBrowseToolbarProps) => {
                 />
                 <div className="grid w-full min-w-0 grid-cols-2 items-center gap-3 sm:flex sm:w-auto sm:flex-wrap">
                     {selects.map((control, idx) =>
-                        <Select
+                        <FilterSelect
                             key={control.key}
-                            items={control.items}
+                            label={control.label}
                             value={control.value}
-                            onValueChange={val => val !== null && control.onChange(val)}
-                        >
-                            <SelectTrigger
-                                aria-label={control.label}
-                                className={cn("w-full min-w-0 sm:w-42",
-                                    selects.length % 2 === 1 && idx === selects.length - 1 && "max-sm:col-span-2"
-                                )}
-                            >
-                                <SelectValue/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {control.items.map(item =>
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    )}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
+                            options={control.items}
+                            onChange={control.onChange}
+                            className={cn("w-full min-w-0 sm:w-42",
+                                selects.length % 2 === 1 && idx === selects.length - 1 && "max-sm:col-span-2"
+                            )}
+                        />
                     )}
                     <div className="flex items-center justify-between gap-3 max-sm:col-span-2">
                         {filterControl}

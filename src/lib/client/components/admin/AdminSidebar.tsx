@@ -1,18 +1,8 @@
+import {cn} from "@/lib/utils/classnames";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Link, useRouterState} from "@tanstack/react-router";
-import {
-    Sidebar,
-    SidebarContent,
-    SidebarFooter,
-    SidebarGroup,
-    SidebarGroupContent,
-    SidebarGroupLabel,
-    SidebarHeader,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    SidebarSeparator
-} from "@/lib/client/components/ui/sidebar";
+import {Separator} from "@/lib/client/components/ui/separator";
+import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from "@/lib/client/components/ui/sheet";
 import {
     Archive,
     ArrowLeft,
@@ -71,15 +61,34 @@ const navigation = [
 ] as const;
 
 
-export function AdminSidebar() {
+const menuLinkClass = "flex h-8 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm " +
+    "ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground " +
+    "focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground " +
+    "data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground " +
+    "[&_svg]:size-4 [&_svg]:shrink-0";
+
+
+interface AdminSidebarProps {
+    open: boolean;
+    isMobile: boolean;
+    openMobile: boolean;
+    onOpenMobileChange: (open: boolean) => void;
+}
+
+
+export function AdminSidebar({ open, isMobile, openMobile, onOpenMobileChange }: AdminSidebarProps) {
     const { currentUser } = useAuth();
     const pathname = useRouterState({ select: state => state.location.pathname });
 
     if (!currentUser) return null;
 
-    return (
-        <Sidebar>
-            <SidebarHeader>
+    const closeMobile = () => {
+        if (isMobile) onOpenMobileChange(false);
+    };
+
+    const content = (
+        <>
+            <div className="flex flex-col gap-2 p-2">
                 <div className="flex items-center gap-3 px-2 py-2">
                     <div className="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                         <Settings className="size-4"/>
@@ -88,48 +97,68 @@ export function AdminSidebar() {
                         Administration
                     </div>
                 </div>
-            </SidebarHeader>
-            <SidebarContent>
+            </div>
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-auto">
                 {navigation.map(group =>
-                    <SidebarGroup key={group.title}>
-                        <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
-                        <SidebarGroupContent>
-                            <SidebarMenu>
-                                {group.items.map(item =>
-                                    <SidebarMenuItem key={item.to}>
-                                        <SidebarMenuButton
-                                            isActive={pathname === item.to}
-                                            render={
-                                                <Link to={item.to}>
-                                                    <item.icon/>
-                                                    <span>
-                                                        {item.title}
-                                                    </span>
-                                                </Link>
-                                            }
-                                        />
-                                    </SidebarMenuItem>
-                                )}
-                            </SidebarMenu>
-                        </SidebarGroupContent>
-                    </SidebarGroup>
+                    <div key={group.title} className="relative flex w-full min-w-0 flex-col p-2">
+                        <div className="flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70">
+                            {group.title}
+                        </div>
+                        <ul className="flex w-full min-w-0 flex-col">
+                            {group.items.map(item =>
+                                <li key={item.to}>
+                                    <Link
+                                        to={item.to}
+                                        onClick={closeMobile}
+                                        className={menuLinkClass}
+                                        data-active={pathname === item.to ? "" : undefined}
+                                    >
+                                        <item.icon/>
+                                        <span className="truncate">{item.title}</span>
+                                    </Link>
+                                </li>
+                            )}
+                        </ul>
+                    </div>
                 )}
-            </SidebarContent>
-            <SidebarSeparator/>
-            <SidebarFooter>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            render={
-                                <Link to="/">
-                                    <ArrowLeft/>
-                                    <span>Back to MyLists</span>
-                                </Link>
-                            }
-                        />
-                    </SidebarMenuItem>
-                </SidebarMenu>
-            </SidebarFooter>
-        </Sidebar>
+            </div>
+            <Separator className="mx-2 w-auto bg-sidebar-border"/>
+            <div className="flex flex-col gap-2 p-2">
+                <Link to="/" onClick={closeMobile} className={menuLinkClass}>
+                    <ArrowLeft/>
+                    <span className="truncate">Back to MyLists</span>
+                </Link>
+            </div>
+        </>
+    );
+
+    if (isMobile) {
+        return (
+            <Sheet open={openMobile} onOpenChange={onOpenMobileChange}>
+                <SheetContent side="left" showCloseButton={false} className="gap-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:w-72">
+                    <SheetHeader className="sr-only">
+                        <SheetTitle>Sidebar</SheetTitle>
+                        <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+                    </SheetHeader>
+                    <div className="flex h-full w-full flex-col">
+                        {content}
+                    </div>
+                </SheetContent>
+            </Sheet>
+        );
+    }
+
+    return (
+        <div className="hidden text-sidebar-foreground md:block">
+            <div className={cn("relative bg-transparent transition-[width] duration-200 ease-linear", open ? "w-64" : "w-0")}/>
+            <aside
+                className={cn(
+                    "fixed inset-y-0 z-10 flex h-svh w-64 flex-col border-r bg-sidebar transition-[left] duration-200 ease-linear",
+                    open ? "left-0" : "-left-64",
+                )}
+            >
+                {content}
+            </aside>
+        </div>
     );
 }

@@ -1,4 +1,3 @@
-import dedent from "dedent";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {Card, CardContent} from "@/lib/client/components/ui/card";
 import {MediaType, RatingSystemType, Status} from "@/lib/utils/enums";
@@ -93,10 +92,7 @@ function RouteComponent() {
                     <OnboardingFeatureCard
                         icon={Plus}
                         title="Status"
-                        description={dedent`
-                            Set the current status of the media. 
-                            For example for movies the options are '${Status.COMPLETED}' or '${Status.PLANNED}'
-                        `}
+                        description={`Set the current status of the media. For example for movies the options are '${Status.COMPLETED}' or '${Status.PLANNED}'`}
                     />
                     <OnboardingFeatureCard
                         icon={Star}

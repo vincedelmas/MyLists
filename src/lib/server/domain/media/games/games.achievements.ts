@@ -3,9 +3,9 @@ import {AchievementCategory, Status} from "@/lib/utils/enums";
 import {games, gamesCompanies, gamesList} from "@/lib/server/database/schema";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {GamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
-import {and, asc, countDistinct, desc, eq, gte, inArray, isNotNull, notInArray, sql} from "drizzle-orm";
+import {and, asc, desc, eq, gte, inArray, isNotNull, notInArray, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/lib/server/domain/achievements/achievement-catalog";
-import {createAchievementQueries, memoizeEvaluation, pickTopPerUser, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, memoizeEvaluation, summarizeLabeledRows} from "@/lib/server/domain/media/base/achievements-queries";
 
 
 const GAMES_STATS_MEMO_KEY = Symbol("gamesStats");
@@ -50,73 +50,20 @@ export const createGamesAchievementCatalog = (definition: GamesServerDefinition)
     const perspectives = pickStat("perspectives");
     const longGames = pickStat("longCount");
 
-    const foreverGames: AchievementCalculation = (userId, scope) => {
-        const query = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                label: games.name,
-            })
-            .from(gamesList)
-            .innerJoin(games, eq(gamesList.mediaId, games.id))
-            .where(and(
-                gte(gamesList.playtime, 6000),
-                inArray(gamesList.status, [Status.ENDLESS, Status.MULTIPLAYER]),
-                queries.userFilter(userId),
-                scope?.mediaId !== undefined ? eq(gamesList.mediaId, scope.mediaId) : undefined,
-            ))
-            .orderBy(desc(gamesList.playtime), asc(games.name));
+    const foreverGames = queries.firstLabeledMatch({
+        conditions: [
+            gte(gamesList.playtime, 6000),
+            inArray(gamesList.status, [Status.ENDLESS, Status.MULTIPLAYER]),
+        ],
+        orderBy: [desc(gamesList.playtime), asc(games.name)],
+    });
 
-        if (userId !== undefined) {
-            const match = query.limit(1).get();
-            if (match) return [{ userId: match.userId, value: 1, label: match.label }];
-            return scope?.mediaId !== undefined ? [{ userId, value: 0, monotonic: true }] : [];
-        }
-
-        return summarizeLabeledRows(query.all());
-    };
-
-    const developer: AchievementCalculation = (userId, scope) => {
-        if (userId !== undefined && scope?.mediaId !== undefined) {
-            const top = getDbClient().get<{ userId: number; label: string; value: number }>(sql`
-                SELECT gl.user_id AS userId, gc.name AS label, COUNT(DISTINCT gl.media_id) AS value
-                FROM games_companies target_gc
-                CROSS JOIN games_companies gc ON gc.name = target_gc.name AND gc.developer = 1
-                CROSS JOIN games_list gl ON gl.media_id = gc.media_id
-                    AND gl.user_id = ${userId}
-                    AND gl.status NOT IN (${Status.DROPPED}, ${Status.PLANNED})
-                WHERE target_gc.media_id = ${scope.mediaId}
-                  AND target_gc.developer = 1
-                GROUP BY gl.user_id, gc.name
-                ORDER BY value DESC, gc.name ASC
-                LIMIT 1
-            `);
-
-            return top ? [{ ...top, monotonic: true }] : [{ userId, value: 0, monotonic: true }];
-        }
-
-        const countCol = countDistinct(gamesList.mediaId);
-        const base = getDbClient()
-            .select({
-                userId: gamesList.userId,
-                label: gamesCompanies.name,
-                count: countCol,
-            })
-            .from(gamesList)
-            .innerJoin(gamesCompanies, eq(gamesList.mediaId, gamesCompanies.mediaId))
-            .where(and(
-                notInArray(gamesList.status, [Status.DROPPED, Status.PLANNED]),
-                eq(gamesCompanies.developer, true),
-                queries.userFilter(userId, scope),
-            ))
-            .groupBy(gamesList.userId, gamesCompanies.name);
-
-        if (userId !== undefined) {
-            const top = base.orderBy(desc(countCol), asc(gamesCompanies.name)).limit(1).get();
-            return top ? [{ userId: top.userId, value: top.count, label: top.label }] : [];
-        }
-
-        return pickTopPerUser(base.all());
-    };
+    const developer = queries.topEntityCount({
+        distinct: true,
+        entityTable: gamesCompanies,
+        excludeStatuses: [Status.DROPPED, Status.PLANNED],
+        entityFilter: { column: gamesCompanies.developer, value: true },
+    });
 
     const perfectGames: AchievementCalculation = (userId, scope) => {
         return memoizeEvaluation(scope, GAMES_PERFECT_MEMO_KEY, () => {

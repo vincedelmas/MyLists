@@ -8,10 +8,10 @@ import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation
 
 export type AchievementStatusFilter = "all" | "unlocked" | "locked" | "rare";
 export type AchievementCategoryFilter = "all" | "pinned" | AchievementCategory;
-export type AchievementSortMode = "default" | "closest" | "rarest" | "recent" | "common";
+type AchievementSortMode = "default" | "closest" | "rarest" | "recent" | "common";
 
 
-export interface AchievementCategoryStats {
+interface AchievementCategoryStats {
     total: number;
     unlocked: number;
 }
@@ -174,6 +174,9 @@ interface UseAchievementsPageParams {
 }
 
 
+export type AchievementsPageView = ReturnType<typeof useAchievementsPage>;
+
+
 export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: UseAchievementsPageParams) {
     const togglePin = useTogglePinnedAchievementMutation();
     const reorderPins = useReorderPinnedAchievementsMutation();
@@ -234,19 +237,7 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         ? orderedItems
         : orderedItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-    const latestNavContextRef = useRef({
-        search,
-        currentCategory,
-        revealAllSecrets,
-        effectiveSortMode,
-        availableCategories,
-        onNavigateCategory,
-        items: apiData.items,
-        statusFilter: effectiveStatusFilter,
-        pinnedCodeNames: apiData.pinnedCodeNames,
-    });
-
-    latestNavContextRef.current = {
+    const navContext = {
         search,
         currentCategory,
         revealAllSecrets,
@@ -257,6 +248,9 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         statusFilter: effectiveStatusFilter,
         pinnedCodeNames: apiData.pinnedCodeNames,
     };
+
+    const latestNavContextRef = useRef(navContext);
+    latestNavContextRef.current = navContext;
 
     // Handle hash navigation (e.g. from Profile Showcase or Live Unlock Toast)
     useEffect(() => {
@@ -391,16 +385,14 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         setPage(1);
 
         const nextAllowed = currentCategory === "pinned" ? PINNED_SORT_MODES : SORT_MODES_BY_STATUS[nextStatus];
-        if (!nextAllowed.includes(sortMode)) {
-            setSortMode(nextAllowed[0]);
-        }
+        setSortMode((prev) => (nextAllowed.includes(prev) ? prev : nextAllowed[0]));
     };
 
     const handleCategoryChange = (next: AchievementCategoryFilter) => {
         setPage(1);
         if (next === "pinned") {
-            if (statusFilter === "locked" || statusFilter === "unlocked") setStatusFilter("all");
-            if (!PINNED_SORT_MODES.includes(sortMode)) setSortMode(PINNED_SORT_MODES[0]);
+            setStatusFilter((prev) => (prev === "locked" || prev === "unlocked" ? "all" : prev));
+            setSortMode((prev) => (PINNED_SORT_MODES.includes(prev) ? prev : PINNED_SORT_MODES[0]));
         }
         onNavigateCategory(next);
     };
@@ -446,42 +438,62 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         reorderPins.mutate(nextOrder);
     };
 
-    return {
-        search,
-        safePage,
-        sortItems,
-        pinnedSet,
-        toolbarRef,
+    const tabs = {
         perfectSet,
+        categoryStats,
+        currentCategory,
+        availableCategories,
+        handleCategoryChange,
+    };
+
+    const toolbar = {
+        search,
+        sortItems,
+        toolbarRef,
         canCompare,
-        totalPages,
+        compareMode,
+        setCompareMode,
+        handleSortChange,
+        revealAllSecrets,
+        handleSearchChange,
+        handleStatusChange,
+        allGroupsCollapsed,
+        toggleRevealAllSecrets,
+        visibleHiddenLockedCount,
+        toggleAllGroupsCollapsed,
+        sortMode: effectiveSortMode,
+        statusFilter: effectiveStatusFilter,
+        isPinnedTab: currentCategory === "pinned",
+        showCollapseAll: groupedCategories.length > 1,
+    };
+
+    const list = {
+        search,
+        pinnedSet,
         compareMode,
         flatMainItems,
         handleMovePin,
-        categoryStats,
-        setCompareMode,
         currentCategory,
         flatHiddenItems,
         handleTogglePin,
-        handleSortChange,
         revealAllSecrets,
-        handlePageChange,
         groupedCategories,
         effectiveSortMode,
-        handleSearchChange,
         pinMutationPending,
-        handleStatusChange,
-        allGroupsCollapsed,
         collapsedCategories,
-        availableCategories,
-        handleCategoryChange,
         shouldGroupByCategory,
-        toggleRevealAllSecrets,
         toggleCategoryCollapsed,
         visibleHiddenLockedCount,
-        toggleAllGroupsCollapsed,
         statusFilter: effectiveStatusFilter,
         isEmpty: orderedItems.length === 0,
         highlightedCode: highlight?.code ?? null,
     };
+
+    const pagination = {
+        totalPages,
+        currentPage: safePage,
+        onChangePage: handlePageChange,
+    };
+
+    return { tabs, toolbar, list, pagination };
 }

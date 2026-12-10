@@ -2,7 +2,7 @@ import {getThemeIcon} from "@/lib/client/theme";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {mediaCategoryParamsSchema} from "@/lib/schemas";
+import {mediaCategoryParamsSchema, parseRouteParams} from "@/lib/schemas";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -21,12 +21,7 @@ import {mediaCatalogBrowseSearchSchema, type MediaCatalogBrowseFilters} from "@/
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$category/$name")({
-    params: {
-        parse: (params) => {
-            const result = mediaCategoryParamsSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(mediaCategoryParamsSchema),
     validateSearch: mediaCatalogBrowseSearchSchema,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
     context: ({ params: { mediaType, category, name }, deps: { filters } }) => ({

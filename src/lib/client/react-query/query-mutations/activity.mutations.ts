@@ -1,54 +1,23 @@
-import {MutationMeta, useMutation} from "@tanstack/react-query";
-import {
-    postAddMonthlyActivity,
-    postBulkHideActivity,
-    postRemoveMonthlyActivity,
-    postUpdateMonthlyActivity,
-} from "@/lib/server/functions/user-monthly-activity";
+import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
+import {postAddMonthlyActivity, postBulkHideActivity, postRemoveMonthlyActivity, postUpdateMonthlyActivity} from "@/lib/server/functions/user-monthly-activity";
 
 
-export const useAddMonthlyActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postAddMonthlyActivity,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Monthly activity added!",
-            ...meta,
-        },
-    });
-};
+export const useBulkHideActivityMutation = createMutationHook(postBulkHideActivity, { invalidation: "active" });
 
 
-export const useUpdateMonthlyActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postUpdateMonthlyActivity,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Monthly activity updated!",
-            ...meta,
-        },
-    });
-};
+export const useAddMonthlyActivityMutation = createMutationHook(postAddMonthlyActivity, {
+    invalidation: "active",
+    successToastMessage: "Monthly activity added!",
+});
 
 
-export const useRemoveMonthlyActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postRemoveMonthlyActivity,
-        meta: {
-            invalidation: "active",
-            successToastMessage: "Media removed from the month!",
-            ...meta,
-        },
-    });
-};
+export const useUpdateMonthlyActivityMutation = createMutationHook(postUpdateMonthlyActivity, {
+    invalidation: "active",
+    successToastMessage: "Monthly activity updated!",
+});
 
 
-export const useBulkHideActivityMutation = (meta?: MutationMeta) => {
-    return useMutation({
-        mutationFn: postBulkHideActivity,
-        meta: {
-            invalidation: "active",
-            ...meta,
-        },
-    });
-};
+export const useRemoveMonthlyActivityMutation = createMutationHook(postRemoveMonthlyActivity, {
+    invalidation: "active",
+    successToastMessage: "Media removed from the month!",
+});

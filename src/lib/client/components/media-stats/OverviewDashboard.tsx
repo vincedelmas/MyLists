@@ -3,7 +3,6 @@ import {formatAvgRating} from "@/lib/client/ratings";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {ExtractStatsByType} from "@/lib/types/user-stats.types";
-import {StatsHero} from "@/lib/client/components/media-stats/StatsHero";
 import {UpdatesDial} from "@/lib/client/components/media-stats/UpdatesDial";
 import {StatsRecordList} from "@/lib/client/components/media-stats/StatsRecordList";
 import {ActivityTapestry} from "@/lib/client/components/media-stats/ActivityTapestry";
@@ -15,14 +14,12 @@ import {ArrowDownRight, ArrowRight, Award, CalendarDays, Clock3, Heart, List, Me
 
 
 interface OverviewDashboardProps {
-    showHero?: boolean;
-    subjectName?: string;
     stats: ExtractStatsByType<null>;
     onSelectMediaType?: (mt: MediaType) => void;
 }
 
 
-export function OverviewDashboard({ stats, subjectName, onSelectMediaType, showHero = true }: OverviewDashboardProps) {
+export function OverviewDashboard({ stats, onSelectMediaType }: OverviewDashboardProps) {
     const mediaBreakdown = [...stats.mediaBreakdown].sort((l, r) => r.timeSpentHours - l.timeSpentHours);
     const totalMediaHours = mediaBreakdown.reduce((sum, item) => sum + item.timeSpentHours, 0);
 
@@ -48,33 +45,8 @@ export function OverviewDashboard({ stats, subjectName, onSelectMediaType, showH
         }))
         .sort((left, right) => right.hours - left.hours)[0];
 
-    const pageTitle = stats.scope === "platform"
-        ? "Platform overview"
-        : `${subjectName ?? "User"}'s statistics`;
-
     return (
         <div className="pb-12">
-            {showHero &&
-                <StatsHero
-                    title={pageTitle}
-                    category="Overview"
-                    metricLabel="Total time tracked"
-                    metricValue={formatHours(stats.totalHours)}
-                    context={stats.scope === "platform" ? "All users" : "All media"}
-                    metricNote={`${formatNumber(stats.totalDays, { fractionDigits: 0 })} days`}
-                    description={stats.scope === "platform"
-                        ? "Combined tracking, ratings, favorites, and activity across the MyLists community."
-                        : "A summary of tracked media, time spent, ratings, and recent activity."
-                    }
-                    decoration={
-                        <div className="pointer-events-none absolute right-0 top-0 text-[16rem] font-black leading-none
-                        text-foreground/2.5 sm:text-[24rem]">
-                            00
-                        </div>
-                    }
-                />
-            }
-
             <section className="mt-6 rounded-xl border p-5 shadow-xs sm:p-6">
                 <CompactStatsGrid
                     items={[

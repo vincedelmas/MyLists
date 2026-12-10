@@ -379,20 +379,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
         @apply bg-background text-foreground selection:bg-brand/25;
     }
 
-    @keyframes float {
-        0%,
-        100% {
-            transform: translateY(0px);
-        }
-        50% {
-            transform: translateY(-10px);
-        }
-    }
-
-    .float-animation {
-        animation: float 4s ease-in-out infinite;
-    }
-
     @keyframes wcf-shake {
         0%,
         100% {

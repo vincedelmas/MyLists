@@ -4,7 +4,7 @@ import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {manga, mangaAuthors, mangaGenre, mangaList} from "@/lib/server/database/schema";
 import {and, eq, getTableColumns, gte, inArray, isNull, lte, or, sql} from "drizzle-orm";
-import {mediaRelationArray} from "@/lib/server/domain/media/base/media-relations.queries";
+import {insertMediaRelations, namedRelationArray, replaceMediaRelations} from "@/lib/server/domain/media/base/media-relations.queries";
 import {UpdateMangaWithDetails, Manga, UpsertMangaWithDetails} from "@/lib/server/domain/media/manga/manga.types";
 import {mangaServerDefinition, MangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
 
@@ -54,8 +54,8 @@ export function createMangaRepository(definition: MangaServerDefinition = mangaS
         const details = getDbClient()
             .select({
                 ...getTableColumns(manga),
-                genres: mediaRelationArray(mangaGenre, manga.id, { id: mangaGenre.id, name: mangaGenre.name }, mangaGenre.id),
-                authors: mediaRelationArray(mangaAuthors, manga.id, { id: mangaAuthors.id, name: mangaAuthors.name }, mangaAuthors.id),
+                genres: namedRelationArray(mangaGenre, manga.id),
+                authors: namedRelationArray(mangaAuthors, manga.id),
             }).from(manga)
             .where(eq(manga.id, mediaId))
             .get();
@@ -87,19 +87,8 @@ export function createMangaRepository(definition: MangaServerDefinition = mangaS
             }).returning().all();
 
         const mediaId = media.id;
-        if (authorsData && authorsData.length > 0) {
-            tx
-                .insert(mangaAuthors)
-                .values(authorsData.map(author => ({ mediaId, ...author })))
-                .onConflictDoNothing().run();
-        }
-
-        if (genresData && genresData.length > 0) {
-            tx
-                .insert(mangaGenre)
-                .values(genresData.map(genre => ({ mediaId, ...genre })))
-                .onConflictDoNothing().run();
-        }
+        insertMediaRelations(tx, mangaAuthors, mediaId, authorsData);
+        insertMediaRelations(tx, mangaGenre, mediaId, genresData);
 
         return mediaId;
     }
@@ -118,32 +107,8 @@ export function createMangaRepository(definition: MangaServerDefinition = mangaS
             .returning({ id: manga.id }).all();
 
         const mediaId = media.id;
-
-        if (authorsData !== undefined) {
-            tx
-                .delete(mangaAuthors)
-                .where(eq(mangaAuthors.mediaId, mediaId)).run();
-
-            if (authorsData.length > 0) {
-                tx
-                    .insert(mangaAuthors)
-                    .values(authorsData.map(author => ({ mediaId, ...author })))
-                    .onConflictDoNothing().run();
-            }
-        }
-
-        if (genresData !== undefined) {
-            tx
-                .delete(mangaGenre)
-                .where(eq(mangaGenre.mediaId, mediaId)).run();
-
-            if (genresData.length > 0) {
-                tx
-                    .insert(mangaGenre)
-                    .values(genresData.map(genre => ({ mediaId, ...genre })))
-                    .onConflictDoNothing().run();
-            }
-        }
+        replaceMediaRelations(tx, mangaAuthors, mediaId, authorsData);
+        replaceMediaRelations(tx, mangaGenre, mediaId, genresData);
 
         return true;
     }

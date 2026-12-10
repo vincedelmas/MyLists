@@ -26,6 +26,7 @@ export const fillMonthlyActivityTimeline = ({ data, endMonth, mediaTypes, startM
         result.push(byMonth.get(month) ?? {
             month,
             total: 0,
+            titleCount: 0,
             ...Object.fromEntries(mediaTypes.map((mediaType) => [mediaType, 0])),
         } as MonthlyActivityChartDatum);
 

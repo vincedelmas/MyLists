@@ -59,35 +59,9 @@ export const Route = createFileRoute("/_main/_universal/features")({
 
 
 function FeaturesPage() {
-    const groupedFeatures = FEATURES_DATA.reduce((acc, feature) => {
-            const cat = feature.area;
-            if (!acc[cat]) {
-                acc[cat] = [];
-            }
-            acc[cat]!.push(feature);
-            return acc;
-        },
-        {} as Partial<Record<FeatureData["area"], FeatureData[]>>
-    );
-
-    const activeCategories = AREA_ORDER.filter((area) => groupedFeatures[area]?.length);
-
-    const getCategoryIcon = (category: FeatureData["area"]) => {
-        switch (category) {
-            case "Lists & Tracking":
-                return LayoutList;
-            case "Stats & Insights":
-                return BarChart3;
-            case "Social & Notifications":
-                return Users;
-            case "Customization":
-                return Edit3;
-            case "Gamification":
-                return Gamepad2;
-            default:
-                return Search;
-        }
-    };
+    const activeAreas = FEATURE_AREAS
+        .map((area) => ({ ...area, features: FEATURES_DATA.filter((f) => f.area === area.name) }))
+        .filter((area) => area.features.length > 0);
 
     return (
         <div className="mb-16 flex flex-col pt-8">
@@ -116,16 +90,16 @@ function FeaturesPage() {
                         </p>
                     </div>
                     <div className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {FEATURES_DATA.length} features · {activeCategories.length} areas
+                        {FEATURES_DATA.length} features · {activeAreas.length} areas
                     </div>
                 </div>
 
-                {activeCategories.map((category, idx) => {
-                    const CategoryIcon = getCategoryIcon(category);
+                {activeAreas.map((area, idx) => {
+                    const CategoryIcon = area.icon;
 
                     return (
                         <section
-                            key={category}
+                            key={area.name}
                             className="grid grid-cols-[minmax(13rem,0.34fr)_minmax(0,1fr)] gap-10 py-6 max-lg:grid-cols-1 max-lg:gap-6"
                         >
                             <div>
@@ -136,15 +110,15 @@ function FeaturesPage() {
                                     </span>
                                 </div>
                                 <h3 className="mt-3 text-lg font-semibold tracking-tight text-foreground">
-                                    {category}
+                                    {area.name}
                                 </h3>
                                 <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                                    {AREA_DESCRIPTIONS[category]}
+                                    {area.description}
                                 </p>
                             </div>
 
                             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-                                {groupedFeatures[category]?.map((feature) =>
+                                {area.features.map((feature) =>
                                     <FeatureCard
                                         feature={feature}
                                         key={feature.name}
@@ -160,8 +134,37 @@ function FeaturesPage() {
 }
 
 
-type UpdateType = "New" | "Revamped" | "Improved" | "Existing";
-type FeatureArea = "Lists & Tracking" | "Stats & Insights" | "Social & Notifications" | "Customization" | "Gamification";
+type UpdateType = "New" | "Revamped" | "Improved";
+
+const FEATURE_AREAS = [
+    {
+        name: "Lists & Tracking",
+        icon: LayoutList,
+        description: "The main tools to keep your media lists clean, update your progress, and organize everything.",
+    },
+    {
+        name: "Stats & Insights",
+        icon: BarChart3,
+        description: "Stats for your own profile, the global site, and the little patterns hidden in your lists.",
+    },
+    {
+        name: "Social & Notifications",
+        icon: Users,
+        description: "Follow people, see updates, vote for ideas, and keep an eye on upcoming releases.",
+    },
+    {
+        name: "Customization",
+        icon: Edit3,
+        description: "Small settings to make your profile and media pages feel a bit more like yours.",
+    },
+    {
+        name: "Gamification",
+        icon: Gamepad2,
+        description: "Optional fun things around achievements, rankings, and mini-games.",
+    },
+] as const;
+
+type FeatureArea = (typeof FEATURE_AREAS)[number]["name"];
 
 type ReleaseData = {
     title: string,
@@ -175,29 +178,10 @@ type ReleaseData = {
 type FeatureData = {
     name: string,
     icon: LucideIcon,
-    type: UpdateType,
     area: FeatureArea;
     details?: JSX.Element,
     description: JSX.Element | string,
 }
-
-
-const AREA_ORDER: FeatureArea[] = [
-    "Lists & Tracking",
-    "Stats & Insights",
-    "Social & Notifications",
-    "Customization",
-    "Gamification",
-];
-
-
-const AREA_DESCRIPTIONS: Record<FeatureArea, string> = {
-    "Lists & Tracking": "The main tools to keep your media lists clean, update your progress, and organize everything.",
-    "Stats & Insights": "Stats for your own profile, the global site, and the little patterns hidden in your lists.",
-    "Social & Notifications": "Follow people, see updates, vote for ideas, and keep an eye on upcoming releases.",
-    Customization: "Small settings to make your profile and media pages feel a bit more like yours.",
-    Gamification: "Optional fun things around achievements, rankings, and mini-games.",
-};
 
 
 const LATEST_RELEASE: ReleaseData = {
@@ -211,7 +195,6 @@ const LATEST_RELEASE: ReleaseData = {
     items: [
         {
             icon: ArrowRightLeft,
-            type: "New",
             name: "Import Converter",
             area: "Lists & Tracking",
             description: <span>
@@ -229,7 +212,6 @@ const LATEST_RELEASE: ReleaseData = {
         },
         {
             icon: Import,
-            type: "Revamped",
             area: "Lists & Tracking",
             name: "All-in-One JSON Imports & Backups",
             description: <span>
@@ -242,7 +224,6 @@ const LATEST_RELEASE: ReleaseData = {
         },
         {
             icon: ListChecks,
-            type: "New",
             area: "Lists & Tracking",
             name: "Import Reports & Silent Find & Add",
             description: <span>
@@ -258,7 +239,6 @@ const FEATURES_DATA: FeatureData[] = [
     ...LATEST_RELEASE.items,
     {
         icon: BookOpen,
-        type: "Existing",
         name: "Books as Works",
         area: "Lists & Tracking",
         description: <span>
@@ -269,7 +249,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Edit3,
-        type: "Existing",
         area: "Customization",
         name: "Edit your own book edition",
         description: <span>
@@ -280,7 +259,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: ImageUp,
-        type: "Existing",
         area: "Customization",
         name: "Google Images cover search",
         description: <span>
@@ -290,7 +268,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Command,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Quick jump (Command Palette)",
         description: <span>
@@ -300,7 +277,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: LibraryBig,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Lists & collections",
         description: "Your tracking lists, Continue, dynamic lists and collections now share a page in MyMedia. " +
@@ -308,7 +284,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: ListFilter,
-        type: "Existing",
         name: "Dynamic lists",
         area: "Lists & Tracking",
         description: "You can now pick filters and save these as a dynamic list. " +
@@ -317,7 +292,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: ListOrdered,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Mix types in collections",
         description: "A book and its movie adaptation can finally be in the same collection. " +
@@ -325,7 +299,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Plug,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Ask your assistant (MCP)",
         description: (
@@ -340,7 +313,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Star,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Ratings per Season",
         description: (
@@ -352,7 +324,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Activity,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Activity Tracking & Cleanup",
         description: (
@@ -363,7 +334,6 @@ const FEATURES_DATA: FeatureData[] = [
         )
     },
     {
-        type: "Existing",
         icon: ClockCheck,
         area: "Lists & Tracking",
         name: "Backlog and Monthly Progress",
@@ -376,7 +346,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: LayoutList,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "Your Lists, Without the Pain",
         description: (
@@ -388,7 +357,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Repeat,
-        type: "Existing",
         name: "Progress Details",
         area: "Lists & Tracking",
         description: (
@@ -399,7 +367,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: BookOpen,
-        type: "Existing",
         area: "Lists & Tracking",
         name: "All Media Types",
         description: (
@@ -410,7 +377,6 @@ const FEATURES_DATA: FeatureData[] = [
         )
     },
     {
-        type: "Existing",
         icon: ListOrdered,
         name: "Tracking tags",
         area: "Lists & Tracking",
@@ -423,7 +389,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Search,
-        type: "Existing",
         name: "Search Shortcuts",
         area: "Lists & Tracking",
         description: (
@@ -459,7 +424,6 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: BarChart3,
-        type: "Existing",
         area: "Stats & Insights",
         name: "Personal & Global Stats",
         description: "Profile stats, global stats, activity stats, and more detailed pages when you want to dig a bit.",
@@ -467,12 +431,10 @@ const FEATURES_DATA: FeatureData[] = [
     {
         icon: Trophy,
         name: "Rankings",
-        type: "Existing",
         area: "Stats & Insights",
         description: "The Hall of Fame is a simple ranking page for people who like comparing progress."
     },
     {
-        type: "Existing",
         icon: Highlighter,
         area: "Customization",
         name: "Profile Highlights",
@@ -480,21 +442,18 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: ImageUp,
-        type: "Existing",
         area: "Customization",
         name: "Media & Profile Images",
         description: "Use your own covers, crop profile images, and avoid ugly stretched pictures.",
     },
     {
         icon: Shield,
-        type: "Existing",
         area: "Customization",
         name: "Privacy Controls",
         description: "Choose what people can see on your profile, lists, stats, and updates."
     },
     {
         icon: Users,
-        type: "Existing",
         area: "Social & Notifications",
         name: "Taste Matches",
         description: (
@@ -506,21 +465,18 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Users,
-        type: "Existing",
         name: "Social Feed",
         area: "Social & Notifications",
         description: "Follow people and see their updates, when their privacy settings allow it."
     },
     {
         icon: BellRing,
-        type: "Existing",
         name: "Release Tracking",
         area: "Social & Notifications",
         description: "Keep an eye on upcoming releases and get reminders before episodes or games are out."
     },
     {
         icon: CheckCheck,
-        type: "Existing",
         name: "Feature Voting",
         area: "Social & Notifications",
         description: (
@@ -533,7 +489,6 @@ const FEATURES_DATA: FeatureData[] = [
         )
     },
     {
-        type: "Existing",
         icon: GraduationCap,
         name: "Walkthrough",
         area: "Social & Notifications",
@@ -548,14 +503,12 @@ const FEATURES_DATA: FeatureData[] = [
     },
     {
         icon: Monitor,
-        type: "Existing",
         area: "Gamification",
         name: "Moviedle Game",
         description: "A small Wordle-like game where you guess the movie from a pixelated poster."
     },
     {
         icon: Trophy,
-        type: "Existing",
         area: "Gamification",
         name: "Achievements",
         description: "Badges you unlock naturally while filling your lists and updating your progress."
@@ -671,10 +624,6 @@ const UpdateTypeBadge = ({ type }: { type: UpdateType }) => {
         Improved: {
             icon: SlidersHorizontal,
             className: "border-success/40 bg-success/10 text-success",
-        },
-        Existing: {
-            icon: CheckCheck,
-            className: "border-muted-foreground/30 bg-popover text-muted-foreground",
         },
     } satisfies Record<UpdateType, { icon: LucideIcon, className: string }>;
 

@@ -69,34 +69,13 @@ function getErrorMessage(error: unknown) {
 
 
 function getStatusCode(error: unknown) {
-    const candidates = [
-        readNumericField(error, "status"),
-        readNumericField(error, "statusCode"),
-        readNestedNumericField(error, "cause", "status"),
-        readNestedNumericField(error, "cause", "statusCode"),
-    ];
+    if (!error || typeof error !== "object") return undefined;
 
-    return candidates.find((value) => typeof value === "number");
-}
+    const err = error as Record<string, unknown>;
+    const cause = err.cause && typeof err.cause === "object" ? err.cause as Record<string, unknown> : undefined;
+    const candidates = [err.status, err.statusCode, cause?.status, cause?.statusCode];
 
-
-function readNumericField(value: unknown, key: string) {
-    if (!value || typeof value !== "object" || !(key in value)) {
-        return undefined;
-    }
-
-    const candidate = value[key as keyof typeof value];
-    return typeof candidate === "number" ? candidate : undefined;
-}
-
-
-function readNestedNumericField(value: unknown, parentKey: string, childKey: string) {
-    if (!value || typeof value !== "object" || !(parentKey in value)) {
-        return undefined;
-    }
-
-    const parentValue = value[parentKey as keyof typeof value];
-    return readNumericField(parentValue, childKey);
+    return candidates.find((value): value is number => typeof value === "number");
 }
 
 

@@ -2,9 +2,9 @@ import {MediaType} from "@/lib/utils/enums";
 import {booksServerDefinition} from "@/lib/media-definitions/books/book.definition.server";
 import {gamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
 import {mangaServerDefinition} from "@/lib/media-definitions/manga/manga.definition.server";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import type {AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 
 

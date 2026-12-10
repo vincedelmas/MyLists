@@ -1,6 +1,6 @@
 import {MediaType} from "@/lib/utils/enums";
-import {queryOptions} from "@tanstack/react-query";
 import {CommunitySearch} from "@/lib/schemas";
+import {queryOptions} from "@tanstack/react-query";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {
     getCollectionFilters,
@@ -40,24 +40,24 @@ export const collectionFilterOptionsQuery = (collectionId: number, library?: Med
 
 export const collectionDetailsEditOptions = (collectionId: number) => queryOptions({
     queryKey: ["collections", "details", "edit", collectionId] as const,
-    queryFn: () => getEditCollectionDetails({data: {collectionId}}),
+    queryFn: () => getEditCollectionDetails({ data: { collectionId } }),
 });
 
 
 export const communityCollectionsOptions = (search: CommunitySearch) => queryOptions({
     queryKey: ["collections", "community", search] as const,
-    queryFn: () => getCommunityCollections({data: search}),
+    queryFn: () => getCommunityCollections({ data: search }),
 });
 
 
 export const mediaCommunityCollectionsOptions = (mediaId: number, mediaType: MediaType) => queryOptions({
     queryKey: ["details", "collections", "community", mediaType, mediaId],
-    queryFn: () => getMediaCommunityCollections({data: {mediaId, mediaType}}),
+    queryFn: () => getMediaCommunityCollections({ data: { mediaId, mediaType } }),
 });
 
 
 export const userCollectionMembershipsOptions = (mediaId: number, mediaType: MediaType, isOpen: boolean) => queryOptions({
     queryKey: ["collections", "memberships", mediaType, mediaId] as const,
-    queryFn: () => getUserCollectionMemberships({data: {mediaId, mediaType}}),
+    queryFn: () => getUserCollectionMemberships({ data: { mediaId, mediaType } }),
     enabled: isOpen,
 });

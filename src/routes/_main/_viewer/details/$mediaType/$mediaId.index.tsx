@@ -1,7 +1,7 @@
 import {Suspense} from "react";
 import {ExternalLink, Plus} from "lucide-react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {mediaTypeMediaIdSchema} from "@/lib/schemas";
+import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Card, CardContent} from "@/lib/client/components/ui/card";
@@ -25,12 +25,7 @@ import {mediaCommunityActivityOptions, mediaCommunityCollectionsOptions, mediaDe
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$mediaId/")({
-    params: {
-        parse: (params) => {
-            const result = mediaTypeMediaIdSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(mediaTypeMediaIdSchema),
     context: ({ params: { mediaType, mediaId } }) => ({
         mediaDetailsQueryOptions: mediaDetailsOptions(mediaType, mediaId),
         communityCollectionsQueryOptions: mediaCommunityCollectionsOptions(mediaId, mediaType),

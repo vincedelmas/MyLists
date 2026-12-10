@@ -24,10 +24,6 @@ export function createMoviesService(repository: MoviesRepository, definition: Mo
         return repository.lockOldMovies();
     }
 
-    async function findByTitleAndYear(title: string, year: number) {
-        return repository.findByTitleAndYear(title, year);
-    }
-
     async function getMediaEditableFields(mediaId: number) {
         const { editableFields } = servicePolicy;
 
@@ -84,7 +80,6 @@ export function createMoviesService(repository: MoviesRepository, definition: Mo
     return {
         ...service,
         lockOldMovies,
-        findByTitleAndYear,
         getMediaEditableFields,
         updateMediaEditableFields,
         updateStatusHandler,

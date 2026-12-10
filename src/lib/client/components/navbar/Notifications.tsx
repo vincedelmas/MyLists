@@ -25,6 +25,16 @@ type SocialNotif = Extract<NotificationUnion[number], { actor: any }>;
 type NotificationUnion = Awaited<ReturnType<NonNullable<ReturnType<typeof notificationsOptions>["queryFn"]>>>;
 
 
+const SOCIAL_NOTIF_MESSAGES: Record<SocialNotifType, string> = {
+    [SocialNotifType.NEW_FOLLOWER]: " started following you",
+    [SocialNotifType.FOLLOW_REQUESTED]: " requested to follow you",
+    [SocialNotifType.FOLLOW_ACCEPTED]: " accepted your follow request",
+    [SocialNotifType.FOLLOW_DECLINED]: " declined your follow request",
+    [SocialNotifType.FEATURE_REQUEST_CREATED]: " submitted a new feature request",
+    [SocialNotifType.FEATURE_REQUEST_UPDATED]: " updated your feature request",
+};
+
+
 export const Notifications = () => {
     const isBelowLg = useBreakpoint("lg");
     const [open, setOpen] = useState(false);
@@ -50,6 +60,33 @@ export const Notifications = () => {
             await handleMarkAsRead(activeTab);
         }
         setOpen(isOpen);
+    };
+
+    const renderTabBody = (tab: NotifTab) => {
+        if (activeTab !== tab) return null;
+
+        if (isLoading) {
+            return (
+                <div className="flex items-center justify-center py-10 px-6">
+                    <Spinner className="size-6"/>
+                </div>
+            );
+        }
+
+        if (notifications?.length === 0) {
+            return (
+                <EmptyState
+                    className="py-6"
+                    icon={MessageCircleOff}
+                    message={tab === "media" ? "No media notifications" : "No social notifications"}
+                />
+            );
+        }
+
+        return notifications?.map((notif) => tab === "media"
+            ? <MediaNotificationItem key={`media-${notif.id}`} notif={notif as MediaNotif}/>
+            : <SocialNotificationItem key={`social-${notif.id}`} notification={notif as SocialNotif}/>
+        );
     };
 
     return (
@@ -82,47 +119,11 @@ export const Notifications = () => {
                     </TabsList>
 
                     <TabsContent value="media" className="px-3 py-2">
-                        {activeTab === "media" && (isLoading ?
-                                <div className="flex items-center justify-center py-10 px-6">
-                                    <Spinner className="size-6"/>
-                                </div>
-                                :
-                                notifications?.length === 0 ?
-                                    <EmptyState
-                                        className="py-6"
-                                        icon={MessageCircleOff}
-                                        message="No media notifications"
-                                    />
-                                    :
-                                    notifications?.map((notif) =>
-                                        <MediaNotificationItem
-                                            key={`media-${notif.id}`}
-                                            notif={notif as MediaNotif}
-                                        />
-                                    )
-                        )}
+                        {renderTabBody("media")}
                     </TabsContent>
 
                     <TabsContent value="social" className="px-3 py-2">
-                        {activeTab === "social" && (isLoading ?
-                                <div className="flex items-center justify-center py-10 px-6">
-                                    <Spinner className="size-6"/>
-                                </div>
-                                :
-                                notifications?.length === 0 ?
-                                    <EmptyState
-                                        className="py-6"
-                                        icon={MessageCircleOff}
-                                        message="No social notifications"
-                                    />
-                                    :
-                                    notifications?.map((notif) =>
-                                        <SocialNotificationItem
-                                            key={`social-${notif.id}`}
-                                            notification={notif as SocialNotif}
-                                        />
-                                    )
-                        )}
+                        {renderTabBody("social")}
                     </TabsContent>
                 </Tabs>
             </PopoverContent>
@@ -198,25 +199,6 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
         deleteMutation.mutate({ data: { notificationId: notification.id } });
     };
 
-    const getMessage = () => {
-        switch (notification.type) {
-            case SocialNotifType.NEW_FOLLOWER:
-                return " started following you";
-            case SocialNotifType.FOLLOW_REQUESTED:
-                return " requested to follow you";
-            case SocialNotifType.FOLLOW_ACCEPTED:
-                return " accepted your follow request";
-            case SocialNotifType.FOLLOW_DECLINED:
-                return " declined your follow request";
-            case SocialNotifType.FEATURE_REQUEST_CREATED:
-                return " submitted a new feature request";
-            case SocialNotifType.FEATURE_REQUEST_UPDATED:
-                return " updated your feature request";
-            default:
-                return "";
-        }
-    };
-
     return (
         <div className="flex flex-col gap-2 rounded-md hover:bg-muted/30 border-b p-3 last:border-b-0">
             <div className="flex items-center gap-3">
@@ -234,7 +216,7 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
                                 {notification.actor.name}
                             </Link>
                         </span>
-                        {getMessage()}
+                        {SOCIAL_NOTIF_MESSAGES[notification.type] ?? ""}
                         {notification.featureRequest &&
                             <>
                                 {": "}

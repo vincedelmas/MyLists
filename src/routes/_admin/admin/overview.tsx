@@ -10,7 +10,6 @@ import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {ChartCard} from "@/lib/client/components/media-stats/ChartCard";
 import {DataBarChart} from "@/lib/client/components/charts/DataBarChart";
-import {DashboardShell} from "@/lib/client/components/admin/DashboardShell";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/lib/client/components/ui/tabs";
 import {CalendarRange, Plug, Smile, Star, UserCheck, UserPlus, Users} from "lucide-react";
@@ -42,7 +41,7 @@ function OverviewPage() {
     const availableRecapsCount = releases.filter(release => release.isAvailable).length;
 
     return (
-        <DashboardShell>
+        <>
             <PageHeader
                 eyebrowIcon={Users}
                 title="Users overview"
@@ -217,6 +216,6 @@ function OverviewPage() {
                     </section>
                 </TabsContent>
             </Tabs>
-        </DashboardShell>
+        </>
     );
 }

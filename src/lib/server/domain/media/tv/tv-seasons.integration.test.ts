@@ -9,8 +9,8 @@ import {createTvRepository, type TvRepository} from "./tv.repository";
 import {createTvService, type TvService} from "./tv.service";
 
 import {writeTvMatches} from "./tv.matcher";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {MediaTrackingService} from "@/lib/server/domain/tracking/media-tracking.service";
 import {StatsService} from "@/lib/server/domain/stats/stats.service";
 import {StatsRepository} from "@/lib/server/domain/stats/stats.repository";

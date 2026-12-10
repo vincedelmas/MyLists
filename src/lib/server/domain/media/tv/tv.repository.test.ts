@@ -5,8 +5,8 @@ import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 import {series, seriesEpisodesPerSeason, seriesList, user} from "@/lib/server/database/schema";
 
 

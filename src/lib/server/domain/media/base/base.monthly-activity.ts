@@ -23,9 +23,7 @@ type Contributions = {
 
 type CreateMonthlyActivityOptions = {
     definition: AnyServerMediaDefinition;
-    progressFromDelta?: (delta: DeltaStats) => number;
     repository: Pick<MediaQueries, "findById" | "findUserMedia">;
-    durationColumn?: AnySQLiteColumn<{ data: number, notNull: true }>;
 };
 
 
@@ -38,9 +36,6 @@ export type MonthlyActivityMedia = {
     favorite: boolean | null;
     releaseDate: string | null;
 };
-
-
-const progressDefault = (delta: DeltaStats) => delta.totalSpecific ?? 0;
 
 
 export const resolveMonthlyActivityMedia = async (activities: MonthlyActivityMediaRef[], registry: Registry, userId?: number) => {
@@ -60,12 +55,19 @@ export const resolveMonthlyActivityMedia = async (activities: MonthlyActivityMed
 };
 
 
-export const createMediaMonthlyActivity = ({ definition, repository, durationColumn, progressFromDelta = progressDefault }: CreateMonthlyActivityOptions) => {
+export const createMediaMonthlyActivity = ({ definition, repository }: CreateMonthlyActivityOptions) => {
     const mediaType = definition.identity.mediaType;
     const progressDefinition = getMediaDefinition(mediaType).progress;
 
     const timing = progressDefinition.timing;
     const listQueries = createMediaListQueries(definition);
+    const mediaTable = definition.repository.tables.mediaTable;
+    const durationColumn = "duration" in mediaTable
+        ? mediaTable.duration as AnySQLiteColumn<{ data: number; notNull: true }>
+        : undefined;
+    const progressFromDelta = timing.kind === "stored-minutes"
+        ? (delta: DeltaStats) => delta.timeSpent ?? 0
+        : (delta: DeltaStats) => delta.totalSpecific ?? 0;
 
     function progressToMinutes(progressGained: number, duration?: number | null) {
         switch (timing.kind) {

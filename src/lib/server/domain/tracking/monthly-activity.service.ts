@@ -279,19 +279,21 @@ export class MonthlyActivityService {
         const mediaDetailsByType = await resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry);
 
         for (const activity of activities) {
+            const mediaDetails = mediaDetailsByType.get(activity.mediaType)?.get(activity.mediaId);
+            if (!mediaDetails) continue;
+
             const monthData = chartMap.get(activity.monthBucket) ?? {
                 total: 0,
+                titleCount: 0,
                 month: activity.monthBucket,
                 ...Object.fromEntries(mediaTypes.map((mediaType) => [mediaType, 0])),
             } as MonthlyActivityChartDatum;
-
-            const mediaDetails = mediaDetailsByType.get(activity.mediaType)?.get(activity.mediaId);
-            if (!mediaDetails) continue;
 
             const monthlyActivity = this.mediaMonthlyActivityRegistry.get(activity.mediaType);
             const timeGained = monthlyActivity.progressToMinutes(activity.progressGained, mediaDetails.duration) / 60;
 
             monthData.total += timeGained;
+            monthData.titleCount += 1;
             monthData[activity.mediaType] = (monthData[activity.mediaType] ?? 0) + timeGained;
 
             chartMap.set(activity.monthBucket, monthData);

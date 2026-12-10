@@ -4,8 +4,8 @@ import {createGamesModule} from "@/lib/server/domain/media/games";
 import {createMangaModule} from "@/lib/server/domain/media/manga";
 import {createMoviesModule} from "@/lib/server/domain/media/movies";
 import {createMediaRegistry} from "@/lib/server/domain/media/media.registries";
-import {animeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {seriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {animeServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
+import {seriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 
 
 export function setupMediaModule() {

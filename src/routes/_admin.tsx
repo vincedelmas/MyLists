@@ -1,8 +1,10 @@
-import React from "react";
+import {useEffect, useState} from "react";
+import {PanelLeftIcon} from "lucide-react";
+import {Button} from "@/lib/client/components/ui/button";
+import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
 import {authOptions} from "@/lib/client/react-query/query-options";
 import {AdminSidebar} from "@/lib/client/components/admin/AdminSidebar";
 import {createFileRoute, notFound, Outlet} from "@tanstack/react-router";
-import {SidebarInset, SidebarProvider, SidebarTrigger} from "@/lib/client/components/ui/sidebar";
 
 
 export const Route = createFileRoute("/_admin")({
@@ -18,17 +20,49 @@ export const Route = createFileRoute("/_admin")({
 
 
 function AdminLayout() {
+    const isMobile = useBreakpoint("md");
+    const [open, setOpen] = useState(true);
+    const [openMobile, setOpenMobile] = useState(false);
+
+    const toggleSidebar = () => {
+        if (isMobile) setOpenMobile((prev) => !prev);
+        else setOpen((prev) => !prev);
+    };
+
+    useEffect(() => {
+        const handleKeyDown = (ev: KeyboardEvent) => {
+            if (ev.key === "b" && (ev.metaKey || ev.ctrlKey)) {
+                ev.preventDefault();
+                if (isMobile) setOpenMobile((prev) => !prev);
+                else setOpen((prev) => !prev);
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [isMobile]);
+
     return (
-        <SidebarProvider>
-            <AdminSidebar/>
-            <SidebarInset className="min-w-0">
+        <div className="flex min-h-svh w-full">
+            <AdminSidebar
+                open={open}
+                isMobile={isMobile}
+                openMobile={openMobile}
+                onOpenMobileChange={setOpenMobile}
+            />
+            <main className="relative flex w-full min-w-0 flex-1 flex-col bg-background">
                 <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-background/95 px-4 backdrop-blur">
-                    <SidebarTrigger className="-ml-1"/>
+                    <Button size="icon-sm" variant="ghost" className="-ml-1" onClick={toggleSidebar}>
+                        <PanelLeftIcon/>
+                        <span className="sr-only">Toggle Sidebar</span>
+                    </Button>
                 </header>
                 <div className="flex flex-col gap-4 p-4 pb-0">
-                    <Outlet/>
+                    <div className="mx-auto mb-30 flex w-full max-w-300 flex-col">
+                        <Outlet/>
+                    </div>
                 </div>
-            </SidebarInset>
-        </SidebarProvider>
+            </main>
+        </div>
     );
 }

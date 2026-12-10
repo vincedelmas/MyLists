@@ -21,16 +21,11 @@ import {Controller, type FieldPath, FormProvider, useForm} from "react-hook-form
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
 import {useEditMediaMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
 import {Field, FieldDescription, FieldError, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
-import {EditMediaDetailsInput, EditMediaDetailsPayload, editMediaDetailsSchema, mediaTypeMediaIdSchema} from "@/lib/schemas";
+import {EditMediaDetailsInput, EditMediaDetailsPayload, editMediaDetailsSchema, mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas";
 
 
 export const Route = createFileRoute("/_main/_private/details/edit/$mediaType/$mediaId")({
-    params: {
-        parse: (params) => {
-            const result = mediaTypeMediaIdSchema.safeParse(params);
-            return result.success ? result.data : false;
-        },
-    },
+    params: parseRouteParams(mediaTypeMediaIdSchema),
     context: ({ params: { mediaType, mediaId } }) => ({
         editMediaDetailsQueryOptions: editMediaDetailsOptions(mediaType, mediaId),
     }),

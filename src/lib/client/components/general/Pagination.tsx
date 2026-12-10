@@ -2,16 +2,17 @@ import {ChevronLeft, ChevronRight} from "lucide-react";
 import {Button} from "@/lib/client/components/ui/button";
 
 
+const MAX_VISIBLE_PAGES = 8;
+
+
 interface PaginationProps {
-    showNav?: boolean;
     totalPages: number;
     currentPage: number;
-    maxVisible?: number;
     onChangePage: (page: number) => void;
 }
 
 
-export const Pagination = ({ currentPage, totalPages, onChangePage, showNav = true, maxVisible = 8 }: PaginationProps) => {
+export const Pagination = ({ currentPage, totalPages, onChangePage }: PaginationProps) => {
     if (totalPages <= 1) {
         return null;
     }
@@ -19,21 +20,21 @@ export const Pagination = ({ currentPage, totalPages, onChangePage, showNav = tr
     const safePage = Math.max(1, Math.min(currentPage, totalPages));
 
     const generatePages = (): ("..." | number)[] => {
-        if (totalPages <= maxVisible) {
+        if (totalPages <= MAX_VISIBLE_PAGES) {
             return Array.from({ length: totalPages }, (_, i) => i + 1);
         }
 
-        const siblingCount = Math.floor((maxVisible - 5) / 2);
+        const siblingCount = Math.floor((MAX_VISIBLE_PAGES - 5) / 2);
 
         // Case 1 - Start. e.g., [1, 2, 3, 4, ..., 10]
         if (safePage < 3 + siblingCount) {
-            const leftRange = Array.from({ length: maxVisible - 2 }, (_, i) => i + 1);
+            const leftRange = Array.from({ length: MAX_VISIBLE_PAGES - 2 }, (_, i) => i + 1);
             return [...leftRange, "...", totalPages];
         }
 
         // Case 2 - End. e.g., [1, ..., 7, 8, 9, 10]
         if (safePage > totalPages - (2 + siblingCount)) {
-            const rightRange = Array.from({ length: maxVisible - 2 }, (_, i) => totalPages - (maxVisible - 3) + i);
+            const rightRange = Array.from({ length: MAX_VISIBLE_PAGES - 2 }, (_, i) => totalPages - (MAX_VISIBLE_PAGES - 3) + i);
             return [1, "...", ...rightRange];
         }
 
@@ -58,19 +59,17 @@ export const Pagination = ({ currentPage, totalPages, onChangePage, showNav = tr
     return (
         <nav className="flex justify-center items-center mt-8" aria-label="Pagination navigation">
             <ul className="flex items-center gap-2 max-sm:gap-1">
-                {showNav &&
-                    <li>
-                        <Button
-                            disabled={!canGoPrevious}
-                            className="has-[>svg]:px-1.5"
-                            aria-label="Go to previous page"
-                            variant={canGoPrevious ? "secondary" : "ghost"}
-                            onClick={() => handlePageChange(safePage - 1)}
-                        >
-                            <ChevronLeft className="size-5"/>
-                        </Button>
-                    </li>
-                }
+                <li>
+                    <Button
+                        disabled={!canGoPrevious}
+                        className="has-[>svg]:px-1.5"
+                        aria-label="Go to previous page"
+                        variant={canGoPrevious ? "secondary" : "ghost"}
+                        onClick={() => handlePageChange(safePage - 1)}
+                    >
+                        <ChevronLeft className="size-5"/>
+                    </Button>
+                </li>
                 {pages.map((page, idx) =>
                     <li key={`${page}-${idx}`}>
                         {page === "..." ?
@@ -90,19 +89,17 @@ export const Pagination = ({ currentPage, totalPages, onChangePage, showNav = tr
                         }
                     </li>
                 )}
-                {showNav &&
-                    <li>
-                        <Button
-                            disabled={!canGoNext}
-                            aria-label="Go to next page"
-                            className="has-[>svg]:px-1.5"
-                            variant={canGoNext ? "secondary" : "ghost"}
-                            onClick={() => handlePageChange(safePage + 1)}
-                        >
-                            <ChevronRight className="size-5"/>
-                        </Button>
-                    </li>
-                }
+                <li>
+                    <Button
+                        disabled={!canGoNext}
+                        aria-label="Go to next page"
+                        className="has-[>svg]:px-1.5"
+                        variant={canGoNext ? "secondary" : "ghost"}
+                        onClick={() => handlePageChange(safePage + 1)}
+                    >
+                        <ChevronRight className="size-5"/>
+                    </Button>
+                </li>
             </ul>
         </nav>
     );

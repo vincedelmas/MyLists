@@ -28,10 +28,5 @@
     ],
     "ignoreBinaries": [
         "flock"
-    ],
-    "ignoreIssues": {
-        "src/lib/client/components/ui/**": [
-            "exports"
-        ]
-    }
+    ]
 }

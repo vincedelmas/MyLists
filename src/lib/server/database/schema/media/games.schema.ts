@@ -3,13 +3,12 @@ import {GamesPlatformsEnum, MediaType} from "@/lib/utils/enums";
 import {check, index, integer, real, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
 import {
     commonGenericCols,
-    commonGenericIndexes,
     commonMediaCols,
     commonMediaIndexes,
     commonMediaListCols,
     commonMediaListIndexes,
-    commonMediaTagsCols,
-    commonMediaTagsIndexes
+    createGenericTable,
+    createMediaTagsTable,
 } from "@/lib/server/database/schema/media/_helper";
 
 
@@ -50,14 +49,8 @@ export const gamesList = snakeCase.table("games_list", {
 ]);
 
 
-export const gamesGenre = snakeCase.table("games_genre", {
-    ...commonGenericCols(games.id),
-}, (table) => commonGenericIndexes(table, "games_genre"));
-
-
-export const gamesPlatforms = snakeCase.table("games_platforms", {
-    ...commonGenericCols(games.id),
-}, (table) => commonGenericIndexes(table, "games_platforms"));
+export const gamesGenre = createGenericTable("games_genre", games.id);
+export const gamesPlatforms = createGenericTable("games_platforms", games.id);
 
 
 export const gamesCompanies = snakeCase.table("games_companies", {
@@ -70,6 +63,4 @@ export const gamesCompanies = snakeCase.table("games_companies", {
 ]);
 
 
-export const gamesTags = snakeCase.table("games_tags", {
-    ...commonMediaTagsCols(gamesList.id),
-}, (table) => commonMediaTagsIndexes(table, MediaType.GAMES));
+export const gamesTags = createMediaTagsTable(MediaType.GAMES, gamesList.id);

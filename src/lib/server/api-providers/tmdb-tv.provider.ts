@@ -1,14 +1,12 @@
 import {logger} from "@/lib/server/core/logger";
-import {ApiProviderType} from "@/lib/utils/enums";
 import {TvRepository} from "@/lib/server/domain/media/tv";
 import {MalApi, TmdbApi} from "@/lib/server/api-providers/api";
 import {UpsertTvWithDetails} from "@/lib/server/domain/media/tv/tv.types";
-import {moviesServerDefinition} from "@/lib/media-definitions/movies/movies.definition.server";
 import {createMediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
+import {createTmdbSearch, TMDB_IDENTITIES} from "@/lib/server/api-providers/tmdb-movies.provider";
 import {ExternalMediaProvider, MediaDetailsEnricher} from "@/lib/server/api-providers/interfaces.types";
-import {TmdbMediaIdentities, tmdbTransformer} from "@/lib/server/api-providers/transformers/tmdb.transformer";
-import {animeServerDefinition, AnimeServerDefinition} from "@/lib/media-definitions/tv/anime/anime.definition.server";
-import {seriesServerDefinition, SeriesServerDefinition} from "@/lib/media-definitions/tv/series/series.definition.server";
+import {tmdbTransformer} from "@/lib/server/api-providers/transformers/tmdb.transformer";
+import {animeServerDefinition, AnimeServerDefinition, SeriesServerDefinition} from "@/lib/media-definitions/tv/tv.definition.server";
 
 
 type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
@@ -50,14 +48,8 @@ const createTvRefreshCandidates = (repository: TvRepository, provider: ExternalM
 };
 
 
-const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) => {
+export const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) => {
     const { identity, ingestion } = definition;
-
-    const tmdbIdentities: TmdbMediaIdentities = {
-        [moviesServerDefinition.identity.mediaType]: moviesServerDefinition.identity,
-        [seriesServerDefinition.identity.mediaType]: seriesServerDefinition.identity,
-        [animeServerDefinition.identity.mediaType]: animeServerDefinition.identity,
-    };
 
     const transformOptions = {
         maxGenres: ingestion.limits.genres,
@@ -69,14 +61,7 @@ const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) => {
     };
 
     return {
-        async search(query: string, page = 1, advancedFilters?: Parameters<ExternalMediaProvider<UpsertTvWithDetails>["search"]>[2]) {
-            const tmdbFilters = advancedFilters?.provider === ApiProviderType.TMDB
-                ? advancedFilters
-                : undefined;
-
-            const raw = await tmdb.search(query, page, tmdbFilters);
-            return tmdbTransformer.transformSearchResults(raw, tmdbIdentities);
-        },
+        search: createTmdbSearch(tmdb),
 
         findTvByImdbId(imdbId: string) {
             return tmdb.findTvByImdbId(imdbId);
@@ -94,7 +79,7 @@ const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) => {
 
         async getTrends() {
             const raw = await tmdb.getTvTrending();
-            return tmdbTransformer.transformTvTrends(raw, tmdbIdentities);
+            return tmdbTransformer.transformTvTrends(raw, TMDB_IDENTITIES);
         },
 
         getChangedIds() {
@@ -108,16 +93,6 @@ const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) => {
 
 
 export type TmdbTvProvider = ReturnType<typeof createTmdbTvProvider>;
-
-
-export const createTmdbSeriesProvider = (tmdb: TmdbApi): TmdbTvProvider => {
-    return createTmdbTvProvider(tmdb, seriesServerDefinition);
-};
-
-
-export const createTmdbAnimeProvider = (tmdb: TmdbApi): TmdbTvProvider => {
-    return createTmdbTvProvider(tmdb, animeServerDefinition);
-};
 
 
 export const createSeriesIngestionService = (repository: TvRepository, provider: ExternalMediaProvider<UpsertTvWithDetails>) => {

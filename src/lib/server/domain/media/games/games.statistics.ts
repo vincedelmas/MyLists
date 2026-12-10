@@ -3,8 +3,6 @@ import type {HistogramBin} from "@/lib/types/stats.types";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {and, asc, count, eq, isNotNull, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
-import type {GamesRepository} from "@/lib/server/domain/media/games/games.repository";
-import {createMediaMonthlyActivity} from "@/lib/server/domain/media/base/base.monthly-activity";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/lib/server/domain/media/base/base.statistics";
 import {gamesServerDefinition, GamesServerDefinition} from "@/lib/media-definitions/games/games.definition.server";
 
@@ -28,20 +26,7 @@ const PLAYTIME_HOUR_BINS = [
 export const createGamesStatistics = (definition: GamesServerDefinition = gamesServerDefinition) => {
     const { mediaTable, listTable } = definition.repository.tables;
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
-
-    const computeAveragePlaytime = async (userId?: number) => {
-        const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
-
-        const result = getDbClient()
-            .select({
-                average: sql<number | null>`avg(${listTable.playtime} / ${minutesPerInputUnit})`,
-            })
-            .from(listTable)
-            .where(and(forUser, ne(listTable.status, Status.PLANNED), isNotNull(listTable.playtime)))
-            .get();
-
-        return result?.average ?? null;
-    };
+    const filters = [ne(listTable.status, Status.PLANNED), isNotNull(listTable.playtime)];
 
     const computePlaytimeDistribution = async (userId?: number) => {
         const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
@@ -70,7 +55,7 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
             })
             .from(mediaTable)
             .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(forUser, ne(listTable.status, Status.PLANNED), isNotNull(listTable.playtime)))
+            .where(and(forUser, ...filters))
             .groupBy(playtimeBucket)
             .orderBy(asc(playtimeBucket));
 
@@ -79,26 +64,16 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, mediaAvgRating, userId }) => {
-            const [avgDuration, durationDistrib, affinities] = await Promise.all([
-                computeAveragePlaytime(userId),
+        calculateSpecific: async ({ queries, userId }) => {
+            const [avgDuration, durationDistrib] = await Promise.all([
+                queries.computeAverage(sql`${listTable.playtime} / ${minutesPerInputUnit}`, filters, { joinMedia: false, userId }),
                 computePlaytimeDistribution(userId),
-                queries.computeAffinityStats(mediaAvgRating, userId),
             ]);
 
-            return { avgDuration, durationDistrib, affinityStats: affinities };
+            return { avgDuration, durationDistrib };
         },
     });
 };
 
 
 export type GamesStatistics = ReturnType<typeof createGamesStatistics>;
-
-
-export function createGamesMonthlyActivity(definition: GamesServerDefinition, repository: GamesRepository) {
-    return createMediaMonthlyActivity({
-        definition,
-        repository,
-        progressFromDelta: (delta) => delta.timeSpent ?? 0,
-    });
-}

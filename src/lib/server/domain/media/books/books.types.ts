@@ -3,8 +3,10 @@ import {createInsertSchema} from "drizzle-orm/zod";
 import {ApiProviderType, MediaType} from "@/lib/utils/enums";
 import {books, booksList} from "@/lib/server/database/schema";
 import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
+import type {NameObj, UpdateMediaWithDetails} from "@/lib/types/media-common.types";
 import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
 import {
+    COMMON_IMPORT_OMIT,
     importCommentSchema,
     importExternalStringIdSchema,
     importFavoriteSchema,
@@ -20,25 +22,13 @@ export type Book = typeof books.$inferSelect;
 export type BooksList = typeof booksList.$inferSelect;
 
 
-export type InsertBooksWithDetails = {
-    mediaData: typeof books.$inferInsert,
-    genresData: { name: string }[],
-    authorsData: { name: string }[],
-};
-
-
 export type UpsertBooksWithDetails = {
     mediaData: typeof books.$inferInsert;
-    genresData?: { name: string }[],
-    authorsData?: { name: string }[],
+    genresData?: NameObj[];
+    authorsData?: NameObj[];
 };
 
-
-export type UpdateBooksWithDetails = {
-    mediaData: Partial<typeof books.$inferInsert> & { apiId: string };
-    genresData?: { name: string }[],
-    authorsData?: { name: string }[],
-};
+export type UpdateBooksWithDetails = UpdateMediaWithDetails<UpsertBooksWithDetails>;
 
 
 const optionalTextSchema = z.string().trim().nullable().optional().transform(value => (value === "" ? null : value));
@@ -66,15 +56,9 @@ const booksImportListSchema = createInsertSchema(booksList).extend({
 });
 
 
-export const booksImportPayloadSchema = booksImportListSchema.omit({
-    id: true,
-    userId: true,
-    mediaId: true,
-    addedAt: true,
-    customCover: true,
-    lastUpdated: true,
-    releaseNotificationsEnabled: true,
-}).extend({ isbn: importIsbnSchema });
+export const booksImportPayloadSchema = booksImportListSchema
+    .omit(COMMON_IMPORT_OMIT)
+    .extend({ isbn: importIsbnSchema });
 
 
 export const booksImportItemSchema = myListsImportBaseItemSchema.extend({

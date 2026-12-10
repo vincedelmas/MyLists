@@ -91,7 +91,7 @@ export class AdminService {
         }
     }
 
-    getBookMergePreview({ targetBookId, sourceBookIds }: AdminMergeBooks) {
+    private _assertMergeBooksExist(targetBookId: number, sourceBookIds: number[], refreshHint = false) {
         const existing = AdminBookCurationRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
         const existingIds = new Set(existing.map(book => book.id));
 
@@ -100,24 +100,19 @@ export class AdminService {
         }
 
         if (sourceBookIds.some(id => !existingIds.has(id))) {
-            throw new FormattedError("One or more selected source books no longer exist.");
+            const suffix = refreshHint ? " Refresh the list and try again." : "";
+            throw new FormattedError(`One or more selected source books no longer exist.${suffix}`);
         }
+    }
 
+    getBookMergePreview({ targetBookId, sourceBookIds }: AdminMergeBooks) {
+        this._assertMergeBooksExist(targetBookId, sourceBookIds);
         return AdminBookCurationRepository.getBookMergePreview(targetBookId, sourceBookIds);
     }
 
     mergeBooks({ targetBookId, sourceBookIds }: AdminMergeBooks): AdminBookMergeResult {
         return withTransaction(() => {
-            const existing = AdminBookCurationRepository.findBooksByIds([targetBookId, ...sourceBookIds]);
-            const existingIds = new Set(existing.map(book => book.id));
-
-            if (!existingIds.has(targetBookId)) {
-                throw new FormattedError("Target book no longer exists.");
-            }
-
-            if (sourceBookIds.some(id => !existingIds.has(id))) {
-                throw new FormattedError("One or more selected source books no longer exist. Refresh the list and try again.");
-            }
+            this._assertMergeBooksExist(targetBookId, sourceBookIds, true);
 
             const { recomputeStatsUserIds, ...result } = AdminBookCurationRepository.mergeBooks(targetBookId, sourceBookIds);
 
@@ -229,20 +224,17 @@ export class AdminService {
         ]);
 
         const countsByKey = new Map(dailyByType.map((row) => [`${row.date}|${row.mediaType}`, Number(row.count)]));
-
-        const dailyStartDate = (dailyRange === "all")
-            ? (summary.firstRefreshDate ? new Date(`${summary.firstRefreshDate}T00:00:00.000Z`) : null)
-            : new Date(today.getTime() - ((dailyDays ?? 1) - 1) * 24 * 60 * 60 * 1000);
-
-        const dailySeries = dailyStartDate
-            ? this._buildDailySeriesByKey(
-                dailyStartDate,
-                today,
-                mediaTypes,
-                countsByKey,
-                (date, mediaType, count) => ({ date, mediaType, count }),
-            )
-            : { data: [], dayCount: 0 };
+        const firstRefreshDayMs = summary.firstRefreshDate ? new Date(`${summary.firstRefreshDate}T00:00:00.000Z`).getTime() : null;
+        const dailySeries = this._buildDailySeriesWindow({
+            today,
+            dailyDays,
+            dailyRange,
+            keys: mediaTypes,
+            countsMap: countsByKey,
+            total: summary.total,
+            firstDayMs: firstRefreshDayMs,
+            createDatum: (date, mediaType, count) => ({ date, mediaType, count }),
+        });
 
         const normalizedTotalsByType = mediaTypes
             .map((mediaType) => ({
@@ -250,10 +242,6 @@ export class AdminService {
                 count: Number(totalsByType.find((row) => row.mediaType === mediaType)?.count ?? 0),
             }))
             .filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
-
-        const activeDays = summary.firstRefreshDate
-            ? Math.max(1, Math.floor((today.getTime() - new Date(`${summary.firstRefreshDate}T00:00:00.000Z`).getTime()) / (24 * 60 * 60 * 1000)) + 1)
-            : 0;
 
         return {
             topRange,
@@ -269,7 +257,7 @@ export class AdminService {
                 busiestDay: summary.busiestDay,
                 uniqueUsers: summary.uniqueUsers,
                 busiestCount: summary.busiestCount,
-                avgPerDay: summary.total && activeDays ? Math.round((summary.total / activeDays) * 10) / 10 : 0,
+                avgPerDay: dailySeries.avgPerDay,
             },
         };
     }
@@ -295,24 +283,16 @@ export class AdminService {
         const firstCallDayMs = summary.firstCallAt ? new Date(summary.firstCallAt).setUTCHours(0, 0, 0, 0) : null;
         const providerKeys = providers.length > 0 ? providers : totalsByProvider.map((row) => row.provider);
         const countsByKey = new Map(dailyByProvider.map((row) => [`${row.date}|${row.provider}`, Number(row.count)]));
-
-        const dailyStartDate = (dailyRange === "all")
-            ? (firstCallDayMs !== null ? new Date(firstCallDayMs) : null)
-            : new Date(today.getTime() - ((dailyDays ?? 1) - 1) * 24 * 60 * 60 * 1000);
-
-        const dailySeries = dailyStartDate
-            ? this._buildDailySeriesByKey(
-                dailyStartDate,
-                today,
-                providerKeys,
-                countsByKey,
-                (date, provider, count) => ({ date, provider, count }),
-            )
-            : { data: [], dayCount: 0 };
-
-        const activeDays = firstCallDayMs !== null
-            ? Math.max(1, Math.floor((today.getTime() - firstCallDayMs) / (24 * 60 * 60 * 1000)) + 1)
-            : 0;
+        const dailySeries = this._buildDailySeriesWindow({
+            today,
+            dailyDays,
+            dailyRange,
+            keys: providerKeys,
+            countsMap: countsByKey,
+            total: summary.total,
+            firstDayMs: firstCallDayMs,
+            createDatum: (date, provider, count) => ({ date, provider, count }),
+        });
 
         return {
             range,
@@ -322,20 +302,40 @@ export class AdminService {
             providers: providerKeys,
             summary: {
                 ...summary,
-                avgPerDay: summary.total && activeDays ? Math.round((summary.total / activeDays) * 10) / 10 : 0,
+                avgPerDay: dailySeries.avgPerDay,
             },
         };
     }
 
-    private _buildDailySeriesByKey = <TKey extends string, TDatum>(
-        startDate: Date,
-        endDate: Date,
-        keys: readonly TKey[],
-        countsMap: Map<string, number>,
-        createDatum: (date: string, key: TKey, count: number) => TDatum,
-    ) => {
-        const dayCount = Math.max(1, Math.floor((endDate.getTime() - startDate.getTime()) / (24 * 60 * 60 * 1000)) + 1);
+    private _buildDailySeriesWindow = <TKey extends string, TDatum>({
+        today,
+        dailyRange,
+        dailyDays,
+        firstDayMs,
+        total,
+        keys,
+        countsMap,
+        createDatum,
+    }: {
+        today: Date;
+        total: number;
+        dailyRange: string;
+        dailyDays: number | null;
+        firstDayMs: number | null;
+        keys: readonly TKey[];
+        countsMap: Map<string, number>;
+        createDatum: (date: string, key: TKey, count: number) => TDatum;
+    }) => {
+        const dayMs = 24 * 60 * 60 * 1000;
+        const activeDays = firstDayMs !== null ? Math.max(1, Math.floor((today.getTime() - firstDayMs) / dayMs) + 1) : 0;
+        const avgPerDay = total && activeDays ? Math.round((total / activeDays) * 10) / 10 : 0;
+        const startDate = dailyRange === "all"
+            ? (firstDayMs !== null ? new Date(firstDayMs) : null)
+            : new Date(today.getTime() - ((dailyDays ?? 1) - 1) * dayMs);
 
+        if (!startDate) return { data: [] as TDatum[], dayCount: 0, avgPerDay };
+
+        const dayCount = Math.max(1, Math.floor((today.getTime() - startDate.getTime()) / dayMs) + 1);
         const data = Array.from({ length: dayCount }, (_value, idx) => {
             const date = new Date(startDate);
             date.setUTCDate(startDate.getUTCDate() + idx);
@@ -344,6 +344,6 @@ export class AdminService {
             return keys.map((key) => createDatum(dateKey, key, countsMap.get(`${dateKey}|${key}`) ?? 0));
         }).flat();
 
-        return { data, dayCount };
+        return { data, dayCount, avgPerDay };
     };
 }

@@ -2,7 +2,7 @@ import {CircleHelp} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
 import {ComponentProps, ReactNode} from "react";
 import {Button} from "@/lib/client/components/ui/button";
-import {Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger} from "@/lib/client/components/ui/popover";
+import {Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger} from "@/lib/client/components/ui/popover";
 
 
 interface InfoPopoverProps {
@@ -10,17 +10,12 @@ interface InfoPopoverProps {
     title?: ReactNode;
     children?: ReactNode;
     iconClassName?: string;
-    description?: ReactNode;
-    triggerClassName?: string;
-    contentClassName?: string;
     side?: ComponentProps<typeof PopoverContent>["side"];
     align?: ComponentProps<typeof PopoverContent>["align"];
 }
 
 
-export const InfoPopover = (props: InfoPopoverProps) => {
-    const { label, title, children, description, align, side, iconClassName, triggerClassName, contentClassName } = props;
-
+export const InfoPopover = ({ label, title, children, align, side, iconClassName }: InfoPopoverProps) => {
     return (
         <Popover>
             <PopoverTrigger
@@ -30,7 +25,7 @@ export const InfoPopover = (props: InfoPopoverProps) => {
                         type="button"
                         variant="ghost"
                         aria-label={label}
-                        className={cn("inline-flex cursor-help opacity-70 hover:opacity-100", triggerClassName)}
+                        className="inline-flex cursor-help opacity-70 hover:opacity-100"
                     />
                 }
             >
@@ -39,15 +34,10 @@ export const InfoPopover = (props: InfoPopoverProps) => {
                     className={cn("size-4", iconClassName)}
                 />
             </PopoverTrigger>
-            <PopoverContent className={cn("w-80 p-4", contentClassName)} align={align} side={side}>
-                {(title || description) &&
+            <PopoverContent className="w-80 p-4" align={align} side={side}>
+                {title &&
                     <PopoverHeader>
-                        {title && <PopoverTitle>{title}</PopoverTitle>}
-                        {description &&
-                            <PopoverDescription className="font-medium">
-                                {description}
-                            </PopoverDescription>
-                        }
+                        <PopoverTitle>{title}</PopoverTitle>
                     </PopoverHeader>
                 }
                 {children}

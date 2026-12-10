@@ -16,20 +16,9 @@ export const TREND_MEDIA_TYPES = [
 ] as const;
 
 
-const trendsActiveTabSchema = z.union([
-    z.literal("all"),
-    z.enum(TREND_MEDIA_TYPES),
-]);
-
-const profileActiveTabSchema = z.union([
-    z.literal("overview"),
-    z.enum(MediaType),
-]);
-
-const mediaActiveTabSchema = z.union([
-    z.literal("all"),
-    z.enum(MediaType),
-]);
+const createActiveTabSearchSchema = <TValue extends string>(tabSchema: z.ZodType<TValue, TValue>, fallback: NoInfer<TValue>) => z.object({
+    activeTab: tabSchema.optional().default(() => fallback).catch(() => fallback),
+});
 
 
 const optionalAdvancedTextSchema = z.preprocess((value) => {
@@ -227,9 +216,10 @@ const urlAdvancedSearchFiltersSchema = z.discriminatedUnion("provider", [
 ]);
 
 
-export const profileSearchSchema = z.object({
-    activeTab: profileActiveTabSchema.optional().default("overview").catch("overview"),
-});
+export const profileSearchSchema = createActiveTabSearchSchema(
+    z.union([z.literal("overview"), z.enum(MediaType)]),
+    "overview",
+);
 
 
 export const profileHeaderSearchSchema = z.object({
@@ -237,19 +227,22 @@ export const profileHeaderSearchSchema = z.object({
 });
 
 
-export const mediaTabSearchSchema = z.object({
-    activeTab: mediaActiveTabSchema.optional().default("all").catch("all"),
-});
+export const mediaTabSearchSchema = createActiveTabSearchSchema(
+    z.union([z.literal("all"), z.enum(MediaType)]),
+    "all",
+);
 
 
-export const achievementTabSearchSchema = z.object({
-    activeTab: z.union([z.literal("all"), z.literal("pinned"), z.enum(AchievementCategory)]).optional().default("all").catch("all"),
-});
+export const achievementTabSearchSchema = createActiveTabSearchSchema(
+    z.union([z.literal("all"), z.literal("pinned"), z.enum(AchievementCategory)]),
+    "all",
+);
 
 
-export const trendsSearchSchema = z.object({
-    activeTab: trendsActiveTabSchema.optional().default("all").catch("all"),
-});
+export const trendsSearchSchema = createActiveTabSearchSchema(
+    z.union([z.literal("all"), z.enum(TREND_MEDIA_TYPES)]),
+    "all",
+);
 
 
 export const globalSearchSchema = z.object({

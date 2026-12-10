@@ -1,5 +1,29 @@
 # Changelog
 
+## [4.13.0](https://github.com/vincedelmas/MyLists/compare/v4.12.0...v4.13.0) (2026-12-10)
+
+
+### Features
+
+* **admin:** add 12-month media activity trends and grouped lists media mix chart ([7eafeff](https://github.com/vincedelmas/MyLists/commit/7eafeff6192ae55ee07078aa0e838fc8ffd0b894))
+* **admin:** default runtime log browser to errors and warnings ([f7abed5](https://github.com/vincedelmas/MyLists/commit/f7abed56dfed840c6480b655afc449bf011b91d3))
+* **tasks:** auto-lock media returning 404 during bulk refresh ([94b9455](https://github.com/vincedelmas/MyLists/commit/94b94556402e6b83ba8036113a218b587b85a81c))
+
+
+### Performance Improvements
+
+* **tasks:** parallelize independent refresh providers and image cleanup ([a5aeab3](https://github.com/vincedelmas/MyLists/commit/a5aeab37851ad39d3cc899628ae8ed382a2ab08d))
+
+
+### Code Refactoring
+
+* **admin:** simplify task history table and archive trace UI ([6685ef0](https://github.com/vincedelmas/MyLists/commit/6685ef09d901f125f773f7d8de9bc0ccd7501b03))
+* reduce codebase size across server domains, UI components, and deps ([9d523af](https://github.com/vincedelmas/MyLists/commit/9d523af9cbca9398aaae8f76b68e68f3bbe965b7))
+* remove dead code, unused props, oversized payloads, and fix type bugs ([72e0214](https://github.com/vincedelmas/MyLists/commit/72e0214427bcc7213010e1ab63ce9d05c2b6a322))
+* **tasks:** drive CLI from JSON Schema, simplify admin task form, and drop dead metadata ([b03df03](https://github.com/vincedelmas/MyLists/commit/b03df037f622a8d0b145cb7390b14c6315a4127f))
+* **tasks:** flatten single-step tasks and rename flush-api-monitoring ([6198f66](https://github.com/vincedelmas/MyLists/commit/6198f66a1c9145b483feaefed62e1977b4b70643))
+* **tasks:** polish trace alignment, skip books in bulk refresh, and parallelize IO tasks ([6b266fd](https://github.com/vincedelmas/MyLists/commit/6b266fd6ae0e79f1f3926c272f720cb10d8e53bc))
+
 ## [4.12.0](https://github.com/vincedelmas/MyLists/compare/v4.11.0...v4.12.0) (2026-12-09)
 
 

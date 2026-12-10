@@ -19,7 +19,6 @@ import {removeUnusedProfileImagesTask} from "@/lib/server/tasks/definitions/remo
 
 export const maintenanceTask = defineTask({
     name: "maintenance" as const,
-    visibility: "admin",
     description: "Run all daily maintenance tasks in sequence",
     inputSchema: z.object({}),
     handler: async (ctx, input) => {

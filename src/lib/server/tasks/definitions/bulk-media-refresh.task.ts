@@ -10,7 +10,6 @@ const REFRESHABLE_TYPES = [MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, 
 
 export const bulkMediaRefreshTask = defineTask({
     name: "bulk-media-refresh" as const,
-    visibility: "admin",
     description: "Bulk refresh media data from API providers",
     inputSchema: z.object({
         limit: z.coerce.number().positive().optional().describe("Maximum items to process per type"),

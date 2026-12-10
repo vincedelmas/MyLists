@@ -5,7 +5,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 
 export const deleteNonActivatedUsersTask = defineTask({
     name: "delete-non-activated-users" as const,
-    visibility: "admin",
     description: "Delete user accounts never activated (> 1 week)",
     inputSchema: z.object({}),
     handler: async (ctx) => {

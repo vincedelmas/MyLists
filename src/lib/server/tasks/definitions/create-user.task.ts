@@ -7,7 +7,6 @@ import {usernameSchema} from "@/lib/schemas/common.schema";
 
 
 export const createUserTask = defineTask({
-    visibility: "admin",
     name: "create-user" as const,
     description: "Create a new user account",
     inputSchema: z.object({

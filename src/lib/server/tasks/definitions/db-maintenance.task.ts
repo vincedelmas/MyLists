@@ -5,7 +5,6 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 
 export const dbMaintenanceTask = defineTask({
     name: "db-maintenance" as const,
-    visibility: "admin",
     description: "WAL checkpoint, Vacuum, and Analyze on the db",
     inputSchema: z.object({}),
     handler: async (ctx) => {

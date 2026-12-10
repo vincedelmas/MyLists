@@ -6,7 +6,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 
 export const lockOldMoviesTask = defineTask({
     name: "lock-old-movies" as const,
-    visibility: "admin",
     description: "Lock movies older than 6 months to prevent edits",
     inputSchema: z.object({}),
     handler: async (ctx) => {

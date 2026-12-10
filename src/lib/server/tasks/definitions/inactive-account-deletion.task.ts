@@ -11,7 +11,6 @@ import {signCookieValue} from "@/lib/server/core/signed-cookies";
 
 export const inactiveAccountDeletionTask = defineTask({
     name: "inactive-account-deletion" as const,
-    visibility: "admin",
     description: "Warn and delete accounts inactive for 2 years",
     inputSchema: z.object({
         maxEmailsPerRun: z.coerce.number().int().positive().max(500).default(100),

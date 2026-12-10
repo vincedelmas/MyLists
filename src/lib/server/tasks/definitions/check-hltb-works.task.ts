@@ -5,7 +5,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 
 export const checkHltbWorksTask = defineTask({
     name: "check-hltb-works" as const,
-    visibility: "admin",
     description: "Verify HLTB API integration is working",
     inputSchema: z.object({}),
     handler: async (ctx) => {

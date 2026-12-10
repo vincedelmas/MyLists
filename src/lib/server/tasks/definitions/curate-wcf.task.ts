@@ -5,7 +5,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 
 export const curateWCFTask = defineTask({
     name: "curate-which-came-first" as const,
-    visibility: "admin",
     description: "Refresh the popular media pool used by Which Came First",
     inputSchema: z.object({}),
     handler: async (ctx) => {

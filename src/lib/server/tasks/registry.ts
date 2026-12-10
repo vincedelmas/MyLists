@@ -54,16 +54,10 @@ export const getTask = (name: string) => {
 };
 
 
-export const getAllTasks = () => {
-    return Object.values(taskRegistry);
-};
-
-
 export const getAllTasksMetadata = (): TaskMetadata[] => {
-    return getAllTasks().map((task) => ({
+    return Object.values(taskRegistry).map((task) => ({
         name: task.name,
-        visibility: task.visibility,
         description: task.description,
         inputSchema: z.toJSONSchema(task.inputSchema, { io: "input" }) as TaskMetadata["inputSchema"],
     }));
-}
+};

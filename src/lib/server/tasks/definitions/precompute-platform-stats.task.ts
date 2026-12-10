@@ -8,7 +8,6 @@ import {getPlatformStatsCacheKey, ONE_DAY_CACHE_TTL_MS} from "@/lib/server/core/
 
 export const precomputePlatformStatsTask = defineTask({
     name: "precompute-platform-stats" as const,
-    visibility: "admin",
     description: "Pre-cache platform stats (overview and media types)",
     inputSchema: z.object({}),
     handler: async (ctx) => {

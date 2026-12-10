@@ -8,7 +8,6 @@ import {MediaMaintenanceRepository} from "@/lib/server/domain/maintenance/media-
 
 export const removeUnusedMediaCoversTask = defineTask({
     name: "remove-unused-media-covers" as const,
-    visibility: "admin",
     description: "Delete cover files not referenced in db",
     inputSchema: z.object({
         dryRun: z.boolean().optional().describe("Log files to delete without actually deleting"),

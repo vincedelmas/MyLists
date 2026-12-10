@@ -1,7 +1,5 @@
-export type TaskVisibility = "admin" | "user";
-export type TaskFormValues = Record<string, any>;
+export type TaskTrigger = "cron/cli" | "dashboard";
 export type TaskStatus = "completed" | "failed" | "partial";
-export type TaskTrigger = "user" | "cron/cli" | "dashboard";
 type TaskInputValue = string | number | boolean | null | TaskInputValue[] | { [key: string]: TaskInputValue | undefined };
 
 
@@ -67,6 +65,5 @@ type TaskInputSchema = TaskInputProperty & {
 export type TaskMetadata = {
     name: string;
     description: string;
-    visibility: TaskVisibility;
     inputSchema: TaskInputSchema;
-}
+};

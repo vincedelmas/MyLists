@@ -7,7 +7,6 @@ import {withTransaction} from "@/lib/server/database/async-storage";
 
 export const computeUsersStatsTask = defineTask({
     name: "compute-users-stats" as const,
-    visibility: "admin",
     description: "Recompute pre-computed stats for all users or specific users",
     inputSchema: z.object({
         userIds: z.array(z.number().int().positive()).optional().describe("User IDs to recompute (all users if omitted)"),

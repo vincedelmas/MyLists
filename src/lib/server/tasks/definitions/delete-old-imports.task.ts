@@ -6,7 +6,6 @@ import {IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 
 export const deleteOldImportsTask = defineTask({
     name: "delete-old-imports" as const,
-    visibility: "admin",
     description: `Delete finished import jobs older than ${IMPORT_RETENTION_DAYS} days`,
     inputSchema: z.object({}),
     handler: async (ctx) => {

@@ -241,11 +241,16 @@ export const postAdminTriggerTask = createServerFn({ method: "POST" })
         const task = getTask(taskName);
         if (!task) throw new FormattedError(`Task ${taskName} not found.`);
 
-        const result = task.inputSchema.parse(input);
+        const parsed = task.inputSchema.safeParse(input);
+        if (!parsed.success) {
+            const issue = parsed.error.issues[0];
+            const path = issue.path.length ? `${issue.path.join(".")}: ` : "";
+            throw new FormattedError(`${path}${issue.message}`);
+        }
 
         await runTask({
             taskName: task.name,
-            input: result as any,
+            input: parsed.data as any,
             triggeredBy: "dashboard",
         });
     });

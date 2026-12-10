@@ -8,7 +8,6 @@ import {MediaMaintenanceRepository} from "@/lib/server/domain/maintenance/media-
 
 export const removeAllOrphansMediaTask = defineTask({
     name: "remove-all-orphans-media" as const,
-    visibility: "admin",
     description: "Remove media items not in any user's list and collections",
     inputSchema: z.object({}),
     handler: async (ctx) => {

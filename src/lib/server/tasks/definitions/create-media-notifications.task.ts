@@ -6,7 +6,6 @@ import {RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/lib/media-definitions/definiti
 
 export const createMediaNotificationsTask = defineTask({
     name: "create-media-notifications" as const,
-    visibility: "admin",
     description: "Create and send notifications for upcoming media releases",
     inputSchema: z.object({}),
     handler: async (ctx) => {

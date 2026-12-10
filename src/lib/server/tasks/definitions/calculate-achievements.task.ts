@@ -7,7 +7,6 @@ import {getPlatformStatsCacheKey} from "@/lib/server/core/cache-keys";
 
 export const calculateAchievementsTask = defineTask({
     name: "calculate-achievements" as const,
-    visibility: "admin",
     description: "Calculate achievements and rarity for all users",
     inputSchema: z.object({
         categories: z.array(z.enum(AchievementCategory)).optional().describe("Categories to calculate (all if omitted)"),

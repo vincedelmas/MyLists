@@ -201,14 +201,16 @@ export function TaskRunSheet({ run, onClose }: { run: TaskResult; onClose: () =>
                                             aria-expanded={span.depth > 0 && span.hasChildren ? isExpanded : undefined}
                                             className={cn(
                                                 "grid w-full grid-cols-[minmax(120px,1.25fr)_minmax(72px,0.85fr)_52px] items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-muted/50",
-                                                span.id === activeSpan.id && "bg-primary/10 shadow-[inset_2px_0_0_var(--primary)]",
+                                                span.id === activeSpan.id && "bg-muted/75 shadow-[inset_2px_0_0_var(--primary)]",
                                             )}
                                         >
                                             <span className="flex min-w-0 items-center gap-1.5" style={span.depth > 1 ? { paddingLeft: `${(span.depth - 1) * 14}px` } : undefined}>
                                                 {span.depth > 0 && (span.hasChildren ?
                                                     <ChevronDown className={cn("size-3 shrink-0 text-muted-foreground transition-transform", !isExpanded && "-rotate-90")}/>
-                                                    :
-                                                    <span className="mb-1 h-3 w-2.5 shrink-0 rounded-bl border-b border-l border-border"/>
+                                                    : span.depth > 1 ?
+                                                        <span className="mb-1 h-3 w-2.5 shrink-0 rounded-bl border-b border-l border-border"/>
+                                                        :
+                                                        <span className="w-3 shrink-0"/>
                                                 )}
                                                 <span className={cn("size-1.5 shrink-0 rounded-full", barColor)}/>
                                                 <span title={span.name} className={cn("truncate", span.depth === 0 ? "font-semibold" : "font-medium")}>{span.name}</span>

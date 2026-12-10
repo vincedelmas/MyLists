@@ -114,7 +114,7 @@ export function TaskArchive({ tasks }: { tasks: TaskResult[] }) {
                                 }
                                 <div className={cn(
                                     "flex items-center transition-colors hover:bg-muted/50",
-                                    isSelected && "bg-primary/10 shadow-[inset_2px_0_0_var(--primary)]",
+                                    isSelected && "bg-muted/75 shadow-[inset_2px_0_0_var(--primary)]",
                                 )}>
                                     <button
                                         type="button"

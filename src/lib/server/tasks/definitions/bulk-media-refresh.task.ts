@@ -5,6 +5,7 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 
 
 const TMDB_TYPES = new Set<MediaType>([MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME]);
+const REFRESHABLE_TYPES = [MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GAMES, MediaType.MANGA] as const;
 
 
 export const bulkMediaRefreshTask = defineTask({
@@ -13,14 +14,14 @@ export const bulkMediaRefreshTask = defineTask({
     description: "Bulk refresh media data from API providers",
     inputSchema: z.object({
         limit: z.coerce.number().positive().optional().describe("Maximum items to process per type"),
-        mediaTypes: z.array(z.enum(MediaType)).optional().describe("Media types to refresh (all if omitted)"),
+        mediaTypes: z.array(z.enum(REFRESHABLE_TYPES)).optional().describe("Media types to refresh (all if omitted)"),
     }),
     handler: async (ctx, input) => {
         const container = await getContainer();
         const registry = container.registries.ingestionServices;
 
         const mediaTypes = input.mediaTypes;
-        const typesToProcess = mediaTypes && mediaTypes.length > 0 ? mediaTypes : Object.values(MediaType);
+        const typesToProcess: readonly MediaType[] = mediaTypes && mediaTypes.length > 0 ? mediaTypes : REFRESHABLE_TYPES;
 
         const refreshMediaType = (mediaType: MediaType) => ctx.step(`refresh-${mediaType}`, async () => {
             let processedCount = 0;

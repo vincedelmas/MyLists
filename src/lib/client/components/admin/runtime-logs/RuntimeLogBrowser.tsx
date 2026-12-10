@@ -23,9 +23,12 @@ interface RuntimeLogBrowserProps {
 }
 
 
+const defaultLogLevels: LogLevel[] = ["fatal", "error", "warn"];
+
+
 export function RuntimeLogBrowser({ files, onRefreshFiles, isRefreshingFiles, isFilesRefreshError }: RuntimeLogBrowserProps) {
     const queryClient = useQueryClient();
-    const [enabledLevels, setEnabledLevels] = useState<LogLevel[]>(logLevels);
+    const [enabledLevels, setEnabledLevels] = useState<LogLevel[]>(defaultLogLevels);
     const [requestedFileName, setRequestedFileName] = useState<string | undefined>(() => files[0]?.fileName);
 
     const selectedFile = files.find(file => file.fileName === requestedFileName) ?? files[0];

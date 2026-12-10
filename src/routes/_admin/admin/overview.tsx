@@ -88,9 +88,10 @@ function OverviewPage() {
                                     note: `${formatNumber(apiData.newUsers.comparedToLastMonth, { signDisplay: "exceptZero" })} compared to last month`,
                                 },
                                 {
-                                    label: "Active users this month",
+                                    label: "Users seen this month",
                                     icon: <UserCheck className="size-4"/>,
                                     value: formatNumber(apiData.usersSeenThisMonth.count),
+                                    note: "Connected at least once",
                                 },
                                 {
                                     label: "Score ratings",

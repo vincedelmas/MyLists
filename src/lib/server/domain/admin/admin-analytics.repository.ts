@@ -5,43 +5,63 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {paginate, resolveSorting} from "@/lib/server/database/pagination";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
-import {and, asc, count, countDistinct, desc, eq, gte, like, lt, or, sql} from "drizzle-orm";
-import {collectionItems, collections, dynamicLists, user} from "@/lib/server/database/schema";
+import {asc, count, countDistinct, desc, eq, gte, like, or, sql} from "drizzle-orm";
+import {collectionItems, collections, dynamicLists, user, userMediaUpdate} from "@/lib/server/database/schema";
 import {getCollectionMediaTypesSelection} from "@/lib/server/domain/collections/collections.queries";
 
 
 export class AdminAnalyticsRepository {
-    static async getUserMediaAddedAndUpdated(mediaType: MediaType) {
-        const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    static getMonthlyMediaAdded(windowStart: string) {
+        return ALL_MEDIA_TYPES.flatMap((mediaType) => {
+            const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+            const monthExpr = sql<string>`strftime('%Y-%m', ${listTable.addedAt})`;
 
-        const [addedThisMonth] = await getDbClient()
-            .select({ count: count() })
-            .from(listTable)
-            .where(gte(listTable.addedAt, sql`date('now', 'start of month')`));
+            return getDbClient()
+                .select({ month: monthExpr.as("month"), count: count().as("count") })
+                .from(listTable)
+                .where(gte(listTable.addedAt, windowStart))
+                .groupBy(monthExpr)
+                .all()
+                .map((row) => ({ mediaType, month: row.month, count: Number(row.count) }));
+        });
+    }
 
-        const [addedLastMonth] = await getDbClient()
-            .select({ count: count() })
-            .from(listTable)
-            .where(and(
-                gte(listTable.addedAt, sql`date('now', '-1 month', 'start of month')`),
-                lt(listTable.addedAt, sql`date('now', 'start of month')`)
-            ));
+    static getMonthlyMediaUpdates(windowStart: string) {
+        const monthExpr = sql<string>`strftime('%Y-%m', ${userMediaUpdate.timestamp})`;
 
-        const [updatedThisMonth] = await getDbClient()
-            .select({ count: countDistinct(listTable.mediaId) })
-            .from(listTable)
-            .where(gte(listTable.lastUpdated, sql`date('now', 'start of month')`));
+        return getDbClient()
+            .select({
+                month: monthExpr.as("month"),
+                mediaType: userMediaUpdate.mediaType,
+                count: count().as("count"),
+            })
+            .from(userMediaUpdate)
+            .where(gte(userMediaUpdate.timestamp, windowStart))
+            .groupBy(monthExpr, userMediaUpdate.mediaType)
+            .all()
+            .map((row) => ({ mediaType: row.mediaType, month: row.month, count: Number(row.count) }));
+    }
 
-        return {
-            added: {
-                thisMonth: addedThisMonth?.count || 0,
-                lastMonth: addedLastMonth?.count || 0,
-                comparedToLastMonth: (addedThisMonth?.count || 0) - (addedLastMonth?.count || 0),
-            },
-            updated: {
-                thisMonth: updatedThisMonth?.count || 0,
-            }
-        };
+    static getMonthlyActiveMediaUsers(windowStart: string) {
+        const unionParts = [
+            sql`SELECT strftime('%Y-%m', ${userMediaUpdate.timestamp}) AS month, ${userMediaUpdate.userId} AS user_id
+                FROM ${userMediaUpdate}
+                WHERE ${userMediaUpdate.timestamp} >= ${windowStart}`,
+            ...ALL_MEDIA_TYPES.map((mediaType) => {
+                const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+                return sql`SELECT strftime('%Y-%m', ${listTable.addedAt}) AS month, ${listTable.userId} AS user_id
+                    FROM ${listTable}
+                    WHERE ${listTable.addedAt} >= ${windowStart}`;
+            }),
+        ];
+
+        const results = getDbClient().all<{ month: string; users: number }>(sql`
+            SELECT month, COUNT(*) AS users
+            FROM (${sql.join(unionParts, sql` UNION `)})
+            GROUP BY month
+        `);
+
+        return results.map((row) => ({ month: row.month, users: Number(row.users) }));
     }
 
     static async getCollectionsOverview() {

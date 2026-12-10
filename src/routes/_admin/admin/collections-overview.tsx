@@ -1,4 +1,3 @@
-import {getThemeColor} from "@/lib/client/theme";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -13,7 +12,6 @@ import {DataBarChart} from "@/lib/client/components/charts/DataBarChart";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {Copy, Eye, FolderKanban, Heart, ListFilter, Users} from "lucide-react";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {MainThemeIcon, PrivacyIcon} from "@/lib/client/components/general/MainIcons";
@@ -266,30 +264,31 @@ function AdminListsActivityPage() {
                     title="Media mix"
                     emptyMessage="No media types to display yet."
                     hasData={mediaDistribution.some(row => row.count > 0)}
-                    summary={mediaDistribution.map(row => ({ label: `${row.listType} · ${capitalize(row.mediaType)}`, value: formatNumber(row.count) }))}
-                    description="Mixed collections & dynamic contribute to each selected type."
+                    summary={mediaDistribution.map(row => ({ label: `${capitalize(row.mediaType)} · ${row.listType}`, value: formatNumber(row.count) }))}
+                    description="Collections vs dynamic lists per media type."
                 >
-                    <div className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Media types legend">
-                        {ALL_MEDIA_TYPES.map(mediaType =>
-                            <span key={mediaType} className="flex items-center gap-1.5 capitalize">
-                                <MainThemeIcon type={mediaType} size={14}/>
-                                {mediaType}
-                            </span>
-                        )}
+                    <div className="mb-4 flex flex-wrap gap-4 text-xs text-muted-foreground" aria-label="List types legend">
+                        <span className="flex items-center gap-2">
+                            <span className="size-2 rounded-full bg-brand"/>
+                            Collections
+                        </span>
+                        <span className="flex items-center gap-2">
+                            <span className="size-2 rounded-full bg-muted-foreground"/>
+                            Dynamic lists
+                        </span>
                     </div>
                     <DataBarChart
                         y="count"
-                        x="listType"
+                        x="mediaType"
+                        z="listType"
                         height={300}
-                        z="mediaType"
-                        mode="stacked"
+                        mode="grouped"
                         integerYTicks={true}
                         data={mediaDistribution}
-                        seriesOrder={[...ALL_MEDIA_TYPES]}
-                        tooltipSeriesFormatter={capitalize}
+                        xFormatter={value => capitalize(String(value))}
                         tooltipValueFormatter={formatNumber}
-                        fill={row => getThemeColor(row.mediaType)}
-                        ariaLabel="Media types across collections and dynamic lists"
+                        fill={row => row.listType === "Collections" ? "var(--brand)" : "var(--muted-foreground)"}
+                        ariaLabel="Collections and dynamic lists per media type"
                     />
                 </ChartCard>
             </div>

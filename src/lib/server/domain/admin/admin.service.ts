@@ -2,7 +2,9 @@ import {MediaType} from "@/lib/utils/enums";
 import type {SearchType} from "@/lib/schemas";
 import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
+import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {withTransaction} from "@/lib/server/database/async-storage";
+import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {StatsService} from "@/lib/server/domain/stats/stats.service";
 import {AccountService} from "@/lib/server/domain/account/account.service";
 import {getMcpConnectedUsers} from "@/lib/server/domain/mcp/mcp.repository";
@@ -154,22 +156,53 @@ export class AdminService {
     }
 
     async getMediaOverview() {
-        const mediaStats = await Promise.all(Object.values(MediaType).map(async (mediaType) => {
-            const { added, updated } = await AdminAnalyticsRepository.getUserMediaAddedAndUpdated(mediaType);
-            return { mediaType, added, updated };
-        }));
+        const now = new Date();
+        const months = Array.from({ length: 12 }, (_v, idx) => {
+            const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + idx, 1));
+            return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+        });
 
-        const addedThisMonth = mediaStats.reduce((sum, { added }) => sum + added.thisMonth, 0);
-        const addedLastMonth = mediaStats.reduce((sum, { added }) => sum + added.lastMonth, 0);
-        const updatedThisMonth = mediaStats.reduce((sum, { updated }) => sum + updated.thisMonth, 0);
+        const windowStart = `${months[0]}-01`;
+        const currentMonth = months[11];
+        const previousMonth = months[10];
+
+        const addedRows = AdminAnalyticsRepository.getMonthlyMediaAdded(windowStart);
+        const updateRows = AdminAnalyticsRepository.getMonthlyMediaUpdates(windowStart);
+        const activeUserRows = AdminAnalyticsRepository.getMonthlyActiveMediaUsers(`${previousMonth}-01`);
+
+        const addedMap = new Map(addedRows.map(r => [`${r.month}|${r.mediaType}`, r.count]));
+        const updatesMap = new Map(updateRows.map(r => [`${r.month}|${r.mediaType}`, r.count]));
+        const activeUsersMap = new Map(activeUserRows.map(r => [r.month, r.users]));
+
+        const monthlyAdded = months.flatMap(month => {
+            const label = formatMonthYear(month);
+            return ALL_MEDIA_TYPES.map(mediaType => ({ month: label, mediaType, count: addedMap.get(`${month}|${mediaType}`) ?? 0 }));
+        });
+        const monthlyUpdates = months.flatMap(month => {
+            const label = formatMonthYear(month);
+            return ALL_MEDIA_TYPES.map(mediaType => ({ month: label, mediaType, count: updatesMap.get(`${month}|${mediaType}`) ?? 0 }));
+        });
+
+        const sumMonth = (rows: Array<{ month: string; count: number }>, month: string) => {
+            return rows.reduce((sum, r) => (r.month === month ? sum + r.count : sum), 0);
+        };
+
+        const totalUpdates12m = updateRows.reduce((sum, r) => sum + r.count, 0);
+        const activeMonths = Math.max(1, new Set(updateRows.map(r => r.month)).size);
 
         return {
-            addedThisMonth,
-            addedLastMonth,
-            updatedThisMonth,
-            addedComparedToLastMonth: addedThisMonth - addedLastMonth,
-            addedPerMediaType: mediaStats.map(({ mediaType, added }) => ({ mediaType, ...added })),
-            updatedPerMediaType: mediaStats.map(({ mediaType, updated }) => ({ mediaType, ...updated })),
+            previousMonthLabel: formatMonthYear(previousMonth),
+            summary: {
+                addedThisMonth: sumMonth(addedRows, currentMonth),
+                addedLastMonth: sumMonth(addedRows, previousMonth),
+                updatesThisMonth: sumMonth(updateRows, currentMonth),
+                updatesLastMonth: sumMonth(updateRows, previousMonth),
+                activeMediaUsersThisMonth: activeUsersMap.get(currentMonth) ?? 0,
+                activeMediaUsersLastMonth: activeUsersMap.get(previousMonth) ?? 0,
+                avgMonthlyUpdates: Math.round(totalUpdates12m / activeMonths),
+            },
+            monthlyAdded,
+            monthlyUpdates,
         };
     }
 

@@ -18,18 +18,16 @@ export const removeUnusedMediaCoversTask = defineTask({
         const baseUploadsLocation = serverEnv.BASE_UPLOADS_LOCATION;
         const typesToProcess = input.mediaTypes?.length ? input.mediaTypes : Object.values(MediaType);
 
-        for (const mediaType of typesToProcess) {
-            await runImageCleanupStep({
-                ctx,
-                label: mediaType,
-                dryRun: input.dryRun,
-                baseUploadsLocation,
-                dirName: `${mediaType}-covers`,
-                getDbFilenames: async () => [
-                    ...await MediaMaintenanceRepository.getCoverFilenames(mediaType),
-                    ...await MediaMaintenanceRepository.getCustomCoverFilenames(mediaType),
-                ],
-            });
-        }
+        await Promise.all(typesToProcess.map(mediaType => runImageCleanupStep({
+            ctx,
+            label: mediaType,
+            dryRun: input.dryRun,
+            baseUploadsLocation,
+            dirName: `${mediaType}-covers`,
+            getDbFilenames: async () => [
+                ...await MediaMaintenanceRepository.getCoverFilenames(mediaType),
+                ...await MediaMaintenanceRepository.getCustomCoverFilenames(mediaType),
+            ],
+        })));
     },
 });

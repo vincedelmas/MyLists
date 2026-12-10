@@ -1,4 +1,5 @@
 import {logger} from "@/lib/server/core/logger";
+import {AsyncLocalStorage} from "node:async_hooks";
 import {TaskName} from "@/lib/server/tasks/registry";
 import {TaskLog, TaskResult, TaskStatus, TaskStep, TaskTrigger} from "@/lib/types/tasks.types";
 
@@ -33,12 +34,12 @@ export const createTaskContext = ({ taskId, taskName, triggeredBy }: TaskContext
 
     const logs: TaskLog[] = [];
     const steps: TaskStep[] = [];
-    const stepStack: TaskStep[] = [];
     const stepsWithErrors = new WeakSet<TaskStep>();
+    const stepStorage = new AsyncLocalStorage<TaskStep>();
     const metrics: Record<string, number | string> = {};
 
     const addLog = (level: "info" | "warn" | "error", message: string, data?: Record<string, any>) => {
-        const currentStep = stepStack.at(-1);
+        const currentStep = stepStorage.getStore();
 
         if (process.env.NODE_ENV !== "test") {
             taskLogger[level]({ step: currentStep?.name, ...data }, message);
@@ -75,7 +76,7 @@ export const createTaskContext = ({ taskId, taskName, triggeredBy }: TaskContext
                 startedAt: new Date().toISOString(),
             };
 
-            const parentStep = stepStack.at(-1);
+            const parentStep = stepStorage.getStore();
             if (parentStep) {
                 parentStep.children ??= [];
                 parentStep.children.push(stepObj);
@@ -84,54 +85,53 @@ export const createTaskContext = ({ taskId, taskName, triggeredBy }: TaskContext
                 steps.push(stepObj);
             }
 
-            stepStack.push(stepObj);
+            return stepStorage.run(stepObj, async () => {
+                try {
+                    addLog("info", `Starting step: ${name}`);
+                    const result = await fn();
+                    stepObj.durationMs = Date.now() - stepStart;
+                    stepObj.finishedAt = new Date().toISOString();
 
-            try {
-                addLog("info", `Starting step: ${name}`);
-                const result = await fn();
-                stepObj.durationMs = Date.now() - stepStart;
-                stepObj.finishedAt = new Date().toISOString();
+                    const children = stepObj.children ?? [];
+                    const hasFailedChildren = children.some(c => c.status === "failed");
+                    const hasPartialChildren = children.some(c => c.status === "partial");
 
-                const children = stepObj.children ?? [];
-                const hasFailedChildren = children.some(c => c.status === "failed");
-                const hasPartialChildren = children.some(c => c.status === "partial");
+                    if (hasFailedChildren) {
+                        stepObj.status = children.every(c => c.status === "failed") ? "failed" : "partial";
+                    }
+                    else if (stepsWithErrors.has(stepObj) || hasPartialChildren) {
+                        stepObj.status = "partial";
+                    }
 
-                if (hasFailedChildren) {
-                    stepObj.status = children.every(c => c.status === "failed") ? "failed" : "partial";
+                    addLog("info", `Completed step: ${name}`, { durationMs: stepObj.durationMs, ...stepObj.metrics });
+                    return result;
                 }
-                else if (stepsWithErrors.has(stepObj) || hasPartialChildren) {
-                    stepObj.status = "partial";
+                catch (err) {
+                    const errorMessage = err instanceof Error ? err.message : String(err);
+
+                    stepObj.status = "failed";
+                    stepObj.error = errorMessage;
+                    stepObj.durationMs = Date.now() - stepStart;
+                    stepObj.finishedAt = new Date().toISOString();
+
+                    addLog("error", `Step failed: ${name}`, { error: errorMessage, durationMs: stepObj.durationMs });
+                    return undefined;
                 }
-
-                addLog("info", `Completed step: ${name}`, { durationMs: stepObj.durationMs, ...stepObj.metrics });
-                return result;
-            }
-            catch (err) {
-                const errorMessage = err instanceof Error ? err.message : String(err);
-
-                stepObj.status = "failed";
-                stepObj.error = errorMessage;
-                stepObj.durationMs = Date.now() - stepStart;
-                stepObj.finishedAt = new Date().toISOString();
-
-                addLog("error", `Step failed: ${name}`, { error: errorMessage, durationMs: stepObj.durationMs });
-                return undefined;
-            }
-            finally {
-                if (stepObj.children?.length === 0) {
-                    delete stepObj.children;
+                finally {
+                    if (stepObj.children?.length === 0) {
+                        delete stepObj.children;
+                    }
                 }
-                stepStack.pop();
-            }
+            });
         },
         metric: (key, value) => {
             metrics[key] = value;
-            const currentStep = stepStack.at(-1);
+            const currentStep = stepStorage.getStore();
             if (currentStep) currentStep.metrics[key] = value;
         },
         increment: (key, by = 1) => {
             metrics[key] = ((metrics[key] as number) || 0) + by;
-            const currentStep = stepStack.at(-1);
+            const currentStep = stepStorage.getStore();
             if (currentStep) currentStep.metrics[key] = ((currentStep.metrics[key] as number) || 0) + by;
         },
         info: (message, data) => addLog("info", message, data),

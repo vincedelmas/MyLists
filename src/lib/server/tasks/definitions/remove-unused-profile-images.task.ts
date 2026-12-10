@@ -21,15 +21,13 @@ export const removeUnusedProfileImagesTask = defineTask({
             { name: "profile-back-covers", getDbFilenames: () => profileService.getBackgroundImageFilenames() },
         ];
 
-        for (const step of cleanupSteps) {
-            await runImageCleanupStep({
-                ctx,
-                label: step.name,
-                dirName: step.name,
-                dryRun: input.dryRun,
-                baseUploadsLocation,
-                getDbFilenames: step.getDbFilenames,
-            });
-        }
+        await Promise.all(cleanupSteps.map(step => runImageCleanupStep({
+            ctx,
+            label: step.name,
+            dirName: step.name,
+            dryRun: input.dryRun,
+            baseUploadsLocation,
+            getDbFilenames: step.getDbFilenames,
+        })));
     },
 });

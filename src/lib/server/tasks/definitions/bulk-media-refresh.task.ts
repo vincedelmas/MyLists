@@ -4,6 +4,9 @@ import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
 
 
+const TMDB_TYPES = new Set<MediaType>([MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME]);
+
+
 export const bulkMediaRefreshTask = defineTask({
     name: "bulk-media-refresh" as const,
     visibility: "admin",
@@ -19,35 +22,45 @@ export const bulkMediaRefreshTask = defineTask({
         const mediaTypes = input.mediaTypes;
         const typesToProcess = mediaTypes && mediaTypes.length > 0 ? mediaTypes : Object.values(MediaType);
 
-        for (const mediaType of typesToProcess) {
-            await ctx.step(`refresh-${mediaType}`, async () => {
-                let processedCount = 0;
+        const refreshMediaType = (mediaType: MediaType) => ctx.step(`refresh-${mediaType}`, async () => {
+            let processedCount = 0;
 
-                const startTime = Date.now();
-                const ingestionService = registry.get(mediaType);
+            const startTime = Date.now();
+            const ingestionService = registry.get(mediaType);
 
-                for await (const result of ingestionService.bulkRefresh(input.limit)) {
-                    if (result.state === "fulfilled") {
-                        ctx.increment(`${mediaType}.success`);
-                    }
-                    else {
-                        ctx.increment(`${mediaType}.errors`);
-                        ctx.error(`Failed to refresh ${mediaType}`, { apiId: result.apiId, reason: result.reason });
-                    }
-
-                    processedCount += 1;
-                    if (input.limit && (processedCount >= input.limit)) {
-                        ctx.info(`Limit of ${input.limit} reached for ${mediaType}`);
-                        break;
-                    }
+            for await (const result of ingestionService.bulkRefresh(input.limit)) {
+                if (result.state === "fulfilled") {
+                    ctx.increment(`${mediaType}.success`);
+                }
+                else {
+                    ctx.increment(`${mediaType}.errors`);
+                    ctx.error(`Failed to refresh ${mediaType}`, { apiId: result.apiId, reason: result.reason });
                 }
 
-                const durationSecs = (Date.now() - startTime) / 1000;
-                const rps = durationSecs > 0 ? processedCount / durationSecs : 0;
+                processedCount += 1;
+                if (input.limit && (processedCount >= input.limit)) {
+                    ctx.info(`Limit of ${input.limit} reached for ${mediaType}`);
+                    break;
+                }
+            }
 
-                ctx.metric(`${mediaType}.total_processed`, processedCount);
-                ctx.metric(`${mediaType}.rps`, rps.toFixed(2));
-            });
-        }
+            const durationSecs = (Date.now() - startTime) / 1000;
+            const rps = durationSecs > 0 ? processedCount / durationSecs : 0;
+
+            ctx.metric(`${mediaType}.total_processed`, processedCount);
+            ctx.metric(`${mediaType}.rps`, rps.toFixed(2));
+        });
+
+        const tmdbTypes = typesToProcess.filter(t => TMDB_TYPES.has(t));
+        const otherTypes = typesToProcess.filter(t => !TMDB_TYPES.has(t));
+
+        await Promise.all([
+            (async () => {
+                for (const mediaType of tmdbTypes) {
+                    await refreshMediaType(mediaType);
+                }
+            })(),
+            ...otherTypes.map(refreshMediaType),
+        ]);
     },
 });

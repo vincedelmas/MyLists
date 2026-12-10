@@ -1,6 +1,6 @@
 import {toast} from "@/lib/client/components/ui/toast";
-import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/admin.types";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
+import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/lib/types/admin.types";
 import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {
@@ -17,6 +17,58 @@ import {
 
 
 export const useAdminImpersonateUserMutation = createMutationHook(postImpersonateUser, { invalidation: "none" });
+
+
+export const useAdminDeleteTaskMutation = createMutationHook(postAdminDeleteArchivedTask, { invalidation: "active" });
+
+
+export const useAdminUpdateYearRecapReleaseMutation = createMutationHook(postAdminUpdateYearRecapRelease, {
+    successToastMessage: "Year recap release updated.",
+    invalidateKeys: [adminYearRecapReleasesOptions.queryKey],
+});
+
+
+export const useAdminDismissBookCurationSuggestionMutation = createMutationHook(postAdminDismissBookCurationSuggestion, {
+    successToastMessage: "Suggestion dismissed.",
+    invalidateKeys: [["admin", "book-curation"]],
+});
+
+
+export const useAdminUpdateUserMutation = () => {
+    return useMutation({
+        mutationFn: postAdminUpdateUser,
+        meta: { invalidation: "active" },
+        onSuccess: (_data, variables) => {
+            if (variables.data.userId) {
+                if (variables.data.payload.deleteUser) {
+                    toast.add({ title: "User deleted successfully", type: "success" });
+                }
+                else {
+                    toast.add({ title: "User updated successfully", type: "success" });
+                }
+            }
+            else {
+                toast.add({ title: "Global flag updated successfully", type: "success" });
+            }
+        },
+    });
+};
+
+
+export const useAdminTriggerTaskMutation = (meta?: MutationMeta) => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: postAdminTriggerTask,
+        meta: { ...meta },
+        onSuccess: (_data, { data: { taskName } }) => {
+            toast.add({ title: `Task ${taskName} completed`, type: "success" });
+        },
+        onSettled: async () => {
+            await queryClient.invalidateQueries({ queryKey: adminArchivedTasksOptions.queryKey });
+        },
+    });
+};
 
 
 export const useAdminUpdateMediaCoverMutation = (onSuccess?: () => void) => {
@@ -78,54 +130,3 @@ export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMer
         },
     });
 };
-
-
-export const useAdminDismissBookCurationSuggestionMutation = createMutationHook(postAdminDismissBookCurationSuggestion, {
-    successToastMessage: "Suggestion dismissed.",
-    invalidateKeys: [["admin", "book-curation"]],
-});
-
-export const useAdminUpdateYearRecapReleaseMutation = createMutationHook(postAdminUpdateYearRecapRelease, {
-    successToastMessage: "Year recap release updated.",
-    invalidateKeys: [adminYearRecapReleasesOptions.queryKey],
-});
-
-
-export const useAdminUpdateUserMutation = () => {
-    return useMutation({
-        mutationFn: postAdminUpdateUser,
-        meta: { invalidation: "active" },
-        onSuccess: (_data, variables) => {
-            if (variables.data.userId) {
-                if (variables.data.payload.deleteUser) {
-                    toast.add({ title: "User deleted successfully", type: "success" });
-                }
-                else {
-                    toast.add({ title: "User updated successfully", type: "success" });
-                }
-            }
-            else {
-                toast.add({ title: "Global flag updated successfully", type: "success" });
-            }
-        },
-    });
-};
-
-
-export const useAdminTriggerTaskMutation = (meta?: MutationMeta) => {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: postAdminTriggerTask,
-        meta: { ...meta },
-        onSuccess: (_data, { data: { taskName } }) => {
-            toast.add({ title: `Task ${taskName} completed`, type: "success" });
-        },
-        onSettled: async () => {
-            await queryClient.invalidateQueries({ queryKey: adminArchivedTasksOptions.queryKey });
-        },
-    });
-};
-
-
-export const useAdminDeleteTaskMutation = createMutationHook(postAdminDeleteArchivedTask, { invalidation: "active" });

@@ -1,6 +1,6 @@
 import type {Tag} from "@/lib/types/media-common.types";
 import {type MediaType, TagAction} from "@/lib/utils/enums";
-import {hashKey, type Mutation, type QueryClient, type QueryFilters} from "@tanstack/react-query";
+import {hashKey, Mutation, QueryClient, QueryFilters} from "@tanstack/react-query";
 import {mediaDetailsOptions} from "@/lib/client/react-query/query-options/media.options";
 import type {ListPagination, UserMedia, UserMediaItem} from "@/lib/types/query.options.types";
 

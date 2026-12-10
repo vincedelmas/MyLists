@@ -6,6 +6,12 @@ import {createMutationHook} from "@/lib/client/react-query/query-mutations/creat
 import {postEditMediaDetails, refreshMediaDetails, resolveExternalMedia} from "@/lib/server/functions/media-details";
 
 
+export const useEditMediaMutation = createMutationHook(postEditMediaDetails);
+
+
+export const useResolveExternalMediaMutation = createMutationHook(resolveExternalMedia, { invalidation: "none" });
+
+
 export const useRefreshMediaMutation = (onSuccess?: () => void) => {
     return useMutation({
         mutationFn: refreshMediaDetails,
@@ -16,11 +22,6 @@ export const useRefreshMediaMutation = (onSuccess?: () => void) => {
         onSuccess: () => onSuccess?.(),
     });
 };
-
-
-export const useEditMediaMutation = createMutationHook(postEditMediaDetails);
-
-export const useResolveExternalMediaMutation = createMutationHook(resolveExternalMedia, { invalidation: "none" });
 
 
 export const useCreateBookMutation = () => {

@@ -1,4 +1,4 @@
-import {type MutationFunction, type MutationKey, type MutationMeta, type QueryKey, useMutation, useQueryClient} from "@tanstack/react-query";
+import {MutationFunction, MutationKey, MutationMeta, QueryKey, useMutation, useQueryClient} from "@tanstack/react-query";
 
 
 type CreateMutationHookOptions = MutationMeta & {
@@ -7,10 +7,7 @@ type CreateMutationHookOptions = MutationMeta & {
 };
 
 
-export const createMutationHook = <TData, TVariables>(
-    mutationFn: MutationFunction<TData, TVariables>,
-    options?: CreateMutationHookOptions,
-) => {
+export const createMutationHook = <TData, TVariables>(mutationFn: MutationFunction<TData, TVariables>, options?: CreateMutationHookOptions) => {
     const { mutationKey, invalidateKeys, ...defaultMeta } = options ?? {};
 
     if (!invalidateKeys?.length) {

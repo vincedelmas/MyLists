@@ -77,10 +77,12 @@ export const useRespondFollowRequest = createMutationHook(postRespondToFollowReq
     invalidateKeys: [notificationsCountOptions.queryKey, notificationsOptions(false, "social").queryKey],
 });
 
+
 export const useDeleteSocialNotif = createMutationHook(postDeleteSocialNotif, {
     invalidation: "none",
     invalidateKeys: [notificationsOptions(false, "social").queryKey],
 });
+
 
 export const useMarkAllNotifAsRead = createMutationHook(markAllNotifAsRead, {
     invalidation: "none",
@@ -108,13 +110,19 @@ export const useListSettingsMutation = createMutationHook(postMediaListSettings,
 });
 
 export const useProfileCustomMutation = createMutationHook(postProfileCustomSettings, { invalidation: "active" });
+
+
 export const useDownloadListAsCSVMutation = createMutationHook(getDownloadListAsCSV, { invalidation: "none" });
+
+
 export const useExportAllListsAsJsonMutation = createMutationHook(getExportAllListsAsJson, { invalidation: "none" });
+
 
 export const usePasswordSettingsMutation = createMutationHook(postPasswordSettings, {
     invalidation: "none",
     successToastMessage: "Your password has been updated.",
 });
+
 
 export const useDeleteAccountMutation = createMutationHook(postDeleteUserAccount, {
     invalidation: "none",

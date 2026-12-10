@@ -9,6 +9,11 @@ export type SocialProvider = "google" | "github";
 type AuthMutationError = Error & { code?: string };
 
 
+export const useDisconnectAppMutation = createMutationHook((clientId: string) => disconnectApp({ data: { clientId } }),
+    { invalidation: "active", successToastMessage: "App disconnected." },
+);
+
+
 export const useEmailLoginMutation = (meta?: MutationMeta) => {
     return useMutation<string | undefined, AuthMutationError, Login>({
         mutationFn: async (submitted) => {
@@ -43,17 +48,6 @@ export const useEmailRegistrationMutation = (callbackURL: string, meta?: Mutatio
 };
 
 
-export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorCallbackURL: string; newUserCallbackURL: string }, meta?: MutationMeta) => {
-    return useMutation<void, AuthMutationError, SocialProvider>({
-        mutationFn: async (provider) => {
-            const { error } = await authClient.signIn.social({ provider, ...callbacks });
-            if (error) throw error;
-        },
-        meta: { invalidation: "none", ...meta },
-    });
-};
-
-
 export const useResendVerificationEmailMutation = (callbackURL: string, meta?: MutationMeta) => {
     return useMutation<void, AuthMutationError, ForgotPassword>({
         mutationFn: async ({ email }) => {
@@ -67,12 +61,6 @@ export const useResendVerificationEmailMutation = (callbackURL: string, meta?: M
         },
     });
 };
-
-
-export const useDisconnectAppMutation = createMutationHook(
-    (clientId: string) => disconnectApp({ data: { clientId } }),
-    { invalidation: "active", successToastMessage: "App disconnected." },
-);
 
 
 export const useMcpConsentMutation = ({ oauthQuery, scopes, readOnly }: { oauthQuery: string; scopes: string[]; readOnly: boolean }) => {
@@ -90,5 +78,16 @@ export const useMcpConsentMutation = ({ oauthQuery, scopes, readOnly }: { oauthQ
         },
         meta: { invalidation: "none" },
         onSuccess: result => window.location.assign(result.url),
+    });
+};
+
+
+export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorCallbackURL: string; newUserCallbackURL: string }, meta?: MutationMeta) => {
+    return useMutation<void, AuthMutationError, SocialProvider>({
+        mutationFn: async (provider) => {
+            const { error } = await authClient.signIn.social({ provider, ...callbacks });
+            if (error) throw error;
+        },
+        meta: { invalidation: "none", ...meta },
     });
 };

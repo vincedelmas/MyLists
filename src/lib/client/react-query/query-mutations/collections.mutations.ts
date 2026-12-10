@@ -23,14 +23,32 @@ export const useCreateCollectionMutation = createMutationHook(postCreateCollecti
     invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
 });
 
+
 export const useUpdateCollectionMutation = createMutationHook(postUpdateCollection, {
     successToastMessage: "Collection updated successfully!",
 });
+
 
 export const useDeleteCollectionMutation = createMutationHook(postDeleteCollection, {
     successToastMessage: "Collection deleted successfully!",
     invalidateKeys: [["collections", "user"], ["collections", "community"], ["profile-pins"]],
 });
+
+
+export const useCopyCollectionMutation = createMutationHook(postCopyCollection, {
+    successToastMessage: "Collection copied successfully!",
+});
+
+
+export const useAddMediaToCollectionMutation = createMutationHook(postAddMediaToCollection, {
+    invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
+});
+
+
+export const useRemoveMediaFromCollectionMutation = createMutationHook(postRemoveMediaFromCollection, {
+    invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
+});
+
 
 export const useToggleCollectionLikeMutation = (collectionId: number) => {
     const queryClient = useQueryClient();
@@ -52,15 +70,3 @@ export const useToggleCollectionLikeMutation = (collectionId: number) => {
         },
     });
 };
-
-export const useCopyCollectionMutation = createMutationHook(postCopyCollection, {
-    successToastMessage: "Collection copied successfully!",
-});
-
-export const useAddMediaToCollectionMutation = createMutationHook(postAddMediaToCollection, {
-    invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
-});
-
-export const useRemoveMediaFromCollectionMutation = createMutationHook(postRemoveMediaFromCollection, {
-    invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
-});

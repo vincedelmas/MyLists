@@ -135,7 +135,7 @@ export function AdminSidebar({ open, isMobile, openMobile, onOpenMobileChange }:
     if (isMobile) {
         return (
             <Sheet open={openMobile} onOpenChange={onOpenMobileChange}>
-                <SheetContent side="left" showCloseButton={false} className="w-72 gap-0 bg-sidebar p-0 text-sidebar-foreground">
+                <SheetContent side="left" showCloseButton={false} className="gap-0 bg-sidebar p-0 text-sidebar-foreground data-[side=left]:w-72">
                     <SheetHeader className="sr-only">
                         <SheetTitle>Sidebar</SheetTitle>
                         <SheetDescription>Displays the mobile sidebar.</SheetDescription>

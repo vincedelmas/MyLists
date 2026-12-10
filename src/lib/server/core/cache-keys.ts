@@ -15,11 +15,11 @@ export const PENDING_ROLLUPS_KEY = "api-monitor:rollups:pending";
 
 
 export const getPlatformStatsCacheKey = (data: StatsActiveTab) => {
-    return `platformStats:v7:${JSON.stringify(data)}`;
+    return `platformStats:v8:${JSON.stringify(data)}`;
 };
 
 export const getUserStatsCacheKey = (userId: number, data: StatsActiveTab) => {
-    return `userStats:v6:${userId}:${JSON.stringify(data)}`;
+    return `userStats:v7:${userId}:${JSON.stringify(data)}`;
 };
 
 export const getRollupKey = (bucketStartMs: number, provider: string) => {

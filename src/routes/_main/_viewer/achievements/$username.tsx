@@ -82,21 +82,19 @@ function AchievementPageContent({ username, apiData, activeTab, onNavigateCatego
                 summary={apiData.summary}
             />
             <AchievementToolbar
-                view={view}
+                toolbar={view.toolbar}
                 isOwner={apiData.isOwner}
             />
             <AchievementCategoryTabs
-                view={view}
+                tabs={view.tabs}
                 apiData={apiData}
             />
             <AchievementList
-                view={view}
+                list={view.list}
                 apiData={apiData}
             />
             <Pagination
-                currentPage={view.safePage}
-                totalPages={view.totalPages}
-                onChangePage={view.handlePageChange}
+                {...view.pagination}
             />
         </div>
     );

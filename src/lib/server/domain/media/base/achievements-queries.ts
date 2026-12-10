@@ -147,10 +147,10 @@ export const createAchievementQueries = <T extends AnyMediaRepositoryDefinition>
         const entityTableSql = sql.raw(getTableName(entityTable));
         const listTableSql = sql.raw(getTableName(listTable));
         const rawCountSql = distinct ? sql.raw("COUNT(DISTINCT l.media_id)") : sql.raw("COUNT(l.media_id)");
-        const statusCondition = excludeStatuses
+        const statusCondition = excludeStatuses?.length
             ? notInArray(listTable.status, excludeStatuses)
             : eq(listTable.status, Status.COMPLETED);
-        const rawStatusSql = excludeStatuses
+        const rawStatusSql = excludeStatuses?.length
             ? sql`l.status NOT IN (${sql.join(excludeStatuses.map((status) => sql`${status}`), sql`, `)})`
             : sql`l.status = ${Status.COMPLETED}`;
 

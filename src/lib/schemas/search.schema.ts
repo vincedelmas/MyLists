@@ -16,7 +16,7 @@ export const TREND_MEDIA_TYPES = [
 ] as const;
 
 
-const createActiveTabSearchSchema = <TValue extends string>(tabSchema: z.ZodType<TValue>, fallback: NoInfer<TValue>) => z.object({
+const createActiveTabSearchSchema = <TValue extends string>(tabSchema: z.ZodType<TValue, TValue>, fallback: NoInfer<TValue>) => z.object({
     activeTab: tabSchema.optional().default(() => fallback).catch(() => fallback),
 });
 

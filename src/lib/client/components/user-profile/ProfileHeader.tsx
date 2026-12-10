@@ -40,7 +40,7 @@ export const ProfileHeader = ({ profileUser, social, showUsernameNotice, onDismi
             </div>
 
             <div className="absolute -bottom-16 left-0 right-0 z-20 max-sm:relative max-sm:bottom-auto max-sm:-mt-15">
-                <div className="max-w-7xl mx-auto flex flex-row items-end gap-6 pl-8 max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-3 max-sm:pl-0">
+                <div className="max-w-7xl mx-auto flex flex-row items-end gap-6 px-8 max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-3 max-sm:px-0">
                     <div className="relative group">
                         <ProfileIcon
                             fallbackSize="text-4xl"
@@ -91,7 +91,7 @@ export const ProfileHeader = ({ profileUser, social, showUsernameNotice, onDismi
                     </div>
 
                     {(!isCurrent && isConnected) &&
-                        <div className="mb-5 px-8 max-sm:m-0 max-sm:p-0">
+                        <div className="mb-5 max-sm:m-0">
                             <FollowButton
                                 targetUserId={social.followId}
                                 profileUsername={profileUser.name}

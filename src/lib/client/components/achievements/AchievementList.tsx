@@ -14,34 +14,34 @@ import type {AchievementCategoryGroup, AchievementsPageView} from "@/lib/client/
 
 interface AchievementListProps {
     apiData: AchPageData;
-    view: AchievementsPageView;
+    list: AchievementsPageView["list"];
 }
 
 
-export function AchievementList({ view, apiData }: AchievementListProps) {
+export function AchievementList({ list, apiData }: AchievementListProps) {
     const { isOwner, pinnedCodeNames } = apiData;
-    const query = view.search.trim();
+    const query = list.search.trim();
 
-    if (view.isEmpty) {
+    if (list.isEmpty) {
         return (
             <EmptyState
                 icon={Award}
                 className="mt-6 min-h-60 rounded-xl border"
                 message={
-                    view.currentCategory === "pinned" && !query && view.statusFilter === "all"
+                    list.currentCategory === "pinned" && !query && list.statusFilter === "all"
                         ? "You haven't pinned any achievements yet. Click the pin icon on an unlocked achievement to feature it on your profile."
-                        : query ? `No achievements match "${view.search}".` : "No achievements in this view yet."
+                        : query ? `No achievements match "${list.search}".` : "No achievements in this view yet."
                 }
             />
         );
     }
 
-    if (view.shouldGroupByCategory) {
+    if (list.shouldGroupByCategory) {
         return (
             <div className="mt-4 space-y-8">
-                {view.groupedCategories.map((group, index) =>
+                {list.groupedCategories.map((group, index) =>
                     <CategorySection
-                        view={view}
+                        list={list}
                         group={group}
                         isOwner={isOwner}
                         key={group.category}
@@ -52,15 +52,15 @@ export function AchievementList({ view, apiData }: AchievementListProps) {
         );
     }
 
-    const canReorderPins = view.currentCategory === "pinned"
-        && view.effectiveSortMode === "default"
-        && view.statusFilter === "all" && !query;
+    const canReorderPins = list.currentCategory === "pinned"
+        && list.effectiveSortMode === "default"
+        && list.statusFilter === "all" && !query;
 
     return (
         <div className="mt-5">
-            {view.flatMainItems.length > 0 &&
+            {list.flatMainItems.length > 0 &&
                 <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
-                    {view.flatMainItems.map((achievement) => {
+                    {list.flatMainItems.map((achievement) => {
                         const pinnedPos = pinnedCodeNames.indexOf(achievement.codeName);
                         const allowReorder = canReorderPins && pinnedPos >= 0;
 
@@ -69,40 +69,40 @@ export function AchievementList({ view, apiData }: AchievementListProps) {
                                 isOwner={isOwner}
                                 key={achievement.id}
                                 achievement={achievement}
-                                compareMode={view.compareMode}
-                                onTogglePin={view.handleTogglePin}
-                                pinPending={view.pinMutationPending}
-                                revealAllSecrets={view.revealAllSecrets}
+                                compareMode={list.compareMode}
+                                onTogglePin={list.handleTogglePin}
+                                pinPending={list.pinMutationPending}
+                                revealAllSecrets={list.revealAllSecrets}
                                 canMovePrev={allowReorder && pinnedPos > 0}
-                                isPinned={view.pinnedSet.has(achievement.codeName)}
-                                highlighted={view.highlightedCode === achievement.codeName}
+                                isPinned={list.pinnedSet.has(achievement.codeName)}
+                                highlighted={list.highlightedCode === achievement.codeName}
                                 canMoveNext={allowReorder && pinnedPos < pinnedCodeNames.length - 1}
-                                showCategory={view.currentCategory === "all" || view.currentCategory === "pinned"}
-                                onMovePin={allowReorder ? (dir) => view.handleMovePin(achievement.codeName, dir) : undefined}
+                                showCategory={list.currentCategory === "all" || list.currentCategory === "pinned"}
+                                onMovePin={allowReorder ? (dir) => list.handleMovePin(achievement.codeName, dir) : undefined}
                             />
                         );
                     })}
                 </div>
             }
 
-            {view.flatHiddenItems.length > 0 && (
-                <section aria-label="Hidden achievements" className={cn(view.flatMainItems.length > 0 && "mt-7")}>
+            {list.flatHiddenItems.length > 0 && (
+                <section aria-label="Hidden achievements" className={cn(list.flatMainItems.length > 0 && "mt-7")}>
                     <div className="mb-3 flex items-center gap-2 border-t pt-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                         <Lock className="size-3.5 text-fuchsia-400"/>
-                        {view.visibleHiddenLockedCount} hidden{" "}
-                        {view.visibleHiddenLockedCount === 1 ? "achievement" : "achievements"} remaining
+                        {list.visibleHiddenLockedCount} hidden{" "}
+                        {list.visibleHiddenLockedCount === 1 ? "achievement" : "achievements"} remaining
                     </div>
                     <div className="grid grid-cols-2 gap-3.5 max-md:grid-cols-1">
-                        {view.flatHiddenItems.map((achievement) =>
+                        {list.flatHiddenItems.map((achievement) =>
                             <AchievementCard
                                 isPinned={false}
                                 isOwner={isOwner}
                                 key={achievement.id}
                                 achievement={achievement}
-                                compareMode={view.compareMode}
-                                revealAllSecrets={view.revealAllSecrets}
-                                showCategory={view.currentCategory === "all"}
-                                highlighted={view.highlightedCode === achievement.codeName}
+                                compareMode={list.compareMode}
+                                revealAllSecrets={list.revealAllSecrets}
+                                showCategory={list.currentCategory === "all"}
+                                highlighted={list.highlightedCode === achievement.codeName}
                             />
                         )}
                     </div>
@@ -116,14 +116,14 @@ export function AchievementList({ view, apiData }: AchievementListProps) {
 interface CategorySectionProps {
     isOwner: boolean;
     withTopDivider: boolean;
-    view: AchievementsPageView;
     group: AchievementCategoryGroup;
+    list: AchievementsPageView["list"];
 }
 
 
-function CategorySection({ group, isOwner, withTopDivider, view }: CategorySectionProps) {
+function CategorySection({ group, isOwner, withTopDivider, list }: CategorySectionProps) {
     const label = ACHIEVEMENT_CATEGORY_LABELS[group.category];
-    const isCollapsed = view.collapsedCategories.has(group.category);
+    const isCollapsed = list.collapsedCategories.has(group.category);
     const isPerfected = group.totalCount > 0 && group.unlockedCount === group.totalCount;
     const pct = group.totalCount > 0 ? (group.unlockedCount / group.totalCount) * 100 : 0;
 
@@ -133,7 +133,7 @@ function CategorySection({ group, isOwner, withTopDivider, view }: CategorySecti
                 size="bare"
                 variant="ghost"
                 aria-expanded={!isCollapsed}
-                onClick={() => view.toggleCategoryCollapsed(group.category)}
+                onClick={() => list.toggleCategoryCollapsed(group.category)}
                 className={cn("group/cat-hdr mb-3.5 flex w-full flex-wrap items-center justify-between gap-3 py-1 text-left",
                     withTopDivider && "border-t pt-6")}
             >
@@ -173,12 +173,12 @@ function CategorySection({ group, isOwner, withTopDivider, view }: CategorySecti
                             isOwner={isOwner}
                             key={achievement.id}
                             achievement={achievement}
-                            compareMode={view.compareMode}
-                            onTogglePin={view.handleTogglePin}
-                            pinPending={view.pinMutationPending}
-                            revealAllSecrets={view.revealAllSecrets}
-                            isPinned={view.pinnedSet.has(achievement.codeName)}
-                            highlighted={view.highlightedCode === achievement.codeName}
+                            compareMode={list.compareMode}
+                            onTogglePin={list.handleTogglePin}
+                            pinPending={list.pinMutationPending}
+                            revealAllSecrets={list.revealAllSecrets}
+                            isPinned={list.pinnedSet.has(achievement.codeName)}
+                            highlighted={list.highlightedCode === achievement.codeName}
                         />
                     )}
                 </div>

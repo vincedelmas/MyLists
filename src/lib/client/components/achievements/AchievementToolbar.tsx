@@ -19,44 +19,41 @@ const STATUS_OPTIONS: readonly { id: AchievementStatusFilter; label: string }[] 
 
 interface AchievementToolbarProps {
     isOwner: boolean;
-    view: AchievementsPageView;
+    toolbar: AchievementsPageView["toolbar"];
 }
 
 
-export function AchievementToolbar({ view, isOwner }: AchievementToolbarProps) {
+export function AchievementToolbar({ toolbar, isOwner }: AchievementToolbarProps) {
     const soundMuted = useAchievementSoundMuted();
-    const isPinnedTab = view.currentCategory === "pinned";
-    const showCollapseAll = view.groupedCategories.length > 1;
-
-    const statusOptions = isPinnedTab
+    const statusOptions = toolbar.isPinnedTab
         ? STATUS_OPTIONS.filter((option) => option.id === "all" || option.id === "rare")
         : STATUS_OPTIONS;
 
     return (
-        <div ref={view.toolbarRef} className="mt-4 flex flex-wrap items-center gap-3">
+        <div ref={toolbar.toolbarRef} className="mt-4 flex flex-wrap items-center gap-3">
             <SearchInput
-                value={view.search}
+                value={toolbar.search}
                 placeholder="Search..."
                 aria-label="Search achievements"
                 className="w-full sm:min-w-48 sm:flex-1"
-                onChange={(ev) => view.handleSearchChange(ev.target.value)}
+                onChange={(ev) => toolbar.handleSearchChange(ev.target.value)}
             />
 
             <FilterSelect
-                options={view.sortItems}
+                value={toolbar.sortMode}
                 label="Sort achievements"
+                options={toolbar.sortItems}
                 className="w-full sm:w-52"
-                value={view.effectiveSortMode}
-                onChange={view.handleSortChange}
+                onChange={toolbar.handleSortChange}
             />
 
             <ToggleGroup
                 spacing={0}
                 variant="outline"
-                value={[view.statusFilter]}
+                value={[toolbar.statusFilter]}
                 onValueChange={(values) => {
                     const [next] = values as AchievementStatusFilter[];
-                    if (next) view.handleStatusChange(next);
+                    if (next) toolbar.handleStatusChange(next);
                 }}
             >
                 {statusOptions.map((option) =>
@@ -66,12 +63,12 @@ export function AchievementToolbar({ view, isOwner }: AchievementToolbarProps) {
                 )}
             </ToggleGroup>
 
-            {view.canCompare &&
+            {toolbar.canCompare &&
                 <div className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5">
                     <Switch
-                        checked={view.compareMode}
+                        checked={toolbar.compareMode}
                         id="compare-achievements"
-                        onCheckedChange={view.setCompareMode}
+                        onCheckedChange={toolbar.setCompareMode}
                     />
                     <Label htmlFor="compare-achievements" className="cursor-pointer whitespace-nowrap">
                         Compare
@@ -79,22 +76,22 @@ export function AchievementToolbar({ view, isOwner }: AchievementToolbarProps) {
                 </div>
             }
 
-            {view.visibleHiddenLockedCount > 0 &&
-                <Button variant="outline" onClick={view.toggleRevealAllSecrets}>
-                    {view.revealAllSecrets ? <EyeOff/> : <Eye/>}
-                    {view.revealAllSecrets ? "Hide spoilers" : `Spoilers (${view.visibleHiddenLockedCount})`}
+            {toolbar.visibleHiddenLockedCount > 0 &&
+                <Button variant="outline" onClick={toolbar.toggleRevealAllSecrets}>
+                    {toolbar.revealAllSecrets ? <EyeOff/> : <Eye/>}
+                    {toolbar.revealAllSecrets ? "Hide spoilers" : `Spoilers (${toolbar.visibleHiddenLockedCount})`}
                 </Button>
             }
 
-            {showCollapseAll &&
+            {toolbar.showCollapseAll &&
                 <Button
                     size="icon"
                     variant="outline"
-                    onClick={view.toggleAllGroupsCollapsed}
-                    title={view.allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
-                    aria-label={view.allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
+                    onClick={toolbar.toggleAllGroupsCollapsed}
+                    title={toolbar.allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
+                    aria-label={toolbar.allGroupsCollapsed ? "Expand all categories" : "Collapse all categories"}
                 >
-                    {view.allGroupsCollapsed ? <ChevronsUpDown/> : <ChevronsDownUp/>}
+                    {toolbar.allGroupsCollapsed ? <ChevronsUpDown/> : <ChevronsDownUp/>}
                 </Button>
             }
 

@@ -287,7 +287,7 @@ export const Navbar = () => {
                         <div className="p-2 max-h-[70vh] overflow-y-auto scrollbar-thin mt-3">
                             <div className="grid grid-cols-3 gap-2">
                                 {mobileMoreLinks
-                                    .filter((item) => !("authOnly" in item && isAnonymous))
+                                    .filter((item) => !("authOnly" in item && item.authOnly && isAnonymous))
                                     .map(({ to, label, icon: Icon }) =>
                                         <Link key={to} to={to} className={mobileNavStyle} onClick={() => setIsMobileMenuOpen(false)}>
                                             <Icon className="size-7"/>

@@ -24,11 +24,11 @@ export const AchievementCategoryIcon = ({ category }: { category: AchievementCat
 
 interface AchievementCategoryTabsProps {
     apiData: AchPageData;
-    view: AchievementsPageView;
+    tabs: AchievementsPageView["tabs"];
 }
 
 
-export function AchievementCategoryTabs({ view, apiData }: AchievementCategoryTabsProps) {
+export function AchievementCategoryTabs({ tabs, apiData }: AchievementCategoryTabsProps) {
     const { totalUnlocked, totalAvailable } = apiData.summary;
     const isAllComplete = totalAvailable > 0 && totalUnlocked === totalAvailable;
 
@@ -38,10 +38,10 @@ export function AchievementCategoryTabs({ view, apiData }: AchievementCategoryTa
                 spacing={2}
                 variant="outline"
                 className="flex-wrap"
-                value={[view.currentCategory]}
+                value={[tabs.currentCategory]}
                 onValueChange={(values) => {
                     const [next] = values as AchievementCategoryFilter[];
-                    if (next) view.handleCategoryChange(next);
+                    if (next) tabs.handleCategoryChange(next);
                 }}
             >
                 <ToggleGroupItem value="all" className="gap-2 text-muted-foreground">
@@ -55,9 +55,9 @@ export function AchievementCategoryTabs({ view, apiData }: AchievementCategoryTa
                     </span>
                 </ToggleGroupItem>
 
-                {view.availableCategories.map((category) => {
-                    const isPerfect = view.perfectSet.has(category);
-                    const stats = view.categoryStats.get(category) ?? { unlocked: 0, total: 0 };
+                {tabs.availableCategories.map((category) => {
+                    const isPerfect = tabs.perfectSet.has(category);
+                    const stats = tabs.categoryStats.get(category) ?? { unlocked: 0, total: 0 };
 
                     return (
                         <ToggleGroupItem key={category} value={category} className="gap-2 text-muted-foreground">

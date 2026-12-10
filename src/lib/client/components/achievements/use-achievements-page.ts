@@ -385,16 +385,14 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         setPage(1);
 
         const nextAllowed = currentCategory === "pinned" ? PINNED_SORT_MODES : SORT_MODES_BY_STATUS[nextStatus];
-        if (!nextAllowed.includes(sortMode)) {
-            setSortMode(nextAllowed[0]);
-        }
+        setSortMode((prev) => (nextAllowed.includes(prev) ? prev : nextAllowed[0]));
     };
 
     const handleCategoryChange = (next: AchievementCategoryFilter) => {
         setPage(1);
         if (next === "pinned") {
-            if (statusFilter === "locked" || statusFilter === "unlocked") setStatusFilter("all");
-            if (!PINNED_SORT_MODES.includes(sortMode)) setSortMode(PINNED_SORT_MODES[0]);
+            setStatusFilter((prev) => (prev === "locked" || prev === "unlocked" ? "all" : prev));
+            setSortMode((prev) => (PINNED_SORT_MODES.includes(prev) ? prev : PINNED_SORT_MODES[0]));
         }
         onNavigateCategory(next);
     };
@@ -440,42 +438,62 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         reorderPins.mutate(nextOrder);
     };
 
-    return {
-        search,
-        safePage,
-        sortItems,
-        pinnedSet,
-        toolbarRef,
+    const tabs = {
         perfectSet,
+        categoryStats,
+        currentCategory,
+        availableCategories,
+        handleCategoryChange,
+    };
+
+    const toolbar = {
+        search,
+        sortItems,
+        toolbarRef,
         canCompare,
-        totalPages,
+        compareMode,
+        setCompareMode,
+        handleSortChange,
+        revealAllSecrets,
+        handleSearchChange,
+        handleStatusChange,
+        allGroupsCollapsed,
+        toggleRevealAllSecrets,
+        visibleHiddenLockedCount,
+        toggleAllGroupsCollapsed,
+        sortMode: effectiveSortMode,
+        statusFilter: effectiveStatusFilter,
+        isPinnedTab: currentCategory === "pinned",
+        showCollapseAll: groupedCategories.length > 1,
+    };
+
+    const list = {
+        search,
+        pinnedSet,
         compareMode,
         flatMainItems,
         handleMovePin,
-        categoryStats,
-        setCompareMode,
         currentCategory,
         flatHiddenItems,
         handleTogglePin,
-        handleSortChange,
         revealAllSecrets,
-        handlePageChange,
         groupedCategories,
         effectiveSortMode,
-        handleSearchChange,
         pinMutationPending,
-        handleStatusChange,
-        allGroupsCollapsed,
         collapsedCategories,
-        availableCategories,
-        handleCategoryChange,
         shouldGroupByCategory,
-        toggleRevealAllSecrets,
         toggleCategoryCollapsed,
         visibleHiddenLockedCount,
-        toggleAllGroupsCollapsed,
         statusFilter: effectiveStatusFilter,
         isEmpty: orderedItems.length === 0,
         highlightedCode: highlight?.code ?? null,
     };
+
+    const pagination = {
+        totalPages,
+        currentPage: safePage,
+        onChangePage: handlePageChange,
+    };
+
+    return { tabs, toolbar, list, pagination };
 }

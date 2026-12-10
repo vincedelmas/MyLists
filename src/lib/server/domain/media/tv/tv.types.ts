@@ -33,20 +33,17 @@ export type UpsertTvWithDetails = {
 export type UpdateTvWithDetails = UpdateMediaWithDetails<UpsertTvWithDetails>;
 
 
-const tvImportListSchema = createInsertSchema(seriesList).extend({
+const tvImportPayloadBaseSchema = createInsertSchema(seriesList).extend({
     rating: importRatingSchema,
     comment: importCommentSchema,
     favorite: importFavoriteSchema,
-    status: mediaStatusSchema(MediaType.SERIES),
     firstWatchProgress: importProgressSchema,
     seasons: tvSeasonStatesSchema.nullish().transform(value => value ?? undefined),
-});
-
-
-export const tvImportPayloadSchema = tvImportListSchema.omit({
+}).omit({
     ...COMMON_IMPORT_OMIT,
     redo: true,
     total: true,
+    status: true,
     currentSeason: true,
     currentEpisode: true,
 }).extend({
@@ -54,19 +51,30 @@ export const tvImportPayloadSchema = tvImportListSchema.omit({
 });
 
 
-export const tvFinalListInsertSchema = createInsertSchema(seriesList).extend({
-    status: mediaStatusSchema(MediaType.SERIES),
+export const tvImportPayloadSchemas = {
+    [MediaType.SERIES]: tvImportPayloadBaseSchema.extend({ status: mediaStatusSchema(MediaType.SERIES) }),
+    [MediaType.ANIME]: tvImportPayloadBaseSchema.extend({ status: mediaStatusSchema(MediaType.ANIME) }),
+};
+
+
+const tvFinalListInsertBaseSchema = createInsertSchema(seriesList).extend({
     customCover: z.string().nullable().optional(),
     redo: z.number().int().min(0),
     seasons: tvSeasonStatesSchema,
 });
 
 
+export const tvFinalListInsertSchemas = {
+    [MediaType.SERIES]: tvFinalListInsertBaseSchema.extend({ status: mediaStatusSchema(MediaType.SERIES) }),
+    [MediaType.ANIME]: tvFinalListInsertBaseSchema.extend({ status: mediaStatusSchema(MediaType.ANIME) }),
+};
+
+
 const createTvImportItemSchema = <T extends TvMediaType | "tv">(mediaType: T) =>
     myListsImportBaseItemSchema.extend({
         mediaType: z.literal(mediaType),
         externalApiId: importExternalNumericIdSchema,
-        ...tvImportPayloadSchema.shape,
+        ...tvImportPayloadBaseSchema.shape,
         status: mediaStatusSchema(mediaType === MediaType.ANIME ? MediaType.ANIME : MediaType.SERIES),
     }).superRefine(refineImportIdentity(ApiProviderType.TMDB));
 

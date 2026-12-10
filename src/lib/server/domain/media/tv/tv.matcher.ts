@@ -3,7 +3,7 @@ import type {TmdbTvProvider} from "@/lib/server/api-providers/tmdb-tv.provider";
 import {ApiProviderType, MediaType, Status, TvMediaType} from "@/lib/utils/enums";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/lib/utils/media/tv-seasons";
-import {tvFinalListInsertSchema, tvImportPayloadSchema} from "@/lib/server/domain/media/tv/tv.types";
+import {tvFinalListInsertSchemas, tvImportPayloadSchemas} from "@/lib/server/domain/media/tv/tv.types";
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 import {
     canMatchLocallyByName,
@@ -176,13 +176,14 @@ export const writeTvMatches = (
     userId,
     matches,
     (uid, { item, mediaId }) => {
+        const schemaMediaType = resolvedMediaType ?? MediaType.SERIES;
         const {
             imdbId: _imdbId,
             rating: fallbackRating,
             seasons: rawSeasons,
             firstWatchProgress: rawProgress,
             ...listData
-        } = tvImportPayloadSchema.parse(item.payload);
+        } = tvImportPayloadSchemas[schemaMediaType].parse(item.payload);
 
         const seasons = tvService.getMediaEpsPerSeason(mediaId);
         const totalEpsAvailable = seasons.reduce((sum, season) => sum + season.episodes, 0);
@@ -223,7 +224,7 @@ export const writeTvMatches = (
 
         const totals = getTvSeasonTotals(attachTvSeasonEpisodes(completeStates, seasons));
 
-        return tvFinalListInsertSchema.parse({
+        return tvFinalListInsertSchemas[schemaMediaType].parse({
             userId: uid,
             mediaId,
             ...listData,

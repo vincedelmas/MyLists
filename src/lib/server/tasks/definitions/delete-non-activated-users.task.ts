@@ -12,10 +12,8 @@ export const deleteNonActivatedUsersTask = defineTask({
         const container = await getContainer();
         const accountRepository = container.repositories.account;
 
-        await ctx.step("delete-non-activated", async () => {
-            const deletedCount = await accountRepository.deleteNonActivatedOldUsers();
-            ctx.metric("users.deleted", deletedCount);
-            ctx.info(`Cleaned up ${deletedCount} inactive accounts.`);
-        });
+        const deletedCount = await accountRepository.deleteNonActivatedOldUsers();
+        ctx.metric("users.deleted", deletedCount);
+        ctx.info(`Cleaned up ${deletedCount} inactive accounts.`);
     },
 });

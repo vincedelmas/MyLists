@@ -19,40 +19,38 @@ export const createUserTask = defineTask({
     handler: async (ctx, input) => {
         const authCtx = await auth.$context;
 
-        await ctx.step("create-and-verify-user", async () => {
-            const email = input.email.toLowerCase();
-            const isValidEmail = z.email().safeParse(email);
-            if (!isValidEmail.success) {
-                throw new Error(`Invalid email address: ${email}`);
-            }
+        const email = input.email.toLowerCase();
+        const isValidEmail = z.email().safeParse(email);
+        if (!isValidEmail.success) {
+            throw new Error(`Invalid email address: ${email}`);
+        }
 
-            const existUser = await authCtx.internalAdapter.findUserByEmail(email);
-            if (existUser) {
-                throw new Error(`User with email ${email} already exists.`);
-            }
+        const existUser = await authCtx.internalAdapter.findUserByEmail(email);
+        if (existUser) {
+            throw new Error(`User with email ${email} already exists.`);
+        }
 
-            const user = await authCtx.internalAdapter.createUser<UserWithRole>({
-                email,
-                role: input.role,
-                emailVerified: true,
-                name: input.username,
-            }, { method: "admin" });
-            if (!user) {
-                throw new Error("Failed to create user.");
-            }
+        const user = await authCtx.internalAdapter.createUser<UserWithRole>({
+            email,
+            role: input.role,
+            emailVerified: true,
+            name: input.username,
+        }, { method: "admin" });
+        if (!user) {
+            throw new Error("Failed to create user.");
+        }
 
-            const hashedPassword = await authCtx.password.hash(input.password);
-            await authCtx.internalAdapter.linkAccount({
-                userId: user.id,
-                accountId: user.id,
-                providerId: "credential",
-                password: hashedPassword,
-            });
-
-            ctx.metric("userId", user.id);
-            ctx.metric("role", input.role);
-            ctx.metric("username", user.name);
-            ctx.info(`Account ${input.email} created and verified.`);
+        const hashedPassword = await authCtx.password.hash(input.password);
+        await authCtx.internalAdapter.linkAccount({
+            userId: user.id,
+            accountId: user.id,
+            providerId: "credential",
+            password: hashedPassword,
         });
+
+        ctx.metric("userId", user.id);
+        ctx.metric("role", input.role);
+        ctx.metric("username", user.name);
+        ctx.info(`Account ${input.email} created and verified.`);
     },
 });

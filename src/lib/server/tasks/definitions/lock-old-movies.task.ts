@@ -13,13 +13,11 @@ export const lockOldMoviesTask = defineTask({
         const container = await getContainer();
         const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
 
-        await ctx.step("lock-movies", async () => {
-            const totalMoviesLocked = await moviesService.lockOldMovies();
+        const totalMoviesLocked = await moviesService.lockOldMovies();
 
-            ctx.metric("movies.locked", totalMoviesLocked);
+        ctx.metric("movies.locked", totalMoviesLocked);
 
-            if (totalMoviesLocked > 0) ctx.info(`Successfully locked ${totalMoviesLocked} movies.`);
-            else ctx.info("No movies found requiring lock.");
-        });
+        if (totalMoviesLocked > 0) ctx.info(`Successfully locked ${totalMoviesLocked} movies.`);
+        else ctx.info("No movies found requiring lock.");
     },
 });

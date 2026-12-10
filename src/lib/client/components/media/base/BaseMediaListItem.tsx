@@ -23,7 +23,6 @@ import {
 
 
 interface BaseMediaListItemProps {
-    rank?: number;
     isCurrent: boolean;
     isConnected: boolean;
     mediaType: MediaType;
@@ -31,7 +30,6 @@ interface BaseMediaListItemProps {
     rating: React.ReactNode;
     userMedia: UserMediaItem;
     isMediaTypeActive: boolean;
-    annotation?: string | null;
     redoDisplay?: React.ReactNode;
     allStatuses: readonly Status[];
     onEdited?: () => Promise<void>;
@@ -44,22 +42,22 @@ export const BaseMediaListItem = (props: BaseMediaListItemProps) => {
     const [dialogOpen, setDialogOpen] = useState(false);
 
     const {
-        rank, rating, onEdited, mediaType, userMedia, isCurrent, annotation, redoDisplay, isConnected,
+        rating, onEdited, mediaType, userMedia, isCurrent, redoDisplay, isConnected,
         allStatuses, showMediaType, ratingDisplay, isMediaTypeActive, mediaDetailsDisplay,
     } = props;
 
     const isCommon = isMediaTypeActive && userMedia.common;
     const showMediaDetails = mediaDetailsDisplay && canShowProgress(userMedia.status);
 
-    const hasMetadata = userMedia.rating !== null || !!(annotation || userMedia.comment || userMedia.favorite)
+    const hasMetadata = userMedia.rating !== null || !!(userMedia.comment || userMedia.favorite)
         || ("redo" in userMedia && !!userMedia.redo);
 
     return (
         <>
             <MediaCard item={userMedia} mediaType={mediaType}>
-                {(rank !== undefined || showMediaDetails) &&
+                {showMediaDetails &&
                     <MediaCardLeftCorner>
-                        {rank !== undefined ? <>#{rank}</> : mediaDetailsDisplay}
+                        {mediaDetailsDisplay}
                     </MediaCardLeftCorner>
                 }
 
@@ -102,11 +100,6 @@ export const BaseMediaListItem = (props: BaseMediaListItemProps) => {
                             />
                         }
                     </MediaCardTitle>
-                    {rank !== undefined && showMediaDetails &&
-                        <div className="flex min-w-0 items-center gap-1 text-xs tabular-nums text-muted-foreground [&_svg]:size-3!">
-                            {mediaDetailsDisplay}
-                        </div>
-                    }
                     {hasMetadata &&
                         <MediaCardMeta className="min-h-4">
                             <div className="pointer-events-auto shrink-0 font-semibold tabular-nums text-foreground [&>div]:text-xs
@@ -117,11 +110,6 @@ export const BaseMediaListItem = (props: BaseMediaListItemProps) => {
                             </div>
                             <MediaCardSignals className="gap-2 @min-[128px]/media-card:gap-2 @min-[200px]/media-card:gap-2 [&_svg]:size-3!
                             @min-[128px]/media-card:[&_svg]:size-3! @min-[200px]/media-card:[&_svg]:size-3!">
-                                {annotation &&
-                                    <span role="group" aria-label="Collection note">
-                                        <DisplayComment content={annotation}/>
-                                    </span>
-                                }
                                 {userMedia.comment &&
                                     <DisplayComment
                                         content={userMedia.comment}

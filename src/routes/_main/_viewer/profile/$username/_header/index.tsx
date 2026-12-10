@@ -126,7 +126,6 @@ function ProfileMain() {
                         />
                     </div>
                     <FollowsUpdates
-                        username={username}
                         updates={apiData.followsUpdates}
                     />
                 </div>

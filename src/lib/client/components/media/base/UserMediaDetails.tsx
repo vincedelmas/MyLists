@@ -167,7 +167,7 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                     <TagsLists
                         mediaType={mediaType}
                         mediaId={userMedia.mediaId}
-                        tags={userMedia?.tags ?? []}
+                        tags={userMedia.tags}
                     />
                 </div>
             </TabsContent>

@@ -17,7 +17,8 @@ export const postStartWhichCameFirstRun = createServerFn({ method: "POST" })
     .validator(startWhichCameFirstRunSchema)
     .handler(async ({ data: { mediaTypes }, context: { currentUser } }) => {
         const whichCameFirstService = await getContainer().then(c => c.services.whichCameFirst);
-        return whichCameFirstService.startRun(currentUser.id, mediaTypes);
+        whichCameFirstService.startRun(currentUser.id, mediaTypes);
+        return { success: true };
     });
 
 

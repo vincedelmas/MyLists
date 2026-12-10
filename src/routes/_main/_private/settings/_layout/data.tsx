@@ -55,8 +55,6 @@ function ExportDataSection() {
     const handleDownloadJson = () => {
         exportAllListsAsJsonMutation.mutate({}, {
             onSuccess: (data) => {
-                if (!data) return;
-
                 if (data.items.length === 0) {
                     toast.add({ title: "You don't have any entries to export yet.", type: "info" });
                     return;
@@ -75,8 +73,6 @@ function ExportDataSection() {
     const handleDownloadCSV = () => {
         downloadListAsCSVMutation.mutate({ data: { selectedList: selectedListForExport } }, {
             onSuccess: (data) => {
-                if (!data) return;
-
                 try {
                     const formattedData = convertToCsv(data);
                     saveAsFile(formattedData, `mylists-${selectedListForExport}.csv`, "text/csv");

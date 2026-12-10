@@ -218,15 +218,15 @@ it("clamps time until maintenance without changing other users or media types", 
         }).run();
 
         const perMedia = await statsService.userPerMediaSummaryStats(1);
-        expect(perMedia.find(item => item.mediaType === MediaType.MOVIES)).toMatchObject({ totalEntries: 4, totalNoPlan: 2, percentRated: 50 });
-        expect(perMedia.find(item => item.mediaType === MediaType.BOOKS)).toMatchObject({ totalEntries: 3, totalNoPlan: 3 });
+        expect(perMedia.find(item => item.mediaType === MediaType.MOVIES)).toMatchObject({ totalEntries: 4 });
+        expect(perMedia.find(item => item.mediaType === MediaType.BOOKS)).toMatchObject({ totalEntries: 3 });
         expect(await statsService.userPreComputedStatsSummary(1)).toMatchObject({ totalEntries: 7, totalEntriesNoPlan: 5, percentRated: 40 });
 
         const platform = await statsService.platformAdvancedStatsSummary();
         expect(platform).toMatchObject({ totalEntries: 10, totalEntriesNoPlan: 7, totalRated: 4 });
         expect(platform.percentRated).toBeCloseTo(400 / 7);
-        expect(platform.mediaBreakdown.find(item => item.mediaType === MediaType.MOVIES)).toMatchObject({ totalEntries: 7, totalEntriesNoPlan: 4, ratingCoverage: 75 });
-        expect(platform.mediaBreakdown.find(item => item.mediaType === MediaType.BOOKS)).toMatchObject({ totalEntries: 3, totalEntriesNoPlan: 3 });
+        expect(platform.mediaBreakdown.find(item => item.mediaType === MediaType.MOVIES)).toMatchObject({ totalEntries: 7, ratingCoverage: 75 });
+        expect(platform.mediaBreakdown.find(item => item.mediaType === MediaType.BOOKS)).toMatchObject({ totalEntries: 3 });
         expect(await statsService.userPreComputedStatsSummary(99)).toMatchObject({ totalEntries: 0, totalEntriesNoPlan: 0, percentRated: null });
 
         dbContext.db.update(schema.userMediaSettings).set({
@@ -241,9 +241,6 @@ it("clamps time until maintenance without changing other users or media types", 
         tracking.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.PLANNED } });
 
         expect(settingsFor()).toMatchObject({ totalEntries: 1, entriesRated: 1, statusCounts: { [Status.PLANNED]: 1 } });
-        expect(await statsService.userPerMediaSummaryStats(1)).toMatchObject([
-            { mediaType: MediaType.MOVIES, totalNoPlan: 0, percentRated: null },
-        ]);
         expect(await statsService.userPreComputedStatsSummary(1)).toMatchObject({ totalEntriesNoPlan: 0, percentRated: null });
     });
 

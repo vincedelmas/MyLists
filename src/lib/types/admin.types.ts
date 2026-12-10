@@ -19,7 +19,6 @@ export type AdminMissingCoverMedia = {
 export type AdminBookMergeItem = {
     id: number;
     name: string;
-    apiId: string;
     pages: number;
     usersCount: number;
     imageCover: string;
@@ -35,14 +34,13 @@ export type AdminBookMergePreview = {
     mergedActivities: number;
     movedListEntries: number;
     movedCollectionItems: number;
-    overlappingUsers: { id: number; name: string }[];
+    overlappingUsers: string[];
 };
 
 
 export type AdminBookMergeSuggestion = {
     id: number;
     reason: string;
-    createdAt: string;
     targetBookId: number;
     books: AdminBookMergeItem[];
 };
@@ -56,7 +54,6 @@ export type AdminAuthorVariant = {
 
 export type AdminAuthorMergeSuggestion = {
     id: number;
-    createdAt: string;
     targetName: string;
     reason: string | null;
     targetBookCount: number;
@@ -74,7 +71,6 @@ export type AdminBookCurationCatalogHealth = {
 
 export type AdminBookCurationEditItem = {
     id: number;
-    bookId: number;
     createdAt: string;
     synopsisUpdated: boolean;
     book: AdminBookMergeItem;

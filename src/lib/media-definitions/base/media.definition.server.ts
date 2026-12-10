@@ -121,7 +121,6 @@ type MediaCategoryDefinition = {
     getFilter?: (name: string) => SQL;
     mediaIdColumn: NotNullColumn<number>;
     nameColumn: NullableColumn<string> | NotNullColumn<string>;
-    postProcess?: (results: { name: string | null }[]) => { name: string | null }[];
 };
 
 
@@ -140,7 +139,7 @@ interface MediaRepositoryDefinition<
         readonly eligibility: SQL;
     };
     readonly communityActivity: {
-        readonly aggregates: Partial<Record<"totalRedo" | "totalSpecific" | "totalPlaytime", SQL<number>>>;
+        readonly aggregates: Partial<Record<"totalRedo" | "totalPlaytime", SQL<number>>>;
     };
     readonly listQuery: {
         readonly selection: TSelection;
@@ -175,7 +174,7 @@ type MediaIdentity<TMediaType extends MediaType = MediaType> = {
 };
 
 
-export type MediaIngestionPolicy = {
+type MediaIngestionPolicy = {
     readonly externalApiSource: ApiProviderType;
     readonly defaultPages?: number;
     readonly defaultDuration?: number;
@@ -205,7 +204,7 @@ type ProviderAttribution = {
 type ImportItemSchema = z.ZodType<MyListsImportItemBase & Record<string, any>>;
 
 
-export interface ServerMediaDefinition<
+interface ServerMediaDefinition<
     TTables extends BaseMediaTables = BaseMediaTables,
     TSortDefinitions extends SortDefinitions = SortDefinitions,
     TAffinityDefinitions extends AffinityDefinitions = AffinityDefinitions,
@@ -242,7 +241,7 @@ export type AnyServerMediaDefinition = {
     };
     readonly service: {
         readonly editableFields: readonly MediaEditFieldByType[MediaType][];
-        readonly progressTotals: (state: any | null, media: any) => ProgressTotals;
+        readonly progressTotals: (state: any, media: any) => ProgressTotals;
     };
 };
 

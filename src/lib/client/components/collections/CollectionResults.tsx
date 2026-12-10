@@ -41,13 +41,13 @@ export interface CollectionResultsProps {
 }
 
 
-export const CollectionResults = (props: CollectionResultsProps) => {
-    const { items, display, isConnected, onEdited, activeMediaTypes = ALL_MEDIA_TYPES } = props;
+export const CollectionResults = ({ display, ...tableProps }: CollectionResultsProps) => {
+    const { items, isConnected, onEdited, activeMediaTypes = ALL_MEDIA_TYPES } = tableProps;
 
     if (display === "table") {
         return (
             <CollectionResultsTable
-                {...props}
+                {...tableProps}
             />
         );
     }

@@ -81,7 +81,7 @@ export const FollowButton = ({ targetUserId, followStatus, profileUsername, foll
                     </span>
                     {config.hoverLabel &&
                         <span className="hidden items-center gap-2 group-hover:flex">
-                            {config.HoverIcon && <config.HoverIcon className="size-3.5"/>}
+                            <config.HoverIcon className="size-3.5"/>
                             {config.hoverLabel}
                         </span>
                     }

@@ -60,7 +60,6 @@ export class AdminBookCurationRepository {
         const bookSelection = {
             id: books.id,
             name: books.name,
-            apiId: books.apiId,
             pages: books.pages,
             language: books.language,
             publishers: books.publishers,
@@ -88,7 +87,7 @@ export class AdminBookCurationRepository {
 
         for (const row of countRows) {
             if (row.kind === "book_merge") pendingBookMergesCount = row.total;
-            else if (row.kind === "author_merge") pendingAuthorMergesCount = row.total;
+            else pendingAuthorMergesCount = row.total;
         }
 
         const bookTotals = db
@@ -135,7 +134,6 @@ export class AdminBookCurationRepository {
                 id: bookCurationSuggestion.id,
                 reason: bookCurationSuggestion.reason,
                 payload: bookCurationSuggestion.payload,
-                createdAt: bookCurationSuggestion.createdAt,
             }).from(bookCurationSuggestion)
             .where(and(
                 eq(bookCurationSuggestion.kind, kind),
@@ -182,7 +180,6 @@ export class AdminBookCurationRepository {
                 return [{
                     id: row.id,
                     reason: row.reason ?? "",
-                    createdAt: row.createdAt,
                     books: [target, ...sources],
                     targetBookId: payload.targetBookId,
                 }];
@@ -247,7 +244,6 @@ export class AdminBookCurationRepository {
                     sources,
                     id: row.id,
                     reason: row.reason,
-                    createdAt: row.createdAt,
                     targetName: payload.targetName,
                     targetBookCount: authorCounts.get(payload.targetName) ?? 0,
                 }];
@@ -313,7 +309,6 @@ export class AdminBookCurationRepository {
                     getItems: async ({ limit, offset }) => db
                         .select({
                             id: bookCurationEdit.id,
-                            bookId: bookCurationEdit.bookId,
                             createdAt: bookCurationEdit.createdAt,
                             nextGenres: bookCurationEdit.nextGenres,
                             previousGenres: bookCurationEdit.previousGenres,
@@ -749,7 +744,7 @@ export class AdminBookCurationRepository {
             mergedActivities,
             movedListEntries,
             movedCollectionItems,
-            overlappingUsers: [...overlappingById.entries()].map(([id, name]) => ({ id, name })),
+            overlappingUsers: [...overlappingById.values()],
         };
     }
 

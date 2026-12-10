@@ -1,5 +1,4 @@
 import authClient from "@/lib/client/auth-client";
-import {getAuthState} from "@/lib/utils/auth";
 import {useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 import {useNavigate, useRouteContext, useRouter} from "@tanstack/react-router";
 
@@ -11,7 +10,6 @@ export const useAuth = () => {
     const { authQueryOptions } = useRouteContext({ from: "__root__" });
 
     const currentUser = useSuspenseQuery(authQueryOptions).data;
-    const state = getAuthState(currentUser);
 
     const refreshCurrentUser = async () => {
         await queryClient.invalidateQueries({ queryKey: authQueryOptions.queryKey });
@@ -52,7 +50,6 @@ export const useAuth = () => {
     if (currentUser) {
         return {
             ...actions,
-            state,
             currentUser,
             isAnonymous: false as const,
         };
@@ -60,7 +57,6 @@ export const useAuth = () => {
 
     return {
         ...actions,
-        state,
         currentUser: null,
         isAnonymous: true as const,
     };

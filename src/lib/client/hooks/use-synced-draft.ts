@@ -32,6 +32,5 @@ export const useSyncedDraft = <TDraft>(committedKey: string, createDraft: () => 
     return {
         setDraft,
         draft: state.draft,
-        expectedKey: state.expectedKey,
     };
 };

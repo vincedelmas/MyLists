@@ -16,6 +16,6 @@ export const getSqliteClient = (client: unknown): Database => {
 };
 
 
-export const migrateDatabase = (db: SQLiteBunDatabase, config: MigrationConfig = { migrationsFolder: "./drizzle" }) => {
+export const migrateDatabase = (db: SQLiteBunDatabase, config: MigrationConfig) => {
     return migrate<EmptyRelations>(db, config);
 };

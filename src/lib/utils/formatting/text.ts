@@ -37,7 +37,7 @@ export const formatLocaleName = (code: string | undefined | null, type: "languag
 
 
 export const formatHtmlText = (input: string) => {
-    return input?.replace(/<[^>]*>?/gm, "") ?? "";
+    return input.replace(/<[^>]*>?/gm, "");
 };
 
 

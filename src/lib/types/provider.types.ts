@@ -264,8 +264,8 @@ export type TmdbTvDetails = Partial<Record<(typeof TMDB_APPENDED_TV_SEASONS)[num
         crew: {
             name: string;
             popularity: number;
-            department: "Writing";
-            known_for_department: "Writing";
+            department: string;
+            known_for_department: string;
         }[];
     };
 };

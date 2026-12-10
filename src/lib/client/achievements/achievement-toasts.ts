@@ -327,7 +327,7 @@ export const useKonamiCodeAchievement = () => {
 
 export const enqueueAchievementToasts = (
     items: UnlockedAchievementToast[],
-    overflowCount = 0,
+    overflowCount: number,
     userId?: number,
     extraSeenCodes?: string[],
 ) => {

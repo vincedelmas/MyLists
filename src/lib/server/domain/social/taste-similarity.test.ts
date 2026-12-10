@@ -3,7 +3,7 @@ import {calculateTasteSimilarity, emptyRatingAggregate, mergeRatingAggregates} f
 
 
 describe("calculateTasteSimilarity", () => {
-    it("returns a perfect raw match for identical rating patterns", () => {
+    it("shrinks small identical rating samples toward 50%", () => {
         const aggregate = {
             count: 3,
             sumMine: 15,
@@ -14,8 +14,7 @@ describe("calculateTasteSimilarity", () => {
             sumAbsoluteDifference: 0,
         };
 
-        expect(calculateTasteSimilarity(aggregate, false)).toBe(100);
-        expect(calculateTasteSimilarity(aggregate)).toBeLessThan(100);
+        expect(calculateTasteSimilarity(aggregate)).toBe(62);
     });
 
     it("uses absolute agreement when one user's ratings have no variance", () => {
@@ -29,7 +28,7 @@ describe("calculateTasteSimilarity", () => {
             sumAbsoluteDifference: 1,
         };
 
-        expect(calculateTasteSimilarity(aggregate, false)).toBe(95);
+        expect(calculateTasteSimilarity(aggregate)).toBe(57);
     });
 
     it("does not use unstable correlation for fewer than five shared ratings", () => {
@@ -43,7 +42,7 @@ describe("calculateTasteSimilarity", () => {
             sumAbsoluteDifference: 20,
         };
 
-        expect(calculateTasteSimilarity(aggregate, false)).toBe(33);
+        expect(calculateTasteSimilarity(aggregate)).toBe(46);
     });
 
     it("merges per-media aggregates into an overall aggregate", () => {

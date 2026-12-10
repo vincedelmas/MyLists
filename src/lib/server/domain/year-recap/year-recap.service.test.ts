@@ -70,8 +70,7 @@ describe("YearRecapService", () => {
         });
         expect(recap.topTitles.find(({ name }) => name === "The Book")).toMatchObject({
             progress: 150,
-            progressUnit: "pages",
-            activeMonths: 2,
+            hours: 4.25,
         });
         expect(recap.busiestMonth?.month).toBe(`${year}-02`);
         expect(recap.media.map((item) => item.mediaType)).toEqual([MediaType.BOOKS, MediaType.MOVIES]);

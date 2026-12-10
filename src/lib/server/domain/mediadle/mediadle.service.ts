@@ -101,8 +101,6 @@ export class MediadleService {
             return {
                 correct,
                 completed: isCompleted,
-                attempts: updatedProgress.attempts!,
-                maxAttempts: dailyMediadle.pixelationLevels!,
             };
         });
     }

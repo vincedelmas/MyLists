@@ -1,11 +1,9 @@
 import {ImageOff, Layers3} from "lucide-react";
 import type {MediaType} from "@/lib/utils/enums";
-import {cn} from "@/lib/utils/classnames";
 import {toItemKey} from "@/lib/utils/media/item-key";
 
 
 interface ListCoverStripProps {
-    className?: string;
     covers: {
         mediaId: number;
         mediaType: MediaType;
@@ -14,13 +12,13 @@ interface ListCoverStripProps {
 }
 
 
-export const ListCoverStrip = ({ covers, className }: ListCoverStripProps) => {
+export const ListCoverStrip = ({ covers }: ListCoverStripProps) => {
     const visibleCovers = covers.slice(0, 4);
 
     return (
         <div
             aria-hidden="true"
-            className={cn("grid shrink-0 overflow-hidden bg-muted/20", className)}
+            className="pointer-events-none grid h-28 w-full shrink-0 overflow-hidden bg-muted/20 sm:h-auto sm:w-44 sm:self-stretch xl:w-52"
             style={{ gridTemplateColumns: `repeat(${Math.max(visibleCovers.length, 1)}, minmax(0, 1fr))` }}
         >
             {visibleCovers.length === 0

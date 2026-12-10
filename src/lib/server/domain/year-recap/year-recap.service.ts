@@ -69,17 +69,14 @@ export class YearRecapService {
             const monthBucket = `${year}-${zeroPad(month)}`;
             monthRecords.set(monthBucket, {
                 hours: 0,
-                repeats: 0,
                 titleCount: 0,
-                completions: 0,
                 month: monthBucket,
                 titleIds: new Set(),
             });
         }
 
-        const titleRecords = new Map<string, YearRecapTitle & { monthIds: Set<string> }>();
+        const titleRecords = new Map<string, YearRecapTitle>();
         const mediaRecords = new Map<MediaType, Omit<YearRecapMediaSummary, "share"> & {
-            monthIds: Set<string>;
             titleIds: Set<string>;
         }>();
 
@@ -100,8 +97,6 @@ export class YearRecapService {
             if (month) {
                 month.hours += hours;
                 month.titleIds.add(titleId);
-                month.completions += completions;
-                month.repeats += activity.redoGained;
             }
 
             const title = titleRecords.get(titleId) ?? {
@@ -109,14 +104,11 @@ export class YearRecapService {
                 repeats: 0,
                 progress: 0,
                 completions: 0,
-                activeMonths: 0,
                 mediaId: activity.mediaId,
-                monthIds: new Set<string>(),
                 mediaType: activity.mediaType,
                 rating: mediaDetails?.rating ?? null,
                 favorite: mediaDetails?.favorite === true,
                 imageCover: mediaDetails?.imageCover ?? "",
-                progressUnit: definition.progress.unit.plural,
                 releaseDate: mediaDetails?.releaseDate ?? null,
                 name: mediaDetails?.name ?? `Unknown ${definition.terminology.entry.singular}`,
             };
@@ -125,17 +117,12 @@ export class YearRecapService {
             title.progress += progress;
             title.completions += completions;
             title.repeats += activity.redoGained;
-            title.monthIds.add(activity.monthBucket);
             titleRecords.set(titleId, title);
 
             const media = mediaRecords.get(activity.mediaType) ?? {
                 hours: 0,
-                repeats: 0,
                 progress: 0,
                 titleCount: 0,
-                completions: 0,
-                activeMonths: 0,
-                monthIds: new Set<string>(),
                 titleIds: new Set<string>(),
                 mediaType: activity.mediaType,
                 progressUnit: definition.progress.unit.plural,
@@ -144,9 +131,6 @@ export class YearRecapService {
             media.hours += hours;
             media.progress += progress;
             media.titleIds.add(titleId);
-            media.completions += completions;
-            media.repeats += activity.redoGained;
-            media.monthIds.add(activity.monthBucket);
             mediaRecords.set(activity.mediaType, media);
         }
 
@@ -157,15 +141,13 @@ export class YearRecapService {
         const totalHours = months.reduce((sum, month) => sum + month.hours, 0);
 
         const media = [...mediaRecords.values()]
-            .map(({ monthIds, titleIds, ...summary }) => ({
+            .map(({ titleIds, ...summary }) => ({
                 ...summary,
                 titleCount: titleIds.size,
-                activeMonths: monthIds.size,
                 share: totalHours > 0 ? (summary.hours / totalHours) * 100 : 0,
             })).sort((left, right) => right.hours - left.hours);
 
         const rankedTitles = [...titleRecords.values()]
-            .map(({ monthIds, ...title }) => ({ ...title, activeMonths: monthIds.size }))
             .sort((left, right) => {
                 const leftIsRepeatOnly = left.repeats > 0 && left.completions === 0;
                 const rightIsRepeatOnly = right.repeats > 0 && right.completions === 0;

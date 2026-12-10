@@ -112,7 +112,7 @@ describe("AdminBookCurationRepository", () => {
                 booksWithSynopsis: 1,
             },
             items: [{
-                bookId: 10,
+                book: { id: 10 },
                 synopsisUpdated: true,
                 previousGenres: ["Classic"],
                 nextGenres: ["Science-Fiction", "Classic"],
@@ -327,7 +327,7 @@ describe("AdminBookCurationRepository", () => {
             movedActivities: 0,
             mergedActivities: 1,
             movedCollectionItems: 1,
-            overlappingUsers: [{ id: 2, name: "bob" }],
+            overlappingUsers: ["bob"],
         });
 
         const result = AdminBookCurationRepository.mergeBooks(10, [20]);

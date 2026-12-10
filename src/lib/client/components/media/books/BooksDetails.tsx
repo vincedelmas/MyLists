@@ -38,7 +38,7 @@ export const BooksUnderTitle = ({ media }: BooksDetailsProps) => {
                 {extractYear(media.releaseDate)}
             </MediaUnderItem>
             <MediaUnderItem icon={BookOpen}>
-                {media.pages ?? DEFAULT_DASH_FALLBACK} {pageUnit.plural}
+                {media.pages} {pageUnit.plural}
             </MediaUnderItem>
         </>
     );
@@ -71,7 +71,7 @@ export const BooksInfoGrid = ({ mediaType, media }: BooksDetailsProps) => {
                 {media.language ? formatLocaleName(media.language, "language") : DEFAULT_DASH_FALLBACK}
             </MediaInfoGridItem>
             <MediaInfoGridItem label={`Total ${capitalize(booksProgressUnit.plural)}`}>
-                {media.pages ?? DEFAULT_DASH_FALLBACK} {booksProgressUnit.short}
+                {media.pages} {booksProgressUnit.short}
             </MediaInfoGridItem>
             <MediaInfoGridItem label="Completion">
                 {formatMinutes(media.pages * booksProgressTiming.minutesPerUnit)}

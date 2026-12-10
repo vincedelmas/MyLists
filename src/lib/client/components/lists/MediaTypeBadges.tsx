@@ -41,13 +41,12 @@ export const createMediaTypeBadges = (
 
 
 interface MediaTypeBadgesProps {
-    isAll?: boolean;
     mediaTypes: readonly MediaType[];
 }
 
 
-export const MediaTypeBadges = ({ mediaTypes, isAll }: MediaTypeBadgesProps) => {
-    return createMediaTypeBadges(mediaTypes, isAll).map(badge =>
+export const MediaTypeBadges = ({ mediaTypes }: MediaTypeBadgesProps) => {
+    return createMediaTypeBadges(mediaTypes).map(badge =>
         <Badge key={badge.key} variant="outline" title={badge.title}>
             {badge.content}
         </Badge>

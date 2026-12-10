@@ -53,17 +53,17 @@ export const RELEASE_NOTIFICATION_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(m => medi
 
 
 export const SEARCHABLE_MEDIA_METADATA_KEYS = [...new Set(
-    ALL_MEDIA_TYPES.flatMap(mediaType => (mediaDefinitions[mediaType].filters.searchableMetadata ?? []) as readonly MediaMetadataFilterKey[]),
+    ALL_MEDIA_TYPES.flatMap(mediaType => mediaDefinitions[mediaType].filters.searchableMetadata as readonly MediaMetadataFilterKey[]),
 )] as [MediaMetadataFilterKey, ...MediaMetadataFilterKey[]];
 
 
 export const getMultiValueMediaFilterKeys = (mediaType: MediaType): MediaMetadataFilterKey[] => {
-    return [...(mediaDefinitions[mediaType].filters.multiValueMetadata ?? [])] as MediaMetadataFilterKey[];
+    return [...mediaDefinitions[mediaType].filters.multiValueMetadata] as MediaMetadataFilterKey[];
 };
 
 
 export const isMultiValueMediaFilter = (mediaType: MediaType, field: MediaMetadataFilterKey): boolean => {
-    return ((mediaDefinitions[mediaType].filters.multiValueMetadata ?? []) as readonly string[]).includes(field);
+    return (mediaDefinitions[mediaType].filters.multiValueMetadata as readonly string[]).includes(field);
 };
 
 

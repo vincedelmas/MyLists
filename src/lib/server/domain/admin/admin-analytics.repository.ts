@@ -208,13 +208,10 @@ export class AdminAnalyticsRepository {
                 const rows = getDbClient()
                     .select({
                         id: dynamicLists.id,
-                        ownerId: user.id,
                         ownerName: user.name,
-                        ownerImage: user.image,
                         privacy: user.privacy,
                         spec: dynamicLists.spec,
                         createdAt: dynamicLists.createdAt,
-                        updatedAt: dynamicLists.updatedAt,
                     }).from(dynamicLists)
                     .innerJoin(user, eq(user.id, dynamicLists.userId))
                     .where(where)
@@ -225,7 +222,6 @@ export class AdminAnalyticsRepository {
 
                 return rows.map(({ spec, ...row }) => ({
                     ...row,
-                    ordered: false,
                     viewCount: null,
                     likeCount: null,
                     itemsCount: null,
@@ -274,17 +270,13 @@ export class AdminAnalyticsRepository {
             getItems: ({ limit, offset }) => {
                 return getDbClient()
                     .select({
-                        ownerId: user.id,
                         id: collections.id,
                         ownerName: user.name,
-                        ownerImage: user.image,
                         title: collections.title,
-                        ordered: collections.ordered,
                         privacy: collections.privacy,
                         viewCount: collections.viewCount,
                         likeCount: collections.likeCount,
                         createdAt: collections.createdAt,
-                        updatedAt: collections.updatedAt,
                         copiedCount: collections.copiedCount,
                         mediaTypes: getCollectionMediaTypesSelection(),
                         itemsCount: sql<number>`(

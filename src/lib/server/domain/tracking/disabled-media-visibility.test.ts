@@ -66,7 +66,7 @@ describe("disabled media visibility", () => {
         const [disabledCandidate] = await TasteSimilarityRepository.getCandidateProfiles([42], 43);
 
         expect(disabledStats.preComputedStats.totalHours).toBe(8);
-        expect(disabledStats.mediaTimeDistribution.map((item) => item.name)).toEqual([MediaType.MOVIES]);
+        expect(disabledStats.mediaBreakdown.map((item) => item.mediaType)).toEqual([MediaType.MOVIES]);
         expect(disabledUpdates.map((item) => item.mediaType)).toEqual([MediaType.MOVIES]);
         expect(disabledHistory.items.map((item) => item.mediaType)).toEqual([MediaType.MOVIES]);
         expect(disabledActivity.items.map((item) => item.mediaType)).toEqual([MediaType.MOVIES]);
@@ -102,7 +102,7 @@ describe("disabled media visibility", () => {
         const [enabledCandidate] = await TasteSimilarityRepository.getCandidateProfiles([42], 43);
 
         expect(enabledStats.preComputedStats.totalHours).toBeCloseTo(1706 / 60);
-        expect(enabledStats.mediaTimeDistribution.map((item) => item.name).sort()).toEqual([MediaType.ANIME, MediaType.MOVIES]);
+        expect(enabledStats.mediaBreakdown.map((item) => item.mediaType).sort()).toEqual([MediaType.ANIME, MediaType.MOVIES]);
         expect(enabledUpdates.map((item) => item.mediaType)).toEqual([MediaType.ANIME, MediaType.MOVIES]);
         expect(enabledActivity.items).toHaveLength(2);
         expect(enabledAchievements.map((item) => item.name).sort()).toEqual(["Anime achievement", "Movie achievement"]);

@@ -9,7 +9,7 @@ import {checkProviderCooldown, setProviderCooldown} from "@/lib/server/api-provi
 
 type ApiRequestMethod = "get" | "post";
 
-export type ApiHttpClient = {
+type ApiHttpClient = {
     call(url: string, method?: ApiRequestMethod, options?: RequestInit): Promise<Response>;
 };
 

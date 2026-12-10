@@ -149,7 +149,6 @@ const GameAppliedFilters = ({ filters, onChange }: AppliedSearchFilterChipsProps
 
 
 export const gameSearchFilterDefinition: AdvancedSearchFilterDefinition = {
-    label: "Game filters",
     FilterPanel: GameFilterPanel,
     createFilters: createGameFilters,
     AppliedFilters: GameAppliedFilters,

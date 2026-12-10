@@ -22,17 +22,19 @@ import {and, asc, count, eq, getTableColumns, gte, inArray, isNotNull, isNull, l
 const USER_MEDIA_INSERT_BATCH_SIZE = 200;
 
 
+const QUERY_CHUNK_SIZE = 300;
+
+
 export async function queryInChunks<TInput, TResult>(
     items: readonly TInput[],
     runChunk: (chunk: TInput[]) => TResult[] | Promise<TResult[]>,
-    chunkSize = 300,
 ): Promise<TResult[]> {
     const uniqueItems = [...new Set(items)];
     if (uniqueItems.length === 0) return [];
 
     const matches: TResult[] = [];
-    for (let offset = 0; offset < uniqueItems.length; offset += chunkSize) {
-        matches.push(...await runChunk(uniqueItems.slice(offset, offset + chunkSize)));
+    for (let offset = 0; offset < uniqueItems.length; offset += QUERY_CHUNK_SIZE) {
+        matches.push(...await runChunk(uniqueItems.slice(offset, offset + QUERY_CHUNK_SIZE)));
     }
 
     return matches;
@@ -314,10 +316,8 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             .select({
                 mediaId: mediaTable.id,
                 userId: listTable.userId,
-                status: listTable.status,
                 mediaName: mediaTable.name,
                 date: mediaTable.releaseDate,
-                imageCover: mediaTable.imageCover,
             })
             .from(mediaTable)
             .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))

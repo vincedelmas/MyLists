@@ -37,7 +37,7 @@ export class UpdateHistoryRepository {
     }
 
     static async getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
-        const search = filters?.search ?? "";
+        const search = filters.search ?? "";
 
         const baseConditions: SQL[] = [];
         if (userId !== undefined) {
@@ -66,8 +66,8 @@ export class UpdateHistoryRepository {
         }
 
         const { items, total } = await paginate({
-            page: filters?.page,
-            perPage: filters?.perPage,
+            page: filters.page,
+            perPage: filters.perPage,
             getTotal: async () => {
                 return getDbClient()
                     .select({ count: sql<number>`count()` })
@@ -153,14 +153,12 @@ export class UpdateHistoryRepository {
             activeDays: number;
             updateTypes: string;
             mostTouched: string | null;
-            lastUpdateAt: string | null;
             firstUpdateAt: string | null;
         }>(sql`
             WITH fingerprint_updates AS MATERIALIZED (
                 ${updatesQuery.where(and(...conditions)).getSQL()}
             )
             SELECT
-                MAX(timestamp) AS lastUpdateAt,
                 MIN(timestamp) AS firstUpdateAt,
                 COUNT(DISTINCT date(timestamp)) AS activeDays,
                 (
@@ -184,7 +182,6 @@ export class UpdateHistoryRepository {
 
         return {
             activeDays: result.activeDays,
-            lastUpdateAt: result.lastUpdateAt,
             firstUpdateAt: result.firstUpdateAt,
             updateTypes: JSON.parse(result.updateTypes) as { value: number; updateType: UpdateType }[],
             mostTouched: result.mostTouched === null ? null : JSON.parse(result.mostTouched) as {

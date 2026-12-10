@@ -6,7 +6,7 @@ import {shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date
 import type {ActivityCorrectionAllocation, ActivityCorrectionPreview} from "@/lib/types/activity.types";
 
 
-export type ActivityPeriodFilter = {
+type ActivityPeriodFilter = {
     year?: number;
     endMonth?: string;
     startMonth?: string;

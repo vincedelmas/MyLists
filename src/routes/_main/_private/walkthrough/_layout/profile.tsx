@@ -72,7 +72,6 @@ function ProfileOnboarding() {
                     </div>
                     <div className="w-100 max-sm:w-full">
                         <FollowsUpdates
-                            username={username}
                             updates={apiData.followsUpdates}
                         />
                     </div>

@@ -83,13 +83,10 @@ const decideCollectionAccess = (
 
 
 const getCollectionCapabilities = (actor: Actor, collection: CollectionSubject, relationship: CollectionRelationship = { acceptedFollower: false }) => ({
-    read: decideCollectionAccess(actor, "read", collection, relationship).allowed,
     edit: decideCollectionAccess(actor, "edit", collection, relationship).allowed,
     like: decideCollectionAccess(actor, "like", collection, relationship).allowed,
     copy: decideCollectionAccess(actor, "copy", collection, relationship).allowed,
     delete: decideCollectionAccess(actor, "delete", collection, relationship).allowed,
-    addItem: decideCollectionAccess(actor, "addItem", collection, relationship).allowed,
-    removeItem: decideCollectionAccess(actor, "removeItem", collection, relationship).allowed,
 });
 
 

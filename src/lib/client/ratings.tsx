@@ -63,7 +63,7 @@ interface GetFeelingIcon {
 }
 
 
-export const getFeelingIcon = (value: number | null, { className, size, labelOnly }: GetFeelingIcon = {}) => {
+export const getFeelingIcon = (value: number | null, { className, size, labelOnly }: GetFeelingIcon) => {
     if (value === null || !Number.isFinite(value) || value < 0 || value > 10) return DEFAULT_DASH_FALLBACK;
 
     const feelingList = getFeelingList({ className, size }).slice(1);

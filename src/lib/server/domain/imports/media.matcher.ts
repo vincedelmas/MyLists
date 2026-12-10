@@ -23,7 +23,6 @@ interface ExternalBatchesParams<TMatch> {
 
 interface MediaMatcherParams<TRow> {
     mediaLabel: string;
-    batchSize?: number;
     apiProvider: ApiProviderType;
     toRow: (userId: number, match: MatchedImportItem) => TRow;
     resolveExternal: (item: ImportItemsSelect) => Promise<{ mediaId: number } | { statusReason: string }>;
@@ -234,7 +233,7 @@ export const filterImportCandidates = (candidates: ProviderSearchResult[], media
 
 
 export const createMediaMatcher = <TRow>(params: MediaMatcherParams<TRow>): MediaMatcher => {
-    const { mediaLabel, batchSize = 50, apiProvider, toRow, mediaService, resolveExternal } = params;
+    const { mediaLabel, apiProvider, toRow, mediaService, resolveExternal } = params;
 
     return {
         async writeMatched(userId, match) {
@@ -251,7 +250,7 @@ export const createMediaMatcher = <TRow>(params: MediaMatcherParams<TRow>): Medi
 
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
-            for await (const batch of resolveExternalBatches({ items: byName.unresolved, mediaLabel, batchSize, resolveItem: resolveExternal })) {
+            for await (const batch of resolveExternalBatches({ items: byName.unresolved, mediaLabel, resolveItem: resolveExternal })) {
                 const outcomes = [
                     ...await writeMatchedItems(context.userId, batch.matched, toRow, mediaService.bulkInsertUserMedia),
                     ...batch.skipped,

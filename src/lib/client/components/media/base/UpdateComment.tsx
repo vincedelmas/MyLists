@@ -11,14 +11,13 @@ import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} fro
 
 
 interface CommentaryProps {
-    maxChars?: number;
     disabled?: boolean;
     content: string | null | undefined;
     updateComment: ReturnType<typeof useUpdateUserMediaMutation>;
 }
 
 
-export const UpdateComment = ({ content, updateComment, disabled = false, maxChars = COMMENT_MAX_LENGTH }: CommentaryProps) => {
+export const UpdateComment = ({ content, updateComment, disabled = false }: CommentaryProps) => {
     const [isEditing, setIsEditing] = useState(false);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [isDialogEditing, setIsDialogEditing] = useState(false);
@@ -26,7 +25,7 @@ export const UpdateComment = ({ content, updateComment, disabled = false, maxCha
     const [comment, setComment] = useState<string | null | undefined>(undefined);
 
     const currentLength = comment?.length ?? 0;
-    const isOverLimit = currentLength > maxChars;
+    const isOverLimit = currentLength > COMMENT_MAX_LENGTH;
     const savingComment = updateComment.isPending && updateComment.variables?.payload.type === UpdateType.COMMENT;
 
     const handleEditToggle = () => {
@@ -77,7 +76,7 @@ export const UpdateComment = ({ content, updateComment, disabled = false, maxCha
             />
             <div className="flex items-center justify-between">
                 <span className={`-mt-4 text-xs ${isOverLimit ? "text-destructive" : "text-muted-foreground"}`}>
-                    {currentLength} / {maxChars}
+                    {currentLength} / {COMMENT_MAX_LENGTH}
                 </span>
                 <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={onCancel} disabled={updateComment.isPending}>

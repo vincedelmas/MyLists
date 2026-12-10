@@ -189,10 +189,8 @@ export function createTvRepository(definition: TvDefinition) {
             .select({
                 mediaId: mediaTable.id,
                 userId: listTable.userId,
-                status: listTable.status,
                 mediaName: mediaTable.name,
                 date: mediaTable.nextEpisodeToAir,
-                imageCover: mediaTable.imageCover,
                 seasonToAir: mediaTable.seasonToAir,
                 episodeToAir: mediaTable.episodeToAir,
                 lastEpisode: epsPerSeasonTable.episodes,

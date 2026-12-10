@@ -24,7 +24,7 @@ export interface MediaUserDetailsProps<T extends MediaType> {
     userMedia: ExtractUserMediaByType<T>;
     mutationOptions?: UpdateUserMediaMutationOptions;
     media: T extends MediaType
-        ? Pick<ExtractMediaDetailsByType<T>, Extract<keyof ExtractMediaDetailsByType<T>, "pages" | "chapters" | "epsPerSeason">>
+        ? Pick<ExtractMediaDetailsByType<T>, Extract<keyof ExtractMediaDetailsByType<T>, "chapters" | "epsPerSeason">>
         : never;
 }
 
@@ -39,12 +39,10 @@ export interface MediaFollowCardProps<T extends MediaType> {
 
 export interface MediaListCardProps<T extends MediaType> {
     mediaType: T;
-    rank?: number;
     rating: ReactNode;
     isCurrent: boolean;
     isConnected: boolean;
     showMediaType?: boolean;
-    annotation?: string | null;
     isMediaTypeActive: boolean;
     allStatuses: readonly Status[];
     onEdited?: () => Promise<void>;
@@ -99,7 +97,7 @@ export interface MediaClientConfig<T extends MediaType> {
     communityActivity: {
         countLabel: string;
         extraLabel: string;
-        extraMetric: keyof Pick<MediaCommunityActivityStats, "totalRedo" | "totalPlaytime" | "totalSpecific">;
+        extraMetric: keyof Pick<MediaCommunityActivityStats, "totalRedo" | "totalPlaytime">;
     };
     statistics: {
         getStatCards: (stats: MediaStatsFor<T>) => MediaStatCardDefinition[];

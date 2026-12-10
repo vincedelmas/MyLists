@@ -96,7 +96,6 @@ const BookAppliedFilters = ({ filters, onChange }: AppliedSearchFilterChipsProps
 
 
 export const bookSearchFilterDefinition: AdvancedSearchFilterDefinition = {
-    label: "Book filters",
     FilterPanel: BookFilterPanel,
     createFilters: createBookFilters,
     AppliedFilters: BookAppliedFilters,

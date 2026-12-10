@@ -5,27 +5,21 @@ import {ConfirmOptions, requestConfirm} from "@/lib/client/hooks/use-confirm";
 
 interface UseConfirmBlockerOptions extends ConfirmOptions {
     when: boolean;
-    disabled?: boolean;
-    enableBeforeUnload?: boolean;
 }
 
 
-export const useConfirmBlocker = ({ when, disabled = false, enableBeforeUnload = true, ...confirmOptions }: UseConfirmBlockerOptions) => {
+export const useConfirmBlocker = ({ when, ...confirmOptions }: UseConfirmBlockerOptions) => {
     const pendingRef = useRef<Promise<boolean> | null>(null);
-    const currentRef = useRef({ when, disabled, enableBeforeUnload, confirmOptions });
+    const currentRef = useRef({ when, confirmOptions });
 
-    currentRef.current = { when, disabled, enableBeforeUnload, confirmOptions };
+    currentRef.current = { when, confirmOptions };
 
     useBlocker({
-        disabled,
         withResolver: false,
-        enableBeforeUnload: () => {
-            const current = currentRef.current;
-            return current.enableBeforeUnload && current.when && !current.disabled;
-        },
+        enableBeforeUnload: () => currentRef.current.when,
         shouldBlockFn: async () => {
             const current = currentRef.current;
-            if (current.disabled || !current.when) return false;
+            if (!current.when) return false;
 
             if (!pendingRef.current) {
                 pendingRef.current = requestConfirm(current.confirmOptions)

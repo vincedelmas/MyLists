@@ -9,12 +9,6 @@ import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authentication";
 
 
-type MediaListRequest = {
-    username: string;
-    mediaType: MediaType;
-};
-
-
 /**
  * Resolves profile and media-list headers preview data.
  * This middleware does not grant access to profile or list content.
@@ -68,7 +62,7 @@ export const contentAuthorizationMiddleware = createMiddleware({ type: "function
 export const activeMediaListPreviewMiddleware = createMiddleware({ type: "function" })
     .middleware([publicPreviewMiddleware])
     .server(async ({ next, data, context: { targetUser, currentUser } }) => {
-        const { mediaType } = data as MediaListRequest;
+        const mediaType = data.mediaType as MediaType;
         if (!resolveMediaTypeActive(targetUser.userMediaSettings, mediaType)) {
             throw notFound();
         }
@@ -89,7 +83,7 @@ export const activeMediaListPreviewMiddleware = createMiddleware({ type: "functi
 export const activeMediaListAuthorizationMiddleware = createMiddleware({ type: "function" })
     .middleware([contentAuthorizationMiddleware])
     .server(async ({ next, data, context: { user, currentUser } }) => {
-        const { mediaType } = data as MediaListRequest;
+        const mediaType = data.mediaType as MediaType;
         if (!resolveMediaTypeActive(user.userMediaSettings, mediaType)) {
             throw notFound();
         }

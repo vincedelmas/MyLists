@@ -26,7 +26,7 @@ describe("collectionPolicy", () => {
         expect(collectionPolicy.decide(anonymous, "read", subject)).toEqual({ allowed: true });
         expect(collectionPolicy.decide(anonymous, "like", subject)).toEqual({ allowed: false, reason: DenialReason.AUTH_REQUIRED });
         expect(collectionPolicy.decide(anonymous, "copy", subject)).toEqual({ allowed: false, reason: DenialReason.AUTH_REQUIRED });
-        expect(collectionPolicy.capabilities(anonymous, subject)).toMatchObject({ read: true, like: false, copy: false });
+        expect(collectionPolicy.capabilities(anonymous, subject)).toMatchObject({ like: false, copy: false, edit: false, delete: false });
     });
 
     it("makes restricted collections inherit owner profile visibility", () => {

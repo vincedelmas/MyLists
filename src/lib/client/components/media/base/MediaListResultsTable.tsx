@@ -5,14 +5,13 @@ import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {DataTable} from "@/lib/client/components/general/DataTable";
 import {mediaConfig} from "@/lib/client/components/media/media-config";
 import {flexRender, useTable, type ColumnDef} from "@tanstack/react-table";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
 import {UserMediaEditDialog} from "@/lib/client/components/media/base/UserMediaEditDialog";
 import {MediaTypeIcon, MediaTypeText} from "@/lib/client/components/media/base/MediaTypeIndicator";
 import type {MediaListResultItem, MediaListResultsProps} from "@/lib/client/components/media/base/MediaListResults";
 
 
-export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited, activeMediaTypes = ALL_MEDIA_TYPES }: MediaListResultsProps) => {
+export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited }: Omit<MediaListResultsProps, "display">) => {
     const mediaTypes = [...new Set(items.map(item => item.mediaType))];
     const [editingItem, setEditingItem] = useState<MediaListResultItem | null>(null);
 
@@ -21,7 +20,7 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited,
         isCurrent,
         isConnected,
         onAdded: onEdited,
-        isMediaTypeActive: activeMediaTypes.includes(mediaType),
+        isMediaTypeActive: true,
         onEdit: mediaId => setEditingItem(items.find(item => item.mediaType === mediaType && item.mediaId === mediaId)!),
     }) as ColumnDef<typeof mediaTableFeatures, MediaListResultItem>[]]));
 

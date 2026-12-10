@@ -4,7 +4,7 @@ type RawLogLine = {
     kind: string;
     text?: string;
     lineNumber: number;
-    record?: Record<string, unknown>;
+    record?: unknown;
 };
 
 export type PrettyLogEntry = {
@@ -62,10 +62,11 @@ export function formatLogLines(lines: RawLogLine[]) {
             };
         }
 
-        const time = formatLogTime(record.time);
-        const details = formatLogDetails(record);
-        const level = checkLogLevel(record.level);
-        const message = String(record.msg ?? record.message ?? "(no message)");
+        const obj = record as Record<string, unknown>;
+        const time = formatLogTime(obj.time);
+        const details = formatLogDetails(obj);
+        const level = checkLogLevel(obj.level);
+        const message = String(obj.msg ?? obj.message ?? "(no message)");
 
         return {
             time,

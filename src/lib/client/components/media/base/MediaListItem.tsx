@@ -6,11 +6,9 @@ import {mediaConfig} from "@/lib/client/components/media/media-config";
 
 interface MediaListItemProps<T extends MediaType> {
     mediaType: T;
-    rank?: number;
     isCurrent: boolean;
     isConnected: boolean;
     showMediaType?: boolean;
-    annotation?: string | null;
     isMediaTypeActive: boolean;
     onEdited?: () => Promise<void>;
     allStatuses: readonly Status[];
@@ -21,7 +19,7 @@ interface MediaListItemProps<T extends MediaType> {
 export const MediaListItem = <T extends MediaType>(props: MediaListItemProps<T>) => {
     const {
         mediaType, isCurrent, isConnected, isMediaTypeActive, allStatuses,
-        userMedia, onEdited, showMediaType, rank, annotation,
+        userMedia, onEdited, showMediaType,
     } = props;
 
     const MediaItemComponent = mediaConfig[mediaType].mediaListCard;
@@ -29,13 +27,11 @@ export const MediaListItem = <T extends MediaType>(props: MediaListItemProps<T>)
 
     return (
         <MediaItemComponent
-            rank={rank}
             rating={rating}
             onEdited={onEdited}
             isCurrent={isCurrent}
             mediaType={mediaType}
             userMedia={userMedia}
-            annotation={annotation}
             isConnected={isConnected}
             allStatuses={allStatuses}
             showMediaType={showMediaType}

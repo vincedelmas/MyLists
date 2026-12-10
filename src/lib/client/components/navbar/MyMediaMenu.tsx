@@ -28,7 +28,7 @@ interface MyMediaMenuProps {
 
 export const MyMediaMenu = ({ username, settings, preview = false, triggerClassName, highlightReleaseCalendar = false }: MyMediaMenuProps) => {
     const currentDate = useCurrentDate();
-    const [currentYear, currentMonth] = currentDate?.split("-") ?? [];
+    const [currentYear, currentMonth] = currentDate.split("-");
 
     const content = (
         <MyMediaMenuContent

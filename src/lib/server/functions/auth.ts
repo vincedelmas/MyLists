@@ -4,17 +4,14 @@ import {createServerFn} from "@tanstack/react-start";
 import {getRequest} from "@tanstack/react-start/server";
 import {getContainer} from "@/lib/server/core/container";
 import {getGlobalCapabilities, toActor} from "@/lib/server/authorization";
-import {ApiProviderType, MediaType, PrivacyType, RatingSystemType, RoleType} from "@/lib/utils/enums";
+import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/lib/utils/enums";
 
 
 interface CurrentUser {
     id: number;
     name: string;
     email: string;
-    role: RoleType;
     createdAt: Date;
-    updatedAt: Date;
-    profileViews: number;
     privacy: PrivacyType;
     image?: string | null;
     gridListView: boolean;
@@ -63,13 +60,22 @@ export const getCurrentUser = createServerFn({ method: "GET" })
         const settings = await accountService.getMinimalUserSettings(userId);
 
         return {
-            ...session.user,
             settings,
             id: userId,
-            role: session.user.role as RoleType,
+            name: session.user.name,
+            email: session.user.email,
+            image: session.user.image,
+            createdAt: session.user.createdAt,
+            gridListView: session.user.gridListView,
+            emailVerified: session.user.emailVerified,
             capabilities: getGlobalCapabilities(actor),
+            showOnboarding: session.user.showOnboarding,
             privacy: session.user.privacy as PrivacyType,
+            backgroundImage: session.user.backgroundImage,
+            showUpdateModal: session.user.showUpdateModal,
+            hideAggregateRatings: session.user.hideAggregateRatings,
             ratingSystem: session.user.ratingSystem as RatingSystemType,
             searchSelector: session.user.searchSelector as ApiProviderType,
+            autoMoveCompletedTvToOnHold: session.user.autoMoveCompletedTvToOnHold,
         };
     });

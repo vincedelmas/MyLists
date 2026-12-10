@@ -40,7 +40,7 @@ export const mergeRatingAggregates = (target: RatingAggregate, source: RatingAgg
 };
 
 
-export const calculateTasteSimilarity = (aggregate: RatingAggregate, confidenceAdjusted = true) => {
+export const calculateTasteSimilarity = (aggregate: RatingAggregate) => {
     if (aggregate.count === 0) return 0;
 
     const agreement = 1 - aggregate.sumAbsoluteDifference / aggregate.count / RATING_RANGE;
@@ -55,10 +55,6 @@ export const calculateTasteSimilarity = (aggregate: RatingAggregate, confidenceA
     const rawSimilarity = correlation === null
         ? agreement
         : CORRELATION_WEIGHT * ((Math.max(-1, Math.min(1, correlation)) + 1) / 2) + AGREEMENT_WEIGHT * agreement;
-
-    if (!confidenceAdjusted) {
-        return Math.round(Math.max(0, Math.min(1, rawSimilarity)) * 100);
-    }
 
     const confidence = aggregate.count / (aggregate.count + CONFIDENCE_PRIOR);
     const adjustedSimilarity = confidence * rawSimilarity + (1 - confidence) * 0.5;

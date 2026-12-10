@@ -68,14 +68,14 @@ export const ADMIN_BOOKS_QUERY_SCHEMA = [
 ].join("\n");
 
 
-function buildAdminBooksSnapshot(source: Database, limits = QUERY_SNAPSHOT_LIMITS) {
+function buildAdminBooksSnapshot(source: Database) {
     const startedAt = performance.now();
     const snapshot = new Database(":memory:");
     let rowCount = 0;
     let snapshotAt = "";
 
     try {
-        snapshot.run(`PRAGMA page_size = 4096; PRAGMA max_page_count = ${Math.max(1, Math.floor(limits.maxBytes / 4096))}`);
+        snapshot.run(`PRAGMA page_size = 4096; PRAGMA max_page_count = ${Math.max(1, Math.floor(QUERY_SNAPSHOT_LIMITS.maxBytes / 4096))}`);
 
         for (const [table, { columns, key }] of Object.entries(adminBooksSnapshotTables)) {
             snapshot.run(
@@ -94,8 +94,8 @@ function buildAdminBooksSnapshot(source: Database, limits = QUERY_SNAPSHOT_LIMIT
 
                     try {
                         for (const row of select.iterate()) {
-                            if (++rowCount > limits.maxRows) {
-                                throw new FormattedError(`Catalog snapshot exceeds the ${limits.maxRows} row limit.`);
+                            if (++rowCount > QUERY_SNAPSHOT_LIMITS.maxRows) {
+                                throw new FormattedError(`Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxRows} row limit.`);
                             }
                             insert.run(...colNames.map(col => row[col]));
                         }
@@ -109,8 +109,8 @@ function buildAdminBooksSnapshot(source: Database, limits = QUERY_SNAPSHOT_LIMIT
         }).deferred();
 
         const data = snapshot.serialize();
-        if (data.byteLength > limits.maxBytes) {
-            throw new FormattedError(`Catalog snapshot exceeds the ${limits.maxBytes} byte limit.`);
+        if (data.byteLength > QUERY_SNAPSHOT_LIMITS.maxBytes) {
+            throw new FormattedError(`Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.`);
         }
 
         return {
@@ -122,7 +122,7 @@ function buildAdminBooksSnapshot(source: Database, limits = QUERY_SNAPSHOT_LIMIT
     }
     catch (error) {
         if (error instanceof SQLiteError && error.code === "SQLITE_FULL") {
-            throw new FormattedError(`Catalog snapshot exceeds the ${limits.maxBytes} byte limit.`);
+            throw new FormattedError(`Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.`);
         }
         throw error;
     }

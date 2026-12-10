@@ -199,12 +199,11 @@ export const stripPersonalScopedFilters = (mediaFilters: ScopedMediaFilters | un
 export const toggleFacetValue = (
     selected: readonly string[],
     value: string,
-    maxValues = MAX_MEDIA_FILTER_VALUES,
 ): string[] | null => {
     if (selected.includes(value)) {
         return selected.filter(v => v !== value);
     }
-    if (selected.length >= maxValues) return null;
+    if (selected.length >= MAX_MEDIA_FILTER_VALUES) return null;
     return [...selected, value];
 };
 
@@ -270,7 +269,7 @@ export const getMediaFilterDefinitions = <T extends MediaType>(mediaType: T) => 
     const definition = getMediaDefinition(mediaType);
     const presentation = getMediaConfig(mediaType).metadataFilters;
     const personalKeys = getPersonalMetadataKeys(mediaType);
-    const searchableKeys = new Set<string>(definition.filters.searchableMetadata ?? []);
+    const searchableKeys = new Set<string>(definition.filters.searchableMetadata);
     const keys = Object.keys(definition.filters.metadata) as MediaFilterKeyFor<T>[];
 
     return keys.map(key => ({

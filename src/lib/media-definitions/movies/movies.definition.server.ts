@@ -66,7 +66,6 @@ export const moviesServerDefinition = defineServerMediaDefinition({
         communityActivity: {
             aggregates: {
                 totalRedo: sql<number>`COALESCE(SUM(${moviesList.redo}), 0)`,
-                totalSpecific: sql<number>`COALESCE(SUM(${moviesList.total}), 0)`,
             },
         },
         categories: {

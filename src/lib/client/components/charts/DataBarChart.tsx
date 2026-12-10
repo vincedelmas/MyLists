@@ -4,7 +4,7 @@ import {Chart} from "@tanstack/charts/react/tooltip";
 import {scaleBand} from "@tanstack/charts/scales/band";
 import {scaleLinear} from "@tanstack/charts/scales/linear";
 import {chartAxisStyle, chartThemes, chartTooltipOptions} from "@/lib/client/components/charts/chartDefaults";
-import {barY, Channel, ChannelAccessorContext, ChartKey, defineChart, group, stack, VisualChannel} from "@tanstack/charts";
+import {barY, Channel, ChannelAccessorContext, defineChart, group, stack, VisualChannel} from "@tanstack/charts";
 
 
 const singleSeries = "value";
@@ -16,7 +16,6 @@ interface DataBarChartProps<TDatum> {
     ariaLabel: string;
     xTickGap?: number;
     className?: string;
-    showGrid?: boolean;
     xTickFontSize?: number;
     data: readonly TDatum[];
     integerYTicks?: boolean;
@@ -24,7 +23,6 @@ interface DataBarChartProps<TDatum> {
     z?: Channel<TDatum, string>;
     seriesOrder?: readonly string[];
     hideZeroTooltipValues?: boolean;
-    key?: Channel<TDatum, ChartKey>;
     x: Channel<TDatum, string | number>;
     fill: VisualChannel<TDatum, string>;
     yFormatter?: (value: number) => string;
@@ -41,7 +39,7 @@ interface DataBarChartProps<TDatum> {
 export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
     const {
         tooltipSeriesIcon,
-        x, y, z, fill, key,
+        x, y, z, fill,
         xFormatter = String,
         yFormatter = String,
         tooltipTotalFormatter,
@@ -50,7 +48,7 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
         tooltipValueFormatter = yFormatter,
         tooltipTitleFormatter = xFormatter,
         data, height, ariaLabel, className, seriesOrder,
-        mode = "single", showGrid = false, integerYTicks = false,
+        mode = "single", integerYTicks = false,
         barInset = 1, xTickGap = 16, xTickFontSize = chartAxisStyle.tickLabels.fontSize,
     } = props;
 
@@ -108,9 +106,7 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
                         y: (datum, context) => resolveChannel(y, datum, context),
                         fill: (datum, context) => resolveFill(fill, datum, context),
                         z: (datum, context) => z ? resolveChannel(z, datum, context) : singleSeries,
-                        key: (datum, context) => key
-                            ? resolveChannel(key, datum, context)
-                            : `${resolveChannel(x, datum, context)}:${z ? resolveChannel(z, datum, context) : singleSeries}`,
+                        key: (datum, context) => `${resolveChannel(x, datum, context)}:${z ? resolveChannel(z, datum, context) : singleSeries}`,
                         layout: mode === "grouped"
                             ? group({ padding: 0.08 })
                             : mode === "stacked"
@@ -140,7 +136,7 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
                     },
                     y: {
                         nice: true,
-                        grid: showGrid,
+                        grid: false,
                         scale: scaleLinear,
                         axis: {
                             ...chartAxisStyle,
@@ -170,7 +166,7 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
             }),
         };
     }, [
-        barInset, data, fill, hideZeroTooltipValues, integerYTicks, key, mode, seriesOrder, showGrid,
+        barInset, data, fill, hideZeroTooltipValues, integerYTicks, mode, seriesOrder,
         tooltipSeriesFormatter, tooltipTitleFormatter, tooltipValueFormatter,
         x, xFormatter, xTickFontSize, xTickGap, y, yFormatter, z,
     ]);

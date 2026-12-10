@@ -47,9 +47,7 @@ export class StatsService {
         const userRanks = [];
         for (const mediaType of mediaTypes) {
             let percent: number | null = null;
-            const rankKey = `${mediaType}Rank` as keyof typeof currentUserRankData;
-
-            const rank = (currentUserRankData?.[rankKey] as unknown as number) ?? null;
+            const rank = currentUserRankData?.[`${mediaType}Rank`] ?? null;
             const mtCount = mediaTypeCountMap.get(mediaType) ?? 0;
             const active = currentUserActiveSettings.has(mediaType);
 
@@ -82,7 +80,7 @@ export class StatsService {
                 totalUnlocked: row.totalUnlocked,
                 ultraRareUnlocked: row.ultraRareUnlocked,
                 settings: userSettingsMap.get(row.id) ?? [],
-                rank: (row[rankSelectionColName as keyof typeof row] as number) ?? null,
+                rank: row[rankSelectionColName as keyof typeof row] as number,
             }
         });
 
@@ -101,8 +99,6 @@ export class StatsService {
 
         const data = [];
         for (const setting of activeSettings) {
-            const totalNoPlan = setting.totalEntries - (setting.statusCounts[Status.PLANNED] ?? 0);
-
             const statusList = Object.entries(setting.statusCounts)
                 .map(([status, count]) =>
                     ({ status: status as Status, count, percent: setting.totalEntries === 0 ? 0 : (count / setting.totalEntries) * 100 })
@@ -110,21 +106,13 @@ export class StatsService {
 
             const summary = {
                 statusList: statusList,
-                totalNoPlan: totalNoPlan,
                 mediaType: setting.mediaType,
-                timeSpent: setting.timeSpent / 60,
                 noData: setting.totalEntries === 0,
                 totalEntries: setting.totalEntries,
-                entriesRated: setting.entriesRated,
-                totalSpecific: setting.totalSpecific,
                 timeSpentDays: setting.timeSpent / 1440,
-                entriesFavorites: setting.entriesFavorites,
                 avgRated: setting.entriesRated === 0
                     ? null
                     : setting.sumEntriesRated / setting.entriesRated,
-                percentRated: (setting.entriesRated === 0 || totalNoPlan === 0)
-                    ? null
-                    : (setting.entriesRated / totalNoPlan) * 100,
             };
 
             data.push(summary);
@@ -200,18 +188,13 @@ export class StatsService {
     }
 
     private async getComputedStatsSummary({ userId }: { userId?: number }) {
-        const { totalUsers, mediaBreakdown, preComputedStats, mediaTimeDistribution } = await this.repository.getPreComputedStatsSummary({ userId });
-        const { totalRedo, totalRated, totalHours, totalEntries, totalComments, totalFavorites, sumOfAllRatings, distinctMediaTypes } = preComputedStats;
+        const { totalUsers, mediaBreakdown, preComputedStats } = await this.repository.getPreComputedStatsSummary({ userId });
+        const { totalRedo, totalRated, totalHours, totalEntries, totalComments, totalFavorites, sumOfAllRatings } = preComputedStats;
 
         const totalEntriesNoPlan = mediaBreakdown.reduce((total, media) => total + media.totalEntriesNoPlan, 0);
 
         const avgRated = (totalRated === 0) ? null : (sumOfAllRatings / totalRated);
         const percentRated = (totalEntriesNoPlan === 0) ? null : (totalRated / totalEntriesNoPlan) * 100;
-
-        // The divisor for averages changes based on context
-        const avgDivisor = userId ? distinctMediaTypes : totalUsers;
-        const avgComments = (avgDivisor === 0) ? null : (totalComments / avgDivisor);
-        const avgFavorites = (avgDivisor === 0) ? null : (totalFavorites / avgDivisor);
 
         const mediaBreakdownWithRatios = mediaBreakdown.map((media) => {
             const totalRatedForMedia = media.totalRated ?? 0;
@@ -220,14 +203,8 @@ export class StatsService {
 
             return {
                 mediaType: media.mediaType,
-                activeUsers: media.activeUsers,
-                totalRated: totalRatedForMedia,
-                totalRedo: media.totalRedo ?? 0,
                 totalEntries: totalEntriesForMedia,
-                totalComments: media.totalComments ?? 0,
-                totalFavorites: media.totalFavorites ?? 0,
-                timeSpentHours: media.timeSpentHours ?? 0,
-                totalEntriesNoPlan: totalEntriesNoPlanForMedia,
+                timeSpentHours: media.timeSpentHours,
                 avgRating: totalRatedForMedia === 0 ? null : (media.sumOfRatings ?? 0) / totalRatedForMedia,
                 ratingCoverage: totalEntriesNoPlanForMedia === 0 ? null : (totalRatedForMedia / totalEntriesNoPlanForMedia) * 100,
             };
@@ -237,18 +214,15 @@ export class StatsService {
             avgRated,
             totalRedo,
             totalRated,
-            avgComments,
             percentRated,
-            avgFavorites,
             totalEntries,
             totalComments,
             totalFavorites,
             totalEntriesNoPlan,
-            mediaTimeDistribution,
             totalHours: totalHours,
             totalDays: totalHours / 24,
             mediaBreakdown: mediaBreakdownWithRatios,
-            mediaTypes: mediaTimeDistribution.map((d) => d.name),
+            mediaTypes: mediaBreakdown.map((d) => d.mediaType),
             ...(userId ? {} : { totalUsers }),
         };
     }

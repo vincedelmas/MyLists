@@ -25,7 +25,7 @@ export const MediaTypeIcon = ({ mediaType, className, size = 14 }: MediaTypeProp
 };
 
 
-export const MediaTypeText = ({ mediaType, className }: MediaTypeProps) => {
+export const MediaTypeText = ({ mediaType, className }: Omit<MediaTypeProps, "size">) => {
     return (
         <span className={cn("capitalize", className)}>
             {mediaType}

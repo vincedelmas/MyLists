@@ -8,7 +8,7 @@ import {getSqliteClient} from "@/lib/server/database/sqlite";
 import {getPublishedMediaSettings} from "@/lib/utils/media/list-activation";
 import {resolvePagination, resolveSorting} from "@/lib/server/database/pagination";
 import {RARE_RARITY_THRESHOLD, ULTRA_RARE_RARITY_THRESHOLD} from "@/lib/utils/achievements";
-import {and, count, countDistinct, eq, inArray, isNull, or, SQL, sql, sum} from "drizzle-orm";
+import {and, count, eq, inArray, isNull, or, SQL, sql, sum} from "drizzle-orm";
 import {achievement, user, userAchievement, userMediaSettings, userMediaStatsHistory} from "@/lib/server/database/schema";
 
 
@@ -72,7 +72,7 @@ export class StatsRepository {
         const setUpdates: UserMediaSettingsUpdate = {};
 
         const numericFields: (keyof DeltaStats)[] = [
-            "timeSpent", "views", "totalEntries", "totalRedo", "entriesRated",
+            "timeSpent", "totalEntries", "totalRedo", "entriesRated",
             "sumEntriesRated", "entriesCommented", "entriesFavorites", "totalSpecific",
         ];
 
@@ -384,7 +384,7 @@ export class StatsRepository {
             mediaTypeCountMap,
             rankSelectionColName,
             currentUserActiveSettings,
-            currentUserRankData: currentUserRankData!,
+            currentUserRankData,
             page, pages, total,
         };
     }
@@ -461,7 +461,6 @@ export class StatsRepository {
                 totalRedo: userMediaSettings.totalRedo,
                 entriesRated: userMediaSettings.entriesRated,
                 totalEntries: userMediaSettings.totalEntries,
-                totalSpecific: userMediaSettings.totalSpecific,
                 statusCounts: userMediaSettings.statusCounts,
                 sumEntriesRated: userMediaSettings.sumEntriesRated,
                 entriesCommented: userMediaSettings.entriesCommented,
@@ -478,7 +477,6 @@ export class StatsRepository {
         let sumOfAllRatings = 0;
         let totalFavorites = 0;
         let totalComments = 0;
-        let totalSpecific = 0;
         const totalStatusCounts: Record<string, number> = {};
 
         for (let i = 0; i < rows.length; i++) {
@@ -490,7 +488,6 @@ export class StatsRepository {
             sumOfAllRatings += row.sumEntriesRated;
             totalFavorites += row.entriesFavorites;
             totalComments += row.entriesCommented;
-            totalSpecific += row.totalSpecific;
 
             for (const [status, count] of Object.entries(row.statusCounts)) {
                 totalStatusCounts[status] = (totalStatusCounts[status] || 0) + count;
@@ -508,10 +505,8 @@ export class StatsRepository {
             totalRated,
             totalEntries,
             totalComments,
-            totalSpecific,
             timeSpentHours,
             totalFavorites,
-            timeSpentDays: timeSpentHours / 24,
             avgRated: totalRated === 0 ? null : sumOfAllRatings / totalRated,
         };
     }
@@ -524,7 +519,6 @@ export class StatsRepository {
         const mediaBreakdown = await getDbClient()
             .select({
                 mediaType: userMediaSettings.mediaType,
-                activeUsers: countDistinct(userMediaSettings.userId),
                 totalRedo: sum(userMediaSettings.totalRedo).mapWith(Number),
                 totalRated: sum(userMediaSettings.entriesRated).mapWith(Number),
                 totalEntries: sum(userMediaSettings.totalEntries).mapWith(Number),
@@ -551,17 +545,12 @@ export class StatsRepository {
         for (const row of mediaBreakdown) {
             totalRedo += row.totalRedo ?? 0;
             totalRated += row.totalRated ?? 0;
-            totalHours += row.timeSpentHours ?? 0;
+            totalHours += row.timeSpentHours;
             totalEntries += row.totalEntries ?? 0;
             totalComments += row.totalComments ?? 0;
             totalFavorites += row.totalFavorites ?? 0;
             sumOfAllRatings += row.sumOfRatings ?? 0;
         }
-
-        const mediaTimeDistribution = mediaBreakdown.map(({ mediaType, timeSpentHours }) => ({
-            name: mediaType,
-            value: timeSpentHours ?? 0,
-        }));
 
         let totalUsers = 0;
         if (!userId) {
@@ -574,7 +563,6 @@ export class StatsRepository {
         return {
             totalUsers,
             mediaBreakdown,
-            mediaTimeDistribution,
             preComputedStats: {
                 totalRedo,
                 totalRated,
@@ -583,7 +571,6 @@ export class StatsRepository {
                 totalComments,
                 totalFavorites,
                 sumOfAllRatings,
-                distinctMediaTypes: mediaBreakdown.length,
             },
         };
     }

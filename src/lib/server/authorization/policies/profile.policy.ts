@@ -8,7 +8,7 @@ export type ProfileSubject = {
 };
 
 
-export type ProfileRelationship = {
+type ProfileRelationship = {
     acceptedFollower: boolean;
 };
 

@@ -76,7 +76,7 @@ export class WcfService {
     }
 
     startRun(userId: number, mediaTypes: MediaType[]) {
-        return withTransaction(() => {
+        withTransaction(() => {
             const poolCounts = this.repository.countPool(mediaTypes);
             if (countPoolMedia(poolCounts) < 2) {
                 throw new FormattedError("There are not enough media in the selected categories.");
@@ -84,11 +84,6 @@ export class WcfService {
 
             const newRun = this.repository.createRun(userId, mediaTypes);
             this._createNextRound(newRun);
-
-            const activeRun = this.repository.getActiveRun(userId);
-            if (!activeRun) throw new FormattedError("Unable to start a new run.");
-
-            return this._serializeActiveRun(activeRun);
         });
     }
 

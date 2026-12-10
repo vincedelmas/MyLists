@@ -12,7 +12,6 @@ export type AppliedSearchFilterChipsProps = ProviderSearchFilterProps;
 
 
 export interface AdvancedSearchFilterDefinition {
-    label: string;
     FilterPanel: ComponentType<ProviderSearchFilterProps>;
     AppliedFilters: ComponentType<AppliedSearchFilterChipsProps>;
     cleanFilters: (filters: AdvancedSearchFilters) => AdvancedSearchFilters;

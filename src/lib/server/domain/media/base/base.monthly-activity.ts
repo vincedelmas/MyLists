@@ -27,7 +27,7 @@ type CreateMonthlyActivityOptions = {
 };
 
 
-export type MonthlyActivityMedia = {
+type MonthlyActivityMedia = {
     id: number;
     name: string;
     imageCover: string;
@@ -110,7 +110,12 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
                 return media.map((item) => ({ ...item, rating: null, favorite: null }));
             }
 
-            const media = await getDbClient()
+            const media: Array<MonthlyActivityMedia & {
+                hasListEntry: number | null;
+                customCover: string | null;
+                customTitle: string | null;
+                customReleaseDate: string | null;
+            }> = await getDbClient()
                 .select({
                     ...selection,
                     rating: listTable.rating,

@@ -18,7 +18,7 @@ import {
 } from "@/lib/server/domain/achievements/achievement-catalog";
 
 
-export type AchievementEvent =
+type AchievementEvent =
     | { type: "media-added"; mediaType: MediaType; mediaId: number; status?: Status }
     | { type: "media-continued"; mediaType: MediaType; mediaId: number; completed: boolean }
     | { type: "wcf-round"; correct: boolean; runEnded: boolean; dateDifferenceDays: number }

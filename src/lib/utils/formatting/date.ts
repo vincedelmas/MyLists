@@ -7,7 +7,6 @@ interface DateInputValueOptions {
 
 
 interface ShiftDateInputValueOptions {
-    min?: string;
     max?: string;
     days?: number;
     months?: number;
@@ -108,7 +107,7 @@ export const formatDate = (value: string | number | null | undefined) => {
 
 
 /** @returns relative time string from now to the given timestamp */
-export const formatRelativeTime = (input: string | number | null | undefined, opts: Intl.RelativeTimeFormatOptions = {}) => {
+export const formatRelativeTime = (input: string | number | null | undefined) => {
     if (!input) return "never";
 
     const utcDate = dateFromUTCInput(input);
@@ -117,7 +116,7 @@ export const formatRelativeTime = (input: string | number | null | undefined, op
     const diffSeconds = Math.round((utcDate.getTime() - Date.now()) / 1000);
 
     const absDiff = Math.abs(diffSeconds);
-    const rtf = getRelativeTimeFormatter(opts);
+    const rtf = getRelativeTimeFormatter({});
     const rule = RELATIVE_TIME_THRESHOLDS.find((threshold) => absDiff < threshold.max)!;
 
     return rtf.format(Math.round(diffSeconds / rule.divisor), rule.unit);
@@ -244,8 +243,8 @@ export const compareCalendarDates = (a: string | null | undefined, b: string | n
 };
 
 
-/** @returns a shifted 'YYYY-MM-DD' calendar string, optionally clamped to min/max */
-export const shiftDateInputValue = (value: string, opts: ShiftDateInputValueOptions = {}) => {
+/** @returns a shifted 'YYYY-MM-DD' calendar string, optionally clamped to max */
+export const shiftDateInputValue = (value: string, opts: ShiftDateInputValueOptions) => {
     const parsed = readCalendarDate(value);
     if (!parsed) return "";
 
@@ -254,7 +253,6 @@ export const shiftDateInputValue = (value: string, opts: ShiftDateInputValueOpti
     if (opts.days) date.setUTCDate(date.getUTCDate() + opts.days);
 
     let shifted = date.toISOString().slice(0, 10);
-    if (opts.min && compareCalendarDates(shifted, opts.min) < 0) shifted = opts.min;
     if (opts.max && compareCalendarDates(shifted, opts.max) > 0) shifted = opts.max;
 
     return shifted;
@@ -262,7 +260,7 @@ export const shiftDateInputValue = (value: string, opts: ShiftDateInputValueOpti
 
 
 /** @returns UTC ISO bounds for an inclusive calendar-date range */
-export const calendarDateRangeToISOString = (startDate: string, endDate = startDate) => {
+export const calendarDateRangeToISOString = (startDate: string, endDate: string) => {
     const end = readCalendarDate(endDate);
     const start = readCalendarDate(startDate);
     if (!start || !end || start.epochDay > end.epochDay) return null;
@@ -315,7 +313,7 @@ function getDateTimeFormatter(opts: Intl.DateTimeFormatOptions) {
 }
 
 
-function getRelativeTimeFormatter(opts: Intl.RelativeTimeFormatOptions = {}) {
+function getRelativeTimeFormatter(opts: Intl.RelativeTimeFormatOptions) {
     const style = opts.style ?? "short";
     const numeric = opts.numeric ?? "auto";
     const localeMatcher = opts.localeMatcher ?? "best fit";

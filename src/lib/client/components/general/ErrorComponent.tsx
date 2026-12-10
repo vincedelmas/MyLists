@@ -10,12 +10,11 @@ import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTit
 interface ErrorComponentProps {
     text: string;
     title: string;
-    footerText?: string;
     icon?: React.ReactNode;
 }
 
 
-export const ErrorComponent = ({ title, icon, text, footerText }: ErrorComponentProps) => {
+export const ErrorComponent = ({ title, icon, text }: ErrorComponentProps) => {
     return (
         <ErrorPageLayout>
             <Empty className="gap-7 border-0 p-0">
@@ -67,14 +66,12 @@ export const ErrorComponent = ({ title, icon, text, footerText }: ErrorComponent
                             Back to MyLists
                         </Link>
                     </div>
-                    {footerText &&
-                        <p className="text-sm text-muted-foreground">
-                            {footerText}{" "}
-                            <a href={`mailto:${clientEnv.VITE_CONTACT_MAIL}`} className="font-medium text-brand">
-                                Contact Me
-                            </a>
-                        </p>
-                    }
+                    <p className="text-sm text-muted-foreground">
+                        If this keeps happening, I probably broke something important.{" "}
+                        <a href={`mailto:${clientEnv.VITE_CONTACT_MAIL}`} className="font-medium text-brand">
+                            Contact Me
+                        </a>
+                    </p>
                 </EmptyContent>
             </Empty>
         </ErrorPageLayout>

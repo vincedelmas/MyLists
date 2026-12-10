@@ -4,7 +4,7 @@ import type {UserMediaItem} from "@/lib/types/query.options.types";
 import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
 import {MediaListItem} from "@/lib/client/components/media/base/MediaListItem";
 import {MediaListResultsTable} from "@/lib/client/components/media/base/MediaListResultsTable";
-import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/lib/media-definitions/definition.registry";
+import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 
 
 export type MediaListResultItem = UserMediaItem & {
@@ -18,17 +18,16 @@ export interface MediaListResultsProps {
     display: "grid" | "table";
     items: MediaListResultItem[];
     onEdited: () => Promise<void>;
-    activeMediaTypes?: readonly MediaType[];
 }
 
 
-export const MediaListResults = (props: MediaListResultsProps) => {
-    const { items, display, isCurrent, isConnected, onEdited, activeMediaTypes = ALL_MEDIA_TYPES } = props;
+export const MediaListResults = ({ display, ...tableProps }: MediaListResultsProps) => {
+    const { items, isCurrent, isConnected, onEdited } = tableProps;
 
     if (display === "table") {
         return (
             <MediaListResultsTable
-                {...props}
+                {...tableProps}
             />
         );
     }
@@ -44,8 +43,8 @@ export const MediaListResults = (props: MediaListResultsProps) => {
                     isCurrent={isCurrent}
                     isConnected={isConnected}
                     mediaType={item.mediaType}
+                    isMediaTypeActive={true}
                     allStatuses={getMediaDefinition(item.mediaType).statuses}
-                    isMediaTypeActive={activeMediaTypes.includes(item.mediaType)}
                 />
             )}
         </MediaListGrid>

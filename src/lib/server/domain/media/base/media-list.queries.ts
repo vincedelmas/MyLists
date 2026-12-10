@@ -69,8 +69,8 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                     mediaName: listTable.customTitle ?? mediaTable.name,
                     releaseDate: listTable.customReleaseDate ?? mediaTable.releaseDate,
                 }).from(listTable)
+                .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(and(eq(listTable.userId, userId), eq(listTable.favorite, true)))
-                .leftJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .limit(limit);
         },
 

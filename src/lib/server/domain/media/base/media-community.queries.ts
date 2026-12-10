@@ -1,6 +1,6 @@
 import type {InferSelectModel} from "drizzle-orm";
 import type {SearchType} from "@/lib/schemas";
-import {SocialState, Status} from "@/lib/utils/enums";
+import {SocialState} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {resolvePagination} from "@/lib/server/database/pagination";
 import {followers, user, userMediaSettings} from "@/lib/server/database/schema";
@@ -17,7 +17,6 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
     return {
         async getMediaCommunityActivity(actor: Actor, mediaId: number, search: SearchType) {
             const totalRedo = aggregates.totalRedo ?? sql<number>`0`;
-            const totalSpecific = aggregates.totalSpecific ?? sql<number>`0`;
             const totalPlaytime = aggregates.totalPlaytime ?? sql<number>`0`;
 
             const { page, perPage, offset, limit } = resolvePagination({
@@ -36,12 +35,10 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
             const statsQuery = getDbClient()
                 .select({
                     totalRedo,
-                    totalSpecific,
                     totalPlaytime,
                     total: count(listTable.id),
                     averageRating: sql<number | null>`AVG(${listTable.rating})`,
                     likedCount: sql<number>`COALESCE(SUM(CASE WHEN ${listTable.favorite} = 1 THEN 1 ELSE 0 END), 0)`,
-                    completedCount: sql<number>`COALESCE(SUM(CASE WHEN ${listTable.status} = ${Status.COMPLETED} THEN 1 ELSE 0 END), 0)`,
                 })
                 .from(listTable)
                 .innerJoin(user, eq(user.id, listTable.userId))
@@ -89,9 +86,7 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
                     total,
                     totalRedo: stats?.totalRedo ?? 0,
                     likedCount: stats?.likedCount ?? 0,
-                    totalSpecific: stats?.totalSpecific ?? 0,
                     totalPlaytime: stats?.totalPlaytime ?? 0,
-                    completedCount: stats?.completedCount ?? 0,
                     averageRating: stats?.averageRating ?? null,
                 } satisfies MediaCommunityActivityStats,
             };

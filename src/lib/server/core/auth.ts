@@ -99,7 +99,7 @@ const getAuthConfig = createServerOnlyFn(() => betterAuth({
         user: {
             create: {
                 before: async (user, context) => {
-                    if (context?.path?.startsWith("/callback/")) {
+                    if (context?.path.startsWith("/callback/")) {
                         const baseUsername = checkOAuthUsername(user.name);
                         let username = baseUsername
                             ?? addUsernameSuffix("user", crypto.randomBytes(3).toString("hex"));

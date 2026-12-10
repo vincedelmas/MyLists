@@ -46,7 +46,7 @@ export const formatNumber = (value: NumericValue, opts: FormatNumberOptions = {}
 };
 
 
-export const formatCurrency = (value: NumericValue, opts: Intl.NumberFormatOptions = {}) => {
+export const formatCurrency = (value: NumericValue) => {
     if (value === null || value === undefined || !Number.isFinite(value) || value === 0) {
         return `$ ${DEFAULT_DASH_FALLBACK}`;
     }
@@ -57,17 +57,16 @@ export const formatCurrency = (value: NumericValue, opts: Intl.NumberFormatOptio
         style: "currency",
         notation: "compact",
         maximumFractionDigits: 1,
-        ...opts,
     });
 };
 
 
-export const formatPercent = (value: NumericValue, opts: FormatNumberOptions = {}) => {
-    const { locale = "en", fractionDigits = 1, fallback = DEFAULT_DASH_FALLBACK, ...formatOptions } = opts;
+export const formatPercent = (value: NumericValue, opts: Omit<FormatNumberOptions, "locale" | "fallback"> = {}) => {
+    const { fractionDigits = 1, ...formatOptions } = opts;
 
-    const formattedValue = formatNumber(value, { fallback, fractionDigits, locale, ...formatOptions });
+    const formattedValue = formatNumber(value, { fallback: DEFAULT_DASH_FALLBACK, fractionDigits, locale: "en", ...formatOptions });
 
-    return formattedValue === fallback ? fallback : `${formattedValue}%`;
+    return formattedValue === DEFAULT_DASH_FALLBACK ? DEFAULT_DASH_FALLBACK : `${formattedValue}%`;
 };
 
 

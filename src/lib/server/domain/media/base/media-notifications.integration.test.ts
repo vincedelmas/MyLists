@@ -80,7 +80,6 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
                 services: { notifications: new NotificationsService(NotificationsRepository) },
             });
             const taskContext: TaskContext = {
-                taskId: "notifications-test", taskName: "create-media-notifications", triggeredBy: "cron/cli",
                 increment: vi.fn(), metric: vi.fn(), warn: vi.fn(), info: vi.fn(), error: vi.fn(),
                 step: async (_name, fn) => fn(),
             };

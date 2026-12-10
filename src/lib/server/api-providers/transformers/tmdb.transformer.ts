@@ -143,8 +143,8 @@ const transformSearchResults = (searchData: SearchData<TmdbMultiSearchResponse>,
     const results = searchData?.rawData?.results ?? [];
     const hasNextPage = searchData?.rawData?.total_pages > searchData.page;
 
-    const fResults = results.filter((i) => {
-        return i.media_type !== "person" && (i.media_type === "tv" || i.media_type === "movie");
+    const fResults = results.filter((i): i is TmdbTvSearchResult | TmdbMovieSearchResult => {
+        return i.media_type === "tv" || i.media_type === "movie";
     });
 
     const processSearchTv = (item: TmdbTvSearchResult) => {

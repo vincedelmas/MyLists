@@ -62,7 +62,6 @@ export const mangaServerDefinition = defineServerMediaDefinition({
         communityActivity: {
             aggregates: {
                 totalRedo: sql<number>`COALESCE(SUM(${mangaList.redo}), 0)`,
-                totalSpecific: sql<number>`COALESCE(SUM(${mangaList.total}), 0)`,
             },
         },
         categories: {

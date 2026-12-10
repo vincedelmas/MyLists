@@ -61,7 +61,7 @@ const transformMangaDetailsResults = async (rawData: MalMangaDetails, options: M
         }),
     }
 
-    const genres = rawData?.genres.map((genre) => ({ name: genre.name }));
+    const genres = rawData.genres?.map((genre) => ({ name: genre.name }));
     const genresData = genres ? uniqueBy(genres, (genre) => genre.name) : undefined;
 
     const authorsData = uniqueBy((rawData?.authors ?? [])

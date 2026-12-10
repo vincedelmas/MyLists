@@ -53,9 +53,9 @@ export const importJobOptions = (jobId: number) => queryOptions({
 });
 
 
-export const importJobItemsOptions = (jobId: number, params: { page?: number; perPage?: number; filter?: ImportItemsFilter; search?: string }) => {
+export const importJobItemsOptions = (jobId: number, params: { page?: number; filter?: ImportItemsFilter; search?: string }) => {
     const page = params.page ?? 1;
-    const perPage = params.perPage ?? 25;
+    const perPage = 25;
     const filter = params.filter ?? "issues";
     const search = params.search?.trim() || undefined;
 

@@ -70,7 +70,6 @@ export type PaginatedMonthlyActivityFilter = Omit<MediaCommonFilters, "activity"
 export type MonthlyActivityMediaRef = {
     mediaId: number;
     mediaType: MediaType;
-    progressGained: number;
 };
 
 

@@ -22,8 +22,6 @@ interface MediaStatsTabProps {
 
 
 export const MediaStatsTab = ({ username, mediaSummary, ratingSystem, highlightedMedia }: MediaStatsTabProps) => {
-    if (!mediaSummary) return null;
-
     const rating = mediaSummary.avgRated;
     const ratingDisplay = ratingSystem === "score"
         ? formatNumber(rating, { fractionDigits: 2, locale: "en" })

@@ -1,7 +1,7 @@
 import authClient from "@/lib/client/auth-client";
+import {useMutation} from "@tanstack/react-query";
 import {disconnectApp} from "@/lib/server/functions/mcp";
 import {ForgotPassword, Login, Register} from "@/lib/schemas";
-import {MutationMeta, useMutation} from "@tanstack/react-query";
 import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 
 
@@ -14,7 +14,7 @@ export const useDisconnectAppMutation = createMutationHook((clientId: string) =>
 );
 
 
-export const useEmailLoginMutation = (meta?: MutationMeta) => {
+export const useEmailLoginMutation = () => {
     return useMutation<string | undefined, AuthMutationError, Login>({
         mutationFn: async (submitted) => {
             const { data, error } = await authClient.signIn.email({
@@ -24,14 +24,14 @@ export const useEmailLoginMutation = (meta?: MutationMeta) => {
             });
 
             if (error) throw error;
-            if (data && "url" in data && typeof data.url === "string") return data.url;
+            if ("url" in data && typeof data.url === "string") return data.url;
         },
-        meta: { noErrorToast: true, invalidation: "none", ...meta },
+        meta: { noErrorToast: true, invalidation: "none" },
     });
 };
 
 
-export const useEmailRegistrationMutation = (callbackURL: string, meta?: MutationMeta) => {
+export const useEmailRegistrationMutation = (callbackURL: string) => {
     return useMutation<void, AuthMutationError, Register>({
         mutationFn: async (submitted) => {
             const { error } = await authClient.signUp.email({
@@ -43,12 +43,12 @@ export const useEmailRegistrationMutation = (callbackURL: string, meta?: Mutatio
 
             if (error) throw error;
         },
-        meta: { noErrorToast: true, invalidation: "none", ...meta },
+        meta: { noErrorToast: true, invalidation: "none" },
     });
 };
 
 
-export const useResendVerificationEmailMutation = (callbackURL: string, meta?: MutationMeta) => {
+export const useResendVerificationEmailMutation = (callbackURL: string) => {
     return useMutation<void, AuthMutationError, ForgotPassword>({
         mutationFn: async ({ email }) => {
             const { error } = await authClient.sendVerificationEmail({ email, callbackURL });
@@ -57,7 +57,6 @@ export const useResendVerificationEmailMutation = (callbackURL: string, meta?: M
         meta: {
             invalidation: "none",
             successToastMessage: "If the account still needs verification, a new email is on its way.",
-            ...meta,
         },
     });
 };
@@ -82,12 +81,12 @@ export const useMcpConsentMutation = ({ oauthQuery, scopes, readOnly }: { oauthQ
 };
 
 
-export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorCallbackURL: string; newUserCallbackURL: string }, meta?: MutationMeta) => {
+export const useSocialSignInMutation = (callbacks: { callbackURL: string; errorCallbackURL: string; newUserCallbackURL: string }) => {
     return useMutation<void, AuthMutationError, SocialProvider>({
         mutationFn: async (provider) => {
             const { error } = await authClient.signIn.social({ provider, ...callbacks });
             if (error) throw error;
         },
-        meta: { invalidation: "none", ...meta },
+        meta: { invalidation: "none" },
     });
 };

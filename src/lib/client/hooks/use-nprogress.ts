@@ -7,15 +7,9 @@ import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
 NProgress.configure({ showSpinner: false, parent: "body" });
 
 
-interface ProgressOpts {
-    pendingMs?: number;
-    pendingMinMs?: number;
-}
-
-
-export const useNProgress = ({ pendingMs = 80, pendingMinMs = 200 }: ProgressOpts = {}) => {
+export const useNProgress = () => {
     const isPending = useRouterState({ select: (state) => state.status === "pending" });
-    const isVisible = useDelayedLoading(isPending, pendingMs, pendingMinMs);
+    const isVisible = useDelayedLoading(isPending, 80, 200);
 
     useEffect(() => {
         if (!isVisible) return;

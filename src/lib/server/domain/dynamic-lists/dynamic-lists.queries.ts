@@ -35,7 +35,6 @@ type DynamicListItem = DynamicListListItem & {
 
 
 type DynamicListQueryOptions = {
-    now?: Date;
     page?: number;
     viewerId?: number;
     filters?: DynamicListRuntimeFilters;
@@ -71,13 +70,12 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
     page = 1,
     viewerId,
     perPage = 24,
-    now = new Date(),
     filters: runtimeFilters,
 }: DynamicListQueryOptions & { perPage?: number } = {}) => {
     const browseFilters = runtimeFilters ?? {};
     const mediaTypes = spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes;
     const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), {
-        now, viewerId, filters: runtimeFilters,
+        now: new Date(), viewerId, filters: runtimeFilters,
     });
     let sortKey = browseFilters.sorting && browseFilters.sorting !== "default" ? browseFilters.sorting : undefined;
 
@@ -134,8 +132,8 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
 };
 
 
-export const getDynamicListFilterOptions = (userId: number, spec: DynamicListSpec, { now = new Date() }: { now?: Date } = {}) => {
-    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), { now });
+export const getDynamicListFilterOptions = (userId: number, spec: DynamicListSpec) => {
+    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), { now: new Date() });
     const availableTypeSet = new Set(getAvailableDynamicListMediaTypes(sources));
 
     return collectStaticMediaFilterOptions({
@@ -154,9 +152,9 @@ export const getDynamicListFilterOptions = (userId: number, spec: DynamicListSpe
 export const searchDynamicListFilters = (
     userId: number,
     spec: DynamicListSpec,
-    { mediaType, field, query, now = new Date() }: { mediaType: MediaType; field: MediaMetadataFilterKey; query: string; now?: Date },
+    { mediaType, field, query }: { mediaType: MediaType; field: MediaMetadataFilterKey; query: string },
 ) => {
-    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), { now });
+    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), { now: new Date() });
     const source = sources.find(item => item.mediaType === mediaType);
     if (!source) return [];
 
@@ -252,7 +250,7 @@ export const getDynamicListSummaries = (userId: number, views: { id: number; spe
                     SELECT ${view.id} AS "viewId", "mediaType", "mediaId", "title", "imageCover"
                     FROM (
                         ${sql.join(view.sources.map(source => sql`
-                            SELECT ${source.selection}, ${source.sortColumns[sort.field] ?? sql`NULL`} AS "sortValue"
+                            SELECT ${source.selection}, ${source.sortColumns[sort.field]} AS "sortValue"
                             ${source.from}
                         `), sql` UNION ALL `)}
                         ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC

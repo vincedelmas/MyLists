@@ -59,22 +59,20 @@ export function TasteShelf({ mediaType, categories }: TasteShelfProps) {
                                                 <span>{formatName(first.name)}</span>
                                             }
                                         </div>
-                                        {first.metadata &&
-                                            <div className="mt-2 flex gap-3 text-[10px] text-muted-foreground">
-                                                <span className="flex items-center gap-1">
-                                                    <Play className="size-3"/>
-                                                    {first.metadata.entriesCount}
-                                                </span>
-                                                <span className="flex items-center gap-1">
-                                                    <Heart className="size-3"/>
-                                                    {first.metadata.favoriteCount}
-                                                </span>
-                                                <span className="flex items-center gap-1">
-                                                    <Star className="size-3"/>
-                                                    {first.metadata.avgRating}
-                                                </span>
-                                            </div>
-                                        }
+                                        <div className="mt-2 flex gap-3 text-[10px] text-muted-foreground">
+                                            <span className="flex items-center gap-1">
+                                                <Play className="size-3"/>
+                                                {first.metadata.entriesCount}
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <Heart className="size-3"/>
+                                                {first.metadata.favoriteCount}
+                                            </span>
+                                            <span className="flex items-center gap-1">
+                                                <Star className="size-3"/>
+                                                {first.metadata.avgRating}
+                                            </span>
+                                        </div>
                                     </div>
                                     <div className="text-xl font-black" style={{ color }}>
                                         {first.value}

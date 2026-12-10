@@ -63,16 +63,6 @@ const TV_EDITABLE_FIELDS = [
     "duration", "originCountry", "originalLanguage", "prodStatus", "synopsis", "lockStatus", "imageCover",
 ] as const;
 
-const postProcessCommaNames = (results: { name: string | null }[]) => Array.from(
-    new Map(results
-        .filter((item) => item.name)
-        .flatMap((item) => item.name!.split(","))
-        .map((name) => name.trim())
-        .filter(Boolean)
-        .map((name) => [name, { name }]),
-    ).values(),
-);
-
 
 const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesTables>(
     mediaType: typeof MediaType.ANIME | typeof MediaType.SERIES,
@@ -153,7 +143,6 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
         communityActivity: {
             aggregates: {
                 totalRedo: sql<number>`COALESCE(SUM(${listTable.redo}), 0)`,
-                totalSpecific: sql<number>`COALESCE(SUM(${listTable.total}), 0)`,
             },
         },
         categories: {
@@ -186,7 +175,6 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
                 mediaIdColumn: mediaTable.id,
                 nameColumn: mediaTable.createdBy,
                 getFilter: createCommaSplitCategoryFilter(mediaTable.id, mediaType, "created_by"),
-                postProcess: postProcessCommaNames,
             },
         },
         allUsersStats: {

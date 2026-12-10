@@ -18,10 +18,8 @@ interface FilterOptionRowProps {
     disabled?: boolean;
     checkboxRole?: boolean;
     trailing?: ReactNode;
-    ariaLabel?: string;
     onToggle?: () => void;
     labelClassName?: string;
-    buttonClassName?: string;
     dataSaveFeedback?: string;
     dataDisabled?: boolean;
 }
@@ -29,8 +27,8 @@ interface FilterOptionRowProps {
 
 export const FilterOptionRow = (props: FilterOptionRowProps) => {
     const {
-        label, checked, dotColor, checkboxRole, className, labelClassName, ariaLabel,
-        trailing, onToggle, disabled, buttonClassName, dataSaveFeedback, dataDisabled,
+        label, checked, dotColor, checkboxRole, className, labelClassName,
+        trailing, onToggle, disabled, dataSaveFeedback, dataDisabled,
     } = props;
 
     const rowTone = checked ? "bg-brand/10 hover:bg-brand/15" : "hover:bg-muted/60";
@@ -75,7 +73,6 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
                 role={role}
                 onClick={onToggle}
                 disabled={disabled}
-                aria-label={ariaLabel}
                 aria-checked={ariaChecked}
                 aria-pressed={ariaPressed}
                 className={cn(
@@ -83,7 +80,6 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
                     "outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
                     rowTone,
                     className,
-                    buttonClassName,
                 )}
             >
                 {content}
@@ -103,19 +99,14 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
                     role={role}
                     onClick={onToggle}
                     disabled={disabled}
-                    aria-label={ariaLabel}
                     aria-checked={ariaChecked}
                     aria-pressed={ariaPressed}
-                    className={cn(
-                        "flex h-full min-w-0 flex-1 items-center gap-2 rounded text-left text-xs outline-none " +
-                        "focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-                        buttonClassName,
-                    )}
+                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {content}
                 </button>
                 :
-                <div className={cn("flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-left text-xs", buttonClassName)}>
+                <div className="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-left text-xs">
                     {content}
                 </div>
             }
@@ -168,14 +159,13 @@ export const PopoverBackHeader = ({ label, dotColor, onBack, onClose }: PopoverB
 
 
 interface PopoverResetFooterProps {
-    disabled?: boolean;
     hasActive: boolean;
     leading?: ReactNode;
     onReset: () => void;
 }
 
 
-export const PopoverResetFooter = ({ leading, disabled, hasActive, onReset }: PopoverResetFooterProps) => {
+export const PopoverResetFooter = ({ leading, hasActive, onReset }: PopoverResetFooterProps) => {
     if (!leading && !hasActive) return null;
 
     return (
@@ -189,7 +179,6 @@ export const PopoverResetFooter = ({ leading, disabled, hasActive, onReset }: Po
                     size="xs"
                     type="button"
                     variant="ghost"
-                    disabled={disabled}
                     onClick={onReset}
                     onMouseDown={ev => ev.preventDefault()}
                     className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
@@ -206,11 +195,9 @@ interface ActivityMonthInputsProps {
     id: string;
     endMonth: string;
     compact?: boolean;
-    endLabel?: string;
     endError?: string;
     disabled?: boolean;
     startMonth: string;
-    startLabel?: string;
     startError?: string;
     onChange: (next: { startMonth: string; endMonth: string }) => void;
 }
@@ -219,14 +206,14 @@ interface ActivityMonthInputsProps {
 export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
     const {
         id, disabled, startMonth, endMonth, onChange, endError,
-        startLabel = "From", endLabel = "To", startError, compact = false,
+        startError, compact = false,
     } = props;
 
     return (
         <div className={cn("grid gap-2", compact ? "grid-cols-2" : "grid-cols-1 gap-3 @sm/field-group:grid-cols-2")}>
             <Field data-invalid={!!startError}>
                 <FieldLabel htmlFor={`${id}-start`} className={cn(compact ? "text-[11px]" : "text-xs", "text-muted-foreground")}>
-                    {startLabel}
+                    From
                 </FieldLabel>
                 <Input
                     type="month"
@@ -242,7 +229,7 @@ export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
 
             <Field data-invalid={!!endError}>
                 <FieldLabel htmlFor={`${id}-end`} className={cn(compact ? "text-[11px]" : "text-xs", "text-muted-foreground")}>
-                    {endLabel}
+                    To
                 </FieldLabel>
                 <Input
                     type="month"

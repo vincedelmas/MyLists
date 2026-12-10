@@ -2,7 +2,7 @@ import {z} from "zod";
 import {TaskContext} from "@/lib/server/tasks/task-context";
 
 
-export type TaskDefinition<TName extends string, TInputSchema extends z.ZodType> = {
+type TaskDefinition<TName extends string, TInputSchema extends z.ZodType> = {
     name: TName;
     description: string;
     inputSchema: TInputSchema;

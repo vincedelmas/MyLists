@@ -14,7 +14,7 @@ interface StatusDropProps {
 
 export const UpdateStatus = ({ status, mediaType, updateStatus }: StatusDropProps) => {
     const allStatuses = getMediaDefinition(mediaType).statuses;
-    const statusItems = allStatuses?.map((status) => ({ label: status, value: status })) ?? [];
+    const statusItems = allStatuses.map((status) => ({ label: status, value: status }));
 
     const handleStatus = (status: Status | null) => {
         if (status === null) return;

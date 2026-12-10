@@ -102,7 +102,6 @@ describe("AuthorizationService", () => {
         const capabilities = await service.getCollectionCapabilities(actor, collection);
 
         expect(capabilities).toMatchObject({
-            read: true,
             like: true,
             copy: true,
             edit: false,

@@ -15,7 +15,7 @@ import {MediaTypeIcon, MediaTypeText} from "@/lib/client/components/media/base/M
 type TableItem = CollectionResultsProps["items"][number];
 
 
-export const CollectionResultsTable = ({ items, isConnected, onEdited, activeMediaTypes = ALL_MEDIA_TYPES }: CollectionResultsProps) => {
+export const CollectionResultsTable = ({ items, isConnected, onEdited, activeMediaTypes = ALL_MEDIA_TYPES }: Omit<CollectionResultsProps, "display">) => {
     const mediaTypes = [...new Set(items.map(item => item.mediaType))];
     const columns: ColumnDef<typeof mediaTableFeatures, TableItem>[] = [];
 

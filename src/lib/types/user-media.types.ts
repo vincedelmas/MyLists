@@ -91,9 +91,7 @@ export type MediaCommunityActivityStats = {
     total: number;
     totalRedo: number;
     likedCount: number;
-    totalSpecific: number;
     totalPlaytime: number;
-    completedCount: number;
     averageRating: number | null;
 }
 

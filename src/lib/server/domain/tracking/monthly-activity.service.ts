@@ -116,7 +116,6 @@ export class MonthlyActivityService {
 
         return {
             mediaStats,
-            mediaTypes: mediaStats.map((stat) => stat.mediaType),
             totalTime: mediaStats.reduce((total, stat) => total + stat.timeGained, 0),
         };
     }
@@ -305,7 +304,6 @@ export class MonthlyActivityService {
         return {
             mediaTypes,
             data: result,
-            range: { startMonth, endMonth },
         };
     }
 }

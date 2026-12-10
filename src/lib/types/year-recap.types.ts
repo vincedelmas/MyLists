@@ -21,9 +21,7 @@ export type YearRecapReleaseStatus = {
 export type YearRecapMonth = {
     month: string;
     hours: number;
-    repeats: number;
     titleCount: number;
-    completions: number;
 };
 
 
@@ -31,11 +29,8 @@ export type YearRecapMediaSummary = {
     mediaType: MediaType;
     hours: number;
     share: number;
-    repeats: number;
     progress: number;
     titleCount: number;
-    completions: number;
-    activeMonths: number;
     progressUnit: string;
 };
 
@@ -49,8 +44,6 @@ export type YearRecapTitle = {
     favorite: boolean;
     imageCover: string;
     completions: number;
-    activeMonths: number;
-    progressUnit: string;
     mediaType: MediaType;
     rating: number | null;
     releaseDate: string | null;

@@ -437,7 +437,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                                                                 </p>
                                                                 <p className="text-[11px] text-muted-foreground">
                                                                     Already in multiple selected books{" "}
-                                                                    ({previewQuery.data.overlappingUsers.map(u => u.name).join(", ")}).
+                                                                    ({previewQuery.data.overlappingUsers.join(", ")}).
                                                                     Their entry with the most data (or latest update) will be kept and duplicates removed.
                                                                 </p>
                                                             </div>

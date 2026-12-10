@@ -18,8 +18,8 @@ const PORT = Number(process.env.PORT ?? 3000);
 const CLIENT_DIR = path.resolve(DIST_DIR, "client");
 const SERVER_ENTRY = path.resolve(DIST_DIR, "server/server.js");
 
-const UPLOADS_DIR_NAME = serverEnv.UPLOADS_DIR_NAME ?? "static";
-const BASE_UPLOADS_LOCATION = serverEnv.BASE_UPLOADS_LOCATION ?? "./public/static/";
+const UPLOADS_DIR_NAME = serverEnv.UPLOADS_DIR_NAME;
+const BASE_UPLOADS_LOCATION = serverEnv.BASE_UPLOADS_LOCATION;
 const UPLOADS_ROUTE = `/${UPLOADS_DIR_NAME}/*`;
 
 

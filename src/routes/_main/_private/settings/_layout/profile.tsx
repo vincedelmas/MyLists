@@ -135,7 +135,7 @@ function ProfileSettingsPage() {
         const formData = new FormData();
 
         Object.entries(submittedData).forEach(([key, value]) => {
-            if (value !== undefined && value !== null) {
+            if (value !== undefined) {
                 formData.append(key, value);
             }
         });

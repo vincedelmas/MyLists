@@ -9,7 +9,7 @@ export const getImageUrl = (coverType: CoverType, value = "default.jpg") => {
 };
 
 
-export const getImageFilename = (value = "default.jpg") => {
+export const getImageFilename = (value: string) => {
     try {
         const url = new URL(value);
         return url.pathname.split("/").pop() || "default.jpg";

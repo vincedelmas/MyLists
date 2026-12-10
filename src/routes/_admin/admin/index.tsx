@@ -43,10 +43,10 @@ function AdminStepUpPage() {
                 handleServerFormErrors(form, error);
             },
             onSuccess: async (response) => {
-                if (response?.success) {
+                if (response.success) {
                     await navigate({ to: "/admin/overview" });
                 }
-                else if (response?.message) {
+                else {
                     form.setError("password", { message: response.message });
                 }
             }

@@ -16,21 +16,7 @@ interface SessionUser {
     id: number;
     name: string;
     role: string;
-    email: string;
-    createdAt: Date;
-    updatedAt: Date;
-    privacy: string;
     ratingSystem: string;
-    profileViews: number;
-    image?: string | null;
-    gridListView: boolean;
-    searchSelector: string;
-    emailVerified: boolean;
-    showOnboarding: boolean;
-    backgroundImage: string;
-    showUpdateModal: boolean;
-    hideAggregateRatings: boolean;
-    autoMoveCompletedTvToOnHold: boolean;
 }
 
 
@@ -40,7 +26,12 @@ export const publicAuthMiddleware = createMiddleware({ type: "function" })
         const session = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
 
         const currentUser: SessionUser | undefined = session?.user
-            ? { ...session.user, id: Number(session.user.id) }
+            ? {
+                name: session.user.name,
+                role: session.user.role,
+                id: Number(session.user.id),
+                ratingSystem: session.user.ratingSystem,
+            }
             : undefined;
 
         if (currentUser) {

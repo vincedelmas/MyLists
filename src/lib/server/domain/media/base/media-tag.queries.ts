@@ -99,7 +99,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                             eq(tagTable.listId, listEntry!.id),
                         )).run();
                 }
-                else if (action === TagAction.DELETE_ALL) {
+                else {
                     db.delete(mediaTags)
                         .where(eq(mediaTags.id, identity.id))
                         .run();

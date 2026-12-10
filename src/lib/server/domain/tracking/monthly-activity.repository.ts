@@ -55,14 +55,16 @@ const getFilteredActivityConditions = (userId: number, filters: PaginatedMonthly
     }
 
     if (filters.activityKind && filters.activityKind !== ActivityKind.ALL) {
-        if (filters.activityKind === ActivityKind.REDO) {
-            conditions.push(gt(userMediaMonthlyActivity.redoGained, 0));
-        }
-        else if (filters.activityKind === ActivityKind.COMPLETED) {
-            conditions.push(eq(userMediaMonthlyActivity.hadCompletion, true));
-        }
-        else if (filters.activityKind === ActivityKind.PROGRESSED) {
-            conditions.push(gt(userMediaMonthlyActivity.progressGained, 0));
+        switch (filters.activityKind) {
+            case ActivityKind.REDO:
+                conditions.push(gt(userMediaMonthlyActivity.redoGained, 0));
+                break;
+            case ActivityKind.COMPLETED:
+                conditions.push(eq(userMediaMonthlyActivity.hadCompletion, true));
+                break;
+            case ActivityKind.PROGRESSED:
+                conditions.push(gt(userMediaMonthlyActivity.progressGained, 0));
+                break;
         }
     }
 

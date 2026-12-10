@@ -30,13 +30,9 @@ export const getGameAdvancedSearchOptions = createServerFn({ method: "GET" })
         const container = await getContainer();
         const gameProvider = container.registries.externalProviders.get(MediaType.GAMES);
 
-        if (!gameProvider.getAdvancedOptions) {
-            throw new FormattedError("Advanced game search options are unavailable.");
-        }
-
         return container.cacheManager.wrap(
             IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY,
-            () => gameProvider.getAdvancedOptions!(),
+            () => gameProvider.getAdvancedOptions(),
             { ttl: ONE_DAY_CACHE_TTL_MS },
         );
     });
@@ -70,20 +66,19 @@ export const getSearchResults = createServerFn({ method: "GET" })
 
         let searchResults: ProviderSearchResults;
 
-        if (apiProvider === ApiProviderType.TMDB) {
-            searchResults = await providers.get(MediaType.SERIES).search(query, page, advancedFilters);
-        }
-        else if (apiProvider === ApiProviderType.IGDB) {
-            searchResults = await providers.get(MediaType.GAMES).search(query, page, advancedFilters);
-        }
-        else if (apiProvider === ApiProviderType.MANGA) {
-            searchResults = await providers.get(MediaType.MANGA).search(query, page);
-        }
-        else if (apiProvider === ApiProviderType.BOOKS) {
-            searchResults = await searchBooksWithLocalFallback(container.registries, query, page, advancedFilters);
-        }
-        else {
-            throw new FormattedError("Unsupported search provider.");
+        switch (apiProvider) {
+            case ApiProviderType.TMDB:
+                searchResults = await providers.get(MediaType.SERIES).search(query, page, advancedFilters);
+                break;
+            case ApiProviderType.IGDB:
+                searchResults = await providers.get(MediaType.GAMES).search(query, page, advancedFilters);
+                break;
+            case ApiProviderType.MANGA:
+                searchResults = await providers.get(MediaType.MANGA).search(query, page);
+                break;
+            case ApiProviderType.BOOKS:
+                searchResults = await searchBooksWithLocalFallback(container.registries, query, page, advancedFilters);
+                break;
         }
 
         return {

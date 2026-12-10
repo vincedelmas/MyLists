@@ -45,7 +45,6 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true }
                     mediaType: preview.mediaType,
                     imageCover: preview.mediaCover,
                 }))}
-                className="pointer-events-none h-28 w-full sm:h-auto sm:w-44 sm:self-stretch xl:w-52"
             />
             <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-3 py-4 sm:py-5">
                 <CardHeader className="min-w-0 gap-y-2" title={collection.title}>

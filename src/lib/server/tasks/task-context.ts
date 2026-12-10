@@ -4,13 +4,10 @@ import {TaskName} from "@/lib/server/tasks/registry";
 import {TaskLog, TaskResult, TaskStatus, TaskStep, TaskTrigger} from "@/lib/types/tasks.types";
 
 
-export type StepFn<T = void> = () => Promise<T>;
+type StepFn<T = void> = () => Promise<T>;
 
 
 export interface TaskContext {
-    taskId: string;
-    taskName: TaskName;
-    triggeredBy: TaskTrigger;
     increment: (key: string, by?: number) => void;
     metric: (key: string, value: number | string) => void;
     warn: (message: string, data?: Record<string, unknown>) => void;
@@ -61,9 +58,6 @@ export const createTaskContext = ({ taskId, taskName, triggeredBy }: TaskContext
     };
 
     const ctx: TaskContext = {
-        taskId,
-        taskName,
-        triggeredBy,
         step: async <T>(name: string, fn: StepFn<T>): Promise<T | undefined> => {
             const stepStart = Date.now();
             const stepObj: TaskStep = {

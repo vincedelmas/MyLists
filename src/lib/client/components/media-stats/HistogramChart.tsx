@@ -13,14 +13,13 @@ interface HistogramChartProps {
     height?: number;
     data: HistogramBin[];
     mediaType: MediaType;
-    description?: string;
     tailDirection?: HistogramTailDir;
     rangeMode?: "continuous" | "integer";
 }
 
 
 export function HistogramChart(props: HistogramChartProps) {
-    const { title, data, mediaType, unit, description, height = 300, rangeMode = "integer", tailDirection = "upper" } = props;
+    const { title, data, mediaType, unit, height = 300, rangeMode = "integer", tailDirection = "upper" } = props;
 
     const compactedBins = compactHistogramBins(data, { tailDirection });
     const overflow = compactedBins.find(item => item.overflow)?.overflow;
@@ -37,12 +36,10 @@ export function HistogramChart(props: HistogramChartProps) {
     const valueFormatter = (value: number) => formatNumber(value, { fractionDigits: 0, locale: "fr" });
 
     const summary = chartData.map(({ label, value }) => ({ label, value: valueFormatter(value) }));
-    const compactionDescription = [
+    const chartDescription = [
         overflow === "lower" ? "Earlier data are aggregated in the first bar." : null,
         overflow === "upper" ? "The upper range is aggregated in the final bar." : null,
-    ].filter(Boolean).join(" ");
-
-    const chartDescription = [description, compactionDescription].filter(Boolean).join(" ") || undefined;
+    ].filter(Boolean).join(" ") || undefined;
 
     return (
         <ChartCard title={title} height={height} hasData={hasData} description={chartDescription} summary={summary}>

@@ -6,7 +6,6 @@ export type NamedValue = { value: number; name: number | string };
 
 
 export type DeltaStats = {
-    views?: number;
     timeSpent?: number;
     totalRedo?: number;
     totalEntries?: number;
@@ -28,7 +27,6 @@ export type HistogramBin = {
 
 export type CompactedHistogramBin = {
     bin: HistogramBin;
-    sourceBinCount: number;
     overflow: HistogramTailDir | null;
 };
 

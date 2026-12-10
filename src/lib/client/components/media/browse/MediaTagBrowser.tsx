@@ -1,5 +1,4 @@
-import {Plus} from "lucide-react";
-import {useId, useState, type ReactNode} from "react";
+import {useId, useState} from "react";
 import {Button} from "@/lib/client/components/ui/button";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {MediaTagChoice} from "@/lib/client/components/media/browse/MediaTagChoice";
@@ -16,28 +15,14 @@ interface MediaTagBrowserProps {
     disabled?: boolean;
     maxSelected?: number;
     onChange: (values: string[]) => void;
-    onCreate?: (name: string) => Promise<void>;
-    renderChoice?: (name: string, selected: boolean, onSelect: () => void) => ReactNode;
 }
 
 
-export const MediaTagBrowser = ({ label, options, value, onChange, disabled, error, maxSelected, onCreate, renderChoice }: MediaTagBrowserProps) => {
+export const MediaTagBrowser = ({ label, options, value, onChange, disabled, error, maxSelected }: MediaTagBrowserProps) => {
     const id = useId();
     const [search, setSearch] = useState("");
     const results = searchMediaFilterOptions(options, search);
     const atLimit = maxSelected !== undefined && value.length >= maxSelected;
-    const canCreate = onCreate && search.trim() && !options.some(name => name.toLowerCase() === search.trim().toLowerCase());
-
-    const create = async () => {
-        if (!canCreate || disabled) return;
-        try {
-            await onCreate(search.trim());
-            setSearch("");
-        }
-        catch {
-            // Keep the entered name available; the mutation displays its error.
-        }
-    };
 
     return (
         <Field data-invalid={!!error} data-disabled={disabled}>
@@ -79,7 +64,7 @@ export const MediaTagBrowser = ({ label, options, value, onChange, disabled, err
                 aria-invalid={!!error}
                 onChange={ev => setSearch(ev.target.value)}
                 aria-describedby={error ? `${id}-error` : undefined}
-                placeholder={onCreate ? "Find or create a tag..." : "Find a tag..."}
+                placeholder="Find a tag..."
                 onKeyDown={ev => {
                     if (ev.key === "Escape" && search) {
                         ev.preventDefault();
@@ -88,20 +73,9 @@ export const MediaTagBrowser = ({ label, options, value, onChange, disabled, err
                     }
                     if (ev.key === "Enter" && !ev.nativeEvent.isComposing) {
                         ev.preventDefault();
-                        if (canCreate) void create();
                     }
                 }}
             />
-
-            {canCreate &&
-                <Button type="button" variant="outline" size="sm" className="w-fit max-w-full" disabled={disabled} onClick={() => void create()}>
-                    <Plus data-icon="inline-start"/>
-                    <span>Create tag</span>
-                    <span aria-hidden="true" className="truncate">
-                        "{search.trim()}"
-                    </span>
-                </Button>
-            }
 
             {results.length > 0 ?
                 <div className="max-h-65 overflow-y-auto scrollbar-thin overscroll-contain pr-1" role="region" aria-label={`${label} directory`}>
@@ -109,16 +83,16 @@ export const MediaTagBrowser = ({ label, options, value, onChange, disabled, err
                         {results.map(name => {
                             const selected = value.includes(name);
                             const toggle = () => onChange(selected ? value.filter(item => item !== name) : [...value, name]);
-                            return renderChoice ?
-                                <div key={name} className="min-w-0">{renderChoice(name, selected, toggle)}</div>
-                                : <MediaTagChoice
+                            return (
+                                <MediaTagChoice
                                     key={name}
                                     label={name}
                                     selected={selected}
                                     ariaLabel={selected ? `Deselect ${label.toLowerCase()}: ${name}` : `Select ${label.toLowerCase()}: ${name}`}
                                     disabled={disabled || (atLimit && !selected)}
                                     onSelect={toggle}
-                                />;
+                                />
+                            );
                         })}
                     </div>
                 </div>

@@ -76,16 +76,14 @@ function RouteComponent() {
                 description="After adding the media to your list, you will be able to manage it from this same page."
             >
                 <OnboardingDemoBox>
-                    {!!userMedia &&
-                        <div className="max-w-90">
-                            <UserMediaDetails
-                                preview
-                                userMedia={userMedia}
-                                mediaType={MediaType.MOVIES}
-                                media={{}}
-                            />
-                        </div>
-                    }
+                    <div className="max-w-90">
+                        <UserMediaDetails
+                            preview
+                            userMedia={userMedia}
+                            mediaType={MediaType.MOVIES}
+                            media={{}}
+                        />
+                    </div>
                 </OnboardingDemoBox>
 
                 <OnboardingGrid>

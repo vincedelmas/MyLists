@@ -247,7 +247,7 @@ export class InactiveAccountRepository {
             .from(inactiveAccountDeletion)
             .get();
 
-        const { items, total, pages } = await paginate({
+        const { items, total } = await paginate({
             page: data.page,
             perPage: data.perPage,
             getTotal: async () => {
@@ -260,7 +260,6 @@ export class InactiveAccountRepository {
             getItems: async ({ limit, offset }) => {
                 return getDbClient()
                     .select({
-                        id: inactiveAccountDeletion.id,
                         status: inactiveAccountDeletion.status,
                         userId: inactiveAccountDeletion.userId,
                         username: inactiveAccountDeletion.username,
@@ -270,10 +269,7 @@ export class InactiveAccountRepository {
                         warningSentAt: inactiveAccountDeletion.warningSentAt,
                         lastEmailError: inactiveAccountDeletion.lastEmailError,
                         emailRetryCount: inactiveAccountDeletion.emailRetryCount,
-                        lastEmailAttemptAt: inactiveAccountDeletion.lastEmailAttemptAt,
                         deletionScheduledAt: inactiveAccountDeletion.deletionScheduledAt,
-                        createdAt: inactiveAccountDeletion.createdAt,
-                        updatedAt: inactiveAccountDeletion.updatedAt,
                     })
                     .from(inactiveAccountDeletion)
                     .where(searchCondition)
@@ -301,7 +297,6 @@ export class InactiveAccountRepository {
         return {
             items,
             total,
-            pages,
             stats: {
                 warned,
                 deleted,

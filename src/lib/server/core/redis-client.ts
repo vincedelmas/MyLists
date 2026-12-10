@@ -46,14 +46,7 @@ const connectRedis = () => {
 };
 
 
-export const getRedisConnection = async () => {
-    const redisConnection = await connectRedis();
-    if (!redisConnection) {
-        throw new Error("Failed to connect to Redis.");
-    }
-
-    return redisConnection;
-};
+export const getRedisConnection = () => connectRedis();
 
 
 export const closeRedisConnection = async () => {

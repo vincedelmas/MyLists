@@ -67,7 +67,6 @@ export const reconcileBookCurationOnBookRemoval = (removedBookIds: number[], rep
         if (
             shouldDropDismissedOnDelete
             || nextMemberIds.length < 2
-            || nextTargetBookId === undefined
             || claimedKeys.has(nextDedupeKey)
         ) {
             deleteIds.push(row.id);

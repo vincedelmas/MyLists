@@ -11,10 +11,6 @@ export class NotificationsService {
 
     // --- Social Notifications -----------------------------
 
-    async deleteSocialNotifsBetweenUsers(recipientId: number, actorId: number, types: SocialNotifType[]) {
-        this.repository.deleteSocialNotifsBetweenUsers(recipientId, actorId, types);
-    }
-
     createSocialNotification(data: { userId: number; actorId: number; type: SocialNotifType; featureRequestId?: number | null }) {
         this.repository.createSocialNotification(data);
     }

@@ -56,7 +56,7 @@ export type MediaFilterDefinitions = {
 };
 
 
-export type StaticMediaFilterSource = {
+type StaticMediaFilterSource = {
     empty?: boolean;
     mediaIds: SQL;
     mediaType: MediaType;
@@ -333,7 +333,7 @@ export const getMediaScopedFilterConditions = (
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
         const values = filters[key as MediaMetadataFilterKey];
-        if (!filter || !values?.length) continue;
+        if (!values?.length) continue;
 
         if (filter.personal && userId === undefined) {
             throw new FormattedError("Sign in to filter by your own list.");
@@ -379,12 +379,12 @@ export const getMediaScopedFilterConditions = (
 
 export const getMediaMetadataFilterOptions = (
     definition: AnyMediaRepositoryDefinition,
-    scope: MediaFilterOptionsScope,
+    scope: Omit<MediaFilterOptionsScope, "query">,
 ) => {
     const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
-        if (!filter || filter.searchable) continue;
+        if (filter.searchable) continue;
 
         if (!filter.personal || scope.userId !== undefined) {
             options[key as MediaMetadataFilterKey] = filter.getOptions(scope);
@@ -399,7 +399,7 @@ export const getEmptyMediaMetadataFilterOptions = (definition: AnyMediaRepositor
     const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
-        if (filter && !filter.searchable && (!filter.personal || hasUserId)) {
+        if (!filter.searchable && (!filter.personal || hasUserId)) {
             options[key as MediaMetadataFilterKey] = [];
         }
     }
@@ -410,7 +410,7 @@ export const getEmptyMediaMetadataFilterOptions = (definition: AnyMediaRepositor
 
 export const searchMediaMetadataFilterOptions = (
     definition: AnyMediaRepositoryDefinition,
-    scope: MediaFilterOptionsScope,
+    scope: Omit<MediaFilterOptionsScope, "query">,
     field: MediaMetadataFilterKey,
     query: string,
 ) => {

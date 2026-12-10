@@ -8,7 +8,7 @@ export function getBooksContinueProgress(item: ContinueItemFor<typeof MediaType.
     const update = booksDefinition.continue.getUpdate(item);
     const nextPage = update?.type === UpdateType.PAGE ? update.actualPage : value;
 
-    const remaining = Math.max(0, (item.pages ?? 0) - value);
+    const remaining = Math.max(0, item.pages - value);
 
     return {
         value,

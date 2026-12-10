@@ -284,7 +284,6 @@ export class AdminService {
             recentRefreshes,
             daily: dailySeries.data,
             totalsByType: normalizedTotalsByType,
-            dailyWindowDays: dailySeries.dayCount,
             summary: {
                 total: summary.total,
                 busiestDay: summary.busiestDay,

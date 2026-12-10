@@ -106,7 +106,6 @@ const TmdbAppliedFilters = ({ filters, onChange }: AppliedSearchFilterChipsProps
 
 
 export const tmdbSearchFilterDefinition: AdvancedSearchFilterDefinition = {
-    label: "Movie & TV filters",
     FilterPanel: TmdbFilterPanel,
     createFilters: createTmdbFilters,
     AppliedFilters: TmdbAppliedFilters,

@@ -10,12 +10,11 @@ type BaseSearchParams = {
 
 
 type UseSearchNavigateOptions<T extends BaseSearchParams> = NavigateOptions & {
-    delay?: number;
     resetFilters?: Partial<T>;
 };
 
 
-export const useSearchNavigate = <T extends BaseSearchParams>(filters: T, { delay = 400, resetFilters, ...options }: UseSearchNavigateOptions<T> = {}) => {
+export const useSearchNavigate = <T extends BaseSearchParams>(filters: T, { resetFilters, ...options }: UseSearchNavigateOptions<T> = {}) => {
     const navigate = useNavigate();
     const search = filters.search ?? "";
     const [input, setInput] = useState({
@@ -57,7 +56,7 @@ export const useSearchNavigate = <T extends BaseSearchParams>(filters: T, { dela
         }
     };
 
-    useDebounceCallback(localSearch, delay, () => {
+    useDebounceCallback(localSearch, 400, () => {
         if (localSearch !== input.navigatedSearch && localSearch !== search && localSearch !== "") {
             updateFilters({ ...resetFilters, search: localSearch, page: 1 } as Partial<T>);
         }

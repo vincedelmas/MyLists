@@ -58,22 +58,19 @@ export const formatHistogramOverflowBin = (bin: HistogramBin, direction: Histogr
 };
 
 
-interface CompactHistogramParams {
-    maxBins?: number;
-    percentile?: number;
-    tailDirection?: HistogramTailDir;
-}
+const MAX_HISTOGRAM_BINS = 12;
+const HISTOGRAM_PERCENTILE = 0.95;
 
 
-export const compactHistogramBins = (bins: HistogramBin[], { maxBins = 12, percentile = 0.95, tailDirection = "upper" }: CompactHistogramParams = {}) => {
+export const compactHistogramBins = (bins: HistogramBin[], { tailDirection = "upper" }: { tailDirection?: HistogramTailDir } = {}) => {
     const sortedBins = [...bins].sort((a, b) => a.start - b.start);
-    if (sortedBins.length <= maxBins) {
-        return sortedBins.map((bin) => ({ bin, overflow: null, sourceBinCount: 1 }));
+    if (sortedBins.length <= MAX_HISTOGRAM_BINS) {
+        return sortedBins.map((bin) => ({ bin, overflow: null }));
     }
 
     const total = sortedBins.reduce((sum, bin) => sum + bin.value, 0);
     const isUpperTail = tailDirection === "upper";
-    const percentileTarget = total * (isUpperTail ? percentile : 1 - percentile);
+    const percentileTarget = total * (isUpperTail ? HISTOGRAM_PERCENTILE : 1 - HISTOGRAM_PERCENTILE);
 
     let cumulative = 0;
     const percentileIndex = sortedBins.findIndex((bin) => {
@@ -92,20 +89,18 @@ export const compactHistogramBins = (bins: HistogramBin[], { maxBins = 12, perce
     const overflowBin: CompactedHistogramBin | null = tailBins.length > 0
         ? {
             overflow: tailDirection,
-            sourceBinCount: tailBins.length,
             bin: mergeHistogramBins(tailBins),
         }
         : null;
 
     const compactedRegularBins: CompactedHistogramBin[] = [];
-    const availableRegularBins = maxBins - (overflowBin ? 1 : 0);
+    const availableRegularBins = MAX_HISTOGRAM_BINS - (overflowBin ? 1 : 0);
     const groupSize = Math.ceil(regularBins.length / availableRegularBins);
 
     for (let idx = 0; idx < regularBins.length; idx += groupSize) {
         const groupedBins = regularBins.slice(idx, idx + groupSize);
         compactedRegularBins.push({
             overflow: null,
-            sourceBinCount: groupedBins.length,
             bin: mergeHistogramBins(groupedBins),
         });
     }

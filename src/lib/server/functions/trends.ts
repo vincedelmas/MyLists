@@ -20,9 +20,9 @@ export const getTrendsMedia = createServerFn({ method: "GET" })
                 const moviesProvider = registry.get(MediaType.MOVIES);
 
                 const [gamesTrends, seriesTrends, moviesTrends] = await Promise.all([
-                    gamesProvider.getTrends?.() ?? [],
-                    seriesProvider.getTrends?.() ?? [],
-                    moviesProvider.getTrends?.() ?? [],
+                    gamesProvider.getTrends(),
+                    seriesProvider.getTrends(),
+                    moviesProvider.getTrends(),
                 ]);
 
                 return { gamesTrends, seriesTrends, moviesTrends };

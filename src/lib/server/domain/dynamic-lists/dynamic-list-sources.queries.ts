@@ -9,8 +9,8 @@ import {getMediaCommonFilterConditions, getMediaScopedFilterConditions} from "@/
 
 
 export const createDynamicListSources = (userId: number, spec: DynamicListSpec, tagNames: Record<number, string>, {
-    now = new Date(), viewerId, filters: runtimeFilters,
-}: { now?: Date; viewerId?: number; filters?: DynamicListRuntimeFilters } = {}) => {
+    now, viewerId, filters: runtimeFilters,
+}: { now: Date; viewerId?: number; filters?: DynamicListRuntimeFilters }) => {
     const { filters } = spec;
     const browseFilters = runtimeFilters ?? {};
 

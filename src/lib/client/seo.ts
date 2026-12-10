@@ -4,7 +4,6 @@ import {clientEnv} from "@/env/client";
 interface AddSeoProps {
     title: string
     image?: string
-    keywords?: string
     canonical?: string
     description?: string
 }
@@ -17,7 +16,7 @@ const toAbsoluteUrl = (value?: string) => {
 };
 
 
-export const addSeo = ({ title, description, keywords, image, canonical }: AddSeoProps) => {
+export const addSeo = ({ title, description, image, canonical }: AddSeoProps) => {
     const absoluteImage = toAbsoluteUrl(image);
     const absoluteCanonical = toAbsoluteUrl(canonical);
 
@@ -28,7 +27,6 @@ export const addSeo = ({ title, description, keywords, image, canonical }: AddSe
         { property: "og:type", content: "website" },
         { name: "robots", content: "index, follow" },
         { property: "og:site_name", content: "MyLists" },
-        ...(keywords ? [{ name: "keywords", content: keywords }] : []),
         description ? { name: "description", content: description } : undefined,
         description ? { property: "og:description", content: description } : undefined,
         description ? { name: "twitter:description", content: description } : undefined,

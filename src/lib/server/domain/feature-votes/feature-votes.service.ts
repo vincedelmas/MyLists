@@ -17,7 +17,7 @@ export class FeatureVotesService {
 
         const votesByFeature = new Map<number, number>();
         const userVoteIds = new Set(userVotes.map((vote) => vote.featureId));
-        voteAgg.forEach((vote) => votesByFeature.set(vote.featureId, Number(vote.totalVotes ?? 0)));
+        voteAgg.forEach((vote) => votesByFeature.set(vote.featureId, Number(vote.totalVotes)));
 
         const items = features.map((feature) => {
             const totalVotes = votesByFeature.get(feature.id) ?? 0;

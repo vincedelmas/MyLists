@@ -41,7 +41,6 @@ export type TaskResult = {
 
 export type TaskInputProperty = {
     format?: string;
-    pattern?: string;
     minimum?: number;
     maximum?: number;
     minLength?: number;

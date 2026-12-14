@@ -186,61 +186,41 @@ type FeatureData = {
 
 
 const LATEST_RELEASE: ReleaseData = {
-    icon: Import,
+    icon: Link2,
     type: "New",
     date: "December 2026",
-    title: "Imports & secret share links",
-    summary: "Bring your movies, series, anime, games, books, and manga into MyLists in one go from services like Letterboxd, IMDb, " +
-        "Goodreads, MyAnimeList, AniList, Steam, and Trakt, and share any tracking list, dynamic list, or collection via a read-only secret link.",
+    title: "Share lists & collections via secret link",
+    summary: "Share any tracking list, dynamic list, or collection in read-only mode without making your account public. " +
+        "Visitors can browse, search, filter, and sort without a MyLists account, and you can revoke links anytime.",
     items: [
-        {
-            icon: ArrowRightLeft,
-            name: "Import Converter",
-            area: "Lists & Tracking",
-            description: <span>
-                Convert exports from Letterboxd, IMDb, TMDB, Trakt, Goodreads, StoryGraph, MyAnimeList, AniList, Steam, and more right in your browser using the{" "}
-                <a
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    href={IMPORT_CONVERTER_URL}
-                    className="font-medium text-brand hover:text-brand/80"
-                >
-                    Import Converter
-                </a>
-                , then send the file straight into MyLists.
-            </span>,
-        },
-        {
-            icon: Import,
-            area: "Lists & Tracking",
-            name: "All-in-One JSON Imports & Backups",
-            description: <span>
-                Export all your lists as a single MyLists JSON backup or upload any converted file in{" "}
-                <Link to="/settings/imports" className="font-medium text-brand hover:text-brand/80">
-                    Settings → Imports
-                </Link>.
-                Existing entries stay untouched, and imports run silently without flooding your activity feed.
-            </span>,
-        },
-        {
-            icon: ListChecks,
-            area: "Lists & Tracking",
-            name: "Import Reports & Silent Find & Add",
-            description: <span>
-                Each import gets its own report showing what was added, already in your list, or unmatched (kept for 30 days).
-                Use <b>Find &amp; Add</b> on any unmatched item to match it manually with your imported rating and progress — still without logging activity.
-            </span>,
-        },
         {
             icon: Link2,
             area: "Lists & Tracking",
-            name: "Secret Share Links",
+            name: "Shareable Lists & Collections",
             description: <span>
-                Share any tracking list, dynamic list, or collection in read-only mode via a secret link — no MyLists account required,
-                while keeping your profile and other lists private. Manage or revoke active links anytime in{" "}
+                Open the actions menu on any tracking list, dynamic list, or collection to turn on a secret share link.
+                Visitors get a live, read-only view with search, filters, and sorting — no MyLists account required.
+            </span>,
+        },
+        {
+            icon: Shield,
+            area: "Customization",
+            name: "Scoped Privacy by Design",
+            description: <span>
+                Keep your profile private or restricted while sharing just the one list you want.
+                Links stay hidden from search engines, respect deactivated media lists, and never expose your profile or other lists.
+            </span>,
+        },
+        {
+            icon: SlidersHorizontal,
+            area: "Lists & Tracking",
+            name: "Manage & Revoke Anytime",
+            description: <span>
+                See every active share link in one place under{" "}
                 <Link to="/settings/shared-links" className="font-medium text-brand hover:text-brand/80">
                     Settings → Shared Links
-                </Link>.
+                </Link>,
+                copy or open them, and revoke access instantly whenever you want.
             </span>,
         },
     ],
@@ -249,6 +229,44 @@ const LATEST_RELEASE: ReleaseData = {
 
 const FEATURES_DATA: FeatureData[] = [
     ...LATEST_RELEASE.items,
+    {
+        icon: ArrowRightLeft,
+        name: "Import Converter",
+        area: "Lists & Tracking",
+        description: <span>
+            Convert exports from Letterboxd, IMDb, TMDB, Trakt, Goodreads, StoryGraph, MyAnimeList, AniList, Steam, and more right in your browser using the{" "}
+            <a
+                target="_blank"
+                rel="noopener noreferrer"
+                href={IMPORT_CONVERTER_URL}
+                className="font-medium text-brand hover:text-brand/80"
+            >
+                Import Converter
+            </a>
+            , then send the file straight into MyLists.
+        </span>,
+    },
+    {
+        icon: Import,
+        area: "Lists & Tracking",
+        name: "All-in-One JSON Imports & Backups",
+        description: <span>
+            Export all your lists as a single MyLists JSON backup or upload any converted file in{" "}
+            <Link to="/settings/imports" className="font-medium text-brand hover:text-brand/80">
+                Settings → Imports
+            </Link>.
+            Existing entries stay untouched, and imports run silently without flooding your activity feed.
+        </span>,
+    },
+    {
+        icon: ListChecks,
+        area: "Lists & Tracking",
+        name: "Import Reports & Silent Find & Add",
+        description: <span>
+            Each import gets its own report showing what was added, already in your list, or unmatched (kept for 30 days).
+            Use <b>Find &amp; Add</b> on any unmatched item to match it manually with your imported rating and progress — still without logging activity.
+        </span>,
+    },
     {
         icon: BookOpen,
         name: "Books as Works",

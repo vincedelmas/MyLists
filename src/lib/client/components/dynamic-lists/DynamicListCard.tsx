@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Link2, Pin} from "lucide-react";
+import {Pin} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {useQuery} from "@tanstack/react-query";
@@ -7,7 +7,7 @@ import type {MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {ActionsMenu} from "@/lib/client/components/general/ActionsMenu";
 import {ListCoverStrip} from "@/lib/client/components/lists/ListCoverStrip";
-import {ShareListDialog} from "@/lib/client/components/lists/ShareListDialog";
+import {SharedLinkIcon, ShareListDialog} from "@/lib/client/components/lists/ShareListDialog";
 import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
@@ -48,12 +48,7 @@ export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, isShar
                             {view.profilePosition !== null &&
                                 <Pin className="size-3.5 shrink-0 fill-brand/20 text-brand"/>
                             }
-                            {isShared &&
-                                <Link2
-                                    aria-label="Shared via link"
-                                    className="size-3.5 shrink-0 text-brand"
-                                />
-                            }
+                            {isShared && <SharedLinkIcon/>}
                             <span className="truncate">
                             {view.spec.title}
                         </span>
@@ -83,12 +78,11 @@ export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, isShar
                     </CardContent>
                 </div>
             </Card>
-            {isOwner &&
+            {isOwner && shareOpen &&
                 <ShareListDialog
                     open={shareOpen}
                     title={view.spec.title}
                     onOpenChange={setShareOpen}
-                    canonicalPath={`/lists/dynamic/${view.id}`}
                     target={{ targetKind: "dynamic", dynamicListId: view.id }}
                 />
             }

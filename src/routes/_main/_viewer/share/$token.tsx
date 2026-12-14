@@ -4,7 +4,6 @@ import {createFileRoute} from "@tanstack/react-router";
 import {Button} from "@/lib/client/components/ui/button";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {parseRouteParams} from "@/lib/schemas/common.schema";
-import {Layers3, Link2, List, ListOrdered} from "lucide-react";
 import {Header} from "@/lib/client/components/media/base/Header";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -13,6 +12,7 @@ import {MediaGrid} from "@/lib/client/components/media/base/MediaGrid";
 import MediaTable from "@/lib/client/components/media/base/MediaTable";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
+import {Layers3, Link2, List, ListOrdered, type LucideIcon} from "lucide-react";
 import {getMediaSortLabel, getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
@@ -26,6 +26,9 @@ import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTit
 import {sharedListFiltersOptions, sharedListOptions, SharedListData} from "@/lib/client/react-query/query-options/shared-links.options";
 import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
 import {EMPTY_ADVANCED_FILTERS, pruneFiltersForMediaTypes, MediaBrowseFilterKey, MediaBrowseFilterScope} from "@/lib/client/components/media/browse/media-filter.utils";
+
+
+const { hideCommon: _hideCommon, ...SHARED_EMPTY_FILTERS } = EMPTY_ADVANCED_FILTERS;
 
 
 const getSharedPageTitle = (data: SharedListData | undefined) => {
@@ -110,7 +113,7 @@ function SharedTrackingView({ token, search, data }: { token: string; search: Sh
     };
 
     const handleResetFilters = () => {
-        void handleFilterChange({ ...EMPTY_ADVANCED_FILTERS, search: undefined, sorting: undefined });
+        void handleFilterChange({ ...SHARED_EMPTY_FILTERS, search: undefined, sorting: undefined });
     };
 
     const filterControl = (
@@ -167,27 +170,13 @@ function SharedTrackingView({ token, search, data }: { token: string; search: Sh
             />
 
             {results.items.length === 0 ?
-                <Empty className="border py-16">
-                    <EmptyHeader>
-                        <EmptyMedia variant="icon"><Layers3/></EmptyMedia>
-                        <EmptyTitle>
-                            {results.pagination.totalItems > 0 ? "There are no titles on this page" : "No titles found"}
-                        </EmptyTitle>
-                        <EmptyDescription>
-                            {results.pagination.totalItems > 0
-                                ? "Go back to the first page to see the titles in this list."
-                                : "No titles match these filters."
-                            }
-                        </EmptyDescription>
-                    </EmptyHeader>
-                    {results.pagination.totalItems > 0 &&
-                        <EmptyContent>
-                            <Button variant="outline" onClick={() => void handleFilterChange({ page: 1 })}>
-                                Go to first page
-                            </Button>
-                        </EmptyContent>
-                    }
-                </Empty>
+                <SharedListEmpty
+                    icon={Layers3}
+                    emptyTitle="No titles found"
+                    emptyDescription="No titles match these filters."
+                    hasTitles={results.pagination.totalItems > 0}
+                    onResetPage={() => void handleFilterChange({ page: 1 })}
+                />
                 :
                 <div className="animate-in fade-in duration-500">
                     {isGrid ?
@@ -269,7 +258,7 @@ function SharedDynamicView({ token, search, data }: { token: string; search: Sha
 
     const handleFiltersReset = () => {
         void searchInput.updateFilters({
-            ...EMPTY_ADVANCED_FILTERS,
+            ...SHARED_EMPTY_FILTERS,
             page: 1,
             search: undefined,
             sorting: undefined,
@@ -368,29 +357,13 @@ function SharedDynamicView({ token, search, data }: { token: string; search: Sha
                     display={isGrid ? "grid" : "table"}
                 />
                 :
-                <Empty className="border py-16">
-                    <EmptyHeader>
-                        <EmptyMedia variant="icon">
-                            <Layers3/>
-                        </EmptyMedia>
-                        <EmptyTitle>
-                            {results.total > 0 ? "There are no titles on this page" : "Nothing matches just yet"}
-                        </EmptyTitle>
-                        <EmptyDescription>
-                            {results.total > 0
-                                ? "Go back to the first page to see the current matches."
-                                : "No titles currently match these rules."
-                            }
-                        </EmptyDescription>
-                    </EmptyHeader>
-                    {results.total > 0 &&
-                        <EmptyContent>
-                            <Button variant="outline" onClick={() => handlePageChange(1)}>
-                                Go to first page
-                            </Button>
-                        </EmptyContent>
-                    }
-                </Empty>
+                <SharedListEmpty
+                    icon={Layers3}
+                    hasTitles={results.total > 0}
+                    emptyTitle="Nothing matches just yet"
+                    onResetPage={() => handlePageChange(1)}
+                    emptyDescription="No titles currently match these rules."
+                />
             }
 
             <Pagination
@@ -444,9 +417,8 @@ function SharedCollectionView({ token, search, data }: { token: string; search: 
     };
 
     const handleResetFilters = () => {
-        const { hideCommon: _hideCommon, ...browseReset } = EMPTY_ADVANCED_FILTERS;
         void handleFilterChange({
-            ...browseReset,
+            ...SHARED_EMPTY_FILTERS,
             search: undefined,
             sorting: undefined,
             mediaType: undefined,
@@ -541,39 +513,19 @@ function SharedCollectionView({ token, search, data }: { token: string; search: 
             </div>
 
             {results.items.length === 0 ?
-                <Empty className="border py-16">
-                    <EmptyHeader>
-                        <EmptyMedia variant="icon"><CollectionTypeIcon/></EmptyMedia>
-                        <EmptyTitle>
-                            {results.total > 0
-                                ? "There are no titles on this page"
-                                : collection.itemsCount === 0
-                                    ? "This collection is empty"
-                                    : "No matching titles"
-                            }
-                        </EmptyTitle>
-                        <EmptyDescription>
-                            {results.total > 0
-                                ? "Go back to the first page to see the titles in this collection."
-                                : collection.itemsCount === 0
-                                    ? "This collection does not have any media yet."
-                                    : "No titles match these filters."
-                            }
-                        </EmptyDescription>
-                    </EmptyHeader>
-                    {results.total > 0 &&
-                        <EmptyContent>
-                            <Button variant="outline" onClick={() => void navigate({ search: prev => ({ ...prev, page: 1 }) })}>
-                                Go to first page
-                            </Button>
-                        </EmptyContent>
+                <SharedListEmpty
+                    icon={CollectionTypeIcon}
+                    hasTitles={results.total > 0}
+                    onResetPage={() => void navigate({ search: prev => ({ ...prev, page: 1 }) })}
+                    emptyTitle={collection.itemsCount === 0 ? "This collection is empty" : "No matching titles"}
+                    emptyDescription={collection.itemsCount === 0
+                        ? "This collection does not have any media yet."
+                        : "No titles match these filters."
                     }
-                </Empty>
+                />
                 :
                 <CollectionResults
                     isConnected={false}
-                    onEdited={async () => {
-                    }}
                     display={isGrid ? "grid" : "table"}
                     items={results.items.map(item => ({
                         ...item,
@@ -589,5 +541,37 @@ function SharedCollectionView({ token, search, data }: { token: string; search: 
                 onChangePage={page => void navigate({ search: prev => ({ ...prev, page }) })}
             />
         </div>
+    );
+}
+
+
+function SharedListEmpty({ icon: Icon, hasTitles, emptyTitle, emptyDescription, onResetPage }: {
+    icon: LucideIcon;
+    hasTitles: boolean;
+    emptyTitle: string;
+    emptyDescription: string;
+    onResetPage: () => void;
+}) {
+    return (
+        <Empty className="border py-16">
+            <EmptyHeader>
+                <EmptyMedia variant="icon">
+                    <Icon/>
+                </EmptyMedia>
+                <EmptyTitle>
+                    {hasTitles ? "There are no titles on this page" : emptyTitle}
+                </EmptyTitle>
+                <EmptyDescription>
+                    {hasTitles ? "Go back to the first page to see the titles in this list." : emptyDescription}
+                </EmptyDescription>
+            </EmptyHeader>
+            {hasTitles &&
+                <EmptyContent>
+                    <Button variant="outline" onClick={onResetPage}>
+                        Go to first page
+                    </Button>
+                </EmptyContent>
+            }
+        </Empty>
     );
 }

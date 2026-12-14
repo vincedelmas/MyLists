@@ -1,9 +1,8 @@
 import * as z from "zod";
-import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 import {sanitizeMediaRangeFilters} from "@/lib/schemas/media-filters.schema";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
+import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
 import {mediaTypeFieldSchema, paginationSchema, positiveIntFieldSchema, sortingFieldSchema} from "@/lib/schemas/common.schema";
-import {mediaBrowseCommonFiltersShape, mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
 
 
 const SHARED_LINK_TARGET_KINDS = ["tracking", "dynamic", "collection"] as const;
@@ -17,15 +16,9 @@ export type SharedListFilterSearch = z.infer<typeof sharedListFilterSearchSchema
 
 const sharedLinkTokenSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{24,64}$/);
 
+export const sharedLinkIdSchema = z.strictObject({ id: positiveIntFieldSchema });
 
-export const sharedLinkTokenParamSchema = z.strictObject({
-    token: sharedLinkTokenSchema,
-});
-
-
-export const sharedLinkIdSchema = z.strictObject({
-    id: positiveIntFieldSchema,
-});
+export const sharedLinkTokenParamSchema = z.strictObject({ token: sharedLinkTokenSchema });
 
 
 export const sharedLinkTargetSchema = z.discriminatedUnion("targetKind", [
@@ -36,7 +29,6 @@ export const sharedLinkTargetSchema = z.discriminatedUnion("targetKind", [
 
 
 export const sharedListSearchSchema = z.object({
-    ...mediaBrowseCommonFiltersShape,
     ...mediaBrowseSafeSearchShape,
     sorting: sortingFieldSchema,
     page: paginationSchema.shape.page,
@@ -54,5 +46,4 @@ export const sharedListReadSchema = z.strictObject({
 export const sharedListFilterSearchSchema = z.strictObject({
     ...mediaListSearchFiltersSchema.omit({ username: true }).shape,
     token: sharedLinkTokenSchema,
-    query: z.string().trim().min(2).max(MEDIA_FILTER_NAME_MAX_LENGTH),
 });

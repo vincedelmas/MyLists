@@ -1,9 +1,9 @@
 import {useState} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
+import {Layers3, PencilLine, Pin} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {Layers3, Link2, PencilLine, Pin} from "lucide-react";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -19,18 +19,13 @@ import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicLi
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {DynamicListResults} from "@/lib/client/components/dynamic-lists/DynamicListResults";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
-import {ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
+import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 import {dynamicListIdParamSchema, dynamicListSearchSchema, type DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
 import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
-import {
-    EMPTY_ADVANCED_FILTERS,
-    pruneFiltersForMediaTypes,
-    type MediaBrowseFilterKey,
-    type MediaBrowseFilterScope,
-} from "@/lib/client/components/media/browse/media-filter.utils";
+import {EMPTY_ADVANCED_FILTERS, pruneFiltersForMediaTypes, MediaBrowseFilterKey, MediaBrowseFilterScope} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({
@@ -150,7 +145,7 @@ function DynamicListPage() {
                             <Pin className="size-5 shrink-0 fill-brand/20 text-brand" aria-hidden="true"/>
                         }
                         {isOwner && isShared &&
-                            <Link2 aria-label="Shared via link" className="size-5 shrink-0 text-brand"/>
+                            <SharedLinkIcon className="size-5"/>
                         }
                         {view.spec.title}
                     </span>
@@ -269,7 +264,6 @@ function DynamicListPage() {
                     open={shareOpen}
                     title={view.spec.title}
                     onOpenChange={setShareOpen}
-                    canonicalPath={`/lists/dynamic/${view.id}`}
                     target={{ targetKind: "dynamic", dynamicListId: view.id }}
                 />
             }

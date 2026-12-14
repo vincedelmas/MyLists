@@ -22,9 +22,12 @@ const consumeSharedListRateLimit = async () => {
         points: 60,
         duration: 60,
         keyPrefix: "shared-list",
+    }).catch((error) => {
+        sharedListRateLimiter = undefined;
+        throw error;
     }));
 
-    const key = getRequestIP({ xForwardedFor: true }) ?? getRequestHeader("cf-connecting-ip") ?? "unknown";
+    const key = getRequestHeader("cf-connecting-ip") ?? getRequestIP({ xForwardedFor: true }) ?? "unknown";
 
     try {
         await limiter.consume(key);
@@ -37,9 +40,9 @@ const consumeSharedListRateLimit = async () => {
 
 
 const applySharedResponseHeaders = () => {
-    setResponseHeader("Cache-Control", "private, no-store");
     setResponseHeader("Referrer-Policy", "no-referrer");
     setResponseHeader("X-Robots-Tag", "noindex, nofollow");
+    setResponseHeader("Cache-Control", "private, no-store");
 };
 
 

@@ -15,15 +15,16 @@ import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {postRecordCollectionView} from "@/lib/server/functions/collections";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
+import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
+import {ArrowLeft, Copy, Heart, Layers3, List, ListOrdered, Pin} from "lucide-react";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {ArrowLeft, Copy, Heart, Layers3, Link2, List, ListOrdered, Pin} from "lucide-react";
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
-import {ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {collectionBrowseSearchSchema, collectionIdSchema, parseRouteParams} from "@/lib/schemas";
+import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 import {
@@ -42,7 +43,6 @@ import {
     CLEARED_PERSONAL_COMMON_FILTERS,
     EMPTY_ADVANCED_FILTERS,
     pruneFiltersForMediaTypes,
-    stripPersonalScopedFilters,
     type MediaBrowseFilterKey,
     type MediaBrowseFilterScope,
 } from "@/lib/client/components/media/browse/media-filter.utils";
@@ -214,10 +214,7 @@ function CollectionViewer() {
                             />
                         }
                         {isOwner && isShared &&
-                            <Link2
-                                aria-label="Shared via link"
-                                className="size-5 shrink-0 text-brand"
-                            />
+                            <SharedLinkIcon className="size-5"/>
                         }
                         {collection.title}
                     </span>
@@ -409,7 +406,6 @@ function CollectionViewer() {
                     title={collection.title}
                     onOpenChange={setShareOpen}
                     collectionPrivacy={collection.privacy}
-                    canonicalPath={`/lists/collections/${collection.id}`}
                     target={{ targetKind: "collection", collectionId: collection.id }}
                 />
             }

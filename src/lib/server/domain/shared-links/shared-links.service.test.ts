@@ -128,6 +128,21 @@ describe("shared links service & persistence", () => {
             description: "Personal top picks",
             privacy: PrivacyType.PRIVATE,
         });
+        const movie = dbContext.db.insert(schema.movies).values({
+            apiId: 27205,
+            duration: 148,
+            name: "Inception",
+            imageCover: "inception.jpg",
+            releaseDate: "2010-07-16",
+            lastApiUpdate: "2026-01-01",
+        }).returning({ id: schema.movies.id }).get();
+        CollectionsRepository.insertCollectionItem({
+            collectionId,
+            mediaId: movie.id,
+            orderIndex: 1,
+            annotation: "Great ending",
+            mediaType: MediaType.MOVIES,
+        });
 
         const trackingLink = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.GAMES });
         const dynamicLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: view.id });
@@ -146,11 +161,14 @@ describe("shared links service & persistence", () => {
             expect(dynamicRes.view.spec.title).toBe("Favorite Movies");
         }
 
-        const collectionRes = await service.getSharedList(collectionLink.token, {});
+        const collectionRes = await service.getSharedList(collectionLink.token, {
+            mediaFilters: { [MediaType.MOVIES]: { tags: ["private-tag"], tagsMatch: "all" } },
+        });
         expect(collectionRes.kind).toBe("collection");
         if (collectionRes.kind === "collection") {
             expect(collectionRes.collection.title).toBe("Only Me Ranked");
             expect(collectionRes.collection).not.toHaveProperty("ownerPrivacy");
+            expect(collectionRes.results.items).toHaveLength(1);
         }
 
         // Cross-media-type filter search probing with a Games token must fail with notFound

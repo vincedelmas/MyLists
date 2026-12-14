@@ -1,10 +1,11 @@
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/lib/utils/enums";
-import {LibraryBig, Link2, Play} from "lucide-react";
+import {LibraryBig, Play} from "lucide-react";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
+import {SharedLinkIcon} from "@/lib/client/components/lists/ShareListDialog";
 import {NavigationArrow, navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {Card, CardAction, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
@@ -38,12 +39,7 @@ export const TrackingListsSection = ({ username, mediaType, presets, showContinu
                         <CardTitle className="flex items-center gap-2">
                             <MainThemeIcon type={preset.mediaType}/>
                             {capitalize(preset.mediaType)}
-                            {sharedMediaTypes?.has(preset.mediaType) &&
-                                <Link2
-                                    aria-label="Shared via link"
-                                    className="size-3.5 shrink-0 text-brand"
-                                />
-                            }
+                            {sharedMediaTypes?.has(preset.mediaType) && <SharedLinkIcon/>}
                         </CardTitle>
                         <CardDescription>
                             {formatNumber(preset.totalEntries)} media

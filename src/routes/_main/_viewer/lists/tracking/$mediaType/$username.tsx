@@ -1,4 +1,4 @@
-import {Link2, Tag} from "lucide-react";
+import {Tag} from "lucide-react";
 import {useEffect, useState} from "react";
 import {getThemeColor} from "@/lib/client/theme";
 import {useAuth} from "@/lib/client/hooks/use-auth";
@@ -21,7 +21,7 @@ import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/Applied
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
 import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas";
-import {ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
+import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 
@@ -121,7 +121,7 @@ function TrackingListPage() {
                 asideLabel={`${capitalize(mediaType)} level`}
                 title={
                     <span className="flex items-center gap-2">
-                        {isCurrent && isShared && <Link2 aria-label="Shared via link" className="size-5 shrink-0 text-brand"/>}
+                        {isCurrent && isShared && <SharedLinkIcon className="size-5"/>}
                         {isCurrent ? `Your ${capitalize(mediaType)}` : `${username}'s ${capitalize(mediaType)}`}
                     </span>
                 }
@@ -211,7 +211,6 @@ function TrackingListPage() {
                         onOpenChange={setShareOpen}
                         title={`${capitalize(mediaType)} list`}
                         target={{ targetKind: "tracking", mediaType }}
-                        canonicalPath={`/lists/tracking/${mediaType}/${username}`}
                     />
                     <TagsDialog
                         mediaType={mediaType}

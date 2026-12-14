@@ -1,5 +1,5 @@
-import {useState} from "react";
 import {clientEnv} from "@/env/client";
+import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {PrivacyType} from "@/lib/utils/enums";
 import {useQuery} from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import {useAuth} from "@/lib/client/hooks/use-auth";
 import {toast} from "@/lib/client/components/ui/toast";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {Switch} from "@/lib/client/components/ui/switch";
+import {useEffect, useId, useRef, useState} from "react";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
@@ -58,6 +59,36 @@ export const useIsTargetShared = (target: SharedLinkTarget, enabled: boolean) =>
 };
 
 
+export const SharedLinkIcon = ({ className }: { className?: string }) => (
+    <Link2
+        aria-label="Shared via link"
+        className={cn("size-3.5 shrink-0 text-brand", className)}
+    />
+);
+
+
+export const ShareMenuItem = ({ isShared = false, onSelect }: { isShared?: boolean; onSelect: () => void }) => (
+    <DropdownMenuItem onClick={onSelect}>
+        {isShared ? <Link2 className="text-brand"/> : <Share2/>}
+        <span>{isShared ? "Share (active)" : "Share"}</span>
+    </DropdownMenuItem>
+);
+
+
+const getCanonicalPath = (target: SharedLinkTarget, username: string) => {
+    if (target.targetKind === "tracking") return `/lists/tracking/${target.mediaType}/${username}`;
+    if (target.targetKind === "dynamic") return `/lists/dynamic/${target.dynamicListId}`;
+    return `/lists/collections/${target.collectionId}`;
+};
+
+
+const ACCOUNT_PRIVACY_DESCRIPTIONS: Record<PrivacyType, string> = {
+    [PrivacyType.PRIVATE]: "Normally visible only to your approved followers.",
+    [PrivacyType.RESTRICTED]: "Normally visible only to signed-in MyLists users.",
+    [PrivacyType.PUBLIC]: "Anyone can already view this list using its normal link.",
+};
+
+
 const getVisibilitySummary = (targetKind: SharedLinkTargetKind, accountPrivacy: PrivacyType, collectionPrivacy?: PrivacyType) => {
     const isPublic = isSharedTargetPublic(targetKind, accountPrivacy, collectionPrivacy);
 
@@ -80,93 +111,77 @@ const getVisibilitySummary = (targetKind: SharedLinkTargetKind, accountPrivacy: 
             };
         }
 
-        if (isPublic) {
-            return {
-                isPublic,
-                privacy: PrivacyType.PUBLIC,
-                label: "Profile Only (Public account)",
-                description: "Hidden from community discovery, but anyone can view it because your account is public.",
-            };
-        }
+        const inheritedLabel = accountPrivacy === PrivacyType.PUBLIC
+            ? "Profile Only (Public account)"
+            : accountPrivacy === PrivacyType.RESTRICTED
+                ? "Profile Only (Restricted)"
+                : "Profile Only (Private)";
 
         return {
             isPublic,
+            label: inheritedLabel,
             privacy: accountPrivacy,
-            label: accountPrivacy === PrivacyType.RESTRICTED ? "Profile Only (Restricted)" : "Profile Only (Private)",
-            description: accountPrivacy === PrivacyType.RESTRICTED
-                ? "Normally visible only to signed-in MyLists users."
-                : "Normally visible only to your approved followers.",
+            description: isPublic
+                ? "Hidden from community discovery, but anyone can view it because your account is public."
+                : ACCOUNT_PRIVACY_DESCRIPTIONS[accountPrivacy],
         };
     }
 
-    if (isPublic) {
-        return {
-            isPublic,
-            privacy: PrivacyType.PUBLIC,
-            label: "Public account",
-            description: "Anyone can already view this list using its normal link.",
-        };
-    }
-
-    if (accountPrivacy === PrivacyType.RESTRICTED) {
-        return {
-            isPublic,
-            privacy: PrivacyType.RESTRICTED,
-            label: "Restricted account",
-            description: "Normally visible only to signed-in MyLists users.",
-        };
-    }
+    const accountLabels: Record<PrivacyType, string> = {
+        [PrivacyType.PUBLIC]: "Public account",
+        [PrivacyType.PRIVATE]: "Private account",
+        [PrivacyType.RESTRICTED]: "Restricted account",
+    };
 
     return {
         isPublic,
-        privacy: PrivacyType.PRIVATE,
-        label: "Private account",
-        description: "Normally visible only to your approved followers.",
+        privacy: accountPrivacy,
+        label: accountLabels[accountPrivacy],
+        description: ACCOUNT_PRIVACY_DESCRIPTIONS[accountPrivacy],
     };
 };
-
-
-export const ShareMenuItem = ({ isShared = false, onSelect }: { isShared?: boolean; onSelect: () => void }) => (
-    <DropdownMenuItem onClick={onSelect}>
-        {isShared ? <Link2 className="text-brand"/> : <Share2/>}
-        <span>{isShared ? "Share (active)" : "Share"}</span>
-    </DropdownMenuItem>
-);
 
 
 interface ShareListDialogProps {
     open: boolean;
     title: string;
-    canonicalPath: string;
     target: SharedLinkTarget;
     collectionPrivacy?: PrivacyType;
     onOpenChange: (open: boolean) => void;
 }
 
 
-export const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, collectionPrivacy }: ShareListDialogProps) => {
+export const ShareListDialog = ({ open, onOpenChange, target, title, collectionPrivacy }: ShareListDialogProps) => {
+    const toggleId = useId();
     const confirm = useConfirm();
     const { currentUser } = useAuth();
     const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+    const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const linksQuery = useQuery({ ...ownSharedLinksOptions, enabled: open && Boolean(currentUser) });
     const enableMutation = useEnableSharedLinkMutation();
     const revokeMutation = useRevokeSharedLinkMutation();
     const regenerateMutation = useRegenerateSharedLinkMutation();
+    const linksQuery = useQuery({ ...ownSharedLinksOptions, enabled: open && Boolean(currentUser) });
+
+    useEffect(() => () => {
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    }, []);
 
     if (!currentUser) return null;
 
     const activeLink = findMatchingSharedLink(linksQuery.data, target);
     const visibility = getVisibilitySummary(target.targetKind, currentUser.privacy, collectionPrivacy);
-    const canonicalUrl = new URL(canonicalPath, clientEnv.VITE_BASE_URL).href;
+    const canonicalUrl = new URL(getCanonicalPath(target, currentUser.name), clientEnv.VITE_BASE_URL).href;
+
     const shareUrl = activeLink ? buildShareUrl(activeLink.token) : null;
     const isMutating = enableMutation.isPending || revokeMutation.isPending || regenerateMutation.isPending;
 
     const handleCopy = async (url: string) => {
-        if (await copyUrlToClipboard(url)) {
-            setCopiedUrl(url);
-            setTimeout(() => setCopiedUrl((prev) => (prev === url ? null : prev)), 2000);
-        }
+        if (!await copyUrlToClipboard(url)) return;
+        setCopiedUrl(url);
+
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopiedUrl(null), 2000);
     };
 
     const handleToggleSecretLink = (checked: boolean) => {
@@ -184,10 +199,8 @@ export const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPa
         await confirm({
             title: "Regenerate share link?",
             confirmLabel: "Regenerate link",
+            onConfirm: () => regenerateMutation.mutateAsync(activeLink.id),
             description: "Anyone using the current link will immediately lose access. You will need to share the new link.",
-            onConfirm: async () => {
-                await regenerateMutation.mutateAsync(activeLink.id);
-            },
         });
     };
 
@@ -253,7 +266,7 @@ export const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPa
                             <div className="flex min-w-0 flex-col gap-4">
                                 <div className="flex min-w-0 items-start justify-between gap-4 rounded-lg border bg-card p-3.5">
                                     <div className="min-w-0 space-y-1">
-                                        <label htmlFor="share-secret-link-toggle" className="text-sm font-medium text-foreground">
+                                        <label htmlFor={toggleId} className="text-sm font-medium text-foreground">
                                             Share via secret link
                                         </label>
                                         <p className="text-xs text-muted-foreground">
@@ -261,9 +274,9 @@ export const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPa
                                         </p>
                                     </div>
                                     <Switch
+                                        id={toggleId}
                                         className="shrink-0"
                                         disabled={isMutating}
-                                        id="share-secret-link-toggle"
                                         checked={Boolean(activeLink)}
                                         aria-label="Enable secret share link"
                                         onCheckedChange={handleToggleSecretLink}

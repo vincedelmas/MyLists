@@ -5,6 +5,7 @@ import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {mediaBrowseFiltersBaseSchema} from "@/lib/schemas/media-browse.schema";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import type {DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
@@ -126,9 +127,9 @@ export class SharedLinksService {
             sorting: validSort,
             search: filters.search,
             mediaType: filters.mediaType,
-            mediaFilters: filters.mediaFilters,
             minReleaseYear: filters.minReleaseYear,
             maxReleaseYear: filters.maxReleaseYear,
+            mediaFilters: stripPersonalScopedFilters(filters.mediaFilters),
         };
 
         const results = await this.collectionsRepository.getPaginatedCollectionItems(

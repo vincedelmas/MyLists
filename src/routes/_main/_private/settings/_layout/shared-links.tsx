@@ -8,15 +8,11 @@ import {Button, buttonVariants} from "@/lib/client/components/ui/button";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
-import {Copy, ExternalLink, Layers3, Link2, ListOrdered, RefreshCw, Trash2} from "lucide-react";
+import {Copy, ExternalLink, Layers3, Link2, ListOrdered, Trash2} from "lucide-react";
+import {useRevokeSharedLinkMutation} from "@/lib/client/react-query/query-mutations/shared-links.mutations";
 import {buildShareUrl, copyUrlToClipboard, isSharedTargetPublic} from "@/lib/client/components/lists/ShareListDialog";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {ownSharedLinksOptions, type OwnSharedLinkItem} from "@/lib/client/react-query/query-options/shared-links.options";
-import {
-    useRegenerateSharedLinkMutation,
-    useRevokeAllSharedLinksMutation,
-    useRevokeSharedLinkMutation,
-} from "@/lib/client/react-query/query-mutations/shared-links.mutations";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/shared-links")({
@@ -39,21 +35,9 @@ function SharedLinksSettingsPage() {
     const { currentUser } = useAuth();
     const revokeMutation = useRevokeSharedLinkMutation();
     const links = useSuspenseQuery(ownSharedLinksOptions).data;
-    const revokeAllMutation = useRevokeAllSharedLinksMutation();
-    const regenerateMutation = useRegenerateSharedLinkMutation();
 
     const username = currentUser!.name;
     const accountPrivacy = currentUser!.privacy;
-    const anyPending = revokeMutation.isPending || regenerateMutation.isPending || revokeAllMutation.isPending;
-
-    const handleRegenerate = async (link: OwnSharedLinkItem) => {
-        await confirm({
-            title: "Regenerate share link?",
-            confirmLabel: "Regenerate link",
-            onConfirm: () => regenerateMutation.mutateAsync(link.id),
-            description: `Anyone using the current link for "${link.title}" will immediately lose access.`,
-        });
-    };
 
     const handleRevoke = async (link: OwnSharedLinkItem) => {
         await confirm({
@@ -65,42 +49,14 @@ function SharedLinksSettingsPage() {
         });
     };
 
-    const handleRevokeAll = async () => {
-        await confirm({
-            variant: "destructive",
-            confirmLabel: "Revoke all",
-            title: "Revoke all share links?",
-            onConfirm: () => revokeAllMutation.mutateAsync(undefined),
-            description: `All ${links.length} active share links will stop working immediately.`,
-        });
-    };
-
     return (
         <div className="flex w-full max-w-3xl flex-col gap-6">
             <section className="space-y-4">
                 <SectionHeader
                     title="Shared Links"
+                    action={<Badge variant="secondary">{links.length} active</Badge>}
                     description="Secret links grant read-only access to a specific tracking list, dynamic list, or collection
                     without requiring a MyLists account."
-                    action={
-                        <div className="flex items-center gap-2">
-                            <Badge variant="secondary">
-                                {links.length} active
-                            </Badge>
-                            {links.length > 1 &&
-                                <LoadingButton
-                                    size="sm"
-                                    disabled={anyPending}
-                                    variant="destructiveGhost"
-                                    isLoading={revokeAllMutation.isPending}
-                                    icon={<Trash2 data-icon="inline-start"/>}
-                                    onClick={() => void handleRevokeAll()}
-                                >
-                                    Revoke all
-                                </LoadingButton>
-                            }
-                        </div>
-                    }
                 />
 
                 {links.length === 0 ?
@@ -109,19 +65,13 @@ function SharedLinksSettingsPage() {
                             <EmptyMedia variant="icon">
                                 <Link2/>
                             </EmptyMedia>
-                            <EmptyTitle>
-                                No active share links
-                            </EmptyTitle>
+                            <EmptyTitle>No active share links</EmptyTitle>
                             <EmptyDescription>
                                 Open any tracking list, dynamic list, or collection and open its actions menu to share it via a secret link.
                             </EmptyDescription>
                         </EmptyHeader>
                         <EmptyContent>
-                            <Link
-                                to="/lists/$username"
-                                params={{ username }}
-                                className={buttonVariants({ variant: "outline", size: "sm" })}
-                            >
+                            <Link to="/lists/$username" params={{ username }} className={buttonVariants({ variant: "outline", size: "sm" })}>
                                 Go to lists & collections
                             </Link>
                         </EmptyContent>
@@ -142,35 +92,18 @@ function SharedLinksSettingsPage() {
                                             {link.targetKind === "tracking" && link.mediaType &&
                                                 <MainThemeIcon type={link.mediaType} size={15}/>
                                             }
-
                                             {link.targetKind === "dynamic" &&
                                                 <Layers3 className="size-4 shrink-0 text-brand"/>
                                             }
-
                                             {link.targetKind === "collection" &&
                                                 <ListOrdered className="size-4 shrink-0 text-brand"/>
                                             }
 
-                                            <TargetLink
-                                                link={link}
-                                                username={username}
-                                            />
+                                            <TargetLink link={link} username={username}/>
+                                            <Badge variant="outline">{KIND_LABELS[link.targetKind]}</Badge>
 
-                                            <Badge variant="outline">
-                                                {KIND_LABELS[link.targetKind]}
-                                            </Badge>
-
-                                            {!link.isTargetActive &&
-                                                <Badge variant="warning">
-                                                    Paused · list inactive
-                                                </Badge>
-                                            }
-
-                                            {alreadyPublic &&
-                                                <Badge variant="secondary">
-                                                    Already public
-                                                </Badge>
-                                            }
+                                            {!link.isTargetActive && <Badge variant="warning">Paused · list inactive</Badge>}
+                                            {alreadyPublic && <Badge variant="secondary">Already public</Badge>}
                                         </div>
 
                                         <p className="truncate font-mono text-xs text-muted-foreground">
@@ -188,7 +121,7 @@ function SharedLinksSettingsPage() {
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            disabled={anyPending}
+                                            disabled={revokeMutation.isPending}
                                             onClick={() => void copyUrlToClipboard(shareUrl)}
                                         >
                                             <Copy data-icon="inline-start"/>
@@ -209,20 +142,9 @@ function SharedLinksSettingsPage() {
 
                                         <LoadingButton
                                             size="icon"
-                                            variant="outline"
-                                            disabled={anyPending}
-                                            title="Regenerate link"
-                                            icon={<RefreshCw className="size-3.5"/>}
-                                            onClick={() => void handleRegenerate(link)}
-                                            aria-label={`Regenerate share link for ${link.title}`}
-                                            isLoading={regenerateMutation.isPending && regenerateMutation.variables === link.id}
-                                        />
-
-                                        <LoadingButton
-                                            size="icon"
                                             title="Revoke link"
-                                            disabled={anyPending}
                                             variant="destructiveGhost"
+                                            disabled={revokeMutation.isPending}
                                             icon={<Trash2 className="size-3.5"/>}
                                             onClick={() => void handleRevoke(link)}
                                             aria-label={`Revoke share link for ${link.title}`}
@@ -245,11 +167,7 @@ function TargetLink({ link, username }: { link: OwnSharedLinkItem; username: str
 
     if (link.targetKind === "tracking" && link.mediaType) {
         if (!link.isTargetActive) {
-            return (
-                <span className="truncate text-sm font-medium text-muted-foreground">
-                    {link.title}
-                </span>
-            );
+            return <span className="truncate text-sm font-medium text-muted-foreground">{link.title}</span>;
         }
 
         return (

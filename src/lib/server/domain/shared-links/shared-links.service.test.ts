@@ -9,7 +9,6 @@ import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {dynamicListsRepository} from "@/lib/server/domain/dynamic-lists/dynamic-lists.repository";
-import {SharedLinksRepository} from "@/lib/server/domain/shared-links/shared-links.repository";
 import {SharedLinksService} from "@/lib/server/domain/shared-links/shared-links.service";
 
 
@@ -32,6 +31,8 @@ const dynamicSpec: DynamicListSpec = {
 describe("shared links service & persistence", () => {
     let sqlite: Database;
     let service: SharedLinksService;
+
+    const findToken = (token: string) => dbContext.db.select().from(schema.sharedLinks).where(eq(schema.sharedLinks.token, token)).get();
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
@@ -67,12 +68,12 @@ describe("shared links service & persistence", () => {
         ]).run();
 
         const mediaModule = setupMediaModule();
-        service = new SharedLinksService(SharedLinksRepository, CollectionsRepository, mediaModule.registries.mediaService);
+        service = new SharedLinksService(CollectionsRepository, mediaModule.registries.mediaService);
     });
 
     afterEach(() => sqlite.close());
 
-    it("creates idempotently, regenerates, revokes, and enforces ownership", () => {
+    it("creates idempotently, revokes, re-enables with a new token, and enforces ownership", () => {
         const view = dynamicListsRepository.create(1, dynamicSpec);
         const collectionId = CollectionsRepository.createCollection({
             ownerId: 1,
@@ -92,31 +93,26 @@ describe("shared links service & persistence", () => {
         expect(service.getOwnLinks(1)).toHaveLength(3);
         expect(service.getOwnLinks(2)).toEqual([]);
 
-        // Bob cannot create, regenerate, or revoke Alice's resources/links
+        // Bob cannot create or revoke Alice's resources/links
         expect(() => service.enableLink(2, { targetKind: "dynamic", dynamicListId: view.id })).toThrow("Dynamic list not found.");
         expect(() => service.enableLink(2, { targetKind: "collection", collectionId })).toThrow("Collection not found.");
-        expect(() => service.regenerateLink(2, first.id)).toThrow("Shared link not found.");
         expect(() => service.revokeLink(2, first.id)).toThrow("Shared link not found.");
 
         // Alice cannot share an inactive media list
         expect(() => service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.BOOKS }))
             .toThrow("Activate this media list before sharing it.");
 
-        // Regenerate invalidates the old token
-        const regenerated = service.regenerateLink(1, first.id);
-        expect(regenerated.id).toBe(first.id);
-        expect(regenerated.token).not.toBe(first.token);
-        expect(SharedLinksRepository.findByToken(first.token)).toBeUndefined();
-        expect(SharedLinksRepository.findByToken(regenerated.token)?.id).toBe(first.id);
+        // Revoking and re-enabling invalidates the old token and issues a fresh one
+        service.revokeLink(1, first.id);
+        expect(findToken(first.token)).toBeUndefined();
 
-        // Revoke individual and revoke all
+        const recreated = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
+        expect(recreated.token).not.toBe(first.token);
+        expect(findToken(recreated.token)?.id).toBe(recreated.id);
+
         service.revokeLink(1, dynamicLink.id);
-        expect(SharedLinksRepository.findByToken(dynamicLink.token)).toBeUndefined();
-        expect(service.getOwnLinks(1)).toHaveLength(2);
-
-        service.revokeAllLinks(1);
-        expect(SharedLinksRepository.findByToken(collectionLink.token)).toBeUndefined();
-        expect(service.getOwnLinks(1)).toEqual([]);
+        service.revokeLink(1, collectionLink.id);
+        expect(service.getOwnLinks(1)).toHaveLength(1);
     });
 
     it("resolves private tracking, dynamic, and collection links and blocks cross-type or inactive access", async () => {
@@ -207,13 +203,13 @@ describe("shared links service & persistence", () => {
         const collectionLink = service.enableLink(1, { targetKind: "collection", collectionId });
 
         CollectionsRepository.deleteCollection(collectionId);
-        expect(SharedLinksRepository.findByToken(collectionLink.token)).toBeUndefined();
+        expect(findToken(collectionLink.token)).toBeUndefined();
 
         dynamicListsRepository.delete(1, view.id);
-        expect(SharedLinksRepository.findByToken(dynamicLink.token)).toBeUndefined();
+        expect(findToken(dynamicLink.token)).toBeUndefined();
 
-        expect(SharedLinksRepository.findByToken(trackingLink.token)?.id).toBe(trackingLink.id);
+        expect(findToken(trackingLink.token)?.id).toBe(trackingLink.id);
         dbContext.db.delete(schema.user).where(eq(schema.user.id, 1)).run();
-        expect(SharedLinksRepository.findByToken(trackingLink.token)).toBeUndefined();
+        expect(findToken(trackingLink.token)).toBeUndefined();
     });
 });

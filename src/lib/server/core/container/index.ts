@@ -27,7 +27,6 @@ import {FeatureVotesService} from "@/lib/server/domain/feature-votes/feature-vot
 import {NotificationsService} from "@/lib/server/domain/notifications/notifications.service";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {MonthlyActivityService} from "@/lib/server/domain/tracking/monthly-activity.service";
-import {SharedLinksRepository} from "@/lib/server/domain/shared-links/shared-links.repository";
 import {type ImportModule, setupImportModule} from "@/lib/server/core/container/import.module";
 import {UpdateHistoryRepository} from "@/lib/server/domain/tracking/update-history.repository";
 import {AchievementsRepository} from "@/lib/server/domain/achievements/achievements.repository";
@@ -51,7 +50,6 @@ interface AppContainer {
         mediadle: typeof MediadleRepository;
         whichCameFirst: typeof WcfRepository;
         collections: typeof CollectionsRepository;
-        sharedLinks: typeof SharedLinksRepository;
         activity: typeof MonthlyActivityRepository;
         achievements: typeof AchievementsRepository;
         featureVotes: typeof FeatureVotesRepository;
@@ -100,7 +98,6 @@ async function initContainer(): Promise<AppContainer> {
         mediadle: MediadleRepository,
         whichCameFirst: WcfRepository,
         collections: CollectionsRepository,
-        sharedLinks: SharedLinksRepository,
         activity: MonthlyActivityRepository,
         achievements: AchievementsRepository,
         featureVotes: FeatureVotesRepository,
@@ -157,7 +154,7 @@ async function initContainer(): Promise<AppContainer> {
             whichCameFirst: new WcfService(repositories.whichCameFirst, mediaModule.registries.mediaService),
             yearRecap: new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository),
             collections: new CollectionsService(authorizationService, repositories.collections, mediaModule.registries.mediaService),
-            sharedLinks: new SharedLinksService(repositories.sharedLinks, repositories.collections, mediaModule.registries.mediaService),
+            sharedLinks: new SharedLinksService(repositories.collections, mediaModule.registries.mediaService),
             mediaTracking: new MediaTrackingService(
                 statsService,
                 activityService,

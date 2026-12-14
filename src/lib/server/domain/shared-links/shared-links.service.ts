@@ -1,24 +1,58 @@
 import {randomBytes} from "node:crypto";
+import {and, desc, eq} from "drizzle-orm";
 import {notFound} from "@tanstack/react-router";
+import {capitalize} from "@/lib/utils/formatting/text";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
-import {withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
-import {mediaBrowseFiltersBaseSchema} from "@/lib/schemas/media-browse.schema";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
+import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import type {DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
 import type {MediaListDataByType} from "@/lib/server/domain/media/media-list.types";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {getActiveMediaTypes, resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {dynamicListsRepository} from "@/lib/server/domain/dynamic-lists/dynamic-lists.repository";
+import {mediaBrowseFiltersBaseSchema, type MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import {collections, dynamicLists, sharedLinks, user, userMediaSettings} from "@/lib/server/database/schema";
 import type {SharedLinkTarget, SharedListFilterSearch, SharedListSearch} from "@/lib/schemas/shared-links.schema";
-import {SharedLinksRepository, type OwnSharedLink, type SharedLinkRecord} from "@/lib/server/domain/shared-links/shared-links.repository";
 import {getDynamicListFilterOptions, getDynamicListResults, searchDynamicListFilters} from "@/lib/server/domain/dynamic-lists/dynamic-lists.queries";
 
 
-const generateShareToken = () => randomBytes(24).toString("base64url");
+const linkSelection = {
+    id: sharedLinks.id,
+    token: sharedLinks.token,
+    createdAt: sharedLinks.createdAt,
+    mediaType: sharedLinks.mediaType,
+    targetKind: sharedLinks.targetKind,
+    collectionId: sharedLinks.collectionId,
+    dynamicListId: sharedLinks.dynamicListId,
+};
+
+
+const targetCondition = (userId: number, target: SharedLinkTarget) => {
+    if (target.targetKind === "tracking") {
+        return and(
+            eq(sharedLinks.userId, userId),
+            eq(sharedLinks.targetKind, "tracking"),
+            eq(sharedLinks.mediaType, target.mediaType),
+        );
+    }
+
+    if (target.targetKind === "dynamic") {
+        return and(
+            eq(sharedLinks.userId, userId),
+            eq(sharedLinks.targetKind, "dynamic"),
+            eq(sharedLinks.dynamicListId, target.dynamicListId),
+        );
+    }
+
+    return and(
+        eq(sharedLinks.userId, userId),
+        eq(sharedLinks.targetKind, "collection"),
+        eq(sharedLinks.collectionId, target.collectionId),
+    );
+};
 
 
 const parseBrowseSortKey = (sorting?: string): MediaBrowseFilters["sorting"] => {
@@ -28,46 +62,93 @@ const parseBrowseSortKey = (sorting?: string): MediaBrowseFilters["sorting"] => 
 };
 
 
+const getOwnerMediaSettings = (userId: number) => getDbClient()
+    .select({ active: userMediaSettings.active, mediaType: userMediaSettings.mediaType })
+    .from(userMediaSettings)
+    .where(eq(userMediaSettings.userId, userId))
+    .all();
+
+
 export class SharedLinksService {
     constructor(
-        private repository: typeof SharedLinksRepository,
         private collectionsRepository: typeof CollectionsRepository,
         private mediaRegistry: MediaServiceRegistry,
     ) {
     }
 
-    getOwnLinks(userId: number): OwnSharedLink[] {
-        return this.repository.getOwn(userId);
+    getOwnLinks(userId: number) {
+        const rows = getDbClient()
+            .select({
+                ...linkSelection,
+                dynamicSpec: dynamicLists.spec,
+                collectionTitle: collections.title,
+                collectionPrivacy: collections.privacy,
+                mediaTypeActive: userMediaSettings.active,
+            }).from(sharedLinks)
+            .leftJoin(dynamicLists, eq(dynamicLists.id, sharedLinks.dynamicListId))
+            .leftJoin(collections, eq(collections.id, sharedLinks.collectionId))
+            .leftJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, sharedLinks.userId),
+                eq(userMediaSettings.mediaType, sharedLinks.mediaType),
+            )).where(eq(sharedLinks.userId, userId))
+            .orderBy(desc(sharedLinks.createdAt), desc(sharedLinks.id))
+            .all();
+
+        return rows.map((row) => ({
+            id: row.id,
+            token: row.token,
+            createdAt: row.createdAt,
+            mediaType: row.mediaType,
+            targetKind: row.targetKind,
+            collectionId: row.collectionId,
+            dynamicListId: row.dynamicListId,
+            collectionPrivacy: row.collectionPrivacy,
+            isTargetActive: row.targetKind === "tracking" ? Boolean(row.mediaTypeActive) : true,
+            title: row.targetKind === "tracking"
+                ? capitalize(row.mediaType!)
+                : row.targetKind === "dynamic"
+                    ? row.dynamicSpec!.title
+                    : row.collectionTitle!,
+        }));
     }
 
-    enableLink(userId: number, target: SharedLinkTarget): SharedLinkRecord {
+    enableLink(userId: number, target: SharedLinkTarget) {
         return withTransaction(() => {
             this._assertOwnerTarget(userId, target);
 
-            const existing = this.repository.findByTarget(userId, target);
+            const db = getDbClient();
+            const existing = db
+                .select(linkSelection)
+                .from(sharedLinks)
+                .where(targetCondition(userId, target))
+                .get();
+
             if (existing) return existing;
 
-            return this.repository.create(userId, target, generateShareToken());
+            return db
+                .insert(sharedLinks)
+                .values({
+                    userId,
+                    targetKind: target.targetKind,
+                    token: randomBytes(24).toString("base64url"),
+                    mediaType: target.targetKind === "tracking" ? target.mediaType : null,
+                    dynamicListId: target.targetKind === "dynamic" ? target.dynamicListId : null,
+                    collectionId: target.targetKind === "collection" ? target.collectionId : null,
+                }).returning(linkSelection)
+                .get();
         });
     }
 
-    regenerateLink(userId: number, id: number): SharedLinkRecord {
-        const updated = this.repository.regenerateById(userId, id, generateShareToken());
-        if (!updated) {
-            throw new FormattedError("Shared link not found.");
-        }
-        return updated;
-    }
-
     revokeLink(userId: number, id: number) {
-        const deleted = this.repository.deleteById(userId, id);
+        const deleted = getDbClient()
+            .delete(sharedLinks)
+            .where(and(eq(sharedLinks.id, id), eq(sharedLinks.userId, userId)))
+            .returning({ id: sharedLinks.id })
+            .get();
+
         if (!deleted) {
             throw new FormattedError("Shared link not found.");
         }
-    }
-
-    revokeAllLinks(userId: number) {
-        this.repository.deleteAll(userId);
     }
 
     async getSharedList(token: string, filters: SharedListSearch) {
@@ -76,9 +157,9 @@ export class SharedLinksService {
         if (resolved.kind === "tracking") {
             const { display: _display, mediaType: _mediaType, ...listArgs } = filters;
             const args: MediaListArgs = { ...listArgs, hideCommon: undefined };
-
-            const mediaService = this.mediaRegistry.get(resolved.mediaType);
-            const results = await mediaService.getMediaList(undefined, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
+            const results = await this.mediaRegistry
+                .get(resolved.mediaType)
+                .getMediaList(undefined, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
 
             return {
                 results,
@@ -90,24 +171,14 @@ export class SharedLinksService {
 
         if (resolved.kind === "dynamic") {
             const { page = 1, display: _display, sorting, ...rest } = filters;
-
-            const runtimeFilters: DynamicListRuntimeFilters = {
-                ...rest,
-                hideCommon: undefined,
-                sorting: parseBrowseSortKey(sorting),
-            };
-
-            const results = getDynamicListResults(resolved.owner.id, resolved.view.spec, {
-                page,
-                filters: runtimeFilters,
-            });
+            const runtimeFilters: DynamicListRuntimeFilters = { ...rest, hideCommon: undefined, sorting: parseBrowseSortKey(sorting) };
 
             return {
-                results,
                 view: resolved.view,
                 kind: "dynamic" as const,
                 activeMediaTypes: resolved.activeMediaTypes,
                 owner: { username: resolved.owner.username },
+                results: getDynamicListResults(resolved.owner.id, resolved.view.spec, { page, filters: runtimeFilters }),
             };
         }
 
@@ -116,26 +187,23 @@ export class SharedLinksService {
             : resolved.collection.mediaTypes;
 
         const parsedSort = parseBrowseSortKey(filters.sorting);
-
         const validSort = parsedSort && parsedSort !== "default"
         && getMediaSortOptions(selectedTypes, false).some(option => option.value === parsedSort)
             ? parsedSort
             : undefined;
 
-        const collectionFilters: MediaBrowseFilters = {
-            page: filters.page,
-            sorting: validSort,
-            search: filters.search,
-            mediaType: filters.mediaType,
-            minReleaseYear: filters.minReleaseYear,
-            maxReleaseYear: filters.maxReleaseYear,
-            mediaFilters: stripPersonalScopedFilters(filters.mediaFilters),
-        };
-
         const results = await this.collectionsRepository.getPaginatedCollectionItems(
             resolved.collection.id,
             resolved.collection.mediaTypes,
-            collectionFilters,
+            {
+                page: filters.page,
+                sorting: validSort,
+                search: filters.search,
+                mediaType: filters.mediaType,
+                minReleaseYear: filters.minReleaseYear,
+                maxReleaseYear: filters.maxReleaseYear,
+                mediaFilters: stripPersonalScopedFilters(filters.mediaFilters),
+            },
         );
 
         return {
@@ -149,30 +217,17 @@ export class SharedLinksService {
     async getSharedListFilters(token: string) {
         const resolved = this._resolveLink(token);
 
-        if (resolved.kind === "tracking") {
-            return this.mediaRegistry.get(resolved.mediaType).getListFilters(resolved.owner.id);
-        }
+        if (resolved.kind === "tracking") return this.mediaRegistry.get(resolved.mediaType).getListFilters(resolved.owner.id);
+        if (resolved.kind === "dynamic") return getDynamicListFilterOptions(resolved.owner.id, resolved.view.spec);
 
-        if (resolved.kind === "dynamic") {
-            return getDynamicListFilterOptions(resolved.owner.id, resolved.view.spec);
-        }
-
-        return this.collectionsRepository.getCollectionFilterOptions(
-            resolved.collection.id,
-            resolved.collection.mediaTypes,
-            undefined,
-            undefined,
-        );
+        return this.collectionsRepository.getCollectionFilterOptions(resolved.collection.id, resolved.collection.mediaTypes);
     }
 
     async searchSharedListFilters(params: SharedListFilterSearch) {
         const resolved = this._resolveLink(params.token);
 
         if (resolved.kind === "tracking") {
-            if (params.mediaType !== resolved.mediaType) {
-                throw notFound();
-            }
-
+            if (params.mediaType !== resolved.mediaType) throw notFound();
             return this.mediaRegistry.get(resolved.mediaType).getSearchListFilters(resolved.owner.id, params.query, params.field);
         }
 
@@ -184,22 +239,19 @@ export class SharedLinksService {
             });
         }
 
-        if (!resolved.collection.mediaTypes.includes(params.mediaType)) {
-            return [];
-        }
+        if (!resolved.collection.mediaTypes.includes(params.mediaType)) return [];
 
         return this.collectionsRepository.searchCollectionFilters({
             field: params.field,
             query: params.query,
             mediaType: params.mediaType,
             collectionId: resolved.collection.id,
-        }, undefined);
+        });
     }
 
     private _assertOwnerTarget(userId: number, target: SharedLinkTarget) {
         if (target.targetKind === "tracking") {
-            const settings = this.repository.getOwnerMediaSettings(userId);
-            if (!resolveMediaTypeActive(settings, target.mediaType)) {
+            if (!resolveMediaTypeActive(getOwnerMediaSettings(userId), target.mediaType)) {
                 throw new FormattedError("Activate this media list before sharing it.");
             }
             return;
@@ -217,15 +269,18 @@ export class SharedLinksService {
     }
 
     private _resolveLink(token: string) {
-        const link = this.repository.findByToken(token);
+        const link = getDbClient()
+            .select({ ...linkSelection, ownerName: user.name, userId: sharedLinks.userId })
+            .from(sharedLinks)
+            .innerJoin(user, eq(user.id, sharedLinks.userId))
+            .where(eq(sharedLinks.token, token))
+            .get();
+
         if (!link) throw notFound();
 
         if (link.targetKind === "tracking") {
             const mediaType = link.mediaType!;
-            const settings = this.repository.getOwnerMediaSettings(link.userId);
-            if (!resolveMediaTypeActive(settings, mediaType)) {
-                throw notFound();
-            }
+            if (!resolveMediaTypeActive(getOwnerMediaSettings(link.userId), mediaType)) throw notFound();
 
             return {
                 mediaType,
@@ -235,14 +290,11 @@ export class SharedLinksService {
         }
 
         if (link.targetKind === "dynamic") {
-            const settings = this.repository.getOwnerMediaSettings(link.userId);
-            const view = dynamicListsRepository.get(link.userId, link.dynamicListId!);
-
             return {
-                view,
                 kind: "dynamic" as const,
-                activeMediaTypes: getActiveMediaTypes(settings),
                 owner: { id: link.userId, username: link.ownerName },
+                view: dynamicListsRepository.get(link.userId, link.dynamicListId!),
+                activeMediaTypes: getActiveMediaTypes(getOwnerMediaSettings(link.userId)),
             };
         }
 
@@ -251,10 +303,7 @@ export class SharedLinksService {
 
         return {
             kind: "collection" as const,
-            owner: {
-                id: link.userId,
-                username: link.ownerName,
-            },
+            owner: { id: link.userId, username: link.ownerName },
             collection: {
                 id: collection.id,
                 title: collection.title,

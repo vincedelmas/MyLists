@@ -54,5 +54,5 @@ export const resolveImportItemSchema = z.object({
 
 
 export const adminImportsSchema = simpleSearchSchema.extend({
-    status: z.enum(ImportJobStatus).optional(),
+    status: z.enum(ImportJobStatus).optional().catch(undefined),
 });

@@ -56,6 +56,7 @@ export const createToolbarStatusSelect = (
 ) => {
     const active = selected ? [...new Set(selected)] : [];
     const available = [...new Set([...statuses, ...active])];
+
     const items: { value: string; label: string }[] = [
         ...(active.length > 1 ? [{ value: MULTI_STATUS_VALUE, label: `${active.length} statuses` }] : []),
         { value: "all", label: "All statuses" },
@@ -63,15 +64,13 @@ export const createToolbarStatusSelect = (
     ];
 
     const value = active.length > 1
-        ? MULTI_STATUS_VALUE
-        : active.length === 1
-            ? active[0]
-            : "all";
+        ? MULTI_STATUS_VALUE : active.length === 1
+            ? active[0] : "all";
 
     return {
-        key: "status",
         items,
         value,
+        key: "status",
         label: "Filter by status",
         onChange: (next: string) => {
             if (next === MULTI_STATUS_VALUE) return;

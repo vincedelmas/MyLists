@@ -10,11 +10,10 @@ import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaListDataByType} from "@/lib/server/domain/media/media-list.types";
-import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
+import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {getActiveMediaTypes, resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {dynamicListsRepository} from "@/lib/server/domain/dynamic-lists/dynamic-lists.repository";
-import {mediaBrowseFiltersBaseSchema, type MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {collections, dynamicLists, sharedLinks, user, userMediaSettings} from "@/lib/server/database/schema";
 import type {SharedLinkTarget, SharedListFilterSearch, SharedListSearch} from "@/lib/schemas/shared-links.schema";
 import {getDynamicListFilterOptions, getDynamicListResults, searchDynamicListFilters} from "@/lib/server/domain/dynamic-lists/dynamic-lists.queries";
@@ -53,13 +52,6 @@ const targetCondition = (userId: number, target: SharedLinkTarget) => {
         eq(sharedLinks.targetKind, "collection"),
         eq(sharedLinks.collectionId, target.collectionId),
     );
-};
-
-
-const parseBrowseSortKey = (sorting?: string): MediaBrowseFilters["sorting"] => {
-    if (!sorting) return undefined;
-    const parsed = mediaBrowseFiltersBaseSchema.shape.sorting.safeParse(sorting);
-    return parsed.success ? parsed.data : undefined;
 };
 
 
@@ -156,8 +148,8 @@ export class SharedLinksService {
         const resolved = this._resolveLink(token);
 
         if (resolved.kind === "tracking") {
-            const { display: _display, mediaType: _mediaType, ...listArgs } = filters;
-            const args: MediaListArgs = listArgs;
+            const { display: _display, mediaType: _mediaType, sorting, ...listArgs } = filters;
+            const args: MediaListArgs = { ...listArgs, sorting: sorting === "default" ? undefined : sorting };
             const results = await this.mediaRegistry
                 .get(resolved.mediaType)
                 .getMediaList(undefined, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
@@ -171,8 +163,7 @@ export class SharedLinksService {
         }
 
         if (resolved.kind === "dynamic") {
-            const { page = 1, display: _display, sorting, ...rest } = filters;
-            const runtimeFilters: DynamicListRuntimeFilters = { ...rest, sorting: parseBrowseSortKey(sorting) };
+            const { page = 1, display: _display, ...runtimeFilters } = filters;
             const activeSet = new Set(resolved.activeMediaTypes);
             const scopedActiveTypes = resolved.view.spec.mediaTypes === "all"
                 ? resolved.activeMediaTypes
@@ -217,10 +208,9 @@ export class SharedLinksService {
             ? resolved.collection.mediaTypes.filter(type => type === filters.mediaType)
             : resolved.collection.mediaTypes;
 
-        const parsedSort = parseBrowseSortKey(filters.sorting);
-        const validSort = parsedSort && parsedSort !== "default"
-        && getMediaSortOptions(selectedTypes, false).some(option => option.value === parsedSort)
-            ? parsedSort
+        const validSort = filters.sorting && filters.sorting !== "default"
+        && getMediaSortOptions(selectedTypes, false).some(option => option.value === filters.sorting)
+            ? filters.sorting
             : undefined;
 
         const results = await this.collectionsRepository.getPaginatedCollectionItems(

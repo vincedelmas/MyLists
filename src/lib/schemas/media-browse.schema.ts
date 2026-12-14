@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {MEDIA_CATALOG_SORT_KEYS, MEDIA_SORT_KEYS} from "@/lib/media-definitions/base/media-sorting";
-import {coercedPositiveIntFieldSchema, optionalSearchFieldSchema, paginationSchema} from "@/lib/schemas/common.schema";
+import {coercedPageFieldSchema, optionalSearchFieldSchema, paginationSchema} from "@/lib/schemas/common.schema";
 import {
     commonMediaFilters,
     createMediaFiltersSchema,
@@ -11,6 +11,10 @@ import {
 
 export type MediaBrowseFilters = z.infer<typeof mediaBrowseFiltersBaseSchema>;
 export type MediaCatalogBrowseFilters = z.infer<typeof mediaCatalogBrowseFiltersSchema>;
+
+
+export const mediaDisplayEnumSchema = z.enum(["grid", "table"]);
+export const mediaDisplayFieldSchema = mediaDisplayEnumSchema.optional().catch(undefined);
 
 
 export const mediaBrowseCommonFiltersShape = {
@@ -34,7 +38,7 @@ export const mediaBrowseSafeSearchShape = {
 
 
 export const mediaBrowseFiltersBaseSchema = z.strictObject({
-    page: coercedPositiveIntFieldSchema.optional(),
+    page: coercedPageFieldSchema.optional(),
     ...mediaBrowseCommonFiltersShape,
     mediaType: z.enum(MediaType).optional(),
     library: z.enum(["in", "out"]).optional(),
@@ -50,9 +54,9 @@ export const mediaCatalogBrowseFiltersSchema = mediaBrowseFiltersBaseSchema.pick
 
 
 export const mediaCatalogBrowseSearchSchema = z.object(mediaCatalogBrowseFiltersSchema.shape).extend({
+    display: mediaDisplayFieldSchema,
     page: paginationSchema.shape.page,
     search: optionalSearchFieldSchema,
-    display: z.enum(["grid", "table"]).optional().catch(undefined),
     library: mediaCatalogBrowseFiltersSchema.shape.library.catch(undefined),
     sorting: mediaCatalogBrowseFiltersSchema.shape.sorting.catch(undefined),
 });

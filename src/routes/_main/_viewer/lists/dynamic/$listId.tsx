@@ -19,7 +19,7 @@ import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/re
 export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({
     params: parseRouteParams(dynamicListIdParamSchema),
     validateSearch: dynamicListSearchSchema,
-    loaderDeps: ({ search: { page, view: _display, ...filters } }) => ({ page, filters }),
+    loaderDeps: ({ search: { page = 1, display: _display, ...filters } }) => ({ page, filters }),
     loader: ({ params: { listId }, deps: { page, filters }, context: { queryClient } }) => {
         return queryClient.query({ ...dynamicListOptions(listId, page, filters), staleTime: "static" });
     },
@@ -34,8 +34,9 @@ function DynamicListPage() {
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { listId } = Route.useParams();
+    const search = Route.useSearch();
     const [shareOpen, setShareOpen] = useState(false);
-    const { page, view: displayOverride, ...filters } = Route.useSearch();
+    const { page = 1, display: displayOverride, ...filters } = search;
 
     const { view, results, isOwner, owner, activeMediaTypes } = useSuspenseQuery(dynamicListOptions(listId, page, filters)).data;
     const isShared = useIsTargetShared({ targetKind: "dynamic", dynamicListId: view.id }, isOwner);
@@ -55,7 +56,7 @@ function DynamicListPage() {
             filterOptionsQuery={dynamicListFilterOptionsQuery(listId)}
             emptyDescription="Titles appear automatically when they match this list's rules."
             onPageChange={nextPage => void navigate({ search: prev => ({ ...prev, page: nextPage }) })}
-            onToggleGrid={() => void navigate({ search: prev => ({ ...prev, view: isGrid ? "table" : "grid" }), replace: true })}
+            onToggleGrid={() => void navigate({ search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }), replace: true })}
             header={
                 <PageHeader
                     asideIcon={Layers3}
@@ -79,7 +80,7 @@ function DynamicListPage() {
                             view={view}
                             isShared={isShared}
                             onShare={() => setShareOpen(true)}
-                            search={{ page, view: displayOverride, ...filters }}
+                            search={search}
                             onDeleted={() => void navigate({ to: "/lists/$username", params: { username: owner.username } })}
                         />
                     }
@@ -90,7 +91,7 @@ function DynamicListPage() {
                     params={{ listId }}
                     to="/lists/dynamic/$listId/edit"
                     className={buttonVariants({ variant: "outline" })}
-                    search={{ page, view: displayOverride, ...filters }}
+                    search={search}
                 >
                     <PencilLine data-icon="inline-start"/>
                     Adjust rules

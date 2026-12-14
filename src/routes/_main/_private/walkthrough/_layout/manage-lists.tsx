@@ -2,7 +2,6 @@ import {MediaType} from "@/lib/utils/enums";
 import {createFileRoute} from "@tanstack/react-router";
 import {Button} from "@/lib/client/components/ui/button";
 import {Header} from "@/lib/client/components/media/base/Header";
-import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {DisplayRedoValue} from "@/lib/client/components/media/base/DisplayRedoValue";
 import {BaseMediaListItem} from "@/lib/client/components/media/base/BaseMediaListItem";
 import {onboardingListPagination, onboardingMovieFixture} from "@/lib/client/components/onboarding/onboarding-fixtures";
@@ -50,7 +49,7 @@ function ListsOnboarding() {
                         onSortChange={() => undefined}
                         onSearchChange={() => undefined}
                         onStatusChange={() => undefined}
-                        allStatuses={getMediaDefinition(MediaType.MOVIES).statuses}
+                        mediaType={MediaType.MOVIES}
                         filterControl={
                             <Button type="button" variant="outline" size="sm">
                                 <ListFilter data-icon="inline-start"/>

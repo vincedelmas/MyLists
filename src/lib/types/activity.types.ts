@@ -59,7 +59,7 @@ export type PaginatedMonthlyActivityFilter = Omit<MediaCommonFilters, "activity"
     perPage?: number;
     endMonth: string;
     startMonth: string;
-    sort?: ActivitySort;
+    sorting?: ActivitySort;
     hiddenOnly?: boolean;
     mediaType?: MediaType;
     activityKind?: ActivityKind;

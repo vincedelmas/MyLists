@@ -3,7 +3,6 @@ import {Layers3} from "lucide-react";
 import type {MediaType} from "@/lib/utils/enums";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {Button} from "@/lib/client/components/ui/button";
-import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {Header} from "@/lib/client/components/media/base/Header";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
 import {Pagination} from "@/lib/client/components/general/Pagination";
@@ -48,12 +47,11 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
 
     const searchInput = useSearchNavigate(filters, { resetScroll: false });
     const definition = getMediaDefinition(mediaType);
-    const { sorting: _labelSorting, ...browseInputFilters } = filters;
 
     const browse = useBrowseFilters({
+        filters,
         allowHideCommon,
         scopeTypes: [mediaType],
-        filters: browseInputFilters,
     });
 
     const filterOptions = useQuery({
@@ -69,7 +67,7 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
         void handleFilterChange({ ...EMPTY_ADVANCED_FILTERS, search: undefined, sorting: undefined });
     };
 
-    const hasCustomSort = results.pagination.sorting !== getMediaSortLabel(definition, definition.sorting.default);
+    const hasCustomSort = results.pagination.sorting !== definition.sorting.default;
     const hasFilters = browse.activeCount > 0 || Boolean(filters.search?.trim()) || Boolean(filters.status?.length);
 
     const filterControl = (
@@ -96,15 +94,17 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
             <Header
                 isGrid={isGrid}
                 trailing={trailing}
+                mediaType={mediaType}
                 status={filters.status}
                 onGridClick={onToggleGrid}
                 filterControl={filterControl}
                 pagination={results.pagination}
                 search={searchInput.localSearch}
-                allStatuses={definition.statuses}
                 onSearchChange={searchInput.handleInputChange}
-                onSortChange={({ sorting }) => void handleFilterChange({ sorting })}
                 onStatusChange={({ status }) => void handleFilterChange({ status })}
+                onSortChange={({ sorting }) => void handleFilterChange({
+                    sorting: sorting === definition.sorting.default ? undefined : sorting,
+                })}
             />
 
             <BrowseAppliedFilters

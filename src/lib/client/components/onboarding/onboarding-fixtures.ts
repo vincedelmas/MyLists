@@ -4,6 +4,7 @@ import type {
     AchievementsType,
     ExtractListByType,
     ExtractUserMediaByType,
+    ListPagination,
     MediaGlobalSummaryType,
     PerMediaSummaryType,
     UserUpdateType
@@ -364,11 +365,11 @@ export const onboardingAddMediaFixture = {
 };
 
 
-export const onboardingListPagination = {
+export const onboardingListPagination: ListPagination = {
     page: 1,
     perPage: 24,
     totalPages: 2,
     totalItems: 48,
-    sorting: "Title A-Z",
-    availableSorting: ["Title A-Z", "Rating +", "Recently Modified"],
+    sorting: "title_asc",
+    availableSorting: ["title_asc", "rating_highest", "modified_newest"],
 };

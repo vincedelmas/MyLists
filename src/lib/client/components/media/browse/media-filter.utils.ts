@@ -220,7 +220,7 @@ export const removeMediaBrowseFilter = (
     filters: Pick<MediaBrowseFilters, "mediaFilters">,
     key: MediaBrowseFilterKey,
     scope?: MediaBrowseFilterScope,
-): Partial<MediaBrowseFilters> & { hideCommon?: undefined } => {
+): Partial<Omit<MediaBrowseFilters, "page" | "sorting">> & { hideCommon?: undefined } => {
     if (!scope) {
         if (key === "flags") return { favorite: undefined, comment: undefined, hideCommon: undefined };
         if (key === "ratingRange") return { minRating: undefined, maxRating: undefined };

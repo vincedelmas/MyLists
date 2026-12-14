@@ -48,8 +48,8 @@ export const ProfilePinnedItems = ({ pins, isCurrent }: ProfilePinnedItemsProps)
                     const count = item.kind === "dynamic" ? item.preview.total : item.collection.itemsCount;
                     const Icon = item.kind === "dynamic" ? Layers3 : LibraryBig;
                     const target = item.kind === "dynamic"
-                        ? { to: "/lists/dynamic/$listId" as const, params: { listId: item.view.id }, search: { page: 1 } }
-                        : { to: "/lists/collections/$collectionId" as const, params: { collectionId: item.collection.id }, search: { page: 1 } };
+                        ? { to: "/lists/dynamic/$listId" as const, params: { listId: item.view.id } }
+                        : { to: "/lists/collections/$collectionId" as const, params: { collectionId: item.collection.id } };
 
                     return (
                         <article key={`${item.kind}:${item.kind === "dynamic" ? item.view.id : item.collection.id}`} className="min-w-0">

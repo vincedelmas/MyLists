@@ -1,10 +1,11 @@
 import type z from "zod";
-import {sql, type InferSelectModel, type SQL} from "drizzle-orm";
 import type {CoverType} from "@/lib/types/media-common.types";
+import {sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
 import type {MediaEditFieldByType} from "@/lib/schemas/media-details.schema";
-import type {MyListsImportItemBase} from "@/lib/server/domain/imports/mylists-format";
 import type {MediaDefinition} from "@/lib/media-definitions/base/media.definition";
+import type {MyListsImportItemBase} from "@/lib/server/domain/imports/mylists-format";
 import type {MediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
+import type {MediaSortFieldFor} from "@/lib/media-definitions/definition.registry";
 import type {MediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/lib/utils/enums";
 import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat, SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
@@ -98,7 +99,6 @@ export type BaseMediaTables<
 };
 
 
-type SortDefinitions = Record<string, SQL | [SQL, ...SQL[]]>;
 type AffinityDefinitions = Record<string, TopAffinityDefinition>;
 
 
@@ -126,7 +126,6 @@ type MediaCategoryDefinition = {
 
 interface MediaRepositoryDefinition<
     TTables extends BaseMediaTables = BaseMediaTables,
-    TSortDefinitions extends SortDefinitions = SortDefinitions,
     TSortColumns extends MediaSortColumns = MediaSortColumns,
     TSelection extends BaseSelection = BaseSelection,
 > {
@@ -143,8 +142,6 @@ interface MediaRepositoryDefinition<
     };
     readonly listQuery: {
         readonly selection: TSelection;
-        readonly sorts: TSortDefinitions;
-        readonly defaultSort: NoInfer<Extract<keyof TSortDefinitions, string>>;
     };
 }
 
@@ -206,11 +203,10 @@ type ImportItemSchema = z.ZodType<MyListsImportItemBase & Record<string, any>>;
 
 interface ServerMediaDefinition<
     TTables extends BaseMediaTables = BaseMediaTables,
-    TSortDefinitions extends SortDefinitions = SortDefinitions,
     TAffinityDefinitions extends AffinityDefinitions = AffinityDefinitions,
     TMediaType extends MediaType = MediaType,
     TIngestion extends MediaIngestionPolicy = MediaIngestionPolicy,
-    TSortColumns extends MediaSortColumns = MediaSortColumns,
+    TSortColumns extends MediaSortColumns & Record<NoInfer<MediaSortFieldFor<TMediaType>>, SQLWrapper> = MediaSortColumns & Record<NoInfer<MediaSortFieldFor<TMediaType>>, SQLWrapper>,
     TSelection extends BaseSelection = BaseSelection,
     TImportItemSchema extends ImportItemSchema = ImportItemSchema,
 > {
@@ -219,7 +215,7 @@ interface ServerMediaDefinition<
     readonly identity: MediaIdentity<TMediaType>;
     readonly service: MediaServicePolicy<TTables, TMediaType>;
     readonly statistics: MediaStatisticsDefinition<TAffinityDefinitions>;
-    readonly repository: MediaRepositoryDefinition<TTables, TSortDefinitions, TSortColumns, TSelection>;
+    readonly repository: MediaRepositoryDefinition<TTables, TSortColumns, TSelection>;
     readonly listImport: {
         readonly itemSchema: TImportItemSchema;
     };
@@ -248,15 +244,14 @@ export type AnyServerMediaDefinition = {
 
 export const defineServerMediaDefinition = <
     const TTables extends BaseMediaTables,
-    const TSortDefinitions extends SortDefinitions,
     const TAffinityDefinitions extends AffinityDefinitions,
     const TMediaType extends MediaType,
     const TIngestion extends MediaIngestionPolicy,
-    const TSortColumns extends MediaSortColumns,
+    const TSortColumns extends MediaSortColumns & Record<NoInfer<MediaSortFieldFor<TMediaType>>, SQLWrapper>,
     const TSelection extends BaseSelection,
     const TImportItemSchema extends ImportItemSchema,
 >(definition: ServerMediaDefinition<
-    TTables, TSortDefinitions, TAffinityDefinitions, TMediaType, TIngestion, TSortColumns, TSelection, TImportItemSchema
+    TTables, TAffinityDefinitions, TMediaType, TIngestion, TSortColumns, TSelection, TImportItemSchema
 >) => {
     return {
         ...definition,

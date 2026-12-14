@@ -1,11 +1,22 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
-import {MAX_IMAGE_BYTES, MAX_MEDIA_FILTER_VALUES, MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
+import {MAX_IMAGE_BYTES, MAX_MEDIA_FILTER_VALUES, MAX_PAGINATION_PAGE, MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 
 
 export type SearchType = z.infer<typeof searchTypeSchema>;
 export type SimpleSearch = z.infer<typeof simpleSearchSchema>;
 export type HallOfFameSearch = z.infer<typeof hallOfFameSearchSchema>;
+export type HallOfFameSortKey = (typeof HALL_OF_FAME_SORT_KEYS)[number];
+
+
+export const HALL_OF_FAME_SORT_KEYS = [
+    "normalized",
+    "profile",
+    "achievements",
+    "rare",
+    "ultra",
+    ...Object.values(MediaType),
+] as const;
 
 
 export const parseRouteParams = <T extends z.ZodType>(schema: T) => ({
@@ -38,14 +49,13 @@ export const usernameSchema = z.string()
 export const usernameFieldSchema = z.string();
 export const mediaTypeFieldSchema = z.enum(MediaType);
 export const positiveIntFieldSchema = z.number().int().positive();
-export const sortingFieldSchema = z.string().optional().catch(undefined);
 export const coercedPositiveIntFieldSchema = z.coerce.number().int().positive();
+export const coercedPageFieldSchema = coercedPositiveIntFieldSchema.max(MAX_PAGINATION_PAGE);
 export const optionalSearchFieldSchema = z.string().optional().catch(undefined);
 export const optionalTrimmedSearchFieldSchema = z.string().trim().optional().catch(undefined);
 export const coercedBooleanFieldSchema = z.preprocess(v => (v === "true" ? true : v === "false" ? false : v), z.boolean());
 export const optionalCoercedBooleanFieldSchema = coercedBooleanFieldSchema.optional().catch(undefined);
 export const mediaFilterNamesSchema = z.array(z.string().trim().min(1).max(MEDIA_FILTER_NAME_MAX_LENGTH)).max(MAX_MEDIA_FILTER_VALUES);
-
 
 export const mediaTypeApiIdSchema = z.object({
     apiId: z.string(),
@@ -63,7 +73,7 @@ export const mediaTypeUsernameSchema = z.object({
 })
 
 export const paginationSchema = z.object({
-    page: coercedPositiveIntFieldSchema.optional().catch(undefined),
+    page: coercedPageFieldSchema.optional().catch(undefined),
     perPage: coercedPositiveIntFieldSchema.max(50).optional().catch(undefined),
 });
 
@@ -72,7 +82,7 @@ export const simpleSearchSchema = paginationSchema.extend({
 });
 
 export const hallOfFameSearchSchema = simpleSearchSchema.extend({
-    sorting: sortingFieldSchema,
+    sorting: z.enum(HALL_OF_FAME_SORT_KEYS).optional().catch(undefined),
 });
 
 export const simpleSearchUsernameSchema = simpleSearchSchema.extend({
@@ -80,9 +90,9 @@ export const simpleSearchUsernameSchema = simpleSearchSchema.extend({
 });
 
 export const searchTypeSchema = paginationSchema.extend({
-    sorting: sortingFieldSchema,
     search: optionalSearchFieldSchema,
     sortDesc: z.boolean().optional().catch(true),
+    sorting: z.string().optional().catch(undefined),
     total: coercedPositiveIntFieldSchema.optional().catch(undefined),
 });
 

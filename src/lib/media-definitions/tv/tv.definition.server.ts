@@ -1,10 +1,9 @@
-import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {getTableColumns, not, notInArray, sql} from "drizzle-orm";
 import type {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {animeImportItemSchema, seriesImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
-import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
+import {getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import {
     ANIME_FALLBACK_DURATION,
     SERIES_FALLBACK_DURATION,
@@ -219,8 +218,6 @@ export const animeServerDefinition = defineServerMediaDefinition({
         filters: defineMediaFilterDefinitions(animeDefinition, animeTables, animeParts.baseFilters),
         listQuery: {
             selection: animeParts.listSelection,
-            sorts: createMediaListSorts(animeDefinition, animeParts.sortColumns, anime.id),
-            defaultSort: getMediaSortLabel(animeDefinition, animeDefinition.sorting.default),
         },
     },
     statistics: {
@@ -252,8 +249,6 @@ export const seriesServerDefinition = defineServerMediaDefinition({
         }),
         listQuery: {
             selection: seriesParts.listSelection,
-            sorts: createMediaListSorts(seriesDefinition, seriesParts.sortColumns, series.id),
-            defaultSort: getMediaSortLabel(seriesDefinition, seriesDefinition.sorting.default),
         },
     },
     statistics: {

@@ -37,6 +37,9 @@ export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$categor
 });
 
 
+const DEFAULT_CATEGORY_SORTING = "release_oldest" as const;
+
+
 function MediaCategoryPage() {
     const filters = Route.useSearch();
     const { isAnonymous } = useAuth();
@@ -51,6 +54,7 @@ function MediaCategoryPage() {
 
     const title = formatMediaCategoryName(category, name);
     const sortingOptions = getMediaSortOptions([mediaType], false);
+    const effectiveSorting = filters.sorting && filters.sorting !== "default" ? filters.sorting : DEFAULT_CATEGORY_SORTING;
     const { label, icon: CategoryIcon, sectionTitle, descriptionVerb, descriptionSuffix } = getMediaConfig(mediaType).categories[category]!;
 
     const handleFilterChange = (patch: Partial<MediaCatalogBrowseFilters>) => {
@@ -104,9 +108,11 @@ function MediaCategoryPage() {
                         {
                             key: "sorting",
                             items: sortingOptions,
+                            value: effectiveSorting,
                             label: "Sort these titles",
-                            value: filters.sorting && filters.sorting !== "default" ? filters.sorting : "release_oldest",
-                            onChange: (sorting: string) => handleFilterChange({ sorting: sorting as MediaCatalogBrowseFilters["sorting"] }),
+                            onChange: (sorting: string) => handleFilterChange({
+                                sorting: sorting === DEFAULT_CATEGORY_SORTING ? undefined : sorting as MediaCatalogBrowseFilters["sorting"],
+                            }),
                         },
                     ]}
                 />
@@ -117,6 +123,7 @@ function MediaCategoryPage() {
                     totalPages={apiData.pages}
                     onReset={handleResetFilters}
                     onRemove={handleRemoveFilter}
+                    hasCustomSort={effectiveSorting !== DEFAULT_CATEGORY_SORTING}
                 />
             </div>
 

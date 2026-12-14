@@ -7,6 +7,7 @@ import {animeDefinition} from "@/lib/media-definitions/tv/tv.definition";
 import {moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
 import {seriesDefinition} from "@/lib/media-definitions/tv/tv.definition";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";
+import type {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import type {AnyMediaDefinition, MediaDefinition, MediaFilterArraySchema} from "@/lib/media-definitions/base/media.definition";
 
 
@@ -21,6 +22,11 @@ export type MediaMetadataFilters = { [Key in MediaMetadataFilterKey]?: z.infer<M
 
 export type MediaFilterKeyFor<T extends MediaType> = T extends MediaType
     ? Extract<keyof typeof mediaDefinitions[T]["filters"]["metadata"], string>
+    : never;
+
+
+export type MediaSortFieldFor<T extends MediaType> = T extends MediaType
+    ? typeof MEDIA_SORT_DEFINITIONS[typeof mediaDefinitions[T]["sorting"]["options"][number]]["field"]
     : never;
 
 

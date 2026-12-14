@@ -1,10 +1,9 @@
 import {getTableColumns, ne, not, sql} from "drizzle-orm";
-import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {booksImportItemSchema} from "@/lib/server/domain/media/books/books.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {BOOKS_FIXED_DURATION_MIN, booksDefinition} from "@/lib/media-definitions/books/books.definition";
-import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
+import {getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import {books, booksAuthors, booksGenre, booksList, booksTags} from "@/lib/server/database/schema/media/books.schema";
 import {defineAffinityDefinitions, defineServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 
@@ -62,8 +61,6 @@ export const booksServerDefinition = defineServerMediaDefinition({
                 mediaName: booksList.customTitle,
                 ...getTableColumns(booksList),
             },
-            defaultSort: getMediaSortLabel(booksDefinition, booksDefinition.sorting.default),
-            sorts: createMediaListSorts(booksDefinition, sortColumns, books.id),
         },
         communityActivity: {
             aggregates: {

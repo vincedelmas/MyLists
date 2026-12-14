@@ -3,11 +3,13 @@ import {ActivityKind} from "@/lib/utils/enums";
 import {MAX_ACTIVITY_YEAR, MIN_ACTIVITY_DATE, MIN_ACTIVITY_YEAR} from "@/lib/utils/constants";
 import {isValidActivityDate} from "@/lib/utils/media/activity";
 import {calendarDateRangeToISOString} from "@/lib/utils/formatting/date";
+import {mediaTabSearchSchema} from "@/lib/schemas/search.schema";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 import {sanitizeMediaRangeFilters, withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
-import {mediaBrowseCommonFiltersShape, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
+import {mediaBrowseCommonFiltersShape, mediaBrowseSafeSearchShape, mediaDisplayEnumSchema} from "@/lib/schemas/media-browse.schema";
 import {
     coercedBooleanFieldSchema,
+    coercedPageFieldSchema,
     coercedPositiveIntFieldSchema,
     mediaTypeFieldSchema,
     usernameFieldSchema,
@@ -49,23 +51,23 @@ export const monthlyActivitySearchSchema = z.object({
         return Number.isInteger(month) && month >= 1 && month <= 12 ? String(month) : String(new Date().getMonth() + 1);
     }, z.string()),
     ...activitySafeFiltersShape,
-    page: coercedPositiveIntFieldSchema.optional().default(1).catch(1),
+    page: coercedPageFieldSchema.optional().default(1).catch(1),
     view: activityPeriodSchema.optional().default("month").catch("month"),
-    sort: activitySortSchema.optional().default("latest").catch("latest"),
-    display: z.enum(["grid", "table"]).optional().default("grid").catch("grid"),
+    sorting: activitySortSchema.optional().default("latest").catch("latest"),
+    display: mediaDisplayEnumSchema.optional().default("grid").catch("grid"),
     activityKind: z.enum(ActivityKind).optional().default(ActivityKind.ALL).catch(ActivityKind.ALL),
-    activeTab: z.union([mediaTypeFieldSchema, z.literal("all")]).optional().default("all").catch("all"),
-    hiddenOnly: z.preprocess((value) => value === true || value === "true", z.boolean()).default(false),
+    activeTab: mediaTabSearchSchema.shape.activeTab,
+    hiddenOnly: coercedBooleanFieldSchema.optional().default(false).catch(false),
 }).transform(sanitizeMediaRangeFilters);
 
 const monthlyActivityBaseSchema = z.strictObject({
     username: usernameFieldSchema,
     ...activityCommonFiltersShape,
     year: coercedPositiveIntFieldSchema.min(MIN_ACTIVITY_YEAR).max(MAX_ACTIVITY_YEAR),
-    sort: activitySortSchema.optional().default("latest"),
+    sorting: activitySortSchema.optional().default("latest"),
     view: activityPeriodSchema.optional().default("month"),
     hiddenOnly: coercedBooleanFieldSchema.optional().default(false),
-    page: coercedPositiveIntFieldSchema.optional().default(1),
+    page: coercedPageFieldSchema.optional().default(1),
     month: coercedPositiveIntFieldSchema.min(1).max(12),
     activityKind: z.enum(ActivityKind).optional().default(ActivityKind.ALL),
     activeTab: z.union([mediaTypeFieldSchema, z.literal("all")]).optional().default("all"),

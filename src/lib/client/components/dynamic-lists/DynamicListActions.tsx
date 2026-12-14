@@ -21,7 +21,7 @@ interface DynamicListActionsProps {
 }
 
 
-export const DynamicListActions = ({ view, search = { page: 1 }, isShared, onShare, onDeleted }: DynamicListActionsProps) => {
+export const DynamicListActions = ({ view, search = {}, isShared, onShare, onDeleted }: DynamicListActionsProps) => {
     const confirm = useConfirm();
     const deleteMutation = useDeleteDynamicListMutation();
     const loading = useDelayedLoading(deleteMutation.isPending);

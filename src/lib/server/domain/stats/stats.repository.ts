@@ -1,4 +1,4 @@
-import {SearchType} from "@/lib/schemas";
+import {HALL_OF_FAME_SORT_KEYS, type HallOfFameSearch} from "@/lib/schemas";
 import {DeltaStats} from "@/lib/types/stats.types";
 import {MediaType, PrivacyType, Status} from "@/lib/utils/enums";
 import {UserMediaStats} from "@/lib/types/user-media.types";
@@ -124,15 +124,11 @@ export class StatsRepository {
         }
     }
 
-    static async userHallOfFameData(filters: SearchType, userId?: number) {
+    static async userHallOfFameData(filters: HallOfFameSearch, userId?: number) {
         const search = (filters.search ?? "").toLowerCase();
         const mediaTypes = Object.values(MediaType);
 
-        const sorting = resolveSorting(
-            filters.sorting,
-            ["normalized", "profile", "achievements", "rare", "ultra", ...mediaTypes] as const,
-            "normalized",
-        );
+        const sorting = resolveSorting(filters.sorting, HALL_OF_FAME_SORT_KEYS, "normalized");
 
         const { page, perPage, offset, limit } = resolvePagination({
             page: filters.page,

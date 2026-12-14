@@ -3,7 +3,7 @@ import {PrivacyType} from "@/lib/utils/enums";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 import {sanitizeMediaRangeFilters, withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
-import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
+import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape, mediaDisplayFieldSchema} from "@/lib/schemas/media-browse.schema";
 import {
     coercedPositiveIntFieldSchema,
     mediaTypeFieldSchema,
@@ -74,8 +74,8 @@ export const userCollectionsSearchSchema = collectionsBrowseFiltersSchema.extend
 
 const collectionBrowseSearchBaseSchema = z.object(mediaBrowseFiltersBaseSchema.shape).extend({
     ...mediaBrowseSafeSearchShape,
+    display: mediaDisplayFieldSchema,
     page: paginationSchema.shape.page,
-    display: z.enum(["grid", "table"]).optional().catch(undefined),
     library: mediaBrowseFiltersBaseSchema.shape.library.catch(undefined),
     sorting: mediaBrowseFiltersBaseSchema.shape.sorting.catch(undefined),
     mediaType: mediaBrowseFiltersBaseSchema.shape.mediaType.catch(undefined),

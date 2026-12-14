@@ -17,9 +17,7 @@ export const monthlyActivityStatsOptions = (username: string, search: MonthlyAct
 }
 
 
-export const monthlyActivityOptions = (username: string, search: MonthlyActivitySearch) => {
-    const { display: _display, ...filters } = search;
-
+export const monthlyActivityOptions = (username: string, filters: Omit<MonthlyActivitySearch, "display">) => {
     return queryOptions({
         queryKey: ["monthly-activity", username, "rows", filters],
         queryFn: () => getMonthlyActivity({ data: { username, ...filters } }),

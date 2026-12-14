@@ -34,7 +34,6 @@ export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, previe
         <>
             <Card className={cn(navigationCardClassName, "relative min-w-0 gap-0 py-0 sm:flex-row")} role="article">
                 <Link
-                    search={{ page: 1 }}
                     to="/lists/dynamic/$listId"
                     params={{ listId: view.id }}
                     aria-label={view.spec.title}

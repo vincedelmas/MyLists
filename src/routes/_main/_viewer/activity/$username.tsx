@@ -7,10 +7,10 @@ import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/
 
 export const Route = createFileRoute("/_main/_viewer/activity/$username")({
     validateSearch: monthlyActivitySearchSchema,
-    loaderDeps: ({ search }) => ({ search }),
-    context: ({ params: { username }, deps: { search } }) => ({
-        activityQueryOptions: monthlyActivityOptions(username, search),
-        activityStatsQueryOptions: monthlyActivityStatsOptions(username, { year: search.year, month: search.month, view: search.view }),
+    loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
+    context: ({ params: { username }, deps: { filters } }) => ({
+        activityQueryOptions: monthlyActivityOptions(username, filters),
+        activityStatsQueryOptions: monthlyActivityStatsOptions(username, { year: filters.year, month: filters.month, view: filters.view }),
     }),
     loader: async ({ context }) => {
         await Promise.all([

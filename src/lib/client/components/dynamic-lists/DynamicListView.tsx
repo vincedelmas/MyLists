@@ -26,7 +26,6 @@ import {
 
 
 type DynamicResults = Awaited<ReturnType<NonNullable<ReturnType<typeof dynamicListOptions>["queryFn"]>>>["results"];
-type DynamicBrowseFilters = Omit<DynamicListRuntimeFilters, "sorting"> & { sorting?: string };
 
 
 interface DynamicListViewProps<TQueryKey extends QueryKey> {
@@ -37,14 +36,14 @@ interface DynamicListViewProps<TQueryKey extends QueryKey> {
     trailing?: ReactNode;
     children?: ReactNode;
     emptyAction?: ReactNode;
+    results: DynamicResults;
     allowHideCommon: boolean;
     emptyDescription: string;
     onToggleGrid: () => void;
+    filters: DynamicListRuntimeFilters;
     onPageChange: (page: number) => void;
-    results: DynamicResults;
-    filters: DynamicBrowseFilters;
-    activeMediaTypes: readonly MediaType[];
     searchSource: MediaFilterSearchSource;
+    activeMediaTypes: readonly MediaType[];
     view: { spec: DynamicListSpec; tagNames: Record<number, string> };
     filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, Error, BrowseFilterOptions, TQueryKey>;
 }
@@ -52,36 +51,28 @@ interface DynamicListViewProps<TQueryKey extends QueryKey> {
 
 export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListViewProps<TQueryKey>) => {
     const {
-        page, isGrid, isOwner, header, trailing, children, emptyAction, allowHideCommon,
-        emptyDescription, onToggleGrid, onPageChange, results, filters, activeMediaTypes,
-        searchSource, view, filterOptionsQuery,
+        page, isGrid, isOwner, header, trailing, children, emptyAction, allowHideCommon, emptyDescription,
+        onToggleGrid, onPageChange, results, filters, activeMediaTypes, searchSource, view, filterOptionsQuery,
     } = props;
 
-    const { sorting, ...browseInputFilters } = filters;
     const searchInput = useSearchNavigate({ ...filters, page }, { resetScroll: false });
 
     const mediaTypes = results.mediaTypes;
-    const filterMediaTypes = browseInputFilters.mediaType
-        ? results.mediaTypes.filter(type => type === browseInputFilters.mediaType)
+    const filterMediaTypes = filters.mediaType
+        ? results.mediaTypes.filter(type => type === filters.mediaType)
         : results.mediaTypes;
+
     const canFilter = filterMediaTypes.length > 0;
+    const browse = useBrowseFilters({ filters, allowHideCommon, scopeTypes: filterMediaTypes });
 
-    const browse = useBrowseFilters({
-        allowHideCommon,
-        filters: browseInputFilters,
-        scopeTypes: filterMediaTypes,
-    });
-
-    const filterOptions = useQuery({
-        ...filterOptionsQuery,
-        enabled: browse.open && canFilter,
-    });
-
+    const filterOptions = useQuery({ ...filterOptionsQuery, enabled: browse.open && canFilter });
     const declaredMediaTypes = view.spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : view.spec.mediaTypes;
+
     const sortScope = mediaTypes.length ? mediaTypes : declaredMediaTypes;
-    const sortMediaTypes = browseInputFilters.mediaType && declaredMediaTypes.includes(browseInputFilters.mediaType)
-        ? [browseInputFilters.mediaType]
+    const sortMediaTypes = filters.mediaType && declaredMediaTypes.includes(filters.mediaType)
+        ? [filters.mediaType]
         : sortScope;
+
     const availableStatuses = getAvailableMediaStatuses(sortMediaTypes);
 
     const sortingOptions = [
@@ -93,10 +84,10 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
         ? sortingOptions.find(option => option.value === results.sorting)?.label
         : undefined;
 
-    const handleFiltersChange = (next: Partial<DynamicBrowseFilters>) => {
-        const shouldResetSort = "mediaType" in next && sorting && sorting !== "default"
+    const handleFiltersChange = (next: Partial<DynamicListRuntimeFilters>) => {
+        const shouldResetSort = "mediaType" in next && filters.sorting && filters.sorting !== "default"
             && !getMediaSortOptions(next.mediaType && mediaTypes.includes(next.mediaType) ? [next.mediaType] : sortScope, true)
-                .some(option => option.value === sorting);
+                .some(option => option.value === filters.sorting);
 
         const patch = shouldResetSort ? { ...next, sorting: undefined } : next;
         return searchInput.updateFilters({ ...patch, page: 1 });
@@ -149,21 +140,23 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
                     searchPlaceholder="Search within this list..."
                     onSearchChange={searchInput.handleInputChange}
                     selects={[
-                        ...(mediaTypes.length > 1 || browseInputFilters.mediaType !== undefined ? [
-                            createToolbarMediaTypeSelect(mediaTypes, browseInputFilters.mediaType, nextMediaType => {
+                        ...(mediaTypes.length > 1 || filters.mediaType !== undefined ? [
+                            createToolbarMediaTypeSelect(mediaTypes, filters.mediaType, nextMediaType => {
                                 void handleFiltersChange({
                                     mediaType: nextMediaType,
-                                    ...pruneFiltersForMediaTypes(browseInputFilters, nextMediaType ? [nextMediaType] : undefined),
+                                    ...pruneFiltersForMediaTypes(filters, nextMediaType ? [nextMediaType] : undefined),
                                 });
                             }),
                         ] : []),
-                        createToolbarStatusSelect(availableStatuses, browseInputFilters.status, status => void handleFiltersChange({ status })),
+                        createToolbarStatusSelect(availableStatuses, filters.status, status => void handleFiltersChange({ status })),
                         {
                             key: "sorting",
                             label: "Sort media",
                             items: sortingOptions,
                             value: results.sorting,
-                            onChange: value => handleFiltersChange({ sorting: value }),
+                            onChange: value => handleFiltersChange({
+                                sorting: value === "default" ? undefined : value as DynamicListRuntimeFilters["sorting"],
+                            }),
                         },
                     ]}
                 />

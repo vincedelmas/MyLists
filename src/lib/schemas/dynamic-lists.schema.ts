@@ -2,17 +2,19 @@ import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
-import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
+import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape, mediaDisplayFieldSchema} from "@/lib/schemas/media-browse.schema";
 import {
     coercedBooleanFieldSchema,
     coercedPositiveIntFieldSchema,
     mediaFilterNamesSchema,
     optionalCoercedBooleanFieldSchema,
+    paginationSchema,
 } from "@/lib/schemas/common.schema";
 import {
     DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
     DYNAMIC_LIST_MIN_RELATIVE_MONTHS,
     MAX_MEDIA_FILTER_VALUES,
+    MAX_PAGINATION_PAGE,
     MEDIA_FILTER_NAME_MAX_LENGTH,
 } from "@/lib/utils/constants";
 import {
@@ -106,7 +108,7 @@ export const dynamicListSpecSchema = z.strictObject({
 
 
 const dynamicListPageSchema = z.strictObject({
-    page: z.number().int().min(1).max(100_000).optional().default(1),
+    page: z.number().int().min(1).max(MAX_PAGINATION_PAGE).optional().default(1),
 });
 
 
@@ -120,11 +122,11 @@ const dynamicListRuntimeFiltersSchema = withMediaRangeRefinements(dynamicListRun
 
 export const dynamicListSearchSchema = z.object(dynamicListRuntimeFiltersBaseSchema.shape).extend({
     ...mediaBrowseSafeSearchShape,
-    page: z.coerce.number().int().min(1).max(100_000).optional().default(1).catch(1),
+    display: mediaDisplayFieldSchema,
     hideCommon: optionalCoercedBooleanFieldSchema,
-    view: z.enum(["grid", "table"]).optional().catch(undefined),
     sorting: dynamicListRuntimeFiltersBaseSchema.shape.sorting.catch(undefined),
     mediaType: dynamicListRuntimeFiltersBaseSchema.shape.mediaType.catch(undefined),
+    page: paginationSchema.shape.page,
 }).transform(sanitizeMediaRangeFilters);
 
 

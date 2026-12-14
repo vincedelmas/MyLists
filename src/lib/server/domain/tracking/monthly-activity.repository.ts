@@ -406,7 +406,7 @@ export class MonthlyActivityRepository {
     }
 
     static async getPaginatedMonthlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {
-        const sort = getActivitySort(filters.sort ?? "latest");
+        const sort = getActivitySort(filters.sorting ?? "latest");
 
         const conditions = getFilteredActivityConditions(userId, filters);
         const pagination = resolvePagination({ page: filters.page, perPage: filters.perPage, defaultPerPage: 48, maxPerPage: 48 });
@@ -439,7 +439,7 @@ export class MonthlyActivityRepository {
         const pagination = resolvePagination({ page: filters.page, perPage: filters.perPage, defaultPerPage: 48, maxPerPage: 48 });
 
         const conditions = getFilteredActivityConditions(userId, filters);
-        const sort = getActivitySort(filters.sort ?? "latest", true);
+        const sort = getActivitySort(filters.sorting ?? "latest", true);
 
         const groupedActivities = getDbClient()
             .select({

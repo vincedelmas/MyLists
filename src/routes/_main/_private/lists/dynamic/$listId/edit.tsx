@@ -29,6 +29,6 @@ function DynamicListEditPage() {
         initialSpec={view.spec}
         initialTagNames={view.tagNames}
         onCancel={() => void navigate({ to: "/lists/dynamic/$listId", params: { listId }, search })}
-        onSaved={savedId => void navigate({ to: "/lists/dynamic/$listId", params: { listId: savedId }, search: { page: 1 } })}
+        onSaved={savedId => void navigate({ to: "/lists/dynamic/$listId", params: { listId: savedId } })}
     />;
 }

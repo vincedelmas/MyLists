@@ -1,5 +1,5 @@
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {hallOfFameSearchSchema} from "@/lib/schemas";
+import {HALL_OF_FAME_SORT_KEYS, hallOfFameSearchSchema, type HallOfFameSortKey} from "@/lib/schemas";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -14,7 +14,7 @@ import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {hallOfFameOptions} from "@/lib/client/react-query/query-options";
 import {HofRanking} from "@/lib/client/components/hall-of-fame/HofRanking";
 import {LockedContent} from "@/lib/client/components/general/LockedContent";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import type {MediaType} from "@/lib/utils/enums";
 import {Field, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
 import {ChartNoAxesCombined, Gem, Star, Trophy, UserRound, UsersRound, UserX} from "lucide-react";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
@@ -34,28 +34,37 @@ export const Route = createFileRoute("/_main/_viewer/hall-of-fame")({
 });
 
 
-const sortingItems = [
-    { label: "Overall", value: "normalized", icon: ChartNoAxesCombined, color: "var(--muted-foreground)" },
-    { label: "Profile level", value: "profile", icon: UserRound, color: "var(--brand)" },
-    { label: "Total achievements", value: "achievements", icon: Trophy, color: "var(--achievement)" },
-    { label: "Rare achievements", value: "rare", icon: Star, color: "var(--gold)" },
-    { label: "Ultra-rare achievements", value: "ultra", icon: Gem, color: "var(--platinum)" },
-    ...ALL_MEDIA_TYPES.map((mediaType) => ({
-        value: mediaType,
-        icon: getThemeIcon(mediaType),
-        color: getThemeColor(mediaType),
-        label: `${capitalize(mediaType)} List`,
-    })),
-].map(({ label, icon: Icon, color, value }) => ({
-    value,
-    textLabel: label,
-    label: (
-        <span className="inline-flex items-center gap-2">
-            <Icon aria-hidden="true" style={{ color }}/>
-            {label}
-        </span>
-    ),
-}));
+const HOF_SORT_META: Record<Exclude<HallOfFameSortKey, MediaType>, {
+    label: string;
+    color: string;
+    icon: typeof Trophy;
+}> = {
+    normalized: { label: "Overall", icon: ChartNoAxesCombined, color: "var(--muted-foreground)" },
+    profile: { label: "Profile level", icon: UserRound, color: "var(--brand)" },
+    achievements: { label: "Total achievements", icon: Trophy, color: "var(--achievement)" },
+    rare: { label: "Rare achievements", icon: Star, color: "var(--gold)" },
+    ultra: { label: "Ultra-rare achievements", icon: Gem, color: "var(--platinum)" },
+};
+
+const sortingItems = HALL_OF_FAME_SORT_KEYS.map((value) => {
+    const meta = HOF_SORT_META[value as keyof typeof HOF_SORT_META] ?? {
+        icon: getThemeIcon(value as MediaType),
+        color: getThemeColor(value as MediaType),
+        label: `${capitalize(value)} List`,
+    };
+    const Icon = meta.icon;
+
+    return {
+        value,
+        textLabel: meta.label,
+        label: (
+            <span className="inline-flex items-center gap-2">
+                <Icon aria-hidden="true" style={{ color: meta.color }}/>
+                {meta.label}
+            </span>
+        ),
+    };
+});
 
 
 function HallOfFamePage() {
@@ -107,7 +116,9 @@ function HallOfFamePage() {
                                 value={sorting}
                                 items={sortingItems}
                                 onValueChange={(value) => {
-                                    if (value !== null) void updateFilters({ page: 1, sorting: value });
+                                    if (value !== null) {
+                                        void updateFilters({ page: 1, sorting: value === "normalized" ? undefined : value });
+                                    }
                                 }}
                             >
                                 <SelectTrigger id="hall-of-fame-sorting" className="w-full">

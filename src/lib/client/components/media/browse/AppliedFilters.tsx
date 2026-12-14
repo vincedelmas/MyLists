@@ -97,7 +97,7 @@ interface BrowseAppliedFiltersProps {
 
 export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
     const {
-        filters, total, totalPages, itemLabel, singleMediaType, hasCustomSort = false,
+        filters, total, totalPages, itemLabel, singleMediaType, hasCustomSort,
         onRemove, onReset, additionalGroups = [],
     } = props;
 
@@ -236,7 +236,7 @@ export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
         }
     }
 
-    const hasCustomSorting = hasCustomSort || (filters.sorting !== undefined && filters.sorting !== "default");
+    const hasCustomSorting = hasCustomSort ?? (filters.sorting !== undefined && filters.sorting !== "default");
     const canReset = pills.length > 0 || hasCustomSorting;
     const displayLabel = itemLabel ?? (total === 1 ? "title" : "titles");
 

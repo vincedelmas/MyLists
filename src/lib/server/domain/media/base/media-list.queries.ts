@@ -1,12 +1,13 @@
-import type {InferSelectModel} from "drizzle-orm";
 import {user} from "@/lib/server/database/schema";
+import type {InferSelectModel} from "drizzle-orm";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
-import {and, asc, count, eq, inArray, notInArray} from "drizzle-orm";
+import {and, asc, count, eq, inArray, notInArray, sql} from "drizzle-orm";
 import {resolvePagination, resolveSorting} from "@/lib/server/database/pagination";
 import type {BrowseFilterOptions, MediaListData} from "@/lib/types/media-list.types";
-import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
+import {createMediaSortOrder} from "@/lib/server/domain/media/base/media-sorting.queries";
+import {getMediaDefinition, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import type {AnyMediaRepositoryDefinition, AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import {
     collectStaticMediaFilterOptions,
@@ -34,7 +35,7 @@ export const getMediaListSelection = <TRepoDef extends AnyMediaRepositoryDefinit
 
 export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(serverDefinition: TDef) => {
     const { repository: definition, identity: { mediaType } } = serverDefinition;
-    const { listQuery, tables: { listTable, mediaTable } } = definition;
+    const { tables: { listTable, mediaTable } } = definition;
 
     const getUserMediaIdsSql = (userId: number) => getDbClient()
         .select({ mediaId: listTable.mediaId })
@@ -92,9 +93,9 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
         },
 
         async getMediaList(currentUserId: number | undefined, userId: number, args: MediaListArgs): Promise<MediaListData<InferSelectModel<TDef["repository"]["tables"]["listTable"]>>> {
+            const { sorting: { options: availableSorting, default: defaultSort } } = getMediaDefinition(mediaType);
             const { page, perPage, offset, limit } = resolvePagination({ page: args.page, perPage: args.perPage, defaultPerPage: 24 });
-            const sortKeyName = resolveSorting(args.sorting, Object.keys(listQuery.sorts), listQuery.defaultSort);
-            const selectedSort = listQuery.sorts[sortKeyName];
+            const sortKeyName = resolveSorting(args.sorting, availableSorting, defaultSort);
 
             if (args.hideCommon && currentUserId === undefined) {
                 throw new FormattedError("Sign in to hide media in your own list.");
@@ -121,7 +122,11 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                 .innerJoin(user, eq(listTable.userId, user.id))
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(whereClause)
-                .orderBy(...(Array.isArray(selectedSort) ? selectedSort : [selectedSort]))
+                .orderBy(
+                    createMediaSortOrder(sortKeyName, definition.sortColumns),
+                    sql`${definition.sortColumns.title} ASC`,
+                    sql`${mediaTable.id} ASC`,
+                )
                 .limit(limit)
                 .offset(offset);
 
@@ -161,7 +166,7 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                     totalPages,
                     totalItems,
                     sorting: sortKeyName,
-                    availableSorting: Object.keys(listQuery.sorts),
+                    availableSorting: [...availableSorting],
                 },
             };
         },

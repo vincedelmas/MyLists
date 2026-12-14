@@ -2,6 +2,7 @@ import * as z from "zod";
 import {MediaType, PrivacyType, RoleType} from "@/lib/utils/enums";
 import {YEAR_RECAP_FIRST_YEAR, yearRecapReleaseModes} from "@/lib/types/year-recap.types";
 import {
+    coercedPageFieldSchema,
     coercedPositiveIntFieldSchema,
     imageFileSchema,
     imageUrlSchema,
@@ -32,12 +33,12 @@ export const adminBookCurationSuggestionIdSchema = z.object({
 
 
 export const adminListsSearchSchema = searchTypeSchema.extend({
-    listType: z.enum(["collections", "dynamic"]).default("collections"),
+    listType: z.enum(["collections", "dynamic"]).optional().default("collections").catch("collections"),
 });
 
 
 export const adminMissingCoversSchema = simpleSearchSchema.extend({
-    mediaType: z.enum(MediaType).optional(),
+    mediaType: z.enum(MediaType).optional().catch(undefined),
 });
 
 
@@ -133,12 +134,12 @@ export const adminDeleteArchivedTaskSchema = z.object({
 });
 
 export const adminRefreshSchema = z.object({
-    recentPage: coercedPositiveIntFieldSchema.default(1),
-    topRange: z.enum(["30d", "90d", "1y", "all"]).default("all"),
-    dailyRange: z.enum(["30d", "90d", "1y", "all"]).default("30d"),
+    recentPage: coercedPageFieldSchema.optional().default(1).catch(1),
+    topRange: z.enum(["30d", "90d", "1y", "all"]).optional().default("all").catch("all"),
+    dailyRange: z.enum(["30d", "90d", "1y", "all"]).optional().default("30d").catch("30d"),
 });
 
 export const adminApiMonitoringSchema = z.object({
-    range: z.enum(["24h", "7d", "30d", "90d", "all"]).default("30d"),
-    dailyRange: z.enum(["7d", "30d", "90d", "all"]).default("30d"),
+    range: z.enum(["24h", "7d", "30d", "90d", "all"]).optional().default("30d").catch("30d"),
+    dailyRange: z.enum(["7d", "30d", "90d", "all"]).optional().default("30d").catch("30d"),
 });

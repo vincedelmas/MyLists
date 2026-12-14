@@ -60,7 +60,7 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
         inputSchema: mediaListInputSchema,
         description: "Search your list. Use my_list_filters and search_my_list_filters for filter values; " +
             "results.pagination.availableSorting lists valid sort keys. " +
-            "Recently Modified includes rating/note edits; use media_history for consumption dates.",
+            "modified_newest/modified_oldest include rating/note edits; use media_history for consumption dates.",
     }, (data) => getMediaListSF({ data: { ...data, username } }));
 
     register("my_list_filters", {

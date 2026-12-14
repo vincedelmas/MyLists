@@ -1,10 +1,9 @@
 import {getTableColumns, ne, sql} from "drizzle-orm";
-import {getMediaSortLabel} from "@/lib/utils/media/sorting";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {moviesImportItemSchema} from "@/lib/server/domain/media/movies/movies.types";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
-import {createMediaListSorts, getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
+import {getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import {movies, moviesActors, moviesGenre, moviesList, moviesTags} from "@/lib/server/database/schema/media/movies.schema";
 import {
     createCommaSplitCategoryFilter,
@@ -60,8 +59,6 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 imageCover: movies.imageCover,
                 ...getTableColumns(moviesList),
             },
-            defaultSort: getMediaSortLabel(moviesDefinition, moviesDefinition.sorting.default),
-            sorts: createMediaListSorts(moviesDefinition, sortColumns, movies.id),
         },
         communityActivity: {
             aggregates: {

@@ -7,8 +7,8 @@ import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
-import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
+import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
@@ -29,9 +29,6 @@ import {
     type MediaBrowseFilterKey,
     type MediaBrowseFilterScope,
 } from "@/lib/client/components/media/browse/media-filter.utils";
-
-
-type CollectionBrowseFilters = Omit<MediaBrowseFilters, "sorting"> & { sorting?: string };
 
 
 interface CollectionViewItem {
@@ -55,11 +52,11 @@ interface CollectionViewProps<TQueryKey extends QueryKey> {
     metaBadges?: ReactNode;
     metaActions?: ReactNode;
     onToggleGrid: () => void;
+    filters: MediaBrowseFilters;
     onEdited?: () => Promise<void>;
     onPageChange: (page: number) => void;
-    filters: CollectionBrowseFilters;
-    activeMediaTypes?: readonly MediaType[];
     searchSource: MediaFilterSearchSource;
+    activeMediaTypes?: readonly MediaType[];
     filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, Error, BrowseFilterOptions, TQueryKey>;
     collection: {
         title: string;
@@ -79,27 +76,26 @@ interface CollectionViewProps<TQueryKey extends QueryKey> {
 
 export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionViewProps<TQueryKey>) => {
     const {
-        isGrid, header, isConnected, trailing, children, metaBadges,
-        metaActions, onToggleGrid, onEdited, onPageChange, filters, activeMediaTypes,
-        searchSource, filterOptionsQuery, collection, results,
+        isGrid, header, isConnected, trailing, children, metaBadges, metaActions, onToggleGrid,
+        onEdited, onPageChange, filters, activeMediaTypes, searchSource, filterOptionsQuery, collection, results,
     } = props;
 
-    const { sorting, ...browseInputFilters } = filters;
     const searchInput = useSearchNavigate(filters, { resetScroll: false });
 
-    const CollectionTypeIcon = collection.ordered ? ListOrdered : List;
     const availableMediaTypes = collection.mediaTypes;
-    const selectedMediaTypes = browseInputFilters.mediaType
-        ? availableMediaTypes.filter(type => type === browseInputFilters.mediaType)
+    const CollectionTypeIcon = collection.ordered ? ListOrdered : List;
+
+    const selectedMediaTypes = filters.mediaType
+        ? availableMediaTypes.filter(type => type === filters.mediaType)
         : availableMediaTypes;
 
-    const personal = isConnected && browseInputFilters.library !== "out";
-    const showTrackingControls = isConnected && browseInputFilters.library === "in";
+    const personal = isConnected && filters.library !== "out";
+    const showTrackingControls = isConnected && filters.library === "in";
 
     const browse = useBrowseFilters({
+        filters,
         personal,
         allowHideCommon: false,
-        filters: browseInputFilters,
         scopeTypes: selectedMediaTypes,
         includeStatus: !showTrackingControls,
     });
@@ -111,9 +107,9 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
 
     const availableStatuses = getAvailableMediaStatuses(selectedMediaTypes);
     const sortingOptions = getMediaSortOptions(selectedMediaTypes, showTrackingControls);
-    const effectiveSorting = sortingOptions.find(option => option.value === sorting)?.value ?? ("default" as const);
+    const effectiveSorting = sortingOptions.find(option => option.value === filters.sorting)?.value ?? ("default" as const);
 
-    const handleFilterChange = (patch: Partial<CollectionBrowseFilters>) => {
+    const handleFilterChange = (patch: Partial<MediaBrowseFilters>) => {
         return searchInput.updateFilters({ ...patch, page: 1 });
     };
 
@@ -123,11 +119,11 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
         void handleFilterChange({
             ...(library === "out" && {
                 ...CLEARED_PERSONAL_COMMON_FILTERS,
-                mediaFilters: stripPersonalScopedFilters(browseInputFilters.mediaFilters),
+                mediaFilters: stripPersonalScopedFilters(filters.mediaFilters),
             }),
             library: library === "all" ? undefined : library as MediaBrowseFilters["library"],
-            sorting: sorting === "default" || availableSorting.some(option => option.value === sorting)
-                ? sorting
+            sorting: filters.sorting === "default" || availableSorting.some(option => option.value === filters.sorting)
+                ? filters.sorting
                 : undefined,
         });
     };
@@ -184,12 +180,12 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
                     searchPlaceholder="Search this collection..."
                     onSearchChange={searchInput.handleInputChange}
                     selects={[
-                        ...(availableMediaTypes.length > 1 || browseInputFilters.mediaType !== undefined ? [
-                            createToolbarMediaTypeSelect(availableMediaTypes, browseInputFilters.mediaType, nextMediaType => {
+                        ...(availableMediaTypes.length > 1 || filters.mediaType !== undefined ? [
+                            createToolbarMediaTypeSelect(availableMediaTypes, filters.mediaType, nextMediaType => {
                                 void handleFilterChange({
                                     sorting: undefined,
                                     mediaType: nextMediaType,
-                                    ...pruneFiltersForMediaTypes(browseInputFilters, nextMediaType ? [nextMediaType] : undefined),
+                                    ...pruneFiltersForMediaTypes(filters, nextMediaType ? [nextMediaType] : undefined),
                                 });
                             }),
                         ] : []),
@@ -197,18 +193,20 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
                             key: "library",
                             label: "Filter by library",
                             onChange: handleLibraryChange,
-                            value: browseInputFilters.library ?? "all",
+                            value: filters.library ?? "all",
                             items: MEDIA_BROWSE_LIBRARY_OPTIONS,
                         }] : []),
                         ...(showTrackingControls ? [
-                            createToolbarStatusSelect(availableStatuses, browseInputFilters.status, status => void handleFilterChange({ status })),
+                            createToolbarStatusSelect(availableStatuses, filters.status, status => void handleFilterChange({ status })),
                         ] : []),
                         {
                             key: "sorting",
                             value: effectiveSorting,
                             label: "Sort collection titles",
-                            onChange: next => handleFilterChange({ sorting: next }),
                             items: [{ value: "default", label: "Collection order" }, ...sortingOptions],
+                            onChange: next => handleFilterChange({
+                                sorting: next === "default" ? undefined : next as MediaBrowseFilters["sorting"],
+                            }),
                         },
                     ]}
                 />
@@ -228,7 +226,8 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
                 </div>
 
                 {collection.description &&
-                    <p className="w-full whitespace-pre-line rounded-r-lg border-l-2 border-brand/30 bg-muted/30 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+                    <p className="w-full whitespace-pre-line rounded-r-lg border-l-2 border-brand/30 bg-muted/30
+                    px-4 py-3 text-sm leading-relaxed text-muted-foreground">
                         {collection.description}
                     </p>
                 }

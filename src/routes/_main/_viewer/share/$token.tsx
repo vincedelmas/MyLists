@@ -72,7 +72,7 @@ function SharedListPage() {
 
     if (data.kind === "tracking") {
         const isGrid = display !== "table";
-        const { mediaType: _ignoredMediaType, ...trackingFilters } = filters;
+        const { mediaType: _ignoredMediaType, sorting, ...trackingFilters } = filters;
 
         return (
             <TrackingListView
@@ -81,11 +81,11 @@ function SharedListPage() {
                 isConnected={false}
                 allowHideCommon={false}
                 results={data.results}
-                filters={trackingFilters}
                 mediaType={data.mediaType}
                 searchSource={searchSource}
                 filterOptionsQuery={filterOptionsQuery}
                 onToggleGrid={() => toggleDisplay(isGrid)}
+                filters={{ ...trackingFilters, sorting: sorting === "default" ? undefined : sorting }}
                 header={
                     <PageHeader
                         eyebrowIcon={Link2}

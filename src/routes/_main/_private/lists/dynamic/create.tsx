@@ -45,7 +45,7 @@ function DynamicListCreatePage() {
     return <DynamicListEditor
         key={preset ?? "blank"}
         initialSpec={initialSpec}
-        onSaved={listId => void navigate({ to: "/lists/dynamic/$listId", params: { listId }, search: { page: 1 } })}
+        onSaved={listId => void navigate({ to: "/lists/dynamic/$listId", params: { listId } })}
         onCancel={() => void navigate({ to: "/lists/$username", params: { username: currentUser!.name } })}
         startingPoint={(disabled, id) =>
             <FilterSelect

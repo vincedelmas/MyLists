@@ -20,7 +20,7 @@ import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({
     params: parseRouteParams(mediaTypeUsernameSchema),
     validateSearch: mediaListSearchSchema,
-    loaderDeps: ({ search: { view: _view, ...search } }) => ({ search }),
+    loaderDeps: ({ search: { display: _display, ...search } }) => ({ search }),
     context: ({ params: { mediaType, username }, deps: { search } }) => ({
         mediaListQueryOptions: mediaListOptions(mediaType, username, search),
         userListHeaderQueryOptions: userListHeaderOption(mediaType, username),
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$
 function TrackingListPage() {
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
-    const { view, ...filters } = Route.useSearch();
+    const { display, ...filters } = Route.useSearch();
     const { username, mediaType } = Route.useParams();
 
     const [shareOpen, setShareOpen] = useState(false);
@@ -55,8 +55,9 @@ function TrackingListPage() {
 
     const isCurrent = currentUser?.id === userData.id;
     const isShared = useIsTargetShared({ targetKind: "tracking", mediaType }, isCurrent);
+
     const lastPage = Math.max(1, apiData.results.pagination.totalPages);
-    const isGrid = view ? view === "grid" : (currentUser?.gridListView ?? true);
+    const isGrid = display ? display === "grid" : (currentUser?.gridListView ?? true);
 
     useEffect(() => {
         if ((filters.page ?? 1) > lastPage) {
@@ -75,7 +76,7 @@ function TrackingListPage() {
             allowHideCommon={!isCurrent && !!currentUser}
             searchSource={{ type: "tracking", username }}
             filterOptionsQuery={listFiltersOptions(mediaType, username)}
-            onToggleGrid={() => void navigate({ search: prev => ({ ...prev, view: isGrid ? "list" : "grid" }), replace: true })}
+            onToggleGrid={() => void navigate({ search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }), replace: true })}
             header={
                 <PageHeader
                     eyebrow={<ListsBackLink username={username}/>}

@@ -1,6 +1,7 @@
 import type {NameObj} from "@/lib/types/media-common.types";
 import {MediaType, RatingSystemType} from "@/lib/utils/enums";
 import type {ActivityPeriod} from "@/lib/schemas/activity.schema";
+import type {MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 
 
@@ -38,10 +39,10 @@ export type MediaListData<TList> = {
     pagination: {
         page: number;
         perPage: number;
-        sorting: string;
+        sorting: MediaSortKey;
         totalPages: number;
         totalItems: number;
-        availableSorting: string[];
+        availableSorting: MediaSortKey[];
     };
 };
 

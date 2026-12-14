@@ -83,7 +83,7 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
     const apiData = useSuspenseQuery(activityQueryOptions).data;
     const activityStats = useSuspenseQuery(activityStatsQueryOptions).data;
 
-    const { page, view, display, sort, activeTab, hiddenOnly, activityKind, year, month, search = "" } = filters;
+    const { page, view, display, sorting, activeTab, hiddenOnly, activityKind, year, month, search = "" } = filters;
     const trimmedSearch = search.trim() || undefined;
 
     const sheetMediaTypes = activeTab === "all"
@@ -210,11 +210,11 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                             },
                         ),
                         {
-                            key: "sort",
-                            value: sort,
+                            key: "sorting",
+                            value: sorting,
                             label: "Sort activity",
                             items: activitySortItems,
-                            onChange: (value: string) => handleFilterChange({ sort: value as ActivitySort }),
+                            onChange: (value: string) => handleFilterChange({ sorting: value as ActivitySort }),
                         },
                     ]}
                     actions={canEdit &&
@@ -241,7 +241,7 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                     <BrowseAppliedFilters
                         total={apiData.total}
                         totalPages={apiData.pages}
-                        hasCustomSort={sort !== "latest"}
+                        hasCustomSort={sorting !== "latest"}
                         filters={browse.scopedFilters}
                         onRemove={handleFilterRemove}
                         singleMediaType={sheetMediaTypes.length === 1 ? sheetMediaTypes[0] : undefined}
@@ -249,7 +249,7 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
                             const { hideCommon: _hc, activity: _act, ...browseReset } = EMPTY_ADVANCED_FILTERS;
                             void handleFilterChange({
                                 ...browseReset,
-                                sort: "latest",
+                                sorting: "latest",
                                 activeTab: "all",
                                 search: undefined,
                                 hiddenOnly: false,

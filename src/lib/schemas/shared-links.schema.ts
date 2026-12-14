@@ -5,6 +5,13 @@ import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/sc
 import {coercedPositiveIntFieldSchema, mediaTypeFieldSchema, positiveIntFieldSchema, sortingFieldSchema} from "@/lib/schemas/common.schema";
 
 
+export const SHARED_LINK_RESPONSE_HEADERS = {
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Cache-Control": "private, no-store",
+} as const;
+
+
 export type SharedLinkTarget = z.infer<typeof sharedLinkTargetSchema>;
 export type SharedListSearch = z.infer<typeof sharedListSearchSchema>;
 export type SharedLinkTargetKind = SharedLinkTarget["targetKind"];

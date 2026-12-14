@@ -2,13 +2,20 @@ import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {setResponseHeader} from "@tanstack/react-start/server";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
-import {sharedLinkIdSchema, sharedLinkTargetSchema, sharedLinkTokenParamSchema, sharedListFilterSearchSchema, sharedListReadSchema} from "@/lib/schemas/shared-links.schema";
+import {
+    SHARED_LINK_RESPONSE_HEADERS,
+    sharedLinkIdSchema,
+    sharedLinkTargetSchema,
+    sharedLinkTokenParamSchema,
+    sharedListFilterSearchSchema,
+    sharedListReadSchema,
+} from "@/lib/schemas/shared-links.schema";
 
 
 const applySharedResponseHeaders = () => {
-    setResponseHeader("Referrer-Policy", "no-referrer");
-    setResponseHeader("X-Robots-Tag", "noindex, nofollow");
-    setResponseHeader("Cache-Control", "private, no-store");
+    setResponseHeader("X-Robots-Tag", SHARED_LINK_RESPONSE_HEADERS["X-Robots-Tag"]);
+    setResponseHeader("Cache-Control", SHARED_LINK_RESPONSE_HEADERS["Cache-Control"]);
+    setResponseHeader("Referrer-Policy", SHARED_LINK_RESPONSE_HEADERS["Referrer-Policy"]);
 };
 
 

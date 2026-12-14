@@ -26,6 +26,7 @@ import {
     Import,
     LayoutList,
     LibraryBig,
+    Link2,
     ListChecks,
     ListFilter,
     ListOrdered,
@@ -188,10 +189,9 @@ const LATEST_RELEASE: ReleaseData = {
     icon: Import,
     type: "New",
     date: "December 2026",
-    title: "Import your lists from other services",
-    summary: "Bring your movies, series, anime, games, books, and manga into MyLists in one go. " +
-        "Convert exports from services like Letterboxd, IMDb, Goodreads, MyAnimeList, AniList, Steam, and Trakt into a single JSON file, " +
-        "then review the full report and fix any unmatched titles silently.",
+    title: "Imports & secret share links",
+    summary: "Bring your movies, series, anime, games, books, and manga into MyLists in one go from services like Letterboxd, IMDb, " +
+        "Goodreads, MyAnimeList, AniList, Steam, and Trakt, and share any tracking list, dynamic list, or collection via a read-only secret link.",
     items: [
         {
             icon: ArrowRightLeft,
@@ -229,6 +229,18 @@ const LATEST_RELEASE: ReleaseData = {
             description: <span>
                 Each import gets its own report showing what was added, already in your list, or unmatched (kept for 30 days).
                 Use <b>Find &amp; Add</b> on any unmatched item to match it manually with your imported rating and progress — still without logging activity.
+            </span>,
+        },
+        {
+            icon: Link2,
+            area: "Lists & Tracking",
+            name: "Secret Share Links",
+            description: <span>
+                Share any tracking list, dynamic list, or collection in read-only mode via a secret link — no MyLists account required,
+                while keeping your profile and other lists private. Manage or revoke active links anytime in{" "}
+                <Link to="/settings/shared-links" className="font-medium text-brand hover:text-brand/80">
+                    Settings → Shared Links
+                </Link>.
             </span>,
         },
     ],

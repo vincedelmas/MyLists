@@ -10,11 +10,14 @@ import {Switch} from "@/lib/client/components/ui/switch";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
-import type {SharedLinkTarget} from "@/lib/schemas/shared-links.schema";
-import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import {Button, buttonVariants} from "@/lib/client/components/ui/button";
+import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
+import {DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
+import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
+import type {SharedLinkTarget, SharedLinkTargetKind} from "@/lib/schemas/shared-links.schema";
 import {Check, Copy, ExternalLink, Info, Link2, RefreshCw, Share2, Trash2} from "lucide-react";
+import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from "@/lib/client/components/ui/input-group";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 import {findMatchingSharedLink, ownSharedLinksOptions} from "@/lib/client/react-query/query-options/shared-links.options";
 import {
@@ -40,29 +43,46 @@ export const copyUrlToClipboard = async (url: string) => {
 };
 
 
-const getVisibilitySummary = (targetKind: SharedLinkTarget["targetKind"], accountPrivacy: PrivacyType, collectionPrivacy?: PrivacyType) => {
+export const isSharedTargetPublic = (targetKind: SharedLinkTargetKind, accountPrivacy: PrivacyType, collectionPrivacy?: PrivacyType | null) => {
+    if (targetKind === "collection") {
+        return collectionPrivacy === PrivacyType.PUBLIC
+            || (collectionPrivacy === PrivacyType.RESTRICTED && accountPrivacy === PrivacyType.PUBLIC);
+    }
+    return accountPrivacy === PrivacyType.PUBLIC;
+};
+
+
+export const useIsTargetShared = (target: SharedLinkTarget, enabled: boolean) => {
+    const links = useQuery({ ...ownSharedLinksOptions, enabled }).data;
+    return Boolean(findMatchingSharedLink(links, target));
+};
+
+
+const getVisibilitySummary = (targetKind: SharedLinkTargetKind, accountPrivacy: PrivacyType, collectionPrivacy?: PrivacyType) => {
+    const isPublic = isSharedTargetPublic(targetKind, accountPrivacy, collectionPrivacy);
+
     if (targetKind === "collection") {
         if (collectionPrivacy === PrivacyType.PUBLIC) {
             return {
-                isPublic: true,
-                label: "Public collection",
+                isPublic,
                 privacy: PrivacyType.PUBLIC,
+                label: "Public collection",
                 description: "Visible to everyone by direct link and in community discovery.",
             };
         }
 
         if (collectionPrivacy === PrivacyType.PRIVATE) {
             return {
-                isPublic: false,
-                label: "Only Me",
+                isPublic,
                 privacy: PrivacyType.PRIVATE,
+                label: "Only Me",
                 description: "Visible only to you on MyLists.",
             };
         }
 
-        if (accountPrivacy === PrivacyType.PUBLIC) {
+        if (isPublic) {
             return {
-                isPublic: true,
+                isPublic,
                 privacy: PrivacyType.PUBLIC,
                 label: "Profile Only (Public account)",
                 description: "Hidden from community discovery, but anyone can view it because your account is public.",
@@ -70,7 +90,7 @@ const getVisibilitySummary = (targetKind: SharedLinkTarget["targetKind"], accoun
         }
 
         return {
-            isPublic: false,
+            isPublic,
             privacy: accountPrivacy,
             label: accountPrivacy === PrivacyType.RESTRICTED ? "Profile Only (Restricted)" : "Profile Only (Private)",
             description: accountPrivacy === PrivacyType.RESTRICTED
@@ -79,54 +99,57 @@ const getVisibilitySummary = (targetKind: SharedLinkTarget["targetKind"], accoun
         };
     }
 
-    if (accountPrivacy === PrivacyType.PUBLIC) {
+    if (isPublic) {
         return {
-            isPublic: true,
-            label: "Public account",
+            isPublic,
             privacy: PrivacyType.PUBLIC,
+            label: "Public account",
             description: "Anyone can already view this list using its normal link.",
         };
     }
 
     if (accountPrivacy === PrivacyType.RESTRICTED) {
         return {
-            isPublic: false,
-            label: "Restricted account",
+            isPublic,
             privacy: PrivacyType.RESTRICTED,
+            label: "Restricted account",
             description: "Normally visible only to signed-in MyLists users.",
         };
     }
 
     return {
-        isPublic: false,
-        label: "Private account",
+        isPublic,
         privacy: PrivacyType.PRIVATE,
+        label: "Private account",
         description: "Normally visible only to your approved followers.",
     };
 };
 
 
-interface ShareListProps {
+export const ShareMenuItem = ({ isShared = false, onSelect }: { isShared?: boolean; onSelect: () => void }) => (
+    <DropdownMenuItem onClick={onSelect}>
+        {isShared ? <Link2 className="text-brand"/> : <Share2/>}
+        <span>{isShared ? "Share (active)" : "Share"}</span>
+    </DropdownMenuItem>
+);
+
+
+interface ShareListDialogProps {
+    open: boolean;
     title: string;
     canonicalPath: string;
     target: SharedLinkTarget;
     collectionPrivacy?: PrivacyType;
-}
-
-
-interface ShareListDialogProps extends ShareListProps {
-    open: boolean;
     onOpenChange: (open: boolean) => void;
 }
 
 
-const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, collectionPrivacy }: ShareListDialogProps) => {
+export const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, collectionPrivacy }: ShareListDialogProps) => {
     const confirm = useConfirm();
     const { currentUser } = useAuth();
     const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
     const linksQuery = useQuery({ ...ownSharedLinksOptions, enabled: open && Boolean(currentUser) });
-
     const enableMutation = useEnableSharedLinkMutation();
     const revokeMutation = useRevokeSharedLinkMutation();
     const regenerateMutation = useRegenerateSharedLinkMutation();
@@ -136,7 +159,6 @@ const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, col
     const activeLink = findMatchingSharedLink(linksQuery.data, target);
     const visibility = getVisibilitySummary(target.targetKind, currentUser.privacy, collectionPrivacy);
     const canonicalUrl = new URL(canonicalPath, clientEnv.VITE_BASE_URL).href;
-
     const shareUrl = activeLink ? buildShareUrl(activeLink.token) : null;
     const isMutating = enableMutation.isPending || revokeMutation.isPending || regenerateMutation.isPending;
 
@@ -152,7 +174,6 @@ const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, col
             enableMutation.mutate(target);
             return;
         }
-
         if (activeLink) {
             revokeMutation.mutate(activeLink.id);
         }
@@ -163,28 +184,29 @@ const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, col
         await confirm({
             title: "Regenerate share link?",
             confirmLabel: "Regenerate link",
-            onConfirm: () => regenerateMutation.mutateAsync(activeLink.id),
             description: "Anyone using the current link will immediately lose access. You will need to share the new link.",
+            onConfirm: async () => {
+                await regenerateMutation.mutateAsync(activeLink.id);
+            },
         });
     };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 pr-8">
+                <DialogHeader className="min-w-0">
+                    <DialogTitle className="flex min-w-0 items-center gap-2 pr-8">
                         <Share2 className="size-4 shrink-0 text-brand"/>
                         <span className="truncate">Share {title}</span>
                     </DialogTitle>
-                    <DialogDescription className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <div className="pt-0.5">
                         <Badge variant="outline">
-                            <PrivacyIcon
-                                className="size-3.5"
-                                type={visibility.privacy}
-                            />
+                            <PrivacyIcon type={visibility.privacy} className="size-3.5"/>
                             {visibility.label}
                         </Badge>
-                        <span>{visibility.description}</span>
+                    </div>
+                    <DialogDescription>
+                        {visibility.description}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -192,114 +214,101 @@ const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, col
                     <div className="flex items-center justify-center py-8 text-muted-foreground">
                         <Spinner/>
                     </div>
-                    : visibility.isPublic ?
-                        <div className="flex flex-col gap-4">
-                            <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
-                                <code className="min-w-0 flex-1 select-all truncate font-mono text-xs text-foreground">
-                                    {canonicalUrl}
-                                </code>
-                                <Button size="sm" variant="outline" onClick={() => void handleCopy(canonicalUrl)}>
-                                    {copiedUrl === canonicalUrl
-                                        ? <Check data-icon="inline-start"/>
-                                        : <Copy data-icon="inline-start"/>
-                                    }
-                                    {copiedUrl === canonicalUrl
-                                        ? "Copied"
-                                        : "Copy link"
-                                    }
+                    : linksQuery.isError ?
+                        <InlineErrorContainer>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span>Could not load share link status.</span>
+                                <Button size="xs" variant="outline" onClick={() => void linksQuery.refetch()}>
+                                    Retry
                                 </Button>
                             </div>
-
-                            {activeLink &&
-                                <Alert variant="warning">
-                                    <Info/>
-                                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                        <span>An older secret share link is still active for this list.</span>
-                                        <LoadingButton
-                                            size="xs"
-                                            variant="outline"
-                                            isLoading={revokeMutation.isPending}
-                                            icon={<Trash2 data-icon="inline-start"/>}
-                                            onClick={() => revokeMutation.mutate(activeLink.id)}
-                                        >
-                                            Revoke secret link
-                                        </LoadingButton>
-                                    </AlertDescription>
-                                </Alert>
-                            }
-                        </div>
-                        :
-                        <div className="flex flex-col gap-4">
-                            <div className="flex items-start justify-between gap-4 rounded-lg border bg-card p-3.5">
-                                <div className="space-y-1">
-                                    <label htmlFor="share-secret-link-toggle" className="text-sm font-medium text-foreground">
-                                        Share via secret link
-                                    </label>
-                                    <p className="text-xs text-muted-foreground">
-                                        Anyone with this link can view this list in read-only mode, even without a MyLists account.
-                                    </p>
-                                </div>
-                                <Switch
-                                    disabled={isMutating}
-                                    id="share-secret-link-toggle"
-                                    checked={Boolean(activeLink)}
-                                    aria-label="Enable secret share link"
-                                    onCheckedChange={handleToggleSecretLink}
+                        </InlineErrorContainer>
+                        : visibility.isPublic ?
+                            <div className="flex min-w-0 flex-col gap-4">
+                                <CopyableUrlRow
+                                    url={canonicalUrl}
+                                    copied={copiedUrl === canonicalUrl}
+                                    onCopy={() => void handleCopy(canonicalUrl)}
                                 />
+
+                                {activeLink &&
+                                    <Alert variant="warning">
+                                        <Info/>
+                                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                            <span>An older secret share link is still active for this list.</span>
+                                            <LoadingButton
+                                                size="xs"
+                                                variant="outline"
+                                                isLoading={revokeMutation.isPending}
+                                                icon={<Trash2 data-icon="inline-start"/>}
+                                                onClick={() => revokeMutation.mutate(activeLink.id)}
+                                            >
+                                                Revoke secret link
+                                            </LoadingButton>
+                                        </AlertDescription>
+                                    </Alert>
+                                }
                             </div>
-
-                            {activeLink && shareUrl &&
-                                <div className="flex flex-col gap-3">
-                                    <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
-                                        <Link2 className="size-3.5 shrink-0 text-brand" aria-hidden="true"/>
-                                        <code className="min-w-0 flex-1 select-all truncate font-mono text-xs text-foreground">
-                                            {shareUrl}
-                                        </code>
-                                        <Button size="sm" variant="outline" onClick={() => void handleCopy(shareUrl)}>
-                                            {copiedUrl === shareUrl ? <Check data-icon="inline-start"/> : <Copy data-icon="inline-start"/>}
-                                            {copiedUrl === shareUrl ? "Copied" : "Copy"}
-                                        </Button>
-                                        <a
-                                            href={shareUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            aria-label="Open shared link in a new tab"
-                                            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-                                        >
-                                            <ExternalLink className="size-3.5"/>
-                                        </a>
+                            :
+                            <div className="flex min-w-0 flex-col gap-4">
+                                <div className="flex min-w-0 items-start justify-between gap-4 rounded-lg border bg-card p-3.5">
+                                    <div className="min-w-0 space-y-1">
+                                        <label htmlFor="share-secret-link-toggle" className="text-sm font-medium text-foreground">
+                                            Share via secret link
+                                        </label>
+                                        <p className="text-xs text-muted-foreground">
+                                            Anyone with this link can view this list in read-only mode, even without a MyLists account.
+                                        </p>
                                     </div>
-
-                                    <p className="text-xs leading-relaxed text-muted-foreground">
-                                        {target.targetKind === "collection"
-                                            ? "Visitors see the titles and collection notes in this collection. Updates automatically as you edit."
-                                            : "Visitors see your statuses, ratings, progress, tags, and comments for titles in this list. Updates automatically."
-                                        }
-                                    </p>
-
-                                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-                                        <LoadingButton
-                                            size="sm"
-                                            variant="outline"
-                                            disabled={isMutating}
-                                            isLoading={regenerateMutation.isPending}
-                                            icon={<RefreshCw data-icon="inline-start"/>}
-                                            onClick={() => void handleRegenerate()}
-                                        >
-                                            Regenerate link
-                                        </LoadingButton>
-                                        <Link
-                                            to="/settings/shared-links"
-                                            onClick={() => onOpenChange(false)}
-                                            className="text-xs text-muted-foreground underline-offset-4 transition-colors
-                                            hover:text-foreground hover:underline"
-                                        >
-                                            Manage all shared links
-                                        </Link>
-                                    </div>
+                                    <Switch
+                                        className="shrink-0"
+                                        disabled={isMutating}
+                                        id="share-secret-link-toggle"
+                                        checked={Boolean(activeLink)}
+                                        aria-label="Enable secret share link"
+                                        onCheckedChange={handleToggleSecretLink}
+                                    />
                                 </div>
-                            }
-                        </div>
+
+                                {activeLink && shareUrl &&
+                                    <div className="flex min-w-0 flex-col gap-3">
+                                        <CopyableUrlRow
+                                            isSecret
+                                            url={shareUrl}
+                                            openHref={shareUrl}
+                                            copied={copiedUrl === shareUrl}
+                                            onCopy={() => void handleCopy(shareUrl)}
+                                        />
+
+                                        <p className="text-xs leading-relaxed text-muted-foreground">
+                                            {target.targetKind === "collection"
+                                                ? "Visitors see the titles and collection notes in this collection. Updates automatically as you edit."
+                                                : "Visitors see your statuses, ratings, progress, tags, and comments for titles in this list. Updates automatically."
+                                            }
+                                        </p>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                                            <LoadingButton
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={isMutating}
+                                                isLoading={regenerateMutation.isPending}
+                                                icon={<RefreshCw data-icon="inline-start"/>}
+                                                onClick={() => void handleRegenerate()}
+                                            >
+                                                Regenerate link
+                                            </LoadingButton>
+                                            <Link
+                                                to="/settings/shared-links"
+                                                onClick={() => onOpenChange(false)}
+                                                className="text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
+                                            >
+                                                Manage all shared links
+                                            </Link>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
                 }
             </DialogContent>
         </Dialog>
@@ -307,38 +316,49 @@ const ShareListDialog = ({ open, onOpenChange, target, title, canonicalPath, col
 };
 
 
-export const ShareListButton = (props: ShareListProps) => {
-    const { currentUser } = useAuth();
-    const [open, setOpen] = useState(false);
-    const linksQuery = useQuery({ ...ownSharedLinksOptions, enabled: Boolean(currentUser) });
+interface CopyableUrlRowProps {
+    url: string;
+    copied: boolean;
+    openHref?: string;
+    onCopy: () => void;
+    isSecret?: boolean;
+}
 
-    if (!currentUser) return null;
 
-    const isShared = Boolean(findMatchingSharedLink(linksQuery.data, props.target));
-
+function CopyableUrlRow({ url, copied, onCopy, isSecret = false, openHref }: CopyableUrlRowProps) {
     return (
-        <>
-            <Button
-                size="default"
-                variant="outline"
-                onClick={() => setOpen(true)}
-                className={isShared ? "border-brand/40 text-brand hover:text-brand" : undefined}
-                aria-label={isShared ? `Shared link active for ${props.title}` : `Share ${props.title}`}
-            >
-                {isShared
-                    ? <Link2 data-icon="inline-start"/>
-                    : <Share2 data-icon="inline-start"/>
+        <div className="flex min-w-0 items-center gap-2">
+            <InputGroup className="h-9 min-w-0 flex-1 bg-muted/40">
+                {isSecret &&
+                    <InputGroupAddon align="inline-start">
+                        <Link2 className="size-3.5 text-brand" aria-hidden="true"/>
+                    </InputGroupAddon>
                 }
-                <span className="max-sm:hidden">
-                    {isShared ? "Shared" : "Share"}
-                </span>
-            </Button>
-
-            <ShareListDialog
-                {...props}
-                open={open}
-                onOpenChange={setOpen}
-            />
-        </>
+                <InputGroupInput
+                    readOnly
+                    value={url}
+                    aria-label="Share link URL"
+                    className="font-mono text-xs"
+                    onFocus={(ev) => ev.currentTarget.select()}
+                />
+                <InputGroupAddon align="inline-end">
+                    <InputGroupButton size="xs" variant="outline" onClick={onCopy}>
+                        {copied ? <Check/> : <Copy/>}
+                        <span>{copied ? "Copied" : "Copy"}</span>
+                    </InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
+            {openHref &&
+                <a
+                    href={openHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Open shared link in a new tab"
+                    className={buttonVariants({ variant: "outline", size: "icon-lg" })}
+                >
+                    <ExternalLink/>
+                </a>
+            }
+        </div>
     );
-};
+}

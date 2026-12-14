@@ -1,5 +1,5 @@
+import {Link2, Tag} from "lucide-react";
 import {useEffect, useState} from "react";
-import {Tag} from "lucide-react";
 import {getThemeColor} from "@/lib/client/theme";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {capitalize} from "@/lib/utils/formatting/text";
@@ -16,12 +16,12 @@ import {TagsDialog} from "@/lib/client/components/media/base/TagsDialog";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {ShareListButton} from "@/lib/client/components/lists/ShareListDialog";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
 import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas";
+import {ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 
@@ -54,6 +54,8 @@ function TrackingListPage() {
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { username, mediaType } = Route.useParams();
+
+    const [shareOpen, setShareOpen] = useState(false);
     const [manageTagsOpen, setManageTagsOpen] = useState(false);
     const { mediaListQueryOptions, userListHeaderQueryOptions } = Route.useRouteContext();
 
@@ -62,19 +64,14 @@ function TrackingListPage() {
     const searchInput = useSearchNavigate(filters, { resetScroll: false });
 
     const isCurrent = currentUser?.id === userData.id;
+    const isShared = useIsTargetShared({ targetKind: "tracking", mediaType }, isCurrent);
+
     const allowHideCommon = !isCurrent && !!currentUser;
     const definition = getMediaDefinition(mediaType);
     const { sorting: _labelSorting, ...browseInputFilters } = filters;
-    const browse = useBrowseFilters({
-        allowHideCommon,
-        scopeTypes: [mediaType],
-        filters: browseInputFilters,
-    });
 
-    const filterOptionsQuery = useQuery({
-        ...listFiltersOptions(mediaType, username),
-        enabled: browse.open,
-    });
+    const browse = useBrowseFilters({ allowHideCommon, scopeTypes: [mediaType], filters: browseInputFilters });
+    const filterOptionsQuery = useQuery({ ...listFiltersOptions(mediaType, username), enabled: browse.open });
 
     const lastPage = Math.max(1, apiData.results.pagination.totalPages);
     const isGrid = filters.view ? filters.view === "grid" : (currentUser?.gridListView ?? true);
@@ -122,7 +119,12 @@ function TrackingListPage() {
             <PageHeader
                 eyebrow={<ListsBackLink username={username}/>}
                 asideLabel={`${capitalize(mediaType)} level`}
-                title={isCurrent ? `Your ${capitalize(mediaType)}` : `${username}'s ${capitalize(mediaType)}`}
+                title={
+                    <span className="flex items-center gap-2">
+                        {isCurrent && isShared && <Link2 aria-label="Shared via link" className="size-5 shrink-0 text-brand"/>}
+                        {isCurrent ? `Your ${capitalize(mediaType)}` : `${username}'s ${capitalize(mediaType)}`}
+                    </span>
+                }
                 asideValue={
                     <span className="font-bold" style={{ color: getThemeColor(mediaType) }}>
                         {Math.floor(calculateMediaLevel(timeSpent))}
@@ -146,25 +148,20 @@ function TrackingListPage() {
                 onSortChange={({ sorting }) => void handleFilterChange({ sorting })}
                 onStatusChange={({ status }) => void handleFilterChange({ status })}
                 trailing={
-                    <>
+                    <QuickActions username={username} mediaType={mediaType}>
                         {isCurrent &&
-                            <ShareListButton
-                                title={`${capitalize(mediaType)} list`}
-                                target={{ targetKind: "tracking", mediaType }}
-                                canonicalPath={`/lists/tracking/${mediaType}/${username}`}
-                            />
+                            <DropdownMenuGroup>
+                                <ShareMenuItem
+                                    isShared={isShared}
+                                    onSelect={() => setShareOpen(true)}
+                                />
+                                <DropdownMenuItem onClick={() => setManageTagsOpen(true)}>
+                                    <Tag/>
+                                    Manage tags
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
                         }
-                        <QuickActions username={username} mediaType={mediaType}>
-                            {isCurrent &&
-                                <DropdownMenuGroup>
-                                    <DropdownMenuItem onClick={() => setManageTagsOpen(true)}>
-                                        <Tag/>
-                                        Manage tags
-                                    </DropdownMenuItem>
-                                </DropdownMenuGroup>
-                            }
-                        </QuickActions>
-                    </>
+                    </QuickActions>
                 }
             />
 
@@ -208,11 +205,20 @@ function TrackingListPage() {
             }
 
             {isCurrent &&
-                <TagsDialog
-                    mediaType={mediaType}
-                    open={manageTagsOpen}
-                    onOpenChange={setManageTagsOpen}
-                />
+                <>
+                    <ShareListDialog
+                        open={shareOpen}
+                        onOpenChange={setShareOpen}
+                        title={`${capitalize(mediaType)} list`}
+                        target={{ targetKind: "tracking", mediaType }}
+                        canonicalPath={`/lists/tracking/${mediaType}/${username}`}
+                    />
+                    <TagsDialog
+                        mediaType={mediaType}
+                        open={manageTagsOpen}
+                        onOpenChange={setManageTagsOpen}
+                    />
+                </>
             }
         </div>
     );

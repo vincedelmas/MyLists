@@ -3,8 +3,8 @@ import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {createRateLimiter} from "@/lib/server/core/rate-limiter";
+import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {getRequestHeader, getRequestIP, setResponseHeader} from "@tanstack/react-start/server";
-import {publicAuthMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     sharedLinkIdSchema,
     sharedLinkTargetSchema,
@@ -87,19 +87,17 @@ export const postRevokeAllSharedLinks = createServerFn({ method: "POST" })
 
 
 export const getSharedList = createServerFn({ method: "GET" })
-    .middleware([publicAuthMiddleware])
     .validator(sharedListReadSchema)
-    .handler(async ({ data: { token, filters }, context: { currentUser } }) => {
+    .handler(async ({ data: { token, filters } }) => {
         applySharedResponseHeaders();
         await consumeSharedListRateLimit();
 
         const container = await getContainer();
-        return container.services.sharedLinks.getSharedList(token, filters, currentUser?.id);
+        return container.services.sharedLinks.getSharedList(token, filters);
     });
 
 
 export const getSharedListFilters = createServerFn({ method: "GET" })
-    .middleware([publicAuthMiddleware])
     .validator(sharedLinkTokenParamSchema)
     .handler(async ({ data: { token } }) => {
         applySharedResponseHeaders();
@@ -111,7 +109,6 @@ export const getSharedListFilters = createServerFn({ method: "GET" })
 
 
 export const getSharedListSearchFilters = createServerFn({ method: "GET" })
-    .middleware([publicAuthMiddleware])
     .validator(sharedListFilterSearchSchema)
     .handler(async ({ data }) => {
         applySharedResponseHeaders();

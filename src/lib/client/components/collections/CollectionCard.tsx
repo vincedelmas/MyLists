@@ -1,5 +1,7 @@
+import {useState} from "react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
+import {useAuth} from "@/lib/client/hooks/use-auth";
 import type {CommunitySearch} from "@/lib/schemas";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {Link2, List, ListOrdered, Pin} from "lucide-react";
@@ -12,6 +14,7 @@ import type {CollectionSummaryData} from "@/lib/client/react-query/query-options
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
 import {createMediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
+import {ShareListDialog} from "@/lib/client/components/lists/ShareListDialog";
 import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
@@ -25,19 +28,25 @@ interface CollectionCardProps {
 
 
 export const CollectionCard = ({ collection, communitySearch, showOwner = true, isShared = false }: CollectionCardProps) => {
-    const canManage = collection.capabilities.edit || collection.capabilities.delete;
+    const { currentUser } = useAuth();
+    const [shareOpen, setShareOpen] = useState(false);
+    const isOwner = currentUser?.id === collection.ownerId;
+    const canManage = isOwner || collection.capabilities.edit || collection.capabilities.delete;
     const manageCollectionActions = canManage && (
         <ActionsMenu label={`Actions for ${collection.title}`}>
             <CollectionActions
+                isShared={isShared}
                 collection={collection}
                 fromCommunity={communitySearch}
                 capabilities={collection.capabilities}
+                onShare={isOwner ? () => setShareOpen(true) : undefined}
             />
         </ActionsMenu>
     );
 
     return (
-        <Card role="article" className={cn(navigationCardClassName, "relative min-w-0 gap-0 py-0 sm:flex-row")} aria-label={collection.title}>
+        <>
+            <Card role="article" className={cn(navigationCardClassName, "relative min-w-0 gap-0 py-0 sm:flex-row")} aria-label={collection.title}>
             <Link
                 to="/lists/collections/$collectionId"
                 aria-label={`Open ${collection.title}`}
@@ -121,6 +130,17 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true, 
                     </div>
                 </CardContent>
             </div>
-        </Card>
+            </Card>
+            {isOwner &&
+                <ShareListDialog
+                    open={shareOpen}
+                    title={collection.title}
+                    onOpenChange={setShareOpen}
+                    collectionPrivacy={collection.privacy}
+                    canonicalPath={`/lists/collections/${collection.id}`}
+                    target={{ targetKind: "collection", collectionId: collection.id }}
+                />
+            }
+        </>
     );
 };

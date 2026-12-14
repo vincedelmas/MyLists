@@ -1,17 +1,16 @@
-import {PrivacyType} from "@/lib/utils/enums";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Badge} from "@/lib/client/components/ui/badge";
-import {formatDate} from "@/lib/utils/formatting/date";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {Button, buttonVariants} from "@/lib/client/components/ui/button";
+import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import {Copy, ExternalLink, Layers3, Link2, ListOrdered, RefreshCw, Trash2} from "lucide-react";
-import {buildShareUrl, copyUrlToClipboard} from "@/lib/client/components/lists/ShareListDialog";
+import {buildShareUrl, copyUrlToClipboard, isSharedTargetPublic} from "@/lib/client/components/lists/ShareListDialog";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {ownSharedLinksOptions, type OwnSharedLinkItem} from "@/lib/client/react-query/query-options/shared-links.options";
 import {
     useRegenerateSharedLinkMutation,
@@ -32,15 +31,6 @@ const KIND_LABELS: Record<OwnSharedLinkItem["targetKind"], string> = {
     dynamic: "Dynamic list",
     collection: "Collection",
     tracking: "Tracking list",
-};
-
-
-const isLinkAlreadyPublic = (link: OwnSharedLinkItem, accountPrivacy: PrivacyType) => {
-    if (link.targetKind === "collection") {
-        return link.collectionPrivacy === PrivacyType.PUBLIC
-            || (link.collectionPrivacy === PrivacyType.RESTRICTED && accountPrivacy === PrivacyType.PUBLIC);
-    }
-    return accountPrivacy === PrivacyType.PUBLIC;
 };
 
 
@@ -114,13 +104,19 @@ function SharedLinksSettingsPage() {
                 />
 
                 {links.length === 0 ?
-                    <div className="rounded-xl border border-dashed py-10">
-                        <EmptyState
-                            icon={Link2}
-                            iconSize={26}
-                            message="No active share links yet. Open any tracking list, dynamic list, or collection and click Share to create one."
-                        />
-                        <div className="mt-4 flex justify-center">
+                    <Empty className="border py-10">
+                        <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                                <Link2/>
+                            </EmptyMedia>
+                            <EmptyTitle>
+                                No active share links
+                            </EmptyTitle>
+                            <EmptyDescription>
+                                Open any tracking list, dynamic list, or collection and open its actions menu to share it via a secret link.
+                            </EmptyDescription>
+                        </EmptyHeader>
+                        <EmptyContent>
                             <Link
                                 to="/lists/$username"
                                 params={{ username }}
@@ -128,13 +124,13 @@ function SharedLinksSettingsPage() {
                             >
                                 Go to lists & collections
                             </Link>
-                        </div>
-                    </div>
+                        </EmptyContent>
+                    </Empty>
                     :
                     <div className="divide-y rounded-xl border bg-card">
                         {links.map((link) => {
                             const shareUrl = buildShareUrl(link.token);
-                            const alreadyPublic = isLinkAlreadyPublic(link, accountPrivacy);
+                            const alreadyPublic = isSharedTargetPublic(link.targetKind, accountPrivacy, link.collectionPrivacy);
 
                             return (
                                 <div
@@ -181,9 +177,11 @@ function SharedLinksSettingsPage() {
                                             {shareUrl}
                                         </p>
 
-                                        <p className="text-[11px] text-muted-foreground/80">
-                                            Created {formatDate(link.createdAt)}
-                                        </p>
+                                        <RelativeTime
+                                            prefix="Created "
+                                            date={link.createdAt}
+                                            className="text-[11px] text-muted-foreground/80"
+                                        />
                                     </div>
 
                                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">

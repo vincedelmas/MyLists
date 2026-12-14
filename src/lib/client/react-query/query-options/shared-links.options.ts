@@ -9,8 +9,6 @@ export type OwnSharedLinkItem = Awaited<ReturnType<typeof getOwnSharedLinks>>[nu
 
 export const ownSharedLinksQueryKey = ["shared-links", "own"] as const;
 
-export const sharedListQueryKey = (token: string) => ["shared-list", token] as const;
-
 
 export const ownSharedLinksOptions = queryOptions({
     queryKey: ownSharedLinksQueryKey,
@@ -19,7 +17,7 @@ export const ownSharedLinksOptions = queryOptions({
 
 
 export const sharedListOptions = (token: string, filters: SharedListSearch) => queryOptions({
-    queryKey: [...sharedListQueryKey(token), filters] as const,
+    queryKey: ["shared-list", token, filters] as const,
     queryFn: () => getSharedList({ data: { token, filters } }),
 });
 

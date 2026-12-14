@@ -4,6 +4,7 @@ import {PencilLine, Trash2} from "lucide-react";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
+import {ShareMenuItem} from "@/lib/client/components/lists/ShareListDialog";
 import type {dynamicListSearchSchema} from "@/lib/schemas/dynamic-lists.schema";
 import {ProfilePinMenuItem} from "@/lib/client/components/lists/ProfilePinMenuItem";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
@@ -12,20 +13,30 @@ import {useDeleteDynamicListMutation} from "@/lib/client/react-query/query-mutat
 
 
 interface DynamicListActionsProps {
+    isShared?: boolean;
+    onShare?: () => void;
     onDeleted?: () => void;
     view: Pick<DynamicListRecord, "id" | "spec">;
     search?: z.infer<typeof dynamicListSearchSchema>;
 }
 
 
-export const DynamicListActions = ({ view, search = { page: 1 }, onDeleted }: DynamicListActionsProps) => {
+export const DynamicListActions = ({ view, search = { page: 1 }, isShared, onShare, onDeleted }: DynamicListActionsProps) => {
     const confirm = useConfirm();
     const deleteMutation = useDeleteDynamicListMutation();
     const loading = useDelayedLoading(deleteMutation.isPending);
 
     return (
         <DropdownMenuGroup>
-            <ProfilePinMenuItem item={{ kind: "dynamic", id: view.id, title: view.spec.title }}/>
+            {onShare &&
+                <ShareMenuItem
+                    onSelect={onShare}
+                    isShared={isShared}
+                />
+            }
+            <ProfilePinMenuItem
+                item={{ kind: "dynamic", id: view.id, title: view.spec.title }}
+            />
             <DropdownMenuItem
                 render={
                     <Link

@@ -98,7 +98,7 @@ export class SharedLinksRepository {
                     mediaType: row.mediaType,
                     targetKind: row.targetKind,
                     title: capitalize(row.mediaType!),
-                    isTargetActive: row.mediaTypeActive ?? (row.mediaType === MediaType.SERIES || row.mediaType === MediaType.MOVIES),
+                    isTargetActive: Boolean(row.mediaTypeActive),
                 };
             }
 
@@ -197,7 +197,6 @@ export class SharedLinksRepository {
             .select({
                 active: userMediaSettings.active,
                 mediaType: userMediaSettings.mediaType,
-                timeSpent: userMediaSettings.timeSpent,
             }).from(userMediaSettings)
             .where(eq(userMediaSettings.userId, userId))
             .all();

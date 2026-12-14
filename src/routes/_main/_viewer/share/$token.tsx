@@ -1,4 +1,3 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
@@ -7,16 +6,14 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {Layers3, Link2, List, ListOrdered} from "lucide-react";
 import {Header} from "@/lib/client/components/media/base/Header";
+import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
-import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {MediaGrid} from "@/lib/client/components/media/base/MediaGrid";
 import MediaTable from "@/lib/client/components/media/base/MediaTable";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {getMediaSortLabel, getMediaSortOptions} from "@/lib/utils/media/sorting";
-import {useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
@@ -26,7 +23,7 @@ import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/lib/media-definitions/defin
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {sharedLinkTokenParamSchema, sharedListSearchSchema, SharedListSearch} from "@/lib/schemas/shared-links.schema";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
-import {sharedListFiltersOptions, sharedListOptions, sharedListQueryKey, SharedListData} from "@/lib/client/react-query/query-options/shared-links.options";
+import {sharedListFiltersOptions, sharedListOptions, SharedListData} from "@/lib/client/react-query/query-options/shared-links.options";
 import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
 import {EMPTY_ADVANCED_FILTERS, pruneFiltersForMediaTypes, MediaBrowseFilterKey, MediaBrowseFilterScope} from "@/lib/client/components/media/browse/media-filter.utils";
 
@@ -169,23 +166,49 @@ function SharedTrackingView({ token, search, data }: { token: string; search: Sh
                 onRemove={(key, scope) => void handleFilterChange(browse.removeFilter(key, scope))}
             />
 
-            <div className="animate-in fade-in duration-500">
-                {isGrid ?
-                    <MediaGrid
-                        isCurrent={false}
-                        mediaType={mediaType}
-                        mediaItems={results.items}
-                    />
-                    :
-                    <MediaTable
-                        filters={filters}
-                        isCurrent={false}
-                        results={results}
-                        mediaType={mediaType}
-                        onChangePage={patch => void handleFilterChange(patch)}
-                    />
-                }
-            </div>
+            {results.items.length === 0 ?
+                <Empty className="border py-16">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon"><Layers3/></EmptyMedia>
+                        <EmptyTitle>
+                            {results.pagination.totalItems > 0 ? "There are no titles on this page" : "No titles found"}
+                        </EmptyTitle>
+                        <EmptyDescription>
+                            {results.pagination.totalItems > 0
+                                ? "Go back to the first page to see the titles in this list."
+                                : "No titles match these filters."
+                            }
+                        </EmptyDescription>
+                    </EmptyHeader>
+                    {results.pagination.totalItems > 0 &&
+                        <EmptyContent>
+                            <Button variant="outline" onClick={() => void handleFilterChange({ page: 1 })}>
+                                Go to first page
+                            </Button>
+                        </EmptyContent>
+                    }
+                </Empty>
+                :
+                <div className="animate-in fade-in duration-500">
+                    {isGrid ?
+                        <MediaGrid
+                            isCurrent={false}
+                            isConnected={false}
+                            mediaType={mediaType}
+                            mediaItems={results.items}
+                        />
+                        :
+                        <MediaTable
+                            filters={filters}
+                            isCurrent={false}
+                            isConnected={false}
+                            results={results}
+                            mediaType={mediaType}
+                            onChangePage={patch => void handleFilterChange(patch)}
+                        />
+                    }
+                </div>
+            }
 
             {isGrid &&
                 <div className="mt-8">
@@ -382,8 +405,6 @@ function SharedDynamicView({ token, search, data }: { token: string; search: Sha
 
 function SharedCollectionView({ token, search, data }: { token: string; search: SharedListSearch; data: Extract<SharedListData, { kind: "collection" }> }) {
     const navigate = Route.useNavigate();
-    const queryClient = useQueryClient();
-    const { isAnonymous, currentUser } = useAuth();
 
     const { collection, owner, results } = data;
     const { display, sorting, ...browseInputFilters } = search;
@@ -430,10 +451,6 @@ function SharedCollectionView({ token, search, data }: { token: string; search: 
             sorting: undefined,
             mediaType: undefined,
         });
-    };
-
-    const handleEdited = async () => {
-        await queryClient.invalidateQueries({ queryKey: sharedListQueryKey(token) });
     };
 
     const filterControl = selectedMediaTypes.length > 0 ? (
@@ -524,20 +541,40 @@ function SharedCollectionView({ token, search, data }: { token: string; search: 
             </div>
 
             {results.items.length === 0 ?
-                <EmptyState
-                    icon={CollectionTypeIcon}
-                    className="rounded-xl border py-20 shadow-xs"
-                    message={collection.itemsCount === 0
-                        ? "This collection does not have any media yet."
-                        : "No titles match these filters."
+                <Empty className="border py-16">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon"><CollectionTypeIcon/></EmptyMedia>
+                        <EmptyTitle>
+                            {results.total > 0
+                                ? "There are no titles on this page"
+                                : collection.itemsCount === 0
+                                    ? "This collection is empty"
+                                    : "No matching titles"
+                            }
+                        </EmptyTitle>
+                        <EmptyDescription>
+                            {results.total > 0
+                                ? "Go back to the first page to see the titles in this collection."
+                                : collection.itemsCount === 0
+                                    ? "This collection does not have any media yet."
+                                    : "No titles match these filters."
+                            }
+                        </EmptyDescription>
+                    </EmptyHeader>
+                    {results.total > 0 &&
+                        <EmptyContent>
+                            <Button variant="outline" onClick={() => void navigate({ search: prev => ({ ...prev, page: 1 }) })}>
+                                Go to first page
+                            </Button>
+                        </EmptyContent>
                     }
-                />
+                </Empty>
                 :
                 <CollectionResults
-                    onEdited={handleEdited}
-                    isConnected={!isAnonymous}
+                    isConnected={false}
+                    onEdited={async () => {
+                    }}
                     display={isGrid ? "grid" : "table"}
-                    activeMediaTypes={getActiveMediaTypes(currentUser?.settings)}
                     items={results.items.map(item => ({
                         ...item,
                         imageCover: item.mediaCover,

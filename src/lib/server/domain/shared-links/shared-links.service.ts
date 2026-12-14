@@ -69,7 +69,7 @@ export class SharedLinksService {
         this.repository.deleteAll(userId);
     }
 
-    async getSharedList(token: string, filters: SharedListSearch, viewerId?: number) {
+    async getSharedList(token: string, filters: SharedListSearch) {
         const resolved = this._resolveLink(token);
 
         if (resolved.kind === "tracking") {
@@ -77,13 +77,12 @@ export class SharedLinksService {
             const args: MediaListArgs = { ...listArgs, hideCommon: undefined };
 
             const mediaService = this.mediaRegistry.get(resolved.mediaType);
-            const results = await mediaService.getMediaList(viewerId, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
+            const results = await mediaService.getMediaList(undefined, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
 
             return {
                 results,
                 kind: "tracking" as const,
                 mediaType: resolved.mediaType,
-                timeSpent: resolved.timeSpent,
                 owner: { username: resolved.owner.username },
             };
         }
@@ -99,7 +98,6 @@ export class SharedLinksService {
 
             const results = getDynamicListResults(resolved.owner.id, resolved.view.spec, {
                 page,
-                viewerId,
                 filters: runtimeFilters,
             });
 
@@ -137,7 +135,6 @@ export class SharedLinksService {
             resolved.collection.id,
             resolved.collection.mediaTypes,
             collectionFilters,
-            viewerId,
         );
 
         return {
@@ -233,20 +230,12 @@ export class SharedLinksService {
                 mediaType,
                 kind: "tracking" as const,
                 owner: { id: link.userId, username: link.ownerName },
-                timeSpent: settings.find(setting => setting.mediaType === mediaType)?.timeSpent ?? 0,
             };
         }
 
         if (link.targetKind === "dynamic") {
             const settings = this.repository.getOwnerMediaSettings(link.userId);
-
-            let view;
-            try {
-                view = dynamicListsRepository.get(link.userId, link.dynamicListId!);
-            }
-            catch {
-                throw notFound();
-            }
+            const view = dynamicListsRepository.get(link.userId, link.dynamicListId!);
 
             return {
                 view,

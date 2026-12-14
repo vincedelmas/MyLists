@@ -1,8 +1,9 @@
+import {useState} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {Layers3, PencilLine, Pin} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
+import {Layers3, Link2, PencilLine, Pin} from "lucide-react";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -13,12 +14,12 @@ import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {ShareListButton} from "@/lib/client/components/lists/ShareListDialog";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {DynamicListResults} from "@/lib/client/components/dynamic-lists/DynamicListResults";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
+import {ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
@@ -47,31 +48,28 @@ export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({
 
 
 function DynamicListPage() {
+    const search = Route.useSearch();
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { listId } = Route.useParams();
-    const search = Route.useSearch();
+    const [shareOpen, setShareOpen] = useState(false);
+
     const { page, view: displayOverride, ...filters } = search;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(search, { resetScroll: false });
     const { view, results, isOwner, owner, activeMediaTypes } = useSuspenseQuery(dynamicListOptions(listId, page, filters)).data;
+
+    const isShared = useIsTargetShared({ targetKind: "dynamic", dynamicListId: view.id }, isOwner);
 
     const mediaTypes = results.mediaTypes;
     const filterMediaTypes = filters.mediaType
         ? results.mediaTypes.filter(type => type === filters.mediaType)
         : results.mediaTypes;
+
     const canFilter = filterMediaTypes.length > 0;
     const allowHideCommon = !isOwner && !!currentUser;
 
-    const browse = useBrowseFilters({
-        filters,
-        allowHideCommon,
-        scopeTypes: filterMediaTypes,
-    });
-
-    const filterOptionsQuery = useQuery({
-        ...dynamicListFilterOptionsQuery(listId),
-        enabled: browse.open && canFilter,
-    });
+    const browse = useBrowseFilters({ filters, allowHideCommon, scopeTypes: filterMediaTypes });
+    const filterOptionsQuery = useQuery({ ...dynamicListFilterOptionsQuery(listId), enabled: browse.open && canFilter });
 
     const isGrid = displayOverride ? displayOverride === "grid" : view.spec.display === "grid";
     const declaredMediaTypes = view.spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : view.spec.mediaTypes;
@@ -126,14 +124,14 @@ function DynamicListPage() {
             personal={true}
             open={browse.open}
             onOpenChange={browse.setOpen}
-            filters={browse.scopedFilters}
             onApply={handleFiltersChange}
+            filters={browse.scopedFilters}
             error={filterOptionsQuery.error}
             activeCount={browse.activeCount}
             allowHideCommon={allowHideCommon}
             isPending={filterOptionsQuery.isPending}
-            onRetry={() => void filterOptionsQuery.refetch()}
             searchSource={{ type: "dynamicList", listId }}
+            onRetry={() => void filterOptionsQuery.refetch()}
             options={{ mediaFilters: {}, ...filterOptionsQuery.data, mediaTypes: filterMediaTypes }}
         />
     ) : undefined;
@@ -148,7 +146,12 @@ function DynamicListPage() {
                 description="Media you track that match these rules. Results update as your tracking changes."
                 title={
                     <span className="flex items-center gap-2 wrap-anywhere">
-                        {view.profilePosition !== null && <Pin className="size-5 shrink-0 fill-brand/20 text-brand" aria-hidden="true"/>}
+                        {view.profilePosition !== null &&
+                            <Pin className="size-5 shrink-0 fill-brand/20 text-brand" aria-hidden="true"/>
+                        }
+                        {isOwner && isShared &&
+                            <Link2 aria-label="Shared via link" className="size-5 shrink-0 text-brand"/>
+                        }
                         {view.spec.title}
                     </span>
                 }
@@ -164,24 +167,17 @@ function DynamicListPage() {
                     searchLabel="Search this dynamic list"
                     searchPlaceholder="Search within this list..."
                     trailing={
-                        <>
+                        <QuickActions username={owner.username} mediaType={filters.mediaType}>
                             {isOwner &&
-                                <ShareListButton
-                                    title={view.spec.title}
-                                    canonicalPath={`/lists/dynamic/${view.id}`}
-                                    target={{ targetKind: "dynamic", dynamicListId: view.id }}
+                                <DynamicListActions
+                                    view={view}
+                                    isShared={isShared}
+                                    onShare={() => setShareOpen(true)}
+                                    search={{ page, view: displayOverride, ...filters }}
+                                    onDeleted={() => void navigate({ to: "/lists/$username", params: { username: owner.username } })}
                                 />
                             }
-                            <QuickActions username={owner.username} mediaType={filters.mediaType}>
-                                {isOwner &&
-                                    <DynamicListActions
-                                        view={view}
-                                        search={{ page, view: displayOverride, ...filters }}
-                                        onDeleted={() => void navigate({ to: "/lists/$username", params: { username: owner.username } })}
-                                    />
-                                }
-                            </QuickActions>
-                        </>
+                        </QuickActions>
                     }
                     selects={[
                         ...(mediaTypes.length > 1 || filters.mediaType !== undefined ? [
@@ -267,6 +263,16 @@ function DynamicListPage() {
                 totalPages={results.pages}
                 onChangePage={handlePageChange}
             />
+
+            {isOwner &&
+                <ShareListDialog
+                    open={shareOpen}
+                    title={view.spec.title}
+                    onOpenChange={setShareOpen}
+                    canonicalPath={`/lists/dynamic/${view.id}`}
+                    target={{ targetKind: "dynamic", dynamicListId: view.id }}
+                />
+            }
         </div>
     );
 }

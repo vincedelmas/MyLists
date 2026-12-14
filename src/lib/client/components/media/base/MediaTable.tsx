@@ -16,6 +16,7 @@ import {UserMediaEditDialog} from "@/lib/client/components/media/base/UserMediaE
 interface MediaTableProps {
     isCurrent: boolean;
     mediaType: MediaType;
+    isConnected?: boolean;
     filters: MediaListArgs;
     onChangePage: (filters: Partial<MediaListArgs>) => void;
     results: {
@@ -31,10 +32,11 @@ const columnWidths: Record<string, string> = {
 };
 
 
-const MediaTable = ({ filters, isCurrent, mediaType, results, onChangePage }: MediaTableProps) => {
+const MediaTable = ({ filters, isCurrent, isConnected: connectedOverride, mediaType, results, onChangePage }: MediaTableProps) => {
     const { currentUser } = useAuth();
-    const isConnected = !!currentUser;
+    const isConnected = connectedOverride ?? !!currentUser;
     const [editingId, setEditingId] = useState<number | null>(null);
+
     const editingItem = results.items.find(item => item.mediaId === editingId);
     const isMediaTypeActive = resolveMediaTypeActive(currentUser?.settings, mediaType);
     const { pagination, onPaginationChange } = useTablePagination({

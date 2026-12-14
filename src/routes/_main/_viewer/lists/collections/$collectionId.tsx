@@ -1,4 +1,4 @@
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {formatNumber} from "@/lib/utils/formatting/number";
@@ -14,16 +14,17 @@ import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {postRecordCollectionView} from "@/lib/server/functions/collections";
-import {ShareListButton} from "@/lib/client/components/lists/ShareListDialog";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
-import {ArrowLeft, Copy, Heart, Layers3, List, ListOrdered, Pin} from "lucide-react";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
+import {ArrowLeft, Copy, Heart, Layers3, Link2, List, ListOrdered, Pin} from "lucide-react";
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
+import {ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {collectionBrowseSearchSchema, collectionIdSchema, parseRouteParams} from "@/lib/schemas";
+import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 import {
     collectionDetailsReadOptions,
@@ -31,7 +32,6 @@ import {
     collectionFilterOptionsQuery,
     collectionFilterOptionsQueryKey,
 } from "@/lib/client/react-query/query-options";
-import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {
     createToolbarMediaTypeSelect,
     createToolbarStatusSelect,
@@ -70,7 +70,9 @@ function CollectionViewer() {
     const queryClient = useQueryClient();
     const { collectionId } = Route.useParams();
     const { isAnonymous, currentUser } = useAuth();
+
     const { fromCommunity, ...filters } = Route.useSearch();
+    const [shareOpen, setShareOpen] = useState(false);
     const countedCollection = useRef<number | null>(null);
     const { mutate: recordView } = useMutation({ mutationFn: postRecordCollectionView, meta: { noErrorToast: true, invalidation: "none" } });
 
@@ -88,6 +90,8 @@ function CollectionViewer() {
     const toggleLikeMutation = useToggleCollectionLikeMutation(collectionId);
 
     const { collection, items, isLiked, capabilities } = apiData;
+    const isOwner = currentUser?.id === collection.ownerId;
+    const isShared = useIsTargetShared({ targetKind: "collection", collectionId: collection.id }, isOwner);
     const CollectionTypeIcon = collection.ordered ? ListOrdered : List;
 
     const isGrid = filters.display !== "table";
@@ -203,7 +207,18 @@ function CollectionViewer() {
                 asideValue={<>{formatNumber(collection.itemsCount)} media</>}
                 title={
                     <span className="flex items-center gap-2 wrap:anywhere">
-                        {collection.profilePosition !== null && <Pin className="size-5 shrink-0 fill-brand/20 text-brand" aria-hidden="true"/>}
+                        {collection.profilePosition !== null &&
+                            <Pin
+                                aria-hidden="true"
+                                className="size-5 shrink-0 fill-brand/20 text-brand"
+                            />
+                        }
+                        {isOwner && isShared &&
+                            <Link2
+                                aria-label="Shared via link"
+                                className="size-5 shrink-0 text-brand"
+                            />
+                        }
                         {collection.title}
                     </span>
                 }
@@ -237,40 +252,32 @@ function CollectionViewer() {
             <div className="flex flex-col gap-4 pb-5 pt-4">
                 <MediaBrowseToolbar
                     isGrid={isGrid}
-                    search={searchInput.localSearch}
                     filterControl={filterControl}
+                    search={searchInput.localSearch}
                     searchLabel="Search this collection"
                     searchPlaceholder="Search this collection..."
                     onSearchChange={searchInput.handleInputChange}
                     onGridClick={() => navigate({ replace: true, search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }) })}
                     trailing={
-                        <>
-                            {currentUser?.id === collection.ownerId &&
-                                <ShareListButton
-                                    title={collection.title}
-                                    collectionPrivacy={collection.privacy}
-                                    canonicalPath={`/lists/collections/${collection.id}`}
-                                    target={{ targetKind: "collection", collectionId: collection.id }}
+                        <QuickActions mediaType={filters.mediaType} username={collection.ownerName}>
+                            {(isOwner || capabilities.edit || capabilities.delete) &&
+                                <CollectionActions
+                                    isShared={isShared}
+                                    collection={collection}
+                                    capabilities={capabilities}
+                                    fromCommunity={fromCommunity}
+                                    onShare={() => setShareOpen(true)}
+                                    onDeleted={() => {
+                                        if (fromCommunity) {
+                                            void navigate({ to: "/collections/discover", search: fromCommunity });
+                                        }
+                                        else {
+                                            void navigate({ to: "/lists/$username", params: { username: collection.ownerName } });
+                                        }
+                                    }}
                                 />
                             }
-                            <QuickActions mediaType={filters.mediaType} username={collection.ownerName}>
-                                {(currentUser?.id === collection.ownerId || capabilities.edit || capabilities.delete) &&
-                                    <CollectionActions
-                                        collection={collection}
-                                        capabilities={capabilities}
-                                        fromCommunity={fromCommunity}
-                                        onDeleted={() => {
-                                            if (fromCommunity) {
-                                                void navigate({ to: "/collections/discover", search: fromCommunity });
-                                            }
-                                            else {
-                                                void navigate({ to: "/lists/$username", params: { username: collection.ownerName } });
-                                            }
-                                        }}
-                                    />
-                                }
-                            </QuickActions>
-                        </>
+                        </QuickActions>
                     }
                     selects={[
                         ...(availableMediaTypes.length > 1 || filters.mediaType !== undefined ? [
@@ -317,9 +324,7 @@ function CollectionViewer() {
                             <PrivacyIcon className="size-4" type={collection.privacy}/>
                             {collection.privacy}
                         </Badge>
-
                         <span className="h-4 border-l max-sm:hidden" aria-hidden="true"/>
-
                         <CollectionStats collection={collection}/>
                     </div>
 
@@ -397,6 +402,17 @@ function CollectionViewer() {
                 totalPages={apiData.pages}
                 onChangePage={onChangePage}
             />
+
+            {isOwner &&
+                <ShareListDialog
+                    open={shareOpen}
+                    title={collection.title}
+                    onOpenChange={setShareOpen}
+                    collectionPrivacy={collection.privacy}
+                    canonicalPath={`/lists/collections/${collection.id}`}
+                    target={{ targetKind: "collection", collectionId: collection.id }}
+                />
+            }
         </div>
     );
 }

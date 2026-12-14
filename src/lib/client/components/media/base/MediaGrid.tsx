@@ -10,12 +10,15 @@ import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 interface MediaGridProps {
     isCurrent: boolean;
     mediaType: MediaType;
+    isConnected?: boolean;
     mediaItems: UserMediaItem[];
 }
 
 
-export const MediaGrid = ({ isCurrent, mediaItems, mediaType }: MediaGridProps) => {
+export const MediaGrid = ({ isCurrent, isConnected, mediaItems, mediaType }: MediaGridProps) => {
     const { currentUser } = useAuth();
+    const connected = isConnected ?? !!currentUser;
+
     const allStatuses = getMediaDefinition(mediaType).statuses;
     const isMediaTypeActive = resolveMediaTypeActive(currentUser?.settings, mediaType);
 
@@ -27,8 +30,8 @@ export const MediaGrid = ({ isCurrent, mediaItems, mediaType }: MediaGridProps) 
                     isCurrent={isCurrent}
                     mediaType={mediaType}
                     key={userMedia.mediaId}
+                    isConnected={connected}
                     allStatuses={allStatuses}
-                    isConnected={!!currentUser}
                     isMediaTypeActive={isMediaTypeActive}
                 />
             )}

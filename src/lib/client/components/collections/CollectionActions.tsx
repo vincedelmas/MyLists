@@ -5,6 +5,7 @@ import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
+import {ShareMenuItem} from "@/lib/client/components/lists/ShareListDialog";
 import type {CollectionSummaryData} from "@/lib/client/react-query/query-options";
 import {ProfilePinMenuItem} from "@/lib/client/components/lists/ProfilePinMenuItem";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
@@ -12,6 +13,8 @@ import {useDeleteCollectionMutation} from "@/lib/client/react-query/query-mutati
 
 
 interface CollectionActionsProps {
+    isShared?: boolean;
+    onShare?: () => void;
     onDeleted?: () => void;
     fromCommunity?: CommunitySearch;
     capabilities: CollectionSummaryData["capabilities"];
@@ -19,7 +22,7 @@ interface CollectionActionsProps {
 }
 
 
-export const CollectionActions = ({ collection, capabilities, fromCommunity, onDeleted }: CollectionActionsProps) => {
+export const CollectionActions = ({ collection, capabilities, fromCommunity, isShared, onShare, onDeleted }: CollectionActionsProps) => {
     const confirm = useConfirm();
     const { currentUser } = useAuth();
     const deleteMutation = useDeleteCollectionMutation();
@@ -33,6 +36,12 @@ export const CollectionActions = ({ collection, capabilities, fromCommunity, onD
 
     return (
         <DropdownMenuGroup>
+            {isOwner && onShare &&
+                <ShareMenuItem
+                    onSelect={onShare}
+                    isShared={isShared}
+                />
+            }
             {isOwner &&
                 <ProfilePinMenuItem
                     item={{

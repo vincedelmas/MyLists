@@ -1,16 +1,18 @@
 import {pick} from "@/lib/utils/arrays-objects";
+import {MediaType, Status} from "@/lib/utils/enums";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {MAX_MEDIA_FILTER_VALUES} from "@/lib/utils/constants";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
-import {MediaType, Status} from "@/lib/utils/enums";
 import {getMediaConfig} from "@/lib/client/components/media/media-config";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
-import {getMediaDefinition, type MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import {getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
+import {getMediaDefinition, type MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import {
     commonMediaFilters,
+    getPersonalMetadataKeys,
     PERSONAL_COMMON_FILTER_KEYS,
+    stripPersonalScopedFilters,
     type MediaActivityFilter,
     type MediaFilterMatch,
     type ScopedMediaArrayFilterKey,
@@ -21,12 +23,8 @@ import {
 } from "@/lib/schemas/media-filters.schema";
 
 
+export type AdvancedBrowseFilters = Omit<MediaBrowseFilters, "page" | "search" | "mediaType" | "library" | "sorting"> & { hideCommon?: boolean };
 export type MediaBrowseFilterKey = Exclude<keyof MediaBrowseFilters, "page" | "sorting"> | "flags" | "hideCommon" | "ratingRange" | "releaseYearRange";
-
-
-export type AdvancedBrowseFilters = Omit<MediaBrowseFilters, "page" | "search" | "mediaType" | "library" | "sorting"> & {
-    hideCommon?: boolean;
-};
 
 
 export type MediaBrowseFilterScope = {
@@ -173,46 +171,17 @@ export const pruneFiltersForMediaTypes = <TMap extends Partial<Record<MediaType,
 };
 
 
-const getPersonalMetadataKeys = (mediaType: MediaType): Set<string> => {
-    const filters = getMediaDefinition(mediaType).filters;
-    return new Set<string>("personalMetadata" in filters ? filters.personalMetadata : []);
-};
-
-
-export const stripPersonalScopedFilters = (mediaFilters: ScopedMediaFilters | undefined): ScopedMediaFilters | undefined => {
-    if (!mediaFilters) return undefined;
-
-    const cleanedEntries = Object.entries(mediaFilters).map(([type, entry]) => {
-        if (!entry) return [type, undefined];
-
-        const personalKeys = getPersonalMetadataKeys(type as MediaType);
-        const { tags: _t, tagsMatch: _tm, ...rest } = entry as ScopedMediaFilterValues;
-        const catalogFields = Object.fromEntries(Object.entries(rest).filter(([key]) => !personalKeys.has(key)));
-
-        return [type, catalogFields];
-    });
-
-    return finalizeScopedMediaFilters(Object.fromEntries(cleanedEntries) as ScopedMediaFilters);
-};
-
-
-export const toggleFacetValue = (
-    selected: readonly string[],
-    value: string,
-): string[] | null => {
-    if (selected.includes(value)) {
-        return selected.filter(v => v !== value);
-    }
+export const toggleFacetValue = (selected: readonly string[], value: string) => {
+    if (selected.includes(value)) return selected.filter(v => v !== value);
     if (selected.length >= MAX_MEDIA_FILTER_VALUES) return null;
+
     return [...selected, value];
 };
 
 
-export const mergeScopedMediaFilter = <TMap extends Partial<Record<MediaType, object>>>(
-    mediaFilters: TMap | undefined,
-    mediaType: MediaType,
-    next: Partial<NonNullable<TMap[MediaType]>>,
-): TMap | undefined => {
+export const mergeScopedMediaFilter = <
+    TMap extends Partial<Record<MediaType, object>>
+>(mediaFilters: TMap | undefined, mediaType: MediaType, next: Partial<NonNullable<TMap[MediaType]>>): TMap | undefined => {
     const merged = { ...mediaFilters?.[mediaType], ...next } as NonNullable<TMap[MediaType]>;
     const entry = cleanScopedEntry(merged);
     const result = { ...mediaFilters, [mediaType]: entry };

@@ -120,6 +120,7 @@ authentication. External-media resolution is currently public.
 - User search returns basic header data for every account privacy.
 - Hall of Fame entries and rankings are public for every account privacy. Inactive media types remain identifiable as inactive, but their retained time spent is redacted.
 - A public collection owned by a private account is directly public even when the owner's profile collection index is inaccessible.
+- An active shared link (`/share/$token`) grants anonymous read-only access to the single targeted tracking list, dynamic list, or collection, bypassing profile and collection privacy for that resource only. It never grants access to the owner's profile, other lists, or mutations, and still respects the activated-list publication boundary (`active = false` returns not found).
 - The default profile privacy is restricted.
 - The default collection privacy is private.
 

@@ -1,7 +1,7 @@
 import {useEffect, useRef} from "react";
 import {useLocation} from "@tanstack/react-router";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {loadAnalytics} from "@/lib/client/analytics";
+import {isSensitiveAnalyticsPath, loadAnalytics} from "@/lib/client/analytics";
 
 
 export function PostHogAuthSync() {
@@ -11,7 +11,7 @@ export function PostHogAuthSync() {
 
     const username = currentUser?.name;
     const userId = currentUser?.id ? String(currentUser.id) : null;
-    const isSensitiveRoute = location.pathname.startsWith("/reset-password");
+    const isSensitiveRoute = isSensitiveAnalyticsPath(location.pathname);
 
     useEffect(() => {
         if (isSensitiveRoute) return;

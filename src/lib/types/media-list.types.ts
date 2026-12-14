@@ -1,6 +1,6 @@
-import type {ActivityPeriod} from "@/lib/schemas/activity.schema";
-import {MediaType, RatingSystemType} from "@/lib/utils/enums";
 import type {NameObj} from "@/lib/types/media-common.types";
+import {MediaType, RatingSystemType} from "@/lib/utils/enums";
+import type {ActivityPeriod} from "@/lib/schemas/activity.schema";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 
 
@@ -19,6 +19,7 @@ export type BrowseFilterOptions<TagOption extends NameObj = NameObj> = {
 
 
 export type MediaFilterSearchSource =
+    | { type: "shared"; token: string }
     | { type: "tracking"; username: string }
     | { type: "dynamicList"; listId: number }
     | { type: "collection"; collectionId: number; library?: "in" | "out" }

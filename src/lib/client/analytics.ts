@@ -49,11 +49,16 @@ type AnalyticsEvents = {
 };
 
 
+export const isSensitiveAnalyticsPath = (pathname: string) => {
+    return pathname.startsWith("/reset-password") || pathname.startsWith("/share");
+};
+
+
 export const loadAnalytics = async () => {
     const key = clientEnv.VITE_PUBLIC_POSTHOG_KEY;
     if (
         typeof window === "undefined"
-        || window.location.pathname.startsWith("/reset-password")
+        || isSensitiveAnalyticsPath(window.location.pathname)
         || !import.meta.env.PROD
         || !key
     ) {

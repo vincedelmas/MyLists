@@ -1,9 +1,9 @@
 import {MediaType} from "@/lib/utils/enums";
-import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {listsSearchSchema} from "@/lib/schemas/lists.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {buttonVariants} from "@/lib/client/components/ui/button";
+import {useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
@@ -65,13 +65,14 @@ function ListsPage() {
     const collections = collectionsQuery.data;
     const query = filters.search?.trim().toLocaleLowerCase() ?? "";
     const { presets, views, isOwner, canReadTracking, activeMediaTypes } = viewsQuery.data;
+
     const mediaItems = createMediaSelectItems(activeMediaTypes, { leading: "all", leadingLabel: "All types" });
 
     const matchesTitle = (title: string) => title.toLocaleLowerCase().includes(query);
-    const visiblePresets = presets.filter(preset => (!filters.mediaType || preset.mediaType === filters.mediaType) && matchesTitle(preset.mediaType));
+    const visiblePresets = presets.filter(p => (!filters.mediaType || p.mediaType === filters.mediaType) && matchesTitle(p.mediaType));
 
     const showContinue = canReadTracking && matchesTitle("Continue")
-        && (!filters.mediaType || (filters.mediaType !== MediaType.MOVIES && presets.some(preset => preset.mediaType === filters.mediaType)));
+        && (!filters.mediaType || (filters.mediaType !== MediaType.MOVIES && presets.some(p => p.mediaType === filters.mediaType)));
 
     const showPresets = canReadTracking && (!filters.kind || filters.kind === "presets");
     const showDynamic = canReadTracking && (!filters.kind || filters.kind === "dynamic" || filters.kind === "pinned");
@@ -140,6 +141,7 @@ function ListsPage() {
 
             {showPresets && (visiblePresets.length > 0 || showContinue) &&
                 <TrackingListsSection
+                    isOwner={isOwner}
                     username={username}
                     presets={visiblePresets}
                     showContinue={showContinue}

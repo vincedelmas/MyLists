@@ -116,13 +116,11 @@ const createMediaActivityFilterSchema = <TYear extends z.ZodType<number>>(yearSc
     });
 
 
+export const mediaFilterMatchSchema = z.enum(["any", "all"]);
+
 export const mediaActivityFilterSchema = createMediaActivityFilterSchema(strictNumericCoerce(activityYearValueSchema));
 
-
 export const strictMediaActivityFilterSchema = createMediaActivityFilterSchema(activityYearValueSchema);
-
-
-export const mediaFilterMatchSchema = z.enum(["any", "all"]);
 
 
 export const commonMediaFilters = {
@@ -166,18 +164,59 @@ export const createScopedMediaTypeMapSchema = <const TSchema extends z.ZodType>(
 const createScopedMediaFiltersSchema = <Type extends MediaType>(mediaType: Type) => {
     const { metadata } = getMediaDefinition(mediaType).filters;
     const matchKeys: ScopedMediaFieldKey[] = ["genres", ...getMultiValueMediaFilterKeys(mediaType)];
-    const matchSchema = z.strictObject(
-        Object.fromEntries(matchKeys.map(key => [key, mediaFilterMatchSchema.optional()])),
-    );
+    const matchSchema = z.strictObject(Object.fromEntries(matchKeys.map(key => [key, mediaFilterMatchSchema.optional()])));
 
     return createMediaFiltersSchema({
         ...metadata,
+        match: matchSchema,
         tags: mediaFilterNamesSchema,
         genres: mediaFilterNamesSchema,
         tagsMatch: mediaFilterMatchSchema,
-        match: matchSchema,
     });
 };
 
 
 export const scopedMediaFiltersSchema = createScopedMediaTypeMapSchema(createScopedMediaFiltersSchema);
+
+
+export const getPersonalMetadataKeys = (mediaType: MediaType): Set<string> => {
+    const definitionFilters = getMediaDefinition(mediaType).filters;
+    return new Set<string>("personalMetadata" in definitionFilters ? definitionFilters.personalMetadata : []);
+};
+
+
+export const stripPersonalScopedFilters = (mediaFilters: ScopedMediaFilters | undefined): ScopedMediaFilters | undefined => {
+    if (!mediaFilters) return undefined;
+
+    const cleanedEntries: [string, Record<string, unknown>][] = [];
+
+    for (const [type, entry] of Object.entries(mediaFilters)) {
+        if (!entry) continue;
+
+        const personalKeys = getPersonalMetadataKeys(type as MediaType);
+        const { tags: _t, tagsMatch: _tm, match, ...rest } = entry as ScopedMediaFilterValues;
+
+        const catalogFields: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(rest)) {
+            if (!personalKeys.has(key) && value !== undefined && (!Array.isArray(value) || value.length > 0)) {
+                catalogFields[key] = value;
+            }
+        }
+
+        if (match) {
+            const cleanedMatch = Object
+                .fromEntries(Object.entries(match)
+                    .filter(([field, mode]) => !personalKeys.has(field) && mode && mode !== "any" && field in catalogFields));
+
+            if (Object.keys(cleanedMatch).length > 0) {
+                catalogFields.match = cleanedMatch;
+            }
+        }
+
+        if (Object.keys(catalogFields).length > 0) {
+            cleanedEntries.push([type, catalogFields]);
+        }
+    }
+
+    return cleanedEntries.length > 0 ? Object.fromEntries(cleanedEntries) as ScopedMediaFilters : undefined;
+};

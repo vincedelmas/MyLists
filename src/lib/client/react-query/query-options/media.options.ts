@@ -6,6 +6,7 @@ import type {MediaFilterSearchSource} from "@/lib/types/media-list.types";
 import {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
 import {getMediaListSearchFilters} from "@/lib/server/functions/media-lists";
 import {getCollectionSearchFilters} from "@/lib/server/functions/collections";
+import {getSharedListSearchFilters} from "@/lib/server/functions/shared-links";
 import {getReleaseCalendarMedia} from "@/lib/server/functions/release-calendar";
 import {getDynamicListSearchFilters} from "@/lib/server/functions/dynamic-lists";
 import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-browse.schema";
@@ -52,12 +53,19 @@ export const mediaFilterSearchOptions = (source: MediaFilterSearchSource, mediaT
     queryKey: ["mediaFilterSearch", source, mediaType, field, query],
     queryFn: () => {
         const data = { mediaType, field, query };
+
         if (source.type === "tracking") {
             return getMediaListSearchFilters({ data: { ...data, username: source.username } });
         }
+
         if (source.type === "dynamicList") {
             return getDynamicListSearchFilters({ data: { ...data, id: source.listId } });
         }
+
+        if (source.type === "shared") {
+            return getSharedListSearchFilters({ data: { ...data, token: source.token } });
+        }
+
         if (source.type === "activity") {
             return getMonthlyActivityFilterSearch({
                 data: {
@@ -70,6 +78,7 @@ export const mediaFilterSearchOptions = (source: MediaFilterSearchSource, mediaT
                 },
             });
         }
+
         return getCollectionSearchFilters({ data: { ...data, collectionId: source.collectionId, library: source.library } });
     },
 });

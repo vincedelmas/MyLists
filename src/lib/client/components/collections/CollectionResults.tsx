@@ -36,7 +36,7 @@ export interface CollectionResultsProps {
     isConnected: boolean;
     display: "grid" | "table";
     items: CollectionResultItem[];
-    onEdited: () => Promise<void>;
+    onEdited?: () => Promise<void>;
     activeMediaTypes?: readonly MediaType[];
 }
 

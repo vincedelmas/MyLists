@@ -15,6 +15,7 @@ import {YearRecapService} from "@/lib/server/domain/year-recap/year-recap.servic
 import {MediadleRepository} from "@/lib/server/domain/mediadle/mediadle.repository";
 import {type CacheManager, setupCacheManager} from "@/lib/server/core/cache-manager";
 import {CollectionsService} from "@/lib/server/domain/collections/collections.service";
+import {SharedLinksService} from "@/lib/server/domain/shared-links/shared-links.service";
 import {YearRecapRepository} from "@/lib/server/domain/year-recap/year-recap.repository";
 import {MediaTrackingService} from "@/lib/server/domain/tracking/media-tracking.service";
 import {UpdateHistoryService} from "@/lib/server/domain/tracking/update-history.service";
@@ -67,6 +68,7 @@ interface AppContainer {
         whichCameFirst: WcfService;
         yearRecap: YearRecapService;
         collections: CollectionsService;
+        sharedLinks: SharedLinksService;
         activity: MonthlyActivityService;
         achievements: AchievementsService;
         featureVotes: FeatureVotesService;
@@ -152,6 +154,7 @@ async function initContainer(): Promise<AppContainer> {
             whichCameFirst: new WcfService(repositories.whichCameFirst, mediaModule.registries.mediaService),
             yearRecap: new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository),
             collections: new CollectionsService(authorizationService, repositories.collections, mediaModule.registries.mediaService),
+            sharedLinks: new SharedLinksService(repositories.collections, mediaModule.registries.mediaService),
             mediaTracking: new MediaTrackingService(
                 statsService,
                 activityService,

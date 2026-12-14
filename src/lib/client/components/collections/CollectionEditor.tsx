@@ -130,8 +130,8 @@ export const CollectionEditor = ({ form, onSubmit, onCancel, submitLabel, isSubm
                                                                 <FieldDescription className="text-xs">
                                                                     {pt === PrivacyType.PRIVATE &&
                                                                         <span>
-                                                                            Visible only to you. Hidden from profiles,
-                                                                            direct links, and discovery.
+                                                                            Visible only to you on MyLists. Hidden from profiles
+                                                                            and discovery (unless shared via a secret link).
                                                                         </span>
                                                                     }
                                                                     {pt === PrivacyType.RESTRICTED &&

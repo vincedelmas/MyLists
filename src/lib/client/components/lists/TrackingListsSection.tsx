@@ -1,7 +1,7 @@
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/lib/utils/enums";
-import {LibraryBig, Play} from "lucide-react";
+import {LibraryBig, Link2, Play} from "lucide-react";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
@@ -13,11 +13,12 @@ interface TrackingListsSectionProps {
     username: string;
     mediaType?: MediaType;
     showContinue: boolean;
+    sharedMediaTypes?: ReadonlySet<MediaType>;
     presets: { mediaType: MediaType; totalEntries: number }[];
 }
 
 
-export const TrackingListsSection = ({ username, mediaType, presets, showContinue }: TrackingListsSectionProps) => (
+export const TrackingListsSection = ({ username, mediaType, presets, showContinue, sharedMediaTypes }: TrackingListsSectionProps) => (
     <section aria-labelledby="tracking-lists-title" className="flex flex-col gap-4">
         <h2 id="tracking-lists-title" className="flex items-center gap-2 text-lg font-semibold">
             <LibraryBig className="size-5 text-brand"/> Tracking lists
@@ -37,6 +38,12 @@ export const TrackingListsSection = ({ username, mediaType, presets, showContinu
                         <CardTitle className="flex items-center gap-2">
                             <MainThemeIcon type={preset.mediaType}/>
                             {capitalize(preset.mediaType)}
+                            {sharedMediaTypes?.has(preset.mediaType) &&
+                                <Link2
+                                    aria-label="Shared via link"
+                                    className="size-3.5 shrink-0 text-brand"
+                                />
+                            }
                         </CardTitle>
                         <CardDescription>
                             {formatNumber(preset.totalEntries)} media

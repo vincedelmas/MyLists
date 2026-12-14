@@ -3,11 +3,13 @@ import {PrivacyType} from "@/lib/utils/enums";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {Badge} from "@/lib/client/components/ui/badge";
-import {createFileRoute} from "@tanstack/react-router";
+import {createFileRoute, Link} from "@tanstack/react-router";
+import {useQuery} from "@tanstack/react-query";
 import {useEffect, useId, useRef, useState} from "react";
 import {Button} from "@/lib/client/components/ui/button";
 import {handleServerFormErrors} from "@/lib/client/forms";
-import {Camera, ImageIcon, RotateCcw} from "lucide-react";
+import {Camera, ImageIcon, Link2, RotateCcw} from "lucide-react";
+import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import {Separator} from "@/lib/client/components/ui/separator";
 import {Card, CardFooter} from "@/lib/client/components/ui/card";
 import {RadioGroup} from "@/lib/client/components/ui/radio-group";
@@ -23,6 +25,7 @@ import {RadioOptionCard} from "@/lib/client/components/forms/RadioOptionCard";
 import {ImageCropperDialog} from "@/lib/client/components/user-settings/ImageCropper";
 import {SettingsUnsavedBar} from "@/lib/client/components/user-settings/SettingsUnsavedBar";
 import {useGeneralSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
+import {ownSharedLinksOptions} from "@/lib/client/react-query/query-options/shared-links.options";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/profile")({
@@ -97,6 +100,7 @@ function ProfileSettingsPage() {
 
     const watchedPrivacy = useWatch({ control: form.control, name: "privacy" });
     const watchedUsername = useWatch({ control: form.control, name: "username" });
+    const sharedLinksCount = useQuery(ownSharedLinksOptions).data?.length ?? 0;
 
     useEffect(() => {
         const urls = previewUrlsRef.current;
@@ -324,6 +328,20 @@ function ProfileSettingsPage() {
                                 </Field>
                             )}
                         />
+
+                        {sharedLinksCount > 0 &&
+                            <Alert variant="branded">
+                                <Link2/>
+                                <AlertDescription className="text-xs">
+                                    You have <b>{sharedLinksCount}</b> active secret {sharedLinksCount === 1 ? "share link" : "share links"}.
+                                    Changing profile visibility does not revoke them —{" "}
+                                    <Link to="/settings/shared-links" className="font-medium text-foreground">
+                                        manage shared links
+                                    </Link>
+                                    .
+                                </AlertDescription>
+                            </Alert>
+                        }
                     </section>
                 </FieldSet>
 

@@ -1,28 +1,29 @@
 import {useEffect, useState} from "react";
 import {Tag} from "lucide-react";
+import {getThemeColor} from "@/lib/client/theme";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {getMediaSortLabel} from "@/lib/utils/media/sorting";
+import {calculateMediaLevel} from "@/lib/utils/media/level";
 import {Header} from "@/lib/client/components/media/base/Header";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
-import {getThemeColor} from "@/lib/client/theme";
-import {calculateMediaLevel} from "@/lib/utils/media/level";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {MediaGrid} from "@/lib/client/components/media/base/MediaGrid";
 import MediaTable from "@/lib/client/components/media/base/MediaTable";
 import {TagsDialog} from "@/lib/client/components/media/base/TagsDialog";
+import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
+import {ShareListButton} from "@/lib/client/components/lists/ShareListDialog";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
+import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 import {MediaListArgs, mediaListSearchSchema, mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
-import {EMPTY_ADVANCED_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({
@@ -145,16 +146,25 @@ function TrackingListPage() {
                 onSortChange={({ sorting }) => void handleFilterChange({ sorting })}
                 onStatusChange={({ status }) => void handleFilterChange({ status })}
                 trailing={
-                    <QuickActions username={username} mediaType={mediaType}>
+                    <>
                         {isCurrent &&
-                            <DropdownMenuGroup>
-                                <DropdownMenuItem onClick={() => setManageTagsOpen(true)}>
-                                    <Tag/>
-                                    Manage tags
-                                </DropdownMenuItem>
-                            </DropdownMenuGroup>
+                            <ShareListButton
+                                title={`${capitalize(mediaType)} list`}
+                                target={{ targetKind: "tracking", mediaType }}
+                                canonicalPath={`/lists/tracking/${mediaType}/${username}`}
+                            />
                         }
-                    </QuickActions>
+                        <QuickActions username={username} mediaType={mediaType}>
+                            {isCurrent &&
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem onClick={() => setManageTagsOpen(true)}>
+                                        <Tag/>
+                                        Manage tags
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
+                            }
+                        </QuickActions>
+                    </>
                 }
             />
 

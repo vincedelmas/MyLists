@@ -1,15 +1,15 @@
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import type {CommunitySearch} from "@/lib/schemas";
-import {List, ListOrdered, Pin} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";
+import {Link2, List, ListOrdered, Pin} from "lucide-react";
+import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {ActionsMenu} from "@/lib/client/components/general/ActionsMenu";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {ListCoverStrip} from "@/lib/client/components/lists/ListCoverStrip";
 import {OverflowBadges} from "@/lib/client/components/general/OverflowBadges";
 import type {CollectionSummaryData} from "@/lib/client/react-query/query-options";
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
-import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {createMediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
@@ -17,26 +17,32 @@ import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} f
 
 
 interface CollectionCardProps {
+    isShared?: boolean;
     showOwner?: boolean;
     collection: CollectionSummaryData;
     communitySearch?: CommunitySearch;
 }
 
 
-export const CollectionCard = ({ collection, communitySearch, showOwner = true }: CollectionCardProps) => {
+export const CollectionCard = ({ collection, communitySearch, showOwner = true, isShared = false }: CollectionCardProps) => {
     const canManage = collection.capabilities.edit || collection.capabilities.delete;
-    const manageCollectionActions = canManage &&
+    const manageCollectionActions = canManage && (
         <ActionsMenu label={`Actions for ${collection.title}`}>
-            <CollectionActions collection={collection} capabilities={collection.capabilities} fromCommunity={communitySearch}/>
-        </ActionsMenu>;
+            <CollectionActions
+                collection={collection}
+                fromCommunity={communitySearch}
+                capabilities={collection.capabilities}
+            />
+        </ActionsMenu>
+    );
 
     return (
-        <Card className={cn(navigationCardClassName, "relative min-w-0 gap-0 py-0 sm:flex-row")} role="article" aria-label={collection.title}>
+        <Card role="article" className={cn(navigationCardClassName, "relative min-w-0 gap-0 py-0 sm:flex-row")} aria-label={collection.title}>
             <Link
                 to="/lists/collections/$collectionId"
+                aria-label={`Open ${collection.title}`}
                 params={{ collectionId: collection.id }}
                 search={{ fromCommunity: communitySearch }}
-                aria-label={`Open ${collection.title}`}
                 className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             />
             <ListCoverStrip
@@ -53,6 +59,12 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true }
                             <Pin
                                 aria-label="Pinned to profile"
                                 className="size-3.5 shrink-0 fill-brand/20 text-brand"
+                            />
+                        }
+                        {isShared &&
+                            <Link2
+                                aria-label="Shared via link"
+                                className="size-3.5 shrink-0 text-brand"
                             />
                         }
                         <span className="truncate">

@@ -2,6 +2,7 @@ import {
     CircleUserRound,
     Download,
     LayoutGrid,
+    Link2,
     Plug,
     ShieldCheck,
     SlidersHorizontal,
@@ -14,6 +15,7 @@ type SettingsRoutePath =
     | "/settings/profile"
     | "/settings/showcase"
     | "/settings/lists"
+    | "/settings/shared-links"
     | "/settings/imports"
     | "/settings/data"
     | "/settings/security"
@@ -65,6 +67,13 @@ export const SETTINGS_NAV_GROUPS: readonly SettingsNavGroup[] = [
                 label: "Lists & Display",
                 icon: SlidersHorizontal,
                 keywords: "settings content lists media types activate ratings score feeling notifications view search",
+            },
+            {
+                id: "shared-links",
+                icon: Link2,
+                to: "/settings/shared-links",
+                label: "Shared Links",
+                keywords: "settings share links secret url revoke public read-only collections dynamic tracking lists",
             },
             {
                 icon: Upload,

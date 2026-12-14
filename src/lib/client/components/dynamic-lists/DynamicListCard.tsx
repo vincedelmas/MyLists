@@ -1,4 +1,4 @@
-import {Pin} from "lucide-react";
+import {Link2, Pin} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {useQuery} from "@tanstack/react-query";
@@ -6,18 +6,18 @@ import type {MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {ActionsMenu} from "@/lib/client/components/general/ActionsMenu";
 import {ListCoverStrip} from "@/lib/client/components/lists/ListCoverStrip";
+import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
-import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {dynamicListSummaryOptions, type DynamicListRecord, type DynamicListSummary} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 
 
-type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonly MediaType[] }
+type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonly MediaType[]; isShared?: boolean }
     & ({ isOwner?: true; preview?: DynamicListSummary } | { isOwner: boolean; preview: DynamicListSummary });
 
 
-export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, preview: suppliedPreview }: DynamicListCardProps) => {
+export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, isShared = false, preview: suppliedPreview }: DynamicListCardProps) => {
     const previewQuery = useQuery({ ...dynamicListSummaryOptions(view.spec), enabled: isOwner && suppliedPreview === undefined });
 
     const preview = suppliedPreview ?? previewQuery.data;
@@ -43,6 +43,12 @@ export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, previe
                     <CardTitle className="flex min-w-0 items-center gap-2">
                         {view.profilePosition !== null &&
                             <Pin className="size-3.5 shrink-0 fill-brand/20 text-brand"/>
+                        }
+                        {isShared &&
+                            <Link2
+                                aria-label="Shared via link"
+                                className="size-3.5 shrink-0 text-brand"
+                            />
                         }
                         <span className="truncate">
                             {view.spec.title}

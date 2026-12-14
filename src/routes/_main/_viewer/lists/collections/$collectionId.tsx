@@ -14,15 +14,17 @@ import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {postRecordCollectionView} from "@/lib/server/functions/collections";
-import {collectionBrowseSearchSchema, collectionIdSchema, parseRouteParams} from "@/lib/schemas";
+import {ShareListButton} from "@/lib/client/components/lists/ShareListDialog";
+import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
 import {ArrowLeft, Copy, Heart, Layers3, List, ListOrdered, Pin} from "lucide-react";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {useMutation, useQuery, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
+import {collectionBrowseSearchSchema, collectionIdSchema, parseRouteParams} from "@/lib/schemas";
+import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 import {
     collectionDetailsReadOptions,
     collectionDetailsReadQueryKey,
@@ -36,7 +38,6 @@ import {
     getAvailableMediaStatuses,
     MEDIA_BROWSE_LIBRARY_OPTIONS,
 } from "@/lib/client/components/media/browse/media-browse.config";
-import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 import {
     CLEARED_PERSONAL_COMMON_FILTERS,
     EMPTY_ADVANCED_FILTERS,
@@ -243,23 +244,33 @@ function CollectionViewer() {
                     onSearchChange={searchInput.handleInputChange}
                     onGridClick={() => navigate({ replace: true, search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }) })}
                     trailing={
-                        <QuickActions mediaType={filters.mediaType} username={collection.ownerName}>
-                            {(currentUser?.id === collection.ownerId || capabilities.edit || capabilities.delete) &&
-                                <CollectionActions
-                                    collection={collection}
-                                    capabilities={capabilities}
-                                    fromCommunity={fromCommunity}
-                                    onDeleted={() => {
-                                        if (fromCommunity) {
-                                            void navigate({ to: "/collections/discover", search: fromCommunity });
-                                        }
-                                        else {
-                                            void navigate({ to: "/lists/$username", params: { username: collection.ownerName } });
-                                        }
-                                    }}
+                        <>
+                            {currentUser?.id === collection.ownerId &&
+                                <ShareListButton
+                                    title={collection.title}
+                                    collectionPrivacy={collection.privacy}
+                                    canonicalPath={`/lists/collections/${collection.id}`}
+                                    target={{ targetKind: "collection", collectionId: collection.id }}
                                 />
                             }
-                        </QuickActions>
+                            <QuickActions mediaType={filters.mediaType} username={collection.ownerName}>
+                                {(currentUser?.id === collection.ownerId || capabilities.edit || capabilities.delete) &&
+                                    <CollectionActions
+                                        collection={collection}
+                                        capabilities={capabilities}
+                                        fromCommunity={fromCommunity}
+                                        onDeleted={() => {
+                                            if (fromCommunity) {
+                                                void navigate({ to: "/collections/discover", search: fromCommunity });
+                                            }
+                                            else {
+                                                void navigate({ to: "/lists/$username", params: { username: collection.ownerName } });
+                                            }
+                                        }}
+                                    />
+                                }
+                            </QuickActions>
+                        </>
                     }
                     selects={[
                         ...(availableMediaTypes.length > 1 || filters.mediaType !== undefined ? [

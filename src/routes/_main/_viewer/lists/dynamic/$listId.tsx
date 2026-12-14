@@ -1,6 +1,7 @@
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Layers3, PencilLine, Pin} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";
+import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
@@ -12,17 +13,17 @@ import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {ShareListButton} from "@/lib/client/components/lists/ShareListDialog";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {DynamicListResults} from "@/lib/client/components/dynamic-lists/DynamicListResults";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
-import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
-import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
-import {dynamicListIdParamSchema, dynamicListSearchSchema, type DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
+import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
+import {dynamicListIdParamSchema, dynamicListSearchSchema, type DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
+import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/lib/client/components/media/browse/media-browse.config";
 import {
     EMPTY_ADVANCED_FILTERS,
     pruneFiltersForMediaTypes,
@@ -163,15 +164,24 @@ function DynamicListPage() {
                     searchLabel="Search this dynamic list"
                     searchPlaceholder="Search within this list..."
                     trailing={
-                        <QuickActions username={owner.username} mediaType={filters.mediaType}>
+                        <>
                             {isOwner &&
-                                <DynamicListActions
-                                    view={view}
-                                    search={{ page, view: displayOverride, ...filters }}
-                                    onDeleted={() => void navigate({ to: "/lists/$username", params: { username: owner.username } })}
+                                <ShareListButton
+                                    title={view.spec.title}
+                                    canonicalPath={`/lists/dynamic/${view.id}`}
+                                    target={{ targetKind: "dynamic", dynamicListId: view.id }}
                                 />
                             }
-                        </QuickActions>
+                            <QuickActions username={owner.username} mediaType={filters.mediaType}>
+                                {isOwner &&
+                                    <DynamicListActions
+                                        view={view}
+                                        search={{ page, view: displayOverride, ...filters }}
+                                        onDeleted={() => void navigate({ to: "/lists/$username", params: { username: owner.username } })}
+                                    />
+                                }
+                            </QuickActions>
+                        </>
                     }
                     selects={[
                         ...(mediaTypes.length > 1 || filters.mediaType !== undefined ? [

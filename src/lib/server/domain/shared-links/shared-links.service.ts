@@ -1,5 +1,6 @@
 import {randomBytes} from "node:crypto";
 import {and, desc, eq} from "drizzle-orm";
+import type {MediaType} from "@/lib/utils/enums";
 import {notFound} from "@tanstack/react-router";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {FormattedError} from "@/lib/utils/error-classes";
@@ -8,8 +9,8 @@ import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
 import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
-import type {DynamicListRuntimeFilters} from "@/lib/schemas/dynamic-lists.schema";
 import type {MediaListDataByType} from "@/lib/server/domain/media/media-list.types";
+import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {getActiveMediaTypes, resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {dynamicListsRepository} from "@/lib/server/domain/dynamic-lists/dynamic-lists.repository";
@@ -172,12 +173,42 @@ export class SharedLinksService {
         if (resolved.kind === "dynamic") {
             const { page = 1, display: _display, sorting, ...rest } = filters;
             const runtimeFilters: DynamicListRuntimeFilters = { ...rest, sorting: parseBrowseSortKey(sorting) };
+            const activeSet = new Set(resolved.activeMediaTypes);
+            const scopedActiveTypes = resolved.view.spec.mediaTypes === "all"
+                ? resolved.activeMediaTypes
+                : resolved.activeMediaTypes.filter(type => resolved.view.spec.mediaTypes.includes(type));
+
+            const rawMediaFilters = resolved.view.spec.filters.mediaFilters;
+            const activeMediaFilters = rawMediaFilters
+                ? Object.fromEntries(
+                    Object.entries(rawMediaFilters).filter(([type]) => activeSet.has(type as MediaType)),
+                ) as DynamicListSpec["filters"]["mediaFilters"]
+                : undefined;
+
+            const activeTagIds = new Set(
+                Object.values(activeMediaFilters ?? {})
+                    .flatMap(entry => entry.tagRules ?? [])
+                    .flatMap(rule => [...(rule.tags ?? []), ...(rule.excludeTags ?? [])]),
+            );
+
+            const publicView = {
+                tagNames: Object.fromEntries(
+                    Object.entries(resolved.view.tagNames).filter(([id]) => activeTagIds.has(Number(id))),
+                ),
+                spec: {
+                    ...resolved.view.spec,
+                    filters: {
+                        ...resolved.view.spec.filters,
+                        mediaFilters: activeMediaFilters && Object.keys(activeMediaFilters).length > 0 ? activeMediaFilters : undefined,
+                    },
+                },
+            };
 
             return {
+                view: publicView,
                 kind: "dynamic" as const,
-                activeMediaTypes: resolved.activeMediaTypes,
+                activeMediaTypes: scopedActiveTypes,
                 owner: { username: resolved.owner.username },
-                view: { spec: resolved.view.spec, tagNames: resolved.view.tagNames },
                 results: getDynamicListResults(resolved.owner.id, resolved.view.spec, { page, filters: runtimeFilters }),
             };
         }
@@ -209,10 +240,15 @@ export class SharedLinksService {
         const { id: _id, ...publicCollection } = resolved.collection;
 
         return {
-            results,
             kind: "collection" as const,
             collection: publicCollection,
             owner: { username: resolved.owner.username },
+            results: {
+                ...results,
+                items: results.items.map(({ mediaId, mediaName, mediaCover, orderIndex, mediaType, annotation, releaseDate }) => ({
+                    mediaId, mediaName, mediaCover, orderIndex, mediaType, annotation, releaseDate,
+                })),
+            },
         };
     }
 

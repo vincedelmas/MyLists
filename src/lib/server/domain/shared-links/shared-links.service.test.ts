@@ -168,6 +168,8 @@ describe("shared links service & persistence", () => {
             expect(collectionRes.collection).not.toHaveProperty("id");
             expect(collectionRes.collection).not.toHaveProperty("ownerPrivacy");
             expect(collectionRes.results.items).toHaveLength(1);
+            expect(collectionRes.results.items[0]).not.toHaveProperty("collectionId");
+            expect(collectionRes.results.items[0]).not.toHaveProperty("inUserList");
         }
 
         // Cross-media-type filter search probing with a Games token must fail with notFound
@@ -214,5 +216,70 @@ describe("shared links service & persistence", () => {
         expect(findToken(trackingLink.token)?.id).toBe(trackingLink.id);
         dbContext.db.delete(schema.user).where(eq(schema.user.id, 1)).run();
         expect(findToken(trackingLink.token)).toBeUndefined();
+    });
+
+    it("scopes active media types and redacts inactive list rules and tags on shared dynamic lists", async () => {
+        const gameTag = dbContext.db.insert(schema.mediaTags).values({
+            userId: 1,
+            name: "Secret Backlog",
+            mediaType: MediaType.GAMES,
+        }).returning({ id: schema.mediaTags.id }).get();
+
+        const movieTag = dbContext.db.insert(schema.mediaTags).values({
+            userId: 1,
+            name: "Sci-Fi Picks",
+            mediaType: MediaType.MOVIES,
+        }).returning({ id: schema.mediaTags.id }).get();
+
+        const moviesOnlyView = dynamicListsRepository.create(1, {
+            ...dynamicSpec,
+            mediaTypes: [MediaType.MOVIES],
+            filters: { mediaFilters: { [MediaType.MOVIES]: { tagRules: [{ tags: [movieTag.id] }] } } },
+        });
+        const mixedView = dynamicListsRepository.create(1, {
+            ...dynamicSpec,
+            mediaTypes: "all",
+            filters: {
+                mediaFilters: {
+                    [MediaType.MOVIES]: { tagRules: [{ tags: [movieTag.id] }] },
+                    [MediaType.GAMES]: { tagRules: [{ tags: [gameTag.id] }] },
+                },
+            },
+        });
+
+        const moviesOnlyLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: moviesOnlyView.id });
+        const mixedLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: mixedView.id });
+
+        // Movies-only dynamic list must not reveal that Games is also active on the private profile
+        const moviesOnlyRes = await service.getSharedList(moviesOnlyLink.token, {});
+        expect(moviesOnlyRes.kind).toBe("dynamic");
+        if (moviesOnlyRes.kind === "dynamic") {
+            expect(moviesOnlyRes.activeMediaTypes).toEqual([MediaType.MOVIES]);
+        }
+
+        // Probing a media type excluded from the dynamic list returns empty results
+        const excludedSearch = await service.searchSharedListFilters({
+            token: moviesOnlyLink.token,
+            mediaType: MediaType.GAMES,
+            field: "companies",
+            query: "valve",
+        });
+        expect(excludedSearch).toEqual([]);
+
+        // Deactivating Games must redact its rules and tag names from shared dynamic lists
+        dbContext.db.update(schema.userMediaSettings)
+            .set({ active: false })
+            .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.GAMES)))
+            .run();
+
+        const mixedRes = await service.getSharedList(mixedLink.token, {});
+        expect(mixedRes.kind).toBe("dynamic");
+        if (mixedRes.kind === "dynamic") {
+            expect(mixedRes.activeMediaTypes).toEqual([MediaType.MOVIES]);
+            expect(mixedRes.view.spec.filters.mediaFilters?.[MediaType.GAMES]).toBeUndefined();
+            expect(mixedRes.view.spec.filters.mediaFilters?.[MediaType.MOVIES]).toBeDefined();
+            expect(mixedRes.view.tagNames[gameTag.id]).toBeUndefined();
+            expect(mixedRes.view.tagNames[movieTag.id]).toBe("Sci-Fi Picks");
+        }
     });
 });

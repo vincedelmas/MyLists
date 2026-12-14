@@ -155,6 +155,8 @@ describe("shared links service & persistence", () => {
         expect(dynamicRes.kind).toBe("dynamic");
         if (dynamicRes.kind === "dynamic") {
             expect(dynamicRes.view.spec.title).toBe("Favorite Movies");
+            expect(dynamicRes.view).not.toHaveProperty("id");
+            expect(dynamicRes.view).not.toHaveProperty("profilePosition");
         }
 
         const collectionRes = await service.getSharedList(collectionLink.token, {
@@ -163,6 +165,7 @@ describe("shared links service & persistence", () => {
         expect(collectionRes.kind).toBe("collection");
         if (collectionRes.kind === "collection") {
             expect(collectionRes.collection.title).toBe("Only Me Ranked");
+            expect(collectionRes.collection).not.toHaveProperty("id");
             expect(collectionRes.collection).not.toHaveProperty("ownerPrivacy");
             expect(collectionRes.results.items).toHaveLength(1);
         }

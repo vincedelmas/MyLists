@@ -1,15 +1,13 @@
 # Authorization rules
 
-This document is the short authorization contract for MyLists. `Actor` always means the current visitor, and an accepted follower
-relationship is directional:
+This document is the short authorization contract for MyLists. `Actor` always means the current visitor, and an accepted follower relationship is directional:
 if B follows private A, B may see A; A gains no access to B.
 
 Roles are hierarchical: `USER < MANAGER < ADMIN`. Ownership and accepted-follow relationships are evaluated separately from roles.
 
 ## Profiles
 
-Profile headers are public for every existing account. They contain only what is needed to render the header, including follow counts and
-active-list levels. Actual
+Profile headers are public for every existing account. They contain only what is needed to render the header, including follow counts and active-list levels. Actual
 follows/followers, lists, updates, statistics, achievements, the profile collection index, and other profile content use this matrix:
 
 <!-- contract:profile-access -->
@@ -27,8 +25,7 @@ follows/followers, lists, updates, statistics, achievements, the profile collect
 
 ## Activated media lists
 
-Activation is a publication boundary, not deletion. Inactive list data remains available to owner-only history and management flows, but it
-must not be returned or used by
+Activation is a publication boundary, not deletion. Inactive list data remains available to owner-only history and management flows, but it must not be returned or used by
 profile/list and derived public features. Normal list endpoints do not give admins an activation bypass.
 
 <!-- contract:active-list-endpoints -->
@@ -61,8 +58,7 @@ The owner always has full access. Direct access for ordinary viewers is:
 | restricted | private       | deny      | deny  | allow             |
 | private    | any           | deny      | deny  | deny              |
 
-Public collections bypass the owner profile's privacy. Restricted collections inherit it. Private collections are owner-only for ordinary
-viewers.
+Public collections bypass the owner profile's privacy. Restricted collections inherit it. Private collections are owner-only for ordinary viewers.
 
 Moderation access is:
 
@@ -76,16 +72,14 @@ Moderation access is:
 
 - Managers cannot discover, inspect, edit, or delete private collections.
 - Admins can inspect and moderate every collection.
-- Dedicated quick add/remove actions remain owner-only. A full edit may replace items when the actor is otherwise allowed to edit the
-  collection.
+- Dedicated quick add/remove actions remain owner-only. A full edit may replace items when the actor is otherwise allowed to edit the collection.
 - Like and copy require authentication plus ordinary viewer access; moderation does not bypass interaction visibility.
 - Copies are private and owned by the copier.
 - Profile collection indexes show private collections only to the owner/admin.
 
 ## Activity, feeds, and taste matching
 
-Community media activity applies the profile matrix to each activity owner. Rows and aggregate statistics use the same filter, and inactive
-lists never contribute. Thus accepted
+Community media activity applies the profile matrix to each activity owner. Rows and aggregate statistics use the same filter, and inactive lists never contribute. Thus accepted
 followers see private activity, admins see all active activity, and managers receive no private bypass.
 
 The follows feed embedded on profile A contains updates by accounts A follows, but each update author is checked against the visitor:
@@ -116,29 +110,23 @@ Taste matching is also directional and uses the profile matrix for each candidat
 | enterAdminDashboard   | deny      | deny | deny    | allow |
 | manageFeatureRequests | deny      | deny | deny    | allow |
 
-Most admin operations additionally require the admin-password step-up cookie. Feature-request status/delete operations require the admin
-role only.
+Most admin operations additionally require the admin-password step-up cookie. Feature-request status/delete operations require the admin role only.
 
-Metadata refresh is authenticated: normal users have a cooldown and cannot refresh books; managers/admins bypass those restrictions.
-Updating the default book cover requires
+Metadata refresh is authenticated: normal users have a cooldown and cannot refresh books; managers/admins bypass those restrictions. Updating the default book cover requires
 authentication. External-media resolution is currently public.
 
 ## Intentional visibility exceptions and defaults
 
 - User search returns basic header data for every account privacy.
-- Hall of Fame entries and rankings are public for every account privacy. Inactive media types remain identifiable as inactive, but their
-  retained time spent is redacted.
+- Hall of Fame entries and rankings are public for every account privacy. Inactive media types remain identifiable as inactive, but their retained time spent is redacted.
 - A public collection owned by a private account is directly public even when the owner's profile collection index is inaccessible.
-- An active shared link (`/share/$token`) grants anonymous read-only access to the single targeted tracking list, dynamic list, or
-  collection, bypassing profile and collection privacy for that resource only. It never grants access to the owner's profile, other lists,
-  or mutations, and still respects the activated-list publication boundary (`active = false` returns not found).
+- An active shared link (`/share/$token`) grants anonymous read-only access to the single targeted tracking list, dynamic list, or collection, bypassing profile and collection privacy for that resource only. It never grants access to the owner's profile, other lists, or mutations, and still respects the activated-list publication boundary (`active = false` returns not found).
 - The default profile privacy is restricted.
 - The default collection privacy is private.
 
 ## Keeping this document correct
 
-`README.test.ts` parses the contract tables above and evaluates the real profile, collection, and global-capability policies. It also
-verifies that every documented list function
+`README.test.ts` parses the contract tables above and evaluates the real profile, collection, and global-capability policies. It also verifies that every documented list function
 uses its documented activation middleware. Contextual SQL behavior is covered by `scopes/visibility.scope.test.ts`,
 `community-activity-visibility.test.ts`, and
 `disabled-media-visibility.test.ts`.

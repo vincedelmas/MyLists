@@ -2,15 +2,12 @@ import * as z from "zod";
 import {sanitizeMediaRangeFilters} from "@/lib/schemas/media-filters.schema";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 import {mediaBrowseFiltersBaseSchema, mediaBrowseSafeSearchShape} from "@/lib/schemas/media-browse.schema";
-import {mediaTypeFieldSchema, paginationSchema, positiveIntFieldSchema, sortingFieldSchema} from "@/lib/schemas/common.schema";
-
-
-const SHARED_LINK_TARGET_KINDS = ["tracking", "dynamic", "collection"] as const;
+import {coercedPositiveIntFieldSchema, mediaTypeFieldSchema, positiveIntFieldSchema, sortingFieldSchema} from "@/lib/schemas/common.schema";
 
 
 export type SharedLinkTarget = z.infer<typeof sharedLinkTargetSchema>;
 export type SharedListSearch = z.infer<typeof sharedListSearchSchema>;
-export type SharedLinkTargetKind = (typeof SHARED_LINK_TARGET_KINDS)[number];
+export type SharedLinkTargetKind = SharedLinkTarget["targetKind"];
 export type SharedListFilterSearch = z.infer<typeof sharedListFilterSearchSchema>;
 
 
@@ -31,8 +28,8 @@ export const sharedLinkTargetSchema = z.discriminatedUnion("targetKind", [
 export const sharedListSearchSchema = z.object({
     ...mediaBrowseSafeSearchShape,
     sorting: sortingFieldSchema,
-    page: paginationSchema.shape.page,
     display: z.enum(["grid", "table"]).optional().catch(undefined),
+    page: coercedPositiveIntFieldSchema.max(100_000).optional().catch(undefined),
     mediaType: mediaBrowseFiltersBaseSchema.shape.mediaType.catch(undefined),
 }).transform(sanitizeMediaRangeFilters);
 

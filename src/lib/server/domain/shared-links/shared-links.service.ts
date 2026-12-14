@@ -156,7 +156,7 @@ export class SharedLinksService {
 
         if (resolved.kind === "tracking") {
             const { display: _display, mediaType: _mediaType, ...listArgs } = filters;
-            const args: MediaListArgs = { ...listArgs, hideCommon: undefined };
+            const args: MediaListArgs = listArgs;
             const results = await this.mediaRegistry
                 .get(resolved.mediaType)
                 .getMediaList(undefined, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
@@ -171,13 +171,13 @@ export class SharedLinksService {
 
         if (resolved.kind === "dynamic") {
             const { page = 1, display: _display, sorting, ...rest } = filters;
-            const runtimeFilters: DynamicListRuntimeFilters = { ...rest, hideCommon: undefined, sorting: parseBrowseSortKey(sorting) };
+            const runtimeFilters: DynamicListRuntimeFilters = { ...rest, sorting: parseBrowseSortKey(sorting) };
 
             return {
-                view: resolved.view,
                 kind: "dynamic" as const,
                 activeMediaTypes: resolved.activeMediaTypes,
                 owner: { username: resolved.owner.username },
+                view: { spec: resolved.view.spec, tagNames: resolved.view.tagNames },
                 results: getDynamicListResults(resolved.owner.id, resolved.view.spec, { page, filters: runtimeFilters }),
             };
         }
@@ -206,10 +206,12 @@ export class SharedLinksService {
             },
         );
 
+        const { id: _id, ...publicCollection } = resolved.collection;
+
         return {
             results,
             kind: "collection" as const,
-            collection: resolved.collection,
+            collection: publicCollection,
             owner: { username: resolved.owner.username },
         };
     }

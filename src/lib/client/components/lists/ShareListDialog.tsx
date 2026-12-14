@@ -17,6 +17,7 @@ import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Copy, ExternalLink, Info, Link2, Share2, Trash2} from "lucide-react";
 import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import type {SharedLinkTarget, SharedLinkTargetKind} from "@/lib/schemas/shared-links.schema";
+import {Field, FieldContent, FieldDescription, FieldLabel} from "@/lib/client/components/ui/field";
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from "@/lib/client/components/ui/input-group";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 import {findMatchingSharedLink, ownSharedLinksOptions} from "@/lib/client/react-query/query-options/shared-links.options";
@@ -185,27 +186,31 @@ export const ShareListDialog = ({ open, onOpenChange, target, title, collectionP
                             </div>
                             :
                             <div className="flex min-w-0 flex-col gap-4">
-                                <div className="flex min-w-0 items-start justify-between gap-4 rounded-lg border bg-card p-3.5">
-                                    <div className="min-w-0 space-y-1">
-                                        <label htmlFor={toggleId} className="text-sm font-medium text-foreground">
+                                <Field
+                                    orientation="horizontal"
+                                    data-disabled={isMutating}
+                                    className="min-w-0 justify-between gap-4 rounded-lg border bg-card p-3.5"
+                                >
+                                    <FieldContent className="min-w-0">
+                                        <FieldLabel htmlFor={toggleId} className="cursor-pointer">
                                             Share via secret link
-                                        </label>
-                                        <p className="text-xs text-muted-foreground">
+                                        </FieldLabel>
+                                        <FieldDescription id={`${toggleId}-description`}>
                                             Anyone with this link can view this list in read-only mode, even without a MyLists account.
-                                        </p>
-                                    </div>
+                                        </FieldDescription>
+                                    </FieldContent>
                                     <Switch
                                         id={toggleId}
                                         className="shrink-0"
                                         disabled={isMutating}
                                         checked={Boolean(activeLink)}
-                                        aria-label="Enable secret share link"
+                                        aria-describedby={`${toggleId}-description`}
                                         onCheckedChange={(checked) => {
                                             if (checked) enableMutation.mutate(target);
                                             else if (activeLink) revokeMutation.mutate(activeLink.id);
                                         }}
                                     />
-                                </div>
+                                </Field>
 
                                 {activeLink && shareUrl &&
                                     <div className="flex min-w-0 flex-col gap-3">

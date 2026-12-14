@@ -68,7 +68,6 @@ function SharedListPage() {
                 isGrid={isGrid}
                 isCurrent={false}
                 isConnected={false}
-                showEmptyState={true}
                 allowHideCommon={false}
                 results={data.results}
                 filters={trackingFilters}
@@ -129,7 +128,6 @@ function SharedListPage() {
 
     return (
         <CollectionView
-            readOnly={true}
             isGrid={isGrid}
             filters={filters}
             isConnected={false}

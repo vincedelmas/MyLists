@@ -17,6 +17,6 @@ export const useRevokeSharedLinkMutation = createMutationHook(
     (id: number) => postRevokeSharedLink({ data: { id } }), {
         invalidation: "none",
         mutationKey: ["shared-links", "revoke"],
-        invalidateKeys: [ownSharedLinksQueryKey],
         successToastMessage: "Share link revoked.",
+        invalidateKeys: [ownSharedLinksQueryKey, ["shared-list"], ["shared-list-filters"]],
     });

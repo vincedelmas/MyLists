@@ -102,7 +102,7 @@ function CollectionViewer() {
                     asideLabel="In this collection"
                     asideValue={<>{formatNumber(collection.itemsCount)} media</>}
                     title={
-                        <span className="flex items-center gap-2 wrap:anywhere">
+                        <span className="flex items-center gap-2 wrap-anywhere">
                             {collection.profilePosition !== null && <Pin aria-hidden="true" className="size-5 shrink-0 fill-brand/20 text-brand"/>}
                             {isOwner && isShared && <SharedLinkIcon className="size-5"/>}
                             {collection.title}

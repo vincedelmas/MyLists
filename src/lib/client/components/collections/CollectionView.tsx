@@ -49,7 +49,6 @@ interface CollectionViewItem {
 interface CollectionViewProps<TQueryKey extends QueryKey> {
     isGrid: boolean;
     header: ReactNode;
-    readOnly?: boolean;
     isConnected: boolean;
     trailing?: ReactNode;
     children?: ReactNode;
@@ -80,7 +79,7 @@ interface CollectionViewProps<TQueryKey extends QueryKey> {
 
 export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionViewProps<TQueryKey>) => {
     const {
-        isGrid, header, readOnly = false, isConnected, trailing, children, metaBadges,
+        isGrid, header, isConnected, trailing, children, metaBadges,
         metaActions, onToggleGrid, onEdited, onPageChange, filters, activeMediaTypes,
         searchSource, filterOptionsQuery, collection, results,
     } = props;
@@ -94,15 +93,15 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
         ? availableMediaTypes.filter(type => type === browseInputFilters.mediaType)
         : availableMediaTypes;
 
-    const personal = !readOnly && isConnected && browseInputFilters.library !== "out";
-    const showTrackingControls = !readOnly && isConnected && browseInputFilters.library === "in";
+    const personal = isConnected && browseInputFilters.library !== "out";
+    const showTrackingControls = isConnected && browseInputFilters.library === "in";
 
     const browse = useBrowseFilters({
         personal,
         allowHideCommon: false,
         filters: browseInputFilters,
         scopeTypes: selectedMediaTypes,
-        includeStatus: !readOnly && !showTrackingControls,
+        includeStatus: !showTrackingControls,
     });
 
     const filterOptions = useQuery({
@@ -150,7 +149,7 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
             search: undefined,
             sorting: undefined,
             mediaType: undefined,
-            ...(!readOnly && { library: undefined }),
+            ...(isConnected && { library: undefined }),
         });
     };
 
@@ -159,7 +158,6 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
             open={browse.open}
             personal={personal}
             searchSource={searchSource}
-            showActivityFilter={!readOnly}
             onApply={handleFilterChange}
             onOpenChange={browse.setOpen}
             filters={browse.scopedFilters}
@@ -195,7 +193,7 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
                                 });
                             }),
                         ] : []),
-                        ...(!readOnly && isConnected ? [{
+                        ...(isConnected ? [{
                             key: "library",
                             label: "Filter by library",
                             onChange: handleLibraryChange,
@@ -279,7 +277,7 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
                 :
                 <CollectionResults
                     onEdited={onEdited}
-                    isConnected={!readOnly && isConnected}
+                    isConnected={isConnected}
                     display={isGrid ? "grid" : "table"}
                     activeMediaTypes={activeMediaTypes}
                     items={results.items.map(item => ({

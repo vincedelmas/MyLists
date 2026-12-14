@@ -5,7 +5,6 @@ import {Button} from "@/lib/client/components/ui/button";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
@@ -104,10 +103,8 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
     };
 
     const handleFiltersReset = () => {
-        const { hideCommon, ...rest } = EMPTY_ADVANCED_FILTERS;
         void searchInput.updateFilters({
-            ...rest,
-            ...(allowHideCommon && { hideCommon }),
+            ...EMPTY_ADVANCED_FILTERS,
             page: 1,
             search: undefined,
             sorting: undefined,
@@ -166,7 +163,7 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
                             label: "Sort media",
                             items: sortingOptions,
                             value: results.sorting,
-                            onChange: value => handleFiltersChange({ sorting: value as MediaBrowseFilters["sorting"] }),
+                            onChange: value => handleFiltersChange({ sorting: value }),
                         },
                     ]}
                 />

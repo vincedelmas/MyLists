@@ -15,22 +15,22 @@ import {CollectionStats} from "@/lib/client/components/collections/CollectionSta
 import {createMediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
 import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
-import {SharedLinkIcon, ShareListDialog} from "@/lib/client/components/lists/ShareListDialog";
+import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
 
 interface CollectionCardProps {
-    isShared?: boolean;
     showOwner?: boolean;
     collection: CollectionSummaryData;
     communitySearch?: CommunitySearch;
 }
 
 
-export const CollectionCard = ({ collection, communitySearch, showOwner = true, isShared = false }: CollectionCardProps) => {
+export const CollectionCard = ({ collection, communitySearch, showOwner = true }: CollectionCardProps) => {
     const { currentUser } = useAuth();
     const [shareOpen, setShareOpen] = useState(false);
     const isOwner = currentUser?.id === collection.ownerId;
+    const isShared = useIsTargetShared({ targetKind: "collection", collectionId: collection.id }, isOwner);
     const canManage = isOwner || collection.capabilities.edit || collection.capabilities.delete;
     const manageCollectionActions = canManage && (
         <ActionsMenu label={`Actions for ${collection.title}`}>
@@ -72,8 +72,8 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true, 
                             }
                             {isShared && <SharedLinkIcon/>}
                             <span className="truncate">
-                            {collection.title}
-                        </span>
+                                {collection.title}
+                            </span>
                         </CardTitle>
                         <CardDescription>
                             {formatNumber(collection.itemsCount)} media
@@ -126,7 +126,7 @@ export const CollectionCard = ({ collection, communitySearch, showOwner = true, 
                     </CardContent>
                 </div>
             </Card>
-            {isOwner && shareOpen &&
+            {isOwner &&
                 <ShareListDialog
                     open={shareOpen}
                     title={collection.title}

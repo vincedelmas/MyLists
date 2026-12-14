@@ -27,9 +27,8 @@ interface TrackingListViewProps<TQueryKey extends QueryKey> {
     trailing?: ReactNode;
     children?: ReactNode;
     mediaType: MediaType;
-    isConnected?: boolean;
+    isConnected: boolean;
     filters: MediaListArgs;
-    showEmptyState?: boolean;
     allowHideCommon: boolean;
     onToggleGrid: () => void;
     searchSource: MediaFilterSearchSource;
@@ -43,7 +42,7 @@ interface TrackingListViewProps<TQueryKey extends QueryKey> {
 
 export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingListViewProps<TQueryKey>) => {
     const {
-        header, trailing, children, mediaType, isGrid, isCurrent, isConnected, showEmptyState = false,
+        header, trailing, children, mediaType, isGrid, isCurrent, isConnected,
         allowHideCommon, filters, results, filterOptionsQuery, searchSource, onToggleGrid,
     } = props;
 
@@ -67,11 +66,11 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
     };
 
     const handleResetFilters = () => {
-        const { hideCommon, ...rest } = EMPTY_ADVANCED_FILTERS;
-        void handleFilterChange({ ...rest, ...(allowHideCommon && { hideCommon }), search: undefined, sorting: undefined });
+        void handleFilterChange({ ...EMPTY_ADVANCED_FILTERS, search: undefined, sorting: undefined });
     };
 
     const hasCustomSort = results.pagination.sorting !== getMediaSortLabel(definition, definition.sorting.default);
+    const hasFilters = browse.activeCount > 0 || Boolean(filters.search?.trim()) || Boolean(filters.status?.length);
 
     const filterControl = (
         <MediaBrowseFilterMenu
@@ -119,7 +118,7 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
                 onRemove={(key, scope) => void handleFilterChange(browse.removeFilter(key, scope))}
             />
 
-            {showEmptyState && results.items.length === 0 ?
+            {results.items.length === 0 ?
                 <Empty className="border py-16">
                     <EmptyHeader>
                         <EmptyMedia variant="icon">
@@ -131,7 +130,9 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
                         <EmptyDescription>
                             {results.pagination.totalItems > 0
                                 ? "Go back to the first page to see the titles in this list."
-                                : "No titles match these filters."
+                                : hasFilters
+                                    ? "No titles match these filters."
+                                    : "No titles in this list yet."
                             }
                         </EmptyDescription>
                     </EmptyHeader>

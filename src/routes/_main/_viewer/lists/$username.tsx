@@ -3,7 +3,7 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {listsSearchSchema} from "@/lib/schemas/lists.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {buttonVariants} from "@/lib/client/components/ui/button";
-import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
+import {useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
@@ -16,7 +16,6 @@ import {CollectionCard} from "@/lib/client/components/collections/CollectionCard
 import {DynamicListCard} from "@/lib/client/components/dynamic-lists/DynamicListCard";
 import {TrackingListsSection} from "@/lib/client/components/lists/TrackingListsSection";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {ownSharedLinksOptions} from "@/lib/client/react-query/query-options/shared-links.options";
 import {Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 import {listsCollectionsOptions, userListViewsOptions} from "@/lib/client/react-query/query-options/lists.options";
 
@@ -66,11 +65,6 @@ function ListsPage() {
     const collections = collectionsQuery.data;
     const query = filters.search?.trim().toLocaleLowerCase() ?? "";
     const { presets, views, isOwner, canReadTracking, activeMediaTypes } = viewsQuery.data;
-
-    const ownSharedLinks = useQuery({ ...ownSharedLinksOptions, enabled: isOwner }).data;
-    const sharedMediaTypes = new Set(ownSharedLinks?.flatMap(link => (link.targetKind === "tracking" && link.mediaType ? [link.mediaType] : [])));
-    const sharedDynamicIds = new Set(ownSharedLinks?.flatMap(link => (link.targetKind === "dynamic" && link.dynamicListId ? [link.dynamicListId] : [])));
-    const sharedCollectionIds = new Set(ownSharedLinks?.flatMap(link => (link.targetKind === "collection" && link.collectionId ? [link.collectionId] : [])));
 
     const mediaItems = createMediaSelectItems(activeMediaTypes, { leading: "all", leadingLabel: "All types" });
 
@@ -147,11 +141,11 @@ function ListsPage() {
 
             {showPresets && (visiblePresets.length > 0 || showContinue) &&
                 <TrackingListsSection
+                    isOwner={isOwner}
                     username={username}
                     presets={visiblePresets}
                     showContinue={showContinue}
                     mediaType={filters.mediaType}
-                    sharedMediaTypes={sharedMediaTypes}
                 />
             }
 
@@ -200,7 +194,6 @@ function ListsPage() {
                                         isOwner={isOwner}
                                         preview={view.preview}
                                         activeMediaTypes={activeMediaTypes}
-                                        isShared={sharedDynamicIds.has(view.id)}
                                     />
                                 )}
                             </div>
@@ -263,7 +256,6 @@ function ListsPage() {
                                         showOwner={false}
                                         key={collection.id}
                                         collection={collection}
-                                        isShared={sharedCollectionIds.has(collection.id)}
                                     />
                                 )}
                             </div>

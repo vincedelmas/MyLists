@@ -16,7 +16,7 @@ import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/lib/types/media-list.types";
-import type {ScopedMediaFieldKey, ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
+import {stripPersonalScopedFilters, type ScopedMediaFieldKey, type ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
 import {isMultiValueMediaFilter, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import {CalendarDays, ChevronRight, Flag, Layers3, ListFilter, Plus, SlidersHorizontal, Star, Tag, X} from "lucide-react";
 import {getAvailableMediaStatuses, PERSONAL_FLAG_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
@@ -24,6 +24,7 @@ import {ActivityView, RangeView, SearchFacetView, StaticFacetView} from "@/lib/c
 import {FilterOptionRow, PopoverBackHeader, PopoverResetFooter} from "@/lib/client/components/media/browse/FilterPrimitives";
 import {
     type AdvancedBrowseFilters,
+    CLEARED_PERSONAL_COMMON_FILTERS,
     countAdvancedBrowseFilters,
     countScopedMediaFilters,
     getMediaFilterDefinitions,
@@ -74,10 +75,15 @@ export const useBrowseFilters = <TFilters extends MediaBrowseFilters & { hideCom
     const { filters, personal = true, includeStatus = false, allowHideCommon = false, scopeTypes } = options;
     const [open, setOpen] = useState(false);
 
+    const scopedMediaFilters = scopeTypes !== undefined
+        ? scopeMediaFiltersToTypes(filters.mediaFilters, scopeTypes)
+        : filters.mediaFilters;
+
     const scopedFilters: TFilters = {
         ...filters,
-        ...(scopeTypes !== undefined && {
-            mediaFilters: scopeMediaFiltersToTypes(filters.mediaFilters, scopeTypes),
+        ...(!personal && CLEARED_PERSONAL_COMMON_FILTERS),
+        ...((scopeTypes !== undefined || !personal) && {
+            mediaFilters: personal ? scopedMediaFilters : stripPersonalScopedFilters(scopedMediaFilters),
         }),
         ...(!allowHideCommon && filters.hideCommon !== undefined && { hideCommon: undefined }),
     };

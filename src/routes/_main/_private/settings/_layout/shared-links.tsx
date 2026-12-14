@@ -87,7 +87,7 @@ function SharedLinksSettingsPage() {
                                     key={link.id}
                                     className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
                                 >
-                                    <div className="min-w-0 space-y-1.5">
+                                    <div className="min-w-0 flex-1 space-y-1.5">
                                         <div className="flex flex-wrap items-center gap-2">
                                             {link.targetKind === "tracking" && link.mediaType &&
                                                 <MainThemeIcon type={link.mediaType} size={15}/>
@@ -121,7 +121,6 @@ function SharedLinksSettingsPage() {
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            disabled={revokeMutation.isPending}
                                             onClick={() => void copyUrlToClipboard(shareUrl)}
                                         >
                                             <Copy data-icon="inline-start"/>
@@ -134,14 +133,14 @@ function SharedLinksSettingsPage() {
                                                 target="_blank"
                                                 rel="noreferrer"
                                                 aria-label={`Open shared link for ${link.title}`}
-                                                className={buttonVariants({ variant: "outline", size: "icon" })}
+                                                className={buttonVariants({ variant: "outline", size: "icon-sm" })}
                                             >
                                                 <ExternalLink className="size-3.5"/>
                                             </a>
                                         }
 
                                         <LoadingButton
-                                            size="icon"
+                                            size="icon-sm"
                                             title="Revoke link"
                                             variant="destructiveGhost"
                                             disabled={revokeMutation.isPending}
@@ -163,11 +162,11 @@ function SharedLinksSettingsPage() {
 
 
 function TargetLink({ link, username }: { link: OwnSharedLinkItem; username: string }) {
-    const className = "truncate text-sm font-medium text-foreground transition-colors hover:text-brand";
+    const className = "max-w-full truncate text-sm font-medium text-foreground transition-colors hover:text-brand";
 
     if (link.targetKind === "tracking" && link.mediaType) {
         if (!link.isTargetActive) {
-            return <span className="truncate text-sm font-medium text-muted-foreground">{link.title}</span>;
+            return <span className="max-w-full truncate text-sm font-medium text-muted-foreground">{link.title}</span>;
         }
 
         return (

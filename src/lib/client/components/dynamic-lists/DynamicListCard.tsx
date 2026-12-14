@@ -7,7 +7,7 @@ import type {MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {ActionsMenu} from "@/lib/client/components/general/ActionsMenu";
 import {ListCoverStrip} from "@/lib/client/components/lists/ListCoverStrip";
-import {SharedLinkIcon, ShareListDialog} from "@/lib/client/components/lists/ShareListDialog";
+import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {navigationCardClassName} from "@/lib/client/components/general/NavigationArrow";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
@@ -15,12 +15,13 @@ import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} f
 import {dynamicListSummaryOptions, type DynamicListRecord, type DynamicListSummary} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 
 
-type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonly MediaType[]; isShared?: boolean }
+type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonly MediaType[] }
     & ({ isOwner?: true; preview?: DynamicListSummary } | { isOwner: boolean; preview: DynamicListSummary });
 
 
-export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, isShared = false, preview: suppliedPreview }: DynamicListCardProps) => {
+export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, preview: suppliedPreview }: DynamicListCardProps) => {
     const [shareOpen, setShareOpen] = useState(false);
+    const isShared = useIsTargetShared({ targetKind: "dynamic", dynamicListId: view.id }, isOwner);
     const previewQuery = useQuery({ ...dynamicListSummaryOptions(view.spec), enabled: isOwner && suppliedPreview === undefined });
 
     const preview = suppliedPreview ?? previewQuery.data;
@@ -50,8 +51,8 @@ export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, isShar
                             }
                             {isShared && <SharedLinkIcon/>}
                             <span className="truncate">
-                            {view.spec.title}
-                        </span>
+                                {view.spec.title}
+                            </span>
                         </CardTitle>
                         <CardDescription>
                             {countLabel}
@@ -78,7 +79,7 @@ export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, isShar
                     </CardContent>
                 </div>
             </Card>
-            {isOwner && shareOpen &&
+            {isOwner &&
                 <ShareListDialog
                     open={shareOpen}
                     title={view.spec.title}

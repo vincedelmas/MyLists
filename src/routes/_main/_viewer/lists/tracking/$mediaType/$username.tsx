@@ -71,6 +71,7 @@ function TrackingListPage() {
             isCurrent={isCurrent}
             mediaType={mediaType}
             results={apiData.results}
+            isConnected={!!currentUser}
             allowHideCommon={!isCurrent && !!currentUser}
             searchSource={{ type: "tracking", username }}
             filterOptionsQuery={listFiltersOptions(mediaType, username)}

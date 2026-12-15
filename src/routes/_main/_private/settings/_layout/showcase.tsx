@@ -101,7 +101,22 @@ function ProfileShowcasePage() {
                             control={form.control}
                             disabled={mutation.isPending}
                             label="Show Continue on my profile"
-                            description="Show your current media in your profile overview, for you and your visitors. Continue is always available from MyMedia."
+                            description="Show your current media in your profile overview, for you and your visitors.
+                            Continue is always available from MyMedia."
+                        />
+                    </section>
+
+                    <Separator/>
+
+                    <section className="space-y-4">
+                        <SectionHeader title="Media of the Year"/>
+                        <FormSwitchField
+                            name="showMediaOfYear"
+                            control={form.control}
+                            disabled={mutation.isPending}
+                            label="Show Media of the Year on my profile"
+                            description="Show your latest Media of the Year (MOTY) showcase in your profile overview.
+                            Your full yearly archive stays accessible from your profile."
                         />
                     </section>
 

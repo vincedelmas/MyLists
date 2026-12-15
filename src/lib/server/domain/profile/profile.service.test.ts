@@ -98,14 +98,18 @@ describe("profile customization", () => {
         highlights.overview.title = "My favorites";
         ProfileRepository.upsertProfileCustomSetting(1, "highlightedMedia", highlights);
         expect(await service.getContinueVisibility(1)).toBe(true);
+        expect(await service.getMediaOfYearVisibility(1)).toBe(true);
 
-        service.saveProfileCustomSettings(1, { ...highlights, showContinue: false });
+        service.saveProfileCustomSettings(1, { ...highlights, showContinue: false, showMediaOfYear: false });
         expect(await service.getContinueVisibility(1)).toBe(false);
+        expect(await service.getMediaOfYearVisibility(1)).toBe(false);
         expect(await service.getContinueVisibility(2)).toBe(true);
+        expect(await service.getMediaOfYearVisibility(2)).toBe(true);
         expect(await service.getHighlightedMediaSettings(1)).toEqual(highlights);
 
-        service.saveProfileCustomSettings(1, { ...highlights, showContinue: true });
+        service.saveProfileCustomSettings(1, { ...highlights, showContinue: true, showMediaOfYear: true });
         expect(await service.getContinueVisibility(1)).toBe(true);
+        expect(await service.getMediaOfYearVisibility(1)).toBe(true);
         expect(await service.getHighlightedMediaSettings(1)).toEqual(highlights);
     });
 
@@ -120,8 +124,10 @@ describe("profile customization", () => {
             ...highlights,
             overview: { ...highlights.overview, title: "Unsaved title" },
             showContinue: false,
+            showMediaOfYear: false,
         })).toThrow();
         expect(await service.getHighlightedMediaSettings(1)).toEqual(highlights);
         expect(await service.getContinueVisibility(1)).toBe(true);
+        expect(await service.getMediaOfYearVisibility(1)).toBe(true);
     });
 });

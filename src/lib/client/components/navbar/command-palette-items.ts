@@ -4,9 +4,9 @@ import type {useNavigate} from "@tanstack/react-router";
 import {SETTINGS_NAV_ITEMS} from "@/lib/client/components/user-settings/settings-nav";
 import {getActiveMediaSettings, resolveMediaTypeActive, type MediaListActivationSetting} from "@/lib/utils/media/list-activation";
 import {
-    Activity, Award, BarChart2, BookOpenCheck, BookPlus, Calendar, ChartNoAxesColumn, Clapperboard,
-    GitCompareArrows, LibraryBig, Lightbulb, ListOrdered, ListPlus, LogIn, Play, ShieldCheck, SlidersHorizontal,
-    TrendingUp, Trophy, User, UserPlus, UsersRound, Zap, type LucideIcon,
+    Activity, Award, BarChart2, BookOpenCheck, BookPlus, Calendar, ChartNoAxesColumn, Clapperboard, Crown, GitCompareArrows,
+    LibraryBig, Lightbulb, ListOrdered, ListPlus, LogIn, Play, ShieldCheck, SlidersHorizontal, TrendingUp, Trophy, User, UserPlus,
+    UsersRound, Zap, type LucideIcon,
 } from "lucide-react";
 
 
@@ -210,6 +210,14 @@ export const getCommandPaletteNavItems = ({ navigate, currentUser, currentDate }
             label: "My Profile",
             keywords: `account user ${currentUser.name}`,
             onSelect: () => void navigate({ to: "/profile/$username", params: { username: currentUser.name } }),
+        },
+        {
+            icon: Crown,
+            section: "pages",
+            id: "page-media-of-year",
+            label: "Media of the Year (MOTY)",
+            keywords: "moty awards picks favorites yearly showcase crown",
+            onSelect: () => void navigate({ to: "/media-of-the-year/$username", params: { username: currentUser.name } }),
         },
         {
             section: "pages",

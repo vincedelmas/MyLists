@@ -20,6 +20,7 @@ import {YearRecapRepository} from "@/lib/server/domain/year-recap/year-recap.rep
 import {MediaTrackingService} from "@/lib/server/domain/tracking/media-tracking.service";
 import {UpdateHistoryService} from "@/lib/server/domain/tracking/update-history.service";
 import {AchievementsService} from "@/lib/server/domain/achievements/achievements.service";
+import {MediaOfYearService} from "@/lib/server/domain/media-of-year/media-of-year.service";
 import {TasteSimilarityService} from "@/lib/server/domain/social/taste-similarity.service";
 import {type MediaModule, setupMediaModule} from "@/lib/server/core/container/media.module";
 import {InactiveAccountService} from "@/lib/server/domain/account/inactive-account.service";
@@ -30,6 +31,7 @@ import {MonthlyActivityService} from "@/lib/server/domain/tracking/monthly-activ
 import {type ImportModule, setupImportModule} from "@/lib/server/core/container/import.module";
 import {UpdateHistoryRepository} from "@/lib/server/domain/tracking/update-history.repository";
 import {AchievementsRepository} from "@/lib/server/domain/achievements/achievements.repository";
+import {MediaOfYearRepository} from "@/lib/server/domain/media-of-year/media-of-year.repository";
 import {TasteSimilarityRepository} from "@/lib/server/domain/social/taste-similarity.repository";
 import {InactiveAccountRepository} from "@/lib/server/domain/account/inactive-account.repository";
 import {FeatureVotesRepository} from "@/lib/server/domain/feature-votes/feature-votes.repository";
@@ -50,6 +52,7 @@ interface AppContainer {
         mediadle: typeof MediadleRepository;
         whichCameFirst: typeof WcfRepository;
         collections: typeof CollectionsRepository;
+        mediaOfYear: typeof MediaOfYearRepository;
         activity: typeof MonthlyActivityRepository;
         achievements: typeof AchievementsRepository;
         featureVotes: typeof FeatureVotesRepository;
@@ -67,6 +70,7 @@ interface AppContainer {
         mediadle: MediadleService;
         whichCameFirst: WcfService;
         yearRecap: YearRecapService;
+        mediaOfYear: MediaOfYearService;
         collections: CollectionsService;
         sharedLinks: SharedLinksService;
         activity: MonthlyActivityService;
@@ -98,6 +102,7 @@ async function initContainer(): Promise<AppContainer> {
         mediadle: MediadleRepository,
         whichCameFirst: WcfRepository,
         collections: CollectionsRepository,
+        mediaOfYear: MediaOfYearRepository,
         activity: MonthlyActivityRepository,
         achievements: AchievementsRepository,
         featureVotes: FeatureVotesRepository,
@@ -126,6 +131,15 @@ async function initContainer(): Promise<AppContainer> {
     const accountService = new AccountService(repositories.account, inactiveAccountService);
     const achievementsService = new AchievementsService(repositories.achievements, mediaModule.registries.mediaAchievements, cacheManager);
 
+    const yearRecapService = new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository);
+    const mediaOfYearService = new MediaOfYearService(
+        repositories.mediaOfYear,
+        repositories.profile,
+        mediaModule.registries.mediaMonthlyActivity,
+        mediaModule.registries.mediaService,
+        yearRecapService,
+    );
+
     const providerModule = setupProviderModule(mediaModule, apiClients);
     const importModule = setupImportModule(mediaModule, providerModule);
 
@@ -152,7 +166,8 @@ async function initContainer(): Promise<AppContainer> {
             featureVotes: new FeatureVotesService(repositories.featureVotes, notificationsService),
             admin: new AdminService(accountService, statsService, mediaModule.registries.mediaStatistics),
             whichCameFirst: new WcfService(repositories.whichCameFirst, mediaModule.registries.mediaService),
-            yearRecap: new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository),
+            yearRecap: yearRecapService,
+            mediaOfYear: mediaOfYearService,
             collections: new CollectionsService(authorizationService, repositories.collections, mediaModule.registries.mediaService),
             sharedLinks: new SharedLinksService(repositories.collections, mediaModule.registries.mediaService),
             mediaTracking: new MediaTrackingService(

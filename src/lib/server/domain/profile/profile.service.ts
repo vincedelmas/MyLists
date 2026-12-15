@@ -68,6 +68,10 @@ export class ProfileService {
         return await this.repository.getProfileCustomSetting(userId, "showContinue") ?? true;
     }
 
+    async getMediaOfYearVisibility(userId: number) {
+        return await this.repository.getProfileCustomSetting(userId, "showMediaOfYear") ?? true;
+    }
+
     async getPinnedAchievements(userId: number): Promise<string[]> {
         const saved = await this.repository.getProfileCustomSetting(userId, "pinnedAchievements");
         return Array.isArray(saved) ? saved : [];
@@ -87,10 +91,12 @@ export class ProfileService {
         return withTransaction(() => {
             this.repository.upsertProfileCustomSetting(userId, "highlightedMedia", normalizedSettings);
             this.repository.upsertProfileCustomSetting(userId, "showContinue", settings.showContinue);
+            this.repository.upsertProfileCustomSetting(userId, "showMediaOfYear", settings.showMediaOfYear);
 
             return {
                 ...normalizedSettings,
                 showContinue: settings.showContinue,
+                showMediaOfYear: settings.showMediaOfYear,
             };
         });
     }
@@ -161,13 +167,20 @@ export class ProfileService {
         } as HighlightedMediaResolvedSettings;
     }
 
-    async searchHighlightedMedia(userId: number, tab: HighlightedMediaTab, query: string): Promise<HighlightedMediaSearchItem[]> {
-        const perTypeLimit = tab === "overview" ? 4 : 10;
-        const targetMediaTypes = tab === "overview" ? Object.values(MediaType) : [tab];
+    async searchHighlightedMedia(userId: number, tab: HighlightedMediaTab, query: string, activeOnly = false): Promise<HighlightedMediaSearchItem[]> {
+        const activeTypes = activeOnly ? await this.repository.getActiveMediaTypes(userId) : null;
+        const targetMediaTypes = tab === "overview"
+            ? (activeTypes ?? Object.values(MediaType))
+            : (!activeTypes || activeTypes.includes(tab) ? [tab] : []);
+
+        if (targetMediaTypes.length === 0) return [];
+
+        const perTypeLimit = tab === "overview" ? Math.max(4, Math.ceil(12 / targetMediaTypes.length)) : 10;
 
         const results = await Promise.all(targetMediaTypes.map(async (mediaType) => {
             const mediaService = this.mediaServiceRegistry.get(mediaType);
             const mediaDetails = await mediaService.searchUserListByName(userId, query, perTypeLimit);
+
             return mediaDetails.map((media) => ({
                 ...media,
                 mediaType,
@@ -175,10 +188,7 @@ export class ProfileService {
             }));
         }));
 
-        return results
-            .flat()
-            .sort((a, b) => a.mediaName.localeCompare(b.mediaName))
-            .slice(0, 10);
+        return results.flat().sort((a, b) => a.mediaName.localeCompare(b.mediaName)).slice(0, 12);
     }
 
     private _resolveSettingsDefaults(settings?: HighlightedMediaSettings): HighlightedMediaSettings {

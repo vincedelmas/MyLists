@@ -7,6 +7,7 @@ import type {HighlightedMediaSettings} from "@/lib/types/profile-custom.types";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import {and, asc, count, desc, eq, exists, inArray, like, or, sql} from "drizzle-orm";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
+import {MediaOfYearRepository} from "@/lib/server/domain/media-of-year/media-of-year.repository";
 import type {AdminProposeBookCurationInput, AdminUpdateBooksInput} from "@/lib/schemas/tool-schemas";
 import {
     formatAuthorMergeDedupeKey,
@@ -40,6 +41,7 @@ import {
     profileCustom,
     user,
     userMediaMonthlyActivity,
+    userMediaOfYear,
     userMediaStatsHistory,
     userMediaUpdate,
     whichCameFirstMedia,
@@ -967,6 +969,44 @@ export class AdminBookCurationRepository {
                     CollectionsRepository.deleteCollectionItem(row.collectionId, row.mediaId, MediaType.BOOKS);
                 }
             }
+        }
+
+        // Re-point Media of the Year picks while deduplicating (user_id, year, media_type, media_id) and preserving overall/blurb
+        const touchedMotyYears = db
+            .selectDistinct({ userId: userMediaOfYear.userId, year: userMediaOfYear.year })
+            .from(userMediaOfYear)
+            .where(and(
+                eq(userMediaOfYear.mediaType, MediaType.BOOKS),
+                inArray(userMediaOfYear.mediaId, sourceBookIds),
+            )).all();
+
+        for (const { userId, year } of touchedMotyYears) {
+            const existingRows = MediaOfYearRepository.getUserPicks(userId, year);
+            const deduped = new Map<string, { mediaId: number; mediaType: MediaType; isOverall: boolean; blurb: string | null }>();
+
+            for (const row of existingRows) {
+                const mediaId = row.mediaType === MediaType.BOOKS && sourceIdSet.has(row.mediaId) ? targetBookId : row.mediaId;
+                const key = `${row.mediaType}:${mediaId}`;
+                const prev = deduped.get(key);
+
+                if (prev) {
+                    prev.isOverall = prev.isOverall || row.isOverall;
+                    prev.blurb = prev.blurb ?? row.blurb;
+                }
+                else {
+                    deduped.set(key, { mediaId, mediaType: row.mediaType, isOverall: row.isOverall, blurb: row.blurb });
+                }
+            }
+
+            const items = [...deduped.values()];
+            const overall = items.find((item) => item.isOverall);
+            const ordered = overall ? [overall, ...items.filter((item) => item !== overall)] : items;
+
+            MediaOfYearRepository.replaceYearPicks(
+                userId,
+                year,
+                ordered.map((item, position) => ({ ...item, position })),
+            );
         }
 
         // Re-point update history, stats history, notifications, and import item references

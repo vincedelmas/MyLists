@@ -69,6 +69,7 @@ const highlightedMediaSettingsSchema = z.object(highlightedMediaSettingsShape)
 
 export const profileCustomizationSettingsSchema = highlightedMediaSettingsSchema.and(z.object({
     showContinue: z.boolean(),
+    showMediaOfYear: z.boolean(),
 }));
 
 export const generalSettingsSchema = z.object({
@@ -94,6 +95,7 @@ export const mediaListSettingsSchema = z.object({
 });
 
 export const highlightedMediaSearchSchema = z.object({
+    activeOnly: z.boolean().optional(),
     tab: z.enum(HIGHLIGHTED_MEDIA_TABS),
     query: z.string().trim().min(2).max(100),
 });

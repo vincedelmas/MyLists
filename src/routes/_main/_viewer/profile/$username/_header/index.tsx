@@ -99,11 +99,14 @@ function ProfileMain() {
                     {currentTab === "overview" ?
                         <OverviewTab
                             key={username}
+                            username={username}
                             profilePins={profilePins}
+                            mediaOfYear={apiData.mediaOfYear}
                             perMedia={summary.perMediaSummary}
                             inProgressMedia={inProgress.items}
                             showContinue={apiData.showContinue}
                             globalStats={summary.mediaGlobalSummary}
+                            showMediaOfYear={apiData.showMediaOfYear}
                             ratingSystem={apiData.userData.ratingSystem}
                             isCurrent={currentUser?.id === apiData.userData.id}
                             highlightedMedia={apiData.highlightedMedia.overview}

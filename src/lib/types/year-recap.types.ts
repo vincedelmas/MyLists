@@ -1,4 +1,5 @@
 import type {MediaType, RatingSystemType} from "@/lib/utils/enums";
+import type {MediaOfYearItem} from "@/lib/types/media-of-year.types";
 
 
 type YearRecapScope = MediaType | "all";
@@ -78,6 +79,7 @@ export type YearRecapData = {
 
 
 export type YearRecap = YearRecapData & {
+    mediaOfYear: MediaOfYearItem[];
     user: {
         name: string;
         ratingSystem: RatingSystemType;

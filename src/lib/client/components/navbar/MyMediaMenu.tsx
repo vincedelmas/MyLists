@@ -6,7 +6,7 @@ import {capitalize} from "@/lib/utils/formatting/text";
 import {useCurrentDate} from "@/lib/client/hooks/use-dates";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {getActiveMediaSettings} from "@/lib/utils/media/list-activation";
-import {Award, Calendar, ChartNoAxesColumn, ChevronDown, LibraryBig, Play, Zap} from "lucide-react";
+import {Award, Calendar, ChartNoAxesColumn, ChevronDown, Crown, LibraryBig, Play, Zap} from "lucide-react";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger} from "@/lib/client/components/ui/dropdown-menu";
 
 
@@ -138,6 +138,9 @@ const MyMediaMenuContent = ({ preview, username, settings, currentYear, currentM
                     </MenuEntry>
                     <MenuEntry preview={preview} link={<Link to="/achievements/$username" params={{ username }}/>}>
                         <Award className="size-4"/> My Achievements
+                    </MenuEntry>
+                    <MenuEntry preview={preview} link={<Link to="/media-of-the-year/$username" params={{ username }}/>}>
+                        <Crown className="size-4"/> Media of the Year
                     </MenuEntry>
                 </MenuGroup>
             </div>

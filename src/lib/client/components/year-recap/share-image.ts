@@ -27,12 +27,12 @@ export const canShareYearRecapImage = () => {
 };
 
 
-export const shareYearRecapImage = async (image: GeneratedYearRecapImage) => {
+export const shareYearRecapImage = async (image: GeneratedYearRecapImage, title = "MyLists year recap") => {
     if (!canShareYearRecapImage()) return "unsupported" as const;
     const file = await getImageFile(image);
 
     try {
-        await navigator.share({ files: [file], title: "MyLists year recap" });
+        await navigator.share({ files: [file], title });
         return "shared" as const;
     }
     catch (error) {

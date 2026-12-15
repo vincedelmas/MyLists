@@ -3,7 +3,7 @@ import {MediaType} from "@/lib/utils/enums";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Link, useLocation} from "@tanstack/react-router";
 import {ActionsMenu} from "@/lib/client/components/general/ActionsMenu";
-import {Award, CalendarDays, ChartNoAxesColumn, LibraryBig, Play, User, Zap} from "lucide-react";
+import {Award, CalendarDays, ChartNoAxesColumn, Crown, LibraryBig, Play, User, Zap} from "lucide-react";
 import {DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator} from "@/lib/client/components/ui/dropdown-menu";
 
 
@@ -58,6 +58,13 @@ export const QuickActions = ({ username, mediaType, children }: { username: stri
             to: "/lists/$username",
             match: `/lists/${username}`,
             label: "Lists & collections",
+        },
+        {
+            icon: Crown,
+            params: { username },
+            to: "/media-of-the-year/$username",
+            match: `/media-of-the-year/${username}`,
+            label: "Media of the Year",
         },
         {
             icon: Award,

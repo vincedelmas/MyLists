@@ -106,13 +106,14 @@ export const getProfileCustomSettings = createServerFn({ method: "GET" })
     .handler(async ({ context: { currentUser } }) => {
         const profileService = await getContainer().then((c) => c.services.profile);
 
-        const [previews, settings, showContinue] = await Promise.all([
+        const [previews, settings, showContinue, showMediaOfYear] = await Promise.all([
             profileService.resolveHighlightedMedia(currentUser.id),
             profileService.getHighlightedMediaSettings(currentUser.id),
             profileService.getContinueVisibility(currentUser.id),
+            profileService.getMediaOfYearVisibility(currentUser.id),
         ]);
 
-        return { previews, settings: { ...settings, showContinue } };
+        return { previews, settings: { ...settings, showContinue, showMediaOfYear } };
     });
 
 
@@ -121,7 +122,7 @@ export const getProfileCustomSearch = createServerFn({ method: "GET" })
     .validator(highlightedMediaSearchSchema)
     .handler(async ({ data, context: { currentUser } }) => {
         const profileService = await getContainer().then((c) => c.services.profile);
-        return profileService.searchHighlightedMedia(currentUser.id, data.tab, data.query);
+        return profileService.searchHighlightedMedia(currentUser.id, data.tab, data.query, data.activeOnly);
     });
 
 

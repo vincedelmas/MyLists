@@ -14,9 +14,10 @@ import {StatsMetricGrid} from "@/lib/client/components/media-stats/StatsMetricGr
 import {MonthlyTimeline} from "@/lib/client/components/media-stats/MonthlyTimeline";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {formatHours, formatNumber, formatPercent} from "@/lib/utils/formatting/number";
+import {MediaOfYearStrip} from "@/lib/client/components/media-of-year/MediaOfYearStrip";
 import {YearRecapShareCard} from "@/lib/client/components/year-recap/YearRecapShareCard";
 import {StatsSectionHeader} from "@/lib/client/components/media-stats/StatsSectionHeader";
-import {ArrowRight, CalendarCheck2, CalendarRange, CheckCircle2, Clock3, Flame, LibraryBig, RefreshCcw, Trophy,} from "lucide-react";
+import {ArrowUpRight, CalendarCheck2, CalendarRange, CheckCircle2, Clock3, Flame, LibraryBig, RefreshCcw, Trophy} from "lucide-react";
 import {
     MediaCard,
     MediaCardDetails,
@@ -45,16 +46,30 @@ export function YearRecapDashboard({ recap, canGenerateImage = false }: YearReca
 
     if (recap.totals.titleCount === 0) {
         return (
-            <div className="grid min-h-96 place-items-center rounded-xl border border-dashed p-8 text-center shadow-xs">
-                <div>
-                    <CalendarRange className="mx-auto size-9 text-muted-foreground"/>
-                    <h2 className="mt-4 text-xl font-bold">
-                        No activity recorded
-                    </h2>
-                    <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                        No activity was recorded for this selection in {recap.year}. Hidden activity is excluded.
-                    </p>
+            <div className="pb-12">
+                <div className="grid min-h-96 place-items-center rounded-xl border border-dashed p-8 text-center shadow-xs">
+                    <div>
+                        <CalendarRange className="mx-auto size-9 text-muted-foreground"/>
+                        <h2 className="mt-4 text-xl font-bold">
+                            No activity recorded
+                        </h2>
+                        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+                            No activity was recorded for this selection in {recap.year}. Hidden activity is excluded.
+                        </p>
+                    </div>
                 </div>
+                {recap.scope === "all" &&
+                    <MediaOfYearStrip
+                        variant="recap"
+                        sectionIndex="01"
+                        year={recap.year}
+                        accentColor={color}
+                        items={recap.mediaOfYear}
+                        username={recap.user.name}
+                        isCurrent={canGenerateImage}
+                        ratingSystem={recap.user.ratingSystem}
+                    />
+                }
             </div>
         );
     }
@@ -204,8 +219,8 @@ export function YearRecapDashboard({ recap, canGenerateImage = false }: YearReca
                                 label: "Estimated total",
                                 note: recap.comparison?.secondaryLabel,
                                 value: formatNumber(recap.comparison?.secondaryCount, {
-                                    notation: (recap.comparison?.secondaryCount ?? 0) >= 10_000 ? "compact" : "standard",
                                     fractionDigits: (recap.comparison?.secondaryCount ?? 0) < 10 ? 1 : 0,
+                                    notation: (recap.comparison?.secondaryCount ?? 0) >= 10_000 ? "compact" : "standard",
                                 }),
                             },
                         ]}
@@ -217,7 +232,7 @@ export function YearRecapDashboard({ recap, canGenerateImage = false }: YearReca
                 <StatsSectionHeader
                     index="03"
                     color={color}
-                    title="Top titles"
+                    title="This Year Activities"
                     description="New titles first, then favorites, ratings, and watch time."
                     aside={recap.mostRepeatedTitle &&
                         <div className="text-left sm:text-right">
@@ -276,14 +291,27 @@ export function YearRecapDashboard({ recap, canGenerateImage = false }: YearReca
                     <Link
                         to="/activity/$username"
                         params={{ username: recap.user.name }}
-                        className={buttonVariants({ variant: "outline", className: "w-fit" })}
+                        className={buttonVariants({ variant: "hover", size: "sm" })}
                         search={{ year: String(recap.year), month: "1", view: "year", activeTab: recap.scope }}
                     >
                         View all activity from {recap.year}
-                        <ArrowRight/>
+                        <ArrowUpRight data-icon="inline-end" aria-hidden="true"/>
                     </Link>
                 </div>
             </section>
+
+            {recap.scope === "all" &&
+                <MediaOfYearStrip
+                    variant="recap"
+                    sectionIndex="04"
+                    year={recap.year}
+                    accentColor={color}
+                    items={recap.mediaOfYear}
+                    username={recap.user.name}
+                    isCurrent={canGenerateImage}
+                    ratingSystem={recap.user.ratingSystem}
+                />
+            }
 
             {canGenerateImage &&
                 <section className="mt-12 rounded-xl border p-5 shadow-xs sm:mt-16 sm:p-7">

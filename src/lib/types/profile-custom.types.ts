@@ -10,6 +10,7 @@ export type ProfileCustomKey = keyof ProfileCustomSettingsByKey;
 
 export type ProfileCustomSettingsByKey = {
     showContinue: boolean;
+    showMediaOfYear: boolean;
     pinnedAchievements: string[];
     highlightedMedia: HighlightedMediaSettings;
 };
@@ -43,12 +44,12 @@ interface BaseHighlightedMediaTabConfig<T> {
 }
 
 
-export type HighlightedMediaTabConfig = BaseHighlightedMediaTabConfig<HighlightedMediaRef>;
-export type ResolvedHighlightedMediaTabConfig = BaseHighlightedMediaTabConfig<HighlightedMediaResolvedItem>;
-export type HighlightedMediaSettings = Record<HighlightedMediaTab, HighlightedMediaTabConfig>;
-export type ProfileCustomizationSettings = HighlightedMediaSettings & { showContinue: boolean };
-export type HighlightedMediaResolvedSettings = Record<HighlightedMediaTab, ResolvedHighlightedMediaTabConfig>;
 export type HighlightedMediaSearchItem = HighlightedMediaResolvedItem;
+export type HighlightedMediaTabConfig = BaseHighlightedMediaTabConfig<HighlightedMediaRef>;
+export type HighlightedMediaSettings = Record<HighlightedMediaTab, HighlightedMediaTabConfig>;
+export type ResolvedHighlightedMediaTabConfig = BaseHighlightedMediaTabConfig<HighlightedMediaResolvedItem>;
+export type HighlightedMediaResolvedSettings = Record<HighlightedMediaTab, ResolvedHighlightedMediaTabConfig>;
+export type ProfileCustomizationSettings = HighlightedMediaSettings & { showContinue: boolean; showMediaOfYear: boolean };
 
 
 export const createDefaultHighlightedMediaSettings = (): HighlightedMediaSettings => {

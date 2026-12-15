@@ -321,6 +321,13 @@ describe("AdminBookCurationRepository", () => {
             },
         }).run();
 
+        dbContext.db.insert(schema.userMediaOfYear).values([
+            { userId: 1, year: 2025, mediaType: MediaType.BOOKS, mediaId: 20, position: 0, isOverall: true, blurb: "All-timer" },
+            { userId: 2, year: 2025, mediaType: MediaType.BOOKS, mediaId: 10, position: 0, isOverall: false, blurb: null },
+            { userId: 2, year: 2025, mediaType: MediaType.BOOKS, mediaId: 20, position: 1, isOverall: true, blurb: "Source blurb" },
+            { userId: 2, year: 2025, mediaType: MediaType.MOVIES, mediaId: 99, position: 2, isOverall: false, blurb: null },
+        ]).run();
+
         const preview = AdminBookCurationRepository.getBookMergePreview(10, [20]);
         expect(preview).toEqual({
             movedListEntries: 1,
@@ -371,6 +378,15 @@ describe("AdminBookCurationRepository", () => {
         const highlighted = dbContext.db.select().from(schema.profileCustom).where(eq(schema.profileCustom.userId, 2)).get()!;
         expect(highlighted.value.overview.items).toEqual([{ mediaType: MediaType.BOOKS, mediaId: 10 }]);
         expect(highlighted.value[MediaType.BOOKS].items).toEqual([{ mediaType: MediaType.BOOKS, mediaId: 10 }]);
+
+        const aliceMoty = dbContext.db.select().from(schema.userMediaOfYear).where(eq(schema.userMediaOfYear.userId, 1)).all();
+        expect(aliceMoty).toHaveLength(1);
+        expect(aliceMoty[0]).toMatchObject({ year: 2025, mediaType: MediaType.BOOKS, mediaId: 10, position: 0, isOverall: true, blurb: "All-timer" });
+
+        const bobMoty = dbContext.db.select().from(schema.userMediaOfYear).where(eq(schema.userMediaOfYear.userId, 2)).all();
+        expect(bobMoty).toHaveLength(2);
+        expect(bobMoty[0]).toMatchObject({ year: 2025, mediaType: MediaType.BOOKS, mediaId: 10, position: 0, isOverall: true, blurb: "Source blurb" });
+        expect(bobMoty[1]).toMatchObject({ year: 2025, mediaType: MediaType.MOVIES, mediaId: 99, position: 1, isOverall: false });
     });
 
     it("keeps the richest or most recently updated entry when a user has overlapping books", () => {

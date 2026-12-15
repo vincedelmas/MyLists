@@ -54,11 +54,11 @@ export const accountSecurityOptions = queryOptions({
 });
 
 
-export const profileCustomSearchOptions = (tab: HighlightedMediaTab, query: string) => {
-    const parsedSearch = highlightedMediaSearchSchema.safeParse({ tab, query });
+export const profileCustomSearchOptions = (tab: HighlightedMediaTab, query: string, activeOnly = false) => {
+    const parsedSearch = highlightedMediaSearchSchema.safeParse({ tab, query, activeOnly });
 
     return queryOptions({
-        queryKey: ["settings", "profile-custom", "search", tab, query],
+        queryKey: ["settings", "profile-custom", "search", tab, query, activeOnly],
         queryFn: () => {
             if (!parsedSearch.success) {
                 return [];

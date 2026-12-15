@@ -37,7 +37,7 @@ export function YearRecapReleaseRibbon() {
                     className="size-4 shrink-0 text-brand"
                 />
                 <span className="font-medium">
-                    Your {release.year} recap is available.
+                    Your {release.year} recap &amp; Media of the Year are available.
                 </span>
                 <Link
                     to="/stats/$username"

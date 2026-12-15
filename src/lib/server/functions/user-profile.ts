@@ -54,6 +54,7 @@ export const getUserProfile = createServerFn({ method: "GET" })
         const container = await getContainer();
         const socialService = container.services.social;
         const profileService = container.services.profile;
+        const mediaOfYearService = container.services.mediaOfYear;
         const achievementsService = container.services.achievements;
         const updateHistoryService = container.services.updateHistory;
 
@@ -61,12 +62,18 @@ export const getUserProfile = createServerFn({ method: "GET" })
             await profileService.incrementProfileView(container.cacheManager, currentUser.id, targetUserId);
         }
 
-        const [{ followsCount }, userFollows, followsUpdates, highlightedMedia, showContinue, pinnedAchievements] = await Promise.all([
+        const showMediaOfYear = await profileService.getMediaOfYearVisibility(targetUserId);
+
+        const [
+            { followsCount }, userFollows, followsUpdates, highlightedMedia,
+            showContinue, mediaOfYear, pinnedAchievements,
+        ] = await Promise.all([
             socialService.getFollowCount(targetUserId),
             socialService.getUserFollows(undefined, targetUserId),
             updateHistoryService.getFollowsUpdates(targetUserId, toActor(currentUser)),
             profileService.resolveHighlightedMedia(targetUserId),
             profileService.getContinueVisibility(targetUserId),
+            showMediaOfYear ? mediaOfYearService.getLatestYearForProfile(targetUserId) : Promise.resolve(null),
             profileService.getPinnedAchievements(targetUserId),
         ]);
 
@@ -74,11 +81,13 @@ export const getUserProfile = createServerFn({ method: "GET" })
 
         return {
             userFollows,
+            mediaOfYear,
             achievements,
             followsCount,
-            followsUpdates,
-            highlightedMedia,
             showContinue,
+            followsUpdates,
+            showMediaOfYear,
+            highlightedMedia,
             userData: {
                 id: user.id,
                 name: user.name,

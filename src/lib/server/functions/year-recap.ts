@@ -10,13 +10,19 @@ export const getYearRecap = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
     .validator(yearRecapInputSchema)
     .handler(async ({ data: { year, mediaType }, context: { user } }) => {
-        const yearRecapService = await getContainer().then((container) => container.services.yearRecap);
+        const container = await getContainer();
+        const yearRecapService = container.services.yearRecap;
+        const mediaOfYearService = container.services.mediaOfYear;
 
         const release = await yearRecapService.getReleaseStatus(year);
-        const recap = await yearRecapService.getYearRecap(user.id, year, { mediaType, isAvailable: release.isAvailable });
+        const [recap, mediaOfYear] = await Promise.all([
+            yearRecapService.getYearRecap(user.id, year, { mediaType, isAvailable: release.isAvailable }),
+            !release.isAvailable || mediaType ? Promise.resolve([]) : mediaOfYearService.getYearPicks(user.id, year),
+        ]);
 
         return {
             ...recap,
+            mediaOfYear,
             user: {
                 name: user.name,
                 ratingSystem: user.ratingSystem,
@@ -44,6 +50,7 @@ export const postGenerateYearRecapImage = createServerFn({ method: "POST" })
 
         return renderYearRecapImage({
             ...recap,
+            mediaOfYear: [],
             user: {
                 name: currentUser.name,
                 ratingSystem: currentUser.ratingSystem as RatingSystemType,

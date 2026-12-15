@@ -108,9 +108,12 @@ function ProfileOnboarding() {
                         <div className="min-h-113 animate-in fade-in duration-300">
                             <TabsContent value="overview">
                                 <OverviewTab
+                                    username={username}
                                     isCurrent={false}
+                                    mediaOfYear={null}
                                     showContinue={true}
                                     inProgressMedia={[]}
+                                    showMediaOfYear={false}
                                     perMedia={apiData.perMediaSummary}
                                     globalStats={apiData.mediaGlobalSummary}
                                     ratingSystem={apiData.userData.ratingSystem}

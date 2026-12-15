@@ -8,6 +8,7 @@ import {UpdateHistoryService} from "@/lib/server/domain/tracking/update-history.
 import {NotificationsService} from "@/lib/server/domain/notifications/notifications.service";
 import {MonthlyActivityService} from "@/lib/server/domain/tracking/monthly-activity.service";
 import type {CreateBookPayload, UpdateUserBookDetailsPayload} from "@/lib/schemas/books.schema";
+import {MediaOfYearRepository} from "@/lib/server/domain/media-of-year/media-of-year.repository";
 import {ContinueMediaType, getContinueItem} from "@/lib/server/domain/continue/continue.repository";
 
 
@@ -33,6 +34,7 @@ export class MediaTrackingService {
         private updateHistoryService: UpdateHistoryService,
         private notificationsService: NotificationsService,
         private mediaServiceRegistry: MediaServiceRegistry,
+        private mediaOfYearRepository = MediaOfYearRepository,
     ) {
     }
 
@@ -163,6 +165,7 @@ export class MediaTrackingService {
             this.notificationsService.deleteUserMediaNotifications(userId, mediaType, mediaId);
             this.statsService.updateUserPreComputedStatsWithDelta(userId, mediaType, mediaId, delta);
             this.activityService.deleteAssociatedActivities(userId, mediaType, mediaId);
+            this.mediaOfYearRepository.deleteUserMediaPicks(userId, mediaType, mediaId);
         });
     }
 }

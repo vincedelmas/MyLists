@@ -8,6 +8,7 @@ export * from "./mediadle.schema";
 export * from "./wcf.schema";
 export * from "./media-details.schema";
 export * from "./media-lists.schema";
+export * from "./media-of-year.schema";
 export * from "./search.schema";
 export * from "./social.schema";
 export * from "./stats.schema";

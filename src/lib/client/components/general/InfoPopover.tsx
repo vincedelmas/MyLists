@@ -25,7 +25,7 @@ export const InfoPopover = ({ label, title, children, align, side, iconClassName
                         type="button"
                         variant="ghost"
                         aria-label={label}
-                        className="inline-flex cursor-help opacity-70 hover:opacity-100"
+                        className="inline-flex cursor-help opacity-70 hover:opacity-100 max-sm:-m-1.5 max-sm:p-1.5"
                     />
                 }
             >
@@ -34,7 +34,7 @@ export const InfoPopover = ({ label, title, children, align, side, iconClassName
                     className={cn("size-4", iconClassName)}
                 />
             </PopoverTrigger>
-            <PopoverContent className="w-80 p-4" align={align} side={side}>
+            <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] p-4" align={align} side={side}>
                 {title &&
                     <PopoverHeader>
                         <PopoverTitle>{title}</PopoverTitle>

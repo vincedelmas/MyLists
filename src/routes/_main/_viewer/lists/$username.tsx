@@ -101,7 +101,7 @@ function ListsPage() {
                 <SearchInput
                     value={localSearch}
                     onChange={handleInputChange}
-                    className="min-w-0 flex-1 basis-64"
+                    className="min-w-0 flex-1 basis-64 max-sm:h-10"
                     aria-label="Search lists & collections"
                     placeholder="Search lists & collections…"
                 />
@@ -109,13 +109,13 @@ function ListsPage() {
                     options={kindItems}
                     label="Filter by kind"
                     value={filters.kind ?? "all"}
-                    className="w-43.75 max-sm:grow"
+                    className="w-43.75 max-sm:h-10 max-sm:grow"
                     onChange={v => updateFilters({ page: 1, dynamicPage: 1, kind: v === "all" ? undefined : v as typeof filters.kind })}
                 />
                 <FilterSelect
                     options={mediaItems}
                     label="Filter by media type"
-                    className="w-37.5 max-sm:grow"
+                    className="w-37.5 max-sm:h-10 max-sm:grow"
                     value={filters.mediaType ?? "all"}
                     onChange={v => updateFilters({ mediaType: v === "all" ? undefined : v as MediaType, page: 1, dynamicPage: 1 })}
                 />

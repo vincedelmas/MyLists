@@ -42,18 +42,18 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
                 <span
                     aria-hidden="true"
                     className={cn(
-                        "inline-flex size-4 shrink-0 items-center justify-center rounded-lg border transition-colors",
+                        "inline-flex size-4 shrink-0 items-center justify-center rounded-lg border transition-colors max-sm:size-5",
                         checked ? "border-brand bg-brand text-primary-foreground" : "border-muted-foreground/50 bg-transparent",
                     )}
                 >
-                    {checked && <Check className="size-3 stroke-[2.75]"/>}
+                    {checked && <Check className="size-3 stroke-[2.75] max-sm:size-3.5"/>}
                 </span>
             }
             {dotColor &&
                 <span
                     aria-hidden="true"
                     style={{ backgroundColor: dotColor }}
-                    className="size-2 shrink-0 rounded-full"
+                    className="size-2 shrink-0 rounded-full max-sm:size-2.5"
                 />
             }
             <span className={cn(
@@ -66,6 +66,8 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
         </>
     );
 
+    const rowTextClass = "flex items-center gap-2 text-left text-xs max-sm:gap-3 max-sm:text-base";
+
     if (!trailing && onToggle) {
         return (
             <button
@@ -76,8 +78,10 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
                 aria-checked={ariaChecked}
                 aria-pressed={ariaPressed}
                 className={cn(
-                    "flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs transition-colors " +
-                    "outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+                    rowTextClass,
+                    "h-8 w-full shrink-0 rounded-md px-2 transition-colors outline-none " +
+                    "focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 " +
+                    "max-sm:h-11 max-sm:rounded-lg max-sm:px-3",
                     rowTone,
                     className,
                 )}
@@ -91,7 +95,12 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
         <div
             data-disabled={dataDisabled}
             data-save-feedback={dataSaveFeedback}
-            className={cn("group flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 transition-colors", rowTone, className)}
+            className={cn(
+                "group flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 transition-colors " +
+                "max-sm:h-11 max-sm:rounded-lg max-sm:px-2.5",
+                rowTone,
+                className,
+            )}
         >
             {onToggle ?
                 <button
@@ -101,12 +110,16 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
                     disabled={disabled}
                     aria-checked={ariaChecked}
                     aria-pressed={ariaPressed}
-                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    className={cn(
+                        rowTextClass,
+                        "h-full min-w-0 flex-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring " +
+                        "disabled:cursor-not-allowed disabled:opacity-50",
+                    )}
                 >
                     {content}
                 </button>
                 :
-                <div className="flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-left text-xs">
+                <div className={cn(rowTextClass, "h-full min-w-0 flex-1 px-1")}>
                     {content}
                 </div>
             }
@@ -116,43 +129,51 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
 };
 
 
-interface PopoverBackHeaderProps {
-    label: string;
-    dotColor?: string;
-    onBack: () => void;
+type FilterPanelHeaderProps = {
     onClose: () => void;
-}
+} & (
+    | { label: string; onBack: () => void; dotColor?: string; children?: never }
+    | { children: ReactNode; label?: never; onBack?: never; dotColor?: never }
+);
 
 
-export const PopoverBackHeader = ({ label, dotColor, onBack, onClose }: PopoverBackHeaderProps) => (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-2 py-1.5">
-        <Button
-            size="xs"
-            type="button"
-            variant="hover"
-            onClick={onBack}
-            title="Back to all filters"
-            className="h-auto min-w-0 gap-1.5 rounded-md px-2 py-1 font-semibold text-foreground"
-        >
-            <ChevronLeft className="size-3.5 shrink-0 text-muted-foreground"/>
-            {dotColor &&
-                <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: dotColor }}
-                    className="size-2 shrink-0 rounded-full"
-                />
-            }
-            <span className="truncate">{label}</span>
-        </Button>
+export const FilterPanelHeader = ({ label, dotColor, onBack, onClose, children }: FilterPanelHeaderProps) => (
+    <div className={cn(
+        "flex shrink-0 items-center justify-between gap-2 border-b border-border/70 py-1.5 max-sm:py-2.5",
+        onBack ? "px-2 max-sm:px-3" : "px-3 max-sm:px-4",
+    )}>
+        {onBack ?
+            <Button
+                size="xs"
+                type="button"
+                variant="hover"
+                onClick={onBack}
+                title="Back to all filters"
+                className="h-auto min-w-0 gap-1.5 rounded-md px-2 py-1 font-semibold text-foreground
+                max-sm:min-h-10 max-sm:gap-2 max-sm:rounded-lg max-sm:px-2.5 max-sm:py-2 max-sm:text-base"
+            >
+                <ChevronLeft className="size-3.5 shrink-0 text-muted-foreground max-sm:size-5"/>
+                {dotColor &&
+                    <span
+                        aria-hidden="true"
+                        style={{ backgroundColor: dotColor }}
+                        className="size-2 shrink-0 rounded-full max-sm:size-2.5"
+                    />
+                }
+                <span className="truncate">{label}</span>
+            </Button>
+            :
+            children
+        }
         <Button
             type="button"
             size="icon-xs"
             variant="ghost"
             onClick={onClose}
             aria-label="Close filters"
-            className="shrink-0 text-muted-foreground hover:text-foreground"
+            className="shrink-0 text-muted-foreground hover:text-foreground max-sm:size-10"
         >
-            <X className="size-3.5"/>
+            <X className="size-3.5 max-sm:size-5"/>
         </Button>
     </div>
 );
@@ -170,7 +191,7 @@ export const PopoverResetFooter = ({ leading, hasActive, onReset }: PopoverReset
 
     return (
         <div className={cn(
-            "flex shrink-0 items-center gap-2 border-t border-border/70 bg-muted/25 px-2.5 py-2",
+            "flex shrink-0 items-center gap-2 border-t border-border/70 bg-muted/25 px-2.5 py-2 max-sm:px-3.5 max-sm:py-3",
             leading ? "justify-between" : "justify-end",
         )}>
             {leading}
@@ -181,7 +202,7 @@ export const PopoverResetFooter = ({ leading, hasActive, onReset }: PopoverReset
                     variant="ghost"
                     onClick={onReset}
                     onMouseDown={ev => ev.preventDefault()}
-                    className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                    className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground max-sm:h-10 max-sm:px-3 max-sm:text-sm"
                 >
                     Reset
                 </Button>
@@ -210,9 +231,15 @@ export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
     } = props;
 
     return (
-        <div className={cn("grid gap-2", compact ? "grid-cols-2" : "grid-cols-1 gap-3 @sm/field-group:grid-cols-2")}>
+        <div className={cn(
+            "grid gap-2",
+            compact ? "grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3" : "grid-cols-1 gap-3 @sm/field-group:grid-cols-2",
+        )}>
             <Field data-invalid={!!startError}>
-                <FieldLabel htmlFor={`${id}-start`} className={cn(compact ? "text-[11px]" : "text-xs", "text-muted-foreground")}>
+                <FieldLabel
+                    htmlFor={`${id}-start`}
+                    className={cn(compact ? "text-[11px] max-sm:text-sm" : "text-xs", "text-muted-foreground")}
+                >
                     From
                 </FieldLabel>
                 <Input
@@ -221,14 +248,17 @@ export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
                     id={`${id}-start`}
                     disabled={disabled}
                     aria-invalid={!!startError}
-                    className={compact ? "h-8 text-xs" : undefined}
+                    className={compact ? "h-8 text-xs max-sm:h-11 max-sm:text-base" : "max-sm:h-11"}
                     onChange={ev => onChange({ startMonth: ev.target.value, endMonth })}
                 />
                 {startError && <FieldError>{startError}</FieldError>}
             </Field>
 
             <Field data-invalid={!!endError}>
-                <FieldLabel htmlFor={`${id}-end`} className={cn(compact ? "text-[11px]" : "text-xs", "text-muted-foreground")}>
+                <FieldLabel
+                    htmlFor={`${id}-end`}
+                    className={cn(compact ? "text-[11px] max-sm:text-sm" : "text-xs", "text-muted-foreground")}
+                >
                     To
                 </FieldLabel>
                 <Input
@@ -237,7 +267,7 @@ export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
                     value={endMonth}
                     disabled={disabled}
                     aria-invalid={!!endError}
-                    className={compact ? "h-8 text-xs" : undefined}
+                    className={compact ? "h-8 text-xs max-sm:h-11 max-sm:text-base" : "max-sm:h-11"}
                     onChange={ev => onChange({ startMonth, endMonth: ev.target.value })}
                 />
                 {endError && <FieldError>{endError}</FieldError>}

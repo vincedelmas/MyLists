@@ -18,10 +18,10 @@ import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/u
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/lib/types/media-list.types";
 import {stripPersonalScopedFilters, type ScopedMediaFieldKey, type ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
 import {isMultiValueMediaFilter, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
-import {CalendarDays, ChevronRight, Flag, Layers3, ListFilter, Plus, SlidersHorizontal, Star, Tag, X} from "lucide-react";
+import {CalendarDays, ChevronRight, Flag, Layers3, ListFilter, Plus, SlidersHorizontal, Star, Tag} from "lucide-react";
 import {getAvailableMediaStatuses, PERSONAL_FLAG_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
 import {ActivityView, RangeView, SearchFacetView, StaticFacetView} from "@/lib/client/components/media/browse/MediaBrowseFilterViews";
-import {FilterOptionRow, PopoverBackHeader, PopoverResetFooter} from "@/lib/client/components/media/browse/FilterPrimitives";
+import {FilterOptionRow, FilterPanelHeader, PopoverResetFooter} from "@/lib/client/components/media/browse/FilterPrimitives";
 import {
     type AdvancedBrowseFilters,
     CLEARED_PERSONAL_COMMON_FILTERS,
@@ -53,7 +53,11 @@ type FilterPopoverView =
 const FilterCountBadge = ({ children, className }: { children: ReactNode; className?: string }) => (
     <Badge
         variant="secondary"
-        className={cn("h-auto border-0 bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-brand", className)}
+        className={cn(
+            "h-auto border-0 bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-brand " +
+            "max-sm:px-2 max-sm:py-0.5 max-sm:text-xs",
+            className,
+        )}
     >
         {children}
     </Badge>
@@ -114,16 +118,17 @@ const MenuRow = ({ label, hint, icon, badge, onClick }: {
         type="button"
         onClick={onClick}
         className="flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-md px-2 text-left text-xs
-        transition-colors hover:bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        transition-colors hover:bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring
+        max-sm:h-12 max-sm:gap-3 max-sm:rounded-lg max-sm:px-3 max-sm:text-base"
     >
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2 max-sm:gap-3 [&_svg]:size-3.5 [&_svg]:shrink-0 max-sm:[&_svg]:size-5">
             {icon}
             <span className="truncate font-medium text-foreground">{label}</span>
-            {hint && <span className="truncate text-[11px] text-muted-foreground">{hint}</span>}
+            {hint && <span className="truncate text-[11px] text-muted-foreground max-sm:text-xs">{hint}</span>}
         </span>
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="flex shrink-0 items-center gap-1 max-sm:gap-2">
             {badge}
-            <ChevronRight className="size-3.5 text-muted-foreground"/>
+            <ChevronRight className="size-3.5 text-muted-foreground max-sm:size-5"/>
         </span>
     </button>
 );
@@ -180,12 +185,12 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
     };
 
     const renderOptionsError = (noun: string) => (
-        <div className="p-2.5">
+        <div className="p-2.5 max-sm:p-4">
             <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-2 text-xs">
+                <AlertDescription className="flex items-center justify-between gap-2 text-xs max-sm:text-sm">
                     <span>Couldn’t load {noun}.</span>
                     {onRetry &&
-                        <Button type="button" variant="ghost" size="xs" onClick={onRetry}>
+                        <Button type="button" variant="ghost" size="xs" onClick={onRetry} className="max-sm:h-9 max-sm:px-3 max-sm:text-sm">
                             Retry
                         </Button>
                     }
@@ -262,12 +267,12 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
 
             return (
                 <div className="flex min-h-0 flex-1 flex-col">
-                    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                            <ListFilter className="size-3.5 text-brand"/>
+                    <FilterPanelHeader onClose={close}>
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground max-sm:gap-2 max-sm:text-base">
+                            <ListFilter className="size-3.5 text-brand max-sm:size-5"/>
                             <span>Filter by…</span>
-                            <InfoPopover label="How filters work" title="How filters combine" align="start">
-                                <div className="mt-2 flex flex-col gap-2.5 text-xs leading-relaxed text-muted-foreground">
+                            <InfoPopover label="How filters work" title="How filters combine" align="start" iconClassName="max-sm:size-4.5">
+                                <div className="mt-2 flex flex-col gap-2.5 text-xs leading-relaxed text-muted-foreground max-sm:text-sm">
                                     <div className="flex gap-2.5">
                                         <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand"/>
                                         <p>
@@ -292,23 +297,13 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                 </div>
                             </InfoPopover>
                         </div>
-                        <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="ghost"
-                            onClick={close}
-                            aria-label="Close filters"
-                            className="text-muted-foreground hover:text-foreground"
-                        >
-                            <X className="size-3.5"/>
-                        </Button>
-                    </div>
+                    </FilterPanelHeader>
 
                     {isFatalError && renderOptionsError("filter options")}
 
-                    <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
+                    <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:gap-1 max-sm:p-3">
                         {isMulti &&
-                            <span className="px-2 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                            <span className="px-2 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1 max-sm:text-xs">
                                 Applies to all types
                             </span>
                         }
@@ -318,7 +313,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                 label="Status"
                                 badge={renderCount(advancedFilters.status?.length)}
                                 onClick={() => setView({ view: "status" })}
-                                icon={<ListFilter className="size-3.5 text-muted-foreground"/>}
+                                icon={<ListFilter className="text-muted-foreground"/>}
                             />
                         }
 
@@ -328,14 +323,14 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                 hint={flagsHint}
                                 badge={renderCount(flagsCount)}
                                 onClick={() => setView({ view: "flags" })}
-                                icon={<Flag className="size-3.5 text-muted-foreground"/>}
+                                icon={<Flag className="text-muted-foreground"/>}
                             />
                         }
 
                         {hasActivitySection &&
                             <MenuRow
                                 label="Activity"
-                                icon={<CalendarDays className="size-3.5 text-info"/>}
+                                icon={<CalendarDays className="text-info"/>}
                                 onClick={() => setView({ view: "activity" })}
                                 badge={activityActive ?
                                     <FilterCountBadge>
@@ -348,17 +343,17 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
 
                         <MenuRow
                             badge={renderCount(rangeCount)}
-                            icon={<Star className="size-3.5 text-rating"/>}
+                            icon={<Star className="text-rating"/>}
                             onClick={() => setView({ view: "range" })}
                             label={personal ? "Rating & release year" : "Release year"}
                         />
 
                         {activeMenuType &&
                             <>
-                                <div className="my-1 border-t border-border/60"/>
+                                <div className="my-1 border-t border-border/60 max-sm:my-2"/>
                                 {isMulti &&
                                     <>
-                                        <span className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                                        <span className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1.5 max-sm:text-xs">
                                             Scoped by media type
                                         </span>
                                         <ToggleGroup
@@ -366,7 +361,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                             variant="brand"
                                             value={[activeMenuType]}
                                             aria-label="Filter media type"
-                                            className="grid w-full grid-cols-2 gap-1 px-1 pb-1.5"
+                                            className="grid w-full grid-cols-2 gap-1 px-1 pb-1.5 max-sm:gap-2 max-sm:px-0 max-sm:pb-2"
                                             onValueChange={vals => vals[0] && setSelectedMenuType(vals[0] as MediaType)}
                                         >
                                             {mediaTypes.map(type => {
@@ -378,9 +373,10 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                                         aria-label={`${capitalize(type)} filters`}
                                                         className="h-7 min-w-0 justify-start gap-1.5 rounded-md border-border/70 px-2 text-xs
                                                         font-medium hover:bg-muted/50 hover:text-foreground aria-pressed:border-brand/45
-                                                        aria-pressed:bg-brand/10 aria-pressed:text-foreground"
+                                                        aria-pressed:bg-brand/10 aria-pressed:text-foreground
+                                                        max-sm:h-11 max-sm:gap-2 max-sm:rounded-lg max-sm:px-3 max-sm:text-sm"
                                                     >
-                                                        <MainThemeIcon type={type}/>
+                                                        <MainThemeIcon type={type} className="size-3.5 max-sm:size-4"/>
                                                         <span className="truncate capitalize">{type}</span>
                                                         {count > 0 && <FilterCountBadge className="ml-auto">{count}</FilterCountBadge>}
                                                     </ToggleGroupItem>
@@ -393,7 +389,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                 {personal &&
                                     <MenuRow
                                         badge={renderCount(scoped.tags?.length)}
-                                        icon={<Tag className="size-3.5 text-brand"/>}
+                                        icon={<Tag className="text-brand"/>}
                                         label={isMulti ? `${typeLabel} tags` : "Tags"}
                                         onClick={() => setView({ view: "facet", mediaType: activeMenuType, field: "tags" })}
                                     />
@@ -402,7 +398,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                 <MenuRow
                                     badge={renderCount(scoped.genres?.length)}
                                     label={isMulti ? `${typeLabel} genres` : "Genres"}
-                                    icon={<Layers3 className="size-3.5 text-muted-foreground"/>}
+                                    icon={<Layers3 className="text-muted-foreground"/>}
                                     onClick={() => setView({ view: "facet", mediaType: activeMenuType, field: "genres" })}
                                 />
 
@@ -419,7 +415,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                         <MenuRow
                                             key={def.key}
                                             badge={renderCount(count)}
-                                            icon={<SlidersHorizontal className="size-3.5 text-muted-foreground"/>}
+                                            icon={<SlidersHorizontal className="text-muted-foreground"/>}
                                             label={isMulti ? `${typeLabel} ${def.title.toLowerCase()}` : def.title}
                                             onClick={() => setView({ view: "facet", mediaType: activeMenuType, field: def.key })}
                                         />
@@ -444,9 +440,9 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
             };
 
             return (
-                <div className="flex flex-col">
-                    <PopoverBackHeader label="Status" onBack={() => backToMenu()} onClose={close}/>
-                    <div className="scrollbar-thin flex max-h-64 flex-col gap-0.5 overflow-y-auto p-1.5">
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <FilterPanelHeader label="Status" onBack={() => backToMenu()} onClose={close}/>
+                    <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3 sm:max-h-64">
                         {items.map(status =>
                             <FilterOptionRow
                                 key={status}
@@ -471,9 +467,9 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                 || (allowHideCommon && Boolean(advancedFilters.hideCommon));
 
             return (
-                <div className="flex flex-col">
-                    <PopoverBackHeader label="Flags" onBack={() => backToMenu()} onClose={close}/>
-                    <div className="flex flex-col gap-0.5 p-1.5">
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <FilterPanelHeader label="Flags" onBack={() => backToMenu()} onClose={close}/>
+                    <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3">
                         {PERSONAL_FLAG_FILTERS.map(row => {
                             const checked = advancedFilters[row.key] === true;
                             return (
@@ -489,7 +485,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                         })}
 
                         {allowHideCommon &&
-                            <div className="mt-1 border-t border-border/50 pt-1">
+                            <div className="mt-1 border-t border-border/50 pt-1 max-sm:mt-2 max-sm:pt-2">
                                 <FilterOptionRow
                                     checkboxRole
                                     className="h-9"
@@ -547,13 +543,13 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
             if (!facetError && !facetLoading) return null;
 
             return (
-                <div className="flex flex-col">
-                    <PopoverBackHeader label={label} onClose={close} dotColor={dotColor} onBack={onBackFromFacet}/>
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <FilterPanelHeader label={label} onClose={close} dotColor={dotColor} onBack={onBackFromFacet}/>
                     {facetError ?
                         renderOptionsError(noun)
                         :
-                        <div role="status" className="flex justify-center py-14">
-                            <Spinner className="size-6"/>
+                        <div role="status" className="flex flex-1 items-center justify-center py-14">
+                            <Spinner className="size-6 max-sm:size-8"/>
                         </div>
                     }
                 </div>
@@ -684,12 +680,19 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                     variant="outline"
                     aria-expanded={open}
                     onClick={() => (open ? close() : onOpenChange(true))}
-                    className={cn(open && "border-brand/45 bg-brand/10 text-brand hover:bg-brand/15 hover:text-brand")}
+                    className={cn(
+                        "h-10 px-3.5",
+                        open && "border-brand/45 bg-brand/10 text-brand hover:bg-brand/15 hover:text-brand",
+                    )}
                 >
                     {triggerContent}
                 </Button>
                 <Sheet open={open} onOpenChange={handleOpenChange}>
-                    <SheetContent side="left" showCloseButton={false} className="w-full gap-0 p-0 max-sm:w-full">
+                    <SheetContent
+                        side="left"
+                        showCloseButton={false}
+                        className="gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] data-[side=left]:w-full data-[side=left]:border-r-0"
+                    >
                         {renderBody()}
                     </SheetContent>
                 </Sheet>

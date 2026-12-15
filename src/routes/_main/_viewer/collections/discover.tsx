@@ -62,7 +62,7 @@ function CollectionsDiscoverPage() {
                     onChange={handleInputChange}
                     placeholder="Search collections..."
                     aria-label="Search community collections"
-                    className="w-full min-w-0 max-sm:col-span-2"
+                    className="w-full min-w-0 max-sm:col-span-2 max-sm:h-10"
                 />
 
                 <div className={cn("w-full", isAnonymous && "max-sm:col-span-2")}>
@@ -70,7 +70,7 @@ function CollectionsDiscoverPage() {
                         options={mediaTypeItems}
                         value={mediaType ?? "all"}
                         label="Filter by media type"
-                        className="w-full capitalize"
+                        className="w-full capitalize max-sm:h-10"
                         onChange={v => void updateFilters({ page: 1, mediaType: v === "all" ? undefined : v as MediaType })}
                     />
                 </div>
@@ -78,7 +78,7 @@ function CollectionsDiscoverPage() {
                 {!isAnonymous &&
                     <Link
                         to="/lists/collections/create"
-                        className={buttonVariants({ className: "whitespace-nowrap" })}
+                        className={buttonVariants({ className: "whitespace-nowrap max-sm:h-10" })}
                     >
                         <Plus data-icon="inline-start"/>
                         New collection

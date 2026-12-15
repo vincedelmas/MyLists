@@ -40,7 +40,7 @@ export const MediaBrowseToolbar = (props: MediaBrowseToolbarProps) => {
                     aria-label={searchLabel}
                     onChange={onSearchChange}
                     placeholder={searchPlaceholder}
-                    className="min-w-48 flex-1 max-lg:basis-full"
+                    className="min-w-48 flex-1 max-lg:basis-full max-sm:h-10"
                 />
                 <div className="grid w-full min-w-0 grid-cols-2 items-center gap-3 sm:flex sm:w-auto sm:flex-wrap">
                     {selects.map((control, idx) =>
@@ -50,8 +50,9 @@ export const MediaBrowseToolbar = (props: MediaBrowseToolbarProps) => {
                             value={control.value}
                             options={control.items}
                             onChange={control.onChange}
-                            className={cn("w-full min-w-0 sm:w-42",
-                                selects.length % 2 === 1 && idx === selects.length - 1 && "max-sm:col-span-2"
+                            className={cn(
+                                "w-full min-w-0 sm:w-42 max-sm:h-10",
+                                selects.length % 2 === 1 && idx === selects.length - 1 && "max-sm:col-span-2",
                             )}
                         />
                     )}
@@ -96,10 +97,10 @@ const ViewModeToggle = ({ isGrid, onGridClick }: ViewModeToggleProps) => {
                 if (values[0] && (values[0] === "grid") !== isGrid) onGridClick();
             }}
         >
-            <ToggleGroupItem value="grid" aria-label="Grid view" title="Grid view">
+            <ToggleGroupItem value="grid" aria-label="Grid view" title="Grid view" className="max-sm:h-10 max-sm:min-w-10">
                 <Grid2X2/>
             </ToggleGroupItem>
-            <ToggleGroupItem value="table" aria-label="Table view" title="Table view">
+            <ToggleGroupItem value="table" aria-label="Table view" title="Table view" className="max-sm:h-10 max-sm:min-w-10">
                 <List/>
             </ToggleGroupItem>
         </ToggleGroup>

@@ -1,4 +1,3 @@
-import {cn} from "@/lib/utils/classnames";
 import {useQuery} from "@tanstack/react-query";
 import {type ReactNode, useId, useState} from "react";
 import type {MediaType} from "@/lib/utils/enums";
@@ -21,14 +20,14 @@ import {type AdvancedBrowseFilters, parseOptionalNumber, toggleFacetValue} from 
 import {
     ActivityMonthInputs,
     FilterOptionRow,
-    PopoverBackHeader,
+    FilterPanelHeader,
     PopoverResetFooter,
     useActivityFilterState,
 } from "@/lib/client/components/media/browse/FilterPrimitives";
 
 
 const SEGMENT_BRAND_CLASS = "h-6 px-2 text-[11px] text-muted-foreground aria-pressed:border-brand/45 aria-pressed:bg-brand/12 " +
-    "aria-pressed:text-brand";
+    "aria-pressed:text-brand max-sm:h-10 max-sm:group-data-[spacing=0]/toggle-group:px-3 max-sm:text-sm";
 
 
 interface FacetLogicFooterProps {
@@ -47,7 +46,7 @@ const FacetLogicFooter = ({ label, multiValue, match, hasActive, onMatchChange, 
         hasActive={hasActive}
         leading={multiValue && onMatchChange ?
             <div className="flex items-center gap-2">
-                <span className="text-[11px] text-muted-foreground">Match</span>
+                <span className="text-[11px] text-muted-foreground max-sm:text-sm">Match</span>
                 <ToggleGroup
                     size="sm"
                     spacing={0}
@@ -71,35 +70,40 @@ const FacetLogicFooter = ({ label, multiValue, match, hasActive, onMatchChange, 
 );
 
 
-interface StaticFacetViewProps {
+interface FacetViewBaseProps {
     label: string;
     dotColor?: string;
     isMobile: boolean;
     selected: string[];
     onBack: () => void;
-    multiValue: boolean;
     onClose: () => void;
+    multiValue: boolean;
     onReset: () => void;
     match: MediaFilterMatch;
-    options: readonly NameObj[];
-    renderLabel?: (value: string) => string;
     onChange: (selected: string[]) => void;
     onMatchChange?: (match: MediaFilterMatch) => void;
 }
 
 
-export const StaticFacetView = (props: StaticFacetViewProps) => {
+interface FacetViewShellProps extends FacetViewBaseProps {
+    search: string;
+    items: string[];
+    error?: string;
+    maxLength?: number;
+    emptyMessage: string;
+    searchTrailing?: ReactNode;
+    onSearchChange: (value: string) => void;
+    renderLabel?: (value: string) => string;
+}
+
+
+const FacetViewShell = (props: FacetViewShellProps) => {
     const {
-        label, dotColor, isMobile, selected, multiValue, match,
-        renderLabel, options, onBack, onClose, onChange, onMatchChange, onReset,
+        label, dotColor, isMobile, selected, multiValue, match, search, items, error,
+        maxLength, emptyMessage, searchTrailing, renderLabel, onBack, onClose,
+        onSearchChange, onChange, onMatchChange, onReset,
     } = props;
 
-    const [search, setSearch] = useState("");
-    const formatName = (val: string) => renderLabel ? renderLabel(val) : val;
-
-    const allNames = [...new Set([...options.map(opt => opt.name), ...selected])]
-        .sort((a, b) => formatName(a).localeCompare(formatName(b)));
-    const visible = searchMediaFilterOptions(allNames, search, renderLabel);
     const atLimit = selected.length >= MAX_MEDIA_FILTER_VALUES;
 
     const handleToggle = (value: string) => {
@@ -109,14 +113,17 @@ export const StaticFacetView = (props: StaticFacetViewProps) => {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <PopoverBackHeader label={label} onBack={onBack} onClose={onClose} dotColor={dotColor}/>
+            <FilterPanelHeader label={label} onBack={onBack} onClose={onClose} dotColor={dotColor}/>
 
-            <div className="shrink-0 border-b border-border/50 px-2.5 py-2.5">
+            <div className="shrink-0 border-b border-border/50 px-2.5 py-2.5 max-sm:px-3.5 max-sm:py-3">
                 <SearchInput
                     value={search}
                     autoFocus={!isMobile}
-                    onChange={ev => setSearch(ev.target.value)}
+                    maxLength={maxLength}
+                    className="max-sm:h-11"
+                    trailing={searchTrailing}
                     aria-label={`Search ${label.toLowerCase()}`}
+                    onChange={ev => onSearchChange(ev.target.value)}
                     placeholder={`Search ${label.toLowerCase()}...`}
                 />
             </div>
@@ -124,34 +131,35 @@ export const StaticFacetView = (props: StaticFacetViewProps) => {
             <div
                 role="group"
                 aria-label={label}
-                className={cn(
-                    "scrollbar-thin flex flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5",
-                    isMobile ? "min-h-0 flex-1" : "h-64",
-                )}
+                className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3 sm:h-64"
             >
-                {visible.length === 0 ?
-                    <p className="py-10 text-center text-xs text-muted-foreground">
-                        {search ? `No matching ${label.toLowerCase()}.` : `No ${label.toLowerCase()} available.`}
+                {error ?
+                    <p className="py-10 text-center text-xs text-destructive max-sm:px-4 max-sm:py-16 max-sm:text-sm">
+                        {error}
                     </p>
-                    :
-                    visible.map(value => {
-                        const checked = selected.includes(value);
-                        return (
-                            <FilterOptionRow
-                                key={value}
-                                checkboxRole
-                                checked={checked}
-                                label={formatName(value)}
-                                disabled={!checked && atLimit}
-                                onToggle={() => handleToggle(value)}
-                            />
-                        );
-                    })
+                    : items.length === 0 ?
+                        <p className="py-10 text-center text-xs text-muted-foreground max-sm:px-4 max-sm:py-16 max-sm:text-sm">
+                            {emptyMessage}
+                        </p>
+                        :
+                        items.map(value => {
+                            const checked = selected.includes(value);
+                            return (
+                                <FilterOptionRow
+                                    key={value}
+                                    checkboxRole
+                                    checked={checked}
+                                    disabled={!checked && atLimit}
+                                    onToggle={() => handleToggle(value)}
+                                    label={renderLabel ? renderLabel(value) : value}
+                                />
+                            );
+                        })
                 }
             </div>
 
             {atLimit &&
-                <p className="shrink-0 px-2.5 pb-1.5 text-[11px] text-muted-foreground">
+                <p className="shrink-0 px-2.5 pb-1.5 text-[11px] text-muted-foreground max-sm:px-4 max-sm:pb-2.5 max-sm:text-xs">
                     Up to {MAX_MEDIA_FILTER_VALUES} items.
                 </p>
             }
@@ -169,30 +177,41 @@ export const StaticFacetView = (props: StaticFacetViewProps) => {
 };
 
 
-interface SearchFacetViewProps {
-    label: string;
-    dotColor?: string;
-    isMobile: boolean;
-    selected: string[];
-    onBack: () => void;
-    onClose: () => void;
-    multiValue: boolean;
-    onReset: () => void;
-    mediaType: MediaType;
-    match: MediaFilterMatch;
-    field: MediaMetadataFilterKey;
-    source: MediaFilterSearchSource;
-    onChange: (selected: string[]) => void;
-    onMatchChange?: (match: MediaFilterMatch) => void;
+interface StaticFacetViewProps extends FacetViewBaseProps {
+    options: readonly NameObj[];
+    renderLabel?: (value: string) => string;
 }
 
 
-export const SearchFacetView = (props: SearchFacetViewProps) => {
-    const {
-        label, dotColor, isMobile, selected, multiValue, mediaType,
-        match, field, source, onBack, onClose, onChange, onMatchChange, onReset,
-    } = props;
+export const StaticFacetView = ({ options, renderLabel, ...rest }: StaticFacetViewProps) => {
+    const [search, setSearch] = useState("");
+    const formatName = (val: string) => renderLabel ? renderLabel(val) : val;
 
+    const allNames = [...new Set([...options.map(opt => opt.name), ...rest.selected])]
+        .sort((a, b) => formatName(a).localeCompare(formatName(b)));
+    const visible = searchMediaFilterOptions(allNames, search, renderLabel);
+
+    return (
+        <FacetViewShell
+            {...rest}
+            items={visible}
+            search={search}
+            renderLabel={renderLabel}
+            onSearchChange={setSearch}
+            emptyMessage={search ? `No matching ${rest.label.toLowerCase()}.` : `No ${rest.label.toLowerCase()} available.`}
+        />
+    );
+};
+
+
+interface SearchFacetViewProps extends FacetViewBaseProps {
+    mediaType: MediaType;
+    field: MediaMetadataFilterKey;
+    source: MediaFilterSearchSource;
+}
+
+
+export const SearchFacetView = ({ mediaType, field, source, ...rest }: SearchFacetViewProps) => {
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search.trim(), 300);
 
@@ -203,81 +222,23 @@ export const SearchFacetView = (props: SearchFacetViewProps) => {
 
     const isSearching = search.trim().length >= 2 && (isFetching || search.trim() !== debouncedSearch);
     const results = debouncedSearch.length >= 2 ? [...new Set((data ?? []).map(item => item.name))] : [];
-    const atLimit = selected.length >= MAX_MEDIA_FILTER_VALUES;
-    const items = debouncedSearch.length >= 2 ? results : selected;
-
-    const handleToggle = (value: string) => {
-        const next = toggleFacetValue(selected, value);
-        if (next) onChange(next);
-    };
+    const items = debouncedSearch.length >= 2 ? results : rest.selected;
+    const lowerLabel = rest.label.toLowerCase();
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col">
-            <PopoverBackHeader label={label} onBack={onBack} onClose={onClose} dotColor={dotColor}/>
-
-            <div className="shrink-0 border-b border-border/50 px-2.5 py-2.5">
-                <SearchInput
-                    value={search}
-                    autoFocus={!isMobile}
-                    maxLength={MEDIA_FILTER_NAME_MAX_LENGTH}
-                    aria-label={`Search ${label.toLowerCase()}`}
-                    onChange={ev => setSearch(ev.target.value)}
-                    placeholder={`Search ${label.toLowerCase()}...`}
-                    trailing={isSearching ? <Spinner className="size-3.5"/> : undefined}
-                />
-            </div>
-
-            <div
-                role="group"
-                aria-label={label}
-                className={cn(
-                    "scrollbar-thin flex flex-col gap-0.5 overflow-y-auto overscroll-contain p-1.5",
-                    isMobile ? "min-h-0 flex-1" : "h-64",
-                )}
-            >
-                {error ?
-                    <p className="py-10 text-center text-xs text-destructive">
-                        Couldn’t search {label.toLowerCase()}.
-                    </p>
-                    : items.length === 0 ?
-                        <p className="py-10 text-center text-xs text-muted-foreground">
-                            {debouncedSearch.length >= 2
-                                ? (isSearching ? "Searching..." : `No matching ${label.toLowerCase()}.`)
-                                : `Type at least 2 characters to search ${label.toLowerCase()}.`
-                            }
-                        </p>
-                        :
-                        items.map(value => {
-                            const checked = selected.includes(value);
-                            return (
-                                <FilterOptionRow
-                                    key={value}
-                                    checkboxRole
-                                    label={value}
-                                    checked={checked}
-                                    disabled={!checked && atLimit}
-                                    onToggle={() => handleToggle(value)}
-                                />
-                            );
-                        })
-                }
-            </div>
-
-            {atLimit &&
-                <p className="shrink-0 px-2.5 pb-1.5 text-[11px] text-muted-foreground">
-                    Up to {MAX_MEDIA_FILTER_VALUES} items.
-                </p>
+        <FacetViewShell
+            {...rest}
+            items={items}
+            search={search}
+            onSearchChange={setSearch}
+            maxLength={MEDIA_FILTER_NAME_MAX_LENGTH}
+            error={error ? `Couldn’t search ${lowerLabel}.` : undefined}
+            searchTrailing={isSearching ? <Spinner className="size-3.5 max-sm:size-4"/> : undefined}
+            emptyMessage={debouncedSearch.length >= 2
+                ? (isSearching ? "Searching..." : `No matching ${lowerLabel}.`)
+                : `Type at least 2 characters to search ${lowerLabel}.`
             }
-
-            <FacetLogicFooter
-                label={label}
-                match={match}
-                onReset={onReset}
-                multiValue={multiValue}
-                onMatchChange={onMatchChange}
-                hasActive={selected.length > 0}
-            />
-        </div>
+        />
     );
 };
 
@@ -362,20 +323,20 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
     ];
 
     return (
-        <div className="flex flex-col">
-            <PopoverBackHeader
+        <div className="flex min-h-0 flex-1 flex-col">
+            <FilterPanelHeader
                 label={showRating ? "Rating & release year" : "Release year"}
                 onBack={() => { commitDraft(); onBack(); }}
                 onClose={() => { commitDraft(); onClose(); }}
             />
-            <div className="flex flex-col gap-3.5 p-3">
+            <div className="scrollbar-thin flex flex-col gap-3.5 overflow-y-auto p-3 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-6 max-sm:p-4">
                 {sections.map(section =>
-                    <div key={section.title} className="flex flex-col gap-1.5">
-                        <span className="text-xs font-medium text-foreground">{section.title}</span>
-                        <div className="grid grid-cols-2 gap-2">
+                    <div key={section.title} className="flex flex-col gap-1.5 max-sm:gap-2.5">
+                        <span className="text-xs font-medium text-foreground max-sm:text-base">{section.title}</span>
+                        <div className="grid grid-cols-2 gap-2 max-sm:gap-3">
                             {[section.min, section.max].map(field =>
                                 <Field key={field.key} data-invalid={!!errors[field.key]}>
-                                    <FieldLabel htmlFor={`${id}-${field.key}`} className="text-[11px] text-muted-foreground">
+                                    <FieldLabel htmlFor={`${id}-${field.key}`} className="text-[11px] text-muted-foreground max-sm:text-sm">
                                         {field.label}
                                     </FieldLabel>
                                     <Input
@@ -384,6 +345,7 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
                                         onBlur={commitDraft}
                                         id={`${id}-${field.key}`}
                                         value={draft[field.key]}
+                                        className="max-sm:h-11"
                                         inputMode={section.inputMode}
                                         aria-invalid={!!errors[field.key]}
                                         onChange={ev => update({ [field.key]: ev.target.value })}
@@ -423,52 +385,55 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
     } = useActivityFilterState({ value, availableYears, onChange: onApply });
 
     return (
-        <div className="flex flex-col">
-            <PopoverBackHeader onBack={onBack} label="Activity" onClose={onClose}/>
-            {errorBanner}
+        <div className="flex min-h-0 flex-1 flex-col">
+            <FilterPanelHeader onBack={onBack} label="Activity" onClose={onClose}/>
 
-            <div className="scrollbar-thin flex max-h-48 flex-col gap-0.5 overflow-y-auto p-1.5">
-                <FilterOptionRow
-                    label="Any time"
-                    onToggle={() => selectYear(undefined)}
-                    checked={!customActive && value?.year === undefined}
-                />
-                {years.map(year => {
-                    const selected = !customActive && value?.year === year;
-                    return (
-                        <FilterOptionRow
-                            key={year}
-                            checked={selected}
-                            labelClassName="tabular-nums"
-                            label={`Active in ${year}`}
-                            onToggle={() => selectYear(selected ? undefined : year)}
-                        />
-                    );
-                })}
-                <FilterOptionRow
-                    checked={customActive}
-                    label="Custom month range…"
-                    onToggle={toggleCustomRange}
-                />
-            </div>
+            <div className="scrollbar-thin flex flex-col max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto">
+                {errorBanner}
 
-            {customActive &&
-                <div className="flex flex-col gap-2 border-t border-border/50 px-2.5 py-2.5">
-                    <ActivityMonthInputs
-                        id={id}
-                        compact
-                        endMonth={draft.endMonth}
-                        endError={endMonthError}
-                        startMonth={draft.startMonth}
-                        startError={startMonthError}
-                        onChange={updateMonths}
+                <div className="scrollbar-thin flex flex-col gap-0.5 p-1.5 max-sm:gap-1 max-sm:p-3 sm:max-h-48 sm:overflow-y-auto">
+                    <FilterOptionRow
+                        label="Any time"
+                        onToggle={() => selectYear(undefined)}
+                        checked={!customActive && value?.year === undefined}
+                    />
+                    {years.map(year => {
+                        const selected = !customActive && value?.year === year;
+                        return (
+                            <FilterOptionRow
+                                key={year}
+                                checked={selected}
+                                labelClassName="tabular-nums"
+                                label={`Active in ${year}`}
+                                onToggle={() => selectYear(selected ? undefined : year)}
+                            />
+                        );
+                    })}
+                    <FilterOptionRow
+                        checked={customActive}
+                        label="Custom month range…"
+                        onToggle={toggleCustomRange}
                     />
                 </div>
-            }
 
-            <FieldDescription className="border-t border-border/50 px-2.5 py-2 text-[11px]">
-                Matches titles with visible recorded monthly activity.
-            </FieldDescription>
+                {customActive &&
+                    <div className="flex flex-col gap-2 border-t border-border/50 px-2.5 py-2.5 max-sm:px-4 max-sm:py-3.5">
+                        <ActivityMonthInputs
+                            id={id}
+                            compact
+                            endMonth={draft.endMonth}
+                            endError={endMonthError}
+                            startMonth={draft.startMonth}
+                            startError={startMonthError}
+                            onChange={updateMonths}
+                        />
+                    </div>
+                }
+
+                <FieldDescription className="border-t border-border/50 px-2.5 py-2 text-[11px] max-sm:px-4 max-sm:py-3 max-sm:text-xs">
+                    Matches titles with visible recorded monthly activity.
+                </FieldDescription>
+            </div>
 
             <PopoverResetFooter
                 onReset={reset}

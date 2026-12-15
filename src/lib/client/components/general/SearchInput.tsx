@@ -1,6 +1,5 @@
 import React from "react";
 import {Search} from "lucide-react";
-import {cn} from "@/lib/utils/classnames";
 import {InputGroup, InputGroupAddon, InputGroupInput} from "@/lib/client/components/ui/input-group";
 
 
@@ -17,7 +16,7 @@ export const SearchInput = ({ className, inputClassName, trailing, ...props }: S
             <InputGroupInput
                 {...props}
                 type="search"
-                className={cn("text-sm", inputClassName)}
+                className={inputClassName}
             />
             <InputGroupAddon>
                 <Search aria-hidden="true"/>

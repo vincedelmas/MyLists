@@ -47,12 +47,12 @@ const formatPillValues = (labels: string[]) => {
 
 
 const CompoundPill = ({ pill }: { pill: CompoundFilterPill }) => (
-    <div className="inline-flex h-7 max-w-full items-stretch divide-x divide-border/75 overflow-hidden rounded-md border border-border bg-background/80 text-xs">
-        <span className="inline-flex shrink-0 items-center gap-1.5 px-2 font-medium text-muted-foreground">
+    <div className="inline-flex h-7 max-w-full items-stretch divide-x divide-border/75 overflow-hidden rounded-md border border-border bg-background/80 text-xs max-sm:h-9 max-sm:rounded-lg max-sm:text-sm">
+        <span className="inline-flex shrink-0 items-center gap-1.5 px-2 font-medium text-muted-foreground max-sm:px-2.5">
             {pill.dotColor &&
                 <span
                     aria-hidden="true"
-                    className="size-1.5 shrink-0 rounded-full"
+                    className="size-1.5 shrink-0 rounded-full max-sm:size-2"
                     style={{ backgroundColor: pill.dotColor }}
                 />
             }
@@ -60,12 +60,12 @@ const CompoundPill = ({ pill }: { pill: CompoundFilterPill }) => (
         </span>
 
         {pill.operator &&
-            <span className="inline-flex shrink-0 items-center px-2 font-medium text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center px-2 font-medium text-muted-foreground max-sm:px-2.5">
                 {pill.operator}
             </span>
         }
 
-        <span title={pill.valueTitle ?? pill.value} className="inline-flex min-w-0 max-w-56 items-center px-2 font-medium text-foreground">
+        <span title={pill.valueTitle ?? pill.value} className="inline-flex min-w-0 max-w-56 items-center px-2 font-medium text-foreground max-sm:px-2.5">
             <span className="truncate">{pill.value}</span>
         </span>
 
@@ -74,9 +74,9 @@ const CompoundPill = ({ pill }: { pill: CompoundFilterPill }) => (
             onClick={pill.onRemove}
             aria-label={pill.removeLabel}
             className="inline-flex shrink-0 items-center justify-center px-1.5 text-muted-foreground
-            transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent"
+            transition-colors hover:bg-accent hover:text-foreground outline-none focus-visible:bg-accent max-sm:px-2.5"
         >
-            <X className="size-3" aria-hidden="true"/>
+            <X className="size-3 max-sm:size-4" aria-hidden="true"/>
         </button>
     </div>
 );
@@ -241,37 +241,35 @@ export const BrowseAppliedFilters = (props: BrowseAppliedFiltersProps) => {
     const displayLabel = itemLabel ?? (total === 1 ? "title" : "titles");
 
     return (
-        <div className="flex min-h-7 items-center justify-between gap-3" role="group" aria-label="Browsing results and filters">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="inline-flex h-7 shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                    <span className="text-sm font-semibold tabular-nums text-foreground">
-                        {formatNumber(total)}
-                    </span>
-                    {" "}{displayLabel}
+        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-2" role="group" aria-label="Browsing results and filters">
+            <span className="inline-flex h-7 shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <span className="text-sm font-semibold tabular-nums text-foreground">
+                    {formatNumber(total)}
                 </span>
+                {" "}{displayLabel}
+            </span>
 
-                {canReset &&
-                    <>
-                        <span className="h-4 shrink-0 border-l" aria-hidden="true"/>
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                            {pills.map(pill => <CompoundPill key={pill.key} pill={pill}/>)}
+            {canReset &&
+                <>
+                    <span className="h-4 shrink-0 border-l max-sm:hidden" aria-hidden="true"/>
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 max-sm:order-3 max-sm:basis-full max-sm:gap-2">
+                        {pills.map(pill => <CompoundPill key={pill.key} pill={pill}/>)}
 
-                            <Button
-                                size="xs"
-                                type="button"
-                                variant="ghost"
-                                onClick={onReset}
-                                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                            >
-                                Clear all
-                            </Button>
-                        </div>
-                    </>
-                }
-            </div>
+                        <Button
+                            size="xs"
+                            type="button"
+                            variant="ghost"
+                            onClick={onReset}
+                            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground max-sm:h-9 max-sm:px-3 max-sm:text-sm"
+                        >
+                            Clear all
+                        </Button>
+                    </div>
+                </>
+            }
 
             {totalPages > 1 &&
-                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground max-sm:order-2">
                     Page {filters.page ?? 1} / {totalPages}
                 </span>
             }

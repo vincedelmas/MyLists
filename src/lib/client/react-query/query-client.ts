@@ -29,6 +29,7 @@ const EXCLUDED_INVALIDATION_ROOTS = new Set([
     "mcp-consent",
     "editDetails",
     "media-details",
+    "year-recap-image",
 ]);
 
 

@@ -6,8 +6,9 @@ import {MediaType} from "@/lib/utils/enums";
 import {type FontDetails, render} from "takumi-js";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {getImageFilename} from "@/lib/server/core/images/image-url";
+import {fetchSafeImageBuffer} from "@/lib/server/core/images/image-saver";
 import {type YearRecap, type YearRecapTitle} from "@/lib/types/year-recap.types";
-import {formatContinuousTime, formatNumber, formatPercent, zeroPad} from "@/lib/utils/formatting/number";
+import {formatContinuousTime, formatHours, formatNumber, formatPercent, zeroPad} from "@/lib/utils/formatting/number";
 
 
 const WIDTH = 1080;
@@ -81,6 +82,11 @@ export const yearRecapImageRenderer = Promise.all(fontSources.map(async ({ file,
 });
 
 
+export const isWideRecapScope = (scope: YearRecap["scope"]): scope is typeof MediaType.MOVIES | typeof MediaType.SERIES => {
+    return scope === MediaType.MOVIES || scope === MediaType.SERIES;
+};
+
+
 export const readMediaCoverBuffer = async (mediaType: MediaType, imageCover: string, src: string) => {
     const filename = getImageFilename(imageCover);
     if (filename === "default.jpg") return null;
@@ -124,7 +130,7 @@ function RecapTitleList({ titles, scope }: { titles: YearRecapTitle[]; scope: Ye
     const palette = palettes[scope];
     const overview = scope === "all";
 
-    const light = overview || scope === "movies" || scope === "series";
+    const light = overview || isWideRecapScope(scope);
     const heading = overview ? "TOP TITLES BY MEDIA" : `TOP 5 ${scope.toUpperCase()}`;
 
     return (
@@ -156,7 +162,7 @@ function RecapTitleList({ titles, scope }: { titles: YearRecapTitle[]; scope: Ye
                     </span>
                     {overview || title.releaseDate
                         ? <span className="shrink-0 text-[23px]">
-                            {overview ? formatContinuousTime(title.hours) : title.releaseDate?.slice(0, 4)}
+                            {overview ? formatHours(title.hours, { onlyHours: true }) : title.releaseDate?.slice(0, 4)}
                         </span>
                         : null
                     }
@@ -254,11 +260,12 @@ interface CategoryRecapProps {
     time: string;
     recap: YearRecap;
     coverSrc?: string;
+    backdropSrc?: string;
     scope: Exclude<YearRecap["scope"], "all">;
 }
 
 
-function CategoryRecap({ recap, scope, time, coverSrc }: CategoryRecapProps) {
+function CategoryRecap({ recap, scope, time, coverSrc, backdropSrc }: CategoryRecapProps) {
     const palette = palettes[scope];
     const [lead] = recap.topTitles;
     const topFive = recap.topTitles.slice(0, 5);
@@ -268,7 +275,7 @@ function CategoryRecap({ recap, scope, time, coverSrc }: CategoryRecapProps) {
     const logged = scope === "movies" ? "films logged" : scope === "manga" ? "manga titles logged" : `${scope} logged`;
 
     const hours = { value: time, label: "TRACKED TIME" };
-    const wide = scope === "movies" || scope === "series";
+    const wide = isWideRecapScope(scope);
 
     const wideMetrics = [
         hours,
@@ -278,18 +285,19 @@ function CategoryRecap({ recap, scope, time, coverSrc }: CategoryRecapProps) {
     ];
 
     if (wide) {
+        const showPosterFallback = !backdropSrc && Boolean(coverSrc);
+
         return (
             <>
                 <div
                     style={{ backgroundColor: palette.ink, color: palette.paper }}
-                    className="relative flex h-125 shrink-0 flex-col justify-end overflow-hidden px-14 pb-10"
+                    className="relative flex h-125 shrink-0 items-end justify-between gap-10 overflow-hidden px-14 pb-10"
                 >
-                    {coverSrc &&
+                    {backdropSrc &&
                         <>
                             <img
                                 alt=""
-                                src={coverSrc}
-                                style={{ objectPosition: "center 29%" }}
+                                src={backdropSrc}
                                 className="absolute inset-0 size-full object-cover"
                             />
                             <div
@@ -298,21 +306,50 @@ function CategoryRecap({ recap, scope, time, coverSrc }: CategoryRecapProps) {
                             />
                         </>
                     }
+                    {showPosterFallback &&
+                        <>
+                            <img
+                                alt=""
+                                src={coverSrc}
+                                style={{ filter: "blur(24px)", opacity: 0.35, transform: "scale(1.15)" }}
+                                className="absolute inset-0 size-full object-cover"
+                            />
+                            <div
+                                className="absolute inset-0"
+                                style={{ backgroundImage: "linear-gradient(to top, #161014 0%, #16101499 45%, #16101455 100%)" }}
+                            />
+                        </>
+                    }
 
-                    <span className={`${eyebrow} relative line-clamp-1`} style={{ color: palette.accent }}>
-                        {lead
-                            ? `${recap.user.name}’s top ${scope === "movies" ? "film" : "series"}`
-                            : recap.user.name
-                        }
-                    </span>
+                    <div className="relative flex min-w-0 flex-1 flex-col">
+                        <span className={`${eyebrow} line-clamp-1`} style={{ color: palette.accent }}>
+                            {lead
+                                ? `${recap.user.name}’s top ${scope === "movies" ? "film" : "series"}`
+                                : recap.user.name
+                            }
+                        </span>
 
-                    {lead &&
-                        <span
-                            className="relative mt-2 line-clamp-2 leading-tight"
-                            style={{ fontFamily: serifFont, fontSize: coverSrc ? 64 : 100 }}
+                        {lead &&
+                            <span
+                                className={`mt-2 leading-tight ${showPosterFallback ? "line-clamp-3" : "line-clamp-2"}`}
+                                style={{ fontFamily: serifFont, fontSize: backdropSrc || coverSrc ? 64 : 100 }}
+                            >
+                                {lead.name}
+                            </span>}
+                    </div>
+
+                    {showPosterFallback &&
+                        <div
+                            className="relative h-100 w-66.75 shrink-0 overflow-hidden rounded-lg"
+                            style={{ border: `2px solid ${palette.accent}`, boxShadow: "0 18px 40px rgba(0, 0, 0, 0.55)" }}
                         >
-                            {lead.name}
-                        </span>}
+                            <img
+                                alt=""
+                                src={coverSrc}
+                                className="size-full object-cover"
+                            />
+                        </div>
+                    }
                 </div>
                 <div className="flex flex-col px-14 pt-8">
                     <div className="mb-9 flex items-center justify-between gap-8">
@@ -415,17 +452,35 @@ function CategoryRecap({ recap, scope, time, coverSrc }: CategoryRecapProps) {
 }
 
 
-export const renderYearRecapImage = async (recap: YearRecap) => {
+export const renderYearRecapImage = async (recap: YearRecap, options?: { leadBackdropUrl?: string | null }) => {
     const { scope } = recap;
 
     const palette = palettes[scope];
     const lead = recap.topTitles[0];
-    const cover = scope !== "all" && lead ? await readMediaCoverBuffer(lead.mediaType, lead.imageCover, "recap-lead-cover") : null;
+    const wide = isWideRecapScope(scope);
+
+    let backdrop: { src: string; data: Uint8Array } | null = null;
+    if (wide && lead && options?.leadBackdropUrl) {
+        try {
+            const buffer = await fetchSafeImageBuffer(options.leadBackdropUrl);
+            if (buffer) {
+                await new Bun.Image(buffer).metadata();
+                backdrop = { src: "recap-lead-backdrop", data: buffer };
+            }
+        }
+        catch {
+            backdrop = null;
+        }
+    }
+
+    const cover = scope !== "all" && lead && !backdrop
+        ? await readMediaCoverBuffer(lead.mediaType, lead.imageCover, "recap-lead-cover")
+        : null;
+    const heroImage = backdrop ?? cover;
 
     const time = formatContinuousTime(recap.totals.hours);
     const scopeLabel = scope === "all" ? "ALL MEDIA" : scope.toUpperCase();
 
-    const wide = scope === "movies" || scope === "series";
     const pixelRatio = scope !== "all" && !wide && lead ? 2 : 1;
 
     const rendered = await render(
@@ -457,6 +512,7 @@ export const renderYearRecapImage = async (recap: YearRecap) => {
                     recap={recap}
                     scope={scope}
                     coverSrc={cover?.src}
+                    backdropSrc={backdrop?.src}
                 />
             }
             <div className="mx-14 mt-auto flex h-23.75 shrink-0 items-center" style={{ borderTop: `1px solid ${palette.line}` }}>
@@ -471,7 +527,7 @@ export const renderYearRecapImage = async (recap: YearRecap) => {
             width: WIDTH * pixelRatio,
             height: HEIGHT * pixelRatio,
             devicePixelRatio: pixelRatio,
-            images: cover ? [cover] : [],
+            images: heroImage ? [heroImage] : [],
             renderer: await yearRecapImageRenderer,
             jsx: { tailwindClassesProperty: "className" },
         },

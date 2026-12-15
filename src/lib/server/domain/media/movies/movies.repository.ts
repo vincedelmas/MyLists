@@ -1,4 +1,5 @@
 import {Status} from "@/lib/utils/enums";
+import {getTmdbBackdropUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
@@ -84,7 +85,7 @@ export function createMoviesRepository(definition: MovieServerDefinition = movie
             providerData: {
                 name: attribution.name,
                 url: `${attribution.mediaUrl}${details.apiId}`,
-                backdropUrl: details.backdropPath ? `https://image.tmdb.org/t/p/w1280${details.backdropPath}` : null,
+                backdropUrl: getTmdbBackdropUrl(details.backdropPath),
             },
         };
 

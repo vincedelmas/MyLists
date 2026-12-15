@@ -18,3 +18,8 @@ export const getImageFilename = (value: string) => {
         return value.split(/[\\/]/).pop()?.split("?")[0]?.split("#")[0] || "default.jpg";
     }
 };
+
+
+export const getTmdbBackdropUrl = (backdropPath: string | null | undefined) => {
+    return backdropPath ? `https://image.tmdb.org/t/p/w1280${backdropPath}` : null;
+};

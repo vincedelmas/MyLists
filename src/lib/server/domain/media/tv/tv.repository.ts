@@ -1,5 +1,6 @@
 import {Status} from "@/lib/utils/enums";
 import type {InferInsertModel} from "drizzle-orm";
+import {getTmdbBackdropUrl} from "@/lib/server/core/images/image-url";
 import {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
 import type {TvSeasonState} from "@/lib/schemas/tv-seasons.schema";
@@ -306,7 +307,7 @@ export function createTvRepository(definition: TvDefinition) {
             providerData: {
                 name: attribution.name,
                 url: `${attribution.mediaUrl}${details.apiId}`,
-                backdropUrl: details.backdropPath ? `https://image.tmdb.org/t/p/w1280${details.backdropPath}` : null,
+                backdropUrl: getTmdbBackdropUrl(details.backdropPath),
             },
         };
 

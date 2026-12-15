@@ -70,8 +70,12 @@ export const formatPercent = (value: NumericValue, opts: Omit<FormatNumberOption
 };
 
 
-export const formatHours = (hours: number) => {
+export const formatHours = (hours: number, options: { onlyHours?: boolean } = {}) => {
     if (!Number.isFinite(hours) || hours < 0) return DEFAULT_DASH_FALLBACK;
+
+    if (options.onlyHours) {
+        return `${formatNumber(hours, { locale: "en", maximumFractionDigits: 1 })}h`;
+    }
 
     if (hours < 24) return `${formatNumber(hours, { fractionDigits: 1, locale: "en" })}h`;
 

@@ -24,7 +24,7 @@ interface SaveImageFromUrlOptions {
 }
 
 
-const fetchSafeImageBuffer = async (imageUrl: string): Promise<Buffer | null> => {
+export const fetchSafeImageBuffer = async (imageUrl: string): Promise<Buffer | null> => {
     let url = new URL(imageUrl);
     const signal = AbortSignal.timeout(3000);
 

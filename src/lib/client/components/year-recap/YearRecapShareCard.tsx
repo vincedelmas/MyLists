@@ -1,13 +1,12 @@
-import {useState} from "react";
+import {useQuery} from "@tanstack/react-query";
 import {toast} from "@/lib/client/components/ui/toast";
 import {YearRecap} from "@/lib/types/year-recap.types";
 import {Download, ImageDown, Share2} from "lucide-react";
 import {Button} from "@/lib/client/components/ui/button";
-import {postGenerateYearRecapImage} from "@/lib/server/functions/year-recap";
+import {yearRecapImageOptions} from "@/lib/client/react-query/query-options";
 import {
     canShareYearRecapImage,
     downloadYearRecapImage,
-    GeneratedYearRecapImage,
     shareYearRecapImage,
 } from "@/lib/client/components/year-recap/share-image";
 
@@ -19,29 +18,24 @@ interface YearRecapShareCardProps {
 
 
 export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
-    const [generating, setGenerating] = useState(false);
-    const [generatedImage, setGeneratedImage] = useState<GeneratedYearRecapImage | null>(null);
+    const imageQuery = useQuery(yearRecapImageOptions(
+        recap.user.name,
+        recap.year,
+        recap.scope === "all" ? undefined : recap.scope,
+    ));
+
+    const generating = imageQuery.isFetching;
+    const generatedImage = imageQuery.data ?? null;
     const canShareImage = generatedImage !== null && canShareYearRecapImage();
 
     const generate = async () => {
-        setGenerating(true);
-        try {
-            setGeneratedImage(await postGenerateYearRecapImage({
-                data: {
-                    year: recap.year,
-                    mediaType: recap.scope === "all" ? undefined : recap.scope,
-                },
-            }));
-        }
-        catch (error) {
+        const result = await imageQuery.refetch();
+        if (result.error) {
             toast.add({
                 type: "error",
                 priority: "high",
-                title: error instanceof Error ? error.message : "Could not generate the recap image.",
+                title: result.error instanceof Error ? result.error.message : "Could not generate the recap image.",
             });
-        }
-        finally {
-            setGenerating(false);
         }
     };
 
@@ -50,7 +44,7 @@ export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
             <div className="overflow-hidden rounded-lg">
                 {generatedImage ?
                     <img
-                        className="h-auto w-full"
+                        className={`h-auto w-full transition-opacity ${generating ? "opacity-60" : ""}`}
                         src={generatedImage.dataUrl}
                         alt={`${recap.year} recap`}
                     />
@@ -92,6 +86,7 @@ export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
                             {canShareImage &&
                                 <Button
                                     variant="outline"
+                                    disabled={generating}
                                     onClick={async () => {
                                         const result = await shareYearRecapImage(generatedImage);
                                         if (result === "failed") {
@@ -105,7 +100,7 @@ export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
                                     <Share2 data-icon="inline-start"/> Share
                                 </Button>
                             }
-                            <Button variant="outline" onClick={() => downloadYearRecapImage(generatedImage)}>
+                            <Button variant="outline" disabled={generating} onClick={() => downloadYearRecapImage(generatedImage)}>
                                 <Download data-icon="inline-start"/> Download
                             </Button>
                         </div>

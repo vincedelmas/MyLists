@@ -47,8 +47,6 @@ export const renderMediaOfYearImage = async ({ username, year, items }: {
         return readMediaCoverBuffer(item.mediaType, item.mediaCover, `moty-cover-${idx}`);
     }));
 
-    const overall = items.find((item) => item.isOverall);
-    const quotedItem = overall?.blurb ? overall : items.find((item) => item.blurb) ?? null;
     const loadedImages = covers.filter((cover): cover is { src: string; data: ArrayBuffer } => cover !== null);
 
     const layout = LAYOUTS[Math.min(6, Math.max(1, items.length)) as keyof typeof LAYOUTS];
@@ -214,22 +212,9 @@ export const renderMediaOfYearImage = async ({ username, year, items }: {
                 className="relative mx-14 mt-auto flex h-18.5 shrink-0 items-center justify-between gap-6"
                 style={{ borderTop: `1px solid ${LINE}` }}
             >
-                <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                    {quotedItem ?
-                        <>
-                            <span className="min-w-0 line-clamp-1 text-[20px]" style={{ fontFamily: serifFont, color: "#dfd9ce" }}>
-                                “{quotedItem.blurb}”
-                            </span>
-                            <span className="max-w-60 shrink-0 line-clamp-1 text-[16px] font-semibold" style={{ color: MUTED }}>
-                                — {quotedItem.mediaName}
-                            </span>
-                        </>
-                        :
-                        <span className="text-[19px]" style={{ fontFamily: serifFont, color: MUTED }}>
-                            Personal highlights of {year}
-                        </span>
-                    }
-                </div>
+                <span className="text-[19px]" style={{ fontFamily: serifFont, color: MUTED }}>
+                    Personal highlights of {year}
+                </span>
                 <span className="shrink-0 text-[20px] font-bold tracking-[2.5px]" style={{ color: INK }}>
                     MYLISTS.INFO
                 </span>

@@ -1,33 +1,24 @@
-import {useEffect, useState} from "react";
 import {Link} from "@tanstack/react-router";
 import {useQuery} from "@tanstack/react-query";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {ArrowRight, CalendarRange, X} from "lucide-react";
 import {Button, buttonVariants} from "@/lib/client/components/ui/button";
+import {useDismissedNotice} from "@/lib/client/hooks/use-dismissed-notice";
 import {yearRecapReleasesOptions} from "@/lib/client/react-query/query-options";
 
 
 export function YearRecapReleaseRibbon() {
     const { currentUser } = useAuth();
-    const [dismissal, setDismissal] = useState({ key: "", dismissed: true });
     const { data: releases = [] } = useQuery({ ...yearRecapReleasesOptions, enabled: Boolean(currentUser) });
 
     const release = releases.find(({ isAvailable }) => isAvailable);
-    const storageKey = currentUser && release ? `year-recap-ribbon:${currentUser.id}:${release.year}` : "";
+    const ribbon = useDismissedNotice(
+        currentUser && release ? `year-recap-ribbon:${currentUser.id}:${release.year}` : "",
+    );
 
-    useEffect(() => {
-        if (!storageKey) return;
-        setDismissal({ key: storageKey, dismissed: localStorage.getItem(storageKey) === "dismissed" });
-    }, [storageKey]);
-
-    if (!currentUser || !release?.isAvailable || dismissal.key !== storageKey || dismissal.dismissed) {
+    if (!currentUser || !release?.isAvailable || !ribbon.isVisible) {
         return null;
     }
-
-    const dismiss = () => {
-        localStorage.setItem(storageKey, "dismissed");
-        setDismissal({ key: storageKey, dismissed: true });
-    };
 
     return (
         <aside className="border-b border-brand/30 bg-brand/10" aria-label={`${release.year} recap announcement`}>
@@ -51,7 +42,7 @@ export function YearRecapReleaseRibbon() {
                 <Button
                     size="bare"
                     variant="ghost"
-                    onClick={dismiss}
+                    onClick={ribbon.dismiss}
                     className="absolute right-2 md:right-10"
                     aria-label={`Dismiss ${release.year} recap announcement`}
                 >

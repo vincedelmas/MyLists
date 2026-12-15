@@ -3,10 +3,11 @@ import {toItemKey} from "@/lib/utils/media/item-key";
 import {formatDate} from "@/lib/utils/formatting/date";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
-import {CalendarRange, Crown, ImageDown, Pencil, Plus} from "lucide-react";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
+import {useDismissedNotice} from "@/lib/client/hooks/use-dismissed-notice";
+import {CalendarRange, Crown, ImageDown, Pencil, Plus, X} from "lucide-react";
 import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
 import {MediaOfYearCard} from "@/lib/client/components/media-of-year/MediaOfYearCard";
 import {EditMediaOfYearDialog} from "@/lib/client/components/media-of-year/EditMediaOfYearDialog";
@@ -25,10 +26,13 @@ interface MediaOfYearTimelineProps {
 export const MediaOfYearTimeline = ({ data, isCurrent, initialEditYear }: MediaOfYearTimelineProps) => {
     const { user, years, currentYear, isCurrentYearUnlocked, currentYearAutomaticReleaseAt, activeMediaTypes } = data;
 
-    const [shareYear, setShareYear] = useState<number | null>(null);
-    const showPickCurrent = isCurrentYearUnlocked && !years.some(group => group.year === currentYear);
-
     const shareImageMutation = useGenerateMediaOfYearImageMutation();
+    const [shareYear, setShareYear] = useState<number | null>(null);
+
+    const showPickCurrent = isCurrentYearUnlocked && !years.some(group => group.year === currentYear);
+    const unlockNotice = useDismissedNotice(
+        isCurrent && !isCurrentYearUnlocked ? `moty-unlock-notice:${user.id}:${currentYear}` : "",
+    );
 
     const validInitialEditYear = initialEditYear !== undefined && isMediaOfYearEditable(initialEditYear, currentYear, isCurrentYearUnlocked)
         ? initialEditYear
@@ -81,16 +85,27 @@ export const MediaOfYearTimeline = ({ data, isCurrent, initialEditYear }: MediaO
                 }
             />
 
-            {isCurrent && !isCurrentYearUnlocked &&
-                <div className="mt-5 flex items-center gap-2.5 rounded-lg border border-gold/25 bg-gold/8 px-3.5 py-2.5 text-xs text-muted-foreground">
-                    <CalendarRange className="size-4 shrink-0 text-gold" aria-hidden="true"/>
-                    <span>
-                        <strong className="font-semibold text-foreground">
-                            {currentYear} MOTY
-                        </strong>{" "}
-                        unlocks on {formatDate(currentYearAutomaticReleaseAt)} alongside your Year Recap.{" "}
-                        You can still backfill past years anytime.
-                    </span>
+            {unlockNotice.isVisible &&
+                <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-gold/25 bg-gold/8 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-2.5">
+                        <CalendarRange className="size-4 shrink-0 text-gold" aria-hidden="true"/>
+                        <span>
+                            <strong className="font-semibold text-foreground">
+                                {currentYear} MOTY
+                            </strong>{" "}
+                            unlocks on {formatDate(currentYearAutomaticReleaseAt)} alongside your Year Recap.{" "}
+                            You can still backfill past years anytime.
+                        </span>
+                    </div>
+                    <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        onClick={unlockNotice.dismiss}
+                        className="shrink-0 text-muted-foreground"
+                        aria-label={`Dismiss ${currentYear} MOTY unlock notice`}
+                    >
+                        <X aria-hidden="true"/>
+                    </Button>
                 </div>
             }
 

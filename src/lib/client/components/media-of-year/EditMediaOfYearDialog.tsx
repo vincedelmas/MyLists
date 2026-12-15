@@ -3,10 +3,11 @@ import {cn} from "@/lib/utils/classnames";
 import {MediaType} from "@/lib/utils/enums";
 import {useQuery} from "@tanstack/react-query";
 import {toItemKey} from "@/lib/utils/media/item-key";
-import {extractYear} from "@/lib/utils/formatting/date";
 import {toast} from "@/lib/client/components/ui/toast";
 import {Input} from "@/lib/client/components/ui/input";
+import {extractYear} from "@/lib/utils/formatting/date";
 import {Button} from "@/lib/client/components/ui/button";
+import {DialogRootChangeEventDetails} from "@base-ui/react";
 import {useDebounce} from "@/lib/client/hooks/use-debounce";
 import {ArrowDown, ArrowUp, Crown, Trash2} from "lucide-react";
 import {ButtonGroup} from "@/lib/client/components/ui/button-group";
@@ -14,10 +15,10 @@ import {SearchSelect} from "@/lib/client/components/general/SearchSelect";
 import {profileCustomSearchOptions} from "@/lib/client/react-query/query-options";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {MediaTypeIcon, MediaTypeText} from "@/lib/client/components/media/base/MediaTypeIndicator";
+import type {HighlightedMediaSearchItem, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
 import {useSaveMediaOfYearMutation} from "@/lib/client/react-query/query-mutations/media-of-year.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
-import type {HighlightedMediaSearchItem, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
 import {
     isMediaOfYearEditable,
     MEDIA_OF_YEAR_BLURB_MAX_LENGTH,
@@ -37,8 +38,8 @@ interface EditMediaOfYearDialogProps {
     open: boolean;
     currentYear: number;
     initialYear: number | null;
-    isCurrentYearUnlocked: boolean;
     activeMediaTypes: MediaType[];
+    isCurrentYearUnlocked: boolean;
     existingYears: MediaOfYearGroup[];
     onOpenChange: (open: boolean) => void;
 }
@@ -63,31 +64,27 @@ const getDefaultNewYear = (currentYear: number, isCurrentYearUnlocked: boolean, 
 const parseStrictYear = (value: string) => (/^\d{4}$/.test(value.trim()) ? Number(value.trim()) : null);
 
 
-export const EditMediaOfYearDialog = ({
-    open,
-    currentYear,
-    initialYear,
-    isCurrentYearUnlocked,
-    activeMediaTypes,
-    existingYears,
-    onOpenChange,
-}: EditMediaOfYearDialogProps) => {
+export const EditMediaOfYearDialog = (props: EditMediaOfYearDialogProps) => {
+    const { open, currentYear, initialYear, isCurrentYearUnlocked, activeMediaTypes, existingYears, onOpenChange } = props;
+
     const searchId = useId();
     const isAddingYear = initialYear === null;
+    const saveMutation = useSaveMediaOfYearMutation();
     const maxEditableYear = isCurrentYearUnlocked ? currentYear : currentYear - 1;
 
     const [selectedYear, setSelectedYear] = useState<number>(() =>
         initialYear ?? getDefaultNewYear(currentYear, isCurrentYearUnlocked, existingYears),
     );
+
     const [yearInput, setYearInput] = useState(() => String(selectedYear));
     const [picks, setPicks] = useState<DraftPick[]>(() =>
         toDraftPicks(existingYears.find((g) => g.year === selectedYear)?.items ?? []),
     );
-    const [search, setSearch] = useState("");
-    const [searchTab, setSearchTab] = useState<HighlightedMediaTab>("overview");
-    const debouncedSearch = useDebounce(search, 350);
 
-    const saveMutation = useSaveMediaOfYearMutation();
+    const [search, setSearch] = useState("");
+    const debouncedSearch = useDebounce(search, 350);
+    const [searchTab, setSearchTab] = useState<HighlightedMediaTab>("overview");
+
     const { data: searchResults = [], isFetching, error: searchError } = useQuery({
         ...profileCustomSearchOptions(searchTab, debouncedSearch, true),
         enabled: open && debouncedSearch.trim().length >= 2,
@@ -95,10 +92,12 @@ export const EditMediaOfYearDialog = ({
 
     const parsedInputYear = parseStrictYear(yearInput);
     const yearIsValid = parsedInputYear !== null && isMediaOfYearEditable(parsedInputYear, currentYear, isCurrentYearUnlocked);
+
     const selectedKeys = new Set(picks.map(toItemKey));
     const isAtLimit = picks.length >= MEDIA_OF_YEAR_MAX_ITEMS;
+
     const hasExistingForYear = existingYears.some((g) => g.year === selectedYear);
-    const hasOverallPinned = picks[0]?.isOverall === true;
+    const hasOverallPinned = Boolean(picks[0]?.isOverall);
     const mediaFilterItems = [{ label: "All active", value: "overview" }, ...createMediaSelectItems(activeMediaTypes)];
 
     const handleYearInputChange = (value: string) => {
@@ -134,6 +133,15 @@ export const EditMediaOfYearDialog = ({
         });
     };
 
+    const handleDialogOpenChange = (nextOpen: boolean, ev: DialogRootChangeEventDetails) => {
+        if (!nextOpen && (saveMutation.isPending || ev.reason === "escape-key")) {
+            ev.cancel();
+            if (ev.reason === "escape-key" && search.length > 0) setSearch("");
+            return;
+        }
+        onOpenChange(nextOpen);
+    };
+
     const handleSave = () => {
         if (!yearIsValid) return;
 
@@ -153,7 +161,7 @@ export const EditMediaOfYearDialog = ({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} disablePointerDismissal onOpenChange={handleDialogOpenChange}>
             <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-2xl">
                 <DialogHeader className="border-b px-5 py-4 pr-12">
                     <div className="flex items-center justify-between gap-3">
@@ -233,7 +241,9 @@ export const EditMediaOfYearDialog = ({
                                     value={searchTab}
                                     disabled={isAtLimit}
                                     items={mediaFilterItems}
-                                    onValueChange={(value) => { if (value !== null) setSearchTab(value as HighlightedMediaTab); }}
+                                    onValueChange={(value) => {
+                                        if (value !== null) setSearchTab(value as HighlightedMediaTab);
+                                    }}
                                 >
                                     <SelectTrigger className="w-36 shrink-0 max-sm:w-full" aria-label="Filter media type">
                                         <SelectValue/>
@@ -317,7 +327,8 @@ interface PickSlotRowProps {
 const PickSlotRow = ({ idx, year, total, pick, hasOverallPinned, onMove, onRemove, onUpdateBlurb, onToggleOverall }: PickSlotRowProps) => (
     <div className={cn("flex items-center gap-3 rounded-lg border bg-card p-2.5", pick.isOverall && "border-gold/60 bg-linear-to-r from-gold/10 via-card to-card")}>
         <ButtonGroup orientation="vertical" aria-label={`Reorder ${pick.mediaName}`}>
-            <Button type="button" size="icon-xs" variant="outline" aria-label="Move item up" disabled={idx === 0 || (hasOverallPinned && idx === 1)} onClick={() => onMove(idx, idx - 1)}>
+            <Button type="button" size="icon-xs" variant="outline" aria-label="Move item up" disabled={idx === 0 || (hasOverallPinned && idx === 1)}
+                    onClick={() => onMove(idx, idx - 1)}>
                 <ArrowUp/>
             </Button>
             <Button type="button" size="icon-xs" variant="outline" aria-label="Move item down" disabled={idx === total - 1 || pick.isOverall} onClick={() => onMove(idx, idx + 1)}>

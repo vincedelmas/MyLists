@@ -4,6 +4,7 @@ import {addSeo, addSeoLinks} from "@/lib/client/seo";
 import {Button} from "@/lib/client/components/ui/button";
 import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
+import {MEDIA_OF_YEAR_MAX_ITEMS} from "@/lib/types/media-of-year.types";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
 import {
@@ -16,10 +17,12 @@ import {
     CheckCheck,
     ChevronDown,
     Command,
+    Crown,
     Edit3,
     Gamepad2,
     GraduationCap,
     Highlighter,
+    ImageDown,
     ImageUp,
     Import,
     LayoutList,
@@ -183,38 +186,38 @@ type FeatureData = ReleaseItemData & {
 
 
 const LATEST_RELEASE: ReleaseData = {
-    icon: Link2,
+    icon: Crown,
     type: "New",
     date: "December 2026",
-    title: "Share lists & collections via secret link",
-    summary: "Share any tracking list, dynamic list, or collection in read-only mode without making your account public. " +
-        "Visitors can browse, search, filter, and sort without a MyLists account, and you can revoke links anytime.",
+    title: "Media of the Year (MOTY)",
+    summary: `Pick up to ${MEDIA_OF_YEAR_MAX_ITEMS} standout favorites from any year across your active media types, crown one overall Media of the Year, ` +
+        "feature your latest picks on your profile, and export a shareable showcase card.",
     items: [
         {
-            icon: Link2,
-            name: "Shareable Lists & Collections",
+            icon: Crown,
+            name: "Yearly Picks & Archive",
             description: <span>
-                Open the actions menu on any tracking list, dynamic list, or collection to turn on a secret share link.
-                Visitors get a live, read-only view with search, filters, and sorting — no MyLists account required.
+                Choose up to {MEDIA_OF_YEAR_MAX_ITEMS} favorites per year from your library, add optional notes, and crown one overall MOTY.
+                Current-year picks unlock alongside your Year Recap, and you can backfill past years anytime.
             </span>,
         },
         {
-            icon: Shield,
-            name: "Scoped Privacy by Design",
+            icon: Highlighter,
+            name: "Profile & Recap Showcase",
             description: <span>
-                Keep your profile private or restricted while sharing just the one list you want.
-                Links stay hidden from search engines, respect deactivated media lists, and never expose your profile or other lists.
+                Feature your latest Media of the Year on your profile overview and inside each Year Recap, browse your full
+                yearly timeline, and control profile visibility in{" "}
+                <Link to="/settings/showcase" className="font-medium text-brand hover:text-brand/80">
+                    Settings → Profile Showcase
+                </Link>.
             </span>,
         },
         {
-            icon: SlidersHorizontal,
-            name: "Manage & Revoke Anytime",
+            icon: ImageDown,
+            name: "Shareable Showcase Card",
             description: <span>
-                See every active share link in one place under{" "}
-                <Link to="/settings/shared-links" className="font-medium text-brand hover:text-brand/80">
-                    Settings → Shared Links
-                </Link>,
-                copy or open them, and revoke access instantly whenever you want.
+                Generate and download or share a ready-to-post PNG card of any year&apos;s picks straight from your
+                Media of the Year archive.
             </span>,
         },
     ],
@@ -382,6 +385,20 @@ const FEATURES_DATA: FeatureData[] = [
         area: "Customization",
         name: "Profile Highlights",
         description: "Choose what appears in your profile highlights, let it pick random media, or hide the block altogether.",
+    },
+    {
+        icon: Crown,
+        area: "Customization",
+        name: "Media of the Year (MOTY)",
+        description: (
+            <span>
+                Pick up to {MEDIA_OF_YEAR_MAX_ITEMS} yearly favorites across your active media types, crown one overall MOTY, backfill past years,
+                export a shareable PNG card, and choose whether to show your latest year in{" "}
+                <Link to="/settings/showcase" className="font-medium text-brand hover:text-brand/80">
+                    Settings → Profile Showcase
+                </Link>.
+            </span>
+        ),
     },
     {
         icon: Shield,

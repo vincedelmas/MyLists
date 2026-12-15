@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.14.0](https://github.com/vincedelmas/MyLists/compare/v4.13.0...v4.14.0) (2026-12-15)
+
+
+### Features
+
+* **profile:** add media of the year (MOTY) showcase, archive, and shareable card ([e8c9df8](https://github.com/vincedelmas/MyLists/commit/e8c9df8abc9a5657c059e4901f4528fb4b841c72))
+
+
+### Bug Fixes
+
+* **filters:** scale up filter sheet, toolbar controls, and pills on mobile ([16977ff](https://github.com/vincedelmas/MyLists/commit/16977ffc9abfb3d7c489d728d02b6bdf5e7b8cea))
+* **year-recap:** use backdrops for wide hero cards, scope share image per tab, and show overview title hours ([0f2cc06](https://github.com/vincedelmas/MyLists/commit/0f2cc0682a429be9caef3c63cef7cb2be038a918))
+
+
+### Code Refactoring
+
+* unify URL search params, display modes, and canonical sort keys ([f9ceade](https://github.com/vincedelmas/MyLists/commit/f9ceadee90e85e14c928aa3f52343ef5dd78dbe1))
+
 ## [4.13.0](https://github.com/vincedelmas/MyLists/compare/v4.12.0...v4.13.0) (2026-12-14)
 
 

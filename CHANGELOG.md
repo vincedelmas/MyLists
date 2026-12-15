@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.15.0](https://github.com/vincedelmas/MyLists/compare/v4.14.0...v4.15.0) (2026-12-15)
+
+
+### Features
+
+* **moty:** add news & features entry, dismissible unlock notice, stricter edit modal dismissal, and remove image blurb quote ([3143e4b](https://github.com/vincedelmas/MyLists/commit/3143e4be1ff3dc25a1cc9ea3e3c7305158f8c95d))
+
 ## [4.14.0](https://github.com/vincedelmas/MyLists/compare/v4.13.0...v4.14.0) (2026-12-15)
 
 

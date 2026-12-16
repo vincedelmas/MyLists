@@ -4,7 +4,6 @@ import {formatLocaleName} from "@/lib/utils/formatting/text";
 import {formatCurrency, formatNumber} from "@/lib/utils/formatting/number";
 import {moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
-import {getMoviesColumns} from "@/lib/client/components/media/movies/MoviesListColumns";
 import {MoviesUserDetails} from "@/lib/client/components/media/movies/MoviesUserDetails";
 import {tmdbSearchFilterDefinition} from "@/lib/client/components/search/TmdbSearchFilters";
 import {MoviesExtraSections} from "@/lib/client/components/media/movies/MoviesExtraSections";
@@ -21,7 +20,6 @@ export const moviesMediaConfig = defineMediaConfig({
     underTitle: MoviesUnderTitle,
     upComingAlert: MoviesUpComingAlert,
     extraSections: MoviesExtraSections,
-    mediaListColumns: getMoviesColumns,
     mediaUserDetails: MoviesUserDetails,
     metadataFilters: {
         actors: { title: "Actors", type: "search" },

@@ -6,13 +6,13 @@ import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
+import {MediaListResults} from "@/lib/client/components/media/base/MediaListResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {DynamicListBadges} from "@/lib/client/components/dynamic-lists/DynamicListBadges";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {DynamicListResults} from "@/lib/client/components/dynamic-lists/DynamicListResults";
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/lib/types/media-list.types";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
+import {useQuery, useQueryClient, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
 import type {dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
@@ -55,6 +55,7 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
         onToggleGrid, onPageChange, results, filters, activeMediaTypes, searchSource, view, filterOptionsQuery,
     } = props;
 
+    const queryClient = useQueryClient();
     const searchInput = useSearchNavigate({ ...filters, page }, { resetScroll: false });
 
     const mediaTypes = results.mediaTypes;
@@ -179,10 +180,13 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
             </section>
 
             {results.items.length > 0 ?
-                <DynamicListResults
-                    isOwner={isOwner}
+                <MediaListResults
+                    isCurrent={isOwner}
+                    showMediaType={true}
                     items={results.items}
+                    isConnected={isOwner}
                     display={isGrid ? "grid" : "table"}
+                    onEdited={() => queryClient.invalidateQueries({ queryKey: ["dynamic-lists"] })}
                 />
                 :
                 <Empty className="border py-16">

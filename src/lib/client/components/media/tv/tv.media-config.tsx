@@ -1,15 +1,11 @@
-import {ColumnDef} from "@tanstack/react-table";
 import {MediaStatsFor} from "@/lib/types/user-stats.types";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
-import {ExtractListByType} from "@/lib/types/query.options.types";
 import {MediaCategory, MediaType, TvMediaType} from "@/lib/utils/enums";
-import {getTvColumns} from "@/lib/client/components/media/tv/TvListColumns";
 import {TvUserDetails} from "@/lib/client/components/media/tv/TvUserDetails";
 import {TvSeasonPopover} from "@/lib/client/components/media/tv/TvSeasonPopover";
 import {TvExtraSections} from "@/lib/client/components/media/tv/TvExtraSections";
-import {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
 import {getTvContinueProgress} from "@/lib/client/components/media/tv/continue-progress";
 import {DisplayEpsAndSeasons} from "@/lib/client/components/media/tv/DisplayEpsAndSeasons";
 import {Clapperboard, Globe, Languages, RadioTower, SquareStack, UserRound, XLineTop} from "lucide-react";
@@ -70,9 +66,6 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T, metadataFilter
     },
     statistics: {
         getStatCards: getTvStatCards,
-    },
-    mediaListColumns: (props) => {
-        return getTvColumns(props) as ColumnDef<typeof mediaTableFeatures, ExtractListByType<T>>[];
     },
     communityActivity: {
         countLabel: "Watched",

@@ -6,9 +6,8 @@ import {Button} from "@/lib/client/components/ui/button";
 import {Header} from "@/lib/client/components/media/base/Header";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
 import {Pagination} from "@/lib/client/components/general/Pagination";
-import {MediaGrid} from "@/lib/client/components/media/base/MediaGrid";
-import MediaTable from "@/lib/client/components/media/base/MediaTable";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
+import {MediaListResults} from "@/lib/client/components/media/base/MediaListResults";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import type {ListPagination, UserMediaItem} from "@/lib/types/query.options.types";
 import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
@@ -146,35 +145,22 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
                 </Empty>
                 :
                 <div className="animate-in fade-in duration-500">
-                    {isGrid ?
-                        <MediaGrid
-                            isCurrent={isCurrent}
-                            mediaType={mediaType}
-                            isConnected={isConnected}
-                            mediaItems={results.items}
-                        />
-                        :
-                        <MediaTable
-                            filters={filters}
-                            results={results}
-                            isCurrent={isCurrent}
-                            mediaType={mediaType}
-                            isConnected={isConnected}
-                            onChangePage={patch => void handleFilterChange(patch)}
-                        />
-                    }
-                </div>
-            }
-
-            {isGrid &&
-                <div className="mt-8">
-                    <Pagination
-                        currentPage={results.pagination.page}
-                        totalPages={results.pagination.totalPages}
-                        onChangePage={page => void handleFilterChange({ page })}
+                    <MediaListResults
+                        isCurrent={isCurrent}
+                        isConnected={isConnected}
+                        display={isGrid ? "grid" : "table"}
+                        items={results.items.map(item => ({ ...item, mediaType }))}
                     />
                 </div>
             }
+
+            <div className="mt-8">
+                <Pagination
+                    currentPage={results.pagination.page}
+                    totalPages={results.pagination.totalPages}
+                    onChangePage={page => void handleFilterChange({ page })}
+                />
+            </div>
 
             {children}
         </div>

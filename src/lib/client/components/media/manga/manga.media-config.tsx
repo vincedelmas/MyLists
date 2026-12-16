@@ -3,7 +3,6 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
-import {getMangaColumns} from "@/lib/client/components/media/manga/MangaListColumns";
 import {MangaUserDetails} from "@/lib/client/components/media/manga/MangaUserDetails";
 import {getMangaContinueProgress} from "@/lib/client/components/media/manga/continue-progress";
 import {MangaInfoGrid, MangaOverTitle, MangaUnderTitle} from "@/lib/client/components/media/manga/MangaDetails";
@@ -14,7 +13,6 @@ export const mangaMediaConfig = defineMediaConfig({
     infoGrid: MangaInfoGrid,
     overTitle: MangaOverTitle,
     underTitle: MangaUnderTitle,
-    mediaListColumns: getMangaColumns,
     mediaUserDetails: MangaUserDetails,
     renderProgress: (item) => {
         const total = "chapters" in item ? item.chapters : undefined;

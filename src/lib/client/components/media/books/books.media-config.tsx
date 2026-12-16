@@ -6,7 +6,6 @@ import {formatLocaleName} from "@/lib/utils/formatting/text";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
 import {BooksUserDetails} from "@/lib/client/components/media/books/BookUserDetails";
-import {getBooksColumns} from "@/lib/client/components/media/books/BooksListColumns";
 import {getBooksContinueProgress} from "@/lib/client/components/media/books/continue-progress";
 import {bookSearchFilterDefinition} from "@/lib/client/components/media/books/BookSearchFilters";
 import {BooksInfoGrid, BooksOverTitle, BooksUnderTitle} from "@/lib/client/components/media/books/BooksDetails";
@@ -17,7 +16,6 @@ export const booksMediaConfig = defineMediaConfig({
     infoGrid: BooksInfoGrid,
     overTitle: BooksOverTitle,
     underTitle: BooksUnderTitle,
-    mediaListColumns: getBooksColumns,
     mediaUserDetails: BooksUserDetails,
     renderProgress: (item) => {
         const total = "pages" in item ? item.pages : item.customPages;

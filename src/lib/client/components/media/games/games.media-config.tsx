@@ -5,7 +5,6 @@ import {Building2, Cpu, Eye, Gamepad2, XLineTop} from "lucide-react";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
 import {DisplayPlaytime} from "@/lib/client/components/media/games/DisplayPlaytime";
-import {getGamesColumns} from "@/lib/client/components/media/games/GamesListColumns";
 import {GamesUserDetails} from "@/lib/client/components/media/games/GamesUserDetails";
 import {GamesExtraSections} from "@/lib/client/components/media/games/GamesExtraSections";
 import {getGamesContinueProgress} from "@/lib/client/components/media/games/continue-progress";
@@ -57,7 +56,6 @@ export const gamesMediaConfig = defineMediaConfig({
     underTitle: GamesUnderTitle,
     upComingAlert: GamesUpComingAlert,
     extraSections: GamesExtraSections,
-    mediaListColumns: getGamesColumns,
     mediaUserDetails: GamesUserDetails,
     renderProgress: (item) => (
         <DisplayPlaytime

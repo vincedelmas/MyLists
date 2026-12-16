@@ -1,13 +1,10 @@
 import {Tags, type LucideIcon} from "lucide-react";
 import type {ComponentType, ReactNode} from "react";
-import type {ColumnDef} from "@tanstack/react-table";
 import type {MediaStatsFor} from "@/lib/types/user-stats.types";
 import type {MediaCommunityActivityStats} from "@/lib/types/user-media.types";
 import type {MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import type {ContinueConfig} from "@/lib/client/components/continue/continue.utils";
 import type {AdvancedSearchFilterDefinition} from "@/lib/types/advanced-search.types";
-import type {ColumnConfigProps} from "@/lib/client/components/media/base/BaseListTable";
-import type {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
 import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/lib/utils/enums";
 import type {UpdateUserMediaMutationOptions} from "@/lib/client/react-query/query-mutations/user-media.mutations";
 import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/lib/types/query.options.types";
@@ -93,7 +90,6 @@ export interface MediaClientConfig<T extends MediaType> {
     categories: Partial<Record<MediaCategory, MediaCategoryPresentation>>;
     metadataFilters: Readonly<Record<MediaFilterKeyFor<T>, MediaFilterPresentation>>;
     continue: ContinueConfig<T> | (T extends typeof MediaType.MOVIES ? null : never);
-    mediaListColumns: (props: ColumnConfigProps) => ColumnDef<typeof mediaTableFeatures, ExtractListByType<T>>[];
     communityActivity: {
         countLabel: string;
         extraLabel: string;

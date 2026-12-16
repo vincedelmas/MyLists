@@ -61,7 +61,7 @@ export type ExtractMediaDetailsByType<T extends MediaType> =
 
 
 // --- Follows List Types -----------------------------------------------------------
-export type FollowData = MediaDetailsOptionsType["followsData"][number];
+type FollowData = MediaDetailsOptionsType["followsData"][number];
 type FollowUserMedia = FollowData["userMedia"];
 export type ExtractFollowByType<T extends MediaType> = FollowData & { userMedia: ExtractEntryByMediaType<FollowUserMedia, T> };
 

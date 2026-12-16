@@ -8,7 +8,7 @@ import type {ContinueConfig} from "@/lib/client/components/continue/continue.uti
 import type {AdvancedSearchFilterDefinition} from "@/lib/types/advanced-search.types";
 import type {ColumnConfigProps} from "@/lib/client/components/media/base/BaseListTable";
 import type {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
-import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/lib/utils/enums";
+import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/lib/utils/enums";
 import type {UpdateUserMediaMutationOptions} from "@/lib/client/react-query/query-mutations/user-media.mutations";
 import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/lib/types/query.options.types";
 
@@ -29,24 +29,23 @@ export interface MediaUserDetailsProps<T extends MediaType> {
 }
 
 
-export interface MediaFollowCardProps<T extends MediaType> {
-    mediaType: T;
-    rating: ReactNode;
-    showComment?: boolean;
-    followData: ExtractFollowByType<T>;
+type MediaProgressItem<T extends MediaType> = ExtractListByType<T> | ExtractFollowByType<T>["userMedia"];
+
+
+interface MediaRatingSlotProps {
+    userId: number;
+    mediaId: number;
+    value: number | null;
+    ratingSystem: RatingSystemType;
 }
 
 
-export interface MediaListCardProps<T extends MediaType> {
-    mediaType: T;
-    rating: ReactNode;
-    isCurrent: boolean;
-    isConnected: boolean;
-    showMediaType?: boolean;
-    isMediaTypeActive: boolean;
-    allStatuses: readonly Status[];
-    onEdited?: () => Promise<void>;
-    userMedia: ExtractListByType<T>;
+interface MediaRedoSlotProps {
+    value: number;
+    userId: number;
+    mediaId: number;
+    compact?: boolean;
+    ratingSystem: RatingSystemType;
 }
 
 
@@ -85,11 +84,12 @@ export interface MediaClientConfig<T extends MediaType> {
     infoGrid: ComponentType<MediaDetailsProps<T>>;
     overTitle: ComponentType<MediaDetailsProps<T>>;
     underTitle: ComponentType<MediaDetailsProps<T>>;
-    mediaListCard: ComponentType<MediaListCardProps<T>>;
     upComingAlert?: ComponentType<MediaDetailsProps<T>>;
     extraSections?: ComponentType<MediaDetailsProps<T>>;
-    mediaFollowCard: ComponentType<MediaFollowCardProps<T>>;
+    renderRedo?: (props: MediaRedoSlotProps) => ReactNode;
     mediaUserDetails: ComponentType<MediaUserDetailsProps<T>>;
+    renderRating?: (props: MediaRatingSlotProps) => ReactNode;
+    renderProgress: ((item: MediaProgressItem<T>) => ReactNode) | null;
     categories: Partial<Record<MediaCategory, MediaCategoryPresentation>>;
     metadataFilters: Readonly<Record<MediaFilterKeyFor<T>, MediaFilterPresentation>>;
     continue: ContinueConfig<T> | (T extends typeof MediaType.MOVIES ? null : never);

@@ -4,14 +4,14 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
 import {ExtractListByType} from "@/lib/types/query.options.types";
-import {TvListItem} from "@/lib/client/components/media/tv/TvListItem";
 import {MediaCategory, MediaType, TvMediaType} from "@/lib/utils/enums";
-import {TvFollowCard} from "@/lib/client/components/media/tv/TvFollowCard";
 import {getTvColumns} from "@/lib/client/components/media/tv/TvListColumns";
 import {TvUserDetails} from "@/lib/client/components/media/tv/TvUserDetails";
+import {TvSeasonPopover} from "@/lib/client/components/media/tv/TvSeasonPopover";
 import {TvExtraSections} from "@/lib/client/components/media/tv/TvExtraSections";
 import {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
 import {getTvContinueProgress} from "@/lib/client/components/media/tv/continue-progress";
+import {DisplayEpsAndSeasons} from "@/lib/client/components/media/tv/DisplayEpsAndSeasons";
 import {Clapperboard, Globe, Languages, RadioTower, SquareStack, UserRound, XLineTop} from "lucide-react";
 import {TvInfoGrid, TvOverTitle, TvUnderTitle, TvUpComingAlert} from "@/lib/client/components/media/tv/TvDetails";
 import {defineMediaConfig, MediaClientConfig, MediaStatCardDefinition} from "@/lib/client/components/media/media-config.types";
@@ -53,11 +53,18 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T, metadataFilter
     infoGrid: TvInfoGrid,
     overTitle: TvOverTitle,
     underTitle: TvUnderTitle,
-    mediaListCard: TvListItem,
-    mediaFollowCard: TvFollowCard,
     upComingAlert: TvUpComingAlert,
     extraSections: TvExtraSections,
     mediaUserDetails: TvUserDetails,
+    renderProgress: (item) => (
+        <DisplayEpsAndSeasons
+            status={item.status}
+            currentSeason={item.currentSeason}
+            currentEpisode={item.currentEpisode}
+        />
+    ),
+    renderRating: (props) => <TvSeasonPopover kind="rating" mediaType={mediaType} {...props}/>,
+    renderRedo: (props) => <TvSeasonPopover kind="redo" mediaType={mediaType} {...props}/>,
     continue: {
         getProgress: getTvContinueProgress,
     },

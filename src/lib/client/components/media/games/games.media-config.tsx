@@ -1,11 +1,10 @@
 import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
-import {Building2, Cpu, Eye, Gamepad2, XLineTop} from "lucide-react";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
-import {GameListItem} from "@/lib/client/components/media/games/GameListItem";
+import {Building2, Cpu, Eye, Gamepad2, XLineTop} from "lucide-react";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
-import {GameFollowCard} from "@/lib/client/components/media/games/GameFollowCard";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
+import {DisplayPlaytime} from "@/lib/client/components/media/games/DisplayPlaytime";
 import {getGamesColumns} from "@/lib/client/components/media/games/GamesListColumns";
 import {GamesUserDetails} from "@/lib/client/components/media/games/GamesUserDetails";
 import {GamesExtraSections} from "@/lib/client/components/media/games/GamesExtraSections";
@@ -56,12 +55,18 @@ export const gamesMediaConfig = defineMediaConfig({
     infoGrid: GamesInfoGrid,
     overTitle: GamesOverTitle,
     underTitle: GamesUnderTitle,
-    mediaListCard: GameListItem,
-    mediaFollowCard: GameFollowCard,
     upComingAlert: GamesUpComingAlert,
     extraSections: GamesExtraSections,
     mediaListColumns: getGamesColumns,
     mediaUserDetails: GamesUserDetails,
+    renderProgress: (item) => (
+        <DisplayPlaytime
+            status={item.status}
+            playtime={item.playtime}
+            achievementsTotal={item.achievementsTotal}
+            achievementsUnlocked={item.achievementsUnlocked}
+        />
+    ),
     metadataFilters: {
         companies: { title: "Companies", type: "search" },
         platforms: { title: "Platforms", type: "checkbox" },

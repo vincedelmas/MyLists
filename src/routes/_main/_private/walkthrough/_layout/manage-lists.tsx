@@ -2,8 +2,7 @@ import {MediaType} from "@/lib/utils/enums";
 import {createFileRoute} from "@tanstack/react-router";
 import {Button} from "@/lib/client/components/ui/button";
 import {Header} from "@/lib/client/components/media/base/Header";
-import {DisplayRedoValue} from "@/lib/client/components/media/base/DisplayRedoValue";
-import {BaseMediaListItem} from "@/lib/client/components/media/base/BaseMediaListItem";
+import {MediaListItem} from "@/lib/client/components/media/base/MediaListItem";
 import {onboardingListPagination, onboardingMovieFixture} from "@/lib/client/components/onboarding/onboarding-fixtures";
 import {AlertTriangle, Bookmark, Grid2X2, ListFilter, Play, Plus, PlusCircle, Search, Settings2, Star, Users} from "lucide-react";
 import {
@@ -94,19 +93,13 @@ function ListsOnboarding() {
             >
                 <OnboardingDemoBox>
                     <div inert className="w-48 sm:w-56">
-                        <BaseMediaListItem
-                            rating={7.5}
+                        <MediaListItem
                             isCurrent={true}
                             allStatuses={[]}
                             isConnected={true}
                             isMediaTypeActive={true}
                             mediaType={MediaType.MOVIES}
                             userMedia={onboardingMovieFixture}
-                            redoDisplay={!!onboardingMovieFixture.redo &&
-                                <DisplayRedoValue
-                                    redoValue={onboardingMovieFixture.redo}
-                                />
-                            }
                         />
                     </div>
                 </OnboardingDemoBox>

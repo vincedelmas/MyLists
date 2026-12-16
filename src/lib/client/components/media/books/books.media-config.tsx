@@ -3,9 +3,7 @@ import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
-import {BookListItem} from "@/lib/client/components/media/books/BookListItem";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
-import {BookFollowCard} from "@/lib/client/components/media/books/BookFollowCard";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
 import {BooksUserDetails} from "@/lib/client/components/media/books/BookUserDetails";
 import {getBooksColumns} from "@/lib/client/components/media/books/BooksListColumns";
@@ -19,10 +17,16 @@ export const booksMediaConfig = defineMediaConfig({
     infoGrid: BooksInfoGrid,
     overTitle: BooksOverTitle,
     underTitle: BooksUnderTitle,
-    mediaListCard: BookListItem,
-    mediaFollowCard: BookFollowCard,
     mediaListColumns: getBooksColumns,
     mediaUserDetails: BooksUserDetails,
+    renderProgress: (item) => {
+        const total = "pages" in item ? item.pages : item.customPages;
+        return (
+            <div className="flex gap-x-1 items-center">
+                p. {item.actualPage || DEFAULT_DASH_FALLBACK}{total ? `/${total}` : ""}
+            </div>
+        );
+    },
     metadataFilters: {
         authors: { title: "Authors", type: "search" },
         langs: { title: "Languages", type: "checkbox", render: name => formatLocaleName(name, "language") },

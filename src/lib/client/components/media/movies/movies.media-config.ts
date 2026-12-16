@@ -2,26 +2,23 @@ import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
 import {formatCurrency, formatNumber} from "@/lib/utils/formatting/number";
-import {MovieListItem} from "@/lib/client/components/media/movies/MovieListItem";
 import {moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
 import {defineMediaConfig} from "@/lib/client/components/media/media-config.types";
-import {Clapperboard, DollarSign, Languages, Music2, UserRound, XLineTop} from "lucide-react";
-import {MovieFollowCard} from "@/lib/client/components/media/movies/MovieFollowCard";
 import {getMoviesColumns} from "@/lib/client/components/media/movies/MoviesListColumns";
 import {MoviesUserDetails} from "@/lib/client/components/media/movies/MoviesUserDetails";
 import {tmdbSearchFilterDefinition} from "@/lib/client/components/search/TmdbSearchFilters";
 import {MoviesExtraSections} from "@/lib/client/components/media/movies/MoviesExtraSections";
+import {Clapperboard, DollarSign, Languages, Music2, UserRound, XLineTop} from "lucide-react";
 import {MoviesInfoGrid, MoviesOverTitle, MoviesUnderTitle, MoviesUpComingAlert} from "@/lib/client/components/media/movies/MoviesDetails";
 
 
 export const moviesMediaConfig = defineMediaConfig({
     mediaType: MediaType.MOVIES,
     continue: null,
+    renderProgress: null,
     infoGrid: MoviesInfoGrid,
     overTitle: MoviesOverTitle,
     underTitle: MoviesUnderTitle,
-    mediaListCard: MovieListItem,
-    mediaFollowCard: MovieFollowCard,
     upComingAlert: MoviesUpComingAlert,
     extraSections: MoviesExtraSections,
     mediaListColumns: getMoviesColumns,

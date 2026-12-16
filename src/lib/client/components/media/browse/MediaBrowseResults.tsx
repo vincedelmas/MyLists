@@ -104,7 +104,6 @@ const MediaBrowseTable = ({ items, showMembership }: Omit<MediaBrowseResultsProp
         data: items,
         columns,
         features: mediaTableFeatures,
-        manualPagination: true,
         getRowId: toItemKey,
     });
 

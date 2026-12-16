@@ -161,7 +161,6 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited 
         columns,
         data: items,
         getRowId: toItemKey,
-        manualPagination: true,
         features: mediaTableFeatures,
     });
 

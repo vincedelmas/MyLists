@@ -143,7 +143,6 @@ export function MonthlyActivityTable({ rows, view, canEdit, showMediaType, onEdi
         data: rows,
         columns,
         features: mediaTableFeatures,
-        manualPagination: true,
         getRowId: row => String(row.id),
     });
 

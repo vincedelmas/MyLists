@@ -12,13 +12,12 @@ import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import type {ColumnDef, OnChangeFn, SortingState} from "@tanstack/react-table";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {UserActionsMenu} from "@/lib/client/components/admin/users/UserActionsMenu";
 import type {AdminUser, AdminUsersData} from "@/lib/client/react-query/query-options/admin.options";
-import {rowPaginationFeature, rowSortingFeature, tableFeatures, useTable} from "@tanstack/react-table";
+import {rowSortingFeature, tableFeatures, useTable} from "@tanstack/react-table";
 
 
 interface UserDirectoryProps {
@@ -30,7 +29,7 @@ interface UserDirectoryProps {
 }
 
 
-const features = tableFeatures({ rowPaginationFeature, rowSortingFeature });
+const features = tableFeatures({ rowSortingFeature });
 const DEFAULT = { search: "", page: 1, sorting: "updatedAt" } satisfies SearchType;
 
 
@@ -38,12 +37,6 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
     const { search = DEFAULT.search } = filters;
     const sortingState = [{ id: filters.sorting ?? DEFAULT.sorting, desc: filters.sortDesc ?? true }];
     const { localSearch, setLocalSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
-
-    const { pagination, onPaginationChange } = useTablePagination({
-        page: filters.page,
-        pageSize: filters.perPage ?? 25,
-        onPageChange: page => updateFilters({ page }),
-    });
 
     const onSortingChange: OnChangeFn<SortingState> = updater => {
         const sorting = typeof updater === "function" ? updater(sortingState) : updater;
@@ -169,13 +162,10 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
         features,
         columns,
         onSortingChange,
-        onPaginationChange,
         enableSorting: true,
         manualSorting: true,
         data: apiData.items,
-        manualPagination: true,
-        rowCount: apiData.total,
-        state: { pagination, sorting: sortingState },
+        state: { sorting: sortingState },
     });
 
     return (
@@ -197,7 +187,10 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
                 emptyMessage="No users match your search."
             />
             <TablePagination
-                table={table}
+                page={filters.page}
+                total={apiData.total}
+                pageSize={filters.perPage ?? 25}
+                onPageChange={page => updateFilters({ page })}
             />
         </section>
     );

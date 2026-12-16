@@ -69,7 +69,6 @@ export const ContinueTable = ({ items, readOnly = false }: { items: ContinueItem
         columns,
         data: items,
         getRowId: toItemKey,
-        manualPagination: true,
         features: mediaTableFeatures,
     });
 

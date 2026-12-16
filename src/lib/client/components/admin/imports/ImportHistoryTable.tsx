@@ -6,10 +6,9 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {DataTable} from "@/lib/client/components/general/DataTable";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
-import {type ColumnDef, rowPaginationFeature, tableFeatures, useTable} from "@tanstack/react-table";
+import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 import type {AdminImportJob, AdminImportsData} from "@/lib/client/react-query/query-options/admin.options";
 import {formatImportProcessingTime, formatImportSource} from "@/lib/utils/imports";
 
@@ -23,16 +22,10 @@ interface ImportHistoryTableProps {
 }
 
 
-const features = tableFeatures({ rowPaginationFeature });
+const features = tableFeatures({});
 
 
 export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelectJob, onPageChange }: ImportHistoryTableProps) {
-    const { pagination, onPaginationChange } = useTablePagination({
-        page: history.page,
-        pageSize: history.perPage,
-        onPageChange,
-    });
-
     const columns: ColumnDef<typeof features, AdminImportJob>[] = [
         {
             header: "Import",
@@ -128,12 +121,8 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
     const table = useTable({
         columns,
         features,
-        onPaginationChange,
         data: history.items,
-        manualPagination: true,
-        rowCount: history.total,
         getRowId: job => String(job.id),
-        state: { pagination },
     });
 
     return (
@@ -151,7 +140,10 @@ export function ImportHistoryTable({ history, hasFilters, selectedJobId, onSelec
                 }
             />
             <TablePagination
-                table={table}
+                page={history.page}
+                total={history.total}
+                pageSize={history.perPage}
+                onPageChange={onPageChange}
             />
         </>
     );

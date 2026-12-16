@@ -3,55 +3,51 @@ import {Button} from "@/lib/client/components/ui/button";
 import {ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight} from "lucide-react";
 
 
-interface PaginatedTable {
-    nextPage: () => void;
-    previousPage: () => void;
-    getPageCount: () => number;
-    getCanNextPage: () => boolean;
-    getCanPreviousPage: () => boolean;
-    getRowModel: () => { rows: unknown[] };
-    setPageIndex: (pageIndex: number) => void;
-    state: { pagination: { pageIndex: number } };
-}
-
-
 interface TablePaginationProps {
-    table: PaginatedTable;
+    page?: number;
+    total: number;
+    pageSize: number;
+    visibleRowCount?: number;
     selectedRowCount?: number;
+    onPageChange: (page: number) => void;
 }
 
 
-export function TablePagination({ table, selectedRowCount }: TablePaginationProps) {
+export function TablePagination({ page = 1, total, pageSize, visibleRowCount, selectedRowCount, onPageChange }: TablePaginationProps) {
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.max(1, page);
+    const canPrevious = currentPage > 1;
+    const canNext = currentPage < pageCount;
+
     return (
         <div className={cn("flex items-center justify-between", selectedRowCount === undefined && "justify-end")}>
             {selectedRowCount !== undefined &&
                 <div className="flex-1 text-sm text-muted-foreground">
-                    {selectedRowCount} of {table.getRowModel().rows.length} row(s) selected.
+                    {selectedRowCount} of {visibleRowCount ?? 0} row(s) selected.
                 </div>
             }
             <div className="flex items-center space-x-6 lg:space-x-8">
                 <div className="flex w-25 items-center justify-center text-sm font-medium">
-                    Page {table.state.pagination.pageIndex + 1} of{" "}
-                    {table.getPageCount() === 0 ? 1 : table.getPageCount()}
+                    Page {currentPage} of {pageCount}
                 </div>
                 <div className="flex items-center space-x-2">
                     <Button variant="outline" className="hidden size-8 p-0 lg:flex"
-                            onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+                            onClick={() => onPageChange(1)} disabled={!canPrevious}>
                         <span className="sr-only">Go to first page</span>
                         <ArrowLeftToLine className="size-4"/>
                     </Button>
-                    <Button variant="outline" className="size-8 p-0" onClick={() => table.previousPage()}
-                            disabled={!table.getCanPreviousPage()}>
+                    <Button variant="outline" className="size-8 p-0" onClick={() => onPageChange(currentPage - 1)}
+                            disabled={!canPrevious}>
                         <span className="sr-only">Go to previous page</span>
                         <ChevronLeft className="size-4"/>
                     </Button>
-                    <Button variant="outline" className="size-8 p-0" onClick={() => table.nextPage()}
-                            disabled={!table.getCanNextPage()}>
+                    <Button variant="outline" className="size-8 p-0" onClick={() => onPageChange(currentPage + 1)}
+                            disabled={!canNext}>
                         <span className="sr-only">Go to next page</span>
                         <ChevronRight className="size-4"/>
                     </Button>
-                    <Button variant="outline" className="hidden size-8 p-0 lg:flex" disabled={!table.getCanNextPage()}
-                            onClick={() => table.setPageIndex(table.getPageCount() - 1)}>
+                    <Button variant="outline" className="hidden size-8 p-0 lg:flex" disabled={!canNext}
+                            onClick={() => onPageChange(pageCount)}>
                         <span className="sr-only">Go to last page</span>
                         <ArrowRightToLine className="size-4"/>
                     </Button>

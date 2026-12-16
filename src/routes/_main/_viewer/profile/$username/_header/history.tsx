@@ -11,11 +11,10 @@ import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {allUpdatesOptions} from "@/lib/client/react-query/query-options";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {useDeleteAllUpdatesMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
-import {ColumnDef, rowPaginationFeature, rowSelectionFeature, RowSelectionState, tableFeatures, useTable} from "@tanstack/react-table";
+import {ColumnDef, rowSelectionFeature, RowSelectionState, tableFeatures, useTable} from "@tanstack/react-table";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/history")({
@@ -32,7 +31,7 @@ export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/h
 });
 
 
-const features = tableFeatures({ rowPaginationFeature, rowSelectionFeature });
+const features = tableFeatures({ rowSelectionFeature });
 
 
 function AllUpdates() {
@@ -46,12 +45,6 @@ function AllUpdates() {
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
 
     const isCurrent = (currentUser?.name === username);
-
-    const { pagination, onPaginationChange } = useTablePagination({
-        pageSize: 25,
-        page: filters.page,
-        onPageChange: (page) => updateFilters({ page }),
-    });
 
     const deleteSelectedRows = async () => {
         const selectedIds = Object.keys(rowSelected).map((key) => table.getRow(key).original.id);
@@ -67,9 +60,9 @@ function AllUpdates() {
                     {isCurrent &&
                         <Checkbox
                             aria-label="Select all"
-                            checked={table.getIsAllPageRowsSelected()}
-                            onCheckedChange={(value) => table.toggleAllPageRowsSelected(value)}
-                            indeterminate={table.getIsSomePageRowsSelected() && !table.getIsAllPageRowsSelected()}
+                            checked={table.getIsAllRowsSelected()}
+                            onCheckedChange={(value) => table.toggleAllRowsSelected(value)}
+                            indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
                         />
                     }
                 </>
@@ -120,13 +113,10 @@ function AllUpdates() {
 
     const table = useTable({
         columns,
-        onPaginationChange,
-        manualPagination: true,
-        data: apiData?.items ?? [],
-        rowCount: apiData?.total ?? 0,
         features,
+        data: apiData?.items ?? [],
         onRowSelectionChange: setRowSelected,
-        state: { rowSelection: rowSelected, pagination },
+        state: { rowSelection: rowSelected },
     });
 
     return (
@@ -167,7 +157,11 @@ function AllUpdates() {
                     />
                     <div className="mt-3">
                         <TablePagination
-                            table={table}
+                            pageSize={25}
+                            page={filters.page}
+                            total={apiData?.total ?? 0}
+                            visibleRowCount={apiData?.items.length ?? 0}
+                            onPageChange={(page) => updateFilters({ page })}
                             selectedRowCount={table.getSelectedRowModel().rows.length}
                         />
                     </div>

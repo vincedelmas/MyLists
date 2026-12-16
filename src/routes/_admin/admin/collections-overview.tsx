@@ -11,7 +11,6 @@ import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {DataBarChart} from "@/lib/client/components/charts/DataBarChart";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {Copy, Eye, FolderKanban, Heart, ListFilter, Users} from "lucide-react";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {MainThemeIcon, PrivacyIcon} from "@/lib/client/components/general/MainIcons";
@@ -19,7 +18,7 @@ import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStats
 import {adminListsSearchSchema, type AdminListsSearch} from "@/lib/schemas/admin.schema";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {adminListsOptions, adminListsOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {ColumnDef, OnChangeFn, rowPaginationFeature, rowSortingFeature, SortingState, tableFeatures, useTable} from "@tanstack/react-table";
+import {ColumnDef, OnChangeFn, rowSortingFeature, SortingState, tableFeatures, useTable} from "@tanstack/react-table";
 
 
 export const Route = createFileRoute("/_admin/admin/collections-overview")({
@@ -39,7 +38,7 @@ export const Route = createFileRoute("/_admin/admin/collections-overview")({
 });
 
 
-const features = tableFeatures({ rowPaginationFeature, rowSortingFeature });
+const features = tableFeatures({ rowSortingFeature });
 const DEFAULT = { search: "", page: 1, sorting: "createdAt" } satisfies Partial<AdminListsSearch>;
 
 
@@ -63,12 +62,6 @@ function AdminListsActivityPage() {
         { month: row.month, listType: "Collections", count: row.collections },
         { month: row.month, listType: "Dynamic lists", count: row.dynamicLists },
     ]);
-
-    const { pagination, onPaginationChange } = useTablePagination({
-        page: filters.page,
-        pageSize: filters.perPage ?? 12,
-        onPageChange: (page) => updateFilters({ page }),
-    });
 
     const onSortingChange: OnChangeFn<SortingState> = async (updaterOrValue) => {
         const newSorting = typeof updaterOrValue === "function" ? updaterOrValue(sortingState) : updaterOrValue;
@@ -161,13 +154,10 @@ function AdminListsActivityPage() {
     const table = useTable({
         features,
         onSortingChange,
-        onPaginationChange,
         enableSorting: true,
         manualSorting: true,
-        manualPagination: true,
         data: apiData.items ?? [],
-        rowCount: apiData.total ?? 0,
-        state: { pagination, sorting: sortingState },
+        state: { sorting: sortingState },
         columns: isDynamic ? columns.filter(column => !("accessorKey" in column) ||
             !["itemsCount", "viewCount", "likeCount", "copiedCount"].includes(String(column.accessorKey))) : columns,
     });
@@ -357,7 +347,10 @@ function AdminListsActivityPage() {
                     />
 
                     <TablePagination
-                        table={table}
+                        page={filters.page}
+                        total={apiData.total ?? 0}
+                        pageSize={filters.perPage ?? 12}
+                        onPageChange={(page) => updateFilters({ page })}
                     />
                 </CardContent>
             </Card>

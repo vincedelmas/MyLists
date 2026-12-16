@@ -1,4 +1,4 @@
-import {rowPaginationFeature, tableFeatures} from "@tanstack/react-table";
+import {tableFeatures} from "@tanstack/react-table";
 
 
-export const mediaTableFeatures = tableFeatures({ rowPaginationFeature });
+export const mediaTableFeatures = tableFeatures({});

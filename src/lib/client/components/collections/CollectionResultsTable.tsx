@@ -88,7 +88,6 @@ export const CollectionResultsTable = ({ items, isConnected, onEdited, activeMed
         columns,
         data: items,
         getRowId: toItemKey,
-        manualPagination: true,
         features: mediaTableFeatures,
     });
 

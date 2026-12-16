@@ -8,11 +8,10 @@ import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import type {AdminUpdateHistoryData} from "@/lib/client/react-query/query-options/admin.options";
-import {type ColumnDef, rowPaginationFeature, tableFeatures, useTable} from "@tanstack/react-table";
+import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 
 
 interface UpdateHistoryTableProps {
@@ -21,17 +20,12 @@ interface UpdateHistoryTableProps {
 }
 
 
-const features = tableFeatures({ rowPaginationFeature });
+const features = tableFeatures({});
 
 
 export function UpdateHistoryTable({ history, filters }: UpdateHistoryTableProps) {
     const { search = "" } = filters;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
-    const { pagination, onPaginationChange } = useTablePagination({
-        page: filters.page,
-        pageSize: filters.perPage ?? 25,
-        onPageChange: page => updateFilters({ page }),
-    });
 
     const columns: ColumnDef<typeof features, AdminUpdateHistoryData["items"][number]>[] = [
         {
@@ -89,11 +83,7 @@ export function UpdateHistoryTable({ history, filters }: UpdateHistoryTableProps
     const table = useTable({
         columns,
         features,
-        onPaginationChange,
         data: history.items,
-        manualPagination: true,
-        rowCount: history.total,
-        state: { pagination },
     });
 
     return (
@@ -121,7 +111,10 @@ export function UpdateHistoryTable({ history, filters }: UpdateHistoryTableProps
                 }
             />
             <TablePagination
-                table={table}
+                page={filters.page}
+                total={history.total}
+                pageSize={filters.perPage ?? 25}
+                onPageChange={page => updateFilters({ page })}
             />
         </section>
     );

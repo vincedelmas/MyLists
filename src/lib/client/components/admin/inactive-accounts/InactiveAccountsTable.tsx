@@ -8,17 +8,16 @@ import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {useTablePagination} from "@/lib/client/hooks/use-table-pagination";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
-import {type ColumnDef, rowPaginationFeature, tableFeatures, useTable} from "@tanstack/react-table";
+import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 import type {AdminInactiveAccountsData} from "@/lib/client/react-query/query-options/admin.options";
 
 
 type InactiveAccount = AdminInactiveAccountsData["items"][number];
 
 
-const features = tableFeatures({ rowPaginationFeature });
+const features = tableFeatures({});
 const statuses = {
     warned: {
         variant: "info",
@@ -42,11 +41,6 @@ const statuses = {
 export function InactiveAccountsTable({ apiData, filters }: { apiData: AdminInactiveAccountsData, filters: SearchType }) {
     const { search = "" } = filters;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
-    const { pagination, onPaginationChange } = useTablePagination({
-        page: filters.page,
-        pageSize: filters.perPage ?? 25,
-        onPageChange: page => updateFilters({ page }),
-    });
 
     const columns: ColumnDef<typeof features, InactiveAccount>[] = [
         {
@@ -114,11 +108,7 @@ export function InactiveAccountsTable({ apiData, filters }: { apiData: AdminInac
     const table = useTable({
         columns,
         features,
-        onPaginationChange,
         data: apiData.items,
-        manualPagination: true,
-        rowCount: apiData.total,
-        state: { pagination },
     });
 
     return (
@@ -143,7 +133,10 @@ export function InactiveAccountsTable({ apiData, filters }: { apiData: AdminInac
                 }/>}
             />
             <TablePagination
-                table={table}
+                page={filters.page}
+                total={apiData.total}
+                pageSize={filters.perPage ?? 25}
+                onPageChange={page => updateFilters({ page })}
             />
         </section>
     );

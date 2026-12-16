@@ -13,10 +13,11 @@ import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {navSearchOptions} from "@/lib/client/react-query/query-options";
 import {AdvancedSearchFilters, globalSearchSchema} from "@/lib/schemas";
-import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
+import {FormError} from "@/lib/client/components/forms/FormError";
 import {useSearchAnalytics} from "@/lib/client/hooks/use-search-analytics";
 import {Controller, FormProvider, useForm, useWatch} from "react-hook-form";
 import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
+import {getSearchProviderItems} from "@/lib/client/components/navbar/navbar-search";
 import {getAdvancedSearchConfig} from "@/lib/client/components/media/media-config";
 import {MediaListIndicator} from "@/lib/client/components/media/base/MediaListIndicator";
 import {countAdvancedSearchFilters, hasSearchCriteria} from "@/lib/utils/media/advanced-search";
@@ -78,19 +79,7 @@ function SearchPage() {
     const isViewingAppliedProvider = selectedProvider === apiProvider;
     const hasSubmittedSearch = isViewingAppliedProvider && hasSearchCriteria(query, apiProvider, advancedFilters);
 
-    const searchProviderItems = [
-        { label: "Movies & TV", value: ApiProviderType.TMDB },
-        ...(resolveMediaTypeActive(currentUser?.settings, MediaType.BOOKS)
-            ? [{ label: "Books", value: ApiProviderType.BOOKS }]
-            : []),
-        ...(resolveMediaTypeActive(currentUser?.settings, MediaType.GAMES)
-            ? [{ label: "Games", value: ApiProviderType.IGDB }]
-            : []),
-        ...(resolveMediaTypeActive(currentUser?.settings, MediaType.MANGA)
-            ? [{ label: "Manga", value: ApiProviderType.MANGA }]
-            : []),
-        { label: "Users", value: ApiProviderType.USERS },
-    ];
+    const searchProviderItems = getSearchProviderItems(currentUser?.settings);
     const selectedProviderLabel = searchProviderItems.find((item) => item.value === selectedProvider)?.label ?? "Movies & TV";
 
     const commitSearch = async (submitted: SearchFormValues) => {
@@ -253,6 +242,7 @@ function SearchPage() {
                                 />
                             </section>
                         }
+                        <FormError/>
                     </form>
 
                     {isViewingAppliedProvider && AppliedFilterChips && advancedFilters && appliedFilterCount > 0 &&
@@ -273,7 +263,7 @@ function SearchPage() {
                     }
 
                     {hasSubmittedSearch ?
-                        <SearchResultsQuery
+                        <SearchResults
                             page={page}
                             onPageChange={handlePageChange}
                         />
@@ -303,41 +293,20 @@ function SearchPage() {
 }
 
 
-interface SearchResultsQueryProps {
-    page: number;
-    onPageChange: (page: number) => Promise<void>;
-}
-
-
-const SearchResultsQuery = (props: SearchResultsQueryProps) => {
-    const { page, onPageChange } = props;
-    const { searchQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(searchQueryOptions).data;
-    const { apiProvider = ApiProviderType.TMDB, advancedFilters } = Route.useSearch();
-
-    useSearchAnalytics(searchQueryOptions.queryKey, "search_page", apiProvider, page, apiData.data.length,
-        true, countAdvancedSearchFilters(advancedFilters));
-
-    return (
-        <SearchResults
-            page={page}
-            data={apiData.data}
-            onPageChange={onPageChange}
-            hasNextPage={apiData.hasNextPage}
-        />
-    );
-};
-
-
 interface SearchResultsProps {
     page: number;
-    hasNextPage: boolean;
-    data: ProviderSearchResult[];
     onPageChange: (page: number) => Promise<void>;
 }
 
 
-const SearchResults = ({ data, page, hasNextPage, onPageChange }: SearchResultsProps) => {
+const SearchResults = ({ page, onPageChange }: SearchResultsProps) => {
+    const { searchQueryOptions } = Route.useRouteContext();
+    const { data, hasNextPage } = useSuspenseQuery(searchQueryOptions).data;
+    const { apiProvider = ApiProviderType.TMDB, advancedFilters } = Route.useSearch();
+
+    useSearchAnalytics(searchQueryOptions.queryKey, "search_page", apiProvider, page, data.length,
+        true, countAdvancedSearchFilters(advancedFilters));
+
     if (data.length === 0) {
         return (
             <EmptyState

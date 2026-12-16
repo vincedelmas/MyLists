@@ -1,6 +1,6 @@
-import {useEffect, useState} from "react";
 import {PanelLeftIcon} from "lucide-react";
 import {Button} from "@/lib/client/components/ui/button";
+import {useEffect, useEffectEvent, useState} from "react";
 import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
 import {authOptions} from "@/lib/client/react-query/query-options";
 import {AdminSidebar} from "@/lib/client/components/admin/AdminSidebar";
@@ -29,18 +29,19 @@ function AdminLayout() {
         else setOpen((prev) => !prev);
     };
 
+    const onToggleSidebar = useEffectEvent(toggleSidebar);
+
     useEffect(() => {
         const handleKeyDown = (ev: KeyboardEvent) => {
             if (ev.key === "b" && (ev.metaKey || ev.ctrlKey)) {
                 ev.preventDefault();
-                if (isMobile) setOpenMobile((prev) => !prev);
-                else setOpen((prev) => !prev);
+                onToggleSidebar();
             }
         };
 
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [isMobile]);
+    }, []);
 
     return (
         <div className="flex min-h-svh w-full">

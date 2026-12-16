@@ -1,21 +1,21 @@
 import {UpdateType} from "@/lib/utils/enums";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {getThemeColor} from "@/lib/client/theme";
 import {formatRating} from "@/lib/client/ratings";
-import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "@tanstack/react-router";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {captureEvent} from "@/lib/client/analytics";
-import {triggerClientAchievement} from "@/lib/client/achievements/achievement-toasts";
 import {Button} from "@/lib/client/components/ui/button";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useCurrentDate} from "@/lib/client/hooks/use-dates";
 import {useDebounce} from "@/lib/client/hooks/use-debounce";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {useEffect, useEffectEvent, useRef, useState} from "react";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {getMediaConfig} from "@/lib/client/components/media/media-config";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {MediaTypeIcon} from "@/lib/client/components/media/base/MediaTypeIndicator";
 import {getSearchProviderItems} from "@/lib/client/components/navbar/navbar-search";
+import {triggerClientAchievement} from "@/lib/client/achievements/achievement-toasts";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/lib/client/components/ui/tooltip";
 import {commandPaletteOptions, continueOptions} from "@/lib/client/react-query/query-options";
 import {ArrowUpRight, Command as CommandIcon, Heart, ListFilter, ListOrdered} from "lucide-react";
@@ -34,13 +34,11 @@ const isMacPlatform = () => {
 
 export const CommandPalette = () => {
     const navigate = useNavigate();
-    const queryClient = useQueryClient();
     const { currentUser } = useAuth();
-    const currentUserIdRef = useRef(currentUser?.id);
-    currentUserIdRef.current = currentUser?.id;
+    const queryClient = useQueryClient();
     const currentDate = useCurrentDate();
+
     const isJumping = useRef(false);
-    const isOpenRef = useRef(false);
     const [query, setQuery] = useState("");
     const [open, setOpen] = useState(false);
     const [shortcutLabel] = useState(() => (isMacPlatform() ? "⌘K" : "Ctrl K"));
@@ -55,14 +53,21 @@ export const CommandPalette = () => {
     });
 
     const setPaletteOpen = (nextOpen: boolean, trigger?: "button" | "shortcut_k" | "double_shift") => {
-        if (nextOpen && !isOpenRef.current && trigger) {
+        if (nextOpen && !open && trigger) {
             captureEvent("command_palette_opened", { trigger });
         }
         if (nextOpen) isJumping.current = false;
-        isOpenRef.current = nextOpen;
         setOpen(nextOpen);
         if (!nextOpen) setQuery("");
     };
+
+    const onTogglePalette = useEffectEvent((trigger: "shortcut_k" | "double_shift") => {
+        const nextOpen = !open;
+        setPaletteOpen(nextOpen, trigger);
+        if (nextOpen) {
+            void triggerClientAchievement("secret_command_palette", queryClient, currentUser?.id);
+        }
+    });
 
     useEffect(() => {
         let lastShiftTapAt = 0;
@@ -71,20 +76,6 @@ export const CommandPalette = () => {
         const resetShiftTap = () => {
             lastShiftTapAt = 0;
             shiftPressedAlone = false;
-        };
-
-        const togglePalette = (trigger: "shortcut_k" | "double_shift") => {
-            const nextOpen = !isOpenRef.current;
-            if (nextOpen) {
-                captureEvent("command_palette_opened", { trigger });
-                void triggerClientAchievement("secret_command_palette", queryClient, currentUserIdRef.current);
-                isJumping.current = false;
-            }
-            else {
-                setQuery("");
-            }
-            isOpenRef.current = nextOpen;
-            setOpen(nextOpen);
         };
 
         const handleKeyDown = (ev: KeyboardEvent) => {
@@ -96,7 +87,7 @@ export const CommandPalette = () => {
             if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
                 ev.preventDefault();
                 resetShiftTap();
-                togglePalette("shortcut_k");
+                onTogglePalette("shortcut_k");
                 return;
             }
 
@@ -117,7 +108,7 @@ export const CommandPalette = () => {
 
             if (now - lastShiftTapAt <= DOUBLE_SHIFT_WINDOW_MS) {
                 lastShiftTapAt = 0;
-                togglePalette("double_shift");
+                onTogglePalette("double_shift");
             }
             else {
                 lastShiftTapAt = now;
@@ -133,22 +124,15 @@ export const CommandPalette = () => {
             window.removeEventListener("keyup", handleKeyUp);
             window.removeEventListener("blur", resetShiftTap);
         };
-    }, [queryClient]);
+    }, []);
 
     const handleOpenChange = (nextOpen: boolean) => {
         setPaletteOpen(nextOpen);
     };
 
-    const runAction = (
-        resultType: "continue" | "media" | "collection" | "dynamic_list" | "follow" | "page" | "external_search",
-        action: () => void,
-    ) => {
-        captureEvent("command_palette_selected", {
-            result_type: resultType,
-            had_query: trimmedQuery.length > 0,
-        });
+    const runAction = (resultType: "continue" | "media" | "collection" | "dynamic_list" | "follow" | "page" | "external_search", action: () => void) => {
+        captureEvent("command_palette_selected", { result_type: resultType, had_query: trimmedQuery.length > 0 });
         isJumping.current = true;
-        isOpenRef.current = false;
         setOpen(false);
         setQuery("");
         action();
@@ -197,8 +181,8 @@ export const CommandPalette = () => {
                             size="icon-sm"
                             variant="hover"
                             className="mr-1"
-                            onClick={() => setPaletteOpen(true, "button")}
                             aria-label={`Quick Jump (${shortcutLabel} or double Shift)`}
+                            onClick={() => setPaletteOpen(true, "button")}
                         />
                     }
                 >

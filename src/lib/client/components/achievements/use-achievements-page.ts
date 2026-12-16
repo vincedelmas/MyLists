@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState} from "react";
 import {useLocation} from "@tanstack/react-router";
 import {AchievementCategory} from "@/lib/utils/enums";
+import {useEffect, useEffectEvent, useRef, useState} from "react";
 import {AchCard, AchPageData} from "@/lib/types/query.options.types";
 import {ACHIEVEMENT_CATEGORY_LABELS, getRaritySortValue, isRareAchievement, NON_MEDIA_ACHIEVEMENT_CATEGORIES} from "@/lib/utils/achievements";
 import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
@@ -211,7 +211,7 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
             ? activeTab : "all";
 
     const effectiveStatusFilter: AchievementStatusFilter = currentCategory === "pinned"
-        && (statusFilter === "locked" || statusFilter === "unlocked")
+    && (statusFilter === "locked" || statusFilter === "unlocked")
         ? "all"
         : statusFilter;
 
@@ -237,20 +237,57 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         ? orderedItems
         : orderedItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-    const navContext = {
-        search,
-        currentCategory,
-        revealAllSecrets,
-        effectiveSortMode,
-        availableCategories,
-        onNavigateCategory,
-        items: apiData.items,
-        statusFilter: effectiveStatusFilter,
-        pinnedCodeNames: apiData.pinnedCodeNames,
-    };
+    const navigateToHashAchievement = useEffectEvent((codeName: string) => {
+        const el = document.getElementById(`ach-${codeName}`);
+        if (el) {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            setHighlight((prev) => ({ code: codeName, seq: (prev?.seq ?? 0) + 1 }));
+            return;
+        }
 
-    const latestNavContextRef = useRef(navContext);
-    latestNavContextRef.current = navContext;
+        const target = apiData.items.find((item) => item.codeName === codeName);
+        if (!target) return;
+
+        const targetInCurrentCategory = currentCategory === "all"
+            || (currentCategory === "pinned"
+                ? apiData.pinnedCodeNames.includes(codeName)
+                : currentCategory === target.category);
+
+        const nextCategory: AchievementCategoryFilter = targetInCurrentCategory
+            ? currentCategory
+            : target.category;
+
+        if (!targetInCurrentCategory) {
+            onNavigateCategory(target.category);
+        }
+
+        setCollapsedCategories((prev) => {
+            if (!prev.has(target.category)) return prev;
+            const next = new Set(prev);
+            next.delete(target.category);
+            return next;
+        });
+
+        if (search) setSearch("");
+        if (effectiveStatusFilter !== "all") setStatusFilter("all");
+
+        const nextOrdered = buildOrderedAchievements({
+            search: "",
+            revealAllSecrets,
+            availableCategories,
+            statusFilter: "all",
+            items: apiData.items,
+            category: nextCategory,
+            sortMode: effectiveSortMode,
+            pinnedCodeNames: apiData.pinnedCodeNames,
+        });
+
+        const idx = nextOrdered.orderedItems.findIndex((item) => item.codeName === codeName);
+        setPage(nextOrdered.shouldGroupByCategory || idx < 0 ? 1 : Math.floor(idx / PAGE_SIZE) + 1);
+
+        pendingScrollCodeRef.current = codeName;
+        setHighlight((prev) => ({ code: codeName, seq: (prev?.seq ?? 0) + 1 }));
+    });
 
     // Handle hash navigation (e.g. from Profile Showcase or Live Unlock Toast)
     useEffect(() => {
@@ -258,59 +295,7 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
         if (!cleanHash.startsWith("ach-")) return;
 
         const codeName = cleanHash.slice(4);
-
-        const frame = requestAnimationFrame(() => {
-            const el = document.getElementById(`ach-${codeName}`);
-            if (el) {
-                el.scrollIntoView({ behavior: "smooth", block: "center" });
-                setHighlight((prev) => ({ code: codeName, seq: (prev?.seq ?? 0) + 1 }));
-                return;
-            }
-
-            const ctx = latestNavContextRef.current;
-            const target = ctx.items.find((item) => item.codeName === codeName);
-            if (!target) return;
-
-            const targetInCurrentCategory = ctx.currentCategory === "all"
-                || (ctx.currentCategory === "pinned"
-                    ? ctx.pinnedCodeNames.includes(codeName)
-                    : ctx.currentCategory === target.category);
-
-            const nextCategory: AchievementCategoryFilter = targetInCurrentCategory
-                ? ctx.currentCategory
-                : target.category;
-
-            if (!targetInCurrentCategory) {
-                ctx.onNavigateCategory(target.category);
-            }
-
-            setCollapsedCategories((prev) => {
-                if (!prev.has(target.category)) return prev;
-                const next = new Set(prev);
-                next.delete(target.category);
-                return next;
-            });
-
-            if (ctx.search) setSearch("");
-            if (ctx.statusFilter !== "all") setStatusFilter("all");
-
-            const nextOrdered = buildOrderedAchievements({
-                search: "",
-                items: ctx.items,
-                statusFilter: "all",
-                category: nextCategory,
-                sortMode: ctx.effectiveSortMode,
-                pinnedCodeNames: ctx.pinnedCodeNames,
-                revealAllSecrets: ctx.revealAllSecrets,
-                availableCategories: ctx.availableCategories,
-            });
-
-            const idx = nextOrdered.orderedItems.findIndex((item) => item.codeName === codeName);
-            setPage(nextOrdered.shouldGroupByCategory || idx < 0 ? 1 : Math.floor(idx / PAGE_SIZE) + 1);
-
-            pendingScrollCodeRef.current = codeName;
-            setHighlight((prev) => ({ code: codeName, seq: (prev?.seq ?? 0) + 1 }));
-        });
+        const frame = requestAnimationFrame(() => navigateToHashAchievement(codeName));
         return () => cancelAnimationFrame(frame);
     }, [locationHash]);
 

@@ -7,11 +7,11 @@ import {toast} from "@/lib/client/components/ui/toast";
 import {Button} from "@/lib/client/components/ui/button";
 import {importUploadSchema} from "@/lib/schemas/imports.schema";
 import {type ImportMediaType, MediaType} from "@/lib/utils/enums";
-import {useCallback, useEffect, useId, useRef, useState} from "react";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {formatBytes, formatNumber} from "@/lib/utils/formatting/number";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {AlertTriangle, FileJson, Tv, UploadCloud, X} from "lucide-react";
+import {useEffect, useEffectEvent, useId, useRef, useState} from "react";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Alert, AlertDescription, AlertTitle} from "@/lib/client/components/ui/alert";
 import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
@@ -137,7 +137,7 @@ export function ImportUploadForm() {
         if (inputRef.current) inputRef.current.value = "";
     };
 
-    const selectFile = useCallback((file: File, fromConverter = false) => {
+    const selectFile = (file: File, fromConverter = false) => {
         const requestId = ++requestIdRef.current;
         const parsed = importUploadSchema.safeParse({ file });
 
@@ -157,7 +157,9 @@ export function ImportUploadForm() {
                 preview: "preview" in result ? result.preview : null,
             });
         });
-    }, []);
+    };
+
+    const onSelectFile = useEffectEvent(selectFile);
 
     useEffect(() => {
         const readyOrigins = getConverterReadyOrigins();
@@ -174,7 +176,7 @@ export function ImportUploadForm() {
             const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "") || "mylists-import.json";
             const filename = safeName.toLowerCase().endsWith(".json") ? safeName : `${safeName}.json`;
 
-            selectFile(new File([payload.json], filename, { type: "application/json" }), true);
+            onSelectFile(new File([payload.json], filename, { type: "application/json" }), true);
             toast.add({ title: `Loaded ${filename} from Import Converter.`, type: "info" });
 
             if (event.source && "postMessage" in event.source) {
@@ -201,7 +203,7 @@ export function ImportUploadForm() {
         }
 
         return () => window.removeEventListener("message", handleMessage);
-    }, [selectFile]);
+    }, []);
 
     const handleSubmit = async () => {
         if (!selection?.preview || isSubmitting) return;

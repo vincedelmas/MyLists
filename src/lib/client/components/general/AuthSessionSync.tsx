@@ -1,7 +1,7 @@
-import {useEffect, useRef} from "react";
 import {useRouter} from "@tanstack/react-router";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useQueryClient} from "@tanstack/react-query";
+import {useEffect, useEffectEvent, useRef} from "react";
 import {authOptions} from "@/lib/client/react-query/query-options";
 
 
@@ -39,25 +39,25 @@ export function AuthSessionSync() {
         broadcastAuthChange(currentUserId);
     }, [currentUserId]);
 
+    const onStorage = useEffectEvent(async (event: StorageEvent) => {
+        if (event.key !== AUTH_SYNC_STORAGE_KEY || !event.newValue) return;
+        if (event.newValue === JSON.stringify({ userId: currentUserId })) return;
+
+        await queryClient.query({ ...authOptions, staleTime: 0 });
+        await queryClient.cancelQueries({ predicate: (query) => query.queryKey[0] !== authOptions.queryKey[0] });
+
+        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authOptions.queryKey[0] });
+        await router.invalidate();
+    });
+
     useEffect(() => {
-        const onStorage = async (event: StorageEvent) => {
-            if (event.key !== AUTH_SYNC_STORAGE_KEY || !event.newValue) return;
-            if (event.newValue === JSON.stringify({ userId: currentUserId })) return;
-
-            await queryClient.query({ ...authOptions, staleTime: 0 });
-            await queryClient.cancelQueries({ predicate: (query) => query.queryKey[0] !== authOptions.queryKey[0] });
-
-            queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authOptions.queryKey[0] });
-            await router.invalidate();
-        };
-
         const handleStorage = (event: StorageEvent) => void onStorage(event);
         window.addEventListener("storage", handleStorage);
 
         return () => {
             window.removeEventListener("storage", handleStorage);
         };
-    }, [currentUserId, queryClient, router]);
+    }, []);
 
     return null;
 }

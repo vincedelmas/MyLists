@@ -1,6 +1,6 @@
-import {useEffect, useRef} from "react";
 import {cn} from "@/lib/utils/classnames";
 import {useVirtualizer} from "@tanstack/react-virtual";
+import {useEffect, useEffectEvent, useRef} from "react";
 import {levelTextClasses, type PrettyLogEntry} from "@/lib/client/components/admin/runtime-logs/log-formatting";
 
 
@@ -19,16 +19,13 @@ export function VirtualLogViewer({ entries, scrollKey }: VirtualLogViewerProps) 
         getScrollElement: () => parentRef.current,
     });
 
-    const rowVirtualizerRef = useRef(rowVirtualizer);
-    rowVirtualizerRef.current = rowVirtualizer;
+    const scrollToEnd = useEffectEvent((index: number) => {
+        rowVirtualizer.scrollToIndex(index, { align: "end" });
+    });
 
     useEffect(() => {
         if (entries.length === 0) return;
-
-        const frame = window.requestAnimationFrame(() => {
-            rowVirtualizerRef.current.scrollToIndex(entries.length - 1, { align: "end" });
-        });
-
+        const frame = window.requestAnimationFrame(() => scrollToEnd(entries.length - 1));
         return () => window.cancelAnimationFrame(frame);
     }, [entries.length, scrollKey]);
 
@@ -54,9 +51,7 @@ export function VirtualLogViewer({ entries, scrollKey }: VirtualLogViewerProps) 
                             className="absolute left-0 top-0 w-full"
                             style={{ transform: `translateY(${virtualRow.start}px)` }}
                         >
-                            <PrettyLogRow
-                                entry={entry}
-                            />
+                            <PrettyLogRow entry={entry}/>
                         </div>
                     );
                 })}
@@ -69,10 +64,7 @@ export function VirtualLogViewer({ entries, scrollKey }: VirtualLogViewerProps) 
 
 function PrettyLogRow({ entry }: { entry: PrettyLogEntry }) {
     return (
-        <div
-            title={`Line ${entry.lineNumber}`}
-            className="border-b px-3 py-1.5 font-mono text-[12px] leading-[1.45] hover:bg-muted/50"
-        >
+        <div title={`Line ${entry.lineNumber}`} className="border-b px-3 py-1.5 font-mono text-[12px] leading-[1.45] hover:bg-muted/50">
             <div className="grid grid-cols-[7.5rem_4.75rem_minmax(0,1fr)] gap-3 max-sm:grid-cols-[4.75rem_minmax(0,1fr)]">
                 <span className="select-none text-muted-foreground max-sm:hidden">
                     {entry.time ?? "--:--:--.---"}

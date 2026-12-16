@@ -154,7 +154,8 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                             media={media}
                             mediaType={mediaType}
                             userMedia={userMedia}
-                            mutationOptions={{ source, backlogMode, loggedAt: backlogMode ? backlogDate : undefined }}
+                            backlogMode={backlogMode}
+                            updateUserMediaMutation={updateUserMediaMutation}
                         />
                     </div>
 

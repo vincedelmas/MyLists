@@ -1,24 +1,19 @@
 import {useState} from "react";
 import {Pencil} from "lucide-react";
 import {Button} from "@/lib/client/components/ui/button";
+import {Status, TvMediaType, UpdateType} from "@/lib/utils/enums";
 import {ButtonGroup} from "@/lib/client/components/ui/button-group";
 import {UpdateTvRedo} from "@/lib/client/components/media/tv/UpdateTvRedo";
 import {UpdateStatus} from "@/lib/client/components/media/base/UpdateStatus";
-import {MediaType, Status, TvMediaType, UpdateType} from "@/lib/utils/enums";
 import {RatingSelect} from "@/lib/client/components/media/base/RatingSelect";
 import {TvSeasonEditor} from "@/lib/client/components/media/tv/TvSeasonEditor";
 import {UpdateSeasonsEps} from "@/lib/client/components/media/tv/UpdateSeasonsEps";
 import {MediaSaveFeedback} from "@/lib/client/components/media/base/MediaSaveFeedback";
-import {MediaUserDetailsProps} from "@/lib/client/components/media/media-config.types";
-import {useUpdateUserMediaMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
+import type {MediaUserDetailsProps} from "@/lib/client/components/media/media-config.types";
 
 
-type TvUserDetailsProps<T extends MediaType> = MediaUserDetailsProps<T>;
-
-
-export const TvUserDetails = ({ userMedia, mediaType, media, mutationOptions }: TvUserDetailsProps<TvMediaType>) => {
+export const TvUserDetails = ({ userMedia, mediaType, media, backlogMode, updateUserMediaMutation }: MediaUserDetailsProps<TvMediaType>) => {
     const [ratingsOpen, setRatingsOpen] = useState(false);
-    const updateUserMediaMutation = useUpdateUserMediaMutation(mediaType, userMedia.mediaId, mutationOptions);
 
     return (
         <>
@@ -42,9 +37,9 @@ export const TvUserDetails = ({ userMedia, mediaType, media, mutationOptions }: 
                     <div>Rating</div>
 
                     <MediaSaveFeedback
+                        disabled={backlogMode}
                         mutation={updateUserMediaMutation}
                         field={["rating", "seasonRating"]}
-                        disabled={mutationOptions?.backlogMode}
                     >
                         {saveDisabled =>
                             <ButtonGroup className="w-34">

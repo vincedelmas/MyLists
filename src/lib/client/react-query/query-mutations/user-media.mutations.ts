@@ -28,7 +28,7 @@ import {
 } from "@/lib/server/functions/user-media";
 
 
-export type UpdateUserMediaMutationOptions = {
+type UpdateUserMediaMutationOptions = {
     loggedAt?: string;
     backlogMode?: boolean;
     source?: "list_dialog" | "details";

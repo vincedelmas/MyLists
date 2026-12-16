@@ -3,15 +3,8 @@ import {mediaConfig} from "@/lib/client/components/media/media-config";
 import type {MediaUserDetailsProps} from "@/lib/client/components/media/media-config.types";
 
 
-export const UserMediaSpecificDetails = <T extends MediaType>({ mediaType, userMedia, media, mutationOptions }: MediaUserDetailsProps<T>) => {
-    const SpecificDetailsComponent = mediaConfig[mediaType].mediaUserDetails;
+export const UserMediaSpecificDetails = <T extends MediaType>(props: MediaUserDetailsProps<T>) => {
+    const SpecificDetailsComponent = mediaConfig[props.mediaType].mediaUserDetails;
 
-    return (
-        <SpecificDetailsComponent
-            media={media}
-            mediaType={mediaType}
-            userMedia={userMedia}
-            mutationOptions={mutationOptions}
-        />
-    );
-}
+    return <SpecificDetailsComponent {...props}/>;
+};

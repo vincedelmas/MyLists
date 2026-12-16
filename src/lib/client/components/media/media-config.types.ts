@@ -6,7 +6,7 @@ import type {MediaFilterKeyFor} from "@/lib/media-definitions/definition.registr
 import type {ContinueConfig} from "@/lib/client/components/continue/continue.utils";
 import type {AdvancedSearchFilterDefinition} from "@/lib/types/advanced-search.types";
 import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/lib/utils/enums";
-import type {UpdateUserMediaMutationOptions} from "@/lib/client/react-query/query-mutations/user-media.mutations";
+import type {useUpdateUserMediaMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
 import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/lib/types/query.options.types";
 
 
@@ -18,8 +18,9 @@ export interface MediaDetailsProps<T extends MediaType> {
 
 export interface MediaUserDetailsProps<T extends MediaType> {
     mediaType: T;
+    backlogMode: boolean;
     userMedia: ExtractUserMediaByType<T>;
-    mutationOptions?: UpdateUserMediaMutationOptions;
+    updateUserMediaMutation: ReturnType<typeof useUpdateUserMediaMutation>;
     media: T extends MediaType
         ? Pick<ExtractMediaDetailsByType<T>, Extract<keyof ExtractMediaDetailsByType<T>, "chapters" | "epsPerSeason">>
         : never;

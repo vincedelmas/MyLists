@@ -47,9 +47,16 @@ export function AchievementToastHost() {
     const [paused, setPaused] = useState(false);
     const [queue, setQueue] = useState<QueuedToast[]>([]);
 
+    const userId = currentUser?.id ?? null;
     const lastKeyRef = useRef<string | null>(null);
     const [overflowCount, setOverflowCount] = useState(0);
-    const prevUserIdRef = useRef<number | null>(currentUser?.id ?? null);
+    const [prevUserId, setPrevUserId] = useState<number | null>(userId);
+
+    if (prevUserId !== userId) {
+        setPrevUserId(userId);
+        setQueue([]);
+        setOverflowCount(0);
+    }
 
     const current = queue[0] ?? null;
     const currentKey = current?.key ?? null;
@@ -72,15 +79,10 @@ export function AchievementToastHost() {
     }, []);
 
     useEffect(() => {
-        const userId = currentUser?.id ?? null;
-        if (prevUserIdRef.current !== userId) {
-            prevUserIdRef.current = userId;
-            setQueue([]);
-            setOverflowCount(0);
+        if (!userId) {
             resetAchievementSession();
+            return;
         }
-
-        if (!userId) return;
 
         void syncRecentAchievements(userId, queryClient, true);
 
@@ -92,7 +94,7 @@ export function AchievementToastHost() {
 
         document.addEventListener("visibilitychange", handleVisibility);
         return () => document.removeEventListener("visibilitychange", handleVisibility);
-    }, [currentUser?.id, queryClient]);
+    }, [userId, queryClient]);
 
     useEffect(() => {
         if (!currentKey) {

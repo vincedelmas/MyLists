@@ -20,24 +20,25 @@ interface RefreshAndEditProps {
 
 export const RefreshAndEdit = ({ mediaType, mediaId, lastUpdate, isManual = false }: RefreshAndEditProps) => {
     const router = useRouter();
-    const now = useNow(10_000);
     const { currentUser } = useAuth();
-    const isBook = (mediaType === MediaType.BOOKS);
     const refreshMutation = useRefreshMediaMutation();
+
+    const isBook = mediaType === MediaType.BOOKS;
     const lastUpdateDate = lastUpdate ? dateFromUTCInput(lastUpdate) : null;
+
     const isManagerOrAbove = currentUser?.capabilities.editCatalog ?? false;
-
-    if (!isManagerOrAbove && isBook) return null;
-
-    // Logic Constants
-    const isLastUpdateValid = lastUpdateDate && !isNaN(lastUpdateDate.getTime());
-    const nextRefreshAt = isLastUpdateValid ? new Date(lastUpdateDate.getTime() + 24 * 60 * 60 * 1000) : null;
+    const nextRefreshAt = lastUpdateDate && !isNaN(lastUpdateDate.getTime())
+        ? lastUpdateDate.getTime() + 24 * 60 * 60 * 1000
+        : null;
 
     // Book refreshes require a manager, manual books have no provider metadata
     const canRefreshThisType = !isManual && (isManagerOrAbove || !isBook);
+    const now = useNow(10_000, canRefreshThisType && !isManagerOrAbove ? nextRefreshAt : null);
+
+    if (!isManagerOrAbove && isBook) return null;
 
     // Cooldown only applies to users below MANAGER
-    const isRefreshCooldown = !isManagerOrAbove && !!nextRefreshAt && now < nextRefreshAt.getTime();
+    const isRefreshCooldown = !isManagerOrAbove && !!nextRefreshAt && now < nextRefreshAt;
 
     // Check availability of refresh
     const refreshDisabled = !currentUser || isRefreshCooldown;

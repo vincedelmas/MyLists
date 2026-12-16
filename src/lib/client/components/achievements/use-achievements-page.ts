@@ -1,7 +1,7 @@
 import {useLocation} from "@tanstack/react-router";
 import {AchievementCategory} from "@/lib/utils/enums";
-import {useEffect, useEffectEvent, useRef, useState} from "react";
 import {AchCard, AchPageData} from "@/lib/types/query.options.types";
+import {type RefObject, useEffect, useEffectEvent, useRef, useState} from "react";
 import {ACHIEVEMENT_CATEGORY_LABELS, getRaritySortValue, isRareAchievement, NON_MEDIA_ACHIEVEMENT_CATEGORIES} from "@/lib/utils/achievements";
 import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
 
@@ -170,6 +170,7 @@ function buildOrderedAchievements(params: BuildOrderParams) {
 interface UseAchievementsPageParams {
     apiData: AchPageData;
     activeTab: AchievementCategoryFilter;
+    toolbarRef: RefObject<HTMLDivElement | null>;
     onNavigateCategory: (next: AchievementCategoryFilter) => void;
 }
 
@@ -177,7 +178,7 @@ interface UseAchievementsPageParams {
 export type AchievementsPageView = ReturnType<typeof useAchievementsPage>;
 
 
-export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: UseAchievementsPageParams) {
+export function useAchievementsPage({ apiData, activeTab, toolbarRef, onNavigateCategory }: UseAchievementsPageParams) {
     const togglePin = useTogglePinnedAchievementMutation();
     const reorderPins = useReorderPinnedAchievementsMutation();
     const locationHash = useLocation({ select: (loc) => loc.hash });
@@ -185,7 +186,6 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [compareMode, setCompareMode] = useState(false);
-    const toolbarRef = useRef<HTMLDivElement | null>(null);
     const pendingScrollCodeRef = useRef<string | null>(null);
 
     const [revealAllSecrets, setRevealAllSecrets] = useState(false);
@@ -434,7 +434,6 @@ export function useAchievementsPage({ apiData, activeTab, onNavigateCategory }: 
     const toolbar = {
         search,
         sortItems,
-        toolbarRef,
         canCompare,
         compareMode,
         setCompareMode,

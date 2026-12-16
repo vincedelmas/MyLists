@@ -1,42 +1,19 @@
-import React from "react";
-import {Link} from "@tanstack/react-router";
+import {TvMediaType} from "@/lib/utils/enums";
 import {zeroPad} from "@/lib/utils/formatting/number";
-import {MediaType, TvMediaType} from "@/lib/utils/enums";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {MediaDetailsProps} from "@/lib/client/components/media/media-config.types";
-import {MediaExtraGrid, MediaSectionTitle} from "@/lib/client/components/media/base/MediaDetailsComps";
+import {MediaActorsSection, MediaExtraGrid, MediaSectionTitle} from "@/lib/client/components/media/base/MediaDetailsComps";
 
 
-type TvDetailsProps<T extends MediaType> = MediaDetailsProps<T>;
-
-
-export const TvExtraSections = ({ mediaType, media }: TvDetailsProps<TvMediaType>) => {
-    const actors = media.actors ?? [];
+export const TvExtraSections = ({ mediaType, media }: MediaDetailsProps<TvMediaType>) => {
     const episodeUnit = getMediaDefinition(mediaType).progress.unit!;
 
     return (
         <>
-            {actors.length > 0 &&
-                <section>
-                    <MediaSectionTitle title="Main Actors"/>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                        {actors.map((actor) =>
-                            <Link
-                                key={actor.name}
-                                to="/details/$mediaType/$category/$name"
-                                params={{ mediaType, category: "actor", name: actor.name }}
-                            >
-                                <MediaExtraGrid
-                                    subname="Actor"
-                                    clickable={true}
-                                    name={actor.name}
-                                    initials={actor.name[0] + actor.name[1]}
-                                />
-                            </Link>
-                        )}
-                    </div>
-                </section>
-            }
+            <MediaActorsSection
+                mediaType={mediaType}
+                actors={media.actors}
+            />
             {(media.epsPerSeason && media.epsPerSeason.length > 0) &&
                 <section>
                     <MediaSectionTitle title="Season Breakdown">

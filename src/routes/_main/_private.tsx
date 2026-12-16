@@ -1,6 +1,6 @@
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {authOptions} from "@/lib/client/react-query/query-options";
-import {getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
+import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
 import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";
 
 
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_main/_private")({
             throw redirect({
                 to: "/login",
                 replace: true,
-                search: { redirect: location.href, message: "You need to sign in to access this content." },
+                search: { redirect: location.href, message: AUTH_REQUIRED_MESSAGE },
             });
         }
     },

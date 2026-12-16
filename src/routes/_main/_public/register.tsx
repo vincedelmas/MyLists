@@ -1,5 +1,4 @@
-import {useEffect, useState} from "react";
-import {toast} from "@/lib/client/components/ui/toast";
+import {useState} from "react";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {MailCheck, ShieldCheck, UserPlus} from "lucide-react";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -22,8 +21,8 @@ export const Route = createFileRoute("/_main/_public/register")({
 function RegisterPage() {
     const navigate = Route.useNavigate();
     const [verificationEmail, setVerificationEmail] = useState<string>();
+    const { redirect, error, step } = useSearch({ from: "/_main/_public" });
     const { authMethodsQueryOptions } = useRouteContext({ from: "__root__" });
-    const { message, redirect, error, step } = useSearch({ from: "/_main/_public" });
 
     const oauthErrorMessage = getOAuthErrorMessage(error);
     const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
@@ -46,13 +45,6 @@ function RegisterPage() {
         if (email) setVerificationEmail(email);
         await navigate({ replace: true, to: "/register", search: { redirect, step: "verify" } });
     };
-
-    useEffect(() => {
-        if (!message) return;
-
-        toast.add({ title: message, id: "auth-route-feedback", type: "warning" });
-        void navigate({ replace: true, to: "/register", search: { error, redirect, step } });
-    }, [error, message, navigate, redirect, step]);
 
     return (
         <div className="mb-8 flex flex-col pt-8">

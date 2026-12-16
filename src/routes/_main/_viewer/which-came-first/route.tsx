@@ -109,22 +109,21 @@ function WhichCameFirstPage() {
     };
 
     useEffect(() => {
-        if (!answerResult?.correct || answerResult.runEnded) return;
+        if (!answerResult || (!answerResult.correct && !answerResult.runEnded)) return;
 
+        let cancelled = false;
         const timeout = window.setTimeout(() => {
-            void queryClient.invalidateQueries({ queryKey: whichCameFirstQueryOptions.queryKey })
-                .then(() => setAnswerResult(null));
-        }, 1400);
+            if (answerResult.runEnded) setShowGameOver(true);
+            else void queryClient.invalidateQueries({ queryKey: whichCameFirstQueryOptions.queryKey }).then(() => {
+                if (!cancelled) setAnswerResult(null);
+            });
+        }, answerResult.runEnded ? 1500 : 1400);
 
-        return () => window.clearTimeout(timeout);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeout);
+        };
     }, [answerResult, queryClient, whichCameFirstQueryOptions]);
-
-    useEffect(() => {
-        if (!answerResult?.runEnded) return;
-
-        const timeout = window.setTimeout(() => setShowGameOver(true), 1500);
-        return () => window.clearTimeout(timeout);
-    }, [answerResult]);
 
     return (
         <div className="mb-8 flex flex-col pt-8">

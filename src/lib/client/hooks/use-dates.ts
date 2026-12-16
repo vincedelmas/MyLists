@@ -37,15 +37,15 @@ export const useCurrentDate = () => {
 };
 
 
-export const useNow = (delay = 1000) => {
+export const useNow = (delay = 1000, until?: number | null) => {
     const [now, setNow] = useState(Date.now);
+    const active = until !== null && (until === undefined || now < until);
 
     useEffect(() => {
-        const interval = setInterval(() => {
-            setNow(Date.now());
-        }, delay);
+        if (!active) return;
+        const interval = setInterval(() => setNow(Date.now()), delay);
         return () => clearInterval(interval);
-    }, [delay]);
+    }, [delay, active]);
 
     return now;
 };

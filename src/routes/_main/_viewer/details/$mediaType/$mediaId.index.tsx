@@ -1,17 +1,18 @@
 import {Suspense} from "react";
 import {ExternalLink, Plus} from "lucide-react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas";
+import {capitalize} from "@/lib/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Card, CardContent} from "@/lib/client/components/ui/card";
 import {MediaHero} from "@/lib/client/components/media/base/MediaHero";
+import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {Button, buttonVariants} from "@/lib/client/components/ui/button";
 import {LockedContent} from "@/lib/client/components/general/LockedContent";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {SimilarMedia} from "@/lib/client/components/media/base/SimilarMedia";
 import {MediaSynopsis} from "@/lib/client/components/media/base/MediaSynopsis";
+import {MediaCardShelf} from "@/lib/client/components/media/base/MediaCardShelf";
 import {MediaComponent} from "@/lib/client/components/media/base/MediaComponent";
 import {RefreshAndEdit} from "@/lib/client/components/media/base/RefreshAndEdit";
 import {UserMediaDetails} from "@/lib/client/components/media/base/UserMediaDetails";
@@ -55,6 +56,8 @@ function MediaDetailsPage() {
     const isMediaTypeActive = resolveMediaTypeActive(currentUser?.settings, mediaType);
     const { media, userMedia, followsData, similarMedia } = useSuspenseQuery(mediaDetailsQueryOptions).data;
 
+    const mediaKey = `${mediaType}-${media.id}`;
+
     const handleAddMediaToUser = () => {
         addMediaToListMutation.mutate({ data: { mediaType, mediaId: media.id } });
     };
@@ -82,13 +85,17 @@ function MediaDetailsPage() {
 
                     <MediaComponent
                         media={media}
+                        key={mediaKey}
                         name="extraSections"
                         mediaType={mediaType}
                     />
 
-                    <SimilarMedia
+                    <MediaCardShelf
+                        step={5}
+                        key={mediaKey}
+                        items={similarMedia}
                         mediaType={mediaType}
-                        similarMedia={similarMedia}
+                        title={`Similar ${capitalize(mediaType)}`}
                     />
 
                     <Suspense>
@@ -110,6 +117,7 @@ function MediaDetailsPage() {
                         <div className="space-y-6 max-lg:mb-0">
                             {!isAnonymous &&
                                 <RefreshAndEdit
+                                    key={mediaKey}
                                     mediaId={media.id}
                                     mediaType={mediaType}
                                     isManual={!media.providerData}
@@ -141,6 +149,7 @@ function MediaDetailsPage() {
                             {userMedia && isMediaTypeActive ?
                                 <UserMediaDetails
                                     media={media}
+                                    key={mediaKey}
                                     mediaType={mediaType}
                                     userMedia={userMedia}
                                 />

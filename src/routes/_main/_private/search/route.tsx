@@ -1,4 +1,3 @@
-import {useEffect} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {captureEvent} from "@/lib/client/analytics";
 import {formatDate} from "@/lib/utils/formatting/date";
@@ -64,18 +63,13 @@ function SearchPage() {
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { query = "", page = 1, apiProvider = ApiProviderType.TMDB, advancedFilters } = filters;
-    const form = useForm<SearchFormValues>({ defaultValues: createFormValues(query, apiProvider, advancedFilters) });
+    const form = useForm<SearchFormValues>({ values: createFormValues(query, apiProvider, advancedFilters) });
 
     const draftQuery = useWatch({ control: form.control, name: "query" });
     const draftFilters = useWatch({ control: form.control, name: "advancedFilters" });
     const selectedProvider = useWatch({ control: form.control, name: "apiProvider" });
 
     const definition = getAdvancedSearchConfig(selectedProvider);
-
-    useEffect(() => {
-        form.reset(createFormValues(query, apiProvider, advancedFilters));
-    }, [advancedFilters, apiProvider, form, query]);
-
     const SearchFilterPanel = definition?.FilterPanel;
     const AppliedFilterChips = definition?.AppliedFilters;
 

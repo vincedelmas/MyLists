@@ -1,3 +1,4 @@
+import {useRef} from "react";
 import {Award} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
@@ -63,7 +64,8 @@ interface AchievementPageContentProps {
 
 
 function AchievementPageContent({ username, apiData, activeTab, onNavigateCategory }: AchievementPageContentProps) {
-    const view = useAchievementsPage({ apiData, activeTab, onNavigateCategory });
+    const toolbarRef = useRef<HTMLDivElement>(null);
+    const view = useAchievementsPage({ apiData, activeTab, toolbarRef, onNavigateCategory });
 
     return (
         <div className="mb-12 flex flex-col pt-8">
@@ -82,6 +84,7 @@ function AchievementPageContent({ username, apiData, activeTab, onNavigateCatego
                 summary={apiData.summary}
             />
             <AchievementToolbar
+                ref={toolbarRef}
                 toolbar={view.toolbar}
                 isOwner={apiData.isOwner}
             />

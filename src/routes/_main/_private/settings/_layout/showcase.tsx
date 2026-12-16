@@ -50,21 +50,21 @@ function ProfileShowcasePage() {
     const mediaTabs = createMediaTabItems(activeMediaTypes, { leading: "overview", size: 15 });
 
     const form = useForm<ProfileCustomizationSettings, unknown, ProfileCustomizationSettings>({
+        values: apiData.settings,
         resolver: zodResolver<ProfileCustomizationSettings, unknown, ProfileCustomizationSettings>(profileCustomizationSettingsSchema),
-        values: structuredClone(apiData.settings),
     });
 
     const allFormValues = useWatch({ control: form.control });
     const combinedPreviewCache = {
-        ...Object.fromEntries(
-            Object.values(apiData.previews).flatMap(({ items }) => items.map((item) => [toItemKey(item), item])),
+        ...Object.fromEntries(Object.values(apiData.previews)
+            .flatMap(({ items }) => items.map(item => [toItemKey(item), item])),
         ),
         ...localPreviewCache,
     };
 
     const handleDiscard = () => {
         setLocalPreviewCache({});
-        form.reset(structuredClone(apiData.settings));
+        form.reset(apiData.settings);
     };
 
     const onSubmit = (formData: ProfileCustomizationSettings) => {
@@ -74,7 +74,7 @@ function ProfileShowcasePage() {
             },
             onSuccess: () => {
                 setLocalPreviewCache({});
-                form.reset(structuredClone(formData));
+                form.reset(formData);
                 toast.add({ title: "Customization updated", type: "success" });
             },
         });

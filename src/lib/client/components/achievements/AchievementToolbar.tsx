@@ -1,3 +1,4 @@
+import type {RefObject} from "react";
 import {Label} from "@/lib/client/components/ui/label";
 import {Button} from "@/lib/client/components/ui/button";
 import {Switch} from "@/lib/client/components/ui/switch";
@@ -19,18 +20,19 @@ const STATUS_OPTIONS: readonly { id: AchievementStatusFilter; label: string }[] 
 
 interface AchievementToolbarProps {
     isOwner: boolean;
+    ref?: RefObject<HTMLDivElement | null>;
     toolbar: AchievementsPageView["toolbar"];
 }
 
 
-export function AchievementToolbar({ toolbar, isOwner }: AchievementToolbarProps) {
+export function AchievementToolbar({ ref, toolbar, isOwner }: AchievementToolbarProps) {
     const soundMuted = useAchievementSoundMuted();
     const statusOptions = toolbar.isPinnedTab
         ? STATUS_OPTIONS.filter((option) => option.id === "all" || option.id === "rare")
         : STATUS_OPTIONS;
 
     return (
-        <div ref={toolbar.toolbarRef} className="mt-4 flex flex-wrap items-center gap-3">
+        <div ref={ref} className="mt-4 flex flex-wrap items-center gap-3">
             <SearchInput
                 value={toolbar.search}
                 placeholder="Search..."

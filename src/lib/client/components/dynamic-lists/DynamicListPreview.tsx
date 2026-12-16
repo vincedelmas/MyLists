@@ -1,4 +1,3 @@
-import {useMemo} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
@@ -20,14 +19,14 @@ interface DynamicListPreviewProps {
 
 
 export const DynamicListPreview = ({ spec, tagNames }: DynamicListPreviewProps) => {
-    const countSpec = useMemo<DynamicListSpec>(() => ({
+    const countSpec: DynamicListSpec = {
         version: 2,
         display: "grid",
         title: "Dynamic list",
         filters: spec.filters,
         mediaTypes: spec.mediaTypes,
         sort: { field: "addedAt", direction: "desc" },
-    }), [spec.filters, spec.mediaTypes]);
+    };
 
     const debouncedCountSpec = useDebounce(countSpec, 300);
     const countValidation = dynamicListSpecSchema.safeParse(debouncedCountSpec);

@@ -2,7 +2,6 @@ import {useState} from "react";
 import authClient from "@/lib/client/auth-client";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
-import {toast} from "@/lib/client/components/ui/toast";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {handleServerFormErrors} from "@/lib/client/forms";
 import {createFileRoute, Link} from "@tanstack/react-router";
@@ -23,7 +22,6 @@ export const Route = createFileRoute("/_main/_public/forgot-password")({
 
 
 function ForgotPasswordPage() {
-    const navigate = Route.useNavigate();
     const [emailSent, setEmailSent] = useState(false);
     const { authMethodsQueryOptions } = Route.useRouteContext();
     const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
@@ -35,23 +33,12 @@ function ForgotPasswordPage() {
     });
 
     const onSubmit = async (submitted: ForgotPassword) => {
-        await authClient.requestPasswordReset({
-            email: submitted.email,
-            redirectTo: "/reset-password",
-        }, {
+        await authClient.requestPasswordReset({ email: submitted.email, redirectTo: "/reset-password" }, {
             onError: (ctx) => {
                 handleServerFormErrors(form, ctx.error);
             },
-            onSuccess: async () => {
+            onSuccess: () => {
                 setEmailSent(true);
-                toast.add({
-                    title: "You will be redirected to the login page in 5 seconds.",
-                    type: "success",
-                    timeout: 5 * 1000,
-                });
-                setTimeout(async () => {
-                    await navigate({ to: "/login", replace: true });
-                }, 5 * 1000);
             },
         });
     };
@@ -126,7 +113,7 @@ function ForgotPasswordPage() {
                                     Check your inbox
                                 </h2>
                                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                                    If an account uses this address, its reset link is on the way. You’ll return to login shortly.
+                                    If an account uses this address, its reset link is on the way.
                                 </p>
                                 <Link to="/login" className={buttonVariants({ className: "mt-5" })}>
                                     Return to login

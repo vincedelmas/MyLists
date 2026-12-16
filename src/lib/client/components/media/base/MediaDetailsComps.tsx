@@ -1,5 +1,7 @@
 import React from "react";
 import {cn} from "@/lib/utils/classnames";
+import {Link} from "@tanstack/react-router";
+import type {MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {Calendar, Clock, LucideIcon, Star} from "lucide-react";
 import {AggregateRating} from "@/lib/client/components/media/base/AggregateRating";
@@ -70,7 +72,34 @@ export const MediaExtraGrid = ({ initials, name, subname, clickable = false }: M
             </div>
         </div>
     );
-}
+};
+
+
+export const MediaActorsSection = ({ mediaType, actors }: { mediaType: MediaType; actors?: { name: string }[] | null }) => {
+    if (!actors?.length) return null;
+
+    return (
+        <section>
+            <MediaSectionTitle title="Main Actors"/>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {actors.map((actor) =>
+                    <Link
+                        key={actor.name}
+                        to="/details/$mediaType/$category/$name"
+                        params={{ mediaType, category: "actor", name: actor.name }}
+                    >
+                        <MediaExtraGrid
+                            subname="Actor"
+                            clickable={true}
+                            name={actor.name}
+                            initials={actor.name.slice(0, 2)}
+                        />
+                    </Link>
+                )}
+            </div>
+        </section>
+    );
+};
 
 
 interface MediaUnderItemProps {

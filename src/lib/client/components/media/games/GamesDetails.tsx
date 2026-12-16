@@ -1,17 +1,16 @@
-import {useEffect} from "react";
 import {MediaType} from "@/lib/utils/enums";
 import {Link} from "@tanstack/react-router";
 import {Calendar, Clock} from "lucide-react";
+import {useQuery} from "@tanstack/react-query";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {shouldCheckGameHltb} from "@/lib/utils/media/hltb";
 import {formatMinutes} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {extractYear, formatDate} from "@/lib/utils/formatting/date";
+import {gameHltbOptions} from "@/lib/client/react-query/query-options";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import type {MediaDetailsProps} from "@/lib/client/components/media/media-config.types";
-import {gameHltbOptions, mediaDetailsOptions} from "@/lib/client/react-query/query-options";
 import {MediaUnderItem, MediaUnderRating, MediaInfoGridItem, UpComingAlert} from "@/lib/client/components/media/base/MediaDetailsComps";
 
 
@@ -58,22 +57,7 @@ export const GamesUnderTitle = ({ media }: GamesDetailsProps) => {
 
 
 export const GamesInfoGrid = ({ mediaType, media }: GamesDetailsProps) => {
-    const queryClient = useQueryClient();
-    const { data, isFetching } = useQuery(gameHltbOptions(media.id, media.hltbLastCheckedAt, shouldCheckGameHltb(media)));
-
-    useEffect(() => {
-        if (!data) return;
-
-        queryClient.setQueryData(mediaDetailsOptions(mediaType, media.id).queryKey, (oldData) => {
-            if (!oldData) return;
-
-            return {
-                ...oldData,
-                media: { ...oldData.media, ...data },
-            }
-        });
-
-    }, [data, mediaType, media.id, queryClient]);
+    const { isFetching } = useQuery(gameHltbOptions(media.id, media.hltbLastCheckedAt, shouldCheckGameHltb(media)));
 
     const publishers = media.companies ? media.companies.filter((c) => c.publisher) : [];
     const developers = media.companies ? media.companies.filter((c) => c.developer) : [];

@@ -40,7 +40,6 @@ export function AchievementToastHost() {
     const navigate = useNavigate();
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
-    const isHoveredRef = useRef(false);
     const soundMuted = useAchievementSoundMuted();
 
     const startedAtRef = useRef<number>(0);
@@ -98,7 +97,6 @@ export function AchievementToastHost() {
     useEffect(() => {
         if (!currentKey) {
             lastKeyRef.current = null;
-            isHoveredRef.current = false;
             setPaused(false);
             setOverflowCount(0);
             return;
@@ -140,13 +138,11 @@ export function AchievementToastHost() {
                 : "Achievement unlocked";
 
     const dismissCurrent = () => {
-        setPaused(isHoveredRef.current);
         setQueue((prev) => prev.slice(1));
     };
 
     const handleOpen = () => {
         if (!currentUser) return;
-        isHoveredRef.current = false;
         setPaused(false);
         setQueue((prev) => prev.slice(1));
 
@@ -206,12 +202,10 @@ export function AchievementToastHost() {
             aria-live="polite"
             onPointerEnter={(ev) => {
                 if (ev.pointerType !== "mouse") return;
-                isHoveredRef.current = true;
                 setPaused(true);
             }}
             onPointerLeave={(ev) => {
                 if (ev.pointerType !== "mouse") return;
-                isHoveredRef.current = false;
                 setPaused(false);
             }}
             className="pointer-events-none fixed inset-x-4 top-18 z-50 mx-auto w-auto max-w-md"

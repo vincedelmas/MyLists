@@ -1,8 +1,9 @@
+import {useEffect} from "react";
 import {toast} from "@/lib/client/components/ui/toast";
 import {authRedirectSearchSchema} from "@/lib/schemas";
-import {createFileRoute, redirect} from "@tanstack/react-router";
 import {authOptions} from "@/lib/client/react-query/query-options";
-import {getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
+import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
+import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";
 
 
 export const Route = createFileRoute("/_main/_public")({
@@ -15,15 +16,10 @@ export const Route = createFileRoute("/_main/_public")({
             await queryClient.invalidateQueries({ queryKey: authOptions.queryKey });
             queryClient.clear();
 
-            toast.add({
-                type: "warning",
-                title: "You need to sign in to access this content.",
-            });
-
             throw redirect({
                 to: "/login",
                 replace: true,
-                search: { redirect: search.redirect },
+                search: { redirect: search.redirect, message: AUTH_REQUIRED_MESSAGE },
             });
         }
 
@@ -43,4 +39,22 @@ export const Route = createFileRoute("/_main/_public")({
             });
         }
     },
+    component: PublicLayout,
 });
+
+
+function PublicLayout() {
+    const navigate = Route.useNavigate();
+    const { message } = Route.useSearch();
+
+    useEffect(() => {
+        if (!message) return;
+
+        toast.add({ title: message, id: "auth-route-feedback", type: "warning" });
+        void navigate({ to: ".", replace: true, unsafeRelative: "path", search: prev => ({ ...prev, message: undefined }) });
+    }, [message, navigate]);
+
+    return (
+        <Outlet/>
+    );
+}

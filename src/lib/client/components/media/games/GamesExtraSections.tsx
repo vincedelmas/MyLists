@@ -1,26 +1,12 @@
-import React, {useState} from "react";
 import {Link} from "@tanstack/react-router";
-import {MediaType} from "@/lib/utils/enums";
-import {ChevronDown, ChevronUp} from "lucide-react";
-import {Button} from "@/lib/client/components/ui/button";
-import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
-import {SimilarMediaCard} from "@/lib/client/components/media/base/SimilarMedia";
+import type {MediaType} from "@/lib/utils/enums";
+import {MediaCardShelf} from "@/lib/client/components/media/base/MediaCardShelf";
 import {MediaDetailsProps} from "@/lib/client/components/media/media-config.types";
 import {MediaExtraGrid, MediaSectionTitle} from "@/lib/client/components/media/base/MediaDetailsComps";
 
 
-type GamesDetailsProps<T extends MediaType> = MediaDetailsProps<T>;
-
-
-export const GamesExtraSections = ({ mediaType, media }: GamesDetailsProps<typeof MediaType.GAMES>) => {
-    const isBelowSm = useBreakpoint("sm");
-    const [isExpanded, setIsExpanded] = useState(false);
-
-    const INITIAL_COUNT = 5;
-    const collection = media.collection ?? [];
-
+export const GamesExtraSections = ({ mediaType, media }: MediaDetailsProps<typeof MediaType.GAMES>) => {
     const sortedPlatforms = [...(media.platforms ?? [])].sort((a, b) => a.name.localeCompare(b.name));
-    const visibleCollection = isBelowSm || isExpanded ? collection : collection.slice(0, INITIAL_COUNT);
 
     return (
         <>
@@ -38,37 +24,18 @@ export const GamesExtraSections = ({ mediaType, media }: GamesDetailsProps<typeo
                                     clickable
                                     name={plat.name}
                                     subname="Platform"
-                                    initials={plat.name[0] + plat.name[1]}
+                                    initials={plat.name.slice(0, 2)}
                                 />
                             </Link>
                         )}
                     </div>
                 </section>
             }
-            {collection.length > 0 &&
-                <section>
-                    <MediaSectionTitle title="In The Same Series"/>
-                    <div className="flex flex-nowrap gap-3 overflow-x-auto pb-4 scrollbar-thin sm:grid sm:grid-cols-5 sm:gap-y-6 sm:overflow-visible">
-                        {visibleCollection.map((item) =>
-                            <div key={item.mediaId} className="w-32 flex-none sm:w-full">
-                                <SimilarMediaCard
-                                    item={item}
-                                    mediaType={MediaType.GAMES}
-                                />
-                            </div>
-                        )}
-                    </div>
-
-                    {!isBelowSm && collection.length > INITIAL_COUNT &&
-                        <Button variant="hover" size="sm" onClick={() => setIsExpanded((prev) => !prev)}>
-                            {isExpanded
-                                ? <>Show Less <ChevronUp/></>
-                                : <>Show More <ChevronDown/></>
-                            }
-                        </Button>
-                    }
-                </section>
-            }
+            <MediaCardShelf
+                title="In The Same Series"
+                mediaType={mediaType}
+                items={media.collection ?? []}
+            />
         </>
     );
 };

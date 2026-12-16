@@ -92,7 +92,13 @@ export const mediaCommunityActivityOptions = (mediaId: number, mediaType: MediaT
 
 export const gameHltbOptions = (mediaId: number, lastCheckedAt: string | null, enabled: boolean) => queryOptions({
     queryKey: ["gameHltb", mediaId, lastCheckedAt] as const,
-    queryFn: () => checkGameHltb({ data: { mediaType: MediaType.GAMES, mediaId } }),
+    queryFn: async ({ client }) => {
+        const data = await checkGameHltb({ data: { mediaType: MediaType.GAMES, mediaId } });
+        client.setQueryData(mediaDetailsOptions(MediaType.GAMES, mediaId).queryKey, (oldData) => (
+            oldData ? { ...oldData, media: { ...oldData.media, ...data } } : oldData
+        ));
+        return data;
+    },
     staleTime: Infinity,
     enabled: typeof window !== "undefined" && enabled,
 });

@@ -1,6 +1,9 @@
 import {USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH} from "@/lib/schemas/common.schema";
 
 
+export const AUTH_REQUIRED_MESSAGE = "You need to sign in to access this content.";
+
+
 export const AuthState = {
     ANONYMOUS: "anonymous",
     AUTHENTICATED: "authenticated",

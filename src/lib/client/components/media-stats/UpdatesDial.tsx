@@ -27,22 +27,23 @@ const updatesLabels: Record<UpdateType, string> = {
 
 
 export function UpdatesDial({ fingerprint }: UpdatesDialProps) {
-    let cursor = 0;
     const dominant = fingerprint.updateTypes[0];
     const total = fingerprint.updateTypes.reduce((sum, item) => sum + item.value, 0);
 
-    const gradient = fingerprint.updateTypes.map((item) => {
+    let cursor = 0;
+    const stops: string[] = [];
+    for (const item of fingerprint.updateTypes) {
         const start = total > 0 ? (cursor / total) * 100 : 0;
         cursor += item.value;
         const end = total > 0 ? (cursor / total) * 100 : 0;
-        return `${getUpdateTypeColor(item.updateType)} ${start}% ${end}%`;
-    }).join(", ");
+        stops.push(`${getUpdateTypeColor(item.updateType)} ${start}% ${end}%`);
+    }
 
     return (
         <div className="grid h-fit gap-7 rounded-xl border p-5 shadow-xs sm:grid-cols-[180px_1fr] sm:p-7">
             <div
                 className="relative mx-auto grid size-44 place-items-center rounded-full"
-                style={{ background: total > 0 ? `conic-gradient(${gradient})` : "var(--muted)" }}
+                style={{ background: total > 0 ? `conic-gradient(${stops.join(", ")})` : "var(--muted)" }}
             >
                 <div className="grid size-28 place-items-center rounded-full border bg-card text-center shadow-inner">
                     <div>

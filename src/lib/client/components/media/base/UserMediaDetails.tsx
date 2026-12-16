@@ -1,4 +1,4 @@
-import {useId, useState} from "react";
+import {Activity, useId, useState} from "react";
 import {MediaType} from "@/lib/utils/enums";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Ellipsis, Image, Trash} from "lucide-react";
@@ -139,87 +139,90 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                 </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="progress" className="space-y-2 px-2 mt-1">
-                <BacklogModeSystem
-                    date={backlogDate}
-                    enabled={backlogMode}
-                    onDateChange={setBacklogDate}
-                    onEnabledChange={setBacklogMode}
-                    disabled={updateUserMediaMutation.isPending}
-                />
-
-                <div className={(backlogMode && !backlogDate) ? "pointer-events-none opacity-40 space-y-2" : "space-y-2"}>
-                    <UserMediaSpecificDetails
-                        media={media}
-                        mediaType={mediaType}
-                        userMedia={userMedia}
-                        mutationOptions={{ source, backlogMode, loggedAt: backlogMode ? backlogDate : undefined }}
+            <TabsContent value="progress" keepMounted className="space-y-2 px-2 mt-1">
+                <Activity mode={activeTab === "progress" ? "visible" : "hidden"}>
+                    <BacklogModeSystem
+                        date={backlogDate}
+                        enabled={backlogMode}
+                        onDateChange={setBacklogDate}
+                        onEnabledChange={setBacklogMode}
+                        disabled={updateUserMediaMutation.isPending}
                     />
-                </div>
 
-                <UpdateComment
-                    disabled={backlogMode}
-                    content={userMedia.comment}
-                    updateComment={updateUserMediaMutation}
-                />
+                    <div className={(backlogMode && !backlogDate) ? "pointer-events-none opacity-40 space-y-2" : "space-y-2"}>
+                        <UserMediaSpecificDetails
+                            media={media}
+                            mediaType={mediaType}
+                            userMedia={userMedia}
+                            mutationOptions={{ source, backlogMode, loggedAt: backlogMode ? backlogDate : undefined }}
+                        />
+                    </div>
 
-                <div className={backlogMode ? "pointer-events-none opacity-40" : ""}>
-                    <TagsLists
-                        mediaType={mediaType}
-                        mediaId={userMedia.mediaId}
-                        tags={userMedia.tags}
+                    <UpdateComment
+                        disabled={backlogMode}
+                        content={userMedia.comment}
+                        updateComment={updateUserMediaMutation}
                     />
-                </div>
+
+                    <div className={backlogMode ? "pointer-events-none opacity-40" : ""}>
+                        <TagsLists
+                            mediaType={mediaType}
+                            mediaId={userMedia.mediaId}
+                            tags={userMedia.tags}
+                        />
+                    </div>
+                </Activity>
             </TabsContent>
 
-            <TabsContent value="custom" className="flex flex-col gap-4 overflow-y-auto scrollbar-thin max-h-120 py-1">
-                {getMediaDefinition(mediaType).releaseNotifications &&
-                    <Field orientation="horizontal" data-disabled={preview}>
-                        <div className="flex flex-col gap-1">
-                            <FieldLabel htmlFor={notificationId}>
-                                Release notifications
-                            </FieldLabel>
-                            <FieldDescription>
-                                {currentUser?.settings.find(s => s.mediaType === mediaType)?.releaseNotificationsEnabled === false
-                                    ? "Release notifications for this media type are paused in your Settings. " +
-                                    "This preference will apply when you enable them."
-                                    : "Notify me about upcoming releases for this title."}
-                            </FieldDescription>
-                        </div>
-                        <AutoSaveFeedback mutation={notificationsMutation} acknowledged={true} disabled={preview}>
-                            {saveDisabled => (
-                                <Switch
-                                    id={notificationId}
-                                    disabled={saveDisabled}
-                                    checked={userMedia.releaseNotificationsEnabled}
-                                    onCheckedChange={(releaseNotificationsEnabled) => notificationsMutation.mutate({
-                                        data: { mediaType, mediaId: userMedia.mediaId, releaseNotificationsEnabled },
-                                    })}
-                                />
-                            )}
-                        </AutoSaveFeedback>
-                    </Field>
-                }
+            <TabsContent value="custom" keepMounted className="flex flex-col gap-4 overflow-y-auto scrollbar-thin max-h-120 py-1">
+                <Activity mode={activeTab === "custom" ? "visible" : "hidden"}>
+                    {getMediaDefinition(mediaType).releaseNotifications &&
+                        <Field orientation="horizontal" data-disabled={preview}>
+                            <div className="flex flex-col gap-1">
+                                <FieldLabel htmlFor={notificationId}>
+                                    Release notifications
+                                </FieldLabel>
+                                <FieldDescription>
+                                    {currentUser?.settings.find(s => s.mediaType === mediaType)?.releaseNotificationsEnabled === false
+                                        ? "Release notifications for this media type are paused in your Settings. " +
+                                        "This preference will apply when you enable them."
+                                        : "Notify me about upcoming releases for this title."}
+                                </FieldDescription>
+                            </div>
+                            <AutoSaveFeedback mutation={notificationsMutation} acknowledged={true} disabled={preview}>
+                                {saveDisabled => (
+                                    <Switch
+                                        id={notificationId}
+                                        disabled={saveDisabled}
+                                        checked={userMedia.releaseNotificationsEnabled}
+                                        onCheckedChange={(releaseNotificationsEnabled) => notificationsMutation.mutate({
+                                            data: { mediaType, mediaId: userMedia.mediaId, releaseNotificationsEnabled },
+                                        })}
+                                    />
+                                )}
+                            </AutoSaveFeedback>
+                        </Field>
+                    }
 
-                {mediaType === MediaType.BOOKS && "customTitle" in userMedia &&
-                    <>
-                        <BookCustomDetailsForm
-                            disabled={preview}
-                            userMedia={userMedia}
-                        />
-                        <Separator className="mx-4 w-auto"/>
-                    </>
-                }
+                    {mediaType === MediaType.BOOKS && "customTitle" in userMedia &&
+                        <>
+                            <BookCustomDetailsForm
+                                disabled={preview}
+                                userMedia={userMedia}
+                            />
+                            <Separator className="mx-4 w-auto"/>
+                        </>
+                    }
 
-                <CustomCoverTabContent
-                    disabled={preview}
-                    mediaType={mediaType}
-                    userMedia={userMedia}
-                    enabled={activeTab === "custom" && !preview}
-                    onUpdateMutation={updateCustomCoverMutation}
-                    authors={media.authors?.map(author => author.name).join(", ")}
-                    mediaName={"customTitle" in userMedia ? userMedia.customTitle : media.name}
-                />
+                    <CustomCoverTabContent
+                        disabled={preview}
+                        mediaType={mediaType}
+                        userMedia={userMedia}
+                        onUpdateMutation={updateCustomCoverMutation}
+                        authors={media.authors?.map(author => author.name).join(", ")}
+                        mediaName={"customTitle" in userMedia ? userMedia.customTitle : media.name}
+                    />
+                </Activity>
             </TabsContent>
 
             <TabsContent value="history" className="overflow-y-auto scrollbar-thin max-h-92 px-2">

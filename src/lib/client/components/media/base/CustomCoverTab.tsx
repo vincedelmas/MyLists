@@ -16,7 +16,6 @@ import {useUpdateCustomCoverMutation} from "@/lib/client/react-query/query-mutat
 
 
 interface CustomCoverTabProps {
-    enabled?: boolean;
     disabled?: boolean;
     mediaName?: string;
     mediaType: MediaType;
@@ -27,7 +26,7 @@ interface CustomCoverTabProps {
 
 
 export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
-    const { mediaType, userMedia, onUpdateMutation, mediaName, authors, enabled = true, disabled = false } = props;
+    const { mediaType, userMedia, onUpdateMutation, mediaName, authors, disabled = false } = props;
 
     const [mode, setMode] = useState<"link" | "upload">("link");
     const form = useForm<UpdateUserCustomCoverInput>({
@@ -133,8 +132,8 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
                         <FieldGroup>
                             {mediaName &&
                                 <GoogleCoverSearch
-                                    enabled={enabled}
                                     authors={authors}
+                                    enabled={!disabled}
                                     mediaType={mediaType}
                                     mediaName={mediaName}
                                     disabled={isFormDisabled}

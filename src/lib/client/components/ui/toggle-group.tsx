@@ -56,16 +56,16 @@ function ToggleGroup({ className, variant, size, spacing = 2, orientation = "hor
             )}
             {...props}
         >
-            <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
+            <ToggleGroupContext value={{ variant, size, spacing, orientation }}>
                 {children}
-            </ToggleGroupContext.Provider>
+            </ToggleGroupContext>
         </ToggleGroupPrimitive>
     )
 }
 
 
 function ToggleGroupItem({ className, children, variant = "default", size = "default", ...props }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
-    const context = React.useContext(ToggleGroupContext)
+    const context = React.use(ToggleGroupContext)
 
     return (
         <TogglePrimitive

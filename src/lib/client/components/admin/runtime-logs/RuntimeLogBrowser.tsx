@@ -1,4 +1,4 @@
-import {useMemo, useState} from "react";
+import {useState} from "react";
 import {Button} from "@/lib/client/components/ui/button";
 import {formatBytes} from "@/lib/utils/formatting/number";
 import {Spinner} from "@/lib/client/components/ui/spinner";
@@ -33,18 +33,21 @@ export function RuntimeLogBrowser({ files, onRefreshFiles, isRefreshingFiles, is
 
     const selectedFile = files.find(file => file.fileName === requestedFileName) ?? files[0];
     const selectedFileName = selectedFile?.fileName;
-    const fileQuery = useQuery({ ...adminLogFileOptions(selectedFileName ?? ""), enabled: Boolean(selectedFile?.canRead) });
+    const fileQuery = useQuery({
+        ...adminLogFileOptions(selectedFileName ?? ""),
+        enabled: Boolean(selectedFile?.canRead),
+        select: (data) => {
+            const entries = formatLogLines(data.lines);
+            const levelCounts = new Map<LogLevel, number>();
+            for (const entry of entries) {
+                levelCounts.set(entry.level, (levelCounts.get(entry.level) ?? 0) + 1);
+            }
+            return { file: data.file, entries, levelCounts };
+        },
+    });
 
-    const entries = useMemo(() => formatLogLines(fileQuery.data?.lines ?? []), [fileQuery.data?.lines]);
-    const levelCounts = useMemo(() => {
-        const counts = new Map<LogLevel, number>();
-
-        for (const entry of entries) {
-            counts.set(entry.level, (counts.get(entry.level) ?? 0) + 1);
-        }
-
-        return counts;
-    }, [entries]);
+    const entries = fileQuery.data?.entries ?? [];
+    const levelCounts = fileQuery.data?.levelCounts;
 
     const visibleEntries = entries.filter(entry => enabledLevels.includes(entry.level));
     const fileInfo = fileQuery.data?.file ?? selectedFile;
@@ -103,7 +106,7 @@ export function RuntimeLogBrowser({ files, onRefreshFiles, isRefreshingFiles, is
                         >
                             {level}
                             <span className="text-xs tabular-nums text-muted-foreground">
-                                {levelCounts.get(level) ?? 0}
+                                {levelCounts?.get(level) ?? 0}
                             </span>
                         </ToggleGroupItem>
                     )}

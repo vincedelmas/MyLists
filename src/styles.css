@@ -126,6 +126,12 @@ input[type="search"]::-webkit-search-cancel-button:hover {
     --input: oklch(0.269 0 0);
     --border: oklch(0.269 0 0);
 
+    --chart-1: var(--brand);
+    --chart-2: var(--info);
+    --chart-3: var(--rating);
+    --chart-4: oklch(0.72 0.14 305);
+    --chart-5: var(--favorite);
+
     --sidebar: oklch(0.178 0 0);
     --sidebar-foreground: oklch(0.97 0 0);
     --sidebar-primary: var(--primary);

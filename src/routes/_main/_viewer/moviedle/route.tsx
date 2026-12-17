@@ -304,7 +304,7 @@ function MediadlePage() {
                         cellClassName: "text-muted-foreground",
                         render: entry => formatPercent(entry.winRate, { fractionDigits: 0 }),
                     },
-                    { header: "Streak", render: entry => entry.currentStreak },
+                    { header: "Streak", className: "max-md:pr-4", render: entry => entry.currentStreak },
                     {
                         header: "Avg. tries",
                         className: "max-md:hidden",

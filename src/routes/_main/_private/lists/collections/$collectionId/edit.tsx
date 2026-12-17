@@ -34,14 +34,12 @@ function CollectionEditPage() {
 
     return (
         <CollectionEditor
+            key={collectionId}
             submitLabel="Save changes"
-            isSubmitting={updateMutation.isPending}
             title={`Edit ${apiData.collection.title}`}
             description="Change the name, visibility, order or notes for this collection."
-            onSubmit={async payload => {
-                await updateMutation.mutateAsync({ data: { collectionId, ...payload } });
-                await router.invalidate();
-            }}
+            onSubmit={payload => updateMutation.mutateAsync({ data: { collectionId, ...payload } })}
+            onAfterSubmit={() => router.invalidate()}
             onCancel={() => void navigate({
                 params: { collectionId },
                 search: { fromCommunity },

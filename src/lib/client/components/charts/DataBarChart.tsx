@@ -106,6 +106,12 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
         );
     }
 
+    const getVisiblePoints = <TPoint extends { yValue: number }>(points: readonly TPoint[]) => {
+        return points
+            .filter(({ yValue }) => !hideZeroTooltipValues || yValue > 0)
+            .sort((left, right) => (hideZeroTooltipValues ? right.yValue - left.yValue : 0));
+    };
+
     const definition = defineChart({
         focus: "group-x",
         theme: chartTheme,
@@ -164,6 +170,14 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
             anchor: "group-center",
             className: "mylists-chart-tooltip",
             placement: ["top", "right", "left", "bottom"],
+            content: (points) => ({
+                title: points[0] ? tooltipTitleFormatter(points[0].xValue) : undefined,
+                rows: getVisiblePoints(points).map(({ datum, datumIndex, groupLabel, yValue }) => ({
+                    value: tooltipValueFormatter(yValue),
+                    color: resolveFill(fill, datum, { data, index: datumIndex }),
+                    label: resolvedSeriesOrder.length > 1 ? tooltipSeriesFormatter(groupLabel) : "",
+                })),
+            }),
         },
     });
 
@@ -174,11 +188,7 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
             definition={definition}
             className="mylists-chart"
             renderTooltipBody={({ points }) => {
-                const visiblePoints = points
-                    .filter(({ yValue }) => !hideZeroTooltipValues || yValue > 0)
-                    .sort((left, right) => {
-                        return hideZeroTooltipValues ? right.yValue - left.yValue : 0;
-                    });
+                const visiblePoints = getVisiblePoints(points);
 
                 const title = points[0] ? tooltipTitleFormatter(points[0].xValue) : "";
 

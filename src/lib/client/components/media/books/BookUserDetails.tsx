@@ -3,7 +3,7 @@ import {UpdateRedo} from "@/lib/client/components/media/base/UpdateRedo";
 import {UpdateInput} from "@/lib/client/components/media/base/UpdateInput";
 import {UpdateRating} from "@/lib/client/components/media/base/UpdateRating";
 import {UpdateStatus} from "@/lib/client/components/media/base/UpdateStatus";
-import {MediaUserDetailsProps} from "@/lib/client/components/media/media-config.types";
+import type {MediaUserDetailsProps} from "@/lib/client/components/media/media-config.types";
 
 
 export const BooksUserDetails = ({ userMedia, mediaType, backlogMode, updateUserMediaMutation }: MediaUserDetailsProps<typeof MediaType.BOOKS>) => {

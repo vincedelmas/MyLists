@@ -227,7 +227,7 @@ interface ActivityMonthInputsProps {
 export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
     const { id, disabled, startMonth, endMonth, onChange, endError, startError, compact = false } = props;
 
-    const fields = [{
+    const fields: { key: string; label: string; value: string; error?: string; onUpdate: (value: string) => void }[] = [{
         key: "start",
         label: "From",
         value: startMonth,
@@ -236,6 +236,7 @@ export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
     }, {
         key: "end",
         label: "To",
+        value: endMonth,
         error: endError,
         onUpdate: (value: string) => onChange({ startMonth, endMonth: value }),
     }];
@@ -267,7 +268,7 @@ export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
 };
 
 
-interface ActivityFilterStateOut {
+interface ActivityFilterStateOptions {
     commitInvalid?: boolean;
     value?: MediaActivityFilter;
     availableYears?: readonly number[];
@@ -275,7 +276,7 @@ interface ActivityFilterStateOut {
 }
 
 
-export const useActivityFilterState = ({ value, availableYears = [], commitInvalid = false, onChange }: ActivityFilterStateOut) => {
+export const useActivityFilterState = ({ value, availableYears = [], commitInvalid = false, onChange }: ActivityFilterStateOptions) => {
     const hasMonthRange = Boolean(value?.startMonth || value?.endMonth);
     const committedKey = `${value?.year ?? ""}|${value?.startMonth ?? ""}|${value?.endMonth ?? ""}`;
 

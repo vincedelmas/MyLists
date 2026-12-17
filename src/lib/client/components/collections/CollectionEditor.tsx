@@ -30,20 +30,20 @@ const DEFAULT_COLLECTION_VALUES: CreateCollection = {
 };
 
 
-interface CollectionEditorProps {
+interface CollectionEditorProps<TResult = void> {
     title: string;
     eyebrow: ReactNode;
     description: string;
     submitLabel: string;
     onCancel: () => void;
-    isSubmitting?: boolean;
     initialValues?: CreateCollection;
-    onSubmit: (values: CreateCollection) => Promise<void>;
+    onSubmit: (values: CreateCollection) => Promise<TResult>;
+    onAfterSubmit?: (result: TResult) => Promise<void> | void;
 }
 
 
-export const CollectionEditor = (props: CollectionEditorProps) => {
-    const { title, eyebrow, description, submitLabel, onSubmit, onCancel, isSubmitting = false, initialValues = DEFAULT_COLLECTION_VALUES } = props;
+export const CollectionEditor = <TResult = void>(props: CollectionEditorProps<TResult>) => {
+    const { title, eyebrow, description, submitLabel, onSubmit, onAfterSubmit, onCancel, initialValues = DEFAULT_COLLECTION_VALUES } = props;
 
     const fieldId = useId();
     const form = useForm<CreateCollection>({
@@ -51,27 +51,30 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
         resolver: zodResolver(createCollectionSchema),
     });
 
-    const { isDirty } = form.formState;
-    const busy = isSubmitting || form.formState.isSubmitting;
+    const { isDirty, isSubmitting } = form.formState;
     const items = useWatch({ control: form.control, name: "items" });
 
     useConfirmBlocker({
         cancelLabel: "Stay",
         confirmLabel: "Leave",
         variant: "destructive",
-        when: isDirty && !busy,
+        when: isDirty && !isSubmitting,
         title: "Leave without saving?",
         description: "Your collection edits will be lost if you leave this page.",
     });
 
     const handleSubmit = async (payload: CreateCollection) => {
+        let result: TResult;
         try {
-            await onSubmit(payload);
-            form.reset(payload);
+            result = await onSubmit(payload);
         }
         catch (error) {
             handleServerFormErrors(form, error instanceof Error ? error : new Error(String(error)));
+            return;
         }
+
+        form.reset(payload);
+        await onAfterSubmit?.(result);
     };
 
     return (
@@ -88,7 +91,7 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
             <div className="pt-6">
                 <FormProvider {...form}>
                     <form aria-label="Collection editor" onSubmit={form.handleSubmit(handleSubmit)} className="flex flex-col gap-6">
-                        <FieldSet disabled={busy}>
+                        <FieldSet disabled={isSubmitting}>
                             <div className="grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-10 max-lg:grid-cols-1">
                                 <div className="flex min-w-0 flex-col gap-7">
                                     <Card>
@@ -100,7 +103,7 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
                                                 <FormTextField
                                                     name="title"
                                                     label="Title"
-                                                    disabled={busy}
+                                                    disabled={isSubmitting}
                                                     control={form.control}
                                                     id={`${fieldId}-title`}
                                                     placeholder="Ex: The Dune universe"
@@ -109,7 +112,7 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
                                                     name="description"
                                                     control={form.control}
                                                     render={({ field, fieldState }) =>
-                                                        <Field data-invalid={fieldState.invalid} data-disabled={busy}>
+                                                        <Field data-invalid={fieldState.invalid} data-disabled={isSubmitting}>
                                                             <FieldLabel htmlFor={`${fieldId}-description`}>
                                                                 Description
                                                             </FieldLabel>
@@ -135,7 +138,7 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
                                     </Card>
 
                                     <CollectionItemsEditor
-                                        disabled={busy}
+                                        disabled={isSubmitting}
                                     />
                                 </div>
 
@@ -145,7 +148,7 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
                                             name="privacy"
                                             control={form.control}
                                             render={({ field, fieldState }) =>
-                                                <Field data-invalid={fieldState.invalid} data-disabled={busy}>
+                                                <Field data-invalid={fieldState.invalid} data-disabled={isSubmitting}>
                                                     <FieldSet>
                                                         <FieldLegend id={`${fieldId}-privacy`} className="text-sm font-semibold mb-3">
                                                             Visibility
@@ -207,7 +210,7 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
 
                                         <FormSwitchField
                                             name="ordered"
-                                            disabled={busy}
+                                            disabled={isSubmitting}
                                             label="Ranked list"
                                             control={form.control}
                                             id={`${fieldId}-ordered`}
@@ -224,10 +227,10 @@ export const CollectionEditor = (props: CollectionEditorProps) => {
                             <FormError/>
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="ml-auto flex items-center gap-2">
-                                    <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+                                    <Button type="button" variant="outline" disabled={isSubmitting} onClick={onCancel}>
                                         Cancel
                                     </Button>
-                                    <LoadingButton type="submit" isLoading={busy} disabled={!isDirty} icon={<Save data-icon="inline-start"/>}>
+                                    <LoadingButton type="submit" isLoading={isSubmitting} disabled={!isDirty} icon={<Save data-icon="inline-start"/>}>
                                         {submitLabel}
                                     </LoadingButton>
                                 </div>

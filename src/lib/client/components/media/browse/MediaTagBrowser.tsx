@@ -79,7 +79,11 @@ export const MediaTagBrowser = ({ label, options, value, onChange, disabled, err
             />
 
             {results.length > 0 ?
-                <div role="region" className="max-h-65 overflow-y-auto scrollbar-thin overscroll-contain pr-1">
+                <div
+                    role="region"
+                    aria-label={`${label} directory`}
+                    className="max-h-65 overflow-y-auto scrollbar-thin overscroll-contain pr-1"
+                >
                     <div className="flex flex-col gap-0.5">
                         {results.map(name => {
                             const selected = value.includes(name);
@@ -97,6 +101,7 @@ export const MediaTagBrowser = ({ label, options, value, onChange, disabled, err
                                         onClick={toggle}
                                         aria-pressed={selected}
                                         disabled={disabled || (atLimit && !selected)}
+                                        aria-label={selected ? `Deselect ${label.toLowerCase()}: ${name}` : `Select ${label.toLowerCase()}: ${name}`}
                                         className={cn("h-auto min-h-10 min-w-0 flex-1 justify-start whitespace-normal " +
                                             "wrap-break-word text-left", selected && "bg-brand/5 text-brand")}
                                     >

@@ -111,7 +111,7 @@ const perMediaSummary = [
         noData: false,
         avgRated: 8.4,
         totalEntries: 32,
-        timeSpentDays: 807865 / 1440,
+        timeSpentDays: 110 / 24,
         statusList: [
             { status: Status.COMPLETED, count: 18, percent: 56.25 },
             { status: Status.IN_PROGRESS, count: 5, percent: 15.63 },
@@ -133,18 +133,28 @@ const perMediaSummary = [
 ] satisfies PerMediaSummaryType;
 
 
+const totalRated = 76;
+const totalDays = perMediaSummary.reduce((sum, media) => sum + media.timeSpentDays, 0);
+const totalEntries = perMediaSummary.reduce((sum, media) => sum + media.totalEntries, 0);
+
+const totalEntriesNoPlan = perMediaSummary.reduce(
+    (sum, media) => sum + media.statusList.filter(s => s.status !== Status.PLANNED).reduce((acc, s) => acc + s.count, 0),
+    0,
+);
+
+
 const mediaGlobalSummary = {
-    avgRated: 8.08,
+    totalDays,
+    totalRated,
     totalRedo: 7,
-    totalRated: 56,
-    totalEntries: 88,
+    totalEntries,
+    avgRated: 8.18,
     totalComments: 15,
     totalFavorites: 19,
-    totalEntriesNoPlan: 63,
-    totalHours: 17800 / 60,
-    totalDays: 17800 / 1440,
-    percentRated: (56 / 63) * 100,
-    mediaTypes: [MediaType.SERIES, MediaType.MOVIES, MediaType.GAMES, MediaType.BOOKS],
+    totalEntriesNoPlan,
+    totalHours: totalDays * 24,
+    percentRated: (totalRated / totalEntriesNoPlan) * 100,
+    mediaTypes: perMediaSummary.map(media => media.mediaType),
 } satisfies MediaGlobalSummaryType;
 
 

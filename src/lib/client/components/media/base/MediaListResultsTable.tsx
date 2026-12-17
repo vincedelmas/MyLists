@@ -2,10 +2,10 @@ import {Link} from "@tanstack/react-router";
 import {useState, type ReactNode} from "react";
 import {formatRating} from "@/lib/client/ratings";
 import {useAuth} from "@/lib/client/hooks/use-auth";
+import {CircleCheck, Settings2} from "lucide-react";
 import {toItemKey} from "@/lib/utils/media/item-key";
 import {Button} from "@/lib/client/components/ui/button";
 import {canShowProgress} from "@/lib/utils/media/status";
-import {CircleCheck, Heart, Settings2} from "lucide-react";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {useTable, type ColumnDef} from "@tanstack/react-table";
 import type {UserMediaItem} from "@/lib/types/query.options.types";
@@ -16,6 +16,7 @@ import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {QuickAddMedia} from "@/lib/client/components/media/base/QuickAddMedia";
 import {DisplayRating} from "@/lib/client/components/media/base/DisplayRating";
 import {DisplayComment} from "@/lib/client/components/media/base/DisplayComment";
+import {DisplayFavorite} from "@/lib/client/components/media/base/DisplayFavorite";
 import {DisplayRedoValue} from "@/lib/client/components/media/base/DisplayRedoValue";
 import {mediaTableFeatures} from "@/lib/client/components/media/media-table-features";
 import {UserMediaEditDialog} from "@/lib/client/components/media/base/UserMediaEditDialog";
@@ -99,12 +100,15 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited 
                                 })
                                 : rating && <DisplayRating rating={rating}/>
                         )}
+
                         {original.favorite &&
-                            <Heart className="size-4 text-favorite"/>
+                            <DisplayFavorite size={16} isFavorite={original.favorite}/>
                         }
+
                         {original.comment &&
                             <DisplayComment content={original.comment}/>
                         }
+
                         {"redo" in original && original.redo > 0 && (config.renderRedo ?
                                 config.renderRedo({
                                     value: original.redo,

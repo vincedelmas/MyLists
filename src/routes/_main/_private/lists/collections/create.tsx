@@ -20,14 +20,11 @@ function CollectionCreatePage() {
         <CollectionEditor
             title="Create a collection"
             submitLabel="Create collection"
-            isSubmitting={createMutation.isPending}
             eyebrow={<ListsBackLink username={currentUser!.name}/>}
-            description="Bring your favorites together, from a movie marathon to a universe spanning books, games and more."
+            onSubmit={payload => createMutation.mutateAsync({ data: payload })}
             onCancel={() => void navigate({ to: "/lists/$username", params: { username: currentUser!.name } })}
-            onSubmit={async payload => {
-                const newCollection = await createMutation.mutateAsync({ data: payload });
-                await navigate({ to: "/lists/collections/$collectionId", params: { collectionId: newCollection.id } });
-            }}
+            description="Bring your favorites together, from a movie marathon to a universe spanning books, games and more."
+            onAfterSubmit={newCollection => navigate({ to: "/lists/collections/$collectionId", params: { collectionId: newCollection.id } })}
         />
     );
 }

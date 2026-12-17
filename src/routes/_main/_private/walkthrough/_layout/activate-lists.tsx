@@ -27,10 +27,8 @@ function ActiveListsOnboarding() {
             <OnboardingSubSection
                 icon={MousePointer2}
                 title="How to get there"
-                description={
-                    "Add the media to your list by clicking the button on the details page. " +
-                    "You can also view the media on the provider's website."
-                }
+                description="Open your profile menu in the navbar, go to Settings, and enable the media types
+                you want to track under Lists & Display."
             >
                 <OnboardingDemoBox>
                     <div className="flex items-center gap-5">

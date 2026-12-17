@@ -50,7 +50,6 @@ export function HistogramChart(props: HistogramChartProps) {
                 height={height}
                 data={chartData}
                 ariaLabel={title}
-                integerYTicks={true}
                 fill={getThemeColor(mediaType)}
                 tooltipValueFormatter={valueFormatter}
                 yFormatter={(value) => formatNumber(value, { notation: "compact", locale: "en" })}

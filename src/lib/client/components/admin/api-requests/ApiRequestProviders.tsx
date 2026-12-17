@@ -113,7 +113,6 @@ export function ApiRequestProviders({ data, colors, onRangeChange }: ApiRequestP
                     data={rows}
                     x="provider"
                     height={230}
-                    integerYTicks
                     tooltipValueFormatter={formatNumber}
                     ariaLabel="API request volume by provider"
                     xFormatter={value => capitalize(String(value))}

@@ -1,15 +1,10 @@
-import {ArrowLeft, Layers3} from "lucide-react";
-import {useForm, useWatch} from "react-hook-form";
-import {zodResolver} from "@hookform/resolvers/zod";
+import {ArrowLeft} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {handleServerFormErrors} from "@/lib/client/forms";
-import {formatNumber} from "@/lib/utils/formatting/number";
 import {createFileRoute, Link, useRouter} from "@tanstack/react-router";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {collectionDetailsEditOptions} from "@/lib/client/react-query/query-options";
 import {CollectionEditor} from "@/lib/client/components/collections/CollectionEditor";
+import {collectionIdSchema, collectionNavigationSchema, parseRouteParams} from "@/lib/schemas";
 import {useUpdateCollectionMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
-import {collectionIdSchema, type CreateCollection, createCollectionSchema, collectionNavigationSchema, parseRouteParams} from "@/lib/schemas";
 
 
 export const Route = createFileRoute("/_main/_private/lists/collections/$collectionId/edit")({
@@ -36,67 +31,42 @@ function CollectionEditPage() {
     const { collectionDetailsQueryOptions } = Route.useRouteContext();
     const apiData = useSuspenseQuery(collectionDetailsQueryOptions).data;
     const updateMutation = useUpdateCollectionMutation({ noErrorToast: true });
-    const form = useForm<CreateCollection>({
-        resolver: zodResolver(createCollectionSchema),
-        defaultValues: {
-            items: apiData.items,
-            title: apiData.collection.title,
-            ordered: apiData.collection.ordered,
-            privacy: apiData.collection.privacy,
-            description: apiData.collection.description ?? "",
-        },
-    });
-
-    const items = useWatch({ control: form.control, name: "items" });
-
-    const handleSubmit = (payload: CreateCollection) => {
-        updateMutation.mutate({ data: { collectionId, ...payload } }, {
-            onError: (error) => {
-                handleServerFormErrors(form, error);
-            },
-            onSuccess: async () => {
-                form.reset(payload);
-                await router.invalidate();
-            }
-        });
-    };
 
     return (
-        <div className="mb-8 flex flex-col pt-8">
-            <PageHeader
-                asideIcon={Layers3}
-                asideLabel="In this collection"
-                title={`Edit ${apiData.collection.title}`}
-                asideValue={<>{formatNumber(items.length)} media</>}
-                description="Change the name, visibility, order or notes for this collection."
-                eyebrow={
-                    <Link
-                        params={{ collectionId }}
-                        search={{ fromCommunity }}
-                        to="/lists/collections/$collectionId"
-                        className="inline-flex items-center gap-2 rounded-sm text-brand outline-none transition-colors
-                        hover:text-brand/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
-                        focus-visible:ring-offset-background"
-                    >
-                        <ArrowLeft className="size-4" aria-hidden="true"/>
-                        View collection
-                    </Link>
-                }
-            />
-
-            <div className="pt-6">
-                <CollectionEditor
-                    form={form}
-                    onSubmit={handleSubmit}
-                    submitLabel="Save changes"
-                    isSubmitting={updateMutation.isPending}
-                    onCancel={() => void navigate({
-                        params: { collectionId },
-                        search: { fromCommunity },
-                        to: "/lists/collections/$collectionId",
-                    })}
-                />
-            </div>
-        </div>
+        <CollectionEditor
+            submitLabel="Save changes"
+            isSubmitting={updateMutation.isPending}
+            title={`Edit ${apiData.collection.title}`}
+            description="Change the name, visibility, order or notes for this collection."
+            onSubmit={async payload => {
+                await updateMutation.mutateAsync({ data: { collectionId, ...payload } });
+                await router.invalidate();
+            }}
+            onCancel={() => void navigate({
+                params: { collectionId },
+                search: { fromCommunity },
+                to: "/lists/collections/$collectionId",
+            })}
+            initialValues={{
+                items: apiData.items,
+                title: apiData.collection.title,
+                ordered: apiData.collection.ordered,
+                privacy: apiData.collection.privacy,
+                description: apiData.collection.description ?? "",
+            }}
+            eyebrow={
+                <Link
+                    params={{ collectionId }}
+                    search={{ fromCommunity }}
+                    to="/lists/collections/$collectionId"
+                    className="inline-flex items-center gap-2 rounded-sm text-brand outline-none transition-colors
+                    hover:text-brand/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2
+                    focus-visible:ring-offset-background"
+                >
+                    <ArrowLeft className="size-4" aria-hidden="true"/>
+                    View collection
+                </Link>
+            }
+        />
     );
 }

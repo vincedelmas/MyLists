@@ -107,6 +107,18 @@ const perMediaSummary = [
         ],
     },
     {
+        mediaType: MediaType.GAMES,
+        noData: false,
+        avgRated: 8.4,
+        totalEntries: 32,
+        timeSpentDays: 807865 / 1440,
+        statusList: [
+            { status: Status.COMPLETED, count: 18, percent: 56.25 },
+            { status: Status.IN_PROGRESS, count: 5, percent: 15.63 },
+            { status: Status.PLANNED, count: 9, percent: 28.12 },
+        ],
+    },
+    {
         mediaType: MediaType.BOOKS,
         avgRated: 8.6,
         noData: false,
@@ -132,7 +144,7 @@ const mediaGlobalSummary = {
     totalHours: 17800 / 60,
     totalDays: 17800 / 1440,
     percentRated: (56 / 63) * 100,
-    mediaTypes: [MediaType.SERIES, MediaType.MOVIES, MediaType.BOOKS],
+    mediaTypes: [MediaType.SERIES, MediaType.MOVIES, MediaType.GAMES, MediaType.BOOKS],
 } satisfies MediaGlobalSummaryType;
 
 
@@ -140,9 +152,9 @@ const userUpdates = [
     {
         id: -201,
         userId: -1,
-        mediaId: ONBOARDING_MOVIE_ID,
         mediaName: "Interstellar",
         mediaType: MediaType.MOVIES,
+        mediaId: ONBOARDING_MOVIE_ID,
         updateType: UpdateType.STATUS,
         timestamp: "2026-06-18 20:30:00",
         payload: { old_value: Status.PLANNED, new_value: Status.COMPLETED },
@@ -184,8 +196,8 @@ const userUpdates = [
         mediaType: MediaType.MOVIES,
         updateType: UpdateType.REDO,
         timestamp: "2026-06-14 20:10:00",
-        mediaName: "The Lord of the Rings: The Two Towers",
         payload: { old_value: 1, new_value: 2 },
+        mediaName: "The Lord of the Rings: The Two Towers",
     },
 ] satisfies UserUpdateType[];
 

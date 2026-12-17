@@ -25,8 +25,6 @@ function ProfileOnboarding() {
     const [activeTab, setActiveTab] = useState<MediaType | "overview">("overview");
     const mediaTabs = createMediaTabItems(getActiveMediaTypes(apiData.userData.userMediaSettings), { leading: "overview" });
 
-    const effectiveActiveTab = mediaTabs.some((tab) => tab.id === activeTab) ? activeTab : "overview";
-
     return (
         <OnboardingContainer>
             <OnboardingSection
@@ -93,7 +91,7 @@ function ProfileOnboarding() {
             >
                 <OnboardingDemoBox className="pt-2">
                     <Tabs
-                        value={effectiveActiveTab}
+                        value={activeTab}
                         onValueChange={setActiveTab}
                         className="w-[95%] min-w-0 gap-6 max-lg:w-3/5 max-sm:mt-4 max-sm:w-full max-sm:gap-4"
                     >

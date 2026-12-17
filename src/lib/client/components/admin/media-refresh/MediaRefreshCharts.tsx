@@ -46,7 +46,6 @@ export function MediaRefreshCharts({ data, onRangeChange }: MediaRefreshChartsPr
                     z="mediaType"
                     mode="stacked"
                     data={data.daily}
-                    integerYTicks={true}
                     seriesOrder={ALL_MEDIA_TYPES}
                     tooltipSeriesFormatter={capitalize}
                     tooltipValueFormatter={formatNumber}
@@ -78,7 +77,6 @@ export function MediaRefreshCharts({ data, onRangeChange }: MediaRefreshChartsPr
                     height={300}
                     x="mediaType"
                     data={mediaTypes}
-                    integerYTicks={true}
                     ariaLabel="All-time refreshes by media type"
                     xFormatter={value => capitalize(String(value))}
                     fill={({ mediaType }) => getThemeColor(mediaType)}

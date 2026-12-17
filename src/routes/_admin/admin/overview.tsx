@@ -123,7 +123,6 @@ function OverviewPage() {
                                 x="month"
                                 y="count"
                                 height={350}
-                                integerYTicks
                                 fill="var(--brand)"
                                 tooltipValueFormatter={formatNumber}
                                 ariaLabel="Cumulative users per month"

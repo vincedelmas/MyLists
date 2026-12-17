@@ -40,7 +40,6 @@ export function RatingsChart({ height, ratings, mediaType, ratingSystem }: Ratin
                 data={chartData}
                 ariaLabel={title}
                 height={chartHeight}
-                integerYTicks={true}
                 tooltipTitleFormatter={String}
                 fill={getThemeColor(mediaType)}
                 tooltipValueFormatter={(value) => formatNumber(value)}

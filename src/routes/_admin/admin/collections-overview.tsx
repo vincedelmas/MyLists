@@ -242,7 +242,6 @@ function AdminListsActivityPage() {
                         z="listType"
                         height={300}
                         mode="stacked"
-                        integerYTicks={true}
                         data={creationData}
                         tooltipValueFormatter={formatNumber}
                         ariaLabel="Collections and dynamic lists created per month"
@@ -273,7 +272,6 @@ function AdminListsActivityPage() {
                         z="listType"
                         height={300}
                         mode="grouped"
-                        integerYTicks={true}
                         data={mediaDistribution}
                         xFormatter={value => capitalize(String(value))}
                         tooltipValueFormatter={formatNumber}

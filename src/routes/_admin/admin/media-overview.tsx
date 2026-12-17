@@ -116,7 +116,6 @@ function MediaDashboardPage() {
                         z="mediaType"
                         height={300}
                         mode="stacked"
-                        integerYTicks
                         hideZeroTooltipValues
                         data={addedSeries}
                         seriesOrder={seriesOrder}
@@ -142,7 +141,6 @@ function MediaDashboardPage() {
                         z="mediaType"
                         height={300}
                         mode="stacked"
-                        integerYTicks
                         hideZeroTooltipValues
                         data={updatesSeries}
                         seriesOrder={seriesOrder}

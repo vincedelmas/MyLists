@@ -5,6 +5,7 @@ import {Badge} from "@/lib/client/components/ui/badge";
 import {toast} from "@/lib/client/components/ui/toast";
 import {createFileRoute} from "@tanstack/react-router";
 import {Button} from "@/lib/client/components/ui/button";
+import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {Progress} from "@/lib/client/components/ui/progress";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -13,31 +14,18 @@ import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
 import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES} from "@/lib/schemas/wcf.schema";
 import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
+import {Leaderboard} from "@/lib/client/components/leaderboard/Leaderboard";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {MediaCardTitle} from "@/lib/client/components/media/base/MediaCard";
 import {MediaTypeIcon} from "@/lib/client/components/media/base/MediaTypeIndicator";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {dateFromUTCInput, extractDate, formatDate} from "@/lib/utils/formatting/date";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {WcfLeaderboard} from "@/lib/client/components/which-came-first/WcfLeaderboard";
-import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {whichCameFirstOptions} from "@/lib/client/react-query/query-options/wcf.options";
 import {useAbandonWCFRunMutation, useAnswerWCFRoundMutation, useResetWCFStatsMutation, useStartWCFRunMutation} from "@/lib/client/react-query/query-mutations/wcf.mutations";
 import {
-    ArrowRight,
-    CalendarClock,
-    ChartNoAxesColumnIncreasing,
-    Check,
-    ChevronRight,
-    Gauge,
-    GitCompareArrows,
-    House,
-    Layers3,
-    RotateCcw,
-    Target,
-    Trash2,
-    Trophy,
-    X
+    ArrowRight, CalendarClock, ChartNoAxesColumnIncreasing, Check, ChevronRight,
+    Gauge, GitCompareArrows, House, Layers3, RotateCcw, Target, Trash2, Trophy, X
 } from "lucide-react";
 
 
@@ -172,8 +160,37 @@ function WhichCameFirstPage() {
                 />
             </section>
 
-            <WcfLeaderboard
-                leaderboard={leaderboard}
+            <Leaderboard
+                entries={leaderboard.entries}
+                currentUserEntry={leaderboard.currentUserEntry}
+                currentUserId={leaderboard.currentUserEntry?.userId}
+                description="Release-date experts, ranked across completed runs."
+                footer={!leaderboard.currentUserEntry
+                    ? "Complete your first run to earn a place in the ranking."
+                    : "Best score, perfect clears, average score, then runs break ties."
+                }
+                columns={[
+                    { header: "Best", cellClassName: "font-semibold", render: entry => entry.bestScore },
+                    {
+                        header: "Accuracy",
+                        className: "max-lg:hidden",
+                        cellClassName: "text-muted-foreground",
+                        render: entry => formatPercent(entry.accuracy, { fractionDigits: 0 }),
+                    },
+                    {
+                        header: "Clears",
+                        className: "max-sm:hidden",
+                        cellClassName: "text-muted-foreground",
+                        render: entry => entry.perfectRuns,
+                    },
+                    {
+                        header: "Avg. score",
+                        className: "max-md:hidden",
+                        cellClassName: "text-muted-foreground",
+                        render: entry => formatNumber(entry.averageScore, { fractionDigits: 1, locale: "en" }),
+                    },
+                    { header: "Runs", render: entry => entry.runsPlayed },
+                ]}
             />
         </div>
     );

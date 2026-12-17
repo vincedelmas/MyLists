@@ -12,11 +12,11 @@ import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
 import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
-import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
+import {Leaderboard} from "@/lib/client/components/leaderboard/Leaderboard";
 import {LockedContent} from "@/lib/client/components/general/LockedContent";
+import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {CountdownTimer} from "@/lib/client/components/moviedle/CountdownTimer";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {MediadleLeaderboard} from "@/lib/client/components/moviedle/MediadleLeaderboard";
 import {useMoviedleGuessMutation} from "@/lib/client/react-query/query-mutations/mediadle.mutations";
 import {dailyMediadleOptions, mediadleLeaderboardOptions, mediadleSuggestionsOptions} from "@/lib/client/react-query/query-options";
 import {Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxStatus} from "@/lib/client/components/ui/combobox";
@@ -287,9 +287,31 @@ function MediadlePage() {
                 />
             </section>
 
-            <MediadleLeaderboard
-                leaderboard={leaderboard}
+            <Leaderboard
+                entries={leaderboard.entries}
                 currentUserId={currentUser?.id}
+                currentUserEntry={leaderboard.currentUserEntry}
+                description="The sharpest eyes in Mediadle, ranked all time."
+                footer={currentUser?.id && !leaderboard.currentUserEntry
+                    ? "Complete your first Mediadle to earn a place in the ranking."
+                    : "Best streak and fewer attempts break ties."
+                }
+                columns={[
+                    { header: "Wins", cellClassName: "font-semibold", render: entry => entry.totalWon },
+                    {
+                        header: "Win rate",
+                        className: "max-sm:hidden",
+                        cellClassName: "text-muted-foreground",
+                        render: entry => formatPercent(entry.winRate, { fractionDigits: 0 }),
+                    },
+                    { header: "Streak", render: entry => entry.currentStreak },
+                    {
+                        header: "Avg. tries",
+                        className: "max-md:hidden",
+                        cellClassName: "text-muted-foreground",
+                        render: entry => formatNumber(entry.averageAttempts, { fractionDigits: 1, locale: "en" }),
+                    },
+                ]}
             />
         </div>
     );

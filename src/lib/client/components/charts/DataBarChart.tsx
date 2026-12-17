@@ -1,13 +1,30 @@
 import type {ReactNode} from "react";
 import {cn} from "@/lib/utils/classnames";
+import {tooltip} from "@tanstack/charts/tooltip";
 import {Chart} from "@tanstack/charts/react/tooltip";
 import {scaleBand} from "@tanstack/charts/scales/band";
 import {scaleLinear} from "@tanstack/charts/scales/linear";
-import {chartAxisStyle, chartThemes, chartTooltipOptions} from "@/lib/client/components/charts/chartDefaults";
-import {barY, Channel, ChannelAccessorContext, defineChart, group, stack, VisualChannel} from "@tanstack/charts";
+import {
+    barY, type Channel, type ChannelAccessorContext, type ChartAxisPresentationOptions,
+    type ChartTheme, defineChart, group, stack, type VisualChannel,
+} from "@tanstack/charts";
 
 
 const singleSeries = "value";
+
+
+const chartAxisStyle = {
+    line: false,
+    ticks: { size: 0 },
+    tickLabels: { opacity: 1.0, fontSize: 11 },
+} satisfies ChartAxisPresentationOptions;
+
+
+const chartTheme = {
+    grid: "var(--primary-foreground)",
+    muted: "var(--primary-foreground)",
+    foreground: "var(--primary-foreground)",
+} satisfies Partial<ChartTheme>;
 
 
 interface DataBarChartProps<TDatum> {
@@ -15,10 +32,8 @@ interface DataBarChartProps<TDatum> {
     barInset?: number;
     ariaLabel: string;
     xTickGap?: number;
-    className?: string;
     xTickFontSize?: number;
     data: readonly TDatum[];
-    integerYTicks?: boolean;
     y: Channel<TDatum, number>;
     z?: Channel<TDatum, string>;
     seriesOrder?: readonly string[];
@@ -38,8 +53,9 @@ interface DataBarChartProps<TDatum> {
 
 export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
     const {
-        tooltipSeriesIcon,
         x, y, z, fill,
+        mode = "single",
+        tooltipSeriesIcon,
         xFormatter = String,
         yFormatter = String,
         tooltipTotalFormatter,
@@ -47,68 +63,65 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
         tooltipSeriesFormatter = String,
         tooltipValueFormatter = yFormatter,
         tooltipTitleFormatter = xFormatter,
-        data, height, ariaLabel, className, seriesOrder,
-        mode = "single", integerYTicks = false,
+        data, height, ariaLabel, seriesOrder,
         barInset = 1, xTickGap = 16, xTickFontSize = chartAxisStyle.tickLabels.fontSize,
     } = props;
 
-    let yTickValues: number[] | undefined;
     const resolvedSeriesOrder = seriesOrder ?? Array.from(new Set(data.map((datum, index) => {
         return z ? resolveChannel(z, datum, { data, index }) : singleSeries;
     })));
 
-    if (integerYTicks) {
-        let maximum = Math.max(0, ...data.map((datum, index) => {
-            return resolveChannel(y, datum, { data, index });
-        }));
+    let maximum = Math.max(0, ...data.map((datum, index) => {
+        return resolveChannel(y, datum, { data, index });
+    }));
 
-        if (mode === "stacked") {
-            const totals = new Map<string | number, number>();
-            data.forEach((datum, index) => {
-                const context = { data, index };
-                const category = resolveChannel(x, datum, context);
-                const value = resolveChannel(y, datum, context);
-                totals.set(category, (totals.get(category) ?? 0) + value);
-            });
-            maximum = Math.max(0, ...totals.values());
-        }
+    if (mode === "stacked") {
+        const totals = new Map<string | number, number>();
 
-        if (maximum === 0) {
-            yTickValues = [0];
-        }
-        else {
-            const roughStep = maximum / 5;
-            const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+        data.forEach((datum, index) => {
+            const context = { data, index };
+            const value = resolveChannel(y, datum, context);
+            const category = resolveChannel(x, datum, context);
+            totals.set(category, (totals.get(category) ?? 0) + value);
+        });
 
-            const residual = roughStep / magnitude;
-            const step = Math.max(1, (residual >= 5 ? 5 : residual >= 2 ? 2 : 1) * magnitude);
-            const upperBound = Math.ceil(maximum / step) * step;
+        maximum = Math.max(0, ...totals.values());
+    }
 
-            yTickValues = Array.from(
-                { length: Math.floor(upperBound / step) + 1 },
-                (_value, index) => index * step,
-            );
-        }
+    let yTickValues: number[];
+    if (maximum === 0) {
+        yTickValues = [0];
+    }
+    else {
+        const roughStep = maximum / 5;
+        const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+
+        const residual = roughStep / magnitude;
+        const step = Math.max(1, (residual >= 5 ? 5 : residual >= 2 ? 2 : 1) * magnitude);
+        const upperBound = Math.ceil(maximum / step) * step;
+
+        yTickValues = Array.from(
+            { length: Math.floor(upperBound / step) + 1 },
+            (_value, index) => index * step,
+        );
     }
 
     const definition = defineChart({
         focus: "group-x",
-        theme: chartThemes.default,
+        theme: chartTheme,
         maxFocusDistance: Number.POSITIVE_INFINITY,
         marks: [
             barY(data, {
                 inset: barInset,
                 radius: mode === "stacked" ? 0 : 4,
-                x: (datum, context) => resolveChannel(x, datum, context),
                 y: (datum, context) => resolveChannel(y, datum, context),
                 fill: (datum, context) => resolveFill(fill, datum, context),
+                x: (datum, context) => resolveChannel(x, datum, context),
                 z: (datum, context) => z ? resolveChannel(z, datum, context) : singleSeries,
                 key: (datum, context) => `${resolveChannel(x, datum, context)}:${z ? resolveChannel(z, datum, context) : singleSeries}`,
                 layout: mode === "grouped"
-                    ? group({ padding: 0.08 })
-                    : mode === "stacked"
-                        ? stack({ order: resolvedSeriesOrder })
-                        : undefined,
+                    ? group({ padding: 0.08 }) : mode === "stacked"
+                        ? stack({ order: resolvedSeriesOrder }) : undefined,
             }),
         ],
         scales: {
@@ -146,19 +159,11 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
             },
         },
         tooltip: {
-            ...chartTooltipOptions,
+            use: tooltip,
+            sticky: false,
             anchor: "group-center",
-            content: (points) => ({
-                title: points[0] ? tooltipTitleFormatter(points[0].xValue) : undefined,
-                rows: points
-                    .filter(({ yValue }) => !hideZeroTooltipValues || yValue > 0)
-                    .sort((left, right) => hideZeroTooltipValues ? right.yValue - left.yValue : 0)
-                    .map(({ datum, datumIndex, groupLabel, yValue }) => ({
-                        color: resolveFill(fill, datum, { data, index: datumIndex }),
-                        value: tooltipValueFormatter(yValue),
-                        label: resolvedSeriesOrder.length > 1 ? tooltipSeriesFormatter(groupLabel) : "",
-                    })),
-            }),
+            className: "mylists-chart-tooltip",
+            placement: ["top", "right", "left", "bottom"],
         },
     });
 
@@ -167,7 +172,7 @@ export function DataBarChart<TDatum>(props: DataBarChartProps<TDatum>) {
             height={height}
             ariaLabel={ariaLabel}
             definition={definition}
-            className={cn("mylists-chart", className)}
+            className="mylists-chart"
             renderTooltipBody={({ points }) => {
                 const visiblePoints = points
                     .filter(({ yValue }) => !hideZeroTooltipValues || yValue > 0)

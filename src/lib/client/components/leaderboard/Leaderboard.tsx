@@ -17,19 +17,35 @@ interface LeaderboardEntry {
 }
 
 
+interface LeaderboardColumn<TEntry> {
+    header: string;
+    className?: string;
+    cellClassName?: string;
+    render: (entry: TEntry) => ReactNode;
+}
+
+
 interface LeaderboardProps<TEntry extends LeaderboardEntry> {
     footer: string;
     entries: TEntry[];
-    columns: ReactNode;
     description: string;
     currentUserId?: number;
     currentUserEntry: TEntry | null;
-    renderCells: (entry: TEntry) => ReactNode;
+    columns: LeaderboardColumn<TEntry>[];
 }
 
 
 export const Leaderboard = <TEntry extends LeaderboardEntry>(props: LeaderboardProps<TEntry>) => {
-    const { entries, currentUserEntry, currentUserId, description, footer, columns, renderCells } = props;
+    const { entries, currentUserEntry, currentUserId, description, footer, columns } = props;
+
+    const renderCells = (entry: TEntry) => columns.map((column, idx) => (
+        <TableCell
+            key={column.header}
+            className={cn("text-right tabular-nums", idx === columns.length - 1 && "pr-4", column.className, column.cellClassName)}
+        >
+            {column.render(entry)}
+        </TableCell>
+    ));
 
     return (
         <Card className="mt-8">
@@ -63,7 +79,15 @@ export const Leaderboard = <TEntry extends LeaderboardEntry>(props: LeaderboardP
                                 <TableHead className="text-xs uppercase tracking-widest text-muted-foreground">
                                     Player
                                 </TableHead>
-                                {columns}
+                                {columns.map((column, idx) =>
+                                    <TableHead
+                                        key={column.header}
+                                        className={cn("text-right text-xs uppercase tracking-widest text-muted-foreground",
+                                            idx === columns.length - 1 && "pr-4", column.className)}
+                                    >
+                                        {column.header}
+                                    </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -108,16 +132,13 @@ const LeaderboardRow = ({ entry, children, isCurrentUser, isPinned = false }: Le
     return (
         <TableRow
             aria-current={isCurrentUser ? "true" : undefined}
-            className={cn(
-                "group/leaderboard border-border/60",
-                entry.rank === 1 && "bg-gold/5 hover:bg-gold/10",
-                isCurrentUser && "bg-primary/5 hover:bg-primary/10",
+            className={cn("group/leaderboard border-border/60",
+                entry.rank === 1 && "bg-gold/5 hover:bg-gold/10", isCurrentUser && "bg-primary/5 hover:bg-primary/10",
             )}
         >
             <TableCell className="pl-4 text-center">
-                <div className={cn(
-                    "mx-auto flex size-7 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground",
-                    entry.rank === 1 && "bg-gold/15 text-gold",
+                <div className={cn("mx-auto flex size-7 items-center justify-center rounded-full text-sm font-semibold " +
+                    "text-muted-foreground", entry.rank === 1 && "bg-gold/15 text-gold",
                     entry.rank === 2 && "bg-silver/15 text-silver",
                     entry.rank === 3 && "bg-bronze/15 text-bronze",
                 )}>
@@ -140,11 +161,7 @@ const LeaderboardRow = ({ entry, children, isCurrentUser, isPinned = false }: Le
                     />
                     <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-2">
-                            <Link
-                                to="/profile/$username"
-                                params={{ username: entry.name }}
-                                className="min-w-0 truncate hover:text-brand"
-                            >
+                            <Link to="/profile/$username" params={{ username: entry.name }} className="min-w-0 truncate hover:text-brand">
                                 {entry.name}
                             </Link>
 

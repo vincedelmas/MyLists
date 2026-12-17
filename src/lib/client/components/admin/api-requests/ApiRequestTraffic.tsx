@@ -38,7 +38,6 @@ export function ApiRequestTraffic({ data, colors, onRangeChange }: ApiRequestTra
                 z="provider"
                 height={300}
                 barInset={0}
-                integerYTicks
                 mode="stacked"
                 data={data.daily}
                 seriesOrder={data.providers}

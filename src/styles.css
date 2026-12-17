@@ -54,15 +54,6 @@
     box-shadow: 0 0 10px var(--primary), 0 0 5px var(--primary);
 }
 
-.nprogress-custom-parent {
-    overflow: hidden;
-    position: relative;
-}
-
-.nprogress-custom-parent #nprogress .bar {
-    position: absolute;
-}
-
 /* --- CLEAR (X) SEARCH INPUT  ------------------------------------------------------------ */
 
 input[type="search"]::-webkit-search-cancel-button {
@@ -94,7 +85,7 @@ input[type="search"]::-webkit-search-cancel-button:hover {
 /* --- TAILWIND --------------------------------------------------------------------------- */
 
 :root {
-    color-scheme: light;
+    color-scheme: dark;
 
     /* MyLists brand highlight */
     --brand: oklch(69.6% 0.17 162.48);
@@ -102,52 +93,46 @@ input[type="search"]::-webkit-search-cancel-button:hover {
     /* Semantic feedback and domain colors */
     --success: var(--brand);
     --success-foreground: var(--primary-foreground);
-    --warning: oklch(0.54 0.13 70);
-    --warning-foreground: oklch(0.985 0 0);
-    --info: oklch(0.52 0.13 245);
-    --info-foreground: oklch(0.985 0 0);
-    --rating: oklch(0.59 0.15 75);
-    --achievement: oklch(0.57 0.14 86);
-    --favorite: oklch(0.55 0.19 24);
-    --bronze: oklch(0.52 0.11 55);
-    --silver: oklch(0.58 0.02 255);
-    --gold: oklch(0.60 0.14 85);
-    --platinum: oklch(0.56 0.09 232);
+    --warning: oklch(0.78 0.14 75);
+    --warning-foreground: oklch(0.18 0.02 70);
+    --info: oklch(0.75 0.13 245);
+    --info-foreground: oklch(0.145 0 0);
+    --rating: oklch(0.79 0.16 75);
+    --achievement: oklch(0.81 0.15 86);
+    --favorite: oklch(0.72 0.19 24);
+    --bronze: oklch(0.68 0.11 55);
+    --silver: oklch(0.76 0.02 255);
+    --gold: oklch(0.80 0.14 85);
+    --platinum: oklch(0.81 0.125 228);
 
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.1450 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.1450 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.1450 0 0);
-    --primary: oklch(0.53 0.15 162.48);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.9700 0 0);
-    --secondary-foreground: oklch(0.2050 0 0);
-    --muted: oklch(0.9700 0 0);
-    --muted-foreground: oklch(0.5560 0 0);
-    --accent: oklch(0.9700 0 0);
-    --accent-foreground: oklch(0.2050 0 0);
-    --destructive: oklch(0.55 0.20 25);
-    --destructive-foreground: oklch(1 0 0);
+    --background: oklch(0.15 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.178 0 0);
+    --card-foreground: oklch(0.97 0 0);
+    --popover: hsl(0 0% 3%);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.432 0.095 166.913);
+    --primary-foreground: oklch(0.979 0.021 166.113);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.754 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --destructive-foreground: oklch(0.95 0 0);
 
-    --border: oklch(0.9220 0 0);
-    --input: oklch(0.9220 0 0);
     --ring: var(--primary);
+    --input: oklch(0.269 0 0);
+    --border: oklch(0.269 0 0);
 
-    --chart-1: var(--brand);
-    --chart-2: var(--info);
-    --chart-3: var(--rating);
-    --chart-4: oklch(0.55 0.15 305);
-    --chart-5: var(--favorite);
-
-    --sidebar: oklch(0.9850 0 0);
-    --sidebar-foreground: oklch(0.1450 0 0);
+    --sidebar: oklch(0.178 0 0);
+    --sidebar-foreground: oklch(0.97 0 0);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: oklch(0.9700 0 0);
-    --sidebar-accent-foreground: oklch(0.2050 0 0);
-    --sidebar-border: oklch(0.9220 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(0.269 0 0);
     --sidebar-ring: var(--primary);
 
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
@@ -159,12 +144,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
     --spacing: 0.25rem;
     --tracking-normal: 0em;
 
-    --shadow-x: 0;
-    --shadow-y: 1px;
-    --shadow-blur: 3px;
-    --shadow-spread: 0px;
-    --shadow-opacity: 0.1;
-    --shadow-color: oklch(0 0 0);
     --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
     --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
     --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
@@ -173,88 +152,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
     --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
     --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
     --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
-
-    --series: #267f90;
-    --anime: #ab5e4b;
-    --movies: #a28b27;
-    --books: #6b5c86;
-    --games: #217f21;
-    --manga: #a04646;
-    --user: #6e6e6e;
-
-    --in_progress: #456879;
-    --completed: #4fad9a;
-    --on_hold: #dbbb50;
-    --multiplayer: #f1c53b;
-    --random: #ed874e;
-    --dropped: #e86a5a;
-    --endless: #48792c;
-    --planned: #c65b6b;
-}
-
-.dark {
-    color-scheme: dark;
-
-    --success: var(--brand);
-    --success-foreground: var(--primary-foreground);
-
-    --warning: oklch(0.78 0.14 75);
-    --warning-foreground: oklch(0.18 0.02 70);
-
-    --info: oklch(0.75 0.13 245);
-    --info-foreground: oklch(0.145 0 0);
-
-    --rating: oklch(0.79 0.16 75);
-    --achievement: oklch(0.81 0.15 86);
-    --favorite: oklch(0.72 0.19 24);
-
-    --bronze: oklch(0.68 0.11 55);
-    --silver: oklch(0.76 0.02 255);
-    --gold: oklch(0.80 0.14 85);
-    --platinum: oklch(0.81 0.125 228);
-
-    --background: oklch(0.15 0 0);
-    --foreground: oklch(0.985 0 0);
-
-    --card: oklch(0.178 0 0);
-    --card-foreground: oklch(0.97 0 0);
-
-    --popover: hsl(0 0% 3%);
-    --popover-foreground: oklch(0.985 0 0);
-
-    --primary: oklch(0.432 0.095 166.913);
-    --primary-foreground: oklch(0.979 0.021 166.113);
-
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.754 0 0);
-
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-
-    --destructive: oklch(0.704 0.191 22.216);
-    --destructive-foreground: oklch(0.95 0 0);
-
-    --ring: var(--primary);
-    --input: oklch(0.269 0 0);
-    --border: oklch(0.269 0 0);
-
-    --chart-1: var(--brand);
-    --chart-2: var(--info);
-    --chart-3: var(--rating);
-    --chart-4: oklch(0.72 0.14 305);
-    --chart-5: var(--favorite);
-
-    --sidebar: oklch(0.178 0 0);
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-foreground: oklch(0.97 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: var(--primary);
 
     --series: oklch(0.72 0.10 210);
     --anime: oklch(0.704 0.127 39.618);
@@ -317,12 +214,6 @@ input[type="search"]::-webkit-search-cancel-button:hover {
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
-
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
 
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
@@ -431,20 +322,20 @@ input[type="search"]::-webkit-search-cancel-button:hover {
         pointer-events: none;
         opacity: 0;
         background: linear-gradient(
-            90deg,
-            transparent 0%,
-            color-mix(in oklch, var(--gold) 24%, white 10%) 50%,
-            transparent 100%
+                90deg,
+                transparent 0%,
+                color-mix(in oklch, var(--gold) 24%, white 10%) 50%,
+                transparent 100%
         );
     }
 
     .achievement-shimmer-ultra::after {
         background: linear-gradient(
-            90deg,
-            transparent 0%,
-            color-mix(in oklch, var(--platinum) 38%, white 20%) 48%,
-            rgba(125, 211, 252, 0.26) 62%,
-            transparent 100%
+                90deg,
+                transparent 0%,
+                color-mix(in oklch, var(--platinum) 38%, white 20%) 48%,
+                rgba(125, 211, 252, 0.26) 62%,
+                transparent 100%
         );
     }
 

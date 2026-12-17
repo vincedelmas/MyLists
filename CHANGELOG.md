@@ -1,5 +1,28 @@
 # Changelog
 
+## [4.15.1](https://github.com/vincedelmas/MyLists/compare/v4.15.0...v4.15.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **client:** resolve regressions from frontend cleanup refactors ([b85c093](https://github.com/vincedelmas/MyLists/commit/b85c0935403d56734cbf40556344e1bd4c3038d0))
+
+
+### Code Refactoring
+
+* **client:** adopt React 19 Activity, Context, and compiler memo ([9472c34](https://github.com/vincedelmas/MyLists/commit/9472c34a5b79ba52a9f43cc242c13a572852df70))
+* **client:** adopt useEffectEvent to remove ref syncs and listener resubs ([da51e18](https://github.com/vincedelmas/MyLists/commit/da51e189c840c913a5aa7975b62c4b4f196879f0))
+* **client:** clean up charts, leaderboards, collections, styles, and walkthrough bugs ([6af6c63](https://github.com/vincedelmas/MyLists/commit/6af6c6337c7337dc83ddcdde240fe8c87da138ea))
+* **client:** consolidate coupled UI state into discriminated unions and single state objects ([63033b4](https://github.com/vincedelmas/MyLists/commit/63033b4a93e7925e29555128b9522e7bf7a03e82))
+* **client:** derive pending and error state from mutations instead of useState ([f821710](https://github.com/vincedelmas/MyLists/commit/f8217102b40287fc9f5cbbc9ad5eae81ad78b2f3))
+* **client:** remove unnecessary effects, fix stale state and timer bugs, and dedup media shelves ([08d216e](https://github.com/vincedelmas/MyLists/commit/08d216ecf42d6cd89cfa422ae84c89715ab1ce09))
+* **client:** replace per-media card wrappers with media-config render hooks ([701ec8e](https://github.com/vincedelmas/MyLists/commit/701ec8e40d25fb6c7f8395b685662b5b69928ee5))
+* **client:** simplify TablePagination and remove useTablePagination ([554d50f](https://github.com/vincedelmas/MyLists/commit/554d50fd1032a2f0efc55604cea6720d08541d0e))
+* **client:** unify tracking and dynamic list results and remove per-media table cols ([3a2039d](https://github.com/vincedelmas/MyLists/commit/3a2039d7491906b0bba131b796cb714758af13e8))
+* **filters:** remove dead metadata filter type and single-use filter wrappers ([ce8680e](https://github.com/vincedelmas/MyLists/commit/ce8680e05403422380b9009cece983927ff08abb))
+* **media:** pass update mutation and backlogMode into media user details ([07b9f51](https://github.com/vincedelmas/MyLists/commit/07b9f51e8889b8a1841b6828a6a461e80be0bbf6))
+* **search:** inline single-use navbar search helpers and show root filter errors ([0d04545](https://github.com/vincedelmas/MyLists/commit/0d04545d5b4648a4965265b22bea8f44261ce26f))
+
 ## [4.15.0](https://github.com/vincedelmas/MyLists/compare/v4.14.0...v4.15.0) (2026-12-15)
 
 

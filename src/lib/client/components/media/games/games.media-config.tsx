@@ -66,8 +66,8 @@ export const gamesMediaConfig = defineMediaConfig({
         />
     ),
     metadataFilters: {
-        companies: { title: "Companies", type: "search" },
-        platforms: { title: "Platforms", type: "checkbox" },
+        companies: { title: "Companies" },
+        platforms: { title: "Platforms" },
     },
     continue: {
         getProgress: getGamesContinueProgress,

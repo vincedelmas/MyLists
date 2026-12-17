@@ -23,8 +23,8 @@ export const mangaMediaConfig = defineMediaConfig({
         );
     },
     metadataFilters: {
-        authors: { title: "Authors", type: "search" },
-        publishers: { title: "Publishers", type: "search" },
+        authors: { title: "Authors" },
+        publishers: { title: "Publishers" },
     },
     continue: {
         getProgress: getMangaContinueProgress,

@@ -1,7 +1,8 @@
 import {useId, useState} from "react";
+import {cn} from "@/lib/utils/classnames";
+import {Square, SquareCheck} from "lucide-react";
 import {Button} from "@/lib/client/components/ui/button";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {MediaTagChoice} from "@/lib/client/components/media/browse/MediaTagChoice";
 import {searchMediaFilterOptions} from "@/lib/client/components/media/browse/filter-search";
 import {AppliedSearchFilterChip} from "@/lib/client/components/search/AppliedSearchFilterChip";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@/lib/client/components/ui/field";
@@ -78,27 +79,52 @@ export const MediaTagBrowser = ({ label, options, value, onChange, disabled, err
             />
 
             {results.length > 0 ?
-                <div className="max-h-65 overflow-y-auto scrollbar-thin overscroll-contain pr-1" role="region" aria-label={`${label} directory`}>
+                <div role="region" className="max-h-65 overflow-y-auto scrollbar-thin overscroll-contain pr-1">
                     <div className="flex flex-col gap-0.5">
                         {results.map(name => {
                             const selected = value.includes(name);
-                            const toggle = () => onChange(selected ? value.filter(item => item !== name) : [...value, name]);
+
+                            const toggle = () => {
+                                onChange(selected ? value.filter(item => item !== name) : [...value, name]);
+                            }
+
                             return (
-                                <MediaTagChoice
-                                    key={name}
-                                    label={name}
-                                    selected={selected}
-                                    ariaLabel={selected ? `Deselect ${label.toLowerCase()}: ${name}` : `Select ${label.toLowerCase()}: ${name}`}
-                                    disabled={disabled || (atLimit && !selected)}
-                                    onSelect={toggle}
-                                />
+                                <div key={name} className="flex w-full min-w-0 items-center gap-1">
+                                    <Button
+                                        size="sm"
+                                        type="button"
+                                        variant="hover"
+                                        onClick={toggle}
+                                        aria-pressed={selected}
+                                        disabled={disabled || (atLimit && !selected)}
+                                        className={cn("h-auto min-h-10 min-w-0 flex-1 justify-start whitespace-normal " +
+                                            "wrap-break-word text-left", selected && "bg-brand/5 text-brand")}
+                                    >
+                                        {selected
+                                            ? <SquareCheck data-icon="inline-start"/>
+                                            : <Square data-icon="inline-start"/>
+                                        }
+                                        <span className="min-w-0 flex-1 wrap-break-word">
+                                            {name}
+                                        </span>
+                                    </Button>
+                                </div>
                             );
                         })}
                     </div>
                 </div>
-                : <FieldDescription>{search ? "No matching tags." : "No tags created yet."}</FieldDescription>
+                :
+                <FieldDescription>
+                    {search ? "No matching tags." : "No tags created yet."}
+                </FieldDescription>
             }
-            {atLimit && <FieldDescription>Choose up to {maxSelected} tags. Remove one to select another.</FieldDescription>}
+
+            {atLimit &&
+                <FieldDescription>
+                    Choose up to {maxSelected} tags. Remove one to select another.
+                </FieldDescription>
+            }
+
             <FieldError id={`${id}-error`}>{error}</FieldError>
         </Field>
     );

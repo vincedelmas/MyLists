@@ -5,7 +5,7 @@ import type {MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 
 
-export type MediaMetadataFilterOptions = Partial<Record<MediaMetadataFilterKey, NameObj[]>>;
+type MediaMetadataFilterOptions = Partial<Record<MediaMetadataFilterKey, NameObj[]>>;
 
 
 export type ScopedMediaFilterOptions<TagOption extends NameObj = NameObj> = Partial<Record<MediaType, MediaMetadataFilterOptions

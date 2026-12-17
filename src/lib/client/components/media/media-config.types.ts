@@ -71,7 +71,6 @@ interface MediaCategoryPresentation {
 
 interface MediaFilterPresentation {
     title: string;
-    type: "checkbox" | "search";
     render?: (name: string) => string;
 }
 

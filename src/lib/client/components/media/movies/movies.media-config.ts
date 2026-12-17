@@ -22,9 +22,9 @@ export const moviesMediaConfig = defineMediaConfig({
     extraSections: MoviesExtraSections,
     mediaUserDetails: MoviesUserDetails,
     metadataFilters: {
-        actors: { title: "Actors", type: "search" },
-        directors: { title: "Directors", type: "search" },
-        langs: { title: "Languages", type: "checkbox", render: name => formatLocaleName(name, "language") },
+        actors: { title: "Actors" },
+        directors: { title: "Directors" },
+        langs: { title: "Languages", render: name => formatLocaleName(name, "language") },
     },
     categories: {
         [MediaCategory.LANGUAGE]: {

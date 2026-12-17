@@ -30,16 +30,16 @@ const getTvStatCards = (stats: MediaStatsFor<TvMediaType>): MediaStatCardDefinit
 
 
 const animeMetadataFilters = {
-    actors: { title: "Actors", type: "search" },
-    creators: { title: "Creators", type: "search" },
-    networks: { title: "Networks", type: "search" },
+    actors: { title: "Actors" },
+    creators: { title: "Creators" },
+    networks: { title: "Networks" },
 } satisfies MediaClientConfig<typeof MediaType.ANIME>["metadataFilters"];
 
 
 const seriesMetadataFilters = {
     ...animeMetadataFilters,
-    langs: { title: "Languages", type: "checkbox", render: name => formatLocaleName(name, "language") },
-    countries: { title: "Countries", type: "checkbox", render: name => formatLocaleName(name, "region") },
+    langs: { title: "Languages", render: name => formatLocaleName(name, "language") },
+    countries: { title: "Countries", render: name => formatLocaleName(name, "region") },
 } satisfies MediaClientConfig<typeof MediaType.SERIES>["metadataFilters"];
 
 

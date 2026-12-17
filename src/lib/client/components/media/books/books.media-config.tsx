@@ -26,8 +26,8 @@ export const booksMediaConfig = defineMediaConfig({
         );
     },
     metadataFilters: {
-        authors: { title: "Authors", type: "search" },
-        langs: { title: "Languages", type: "checkbox", render: name => formatLocaleName(name, "language") },
+        authors: { title: "Authors" },
+        langs: { title: "Languages", render: name => formatLocaleName(name, "language") },
     },
     continue: {
         getProgress: getBooksContinueProgress,

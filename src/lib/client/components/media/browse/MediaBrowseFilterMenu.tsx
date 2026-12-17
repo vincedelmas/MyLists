@@ -303,7 +303,8 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
 
                     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:gap-1 max-sm:p-3">
                         {isMulti &&
-                            <span className="px-2 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1 max-sm:text-xs">
+                            <span
+                                className="px-2 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1 max-sm:text-xs">
                                 Applies to all types
                             </span>
                         }
@@ -353,7 +354,8 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                 <div className="my-1 border-t border-border/60 max-sm:my-2"/>
                                 {isMulti &&
                                     <>
-                                        <span className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1.5 max-sm:text-xs">
+                                        <span
+                                            className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1.5 max-sm:text-xs">
                                             Scoped by media type
                                         </span>
                                         <ToggleGroup
@@ -566,60 +568,26 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
             onReset: () => updateScoped(mediaType, { [scopedField]: undefined }),
         });
 
-        if (field === "tags") {
-            const label = isMulti ? `${typeLabel} · Tags` : "Tags";
-            const pendingOrError = renderAsyncState(label, "tags");
-            if (pendingOrError) return pendingOrError;
+        const metaDef = (field !== "tags" && field !== "genres")
+            ? getMediaFilterDefinitions(mediaType).find(def => def.key === field)!
+            : undefined;
 
-            return (
-                <StaticFacetView
-                    label={label}
-                    onClose={close}
-                    multiValue={true}
-                    dotColor={dotColor}
-                    isMobile={isMobile}
-                    onBack={onBackFromFacet}
-                    key={`${mediaType}.tags`}
-                    selected={scoped.tags ?? []}
-                    options={typeOptions.tags ?? []}
-                    match={scoped.tagsMatch ?? "any"}
-                    onReset={() => updateScoped(mediaType, { tags: undefined, tagsMatch: undefined })}
-                    onMatchChange={tagsMatch => updateScoped(mediaType, { tagsMatch })}
-                    onChange={tags => updateScoped(mediaType, { tags: tags.length ? tags : undefined })}
-                />
-            );
-        }
+        const title = metaDef ? metaDef.title : field === "tags" ? "Tags" : "Genres";
+        const multiValue = metaDef ? isMultiValueMediaFilter(mediaType, metaDef.key) : true;
 
-        if (field === "genres") {
-            const label = isMulti ? `${typeLabel} · Genres` : "Genres";
-            const pendingOrError = renderAsyncState(label, "genres");
-            if (pendingOrError) return pendingOrError;
+        const label = isMulti ? `${typeLabel} · ${title}` : title;
+        const match = (field === "tags" ? scoped.tagsMatch : scoped.match?.[field]) ?? "any";
+        const selected = (field === "tags" ? scoped.tags : field === "genres" ? scoped.genres : scoped[metaDef!.key]) ?? [];
 
-            return (
-                <StaticFacetView
-                    label={label}
-                    onClose={close}
-                    multiValue={true}
-                    dotColor={dotColor}
-                    isMobile={isMobile}
-                    onBack={onBackFromFacet}
-                    key={`${mediaType}.genres`}
-                    selected={scoped.genres ?? []}
-                    options={typeOptions.genres ?? []}
-                    match={scoped.match?.genres ?? "any"}
-                    {...createFieldHandlers("genres", true)}
-                />
-            );
-        }
+        const handlers = field === "tags"
+            ? {
+                onMatchChange: (tagsMatch: "any" | "all") => updateScoped(mediaType, { tagsMatch }),
+                onReset: () => updateScoped(mediaType, { tags: undefined, tagsMatch: undefined }),
+                onChange: (tags: string[]) => updateScoped(mediaType, { tags: tags.length ? tags : undefined }),
+            }
+            : createFieldHandlers(field, multiValue);
 
-        const metaDef = getMediaFilterDefinitions(mediaType).find(def => def.key === field)!;
-        const label = isMulti ? `${typeLabel} · ${metaDef.title}` : metaDef.title;
-        const multiValue = isMultiValueMediaFilter(mediaType, metaDef.key);
-        const handlers = createFieldHandlers(metaDef.key, multiValue);
-        const selected = scoped[metaDef.key] ?? [];
-        const match = scoped.match?.[metaDef.key] ?? "any";
-
-        if (metaDef.type === "search") {
+        if (metaDef?.type === "search") {
             return (
                 <SearchFacetView
                     label={label}
@@ -633,13 +601,13 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                     source={searchSource}
                     multiValue={multiValue}
                     onBack={onBackFromFacet}
-                    key={`${mediaType}.${metaDef.key}`}
+                    key={`${mediaType}.${field}`}
                     {...handlers}
                 />
             );
         }
 
-        const pendingOrError = renderAsyncState(label, metaDef.title.toLowerCase());
+        const pendingOrError = renderAsyncState(label, title.toLowerCase());
         if (pendingOrError) return pendingOrError;
 
         return (
@@ -652,9 +620,9 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                 isMobile={isMobile}
                 multiValue={multiValue}
                 onBack={onBackFromFacet}
-                renderLabel={metaDef.render}
-                key={`${mediaType}.${metaDef.key}`}
-                options={typeOptions[metaDef.key] ?? []}
+                renderLabel={metaDef?.render}
+                key={`${mediaType}.${field}`}
+                options={typeOptions[field] ?? []}
                 {...handlers}
             />
         );
@@ -691,7 +659,8 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                     <SheetContent
                         side="left"
                         showCloseButton={false}
-                        className="gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] data-[side=left]:w-full data-[side=left]:border-r-0"
+                        className="gap-0 p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] data-[side=left]:w-full
+                        data-[side=left]:border-r-0"
                     >
                         {renderBody()}
                     </SheetContent>

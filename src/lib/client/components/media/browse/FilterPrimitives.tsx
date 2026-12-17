@@ -134,7 +134,7 @@ type FilterPanelHeaderProps = {
 } & (
     | { label: string; onBack: () => void; dotColor?: string; children?: never }
     | { children: ReactNode; label?: never; onBack?: never; dotColor?: never }
-);
+    );
 
 
 export const FilterPanelHeader = ({ label, dotColor, onBack, onClose, children }: FilterPanelHeaderProps) => (
@@ -225,64 +225,57 @@ interface ActivityMonthInputsProps {
 
 
 export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
-    const {
-        id, disabled, startMonth, endMonth, onChange, endError,
-        startError, compact = false,
-    } = props;
+    const { id, disabled, startMonth, endMonth, onChange, endError, startError, compact = false } = props;
+
+    const fields = [{
+        key: "start",
+        label: "From",
+        value: startMonth,
+        error: startError,
+        onUpdate: (value: string) => onChange({ startMonth: value, endMonth }),
+    }, {
+        key: "end",
+        label: "To",
+        error: endError,
+        onUpdate: (value: string) => onChange({ startMonth, endMonth: value }),
+    }];
 
     return (
-        <div className={cn(
-            "grid gap-2",
-            compact ? "grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3" : "grid-cols-1 gap-3 @sm/field-group:grid-cols-2",
-        )}>
-            <Field data-invalid={!!startError}>
-                <FieldLabel
-                    htmlFor={`${id}-start`}
-                    className={cn(compact ? "text-[11px] max-sm:text-sm" : "text-xs", "text-muted-foreground")}
-                >
-                    From
-                </FieldLabel>
-                <Input
-                    type="month"
-                    value={startMonth}
-                    id={`${id}-start`}
-                    disabled={disabled}
-                    aria-invalid={!!startError}
-                    className={compact ? "h-8 text-xs max-sm:h-11 max-sm:text-base" : "max-sm:h-11"}
-                    onChange={ev => onChange({ startMonth: ev.target.value, endMonth })}
-                />
-                {startError && <FieldError>{startError}</FieldError>}
-            </Field>
-
-            <Field data-invalid={!!endError}>
-                <FieldLabel
-                    htmlFor={`${id}-end`}
-                    className={cn(compact ? "text-[11px] max-sm:text-sm" : "text-xs", "text-muted-foreground")}
-                >
-                    To
-                </FieldLabel>
-                <Input
-                    type="month"
-                    id={`${id}-end`}
-                    value={endMonth}
-                    disabled={disabled}
-                    aria-invalid={!!endError}
-                    className={compact ? "h-8 text-xs max-sm:h-11 max-sm:text-base" : "max-sm:h-11"}
-                    onChange={ev => onChange({ startMonth, endMonth: ev.target.value })}
-                />
-                {endError && <FieldError>{endError}</FieldError>}
-            </Field>
+        <div className={cn("grid gap-2", compact ? "grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3" : "grid-cols-1 gap-3 @sm/field-group:grid-cols-2")}>
+            {fields.map(field =>
+                <Field key={field.key} data-invalid={!!field.error}>
+                    <FieldLabel
+                        htmlFor={`${id}-${field.key}`}
+                        className={cn(compact ? "text-[11px] max-sm:text-sm" : "text-xs", "text-muted-foreground")}
+                    >
+                        {field.label}
+                    </FieldLabel>
+                    <Input
+                        type="month"
+                        value={field.value}
+                        disabled={disabled}
+                        id={`${id}-${field.key}`}
+                        aria-invalid={!!field.error}
+                        onChange={ev => field.onUpdate(ev.target.value)}
+                        className={compact ? "h-8 text-xs max-sm:h-11 max-sm:text-base" : "max-sm:h-11"}
+                    />
+                    {field.error && <FieldError>{field.error}</FieldError>}
+                </Field>
+            )}
         </div>
     );
 };
 
 
-export const useActivityFilterState = ({ value, availableYears = [], commitInvalid = false, onChange }: {
-    value?: MediaActivityFilter;
+interface ActivityFilterStateOut {
     commitInvalid?: boolean;
+    value?: MediaActivityFilter;
     availableYears?: readonly number[];
     onChange: (next: MediaActivityFilter | undefined) => void;
-}) => {
+}
+
+
+export const useActivityFilterState = ({ value, availableYears = [], commitInvalid = false, onChange }: ActivityFilterStateOut) => {
     const hasMonthRange = Boolean(value?.startMonth || value?.endMonth);
     const committedKey = `${value?.year ?? ""}|${value?.startMonth ?? ""}|${value?.endMonth ?? ""}`;
 
@@ -302,8 +295,8 @@ export const useActivityFilterState = ({ value, availableYears = [], commitInval
         })
         : null;
 
-    const startMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "startMonth")?.message : undefined;
     const endMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "endMonth")?.message : undefined;
+    const startMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "startMonth")?.message : undefined;
 
     const applyMonths = (startMonth: string, endMonth: string) => {
         const next = normalizeActivityFilter({
@@ -336,20 +329,11 @@ export const useActivityFilterState = ({ value, availableYears = [], commitInval
     };
 
     const selectYear = (year: number | undefined) => {
-        const next = year !== undefined ? { year } : undefined;
         setDraft({ showCustom: false, startMonth: "", endMonth: "" }, `${year ?? ""}||`);
-        onChange(next);
+        onChange(year !== undefined ? { year } : undefined);
     };
 
-    const toggleCustomRange = () => {
-        if (customActive) {
-            setDraft({ showCustom: false, startMonth: "", endMonth: "" }, "||");
-            onChange(undefined);
-            return;
-        }
-        setDraft({ showCustom: true, startMonth: "", endMonth: "" }, "||");
-        if (value?.year !== undefined) onChange(undefined);
-    };
+    const reset = () => selectYear(undefined);
 
     const openCustomRange = () => {
         if (customActive) return;
@@ -357,10 +341,7 @@ export const useActivityFilterState = ({ value, availableYears = [], commitInval
         if (value?.year !== undefined) onChange(undefined);
     };
 
-    const reset = () => {
-        setDraft({ showCustom: false, startMonth: "", endMonth: "" }, "||");
-        onChange(undefined);
-    };
+    const toggleCustomRange = () => (customActive ? reset() : openCustomRange());
 
     return {
         years,

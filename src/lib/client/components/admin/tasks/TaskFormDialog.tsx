@@ -67,7 +67,6 @@ export function TaskFormDialog({ task }: { task: TaskMetadata }) {
     const triggerTaskMutation = useAdminTriggerTaskMutation({ noErrorToast: true });
 
     const [open, setOpen] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const [values, setValues] = useState(() => getInitialValues(properties));
 
     const setValue = (key: string, value: unknown) => setValues(prev => ({ ...prev, [key]: value }));
@@ -75,21 +74,16 @@ export function TaskFormDialog({ task }: { task: TaskMetadata }) {
     const handleOpenChange = (nextOpen: boolean) => {
         if (triggerTaskMutation.isPending) return;
         if (nextOpen) {
-            setError(null);
+            triggerTaskMutation.reset();
             setValues(getInitialValues(properties));
         }
         setOpen(nextOpen);
     };
 
     const handleSubmit = () => {
-        setError(null);
-
         triggerTaskMutation.mutate(
             { data: { taskName: task.name, input: buildPayload(values, properties) } },
-            {
-                onSuccess: () => setOpen(false),
-                onError: (err) => setError(err instanceof Error ? err.message : "Failed to run task."),
-            },
+            { onSuccess: () => setOpen(false) },
         );
     };
 
@@ -212,9 +206,9 @@ export function TaskFormDialog({ task }: { task: TaskMetadata }) {
                         </FieldGroup>
                     </FieldSet>
 
-                    {error &&
+                    {triggerTaskMutation.error &&
                         <p className="rounded-lg border border-destructive/25 bg-destructive/10 p-2.5 text-xs text-destructive">
-                            {error}
+                            {triggerTaskMutation.error.message || "Failed to run task."}
                         </p>
                     }
 

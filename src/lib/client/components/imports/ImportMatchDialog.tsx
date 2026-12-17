@@ -32,10 +32,12 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
     const resolveMutation = useResolveImportItemMutation();
     const [inputValue, setInputValue] = useState(initialQuery);
     const [submittedQuery, setSubmittedQuery] = useState(initialQuery);
-    const [resolvingId, setResolvingId] = useState<string | null>(null);
     const searchQuery = useQuery(importCandidateSearchOptions(jobId, item.id, submittedQuery));
 
     const payloadSummary = formatImportedPayloadSummary(item.payload);
+    const resolvingKey = resolveMutation.isPending
+        ? `${resolveMutation.variables.data.resolvedMediaType}:${resolveMutation.variables.data.externalApiId}`
+        : null;
 
     const handleSearchSubmit = () => {
         const trimmed = inputValue.trim();
@@ -50,9 +52,6 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
     };
 
     const handleSelectCandidate = (candidate: NonNullable<typeof searchQuery.data>[number]) => {
-        const key = `${candidate.mediaType}:${candidate.id}`;
-        setResolvingId(key);
-
         resolveMutation.mutate({
             data: {
                 jobId,
@@ -69,9 +68,6 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
                         : `"${candidate.name}" is already in your list — marked as existing.`,
                 });
                 onClose();
-            },
-            onSettled: () => {
-                setResolvingId(null);
             },
         });
     };
@@ -190,7 +186,7 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
                                                 size="sm"
                                                 className="shrink-0"
                                                 disabled={resolveMutation.isPending}
-                                                isLoading={resolvingId === candidateKey}
+                                                isLoading={resolvingKey === candidateKey}
                                                 onClick={() => handleSelectCandidate(candidate)}
                                                 variant={candidate.inCurrentUserList ? "outline" : "default"}
                                             >

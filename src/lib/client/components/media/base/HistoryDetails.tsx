@@ -1,4 +1,3 @@
-import {useState} from "react";
 import {History} from "lucide-react";
 import {MediaType} from "@/lib/utils/enums";
 import {HistoryOptionsType} from "@/lib/types/query.options.types";
@@ -15,11 +14,12 @@ interface HistoryDetailsProps {
 
 
 export const HistoryDetails = ({ history, mediaId, mediaType }: HistoryDetailsProps) => {
-    const [mediaIdBeingDeleted, setMediaIdBeingDeleted] = useState<number>();
     const deleteHistoryMutation = useDeleteHistoryUpdatesMutation(mediaType, mediaId);
+    const deletingUpdateId = deleteHistoryMutation.isPending
+        ? deleteHistoryMutation.variables.data.updateIds[0]
+        : undefined;
 
     const handleDelete = (updateId: number) => {
-        setMediaIdBeingDeleted(updateId);
         deleteHistoryMutation.mutate({ data: { updateIds: [updateId] } });
     };
 
@@ -38,7 +38,7 @@ export const HistoryDetails = ({ history, mediaId, mediaType }: HistoryDetailsPr
                         update={update}
                         canDelete={true}
                         onDelete={handleDelete}
-                        mediaIdBeingDeleted={mediaIdBeingDeleted}
+                        mediaIdBeingDeleted={deletingUpdateId}
                         isPending={deleteHistoryMutation.isPending}
                     />
                 )}

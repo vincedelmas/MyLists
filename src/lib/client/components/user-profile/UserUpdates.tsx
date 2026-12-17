@@ -1,4 +1,3 @@
-import {useState} from "react";
 import {Activity} from "lucide-react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
@@ -20,10 +19,12 @@ interface UserUpdatesProps {
 export const UserUpdates = ({ username, updates }: UserUpdatesProps) => {
     const { currentUser } = useAuth();
     const deleteUpdatesMutation = useDeleteProfileUpdateMutation(username);
-    const [mediaIdBeingDeleted, setMediaIdBeingDeleted] = useState<undefined | number>();
+
+    const deletingUpdateId = deleteUpdatesMutation.isPending
+        ? deleteUpdatesMutation.variables.data.updateIds[0]
+        : undefined;
 
     const deleteUpdate = (updateId: number) => {
-        setMediaIdBeingDeleted(updateId);
         deleteUpdatesMutation.mutate({ data: { updateIds: [updateId], returnData: true } });
     };
 
@@ -46,7 +47,7 @@ export const UserUpdates = ({ username, updates }: UserUpdatesProps) => {
                                 key={update.id}
                                 update={update}
                                 onDelete={deleteUpdate}
-                                mediaIdBeingDeleted={mediaIdBeingDeleted}
+                                mediaIdBeingDeleted={deletingUpdateId}
                                 isPending={deleteUpdatesMutation.isPending}
                                 canDelete={(currentUser?.id === update.userId)}
                             />

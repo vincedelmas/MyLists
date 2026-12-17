@@ -43,6 +43,10 @@ export const Route = createFileRoute("/_main/_viewer/which-came-first")({
 
 type AnswerResult = NonNullable<ReturnType<typeof useAnswerWCFRoundMutation>["data"]>;
 type ActiveRunData = NonNullable<NonNullable<Awaited<ReturnType<NonNullable<typeof whichCameFirstOptions.queryFn>>>>["activeRun"]>;
+type RoundPhase =
+    | { phase: "playing" }
+    | { phase: "revealing"; result: AnswerResult }
+    | { phase: "gameOver"; result: AnswerResult; returningToMenu: boolean };
 
 
 function WhichCameFirstPage() {
@@ -52,66 +56,63 @@ function WhichCameFirstPage() {
     const abandonMutation = useAbandonWCFRunMutation();
     const { whichCameFirstQueryOptions } = Route.useRouteContext();
 
-    const [showGameOver, setShowGameOver] = useState(false);
-    const [returningToMenu, setReturningToMenu] = useState(false);
-    const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
+    const [roundPhase, setRoundPhase] = useState<RoundPhase>({ phase: "playing" });
     const { activeRun, leaderboard, stats } = useSuspenseQuery(whichCameFirstQueryOptions).data;
     const [selectedTypes, setSelectedTypes] = useState<MediaType[]>(activeRun?.selectedMediaTypes ?? [...WCF_MEDIA_TYPES]);
 
     const submitAnswer = (selectedSide: "left" | "right") => {
-        if (!activeRun || answerResult || answerMutation.isPending) return;
+        if (!activeRun || roundPhase.phase !== "playing" || answerMutation.isPending) return;
 
         answerMutation.mutate({ data: { selectedSide, runId: activeRun.id, roundId: activeRun.round.id } }, {
-            onSuccess: (result) => setAnswerResult(result),
+            onSuccess: (result) => setRoundPhase({ phase: "revealing", result }),
         });
     };
 
     const continueGame = async () => {
-        setReturningToMenu(true);
+        setRoundPhase((curr) => (curr.phase === "gameOver" ? { ...curr, returningToMenu: true } : curr));
         try {
             await queryClient.refetchQueries({ queryKey: whichCameFirstQueryOptions.queryKey }, { throwOnError: true });
-            setAnswerResult(null);
-            setShowGameOver(false);
+            setRoundPhase({ phase: "playing" });
         }
         catch {
             toast.add({ title: "Could not load the main menu. Please try again.", type: "error", priority: "high" });
-        }
-        finally {
-            setReturningToMenu(false);
+            setRoundPhase((curr) => (curr.phase === "gameOver" ? { ...curr, returningToMenu: false } : curr));
         }
     };
 
     const startGame = () => {
-        setAnswerResult(null);
-        setShowGameOver(false);
+        setRoundPhase({ phase: "playing" });
         startMutation.mutate({ data: { mediaTypes: selectedTypes } });
     };
 
     const playAgain = () => {
         startMutation.mutate({ data: { mediaTypes: selectedTypes } }, {
-            onSuccess: () => {
-                setAnswerResult(null);
-                setShowGameOver(false);
-            },
+            onSuccess: () => setRoundPhase({ phase: "playing" }),
         });
     };
 
     useEffect(() => {
-        if (!answerResult || (!answerResult.correct && !answerResult.runEnded)) return;
+        if (roundPhase.phase !== "revealing") return;
+        const { result } = roundPhase;
+        if (!result.correct && !result.runEnded) return;
 
         let cancelled = false;
         const timeout = window.setTimeout(() => {
-            if (answerResult.runEnded) setShowGameOver(true);
-            else void queryClient.invalidateQueries({ queryKey: whichCameFirstQueryOptions.queryKey }).then(() => {
-                if (!cancelled) setAnswerResult(null);
-            });
-        }, answerResult.runEnded ? 1500 : 1400);
+            if (result.runEnded) {
+                setRoundPhase({ phase: "gameOver", result, returningToMenu: false });
+            }
+            else {
+                void queryClient.invalidateQueries({ queryKey: whichCameFirstQueryOptions.queryKey }).then(() => {
+                    if (!cancelled) setRoundPhase({ phase: "playing" });
+                });
+            }
+        }, result.runEnded ? 1500 : 1400);
 
         return () => {
             cancelled = true;
             window.clearTimeout(timeout);
         };
-    }, [answerResult, queryClient, whichCameFirstQueryOptions]);
+    }, [roundPhase, queryClient, whichCameFirstQueryOptions]);
 
     return (
         <div className="mb-8 flex flex-col pt-8">
@@ -125,24 +126,25 @@ function WhichCameFirstPage() {
                 description="Two covers. Pick the title released first. One mistake ends the run."
             />
 
-            <section className="mt-8 grid grid-cols-[minmax(0,1.05fr)_minmax(24rem,0.95fr)] items-stretch overflow-hidden rounded-xl border shadow-xs max-lg:grid-cols-1">
+            <section className="mt-8 grid grid-cols-[minmax(0,1.05fr)_minmax(24rem,0.95fr)] items-stretch overflow-hidden rounded-xl
+            border shadow-xs max-lg:grid-cols-1">
                 <div className="min-w-0 p-5 sm:p-6">
-                    {activeRun && showGameOver && answerResult ?
+                    {activeRun && roundPhase.phase === "gameOver" ?
                         <GameOverScreen
                             run={activeRun}
-                            result={answerResult}
+                            result={roundPhase.result}
                             onPlayAgain={playAgain}
                             onMainMenu={continueGame}
                             isStarting={startMutation.isPending}
-                            isReturningToMenu={returningToMenu}
+                            isReturningToMenu={roundPhase.returningToMenu}
                         />
                         : activeRun ?
                             <GameBoard
                                 run={activeRun}
-                                result={answerResult}
                                 onAnswer={submitAnswer}
                                 isPending={answerMutation.isPending}
                                 isAbandoning={abandonMutation.isPending}
+                                result={roundPhase.phase === "revealing" ? roundPhase.result : null}
                                 onAbandon={() => abandonMutation.mutate({ data: { runId: activeRun.id } })}
                             />
                             :
@@ -156,7 +158,7 @@ function WhichCameFirstPage() {
                 </div>
                 <Stats
                     stats={stats}
-                    canReset={!activeRun && !answerResult}
+                    canReset={!activeRun && roundPhase.phase === "playing"}
                 />
             </section>
 

@@ -31,32 +31,47 @@ type QueuedToast = {
     item: UnlockedAchievementToast;
 };
 
+type ToastQueueState = {
+    paused: boolean;
+    queue: QueuedToast[];
+    overflowCount: number;
+};
+
 
 const TOAST_DURATION_MS = 5500;
+const INITIAL_TOAST_QUEUE: ToastQueueState = { queue: [], paused: false, overflowCount: 0 };
+
+
+const shiftToast = (prev: ToastQueueState, unpause = false): ToastQueueState => {
+    const queue = prev.queue.slice(1);
+    return queue.length === 0 ? INITIAL_TOAST_QUEUE : { ...prev, queue, paused: unpause ? false : prev.paused };
+};
 
 
 export function AchievementToastHost() {
     useKonamiCodeAchievement();
-    const navigate = useNavigate();
     const { currentUser } = useAuth();
+    const userId = currentUser?.id ?? null;
+
+    return (
+        <AchievementToastQueue
+            userId={userId}
+            key={userId ?? "anon"}
+            username={currentUser?.name ?? null}
+        />
+    );
+}
+
+
+function AchievementToastQueue({ userId, username }: { userId: number | null; username: string | null }) {
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const soundMuted = useAchievementSoundMuted();
 
     const startedAtRef = useRef<number>(0);
-    const remainingMsRef = useRef(TOAST_DURATION_MS);
-    const [paused, setPaused] = useState(false);
-    const [queue, setQueue] = useState<QueuedToast[]>([]);
-
-    const userId = currentUser?.id ?? null;
     const lastKeyRef = useRef<string | null>(null);
-    const [overflowCount, setOverflowCount] = useState(0);
-    const [prevUserId, setPrevUserId] = useState<number | null>(userId);
-
-    if (prevUserId !== userId) {
-        setPrevUserId(userId);
-        setQueue([]);
-        setOverflowCount(0);
-    }
+    const remainingMsRef = useRef(TOAST_DURATION_MS);
+    const [{ queue, paused, overflowCount }, setState] = useState(INITIAL_TOAST_QUEUE);
 
     const current = queue[0] ?? null;
     const currentKey = current?.key ?? null;
@@ -71,10 +86,11 @@ export function AchievementToastHost() {
                 item,
                 key: `${item.codeName}-${Date.now()}-${Math.random()}`,
             }));
-            setQueue((prev) => [...prev, ...nextEntries]);
-            if (extra > 0) {
-                setOverflowCount((prev) => prev + extra);
-            }
+            setState((prev) => ({
+                ...prev,
+                queue: [...prev.queue, ...nextEntries],
+                overflowCount: extra > 0 ? prev.overflowCount + extra : prev.overflowCount,
+            }));
         });
     }, []);
 
@@ -99,8 +115,6 @@ export function AchievementToastHost() {
     useEffect(() => {
         if (!currentKey) {
             lastKeyRef.current = null;
-            setPaused(false);
-            setOverflowCount(0);
             return;
         }
 
@@ -114,7 +128,7 @@ export function AchievementToastHost() {
 
         startedAtRef.current = Date.now();
         const timer = setTimeout(() => {
-            setQueue((prev) => prev.slice(1));
+            setState((prev) => shiftToast(prev));
         }, remainingMsRef.current);
 
         return () => {
@@ -140,19 +154,18 @@ export function AchievementToastHost() {
                 : "Achievement unlocked";
 
     const dismissCurrent = () => {
-        setQueue((prev) => prev.slice(1));
+        setState((prev) => shiftToast(prev));
     };
 
     const handleOpen = () => {
-        if (!currentUser) return;
-        setPaused(false);
-        setQueue((prev) => prev.slice(1));
+        if (!username) return;
+        setState((prev) => shiftToast(prev, true));
 
         void navigate({
             hash: `ach-${item.codeName}`,
             to: "/achievements/$username",
             search: { activeTab: item.category },
-            params: { username: currentUser.name },
+            params: { username },
         });
     };
 
@@ -204,11 +217,11 @@ export function AchievementToastHost() {
             aria-live="polite"
             onPointerEnter={(ev) => {
                 if (ev.pointerType !== "mouse") return;
-                setPaused(true);
+                setState((prev) => ({ ...prev, paused: true }));
             }}
             onPointerLeave={(ev) => {
                 if (ev.pointerType !== "mouse") return;
-                setPaused(false);
+                setState((prev) => ({ ...prev, paused: false }));
             }}
             className="pointer-events-none fixed inset-x-4 top-18 z-50 mx-auto w-auto max-w-md"
         >
@@ -223,7 +236,7 @@ export function AchievementToastHost() {
                     !isRare && !isUltra && !item.secret && "border-brand/45 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.75)]",
                 )}
             >
-                {currentUser ? (
+                {username ? (
                     <button
                         type="button"
                         onClick={handleOpen}

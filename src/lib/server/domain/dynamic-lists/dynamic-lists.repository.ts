@@ -67,7 +67,7 @@ export const dynamicListsRepository = {
 
     create(userId: number, spec: DynamicListSpec) {
         return withTransaction(() => {
-            assertDynamicListTagsOwned(userId, spec);
+            assertDynamicListTagsOwned(userId, [spec]);
             return getDbClient()
                 .insert(dynamicLists)
                 .values({ userId, spec })
@@ -78,7 +78,7 @@ export const dynamicListsRepository = {
 
     update(userId: number, id: number, spec: DynamicListSpec) {
         return withTransaction(() => {
-            assertDynamicListTagsOwned(userId, spec);
+            assertDynamicListTagsOwned(userId, [spec]);
             const result = getDbClient()
                 .update(dynamicLists)
                 .set({

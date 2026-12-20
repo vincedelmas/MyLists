@@ -91,7 +91,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                 }
 
                 const identity = db
-                    .select({ id: mediaTags.id })
+                    .select({ id: mediaTags.id, name: mediaTags.name })
                     .from(mediaTags)
                     .where(and(owner, eq(mediaTags.name, tag.name)))
                     .get();
@@ -110,7 +110,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         .where(eq(mediaTags.id, identity.id))
                         .run();
 
-                    syncDynamicListTagName(userId, mediaType, tag.name);
+                    syncDynamicListTagName(userId, mediaType, identity.name);
                 }
             });
         },

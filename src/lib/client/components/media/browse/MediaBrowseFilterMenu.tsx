@@ -191,6 +191,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
         if ((currentView.view === "status" || currentView.view === "flags" || currentView.view === "rolling") && !personal) {
             return { view: "menu" };
         }
+        if (currentView.view === "status" && mediaTypes.length === 0) return { view: "menu" };
         if (currentView.view === "activity" && !hasActivitySection) return { view: "menu" };
 
         if (currentView.view === "facet") {

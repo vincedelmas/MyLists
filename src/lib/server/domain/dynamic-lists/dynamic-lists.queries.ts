@@ -3,6 +3,7 @@ import {and, eq, inArray, sql, type SQL} from "drizzle-orm";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
+import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
 import {createDynamicListSources} from "./dynamic-list-sources.queries";
 import {user, userMediaSettings} from "@/lib/server/database/schema";
 import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
@@ -54,6 +55,7 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
 }: DynamicListQueryOptions & { perPage?: number } = {}) => {
     const browseFilters = runtimeFilters ?? {};
     const mediaTypes = spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes;
+    assertDynamicListTagsOwned(userId, [spec]);
     const sources = createDynamicListSources(userId, spec, {
         now: new Date(), viewerId, filters: runtimeFilters,
     });
@@ -193,6 +195,7 @@ type DynamicListSummary = {
 
 export const getDynamicListSummaries = (userId: number, views: { id: number; spec: DynamicListSpec }[], { includeCovers = true } = {}) => {
     const summaries = new Map<number, DynamicListSummary>();
+    assertDynamicListTagsOwned(userId, views.map(view => view.spec));
     const db = getDbClient();
     const now = new Date();
 

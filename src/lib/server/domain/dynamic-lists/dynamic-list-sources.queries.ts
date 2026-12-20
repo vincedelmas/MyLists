@@ -2,7 +2,6 @@ import {eq, notInArray, sql} from "drizzle-orm";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {userMediaSettings} from "@/lib/server/database/schema";
-import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
@@ -18,8 +17,6 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
     if (browseFilters.hideCommon && viewerId === undefined) {
         throw new FormattedError("Sign in to hide media in your own list.");
     }
-
-    assertDynamicListTagsOwned(userId, spec);
 
     return mediaTypes.map(mediaType => {
         const definition = getServerMediaDefinition(mediaType).repository;

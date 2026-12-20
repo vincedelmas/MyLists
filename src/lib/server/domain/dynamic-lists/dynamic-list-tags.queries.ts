@@ -6,9 +6,9 @@ import {dynamicLists, mediaTags} from "@/lib/server/database/schema";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 
 
-export const assertDynamicListTagsOwned = (userId: number, spec: DynamicListSpec) => {
-    const references = Object.entries(spec.filters.mediaFilters ?? {})
-        .flatMap(([mediaType, entry]) => (entry?.tags ?? []).map(name => ({ mediaType: mediaType as MediaType, name })));
+export const assertDynamicListTagsOwned = (userId: number, specs: readonly DynamicListSpec[]) => {
+    const references = specs.flatMap(spec => Object.entries(spec.filters.mediaFilters ?? {})
+        .flatMap(([mediaType, entry]) => (entry?.tags ?? []).map(name => ({ mediaType: mediaType as MediaType, name }))));
 
     if (!references.length) return;
 

@@ -42,15 +42,12 @@ SET `spec` = COALESCE(
             LEFT JOIN (
                 SELECT
                     mt2.key AS media_type,
-                    CASE
-                        WHEN COUNT(DISTINCT t.name) > 0 THEN json_group_array(DISTINCT t.name)
-                        ELSE NULL
-                    END AS tags_json,
+                    json_group_array(DISTINCT t.name) AS tags_json,
                     MAX(CASE WHEN json_extract(r.value, '$.tagsMatch') = 'all' THEN 1 ELSE 0 END) AS has_all
                 FROM json_each(`smart_views`.`spec`, '$.filters.mediaFilters') AS mt2
                 JOIN json_each(mt2.value, '$.tagRules') AS r
-                LEFT JOIN json_each(r.value, '$.tags') AS tid
-                LEFT JOIN `media_tags` AS t
+                JOIN json_each(r.value, '$.tags') AS tid
+                JOIN `media_tags` AS t
                     ON t.`id` = CAST(tid.value AS INTEGER)
                     AND t.`user_id` = `smart_views`.`user_id`
                     AND t.`media_type` = mt2.key

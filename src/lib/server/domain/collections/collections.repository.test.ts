@@ -334,8 +334,8 @@ describe("collection media references", () => {
         const trackedOptions = await service.getCollectionFilterOptions(collectionId, viewer, "in");
         expect(trackedOptions).toMatchObject({
             mediaFilters: {
-                movies: { genres: [{ name: "Drama" }], tags: [{ name: "Watch again" }] },
-                books: { genres: [{ name: "Fantasy" }], tags: [{ name: "Bookshelf" }] },
+                movies: { genres: ["Drama"], tags: ["Watch again"] },
+                books: { genres: ["Fantasy"], tags: ["Bookshelf"] },
             },
         });
         const narrowed = await service.getCollectionDetails(collectionId, "read", viewer, {
@@ -349,9 +349,9 @@ describe("collection media references", () => {
         const allOptions = await service.getCollectionFilterOptions(collectionId, viewer);
         expect(allOptions).toMatchObject({
             mediaFilters: {
-                movies: { genres: [{ name: "Drama" }], tags: [{ name: "Watch again" }] },
-                books: { genres: [{ name: "Fantasy" }], tags: [{ name: "Bookshelf" }] },
-                games: { genres: [{ name: "Untracked genre" }] },
+                movies: { genres: ["Drama"], tags: ["Watch again"] },
+                books: { genres: ["Fantasy"], tags: ["Bookshelf"] },
+                games: { genres: ["Untracked genre"] },
             },
         });
         const guest = await service.getCollectionDetails(collectionId, "read", toActor(null), {

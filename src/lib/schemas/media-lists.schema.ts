@@ -1,9 +1,13 @@
 import * as z from "zod";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 import {MEDIA_SORT_KEYS} from "@/lib/media-definitions/base/media-sorting";
-import {withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
 import {SEARCHABLE_MEDIA_METADATA_KEYS} from "@/lib/media-definitions/definition.registry";
-import {mediaBrowseCommonFiltersSchema, mediaDisplayEnumSchema, toSafeBrowseSearch} from "@/lib/schemas/media-browse.schema";
+import {
+    mediaBrowseCommonFiltersSchema,
+    mediaDisplayEnumSchema,
+    toSafeBrowseSearch,
+    withMediaRangeRefinements,
+} from "@/lib/schemas/media-filters.schema";
 import {
     coercedBooleanFieldSchema,
     coercedPageFieldSchema,

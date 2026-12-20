@@ -8,10 +8,9 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import {MEDIA_RATING_MAX} from "@/lib/utils/constants";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import type {FilterMenuView} from "@/lib/client/components/media/browse/MediaBrowseFilterMenu";
-import type {MediaActivityFilter, ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
+import type {MediaActivityFilter, MediaBrowseFilters, ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
 import {PERSONAL_FLAG_FILTERS, ROLLING_DATE_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
 import {
     CLEARED_PERSONAL_FLAG_FILTERS,
@@ -250,7 +249,10 @@ export const buildBrowseFilterPills = (options: {
             field: "Flags",
             value: flagLabels.join(", "),
             valueTitle: flagLabels.join(", "),
-            onRemove: remove(CLEARED_PERSONAL_FLAG_FILTERS),
+            onRemove: remove({
+                ...CLEARED_PERSONAL_FLAG_FILTERS,
+                ...(filters.hideCommon !== undefined && { hideCommon: undefined }),
+            }),
             removeLabel: `Remove Flags: ${flagLabels.join(", ")}`,
             ...bindView({ view: "flags" }),
         });

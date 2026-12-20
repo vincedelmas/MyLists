@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 import {mediaTypeFieldSchema, positiveIntFieldSchema} from "@/lib/schemas/common.schema";
-import {mediaBrowseFiltersBaseSchema, mediaDisplayEnumSchema, toSafeBrowseSearch} from "@/lib/schemas/media-browse.schema";
+import {mediaBrowseFiltersBaseSchema, mediaDisplayEnumSchema, toSafeBrowseSearch} from "@/lib/schemas/media-filters.schema";
 
 
 export const SHARED_LINK_RESPONSE_HEADERS = {

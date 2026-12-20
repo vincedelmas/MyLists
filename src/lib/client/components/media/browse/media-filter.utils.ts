@@ -2,7 +2,6 @@ import {pick} from "@/lib/utils/arrays-objects";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import {getMediaConfig} from "@/lib/client/components/media/media-config";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {getMediaDefinition, type MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import {
     getAvailableMediaStatuses,
@@ -13,6 +12,7 @@ import {
     commonMediaFilters,
     getPersonalMetadataKeys,
     stripPersonalScopedFilters,
+    type MediaBrowseFilters,
     type ScopedMediaFilters,
     type ScopedMediaFilterValues,
 } from "@/lib/schemas/media-filters.schema";
@@ -33,10 +33,8 @@ export const EMPTY_ADVANCED_FILTERS: AdvancedBrowseFilters = {
 } as AdvancedBrowseFilters;
 
 
-export const CLEARED_PERSONAL_FLAG_FILTERS = {
-    ...Object.fromEntries(PERSONAL_FLAG_FILTERS.map(flag => [flag.key, undefined])),
-    hideCommon: undefined,
-} as Record<(typeof PERSONAL_FLAG_FILTERS)[number]["key"] | "hideCommon", undefined>;
+export const CLEARED_PERSONAL_FLAG_FILTERS = Object
+    .fromEntries(PERSONAL_FLAG_FILTERS.map(flag => [flag.key, undefined])) as Record<(typeof PERSONAL_FLAG_FILTERS)[number]["key"], undefined>;
 
 
 const ADVANCED_FILTER_KEYS = Object.keys(EMPTY_ADVANCED_FILTERS) as (keyof AdvancedBrowseFilters)[];

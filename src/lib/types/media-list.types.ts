@@ -1,15 +1,10 @@
-import type {NameObj} from "@/lib/types/media-common.types";
 import {MediaType, RatingSystemType} from "@/lib/utils/enums";
 import type {ActivityPeriod} from "@/lib/schemas/activity.schema";
 import type {MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 
 
-type MediaMetadataFilterOptions = Partial<Record<MediaMetadataFilterKey, NameObj[]>>;
-
-
-type ScopedMediaFilterOptions = Partial<Record<MediaType, MediaMetadataFilterOptions
-    & { genres?: NameObj[]; tags?: NameObj[] }>>;
+type ScopedMediaFilterOptions = Partial<Record<MediaType, Partial<Record<"genres" | "tags" | MediaMetadataFilterKey, string[]>>>>;
 
 
 export type BrowseFilterOptions = {

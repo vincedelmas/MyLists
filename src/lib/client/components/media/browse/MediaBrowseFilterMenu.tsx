@@ -8,12 +8,12 @@ import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import {Sheet, SheetContent} from "@/lib/client/components/ui/sheet";
 import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/lib/types/media-list.types";
 import {
     CLEARED_PERSONAL_COMMON_FILTERS,
     stripPersonalScopedFilters,
+    type MediaBrowseFilters,
     type ScopedMediaFilterValues,
 } from "@/lib/schemas/media-filters.schema";
 import {isMultiValueMediaFilter, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";

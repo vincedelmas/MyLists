@@ -16,7 +16,7 @@ import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/Applied
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {MediaBrowseResults} from "@/lib/client/components/media/browse/MediaBrowseResults";
 import {MEDIA_BROWSE_LIBRARY_OPTIONS} from "@/lib/client/components/media/browse/media-browse.config";
-import {mediaCatalogBrowseSearchSchema, type MediaCatalogBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import {mediaCatalogBrowseSearchSchema, type MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$category/$name")({

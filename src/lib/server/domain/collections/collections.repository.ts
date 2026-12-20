@@ -6,7 +6,7 @@ import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {CommunitySearch, UserCollectionsSearch} from "@/lib/schemas";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import type {CollectionFilterSearch} from "@/lib/schemas/collections.schema";
 import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import {Actor, profileCollectionVisibilityCondition} from "@/lib/server/authorization";

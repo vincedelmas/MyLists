@@ -1,6 +1,5 @@
 import type {MediaType} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
-import type {NameObj} from "@/lib/types/media-common.types";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import type {SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
@@ -58,7 +57,7 @@ type ArrayFilterRuntime = {
     personal?: boolean;
     searchable?: boolean;
     getCondition: (values: readonly string[], match?: MediaFilterMatch) => SQL;
-    getOptions: (scope: MediaFilterOptionsScope) => NameObj[];
+    getOptions: (scope: MediaFilterOptionsScope) => string[];
 };
 
 
@@ -231,7 +230,7 @@ const createArrayFilter = (spec: ArrayFilterSpec): ArrayFilterRuntime => {
             const matches = [...new Set(names.filter(name => name && (!normalizedQuery || name.toLowerCase().includes(normalizedQuery))))]
                 .sort((a, b) => a.localeCompare(b));
 
-            return (trimmedQuery ? matches.slice(0, 8) : matches).map(name => ({ name }));
+            return trimmedQuery ? matches.slice(0, 8) : matches;
         },
     };
 };
@@ -410,7 +409,7 @@ const getMediaMetadataFilterOptions = (
     definition: AnyMediaRepositoryDefinition,
     scope: Omit<MediaFilterOptionsScope, "query">,
 ) => {
-    const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
+    const options: Partial<Record<MediaMetadataFilterKey, string[]>> = {};
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
         if (filter.searchable) continue;
@@ -425,7 +424,7 @@ const getMediaMetadataFilterOptions = (
 
 
 const getEmptyMediaMetadataFilterOptions = (definition: AnyMediaRepositoryDefinition, hasUserId: boolean) => {
-    const options: Partial<Record<MediaMetadataFilterKey, NameObj[]>> = {};
+    const options: Partial<Record<MediaMetadataFilterKey, string[]>> = {};
 
     for (const [key, filter] of Object.entries(definition.filters.metadata)) {
         if (!filter.searchable && (!filter.personal || hasUserId)) {
@@ -483,18 +482,18 @@ export const collectStaticMediaFilterOptions = (options: {
         nonEmptySources.push({ mediaType: source.mediaType, mediaIds: source.mediaIds });
         const { genreTable, listTable, tagTable } = source.definition.tables;
 
-        const genres = db.all<NameObj>(sql`
+        const genres = db.all<{ name: string }>(sql`
             SELECT DISTINCT ${genreTable.name} AS "name"
             FROM ${genreTable}
             WHERE ${genreTable.mediaId} IN (${source.mediaIds})
             ORDER BY "name" COLLATE NOCASE
-        `);
+        `).map(row => row.name);
 
-        const tags: NameObj[] = effectiveUserId === undefined
+        const tags = effectiveUserId === undefined
             ? []
-            : allUserTags
+            : (allUserTags
                 ? getMediaTagNames(source.mediaType, effectiveUserId)
-                : db.all<NameObj>(sql`
+                : db.all<{ name: string }>(sql`
                     SELECT DISTINCT ${mediaTags.name} AS "name"
                     FROM ${tagTable}
                     INNER JOIN ${mediaTags} ON ${mediaTags.id} = ${tagTable.tagId}
@@ -502,7 +501,8 @@ export const collectStaticMediaFilterOptions = (options: {
                     WHERE ${listTable.userId} = ${effectiveUserId}
                         AND ${listTable.mediaId} IN (${source.mediaIds})
                     ORDER BY "name" COLLATE NOCASE
-                `);
+                `)
+            ).map(row => row.name);
 
         mediaFilters[source.mediaType] = {
             ...getMediaMetadataFilterOptions(source.definition, {

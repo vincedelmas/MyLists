@@ -8,15 +8,13 @@ import {
     coercedPositiveIntFieldSchema,
 } from "@/lib/schemas/common.schema";
 import {
-    scopedMediaFiltersSchema,
-    strictCommonMediaFilters,
-    withMediaRangeRefinements,
-} from "@/lib/schemas/media-filters.schema";
-import {
     mediaBrowseFiltersBaseSchema,
     mediaDisplayEnumSchema,
+    scopedMediaFiltersSchema,
+    strictCommonMediaFilters,
     toSafeBrowseSearch,
-} from "@/lib/schemas/media-browse.schema";
+    withMediaRangeRefinements,
+} from "@/lib/schemas/media-filters.schema";
 
 
 export type DynamicListSpec = z.infer<typeof dynamicListSpecSchema>;

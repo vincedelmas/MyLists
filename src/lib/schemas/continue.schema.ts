@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {mediaTabSearchSchema} from "@/lib/schemas/search.schema";
-import {mediaDisplayFieldSchema} from "@/lib/schemas/media-browse.schema";
+import {mediaDisplayFieldSchema} from "@/lib/schemas/media-filters.schema";
 import type {MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
 import {optionalTrimmedSearchFieldSchema, paginationSchema, usernameFieldSchema} from "@/lib/schemas/common.schema";
 

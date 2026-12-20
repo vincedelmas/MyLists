@@ -4,9 +4,13 @@ import {MAX_ACTIVITY_YEAR, MIN_ACTIVITY_DATE, MIN_ACTIVITY_YEAR} from "@/lib/uti
 import {isValidActivityDate} from "@/lib/utils/media/activity";
 import {calendarDateRangeToISOString} from "@/lib/utils/formatting/date";
 import {mediaTabSearchSchema} from "@/lib/schemas/search.schema";
-import {withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
-import {mediaBrowseCommonFiltersSchema, mediaDisplayEnumSchema, toSafeBrowseSearch} from "@/lib/schemas/media-browse.schema";
+import {
+    mediaBrowseCommonFiltersSchema,
+    mediaDisplayEnumSchema,
+    toSafeBrowseSearch,
+    withMediaRangeRefinements,
+} from "@/lib/schemas/media-filters.schema";
 import {
     coercedBooleanFieldSchema,
     coercedPageFieldSchema,

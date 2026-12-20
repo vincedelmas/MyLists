@@ -1,6 +1,7 @@
 import * as z from "zod";
 import {MediaType, Status} from "@/lib/utils/enums";
-import {coercedBooleanFieldSchema, mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
+import {MEDIA_CATALOG_SORT_KEYS, MEDIA_SORT_KEYS} from "@/lib/media-definitions/base/media-sorting";
+import {coercedBooleanFieldSchema, coercedPageFieldSchema, mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
 import {
     DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
     DYNAMIC_LIST_MIN_RELATIVE_MONTHS,
@@ -34,6 +35,8 @@ export type MediaFilterMatch = z.infer<typeof mediaFilterMatchSchema>;
 export type MediaActivityFilter = z.infer<typeof mediaActivityFilterSchema>;
 export type MediaCommonFilters = { [Key in keyof typeof commonMediaFilters]?: z.infer<(typeof commonMediaFilters)[Key]> };
 export type ScopedMediaFilters = z.infer<typeof scopedMediaFiltersSchema>;
+export type MediaBrowseFilters = z.infer<typeof mediaBrowseFiltersBaseSchema>;
+export type MediaCatalogBrowseFilters = z.infer<typeof mediaCatalogBrowseFiltersSchema>;
 
 export type ScopedMediaFilterValues = MediaMetadataFilters & {
     tags?: string[];
@@ -89,6 +92,9 @@ const activityYearValueSchema = z.number().int().min(MIN_ACTIVITY_YEAR).max(MAX_
 
 const mediaFilterMatchSchema = z.enum(["any", "all"]);
 
+export const mediaDisplayEnumSchema = z.enum(["grid", "table"]);
+export const mediaDisplayFieldSchema = mediaDisplayEnumSchema.optional().catch(undefined);
+
 
 export const withMediaRangeRefinements = <TSchema extends z.ZodType<RangeFilterValues>>(schema: TSchema) => schema
     .refine(v => v.minRating === undefined || v.maxRating === undefined || v.minRating <= v.maxRating, {
@@ -100,7 +106,7 @@ export const withMediaRangeRefinements = <TSchema extends z.ZodType<RangeFilterV
     });
 
 
-export const sanitizeMediaRangeFilters = <T extends RangeFilterValues>(filters: T): T => ({
+const sanitizeMediaRangeFilters = <T extends RangeFilterValues>(filters: T): T => ({
     ...filters,
     ...(filters.minRating !== undefined && filters.maxRating !== undefined && filters.minRating > filters.maxRating && {
         minRating: undefined, maxRating: undefined,
@@ -199,6 +205,42 @@ const buildScopedMediaEntry = (mediaType: MediaType) => {
 export const scopedMediaFiltersSchema = z.strictObject(
     Object.fromEntries(ALL_MEDIA_TYPES.map(mediaType => [mediaType, buildScopedMediaEntry(mediaType)])) as Record<MediaType, ReturnType<typeof buildScopedMediaEntry>>,
 ).partial();
+
+
+export const mediaBrowseCommonFiltersSchema = z.strictObject({
+    ...commonMediaFilters,
+    mediaFilters: scopedMediaFiltersSchema,
+}).partial();
+
+export const mediaBrowseFiltersBaseSchema = mediaBrowseCommonFiltersSchema.extend({
+    page: coercedPageFieldSchema.optional(),
+    mediaType: z.enum(MediaType).optional(),
+    library: z.enum(["in", "out"]).optional(),
+    sorting: z.enum(["default", ...MEDIA_SORT_KEYS]).optional(),
+});
+
+
+export const toSafeBrowseSearch = <
+    TShape extends z.ZodRawShape,
+    TExtra extends z.ZodRawShape = Record<never, never>,
+>(schema: z.ZodObject<TShape>, extra?: TExtra) => {
+    const safeFields = Object.fromEntries(
+        Object.entries(schema.shape).map(([key, field]) => [key, (field as z.ZodType).catch(undefined)]),
+    ) as unknown as { [Key in keyof TShape]: z.ZodCatch<TShape[Key]> };
+
+    return z.object({ ...safeFields, ...extra } as typeof safeFields & TExtra).transform(sanitizeMediaRangeFilters);
+};
+
+
+export const mediaCatalogBrowseFiltersSchema = mediaBrowseFiltersBaseSchema.pick({
+    page: true, search: true, library: true, sorting: true,
+}).extend({
+    sorting: z.enum(["default", ...MEDIA_CATALOG_SORT_KEYS]).optional(),
+});
+
+export const mediaCatalogBrowseSearchSchema = toSafeBrowseSearch(
+    mediaCatalogBrowseFiltersSchema.extend({ display: mediaDisplayEnumSchema.optional() }),
+);
 
 
 export const getPersonalMetadataKeys = (mediaType: MediaType): Set<string> => {

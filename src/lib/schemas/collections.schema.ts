@@ -1,9 +1,13 @@
 import * as z from "zod";
 import {PrivacyType} from "@/lib/utils/enums";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
-import {withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
 import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
-import {mediaBrowseFiltersBaseSchema, mediaDisplayEnumSchema, toSafeBrowseSearch} from "@/lib/schemas/media-browse.schema";
+import {
+    mediaBrowseFiltersBaseSchema,
+    mediaDisplayEnumSchema,
+    toSafeBrowseSearch,
+    withMediaRangeRefinements,
+} from "@/lib/schemas/media-filters.schema";
 import {
     coercedPositiveIntFieldSchema,
     mediaTypeFieldSchema,

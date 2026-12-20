@@ -11,7 +11,6 @@ import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {isActivityFilterActive, normalizeActivityFilter} from "@/lib/utils/media/activity";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@/lib/client/components/ui/field";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
-import type {NameObj} from "@/lib/types/media-common.types";
 import type {MediaFilterSearchSource} from "@/lib/types/media-list.types";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import {searchMediaFilterOptions} from "@/lib/client/components/media/browse/filter-search";
@@ -30,12 +29,10 @@ import {
     mediaRangeFilterSchema,
     mediaRollingDateFilterSchema,
     type MediaActivityFilter,
+    type MediaBrowseFilters,
     type MediaFilterMatch,
 } from "@/lib/schemas/media-filters.schema";
-import {
-    type AdvancedBrowseFilters,
-    CLEARED_PERSONAL_FLAG_FILTERS,
-} from "@/lib/client/components/media/browse/media-filter.utils";
+import {CLEARED_PERSONAL_FLAG_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
 import {
     FilterOptionRow,
     FilterPanelHeader,
@@ -248,7 +245,7 @@ const FacetViewShell = (props: FacetViewShellProps) => {
 
 
 interface StaticFacetViewProps extends FacetViewBaseProps {
-    options: readonly NameObj[];
+    options: readonly string[];
     renderLabel?: (value: string) => string;
 }
 
@@ -257,7 +254,7 @@ export const StaticFacetView = ({ options, renderLabel, ...rest }: StaticFacetVi
     const [search, setSearch] = useState("");
     const formatName = (val: string) => renderLabel ? renderLabel(val) : val;
 
-    const allNames = [...new Set([...options.map(opt => opt.name), ...rest.selected])]
+    const allNames = [...new Set([...options, ...rest.selected])]
         .sort((a, b) => formatName(a).localeCompare(formatName(b)));
     const visible = searchMediaFilterOptions(allNames, search, renderLabel);
 
@@ -291,7 +288,7 @@ export const SearchFacetView = ({ mediaType, field, source, ...rest }: SearchFac
     });
 
     const isSearching = search.trim().length >= 2 && (isFetching || search.trim() !== debouncedSearch);
-    const results = debouncedSearch.length >= 2 ? [...new Set((data ?? []).map(item => item.name))] : [];
+    const results = debouncedSearch.length >= 2 ? [...new Set(data ?? [])] : [];
     const items = debouncedSearch.length >= 2 ? results : rest.selected;
     const lowerLabel = rest.label.toLowerCase();
 
@@ -321,8 +318,8 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
     onBack: () => void;
     onClose?: () => void;
     showRating: boolean;
-    filters: Pick<AdvancedBrowseFilters, RangeDraftKey>;
-    onApply: (patch: Partial<Pick<AdvancedBrowseFilters, RangeDraftKey>>) => void;
+    filters: Pick<MediaBrowseFilters, RangeDraftKey>;
+    onApply: (patch: Partial<Pick<MediaBrowseFilters, RangeDraftKey>>) => void;
 }) => {
     const id = useId();
     const { draft, errors, commit, update, reset, hasAny } = useDebouncedFilterFields({
@@ -576,15 +573,16 @@ export const StatusView = ({ mediaTypes, selected, onBack, onClose, onChange }: 
 };
 
 
-type FlagFilterKey = (typeof PERSONAL_FLAG_FILTERS)[number]["key"] | "hideCommon";
+type FlagFilterKey = (typeof PERSONAL_FLAG_FILTERS)[number]["key"];
+type FlagFilters = Pick<MediaBrowseFilters, FlagFilterKey> & { hideCommon?: boolean };
 
 
 export const FlagsView = ({ filters, allowHideCommon, onBack, onClose, onApply }: {
     onBack: () => void;
     onClose?: () => void;
     allowHideCommon: boolean;
-    filters: Pick<AdvancedBrowseFilters, FlagFilterKey>;
-    onApply: (patch: Partial<Pick<AdvancedBrowseFilters, FlagFilterKey>>) => void;
+    filters: FlagFilters;
+    onApply: (patch: Partial<FlagFilters>) => void;
 }) => {
     const hasFlags = PERSONAL_FLAG_FILTERS.some(row => filters[row.key] !== undefined)
         || (allowHideCommon && Boolean(filters.hideCommon));
@@ -634,7 +632,10 @@ export const FlagsView = ({ filters, allowHideCommon, onBack, onClose, onApply }
             </div>
             <PopoverResetFooter
                 hasActive={hasFlags}
-                onReset={() => onApply(CLEARED_PERSONAL_FLAG_FILTERS)}
+                onReset={() => onApply({
+                    ...CLEARED_PERSONAL_FLAG_FILTERS,
+                    ...(allowHideCommon && { hideCommon: undefined }),
+                })}
             />
         </div>
     );
@@ -648,8 +649,8 @@ type RollingDateKey = (typeof ROLLING_DATE_FILTERS)[number]["key"];
 export const RollingDatesView = ({ filters, onBack, onClose, onApply }: {
     onBack: () => void;
     onClose?: () => void;
-    filters: Pick<AdvancedBrowseFilters, RollingDateKey>;
-    onApply: (patch: Partial<Pick<AdvancedBrowseFilters, RollingDateKey>>) => void;
+    filters: Pick<MediaBrowseFilters, RollingDateKey>;
+    onApply: (patch: Partial<Pick<MediaBrowseFilters, RollingDateKey>>) => void;
 }) => {
     const id = useId();
     const { draft, errors, commit, update, reset, hasAny } = useDebouncedFilterFields({

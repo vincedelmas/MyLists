@@ -6,9 +6,12 @@ import {Button} from "@/lib/client/components/ui/button";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
-import {CLEARED_PERSONAL_COMMON_FILTERS, stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
+import {
+    CLEARED_PERSONAL_COMMON_FILTERS,
+    stripPersonalScopedFilters,
+    type MediaBrowseFilters,
+} from "@/lib/schemas/media-filters.schema";
 import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";

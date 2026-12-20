@@ -4,7 +4,7 @@ import {and, eq} from "drizzle-orm";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {GamesPlatformsEnum, MediaCategory, MediaType, PrivacyType, RoleType, Status} from "@/lib/utils/enums";
 import * as schema from "@/lib/server/database/schema";
 import {AuthorizationService, toActor} from "@/lib/server/authorization";
@@ -210,11 +210,11 @@ describe("collection and category media browsing", () => {
         expect(options).not.toHaveProperty("mediaFilters.movies.actors");
         const search = { collectionId, mediaType: MediaType.MOVIES, field: "actors" as const, query: "actor" };
         expect(collections.searchCollectionFilters(search, toActor())).toEqual([
-            { name: "Rare actor" }, { name: "Test actor" }, { name: "Test actor alternate" }, { name: "Untracked actor" },
+            "Rare actor", "Test actor", "Test actor alternate", "Untracked actor",
         ]);
-        expect(collections.searchCollectionFilters({ ...search, query: "Untracked", library: "out" }, viewer)).toEqual([{ name: "Untracked actor" }]);
+        expect(collections.searchCollectionFilters({ ...search, query: "Untracked", library: "out" }, viewer)).toEqual(["Untracked actor"]);
         expect(collections.searchCollectionFilters({ ...search, query: "Untracked", library: "in" }, viewer)).toEqual([]);
-        expect(options.mediaFilters.movies?.genres).toEqual([{ name: "Drama" }, { name: "Rare" }, { name: "Science fiction" }]);
+        expect(options.mediaFilters.movies?.genres).toEqual(["Drama", "Rare", "Science fiction"]);
         expect(options.mediaFilters.movies?.tags).toEqual([]);
         expect(CollectionsRepository.getCollectionById(collectionId)!.viewCount).toBe(before);
         expect(() => createMediaBrowseQueryParts(getServerMediaDefinition(MediaType.GAMES), {

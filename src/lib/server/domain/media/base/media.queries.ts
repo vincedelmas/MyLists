@@ -12,7 +12,7 @@ import {ReleaseCalendarItem} from "@/lib/types/release-calendar.types";
 import {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
 import {mediaTags, user, userMediaSettings} from "@/lib/server/database/schema";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
-import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
 import {createMediaBrowseQueryParts} from "@/lib/server/domain/media/base/media-browse.queries";
 import {findSimilarMedia as findSimilarMediaQuery} from "@/lib/server/domain/media/base/media-similar.queries";

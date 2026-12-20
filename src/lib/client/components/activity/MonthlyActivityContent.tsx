@@ -36,8 +36,7 @@ import {
     EMPTY_ADVANCED_FILTERS,
     pickAdvancedBrowseFilters,
     pruneFiltersForMediaTypes,
-    type MediaBrowseFilterKey,
-    type MediaBrowseFilterScope,
+    type BrowseFilterPatch,
 } from "@/lib/client/components/media/browse/media-filter.utils";
 import {
     MediaCard,
@@ -115,17 +114,9 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
         return updateFilters({ page: 1, ...next });
     };
 
-    const handleFilterRemove = (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => {
-        if (key === "mediaType") {
-            void handleFilterChange({ activeTab: "all" });
-            return;
-        }
-        if (key === "search") {
-            void handleFilterChange({ search: undefined });
-            return;
-        }
-        const { mediaType: _mt, library: _lib, hideCommon: _hc, activity: _act, ...patch } = browse.removeFilter(key, scope);
-        void handleFilterChange(patch);
+    const handleFilterRemove = (rawPatch: BrowseFilterPatch) => {
+        const { mediaType: _mt, library: _lib, hideCommon: _hc, activity: _act, ...patch } = rawPatch;
+        void handleFilterChange({ ...patch, ...("mediaType" in rawPatch && { activeTab: "all" }) });
     };
 
     const handleOccurrenceSelect = (occurrence: MonthlyActivityOccurrence) => {

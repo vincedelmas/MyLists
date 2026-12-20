@@ -54,7 +54,6 @@ export const coercedPageFieldSchema = coercedPositiveIntFieldSchema.max(MAX_PAGI
 export const optionalSearchFieldSchema = z.string().optional().catch(undefined);
 export const optionalTrimmedSearchFieldSchema = z.string().trim().optional().catch(undefined);
 export const coercedBooleanFieldSchema = z.preprocess(v => (v === "true" ? true : v === "false" ? false : v), z.boolean());
-export const optionalCoercedBooleanFieldSchema = coercedBooleanFieldSchema.optional().catch(undefined);
 export const mediaFilterNamesSchema = z.array(z.string().trim().min(1).max(MEDIA_FILTER_NAME_MAX_LENGTH)).max(MAX_MEDIA_FILTER_VALUES);
 
 export const mediaTypeApiIdSchema = z.object({

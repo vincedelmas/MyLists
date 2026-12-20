@@ -20,8 +20,6 @@ import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMed
 import {
     EMPTY_ADVANCED_FILTERS,
     pruneFiltersForMediaTypes,
-    type MediaBrowseFilterKey,
-    type MediaBrowseFilterScope,
 } from "@/lib/client/components/media/browse/media-filter.utils";
 
 
@@ -44,7 +42,7 @@ interface DynamicListViewProps<TQueryKey extends QueryKey> {
     onPageChange: (page: number) => void;
     searchSource: MediaFilterSearchSource;
     activeMediaTypes: readonly MediaType[];
-    view: { spec: DynamicListSpec; tagNames: Record<number, string> };
+    view: { spec: DynamicListSpec };
     filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, Error, BrowseFilterOptions, TQueryKey>;
 }
 
@@ -104,11 +102,6 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
         });
     };
 
-    const handleFilterRemove = (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => {
-        const { library: _library, ...patch } = browse.removeFilter(key, scope);
-        void handleFiltersChange(patch);
-    };
-
     const filterControl = canFilter ? (
         <MediaBrowseFilterMenu
             personal={true}
@@ -165,7 +158,6 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
                 <DynamicListBadges
                     spec={view.spec}
                     sortLabel={sortLabel}
-                    tagNames={view.tagNames}
                     activeMediaTypes={activeMediaTypes}
                 />
 
@@ -173,8 +165,8 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
                     total={results.total}
                     totalPages={results.pages}
                     onReset={handleFiltersReset}
-                    onRemove={handleFilterRemove}
                     filters={{ ...browse.scopedFilters, page, sorting: results.sorting }}
+                    onRemove={({ library: _library, ...patch }) => void handleFiltersChange(patch)}
                     singleMediaType={filterMediaTypes.length === 1 ? filterMediaTypes[0] : undefined}
                 />
             </section>

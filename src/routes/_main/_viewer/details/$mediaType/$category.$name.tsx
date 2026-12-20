@@ -15,9 +15,8 @@ import {mediaCategoryDetailsOptions} from "@/lib/client/react-query/query-option
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {MediaBrowseResults} from "@/lib/client/components/media/browse/MediaBrowseResults";
-import type {MediaBrowseFilterKey} from "@/lib/client/components/media/browse/media-filter.utils";
 import {MEDIA_BROWSE_LIBRARY_OPTIONS} from "@/lib/client/components/media/browse/media-browse.config";
-import {mediaCatalogBrowseSearchSchema, type MediaCatalogBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import {mediaCatalogBrowseSearchSchema, type MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$category/$name")({
@@ -59,10 +58,6 @@ function MediaCategoryPage() {
 
     const handleFilterChange = (patch: Partial<MediaCatalogBrowseFilters>) => {
         void searchInput.updateFilters({ ...patch, page: 1 });
-    };
-
-    const handleRemoveFilter = (key: MediaBrowseFilterKey) => {
-        handleFilterChange({ [key]: undefined });
     };
 
     const handleResetFilters = () => {
@@ -122,8 +117,11 @@ function MediaCategoryPage() {
                     total={apiData.total}
                     totalPages={apiData.pages}
                     onReset={handleResetFilters}
-                    onRemove={handleRemoveFilter}
                     hasCustomSort={effectiveSorting !== DEFAULT_CATEGORY_SORTING}
+                    onRemove={patch => handleFilterChange({
+                        ...("search" in patch && { search: patch.search }),
+                        ...("library" in patch && { library: patch.library }),
+                    })}
                 />
             </div>
 

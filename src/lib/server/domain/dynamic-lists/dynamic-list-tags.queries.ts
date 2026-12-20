@@ -6,73 +6,70 @@ import {dynamicLists, mediaTags} from "@/lib/server/database/schema";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 
 
-export const getDynamicListTagNames = (userId: number, specs: DynamicListSpec[]): Record<number, string> => {
+export const assertDynamicListTagsOwned = (userId: number, specs: readonly DynamicListSpec[]) => {
     const references = specs.flatMap(spec => Object.entries(spec.filters.mediaFilters ?? {})
-        .flatMap(([mediaType, filters]) => (filters.tagRules ?? [])
-            .flatMap(rule => [...(rule.tags ?? []), ...(rule.excludeTags ?? [])].map(id => ({ id, mediaType }))),
-        ));
+        .flatMap(([mediaType, entry]) => (entry?.tags ?? []).map(name => ({ mediaType: mediaType as MediaType, name }))));
 
-    if (!references.length) {
-        return {};
-    }
+    if (!references.length) return;
 
-    const tags = getDbClient()
-        .select({
-            id: mediaTags.id,
-            name: mediaTags.name,
-            mediaType: mediaTags.mediaType,
-        })
+    const owned = getDbClient()
+        .select({ name: mediaTags.name, mediaType: mediaTags.mediaType })
         .from(mediaTags)
         .where(and(
             eq(mediaTags.userId, userId),
-            inArray(mediaTags.id, [...new Set(references.map(tag => tag.id))])
-        )).all();
+            inArray(mediaTags.name, [...new Set(references.map(ref => ref.name))]),
+        ))
+        .all();
 
-    const byId = new Map(tags.map(tag => [tag.id, tag]));
+    const ownedSet = new Set(owned.map(tag => `${tag.mediaType}\0${tag.name}`));
 
-    if (references.some(tag => byId.get(tag.id)?.mediaType !== tag.mediaType)) {
+    if (references.some(ref => !ownedSet.has(`${ref.mediaType}\0${ref.name}`))) {
         throw new FormattedError("Choose tags from your own tracking list for this media type.");
     }
-
-    return Object.fromEntries(tags.map(tag => [tag.id, tag.name]));
 };
 
 
-// Called in tag deletion transaction, JSON references can't use foreign-key cascades
-export const removeDynamicListTagReferences = (userId: number, mediaType: MediaType, tagIds: number[]) => {
+// Called inside tag rename/delete transactions since JSON tag references can't use foreign-key cascades
+export const syncDynamicListTagName = (userId: number, mediaType: MediaType, oldName: string, newName?: string) => {
     const db = getDbClient();
-    const deleted = new Set(tagIds);
-
     const lists = db
-        .select({
-            id: dynamicLists.id,
-            spec: dynamicLists.spec,
-        }).from(dynamicLists)
+        .select({ id: dynamicLists.id, spec: dynamicLists.spec })
+        .from(dynamicLists)
         .where(eq(dynamicLists.userId, userId))
         .all();
 
     for (const { id, spec } of lists) {
-        const filters = spec.filters.mediaFilters?.[mediaType];
+        const entry = spec.filters.mediaFilters?.[mediaType];
+        if (!entry?.tags?.includes(oldName)) continue;
 
-        if (!filters?.tagRules?.some(rule => [...(rule.tags ?? []), ...(rule.excludeTags ?? [])].some(tagId => deleted.has(tagId)))) {
-            continue;
+        const nextTags = [...new Set(entry.tags.flatMap(name => (name === oldName ? (newName ? [newName] : []) : [name])))];
+        const { tags: _oldTags, tagsMatch, ...restEntry } = entry;
+        const nextEntry = {
+            ...restEntry,
+            ...(nextTags.length > 0 && { tags: nextTags }),
+            ...(nextTags.length > 0 && tagsMatch === "all" && { tagsMatch }),
+        };
+
+        const nextMediaFilters = { ...spec.filters.mediaFilters };
+        if (Object.keys(nextEntry).length > 0) {
+            nextMediaFilters[mediaType] = nextEntry;
+        }
+        else {
+            delete nextMediaFilters[mediaType];
         }
 
-        const tagRules = filters.tagRules.map(rule => ({
-            ...rule,
-            tags: rule.tags?.filter(tagId => !deleted.has(tagId)),
-            excludeTags: rule.excludeTags?.filter(tagId => !deleted.has(tagId)),
-        })).filter(rule => rule.tags?.length || rule.excludeTags?.length);
+        const { mediaFilters: _oldMediaFilters, ...restFilters } = spec.filters;
+        const nextSpec: DynamicListSpec = {
+            ...spec,
+            filters: {
+                ...restFilters,
+                ...(Object.keys(nextMediaFilters).length > 0 && { mediaFilters: nextMediaFilters }),
+            },
+        };
 
         db.update(dynamicLists)
-            .set({
-                spec: {
-                    ...spec, filters: {
-                        ...spec.filters, mediaFilters: { ...spec.filters.mediaFilters, [mediaType]: { ...filters, tagRules } }
-                    }
-                },
-                updatedAt: new Date().toISOString(),
-            }).where(eq(dynamicLists.id, id))
+            .set({ spec: nextSpec, updatedAt: new Date().toISOString() })
+            .where(eq(dynamicLists.id, id))
             .run();
     }
 };

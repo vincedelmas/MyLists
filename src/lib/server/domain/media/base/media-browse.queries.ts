@@ -1,7 +1,7 @@
 import type {Status} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getImageUrl} from "@/lib/server/core/images/image-url";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import {createMediaSortOrder} from "@/lib/server/domain/media/base/media-sorting.queries";

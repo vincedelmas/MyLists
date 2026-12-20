@@ -6,7 +6,7 @@ import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {CollectionItemInput} from "@/lib/types/collections.types";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {DenialReason, MediaType, PrivacyType} from "@/lib/utils/enums";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {FormattedError, UnauthorizedError} from "@/lib/utils/error-classes";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";

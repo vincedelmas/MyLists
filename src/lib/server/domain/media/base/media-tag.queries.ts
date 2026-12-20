@@ -5,7 +5,7 @@ import type {Tag} from "@/lib/types/media-common.types";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import type {AnyServerMediaDefinition} from "@/lib/media-definitions/base/media.definition.server";
-import {removeDynamicListTagReferences} from "@/lib/server/domain/dynamic-lists/dynamic-list-tags.queries";
+import {syncDynamicListTagName} from "@/lib/server/domain/dynamic-lists/dynamic-list-tags.queries";
 
 
 export const getMediaTagNames = (mediaType: MediaType, userId: number) => {
@@ -76,16 +76,22 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         throw new FormattedError("A tag with this name already exists.");
                     }
 
-                    return db
+                    const renamed = db
                         .update(mediaTags)
                         .set({ name: tag.name })
                         .where(and(owner, eq(mediaTags.name, tag.oldName!)))
                         .returning({ name: mediaTags.name })
                         .get();
+
+                    if (renamed) {
+                        syncDynamicListTagName(userId, mediaType, tag.oldName!, tag.name);
+                    }
+
+                    return renamed;
                 }
 
                 const identity = db
-                    .select({ id: mediaTags.id })
+                    .select({ id: mediaTags.id, name: mediaTags.name })
                     .from(mediaTags)
                     .where(and(owner, eq(mediaTags.name, tag.name)))
                     .get();
@@ -104,7 +110,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         .where(eq(mediaTags.id, identity.id))
                         .run();
 
-                    removeDynamicListTagReferences(userId, mediaType, [identity.id]);
+                    syncDynamicListTagName(userId, mediaType, identity.name);
                 }
             });
         },

@@ -1,7 +1,7 @@
 import {MediaType} from "@/lib/utils/enums";
 import {CommunitySearch} from "@/lib/schemas";
 import {queryOptions} from "@tanstack/react-query";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {
     getCollectionFilters,
     getCommunityCollections,

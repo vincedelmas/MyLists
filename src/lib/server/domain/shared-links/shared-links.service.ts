@@ -6,7 +6,7 @@ import {capitalize} from "@/lib/utils/formatting/text";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
-import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
+import {CLEARED_PERSONAL_COMMON_FILTERS, stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import type {MediaListDataByType} from "@/lib/server/domain/media/media-list.types";
@@ -176,16 +176,7 @@ export class SharedLinksService {
                 ) as DynamicListSpec["filters"]["mediaFilters"]
                 : undefined;
 
-            const activeTagIds = new Set(
-                Object.values(activeMediaFilters ?? {})
-                    .flatMap(entry => entry.tagRules ?? [])
-                    .flatMap(rule => [...(rule.tags ?? []), ...(rule.excludeTags ?? [])]),
-            );
-
             const publicView = {
-                tagNames: Object.fromEntries(
-                    Object.entries(resolved.view.tagNames).filter(([id]) => activeTagIds.has(Number(id))),
-                ),
                 spec: {
                     ...resolved.view.spec,
                     filters: {
@@ -213,16 +204,14 @@ export class SharedLinksService {
             ? filters.sorting
             : undefined;
 
+        const { display: _display, ...collectionFilters } = filters;
         const results = await this.collectionsRepository.getPaginatedCollectionItems(
             resolved.collection.id,
             resolved.collection.mediaTypes,
             {
-                page: filters.page,
+                ...collectionFilters,
+                ...CLEARED_PERSONAL_COMMON_FILTERS,
                 sorting: validSort,
-                search: filters.search,
-                mediaType: filters.mediaType,
-                minReleaseYear: filters.minReleaseYear,
-                maxReleaseYear: filters.maxReleaseYear,
                 mediaFilters: stripPersonalScopedFilters(filters.mediaFilters),
             },
         );

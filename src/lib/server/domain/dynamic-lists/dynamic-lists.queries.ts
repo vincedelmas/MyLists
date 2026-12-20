@@ -2,13 +2,11 @@ import {MediaType} from "@/lib/utils/enums";
 import {and, eq, inArray, sql, type SQL} from "drizzle-orm";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {getImageUrl} from "@/lib/server/core/images/image-url";
-import type {IdNamePair, NameObj} from "@/lib/types/media-common.types";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import {getDynamicListTagNames} from "./dynamic-list-tags.queries";
+import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
 import {createDynamicListSources} from "./dynamic-list-sources.queries";
-import type {ScopedMediaFilterOptions} from "@/lib/types/media-list.types";
+import {user, userMediaSettings} from "@/lib/server/database/schema";
 import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
-import {mediaTags, user, userMediaSettings} from "@/lib/server/database/schema";
 import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import type {MediaListDataByType} from "@/lib/server/domain/media/media-list.types";
 import {getMediaListSelection} from "@/lib/server/domain/media/base/media-list.queries";
@@ -16,9 +14,6 @@ import {getServerMediaDefinition} from "@/lib/media-definitions/definition.regis
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {
     collectStaticMediaFilterOptions,
-    getAvailableActivityYears,
-    getEmptyMediaMetadataFilterOptions,
-    getMediaMetadataFilterOptions,
     searchMediaMetadataFilterOptions,
 } from "@/lib/server/domain/media/base/media-filters.queries";
 
@@ -41,20 +36,6 @@ type DynamicListQueryOptions = {
 };
 
 
-const mergeDistinctNamesNocase = (lists: Iterable<readonly NameObj[]>) => {
-    const names = new Set<string>();
-    for (const list of lists) {
-        for (const item of list) names.add(item.name);
-    }
-    const foldAscii = (value: string) => value.replace(/[A-Z]/g, ch => ch.toLowerCase());
-    return [...names].sort((a, b) => {
-        const af = foldAscii(a);
-        const bf = foldAscii(b);
-        return af < bf ? -1 : af > bf ? 1 : 0;
-    });
-};
-
-
 const getAvailableDynamicListMediaTypes = (sources: readonly { mediaType: MediaType; baseQuery: SQL }[]) => {
     if (sources.length === 0) return [];
     return getDbClient().all<{ mediaType: MediaType }>(sql`
@@ -74,7 +55,8 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
 }: DynamicListQueryOptions & { perPage?: number } = {}) => {
     const browseFilters = runtimeFilters ?? {};
     const mediaTypes = spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes;
-    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), {
+    assertDynamicListTagsOwned(userId, [spec]);
+    const sources = createDynamicListSources(userId, spec, {
         now: new Date(), viewerId, filters: runtimeFilters,
     });
     let sortKey = browseFilters.sorting && browseFilters.sorting !== "default" ? browseFilters.sorting : undefined;
@@ -133,7 +115,7 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
 
 
 export const getDynamicListFilterOptions = (userId: number, spec: DynamicListSpec) => {
-    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), { now: new Date() });
+    const sources = createDynamicListSources(userId, spec, { now: new Date() });
     const availableTypeSet = new Set(getAvailableDynamicListMediaTypes(sources));
 
     return collectStaticMediaFilterOptions({
@@ -154,7 +136,7 @@ export const searchDynamicListFilters = (
     spec: DynamicListSpec,
     { mediaType, field, query }: { mediaType: MediaType; field: MediaMetadataFilterKey; query: string },
 ) => {
-    const sources = createDynamicListSources(userId, spec, getDynamicListTagNames(userId, [spec]), { now: new Date() });
+    const sources = createDynamicListSources(userId, spec, { now: new Date() });
     const source = sources.find(item => item.mediaType === mediaType);
     if (!source) return [];
 
@@ -213,15 +195,14 @@ type DynamicListSummary = {
 
 export const getDynamicListSummaries = (userId: number, views: { id: number; spec: DynamicListSpec }[], { includeCovers = true } = {}) => {
     const summaries = new Map<number, DynamicListSummary>();
-    const tagNames = getDynamicListTagNames(userId, views.map(view => view.spec));
-
+    assertDynamicListTagsOwned(userId, views.map(view => view.spec));
     const db = getDbClient();
     const now = new Date();
 
     // Bound compound SELECTs and parameters even when filtering a large directory of views.
     for (let offset = 0; offset < views.length; offset += 8) {
         const batch = views.slice(offset, offset + 8).map(view => ({
-            ...view, sources: createDynamicListSources(userId, view.spec, tagNames, { now }),
+            ...view, sources: createDynamicListSources(userId, view.spec, { now }),
         }));
 
         for (const view of batch) {
@@ -288,50 +269,19 @@ export const getDynamicListEditorFilterOptions = (userId: number, selectedTypes:
             .map(row => row.mediaType),
     );
 
-    const mediaFilters: ScopedMediaFilterOptions<IdNamePair> = {};
-    const genreLists: { name: string }[][] = [];
-    const activitySources: { mediaType: MediaType; mediaIds: SQL }[] = [];
-
-    for (const mediaType of mediaTypes) {
-        const definition = getServerMediaDefinition(mediaType).repository;
-        if (!activeTypes.has(mediaType)) {
-            mediaFilters[mediaType] = {
-                ...getEmptyMediaMetadataFilterOptions(definition, true),
-                genres: [],
-                tags: [],
+    return collectStaticMediaFilterOptions({
+        userId,
+        allUserTags: true,
+        includeActivityYears: true,
+        sources: mediaTypes.map(mediaType => {
+            const definition = getServerMediaDefinition(mediaType).repository;
+            const { listTable } = definition.tables;
+            return {
+                mediaType,
+                definition,
+                empty: !activeTypes.has(mediaType),
+                mediaIds: sql`SELECT ${listTable.mediaId} FROM ${listTable} WHERE ${listTable.userId} = ${userId}`,
             };
-            continue;
-        }
-
-        const { listTable, genreTable } = definition.tables;
-        const ownedList = sql`SELECT ${listTable.mediaId} FROM ${listTable} WHERE ${listTable.userId} = ${userId}`;
-        activitySources.push({ mediaType, mediaIds: ownedList });
-
-        const genres = db.all<{ name: string }>(sql`
-            SELECT DISTINCT ${genreTable.name} AS "name"
-            FROM ${genreTable}
-            WHERE ${genreTable.mediaId} IN (${ownedList})
-            ORDER BY "name" COLLATE NOCASE
-        `);
-
-        const tags = db.all<{ id: number; name: string }>(sql`
-            SELECT ${mediaTags.id} AS "id", ${mediaTags.name} AS "name"
-            FROM ${mediaTags}
-            WHERE ${mediaTags.userId} = ${userId} AND ${mediaTags.mediaType} = ${mediaType}
-            ORDER BY "name" COLLATE NOCASE
-        `);
-
-        genreLists.push(genres);
-        mediaFilters[mediaType] = {
-            ...getMediaMetadataFilterOptions(definition, { mediaIds: ownedList, userId }),
-            tags,
-            genres,
-        };
-    }
-
-    return {
-        mediaFilters,
-        genres: mergeDistinctNamesNocase(genreLists),
-        activityYears: getAvailableActivityYears(userId, activitySources),
-    };
+        }),
+    });
 };

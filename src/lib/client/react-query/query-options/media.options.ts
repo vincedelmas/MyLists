@@ -9,7 +9,7 @@ import {getCollectionSearchFilters} from "@/lib/server/functions/collections";
 import {getSharedListSearchFilters} from "@/lib/server/functions/shared-links";
 import {getReleaseCalendarMedia} from "@/lib/server/functions/release-calendar";
 import {getDynamicListSearchFilters} from "@/lib/server/functions/dynamic-lists";
-import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-browse.schema";
+import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import {getMonthlyActivityFilterSearch} from "@/lib/server/functions/user-monthly-activity";
 import {

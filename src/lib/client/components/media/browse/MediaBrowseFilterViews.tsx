@@ -1,73 +1,118 @@
+import type * as z from "zod";
 import {useQuery} from "@tanstack/react-query";
 import {type ReactNode, useId, useState} from "react";
-import type {MediaType} from "@/lib/utils/enums";
+import {getThemeColor} from "@/lib/client/theme";
+import type {MediaType, Status} from "@/lib/utils/enums";
 import {Input} from "@/lib/client/components/ui/input";
 import {Spinner} from "@/lib/client/components/ui/spinner";
-import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import {useSyncedDraft} from "@/lib/client/hooks/use-synced-draft";
 import {useDebounce, useDebounceCallback} from "@/lib/client/hooks/use-debounce";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
+import {isActivityFilterActive, normalizeActivityFilter} from "@/lib/utils/media/activity";
 import {Field, FieldDescription, FieldError, FieldLabel} from "@/lib/client/components/ui/field";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
-import type {NameObj} from "@/lib/types/media-common.types";
 import type {MediaFilterSearchSource} from "@/lib/types/media-list.types";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import {searchMediaFilterOptions} from "@/lib/client/components/media/browse/filter-search";
 import {mediaFilterSearchOptions} from "@/lib/client/react-query/query-options/media.options";
-import {MAX_MEDIA_FILTER_VALUES, MEDIA_FILTER_NAME_MAX_LENGTH, MEDIA_RATING_MAX, MEDIA_RATING_MIN} from "@/lib/utils/constants";
-import {mediaRangeFilterSchema, type MediaActivityFilter, type MediaFilterMatch} from "@/lib/schemas/media-filters.schema";
-import {type AdvancedBrowseFilters, parseOptionalNumber, toggleFacetValue} from "@/lib/client/components/media/browse/media-filter.utils";
+import {getAvailableMediaStatuses, PERSONAL_FLAG_FILTERS, ROLLING_DATE_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
 import {
-    ActivityMonthInputs,
+    DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
+    DYNAMIC_LIST_MIN_RELATIVE_MONTHS,
+    MAX_MEDIA_FILTER_VALUES,
+    MEDIA_FILTER_NAME_MAX_LENGTH,
+    MEDIA_RATING_MAX,
+    MEDIA_RATING_MIN,
+} from "@/lib/utils/constants";
+import {
+    mediaActivityFilterSchema,
+    mediaRangeFilterSchema,
+    mediaRollingDateFilterSchema,
+    type MediaActivityFilter,
+    type MediaBrowseFilters,
+    type MediaFilterMatch,
+} from "@/lib/schemas/media-filters.schema";
+import {CLEARED_PERSONAL_FLAG_FILTERS} from "@/lib/client/components/media/browse/media-filter.utils";
+import {
     FilterOptionRow,
     FilterPanelHeader,
     PopoverResetFooter,
-    useActivityFilterState,
 } from "@/lib/client/components/media/browse/FilterPrimitives";
 
 
 const SEGMENT_BRAND_CLASS = "h-6 px-2 text-[11px] text-muted-foreground aria-pressed:border-brand/45 aria-pressed:bg-brand/12 " +
     "aria-pressed:text-brand max-sm:h-10 max-sm:group-data-[spacing=0]/toggle-group:px-3 max-sm:text-sm";
 
+const SEGMENT_NEUTRAL_CLASS = "h-6 px-2 text-[11px] text-muted-foreground aria-pressed:border-border aria-pressed:bg-muted " +
+    "aria-pressed:text-foreground max-sm:h-10 max-sm:group-data-[spacing=0]/toggle-group:px-3 max-sm:text-sm";
 
-interface FacetLogicFooterProps {
-    label: string;
-    hasActive: boolean;
-    multiValue: boolean;
-    onReset: () => void;
-    match: MediaFilterMatch;
-    onMatchChange?: (match: MediaFilterMatch) => void;
-}
+const SEGMENT_DESTRUCTIVE_CLASS = "h-6 px-2 text-[11px] text-muted-foreground aria-pressed:border-destructive/45 " +
+    "aria-pressed:bg-destructive/12 aria-pressed:text-destructive max-sm:h-10 max-sm:group-data-[spacing=0]/toggle-group:px-3 max-sm:text-sm";
 
 
-const FacetLogicFooter = ({ label, multiValue, match, hasActive, onMatchChange, onReset }: FacetLogicFooterProps) => (
-    <PopoverResetFooter
-        onReset={onReset}
-        hasActive={hasActive}
-        leading={multiValue && onMatchChange ?
-            <div className="flex items-center gap-2">
-                <span className="text-[11px] text-muted-foreground max-sm:text-sm">Match</span>
-                <ToggleGroup
-                    size="sm"
-                    spacing={0}
-                    value={[match]}
-                    variant="outline"
-                    disabled={!hasActive}
-                    aria-label={`${label} matching mode`}
-                    onValueChange={vals => vals[0] && onMatchChange(vals[0] as MediaFilterMatch)}
-                >
-                    <ToggleGroupItem value="any" className={SEGMENT_BRAND_CLASS}>
-                        Any (OR)
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="all" className={SEGMENT_BRAND_CLASS}>
-                        All (AND)
-                    </ToggleGroupItem>
-                </ToggleGroup>
-            </div>
-            : undefined
+const parseOptionalNumber = (raw: string) => {
+    if (raw.trim() === "") return undefined;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : Number.NaN;
+};
+
+
+const useDebouncedFilterFields = <TKey extends string, TValue>({
+    keys, schema, values, format, parse, onApply,
+}: {
+    keys: readonly TKey[];
+    schema: z.ZodType;
+    values: Partial<Record<TKey, TValue>>;
+    format: (value: TValue | undefined) => string;
+    parse: (raw: string) => TValue | undefined;
+    onApply: (patch: Partial<Record<TKey, TValue>>) => void;
+}) => {
+    const buildKey = (record: Partial<Record<TKey, TValue>>) => `|${keys.map(key => format(record[key])).join("|")}`;
+    const committedKey = buildKey(values);
+
+    const { draft, setDraft } = useSyncedDraft(committedKey, () => ({
+        pending: false,
+        ...Object.fromEntries(keys.map(key => [key, format(values[key])])),
+    }) as { pending: boolean } & Record<TKey, string>);
+
+    const nextPatch = Object.fromEntries(keys.map(key => [key, parse(draft[key])])) as Partial<Record<TKey, TValue>>;
+    const parsed = schema.safeParse(nextPatch);
+    const errors: Partial<Record<TKey, string>> = {};
+    if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+            const key = issue.path[0] as TKey | undefined;
+            if (key && !errors[key]) errors[key] = issue.message;
         }
-    />
-);
+    }
+
+    const draftKey = buildKey(nextPatch);
+
+    const commit = () => {
+        if (!draft.pending || !parsed.success) return;
+        setDraft(curr => ({ ...curr, pending: false }), draftKey);
+        if (draftKey !== committedKey) onApply(nextPatch);
+    };
+
+    useDebounceCallback(draft.pending ? draftKey : null, 400, commit);
+
+    const update = (key: TKey, raw: string) => {
+        setDraft(curr => ({ ...curr, [key]: raw, pending: true }));
+    };
+
+    const reset = () => {
+        setDraft({ pending: false, ...Object.fromEntries(keys.map(key => [key, ""])) } as typeof draft, buildKey({}));
+        onApply(Object.fromEntries(keys.map(key => [key, undefined])) as Partial<Record<TKey, TValue>>);
+    };
+
+    return {
+        draft,
+        errors,
+        commit,
+        update,
+        reset,
+        hasAny: keys.some(key => draft[key].trim() !== ""),
+    };
+};
 
 
 interface FacetViewBaseProps {
@@ -76,7 +121,7 @@ interface FacetViewBaseProps {
     isMobile: boolean;
     selected: string[];
     onBack: () => void;
-    onClose: () => void;
+    onClose?: () => void;
     multiValue: boolean;
     onReset: () => void;
     match: MediaFilterMatch;
@@ -107,8 +152,12 @@ const FacetViewShell = (props: FacetViewShellProps) => {
     const atLimit = selected.length >= MAX_MEDIA_FILTER_VALUES;
 
     const handleToggle = (value: string) => {
-        const next = toggleFacetValue(selected, value);
-        if (next) onChange(next);
+        if (selected.includes(value)) {
+            onChange(selected.filter(item => item !== value));
+        }
+        else if (!atLimit) {
+            onChange([...selected, value]);
+        }
     };
 
     return (
@@ -164,13 +213,31 @@ const FacetViewShell = (props: FacetViewShellProps) => {
                 </p>
             }
 
-            <FacetLogicFooter
-                label={label}
-                match={match}
+            <PopoverResetFooter
                 onReset={onReset}
-                multiValue={multiValue}
-                onMatchChange={onMatchChange}
                 hasActive={selected.length > 0}
+                leading={multiValue && onMatchChange ?
+                    <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-muted-foreground max-sm:text-sm">Match</span>
+                        <ToggleGroup
+                            size="sm"
+                            spacing={0}
+                            value={[match]}
+                            variant="outline"
+                            disabled={selected.length === 0}
+                            aria-label={`${label} matching mode`}
+                            onValueChange={vals => vals[0] && onMatchChange(vals[0] as MediaFilterMatch)}
+                        >
+                            <ToggleGroupItem value="any" className={SEGMENT_BRAND_CLASS}>
+                                Any (OR)
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="all" className={SEGMENT_BRAND_CLASS}>
+                                All (AND)
+                            </ToggleGroupItem>
+                        </ToggleGroup>
+                    </div>
+                    : undefined
+                }
             />
         </div>
     );
@@ -178,7 +245,7 @@ const FacetViewShell = (props: FacetViewShellProps) => {
 
 
 interface StaticFacetViewProps extends FacetViewBaseProps {
-    options: readonly NameObj[];
+    options: readonly string[];
     renderLabel?: (value: string) => string;
 }
 
@@ -187,7 +254,7 @@ export const StaticFacetView = ({ options, renderLabel, ...rest }: StaticFacetVi
     const [search, setSearch] = useState("");
     const formatName = (val: string) => renderLabel ? renderLabel(val) : val;
 
-    const allNames = [...new Set([...options.map(opt => opt.name), ...rest.selected])]
+    const allNames = [...new Set([...options, ...rest.selected])]
         .sort((a, b) => formatName(a).localeCompare(formatName(b)));
     const visible = searchMediaFilterOptions(allNames, search, renderLabel);
 
@@ -221,7 +288,7 @@ export const SearchFacetView = ({ mediaType, field, source, ...rest }: SearchFac
     });
 
     const isSearching = search.trim().length >= 2 && (isFetching || search.trim() !== debouncedSearch);
-    const results = debouncedSearch.length >= 2 ? [...new Set((data ?? []).map(item => item.name))] : [];
+    const results = debouncedSearch.length >= 2 ? [...new Set(data ?? [])] : [];
     const items = debouncedSearch.length >= 2 ? results : rest.selected;
     const lowerLabel = rest.label.toLowerCase();
 
@@ -243,82 +310,41 @@ export const SearchFacetView = ({ mediaType, field, source, ...rest }: SearchFac
 };
 
 
-type RangeDraftKey = "minRating" | "maxRating" | "minReleaseYear" | "maxReleaseYear";
+const RANGE_KEYS = ["minRating", "maxRating", "minReleaseYear", "maxReleaseYear"] as const;
+type RangeDraftKey = (typeof RANGE_KEYS)[number];
 
 
 export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
     onBack: () => void;
-    onClose: () => void;
+    onClose?: () => void;
     showRating: boolean;
-    filters: AdvancedBrowseFilters;
-    onApply: (patch: Partial<AdvancedBrowseFilters>) => void;
+    filters: Pick<MediaBrowseFilters, RangeDraftKey>;
+    onApply: (patch: Partial<Pick<MediaBrowseFilters, RangeDraftKey>>) => void;
 }) => {
     const id = useId();
-    const committedKey = `${filters.minRating ?? ""}|${filters.maxRating ?? ""}|${filters.minReleaseYear ?? ""}|${filters.maxReleaseYear ?? ""}`;
-    const formatNum = (val: number | undefined) => (val !== undefined ? String(val) : "");
-
-    const { draft, setDraft } = useSyncedDraft(committedKey, () => ({
-        pending: false,
-        minRating: formatNum(filters.minRating),
-        maxRating: formatNum(filters.maxRating),
-        minReleaseYear: formatNum(filters.minReleaseYear),
-        maxReleaseYear: formatNum(filters.maxReleaseYear),
-    }));
-
-    const nextPatch = {
-        minRating: parseOptionalNumber(draft.minRating),
-        maxRating: parseOptionalNumber(draft.maxRating),
-        minReleaseYear: parseOptionalNumber(draft.minReleaseYear),
-        maxReleaseYear: parseOptionalNumber(draft.maxReleaseYear),
-    };
-
-    const parsed = mediaRangeFilterSchema.safeParse(nextPatch);
-    const errors: Partial<Record<RangeDraftKey, string>> = {};
-    if (!parsed.success) {
-        for (const issue of parsed.error.issues) {
-            const key = issue.path[0] as RangeDraftKey | undefined;
-            if (key && !errors[key]) errors[key] = issue.message;
-        }
-    }
-
-    const draftKey = `${nextPatch.minRating ?? ""}|${nextPatch.maxRating ?? ""}|${nextPatch.minReleaseYear ?? ""}|${nextPatch.maxReleaseYear ?? ""}`;
-
-    const commitDraft = () => {
-        if (!draft.pending || !parsed.success) return;
-        setDraft(curr => ({ ...curr, pending: false }), draftKey);
-        if (draftKey !== committedKey) {
-            onApply(nextPatch);
-        }
-    };
-
-    useDebounceCallback(draft.pending ? draftKey : null, 400, commitDraft);
-
-    const update = (patch: Partial<Record<RangeDraftKey, string>>) => {
-        setDraft(curr => ({ ...curr, ...patch, pending: true }));
-    };
-
-    const hasAny = draft.minRating.trim() !== ""
-        || draft.maxRating.trim() !== ""
-        || draft.minReleaseYear.trim() !== ""
-        || draft.maxReleaseYear.trim() !== "";
+    const { draft, errors, commit, update, reset, hasAny } = useDebouncedFilterFields({
+        keys: RANGE_KEYS,
+        values: filters,
+        onApply,
+        parse: parseOptionalNumber,
+        schema: mediaRangeFilterSchema,
+        format: val => (val !== undefined ? String(val) : ""),
+    });
 
     const sections: {
         title: string;
         inputMode: "decimal" | "numeric";
-        min: { key: RangeDraftKey; label: string };
-        max: { key: RangeDraftKey; label: string };
+        fields: { key: RangeDraftKey; label: string }[];
     }[] = [
         ...(showRating ? [{
             title: `Rating (${MEDIA_RATING_MIN}–${MEDIA_RATING_MAX})`,
             inputMode: "decimal" as const,
-            min: { key: "minRating" as const, label: "Min" },
-            max: { key: "maxRating" as const, label: "Max" },
+            fields: [{ key: "minRating" as const, label: "Min" }, { key: "maxRating" as const, label: "Max" }],
         }] : []),
         {
             title: "Release year",
             inputMode: "numeric" as const,
-            min: { key: "minReleaseYear" as const, label: "From" },
-            max: { key: "maxReleaseYear" as const, label: "To" },
+            fields: [{ key: "minReleaseYear" as const, label: "From" }, { key: "maxReleaseYear" as const, label: "To" }],
         },
     ];
 
@@ -326,15 +352,15 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
         <div className="flex min-h-0 flex-1 flex-col">
             <FilterPanelHeader
                 label={showRating ? "Rating & release year" : "Release year"}
-                onBack={() => { commitDraft(); onBack(); }}
-                onClose={() => { commitDraft(); onClose(); }}
+                onBack={() => { commit(); onBack(); }}
+                onClose={onClose ? () => { commit(); onClose(); } : undefined}
             />
             <div className="scrollbar-thin flex flex-col gap-3.5 overflow-y-auto p-3 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-6 max-sm:p-4">
                 {sections.map(section =>
                     <div key={section.title} className="flex flex-col gap-1.5 max-sm:gap-2.5">
                         <span className="text-xs font-medium text-foreground max-sm:text-base">{section.title}</span>
                         <div className="grid grid-cols-2 gap-2 max-sm:gap-3">
-                            {[section.min, section.max].map(field =>
+                            {section.fields.map(field =>
                                 <Field key={field.key} data-invalid={!!errors[field.key]}>
                                     <FieldLabel htmlFor={`${id}-${field.key}`} className="text-[11px] text-muted-foreground max-sm:text-sm">
                                         {field.label}
@@ -342,14 +368,14 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
                                     <Input
                                         type="text"
                                         placeholder="Any"
-                                        onBlur={commitDraft}
+                                        onBlur={commit}
                                         id={`${id}-${field.key}`}
                                         value={draft[field.key]}
                                         className="max-sm:h-11"
                                         inputMode={section.inputMode}
                                         aria-invalid={!!errors[field.key]}
-                                        onChange={ev => update({ [field.key]: ev.target.value })}
-                                        onKeyDown={ev => (ev.key === "Enter" || ev.key === "Escape") && commitDraft()}
+                                        onChange={ev => update(field.key, ev.target.value)}
+                                        onKeyDown={ev => (ev.key === "Enter" || ev.key === "Escape") && commit()}
                                     />
                                     <FieldError>{errors[field.key]}</FieldError>
                                 </Field>
@@ -359,13 +385,7 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
                 )}
             </div>
 
-            <PopoverResetFooter
-                hasActive={hasAny}
-                onReset={() => {
-                    setDraft({ pending: false, minRating: "", maxRating: "", minReleaseYear: "", maxReleaseYear: "" }, "|||");
-                    onApply({ minRating: undefined, maxRating: undefined, minReleaseYear: undefined, maxReleaseYear: undefined });
-                }}
-            />
+            <PopoverResetFooter hasActive={hasAny} onReset={reset}/>
         </div>
     );
 };
@@ -373,16 +393,74 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
 
 export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, onClose, onApply }: {
     onBack: () => void;
-    onClose: () => void;
+    onClose?: () => void;
     errorBanner?: ReactNode;
     value?: MediaActivityFilter;
     availableYears?: readonly number[];
     onApply: (activity: MediaActivityFilter | undefined) => void;
 }) => {
     const id = useId();
-    const {
-        years, draft, startMonthError, endMonthError, customActive, selectYear, toggleCustomRange, updateMonths, reset,
-    } = useActivityFilterState({ value, availableYears, onChange: onApply });
+    const hasMonthRange = Boolean(value?.startMonth || value?.endMonth);
+    const committedKey = `${value?.year ?? ""}|${value?.startMonth ?? ""}|${value?.endMonth ?? ""}`;
+
+    const { draft, setDraft } = useSyncedDraft(committedKey, () => ({
+        showCustom: hasMonthRange,
+        endMonth: value?.endMonth ?? "",
+        startMonth: value?.startMonth ?? "",
+    }));
+
+    const years = [...new Set([
+        ...(value?.year !== undefined ? [value.year] : []),
+        ...availableYears,
+        ...(availableYears.length === 0 ? [new Date().getFullYear()] : []),
+    ])].sort((a, b) => b - a);
+
+    const customActive = draft.showCustom || hasMonthRange;
+    const parsed = customActive && (draft.startMonth || draft.endMonth)
+        ? mediaActivityFilterSchema.safeParse({
+            ...(draft.startMonth && { startMonth: draft.startMonth }),
+            ...(draft.endMonth && { endMonth: draft.endMonth }),
+        })
+        : null;
+
+    const startMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "startMonth")?.message : undefined;
+    const endMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "endMonth")?.message : undefined;
+
+    const selectYear = (year: number | undefined) => {
+        setDraft({ showCustom: false, startMonth: "", endMonth: "" }, `${year ?? ""}||`);
+        onApply(year !== undefined ? { year } : undefined);
+    };
+
+    const updateMonths = (startMonth: string, endMonth: string) => {
+        const next = normalizeActivityFilter({
+            ...(startMonth && { startMonth }),
+            ...(endMonth && { endMonth }),
+        });
+
+        if (!next) {
+            setDraft({ showCustom: true, startMonth, endMonth }, "||");
+            onApply(undefined);
+            return;
+        }
+
+        const validated = mediaActivityFilterSchema.safeParse(next);
+        if (validated.success) {
+            setDraft({ showCustom: true, startMonth, endMonth }, `|${validated.data.startMonth ?? ""}|${validated.data.endMonth ?? ""}`);
+            onApply(validated.data);
+            return;
+        }
+
+        setDraft({ showCustom: true, startMonth, endMonth });
+    };
+
+    const toggleCustomRange = () => {
+        if (customActive) {
+            selectYear(undefined);
+            return;
+        }
+        setDraft({ showCustom: true, startMonth: "", endMonth: "" }, "||");
+        if (value?.year !== undefined) onApply(undefined);
+    };
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -391,7 +469,7 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
             <div className="scrollbar-thin flex flex-col max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto">
                 {errorBanner}
 
-                <div className="scrollbar-thin flex flex-col gap-0.5 p-1.5 max-sm:gap-1 max-sm:p-3 sm:max-h-48 sm:overflow-y-auto">
+                <div className="scrollbar-thin flex flex-col gap-0.5 p-1.5 max-sm:gap-1 max-sm:p-3 sm:max-h-80 sm:overflow-y-auto">
                     <FilterOptionRow
                         label="Any time"
                         onToggle={() => selectYear(undefined)}
@@ -417,16 +495,26 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
                 </div>
 
                 {customActive &&
-                    <div className="flex flex-col gap-2 border-t border-border/50 px-2.5 py-2.5 max-sm:px-4 max-sm:py-3.5">
-                        <ActivityMonthInputs
-                            id={id}
-                            compact
-                            endMonth={draft.endMonth}
-                            endError={endMonthError}
-                            startMonth={draft.startMonth}
-                            startError={startMonthError}
-                            onChange={updateMonths}
-                        />
+                    <div className="grid grid-cols-2 gap-2 border-t border-border/50 px-2.5 py-2.5 max-sm:grid-cols-1 max-sm:gap-3 max-sm:px-4 max-sm:py-3.5">
+                        {[
+                            { key: "start", label: "From", value: draft.startMonth, error: startMonthError, onChange: (val: string) => updateMonths(val, draft.endMonth) },
+                            { key: "end", label: "To", value: draft.endMonth, error: endMonthError, onChange: (val: string) => updateMonths(draft.startMonth, val) },
+                        ].map(field =>
+                            <Field key={field.key} data-invalid={!!field.error}>
+                                <FieldLabel htmlFor={`${id}-${field.key}`} className="text-[11px] text-muted-foreground max-sm:text-sm">
+                                    {field.label}
+                                </FieldLabel>
+                                <Input
+                                    type="month"
+                                    value={field.value}
+                                    id={`${id}-${field.key}`}
+                                    aria-invalid={!!field.error}
+                                    onChange={ev => field.onChange(ev.target.value)}
+                                    className="h-8 text-xs max-sm:h-11 max-sm:text-base"
+                                />
+                                {field.error && <FieldError>{field.error}</FieldError>}
+                            </Field>
+                        )}
                     </div>
                 }
 
@@ -436,9 +524,191 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
             </div>
 
             <PopoverResetFooter
-                onReset={reset}
+                onReset={() => selectYear(undefined)}
                 hasActive={isActivityFilterActive(value)}
             />
+        </div>
+    );
+};
+
+
+export const StatusView = ({ mediaTypes, selected, onBack, onClose, onChange }: {
+    onBack: () => void;
+    onClose?: () => void;
+    selected: Status[] | undefined;
+    mediaTypes: readonly MediaType[];
+    onChange: (statuses: Status[] | undefined) => void;
+}) => {
+    const active = selected ?? [];
+    const items = [...new Set([...getAvailableMediaStatuses(mediaTypes), ...active])];
+
+    const toggle = (status: Status) => {
+        const next = active.includes(status)
+            ? active.filter(value => value !== status)
+            : [...active, status];
+        onChange(next.length ? next : undefined);
+    };
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <FilterPanelHeader label="Status" onBack={onBack} onClose={onClose}/>
+            <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3 sm:max-h-80">
+                {items.map(status =>
+                    <FilterOptionRow
+                        key={status}
+                        checkboxRole
+                        label={status}
+                        dotColor={getThemeColor(status)}
+                        onToggle={() => toggle(status)}
+                        checked={active.includes(status)}
+                    />
+                )}
+            </div>
+            <PopoverResetFooter
+                hasActive={selected !== undefined}
+                onReset={() => onChange(undefined)}
+            />
+        </div>
+    );
+};
+
+
+type FlagFilterKey = (typeof PERSONAL_FLAG_FILTERS)[number]["key"];
+type FlagFilters = Pick<MediaBrowseFilters, FlagFilterKey> & { hideCommon?: boolean };
+
+
+export const FlagsView = ({ filters, allowHideCommon, onBack, onClose, onApply }: {
+    onBack: () => void;
+    onClose?: () => void;
+    allowHideCommon: boolean;
+    filters: FlagFilters;
+    onApply: (patch: Partial<FlagFilters>) => void;
+}) => {
+    const hasFlags = PERSONAL_FLAG_FILTERS.some(row => filters[row.key] !== undefined)
+        || (allowHideCommon && Boolean(filters.hideCommon));
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <FilterPanelHeader label="Flags" onBack={onBack} onClose={onClose}/>
+            <div className="scrollbar-thin flex flex-col divide-y divide-border/50 overflow-y-auto p-2 max-sm:min-h-0 max-sm:flex-1 max-sm:p-3">
+                {PERSONAL_FLAG_FILTERS.map(row => {
+                    const value = filters[row.key] === undefined ? "any" : String(filters[row.key]);
+                    return (
+                        <div
+                            key={row.key}
+                            className="flex items-center justify-between gap-2 py-2 first:pt-1 last:pb-1 max-sm:flex-col max-sm:items-stretch max-sm:py-3"
+                        >
+                            <span className="text-xs font-medium text-foreground max-sm:text-sm">
+                                {row.field}
+                            </span>
+                            <ToggleGroup
+                                size="sm"
+                                spacing={0}
+                                value={[value]}
+                                variant="outline"
+                                aria-label={row.field}
+                                className="grid w-52 shrink-0 grid-cols-3 max-sm:w-full"
+                                onValueChange={vals => {
+                                    const next = vals[0];
+                                    if (!next) return;
+                                    onApply({ [row.key]: next === "any" ? undefined : next === "true" });
+                                }}
+                            >
+                                <ToggleGroupItem value="any" className={`${SEGMENT_NEUTRAL_CLASS} min-w-0 group-data-[spacing=0]/toggle-group:px-1.5`}>
+                                    Any
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="true" className={`${SEGMENT_BRAND_CLASS} min-w-0 group-data-[spacing=0]/toggle-group:px-1.5`}>
+                                    {row.yes}
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="false" className={`${SEGMENT_DESTRUCTIVE_CLASS} min-w-0 group-data-[spacing=0]/toggle-group:px-1.5`}>
+                                    {row.no}
+                                </ToggleGroupItem>
+                            </ToggleGroup>
+                        </div>
+                    );
+                })}
+
+                {allowHideCommon &&
+                    <div className="pt-2 max-sm:pt-3">
+                        <FilterOptionRow
+                            checkboxRole
+                            className="h-9"
+                            label="Hide titles already in my list"
+                            checked={Boolean(filters.hideCommon)}
+                            onToggle={() => onApply({ hideCommon: filters.hideCommon ? undefined : true })}
+                        />
+                    </div>
+                }
+            </div>
+            <PopoverResetFooter
+                hasActive={hasFlags}
+                onReset={() => onApply({
+                    ...CLEARED_PERSONAL_FLAG_FILTERS,
+                    ...(allowHideCommon && { hideCommon: undefined }),
+                })}
+            />
+        </div>
+    );
+};
+
+
+const ROLLING_DATE_KEYS = ROLLING_DATE_FILTERS.map(row => row.key);
+type RollingDateKey = (typeof ROLLING_DATE_FILTERS)[number]["key"];
+
+
+export const RollingDatesView = ({ filters, onBack, onClose, onApply }: {
+    onBack: () => void;
+    onClose?: () => void;
+    filters: Pick<MediaBrowseFilters, RollingDateKey>;
+    onApply: (patch: Partial<Pick<MediaBrowseFilters, RollingDateKey>>) => void;
+}) => {
+    const id = useId();
+    const { draft, errors, commit, update, reset, hasAny } = useDebouncedFilterFields({
+        keys: ROLLING_DATE_KEYS,
+        values: filters,
+        onApply,
+        schema: mediaRollingDateFilterSchema,
+        format: val => (val !== undefined ? String(val.monthsAgo) : ""),
+        parse: raw => {
+            const parsed = parseOptionalNumber(raw);
+            return parsed === undefined ? undefined : { monthsAgo: parsed };
+        },
+    });
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <FilterPanelHeader
+                label="Rolling dates"
+                onBack={() => { commit(); onBack(); }}
+                onClose={onClose ? () => { commit(); onClose(); } : undefined}
+            />
+            <div className="scrollbar-thin flex flex-col gap-3 overflow-y-auto p-3 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-5 max-sm:p-4">
+                {ROLLING_DATE_FILTERS.map(({ key, label, placeholder }) =>
+                    <Field key={key} data-invalid={!!errors[key]}>
+                        <FieldLabel htmlFor={`${id}-${key}`} className="text-[11px] text-muted-foreground max-sm:text-sm">
+                            {label}
+                        </FieldLabel>
+                        <Input
+                            type="text"
+                            onBlur={commit}
+                            inputMode="numeric"
+                            id={`${id}-${key}`}
+                            value={draft[key]}
+                            className="max-sm:h-11"
+                            placeholder={placeholder}
+                            aria-invalid={!!errors[key]}
+                            onChange={ev => update(key, ev.target.value)}
+                            onKeyDown={ev => (ev.key === "Enter" || ev.key === "Escape") && commit()}
+                            aria-description={`Enter between ${DYNAMIC_LIST_MIN_RELATIVE_MONTHS} and ${DYNAMIC_LIST_MAX_RELATIVE_MONTHS} months`}
+                        />
+                        <FieldError>{errors[key]}</FieldError>
+                    </Field>
+                )}
+                <FieldDescription className="text-[11px] max-sm:text-xs">
+                    These periods move with the calendar, so a six-month rule stays six months old.
+                </FieldDescription>
+            </div>
+            <PopoverResetFooter hasActive={hasAny} onReset={reset}/>
         </div>
     );
 };

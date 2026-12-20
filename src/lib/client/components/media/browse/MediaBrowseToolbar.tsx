@@ -86,7 +86,7 @@ interface ViewModeToggleProps {
 }
 
 
-const ViewModeToggle = ({ isGrid, onGridClick }: ViewModeToggleProps) => {
+export const ViewModeToggle = ({ isGrid, onGridClick }: ViewModeToggleProps) => {
     return (
         <ToggleGroup
             spacing={0}

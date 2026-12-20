@@ -268,7 +268,7 @@ describe("MonthlyActivityRepository", () => {
         const options = MonthlyActivityRepository.getActivityFilterOptions(1, [MediaType.BOOKS], {
             startMonth: "2026-06", endMonth: "2026-06",
         });
-        expect(options.mediaFilters.books?.genres).toEqual([{ name: "Fantasy" }, { name: "History" }]);
-        expect(options.mediaFilters.books?.tags).toEqual([{ name: "2026-fav" }, { name: "incremental" }]);
+        expect(options.mediaFilters.books?.genres).toEqual(["Fantasy", "History"]);
+        expect(options.mediaFilters.books?.tags).toEqual(["2026-fav", "incremental"]);
     });
 });

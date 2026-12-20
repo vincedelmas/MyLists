@@ -6,9 +6,12 @@ import {Button} from "@/lib/client/components/ui/button";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
 import {MediaTypeBadges} from "@/lib/client/components/lists/MediaTypeBadges";
-import {stripPersonalScopedFilters} from "@/lib/schemas/media-filters.schema";
+import {
+    CLEARED_PERSONAL_COMMON_FILTERS,
+    stripPersonalScopedFilters,
+    type MediaBrowseFilters,
+} from "@/lib/schemas/media-filters.schema";
 import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
 import {CollectionResults} from "@/lib/client/components/collections/CollectionResults";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
@@ -23,11 +26,9 @@ import {
     MEDIA_BROWSE_LIBRARY_OPTIONS,
 } from "@/lib/client/components/media/browse/media-browse.config";
 import {
-    CLEARED_PERSONAL_COMMON_FILTERS,
     EMPTY_ADVANCED_FILTERS,
     pruneFiltersForMediaTypes,
-    type MediaBrowseFilterKey,
-    type MediaBrowseFilterScope,
+    type BrowseFilterPatch,
 } from "@/lib/client/components/media/browse/media-filter.utils";
 
 
@@ -128,14 +129,13 @@ export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionView
         });
     };
 
-    const handleRemoveFilter = (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => {
-        if (key === "library") {
+    const handleRemoveFilter = ({ hideCommon: _hideCommon, ...patch }: BrowseFilterPatch) => {
+        if ("library" in patch) {
             handleLibraryChange("all");
             return;
         }
 
-        const { hideCommon: _hideCommon, library: _library, ...patch } = browse.removeFilter(key, scope);
-        void handleFilterChange({ ...patch, ...(key === "mediaType" && { sorting: undefined }) });
+        void handleFilterChange({ ...patch, ...("mediaType" in patch && { sorting: undefined }) });
     };
 
     const handleResetFilters = () => {

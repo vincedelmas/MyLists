@@ -19,7 +19,7 @@ import type {
 
 
 type MediaFilterOptionsScope = { mediaIds: SQL; userId?: number; query?: string };
-type MediaFilterSource = Omit<ArrayFilterSpec, "mediaTable">;
+type MediaFilterSource = Omit<ArrayFilterSpec, "mediaTable" | "searchable">;
 type MediaFilterArgs = MediaCommonFilters & MediaMetadataFilters & { userId?: number; now: Date };
 
 

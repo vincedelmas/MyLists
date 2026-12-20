@@ -1,6 +1,6 @@
 import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
-import {Register, registerSchema} from "@/lib/schemas";
+import {registerSchema} from "@/lib/schemas/auth.schema";
 import {handleServerFormErrors} from "@/lib/client/forms";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
@@ -17,7 +17,7 @@ interface RegisterFormProps {
 
 export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested }: RegisterFormProps) => {
     const mutation = useEmailRegistrationMutation(verificationCallbackURL);
-    const form = useForm<Register>({
+    const form = useForm({
         resolver: zodResolver(registerSchema),
         shouldFocusError: false,
         defaultValues: {
@@ -28,7 +28,7 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
         },
     });
 
-    const handleSubmit = (submitted: Register) => {
+    const handleSubmit = form.handleSubmit((submitted) => {
         form.clearErrors("root");
 
         mutation.mutate(submitted, {
@@ -44,11 +44,11 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
                 await onVerificationRequested(submitted.email);
             },
         });
-    };
+    });
 
     return (
         <FormProvider {...form}>
-            <form className="mt-2 flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)}>
+            <form className="mt-2 flex flex-col gap-4" onSubmit={handleSubmit}>
                 <FieldSet disabled={mutation.isPending}>
                     <FieldGroup>
                         <FormTextField

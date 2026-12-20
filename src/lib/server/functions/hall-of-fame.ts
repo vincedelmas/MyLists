@@ -1,5 +1,5 @@
 import {createServerFn} from "@tanstack/react-start";
-import {hallOfFameSearchSchema} from "@/lib/schemas";
+import {hallOfFameSearchSchema} from "@/lib/schemas/stats.schema";
 import {getContainer} from "@/lib/server/core/container";
 import {publicAuthMiddleware} from "@/lib/server/middlewares/authentication";
 

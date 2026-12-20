@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {clientEnv} from "@/env/client";
 import {serverEnv} from "@/env/server";
 import {randomBytes} from "node:crypto";
@@ -13,7 +13,7 @@ export const inactiveAccountDeletionTask = defineTask({
     name: "inactive-account-deletion" as const,
     description: "Warn and delete accounts inactive for 2 years",
     inputSchema: z.object({
-        maxEmailsPerRun: z.coerce.number().int().positive().max(500).default(100),
+        maxEmailsPerRun: z.coerce.number().int().min(1).max(500).default(100).describe("Maximum warning emails to send per run"),
     }),
     handler: async (ctx, input) => {
         if (!serverEnv.ADMIN_MAIL_USERNAME || !serverEnv.ADMIN_MAIL_PASSWORD) {

@@ -23,7 +23,7 @@ import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date";
 import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {BulkHideActivity, BulkHideActivityInput, bulkHideActivitySchema} from "@/lib/schemas";
+import {bulkHideActivitySchema} from "@/lib/schemas/activity.schema";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
 import {useBulkHideActivityMutation} from "@/lib/client/react-query/query-mutations/activity.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
@@ -192,7 +192,7 @@ function ActivityCleanupSection() {
     const availableMediaTypes = getActiveMediaTypes(currentUser!.settings);
     const mediaTypeItems = createMediaSelectItems(availableMediaTypes, { leading: "all", leadingLabel: "All Types" });
 
-    const form = useForm<BulkHideActivityInput, unknown, BulkHideActivity>({
+    const form = useForm({
         resolver: zodResolver(bulkHideActivitySchema),
         defaultValues: {
             mediaType: "all",
@@ -206,7 +206,7 @@ function ActivityCleanupSection() {
         form.setValue("endDate", shiftDateInputValue(accountCreatedAt, { days, max: today }), { shouldDirty: true });
     };
 
-    const handleSubmit = async (values: BulkHideActivity) => {
+    const handleSubmit = form.handleSubmit(async (values) => {
         if (!await confirm({
             confirmLabel: "Hide Activity",
             title: "Hide Matching Activity?",
@@ -230,11 +230,11 @@ function ActivityCleanupSection() {
                 });
             },
         });
-    };
+    });
 
     return (
         <FormProvider {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
                 <SectionHeader
                     title="Bulk Activity Cleanup"
                     description="Hide imported or older progress logs inside a date range. Rows stay editable and reversible."

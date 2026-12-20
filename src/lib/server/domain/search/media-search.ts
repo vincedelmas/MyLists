@@ -1,5 +1,5 @@
 import {MediaType} from "@/lib/utils/enums";
-import type {AdvancedSearchFilters} from "@/lib/schemas";
+import type {AdvancedSearchFilters} from "@/lib/schemas/search.schema";
 import type {getContainer} from "@/lib/server/core/container";
 import type {ProviderSearchResult, ProviderSearchResults} from "@/lib/types/provider.types";
 

@@ -1,4 +1,4 @@
-import {SimpleSearch} from "@/lib/schemas";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
 import {MediaType} from "@/lib/utils/enums";
 import {Actor} from "@/lib/server/authorization";
 import {LogUpdateParams} from "@/lib/types/user-updates.types";

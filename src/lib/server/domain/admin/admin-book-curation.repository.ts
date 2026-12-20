@@ -15,16 +15,6 @@ import {
     reconcileBookCurationOnAuthorMerge,
     reconcileBookCurationOnBookRemoval,
 } from "@/lib/server/domain/maintenance/book-curation-reconciliation";
-import type {
-    AdminAuthorMergeResult,
-    AdminAuthorMergeSuggestion,
-    AdminAuthorVariant,
-    AdminBookCurationCatalogHealth,
-    AdminBookCurationEditItem,
-    AdminBookMergeItem,
-    AdminBookMergePreview,
-    AdminBookMergeSuggestion,
-} from "@/lib/types/admin.types";
 import {
     type AuthorMergeSuggestionPayload,
     bookCurationEdit,
@@ -107,7 +97,7 @@ export class AdminBookCurationRepository {
 
         const directEditsCount = db.select({ total: count() }).from(bookCurationEdit).get()!.total;
 
-        const catalogHealth: AdminBookCurationCatalogHealth = {
+        const catalogHealth = {
             booksWithGenres,
             totalBooks: bookTotals.totalBooks,
             booksWithCovers: bookTotals.booksWithCovers,
@@ -124,7 +114,7 @@ export class AdminBookCurationRepository {
         const loadBooksMap = (bookIds: number[]) => {
             const uniqueIds = [...new Set(bookIds)];
 
-            const rows: AdminBookMergeItem[] = uniqueIds.length > 0
+            const rows = uniqueIds.length > 0
                 ? db.select(bookSelection).from(books).where(inArray(books.id, uniqueIds)).all()
                 : [];
 
@@ -167,7 +157,7 @@ export class AdminBookCurationRepository {
 
             const bookById = loadBooksMap(allIds);
 
-            let items: AdminBookMergeSuggestion[] = rows.flatMap(row => {
+            let items = rows.flatMap(row => {
                 const payload = row.payload as BookMergeSuggestionPayload;
                 const target = bookById.get(payload.targetBookId);
                 if (!target) return [];
@@ -232,10 +222,10 @@ export class AdminBookCurationRepository {
                 }
             }
 
-            let items: AdminAuthorMergeSuggestion[] = rows.flatMap(row => {
+            let items = rows.flatMap(row => {
                 const payload = row.payload as AuthorMergeSuggestionPayload;
 
-                const sources: AdminAuthorVariant[] = payload.sourceNames
+                const sources = payload.sourceNames
                     .map(name => ({ name, bookCount: authorCounts.get(name) ?? 0 }))
                     .filter(source => source.bookCount > 0)
                     .sort((a, b) => b.bookCount - a.bookCount || a.name.localeCompare(b.name));
@@ -262,7 +252,7 @@ export class AdminBookCurationRepository {
             }
 
             const suggestedAuthorNames = new Set(items.flatMap(item => [item.targetName, ...item.sources.map(source => source.name)]));
-            const matchingAuthors: AdminAuthorVariant[] = trimmed
+            const matchingAuthors = trimmed
                 ? db
                     .select({
                         name: booksAuthors.name,
@@ -298,7 +288,7 @@ export class AdminBookCurationRepository {
             return {
                 ...counts,
                 kind: "edits" as const,
-                ...await paginate<AdminBookCurationEditItem>({
+                ...await paginate({
                     ...pagination,
                     maxPerPage: 50,
                     defaultPerPage: 15,
@@ -613,7 +603,7 @@ export class AdminBookCurationRepository {
         });
     }
 
-    static mergeAuthors(targetName: string, sourceNames: string[]): AdminAuthorMergeResult {
+    static mergeAuthors(targetName: string, sourceNames: string[]) {
         const canonicalName = targetName.trim();
         const uniqueSources = [...new Set(sourceNames.filter(name => name.length > 0 && name !== canonicalName))];
 
@@ -664,7 +654,7 @@ export class AdminBookCurationRepository {
             .all();
     }
 
-    static getBookMergePreview(targetBookId: number, sourceBookIds: number[]): AdminBookMergePreview {
+    static getBookMergePreview(targetBookId: number, sourceBookIds: number[]) {
         const db = getDbClient();
 
         const targetUserRows = db

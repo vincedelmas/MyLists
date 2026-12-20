@@ -1,4 +1,4 @@
-import type {ProfilePinItem} from "@/lib/schemas/profile-pins.schema";
+import type {ProfilePinItem} from "@/lib/schemas/media-lists.schema";
 import {postSetProfilePin} from "@/lib/server/functions/profile-pins";
 import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 

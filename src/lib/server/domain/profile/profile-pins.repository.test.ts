@@ -5,7 +5,7 @@ import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {PrivacyType, RoleType} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
-import {MAX_PROFILE_PINS, profilePinSchema} from "@/lib/schemas/profile-pins.schema";
+import {MAX_PROFILE_PINS, profilePinSchema} from "@/lib/schemas/media-lists.schema";
 import * as schema from "@/lib/server/database/schema";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {profilePinsRepository} from "./profile-pins.repository";

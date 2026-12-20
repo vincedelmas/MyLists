@@ -16,12 +16,17 @@ import {createFileRoute, useRouter} from "@tanstack/react-router";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {editMediaDetailsOptions} from "@/lib/client/react-query/query-options";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {createMediaEditPayloadSchema} from "@/lib/schemas/media-details.schema";
+import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas/common.schema";
+import {
+    createMediaEditPayloadSchema,
+    EditMediaDetailsInput,
+    EditMediaDetailsPayload,
+    editMediaDetailsSchema,
+} from "@/lib/schemas/media-details.schema";
 import {Controller, type FieldPath, FormProvider, useForm} from "react-hook-form";
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
 import {useEditMediaMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
 import {Field, FieldDescription, FieldError, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
-import {EditMediaDetailsInput, EditMediaDetailsPayload, editMediaDetailsSchema, mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas";
 
 
 export const Route = createFileRoute("/_main/_private/details/edit/$mediaType/$mediaId")({

@@ -1,4 +1,4 @@
-import {StatsActiveTab} from "@/lib/schemas";
+import type {StatsActiveTab} from "@/lib/schemas/stats.schema";
 import {getContainer} from "@/lib/server/core/container";
 import {MediaType, RatingSystemType} from "@/lib/utils/enums";
 import {AdvancedMediaStats} from "@/lib/types/user-stats.types";

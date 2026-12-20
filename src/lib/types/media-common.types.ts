@@ -1,10 +1,12 @@
-import {MediaType} from "@/lib/utils/enums";
+import type {MediaType} from "@/lib/utils/enums";
+import type {EditUserTag} from "@/lib/schemas/user-media.schema";
+import type {seriesEpisodesPerSeason} from "@/lib/server/database/schema/media/tv.schema";
 
 
 export type NameObj = { name: string };
-export type Tag = { oldName?: string, name: string };
+export type Tag = EditUserTag["tag"];
 export type IdNamePair = { id: number, name: string };
-export type EpsPerSeasonType = { season: number, episodes: number };
+export type EpsPerSeasonType = Pick<typeof seriesEpisodesPerSeason.$inferSelect, "season" | "episodes">;
 export type CoverType = `${MediaType}-covers` | "profile-covers" | "profile-back-covers";
 export type UpdateMediaWithDetails<T extends { mediaData: { apiId: string | number } }> = Omit<T, "mediaData"> & {
     mediaData: Partial<T["mediaData"]> & Pick<T["mediaData"], "apiId">;
@@ -33,12 +35,7 @@ export type AddedMediaDetails = {
         name: string,
         backdropUrl?: string | null,
     } | null;
-    collection?: {
-        mediaId: number,
-        mediaName: string,
-        mediaCover: string,
-        releaseDate: string | null,
-    }[];
+    collection?: SimpleMedia[];
     companies?: {
         id: number,
         name: string,

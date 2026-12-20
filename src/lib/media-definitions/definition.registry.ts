@@ -1,4 +1,4 @@
-import type z from "zod";
+import type * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";

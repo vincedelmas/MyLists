@@ -9,13 +9,13 @@ import {ButtonGroup} from "@/lib/client/components/ui/button-group";
 import {SearchSelect} from "@/lib/client/components/general/SearchSelect";
 import {profileCustomSearchOptions} from "@/lib/client/react-query/query-options";
 import {Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
-import {HighlightedMediaRef, HighlightedMediaSearchItem, HighlightedMediaSettings, HighlightedMediaTab, PROFILE_MAX_HIGHLIGHTED_MEDIA} from "@/lib/types/profile-custom.types";
+import {HighlightedMediaRef, HighlightedMediaResolvedItem, HighlightedMediaSettings, HighlightedMediaTab, PROFILE_MAX_HIGHLIGHTED_MEDIA} from "@/lib/types/profile-custom.types";
 
 
 interface CuratedMediaManagerProps {
     activeTab: HighlightedMediaTab;
-    previewCache: Record<string, HighlightedMediaSearchItem>;
-    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaSearchItem>>>;
+    previewCache: Record<string, HighlightedMediaResolvedItem>;
+    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaResolvedItem>>>;
 }
 
 
@@ -30,7 +30,7 @@ export const CuratedMediaManager = ({ activeTab, previewCache, setPreviewCache }
     const selectedKeys = new Set(fields.map((f) => toItemKey(f)));
     const { data: searchResults, isFetching, error } = useQuery(profileCustomSearchOptions(activeTab, debouncedSearch));
 
-    const handleAddItem = (item: HighlightedMediaSearchItem) => {
+    const handleAddItem = (item: HighlightedMediaResolvedItem) => {
         if (selectedKeys.has(toItemKey(item)) || fields.length >= PROFILE_MAX_HIGHLIGHTED_MEDIA) {
             return;
         }
@@ -135,7 +135,7 @@ interface CuratedItemRowProps {
     total: number;
     item: HighlightedMediaRef;
     onRemove: (idx: number) => void;
-    preview?: HighlightedMediaSearchItem;
+    preview?: HighlightedMediaResolvedItem;
     onMove: (idxA: number, idxB: number) => void;
 }
 

@@ -1,4 +1,4 @@
-import type z from "zod";
+import type * as z from "zod";
 import {Link} from "@tanstack/react-router";
 import {PencilLine, Trash2} from "lucide-react";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";

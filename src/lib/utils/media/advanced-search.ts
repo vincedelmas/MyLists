@@ -1,11 +1,10 @@
 import {ApiProviderType} from "@/lib/utils/enums";
-import type {AdvancedSearchFilters} from "@/lib/schemas/search.schema";
-import {validateBookAdvancedSearch, validateGameAdvancedSearch, validateTmdbAdvancedSearch} from "@/lib/schemas/search.schema";
+import {type AdvancedSearchFilters, supportsAdvancedSearch, validateAdvancedSearch} from "@/lib/schemas/search.schema";
 
 
 export const toOptionalNumber = (value: string) => {
     return value === "" ? undefined : Number(value);
-}
+};
 
 
 export const countAdvancedSearchFilters = (filters?: AdvancedSearchFilters) => {
@@ -20,18 +19,7 @@ export const countAdvancedSearchFilters = (filters?: AdvancedSearchFilters) => {
 
 export const hasSearchCriteria = (query: string, apiProvider: ApiProviderType, filters?: AdvancedSearchFilters) => {
     if (filters && filters.provider !== apiProvider) return false;
-
-    if (apiProvider === ApiProviderType.TMDB) {
-        return validateTmdbAdvancedSearch(query, filters) === undefined;
-    }
-
-    if (apiProvider === ApiProviderType.BOOKS) {
-        return validateBookAdvancedSearch(query, filters) === undefined;
-    }
-
-    if (apiProvider === ApiProviderType.IGDB) {
-        return validateGameAdvancedSearch(query, filters) === undefined;
-    }
+    if (supportsAdvancedSearch(apiProvider)) return validateAdvancedSearch(apiProvider, query, filters) === undefined;
 
     return query.trim().length >= 2;
 };

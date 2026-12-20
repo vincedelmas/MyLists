@@ -6,7 +6,7 @@ import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Card, CardContent} from "@/lib/client/components/ui/card";
 import {MediaHero} from "@/lib/client/components/media/base/MediaHero";
-import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas";
+import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas/common.schema";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {Button, buttonVariants} from "@/lib/client/components/ui/button";
 import {LockedContent} from "@/lib/client/components/general/LockedContent";

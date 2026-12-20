@@ -1,5 +1,5 @@
 import {user} from "@/lib/server/database/schema";
-import type {GeneralSettings} from "@/lib/schemas";
+import type {GeneralSettings} from "@/lib/schemas/user-settings.schema";
 import {ValidationError} from "@/lib/utils/error-classes";
 import {CacheManager} from "@/lib/server/core/cache-manager";
 import {withTransaction} from "@/lib/server/database/async-storage";

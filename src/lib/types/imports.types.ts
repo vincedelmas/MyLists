@@ -1,10 +1,14 @@
-import type {importItems} from "@/lib/server/database/schema/imports.schema";
+import type {importItems, importJobs} from "@/lib/server/database/schema/imports.schema";
 import {ImportItemStatus, type ImportMediaType, type MediaType} from "@/lib/utils/enums";
 
 
 export type ImportParser = (contents: string) => ParsedImport;
 export type ParsedImportItem = Omit<typeof importItems.$inferInsert, "jobId">;
 export type ImportItemsSelect = Omit<typeof importItems.$inferSelect, "mediaType"> & { mediaType: ImportMediaType };
+export type ImportJobCounterDelta = Pick<
+    typeof importJobs.$inferSelect,
+    "failedCount" | "skippedCount" | "existingCount" | "completedCount" | "processedCount"
+>;
 
 
 export interface ParsedImport {
@@ -14,21 +18,10 @@ export interface ParsedImport {
     items: ParsedImportItem[];
 }
 
-
-export interface ImportJobCounterDelta {
-    failedCount: number;
-    skippedCount: number;
-    existingCount: number;
-    completedCount: number;
-    processedCount: number;
-}
-
-
 export interface MatchedImportItem {
     mediaId: number;
     item: ImportItemsSelect;
 }
-
 
 export type ImportItemOutcome = {
     itemId: number;

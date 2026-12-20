@@ -2,7 +2,7 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 import {and, eq, getTableColumns, inArray, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
 import {normalizeGamePlatform} from "@/lib/server/domain/media/games/platforms";
-import {gamesImportItemSchema} from "@/lib/server/domain/media/games/games.types";
+import {gamesImportItemSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
@@ -44,7 +44,6 @@ export const gamesServerDefinition = defineServerMediaDefinition({
                 optionsTable: gamesList,
             },
             companies: {
-                searchable: true,
                 entityTable: gamesCompanies,
                 filterColumn: gamesCompanies.name,
             },

@@ -15,7 +15,8 @@ import {CollectionView} from "@/lib/client/components/collections/CollectionView
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
 import {useMutation, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
-import {collectionBrowseSearchSchema, collectionIdSchema, parseRouteParams} from "@/lib/schemas";
+import {collectionBrowseSearchSchema, collectionIdSchema} from "@/lib/schemas/collections.schema";
+import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 import {

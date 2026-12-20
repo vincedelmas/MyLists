@@ -1,5 +1,3 @@
-export type NotifTab = "social" | "media";
-
 export type UpComingMedia = {
     userId: number;
     mediaId: number;

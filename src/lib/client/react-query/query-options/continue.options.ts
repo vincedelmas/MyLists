@@ -1,6 +1,6 @@
 import {queryOptions} from "@tanstack/react-query";
 import {getContinueMedia} from "@/lib/server/functions/continue";
-import type {ContinueSearch} from "@/lib/schemas/continue.schema";
+import type {ContinueSearch} from "@/lib/schemas/media-lists.schema";
 
 
 export const continueOptions = (username: string, search: Omit<ContinueSearch, "display"> & { preview?: boolean } = {}) => queryOptions({

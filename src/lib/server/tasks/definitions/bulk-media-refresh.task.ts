@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
@@ -12,7 +12,7 @@ export const bulkMediaRefreshTask = defineTask({
     name: "bulk-media-refresh" as const,
     description: "Bulk refresh media data from API providers",
     inputSchema: z.object({
-        limit: z.coerce.number().positive().optional().describe("Maximum items to process per type"),
+        limit: z.coerce.number().int().min(1).optional().describe("Maximum items to process per type"),
         mediaTypes: z.array(z.enum(REFRESHABLE_TYPES)).optional().describe("Media types to refresh (all if omitted)"),
     }),
     handler: async (ctx, input) => {

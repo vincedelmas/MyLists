@@ -1,6 +1,6 @@
 import {toActor} from "@/lib/server/authorization";
 import {createServerFn} from "@tanstack/react-start";
-import {tasteMatchesSearchSchema} from "@/lib/schemas";
+import {tasteMatchesSearchSchema} from "@/lib/schemas/social.schema";
 import {getContainer} from "@/lib/server/core/container";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";

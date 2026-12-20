@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
 import {IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
@@ -7,7 +6,6 @@ import {IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
 export const deleteOldImportsTask = defineTask({
     name: "delete-old-imports" as const,
     description: `Delete finished import jobs older than ${IMPORT_RETENTION_DAYS} days`,
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const container = await getContainer();
         const importRepository = container.repositories.imports;

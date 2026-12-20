@@ -1,5 +1,5 @@
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {HALL_OF_FAME_SORT_KEYS, hallOfFameSearchSchema, type HallOfFameSortKey} from "@/lib/schemas";
+import {HALL_OF_FAME_SORT_KEYS, hallOfFameSearchSchema} from "@/lib/schemas/stats.schema";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_main/_viewer/hall-of-fame")({
 });
 
 
-const HOF_SORT_META: Record<Exclude<HallOfFameSortKey, MediaType>, {
+const HOF_SORT_META: Record<Exclude<(typeof HALL_OF_FAME_SORT_KEYS)[number], MediaType>, {
     label: string;
     color: string;
     icon: typeof Trophy;

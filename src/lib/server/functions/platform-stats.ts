@@ -1,4 +1,4 @@
-import {statsActiveTabSchema} from "@/lib/schemas";
+import {statsActiveTabSchema} from "@/lib/schemas/stats.schema";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {publicAuthMiddleware} from "@/lib/server/middlewares/authentication";

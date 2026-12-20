@@ -2,7 +2,7 @@ import {and, eq, isNotNull} from "drizzle-orm";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {collections, dynamicLists} from "@/lib/server/database/schema";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
-import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/lib/schemas/profile-pins.schema";
+import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/lib/schemas/media-lists.schema";
 
 
 const pinSources = {

@@ -2,7 +2,8 @@ import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {MediaListDataByType} from "@/lib/server/domain/media/media-list.types";
 import {activeMediaListAuthorizationMiddleware, activeMediaListPreviewMiddleware} from "@/lib/server/middlewares/authorization";
-import {mediaListFiltersSchema, mediaListSchema, mediaListSearchFiltersSchema, mediaTypeUsernameSchema} from "@/lib/schemas";
+import {mediaTypeUsernameSchema} from "@/lib/schemas/common.schema";
+import {mediaListSchema, mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 
 
 export const getUserListHeaderSF = createServerFn({ method: "GET" })
@@ -43,7 +44,7 @@ export const getMediaListSF = createServerFn({ method: "GET" })
 
 export const getMediaListFilters = createServerFn({ method: "GET" })
     .middleware([activeMediaListAuthorizationMiddleware])
-    .validator(mediaListFiltersSchema)
+    .validator(mediaTypeUsernameSchema.strict())
     .handler(async ({ data: { mediaType }, context: { user } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);

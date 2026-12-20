@@ -1,4 +1,4 @@
-import {MediaStatsFor} from "@/lib/types/user-stats.types";
+import type {ExtractStatsByType} from "@/lib/types/user-stats.types";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";
 import {formatLocaleName} from "@/lib/utils/formatting/text";
@@ -13,7 +13,7 @@ import {TvInfoGrid, TvOverTitle, TvUnderTitle, TvUpComingAlert} from "@/lib/clie
 import {defineMediaConfig, MediaClientConfig, MediaStatCardDefinition} from "@/lib/client/components/media/media-config.types";
 
 
-const getTvStatCards = (stats: MediaStatsFor<TvMediaType>): MediaStatCardDefinition[] => [
+const getTvStatCards = (stats: ExtractStatsByType<TvMediaType>): MediaStatCardDefinition[] => [
     {
         icon: XLineTop,
         title: stats.mediaType === MediaType.ANIME ? "Avg. Anime Duration" : "Avg. Series Duration",

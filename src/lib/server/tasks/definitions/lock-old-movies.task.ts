@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
@@ -7,7 +6,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 export const lockOldMoviesTask = defineTask({
     name: "lock-old-movies" as const,
     description: "Lock movies older than 6 months to prevent edits",
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const container = await getContainer();
         const moviesService = container.registries.mediaService.get(MediaType.MOVIES);

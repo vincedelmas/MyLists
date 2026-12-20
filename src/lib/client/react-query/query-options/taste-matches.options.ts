@@ -1,4 +1,4 @@
-import {TasteMatchesSearch} from "@/lib/schemas";
+import type {TasteMatchesSearch} from "@/lib/schemas/social.schema";
 import {queryOptions} from "@tanstack/react-query";
 import {getTasteMatches} from "@/lib/server/functions/taste-matches";
 

@@ -2,7 +2,7 @@ import {useRef} from "react";
 import {Award} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {achievementTabSearchSchema} from "@/lib/schemas";
+import {achievementTabSearchSchema} from "@/lib/schemas/search.schema";
 import type {AchPageData} from "@/lib/types/query.options.types";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Pagination} from "@/lib/client/components/general/Pagination";

@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {simpleSearchSchema} from "@/lib/schemas";
+import {simpleSearchSchema} from "@/lib/schemas/common.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Checkbox} from "@/lib/client/components/ui/checkbox";

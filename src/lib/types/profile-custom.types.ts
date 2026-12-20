@@ -1,8 +1,18 @@
 import {MediaType} from "@/lib/utils/enums";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import type {
+    HighlightedMediaRef,
+    HighlightedMediaSettings,
+    HighlightedMediaTabConfig,
+    ProfileCustomizationSettings,
+} from "@/lib/schemas/user-settings.schema";
 
 
-type HighlightedMediaMode = "random" | "curated" | "disabled";
+export type {
+    HighlightedMediaRef,
+    HighlightedMediaSettings,
+    ProfileCustomizationSettings,
+};
 
 export type HighlightedMediaTab = "overview" | MediaType;
 export type ProfileCustomKey = keyof ProfileCustomSettingsByKey;
@@ -24,12 +34,6 @@ export const HIGHLIGHTED_MEDIA_DEFAULT_TITLE = "Highlighted Media";
 export const HIGHLIGHTED_MEDIA_TABS = ["overview", ...ALL_MEDIA_TYPES] as const;
 
 
-export interface HighlightedMediaRef {
-    mediaId: number;
-    mediaType: MediaType;
-}
-
-
 export interface HighlightedMediaResolvedItem extends HighlightedMediaRef {
     mediaName: string;
     mediaCover: string;
@@ -37,19 +41,10 @@ export interface HighlightedMediaResolvedItem extends HighlightedMediaRef {
 }
 
 
-interface BaseHighlightedMediaTabConfig<T> {
-    items: T[];
-    title: string;
-    mode: HighlightedMediaMode;
-}
-
-
-export type HighlightedMediaSearchItem = HighlightedMediaResolvedItem;
-export type HighlightedMediaTabConfig = BaseHighlightedMediaTabConfig<HighlightedMediaRef>;
-export type HighlightedMediaSettings = Record<HighlightedMediaTab, HighlightedMediaTabConfig>;
-export type ResolvedHighlightedMediaTabConfig = BaseHighlightedMediaTabConfig<HighlightedMediaResolvedItem>;
+export type ResolvedHighlightedMediaTabConfig = Omit<HighlightedMediaTabConfig, "items"> & {
+    items: HighlightedMediaResolvedItem[];
+};
 export type HighlightedMediaResolvedSettings = Record<HighlightedMediaTab, ResolvedHighlightedMediaTabConfig>;
-export type ProfileCustomizationSettings = HighlightedMediaSettings & { showContinue: boolean; showMediaOfYear: boolean };
 
 
 export const createDefaultHighlightedMediaSettings = (): HighlightedMediaSettings => {

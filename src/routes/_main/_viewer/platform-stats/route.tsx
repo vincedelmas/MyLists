@@ -4,7 +4,7 @@ import {formatHours} from "@/lib/utils/formatting/number";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {ChartNoAxesColumnIncreasing, Clock3} from "lucide-react";
-import {StatsActiveTab, statsActiveTabSchema} from "@/lib/schemas";
+import {StatsActiveTab, statsActiveTabSchema} from "@/lib/schemas/stats.schema";
 import {TabNav} from "@/lib/client/components/general/TabNav";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {platformStatsOptions} from "@/lib/client/react-query/query-options";

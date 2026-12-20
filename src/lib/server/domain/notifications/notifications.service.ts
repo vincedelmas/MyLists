@@ -1,7 +1,8 @@
 import {MediaType, SocialNotifType} from "@/lib/utils/enums";
 import {compareCalendarDates} from "@/lib/utils/formatting/date";
 import {withTransaction} from "@/lib/server/database/async-storage";
-import {NotifTab, UpComingMedia} from "@/lib/types/notifications.types";
+import type {NotifTab} from "@/lib/schemas/social.schema";
+import type {UpComingMedia} from "@/lib/types/notifications.types";
 import {NotificationsRepository} from "@/lib/server/domain/notifications/notifications.repository";
 
 

@@ -1,6 +1,6 @@
 import {useEffect} from "react";
 import {toast} from "@/lib/client/components/ui/toast";
-import {authRedirectSearchSchema} from "@/lib/schemas";
+import {authRedirectSearchSchema} from "@/lib/schemas/auth.schema";
 import {authOptions} from "@/lib/client/react-query/query-options";
 import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
 import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";

@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
 
@@ -6,7 +5,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 export const deleteNonActivatedUsersTask = defineTask({
     name: "delete-non-activated-users" as const,
     description: "Delete user accounts never activated (> 1 week)",
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const container = await getContainer();
         const accountRepository = container.repositories.account;

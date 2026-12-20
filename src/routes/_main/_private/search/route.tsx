@@ -12,7 +12,12 @@ import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
 import {navSearchOptions} from "@/lib/client/react-query/query-options";
-import {AdvancedSearchFilters, globalSearchSchema} from "@/lib/schemas";
+import {
+    type AdvancedSearchFilters,
+    cleanAdvancedSearchFilters,
+    globalSearchSchema,
+    validateAdvancedSearch,
+} from "@/lib/schemas/search.schema";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {useSearchAnalytics} from "@/lib/client/hooks/use-search-analytics";
 import {Controller, FormProvider, useForm, useWatch} from "react-hook-form";
@@ -94,13 +99,13 @@ function SearchPage() {
 
         if (selectedDefinition) {
             const submittedFilters = submitted.advancedFilters ?? selectedDefinition.createFilters();
-            const validationError = selectedDefinition.validate(trimmedQuery, submittedFilters);
+            const validationError = validateAdvancedSearch(submitted.apiProvider, trimmedQuery, submittedFilters);
             if (validationError) {
                 form.setError("root", { type: "validate", message: validationError });
                 return;
             }
 
-            const cleanedFilters = selectedDefinition.cleanFilters(submittedFilters);
+            const cleanedFilters = cleanAdvancedSearchFilters(submittedFilters);
             filtersToApply = countAdvancedSearchFilters(cleanedFilters) > 0 ? cleanedFilters : undefined;
             form.setValue("advancedFilters", cleanedFilters);
         }
@@ -129,7 +134,7 @@ function SearchPage() {
         const filterDefinition = getAdvancedSearchConfig(apiProvider);
         if (!filterDefinition) return;
 
-        const cleanedFilters = filterDefinition.cleanFilters(filters);
+        const cleanedFilters = cleanAdvancedSearchFilters(filters);
         const nextFilters = countAdvancedSearchFilters(cleanedFilters) > 0 && hasSearchCriteria(query, apiProvider, cleanedFilters)
             ? cleanedFilters
             : undefined;

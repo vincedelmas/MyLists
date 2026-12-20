@@ -1,12 +1,12 @@
 import {MediaType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {continueRequestSchema} from "@/lib/schemas/continue.schema";
+import {mediaTypeFieldSchema, mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
+import {continueRequestSchema} from "@/lib/schemas/media-lists.schema";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {getContinueItems} from "@/lib/server/domain/continue/continue.repository";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
-import {mediaTypeFieldSchema, mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
 
 
 export const getContinueMedia = createServerFn({ method: "GET" })

@@ -11,7 +11,7 @@ import {handleServerFormErrors} from "@/lib/client/forms";
 import {FieldSet} from "@/lib/client/components/ui/field";
 import {TabNav} from "@/lib/client/components/general/TabNav";
 import {Separator} from "@/lib/client/components/ui/separator";
-import {profileCustomizationSettingsSchema} from "@/lib/schemas";
+import {profileCustomizationSettingsSchema} from "@/lib/schemas/user-settings.schema";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
@@ -24,7 +24,7 @@ import {SettingsUnsavedBar} from "@/lib/client/components/user-settings/Settings
 import {useProfileCustomMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
 import {
     HIGHLIGHTED_MEDIA_TABS,
-    HighlightedMediaSearchItem,
+    HighlightedMediaResolvedItem,
     HighlightedMediaTab,
     PROFILE_MAX_HIGHLIGHTED_MEDIA,
     ProfileCustomizationSettings,
@@ -44,14 +44,14 @@ function ProfileShowcasePage() {
     const apiData = useSuspenseQuery(profileCustomOptions).data;
     const mutation = useProfileCustomMutation({ noErrorToast: true });
     const [activeTab, setActiveTab] = useState<HighlightedMediaTab>("overview");
-    const [localPreviewCache, setLocalPreviewCache] = useState<Record<string, HighlightedMediaSearchItem>>({});
+    const [localPreviewCache, setLocalPreviewCache] = useState<Record<string, HighlightedMediaResolvedItem>>({});
 
     const activeMediaTypes = getActiveMediaTypes(currentUser!.settings);
     const mediaTabs = createMediaTabItems(activeMediaTypes, { leading: "overview", size: 15 });
 
-    const form = useForm<ProfileCustomizationSettings, unknown, ProfileCustomizationSettings>({
+    const form = useForm({
         values: apiData.settings,
-        resolver: zodResolver<ProfileCustomizationSettings, unknown, ProfileCustomizationSettings>(profileCustomizationSettingsSchema),
+        resolver: zodResolver(profileCustomizationSettingsSchema),
     });
 
     const allFormValues = useWatch({ control: form.control });
@@ -80,7 +80,7 @@ function ProfileShowcasePage() {
         });
     };
 
-    const onInvalid = (errors: FieldErrors<ProfileCustomizationSettings>) => {
+    const onInvalid = (errors: FieldErrors<typeof apiData.settings>) => {
         const invalidTab = HIGHLIGHTED_MEDIA_TABS.find((tab) => errors[tab]);
         if (invalidTab) {
             setActiveTab(invalidTab);

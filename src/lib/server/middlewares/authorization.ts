@@ -1,5 +1,5 @@
 import {notFound} from "@tanstack/react-router";
-import {baseUsernameSchema} from "@/lib/schemas";
+import {baseUsernameSchema} from "@/lib/schemas/common.schema";
 import {toActor} from "@/lib/server/authorization";
 import {createMiddleware} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";

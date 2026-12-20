@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {AchievementCategory} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";

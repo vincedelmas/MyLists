@@ -1,4 +1,5 @@
-import {UpdateUserMedia} from "@/lib/schemas";
+import type {CreateBookPayload, UpdateUserBookDetailsPayload} from "@/lib/schemas/books.schema";
+import type {UpdateUserMedia} from "@/lib/schemas/user-media.schema";
 import {MediaType, Status, UpdateType} from "@/lib/utils/enums";
 import {withTransaction} from "@/lib/server/database/async-storage";
 import {StatsService} from "@/lib/server/domain/stats/stats.service";
@@ -7,7 +8,6 @@ import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {UpdateHistoryService} from "@/lib/server/domain/tracking/update-history.service";
 import {NotificationsService} from "@/lib/server/domain/notifications/notifications.service";
 import {MonthlyActivityService} from "@/lib/server/domain/tracking/monthly-activity.service";
-import type {CreateBookPayload, UpdateUserBookDetailsPayload} from "@/lib/schemas/books.schema";
 import {MediaOfYearRepository} from "@/lib/server/domain/media-of-year/media-of-year.repository";
 import {ContinueMediaType, getContinueItem} from "@/lib/server/domain/continue/continue.repository";
 
@@ -81,7 +81,7 @@ export class MediaTrackingService {
 
     updateUserMedia({ userId, mediaType, mediaId, payload, activityCorrection }: MediaAction & Pick<UpdateUserMedia, "payload" | "activityCorrection">) {
         return withTransaction(() => {
-            const { loggedAt, ...mediaPayload } = payload;
+            const loggedAt = "loggedAt" in payload ? payload.loggedAt : undefined;
 
             const timestamp = loggedAt ? `${loggedAt} 12:00:00` : undefined;
             if (timestamp) {
@@ -89,11 +89,11 @@ export class MediaTrackingService {
             }
 
             const mediaService = this.mediaServiceRegistry.get(mediaType);
-            const { newState, media, delta, logPayload, statusLogPayload } = mediaService.updateUserMediaDetails(userId, mediaId, mediaPayload);
+            const { newState, media, delta, logPayload, statusLogPayload } = mediaService.updateUserMediaDetails(userId, mediaId, payload);
 
             // A preview request throws before committing, rolling back list and season updates too.
             const correction = this.activityService.correctActivityFromDelta({
-                delta, userId, mediaId, mediaType, activityDate: timestamp, updateType: mediaPayload.type,
+                delta, userId, mediaId, mediaType, activityDate: timestamp, updateType: payload.type,
             }, activityCorrection);
 
             this.statsService.updateUserPreComputedStatsWithDelta(userId, mediaType, mediaId, delta);
@@ -104,7 +104,7 @@ export class MediaTrackingService {
                     mediaId,
                     mediaType,
                     activityDate: timestamp,
-                    updateType: statusLogPayload ? UpdateType.STATUS : mediaPayload.type,
+                    updateType: statusLogPayload ? UpdateType.STATUS : payload.type,
                 });
             }
 
@@ -116,7 +116,7 @@ export class MediaTrackingService {
                     mediaType,
                     timestamp,
                     media: loggedMedia,
-                    updateType: mediaPayload.type,
+                    updateType: payload.type,
                     payload: { old_value: logPayload.oldValue, new_value: logPayload.newValue },
                 });
             }

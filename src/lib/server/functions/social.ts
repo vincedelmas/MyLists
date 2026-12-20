@@ -4,7 +4,7 @@ import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {PrivacyType, SocialState} from "@/lib/utils/enums";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
-import {followUserSchema, removeFollowerSchema, respondToFollowRequestSchema} from "@/lib/schemas";
+import {followUserSchema, removeFollowerSchema, respondToFollowRequestSchema} from "@/lib/schemas/social.schema";
 
 
 export const postFollow = createServerFn({ method: "POST" })

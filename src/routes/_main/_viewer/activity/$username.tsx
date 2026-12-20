@@ -1,5 +1,5 @@
 import {createFileRoute} from "@tanstack/react-router";
-import {monthlyActivitySearchSchema} from "@/lib/schemas";
+import {monthlyActivitySearchSchema} from "@/lib/schemas/activity.schema";
 import {formatMonth} from "@/lib/utils/formatting/date";
 import {MonthlyActivityContent} from "@/lib/client/components/activity/MonthlyActivityContent";
 import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/react-query/query-options";

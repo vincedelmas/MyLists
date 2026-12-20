@@ -1,4 +1,4 @@
-import type z from "zod";
+import type * as z from "zod";
 import type {CoverType} from "@/lib/types/media-common.types";
 import {sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
 import type {MediaEditFieldByType} from "@/lib/schemas/media-details.schema";

@@ -1,36 +1,24 @@
-import {DeltaStats} from "@/lib/types/stats.types";
+import type {DeltaStats} from "@/lib/types/stats.types";
 import type {ActivitySort} from "@/lib/schemas/activity.schema";
-import {ActivityKind, MediaType, UpdateType} from "@/lib/utils/enums";
+import type {UpdateUserMedia} from "@/lib/schemas/user-media.schema";
+import type {ActivityKind, MediaType, UpdateType} from "@/lib/utils/enums";
+import type {HighlightedMediaRef} from "@/lib/schemas/user-settings.schema";
+import type {userMediaMonthlyActivity} from "@/lib/server/database/schema/user.schema";
 import type {MediaCommonFilters, ScopedMediaFilters} from "@/lib/schemas/media-filters.schema";
 
 
-export type MonthlyActivityEditor = {
-    id: number;
+export type MonthlyActivityOccurrence = Pick<
+    typeof userMediaMonthlyActivity.$inferSelect,
+    "id" | "hidden" | "redoGained" | "monthBucket" | "hadCompletion" | "lastActivityAt" | "progressGained"
+> & { timeGained: number };
+
+export type MonthlyActivityEditor = Omit<MonthlyActivityOccurrence, "monthBucket"> & {
     mediaId: number;
-    hidden: boolean;
     mediaName: string;
     mediaCover: string;
-    timeGained: number;
-    redoGained: number;
     mediaType: MediaType;
-    hadCompletion: boolean;
-    lastActivityAt: string;
-    progressGained: number;
     occurrences?: MonthlyActivityOccurrence[];
-}
-
-
-export type MonthlyActivityOccurrence = {
-    id: number;
-    hidden: boolean;
-    timeGained: number;
-    redoGained: number;
-    monthBucket: string;
-    hadCompletion: boolean;
-    lastActivityAt: string;
-    progressGained: number;
-}
-
+};
 
 export type ActivityCorrectionPreview = {
     version: string;
@@ -39,20 +27,13 @@ export type ActivityCorrectionPreview = {
     months: Omit<MonthlyActivityOccurrence, "timeGained" | "lastActivityAt">[];
 };
 
-
-export type ActivityCorrectionChoice = {
-    version: string;
-    startMonth?: string;
-    keepHistory?: boolean;
-};
-
+export type ActivityCorrectionChoice = NonNullable<UpdateUserMedia["activityCorrection"]>;
 
 export type ActivityCorrectionAllocation = {
     unrecordedRedo: number;
     unrecordedProgress: number;
     changes: (ActivityCorrectionPreview["months"][number] & { progressRemoved: number; redoRemoved: number })[];
 };
-
 
 export type PaginatedMonthlyActivityFilter = Omit<MediaCommonFilters, "activity"> & {
     page?: number;
@@ -66,19 +47,13 @@ export type PaginatedMonthlyActivityFilter = Omit<MediaCommonFilters, "activity"
     mediaFilters?: ScopedMediaFilters;
 };
 
-
-export type MonthlyActivityMediaRef = {
-    mediaId: number;
-    mediaType: MediaType;
-};
-
+export type MonthlyActivityMediaRef = HighlightedMediaRef;
 
 export type MonthlyActivityChartDatum = {
     month: string;
     total: number;
     titleCount: number;
 } & Partial<Record<MediaType, number>>;
-
 
 export type LogMonthlyActivityFromDelta = {
     userId: number;
@@ -89,14 +64,10 @@ export type LogMonthlyActivityFromDelta = {
     updateType: UpdateType;
 };
 
-
-export type LogMonthlyActivity = {
+export type LogMonthlyActivity = Pick<MonthlyActivityOccurrence, "redoGained" | "hadCompletion" | "progressGained"> & {
     userId: number;
     mediaId: number;
     hidden?: boolean;
-    redoGained: number;
     mediaType: MediaType;
     activityDate?: string;
-    hadCompletion: boolean;
-    progressGained: number;
-}
+};

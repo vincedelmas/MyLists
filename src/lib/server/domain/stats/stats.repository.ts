@@ -1,4 +1,4 @@
-import {HALL_OF_FAME_SORT_KEYS, type HallOfFameSearch} from "@/lib/schemas";
+import {HALL_OF_FAME_SORT_KEYS, type HallOfFameSearch} from "@/lib/schemas/stats.schema";
 import {DeltaStats} from "@/lib/types/stats.types";
 import {MediaType, PrivacyType, Status} from "@/lib/utils/enums";
 import {UserMediaStats} from "@/lib/types/user-media.types";

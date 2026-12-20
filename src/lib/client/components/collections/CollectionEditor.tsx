@@ -13,7 +13,7 @@ import {useConfirmBlocker} from "@/lib/client/hooks/use-confirm-blocker";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {Controller, FormProvider, useForm, useWatch} from "react-hook-form";
-import {type CreateCollection, createCollectionSchema} from "@/lib/schemas";
+import {type CreateCollection, createCollectionSchema} from "@/lib/schemas/collections.schema";
 import {FormSwitchField} from "@/lib/client/components/forms/FormSwitchField";
 import {RadioGroup, RadioGroupItem} from "@/lib/client/components/ui/radio-group";
 import {Card, CardContent, CardHeader, CardTitle} from "@/lib/client/components/ui/card";

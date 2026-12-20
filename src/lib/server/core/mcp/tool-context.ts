@@ -1,4 +1,4 @@
-import z from "zod";
+import * as z from "zod";
 import {and, eq} from "drizzle-orm";
 import {logger} from "@/lib/server/core/logger";
 import {isNotFound} from "@tanstack/react-router";
@@ -20,12 +20,15 @@ export type McpAccess = {
 };
 
 
-type RegisterOptions<T extends z.ZodObject> = {
-    inputSchema: T;
+const emptyObjectSchema = z.strictObject({});
+
+
+type RegisterOptions<T extends z.ZodObject = typeof emptyObjectSchema> = {
+    inputSchema?: T;
     write?: boolean;
     description: string;
     annotations?: ToolAnnotations;
-}
+};
 
 
 export const mcpRequestContext = new AsyncLocalStorage<McpAccess>();
@@ -56,7 +59,7 @@ export const createToolContext = (server: McpServer, access: McpAccess) => {
         userId: access.userId,
         scopes: access.scopes,
         username: access.username,
-        register<T extends z.ZodObject>(name: string, options: RegisterOptions<T>, action: (input: z.output<T>) => unknown) {
+        register<T extends z.ZodObject = typeof emptyObjectSchema>(name: string, options: RegisterOptions<T>, action: (input: z.output<T>) => unknown) {
             const { write = false, annotations, inputSchema, description } = options;
             if (!access.scopes.has(write ? MCP_WRITE_SCOPE : MCP_READ_SCOPE)) {
                 return;
@@ -104,7 +107,7 @@ export const createToolContext = (server: McpServer, access: McpAccess) => {
 
             server.registerTool<z.ZodObject, z.ZodObject>(name, {
                 description,
-                inputSchema: inputSchema.strict(),
+                inputSchema: (inputSchema ?? emptyObjectSchema).strict(),
                 annotations: {
                     readOnlyHint: !write,
                     idempotentHint: true,

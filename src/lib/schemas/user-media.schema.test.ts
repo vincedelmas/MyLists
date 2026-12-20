@@ -97,8 +97,9 @@ describe("user media schemas", () => {
         expect(result.success).toBe(false);
         expect(result.error?.issues).toEqual(expect.arrayContaining([
             expect.objectContaining({
-                path: ["payload", "status"],
-                message: "Field \"status\" is not valid for update type \"comment\".",
+                code: "unrecognized_keys",
+                keys: ["status"],
+                path: ["payload"],
             }),
         ]));
     });

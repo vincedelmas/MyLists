@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {mediaStatusSchema} from "@/lib/schemas/media-status.schema";
+import {mediaStatusSchema} from "@/lib/schemas/user-media.schema";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {ALL_MEDIA_TYPES, getMediaDefinition} from "./definition.registry";
 

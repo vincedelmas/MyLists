@@ -1,6 +1,6 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {notificationIdSchema, notificationSchema} from "@/lib/schemas";
+import {notificationIdSchema, notificationSchema} from "@/lib/schemas/social.schema";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 
 

@@ -9,7 +9,7 @@ import {FormError} from "@/lib/client/components/forms/FormError";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
-import {ResetPassword, resetPasswordSchema, tokenSchema} from "@/lib/schemas";
+import {resetPasswordSchema, tokenSchema} from "@/lib/schemas/auth.schema";
 import {createFileRoute, Link, SearchParamError} from "@tanstack/react-router";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_main/_public/reset-password")({
 function ResetPasswordPage() {
     const { token } = Route.useSearch();
     const navigate = Route.useNavigate();
-    const form = useForm<ResetPassword>({
+    const form = useForm({
         resolver: zodResolver(resetPasswordSchema),
         defaultValues: {
             newPassword: "",
@@ -51,7 +51,7 @@ function ResetPasswordPage() {
         }
     });
 
-    const onSubmit = async (submitted: ResetPassword) => {
+    const onSubmit = form.handleSubmit(async (submitted) => {
         await authClient.resetPassword({ token, newPassword: submitted.newPassword }, {
             onError: (ctx) => {
                 handleServerFormErrors(form, ctx.error);
@@ -62,7 +62,7 @@ function ResetPasswordPage() {
                 toast.add({ title: "Your password was modified successfully!", type: "success" });
             },
         });
-    };
+    });
 
     return (
         <div className="mb-8 flex flex-col pt-8">
@@ -77,7 +77,7 @@ function ResetPasswordPage() {
             />
             <section className="mt-6 w-full max-w-md self-center rounded-xl border p-5 shadow-xs sm:p-6">
                 <FormProvider {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+                    <form onSubmit={onSubmit} className="flex flex-col gap-4">
                         <FieldSet disabled={form.formState.isSubmitting}>
                             <FieldGroup>
                                 <FormTextField

@@ -9,7 +9,7 @@ import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import type {ExtractUserMediaByType} from "@/lib/types/query.options.types";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {useUpdateUserBookDetailsMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
-import {updateUserBookDetailsSchema, type UpdateUserBookDetailsInput, type UpdateUserBookDetailsPayload} from "@/lib/schemas/books.schema";
+import {updateUserBookDetailsSchema} from "@/lib/schemas/books.schema";
 
 
 interface BookCustomDetailsFormProps {
@@ -20,7 +20,7 @@ interface BookCustomDetailsFormProps {
 
 export function BookCustomDetailsForm({ userMedia, disabled = false }: BookCustomDetailsFormProps) {
     const mutation = useUpdateUserBookDetailsMutation(userMedia.mediaId, { noErrorToast: true });
-    const form = useForm<UpdateUserBookDetailsInput, unknown, UpdateUserBookDetailsPayload>({
+    const form = useForm({
         resolver: zodResolver(updateUserBookDetailsSchema),
         values: {
             mediaId: userMedia.mediaId,
@@ -34,16 +34,16 @@ export function BookCustomDetailsForm({ userMedia, disabled = false }: BookCusto
 
     const isPending = disabled || mutation.isPending;
 
-    const onSubmit = (data: UpdateUserBookDetailsPayload) => {
+    const onSubmit = form.handleSubmit((data) => {
         mutation.mutate({ data }, {
             onError: (error) => handleServerFormErrors(form, error),
         });
-    };
+    });
 
     return (
         <div className="px-4">
             <FormProvider {...form}>
-                <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-3">
+                <form noValidate onSubmit={onSubmit} className="flex flex-col gap-3">
                     <FieldSet disabled={isPending}>
                         <FieldGroup className="gap-3">
                             <FormTextField

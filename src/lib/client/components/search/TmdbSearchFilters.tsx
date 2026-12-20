@@ -5,8 +5,8 @@ import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {AppliedSearchFilterChip} from "@/lib/client/components/search/AppliedSearchFilterChip";
 import {Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle} from "@/lib/client/components/ui/field";
-import {AdvancedSearchFilterDefinition, AppliedSearchFilterChipsProps, ProviderSearchFilterProps} from "@/lib/types/advanced-search.types";
-import {AdvancedSearchFilters, TmdbAdvancedSearchFilters, cleanTmdbAdvancedSearchFilters, validateTmdbAdvancedSearch} from "@/lib/schemas";
+import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/lib/types/advanced-search.types";
+import type {AdvancedSearchFilters, TmdbAdvancedSearchFilters} from "@/lib/schemas/search.schema";
 
 
 const createTmdbFilters = (applied?: AdvancedSearchFilters): TmdbAdvancedSearchFilters => {
@@ -83,7 +83,7 @@ const TmdbFilterPanel = ({ filters, onChange }: ProviderSearchFilterProps) => {
 };
 
 
-const TmdbAppliedFilters = ({ filters, onChange }: AppliedSearchFilterChipsProps) => {
+const TmdbAppliedFilters = ({ filters, onChange }: ProviderSearchFilterProps) => {
     const tmdbFilters = createTmdbFilters(filters);
 
     return (
@@ -109,6 +109,4 @@ export const tmdbSearchFilterDefinition: AdvancedSearchFilterDefinition = {
     FilterPanel: TmdbFilterPanel,
     createFilters: createTmdbFilters,
     AppliedFilters: TmdbAppliedFilters,
-    validate: validateTmdbAdvancedSearch,
-    cleanFilters: cleanTmdbAdvancedSearchFilters,
 };

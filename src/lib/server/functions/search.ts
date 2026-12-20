@@ -46,10 +46,6 @@ export const getSearchResults = createServerFn({ method: "GET" })
         const profileService = container.services.profile;
         const providers = container.registries.externalProviders;
 
-        if (advancedFilters && advancedFilters.provider !== apiProvider) {
-            throw new FormattedError("The advanced filters do not match the selected search provider.");
-        }
-
         if (query === "" && !advancedFilters) {
             return { hasNextPage: false, data: [] };
         }

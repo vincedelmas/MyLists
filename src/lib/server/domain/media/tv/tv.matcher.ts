@@ -3,7 +3,7 @@ import type {TmdbTvProvider} from "@/lib/server/api-providers/tmdb-tv.provider";
 import {ApiProviderType, MediaType, Status, TvMediaType} from "@/lib/utils/enums";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/lib/utils/media/tv-seasons";
-import {tvFinalListInsertSchemas, tvImportPayloadSchemas} from "@/lib/server/domain/media/tv/tv.types";
+import {tvFinalListInsertSchemas, tvImportPayloadSchemas} from "@/lib/server/domain/imports/media-import.schemas";
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
 import {
     canMatchLocallyByName,

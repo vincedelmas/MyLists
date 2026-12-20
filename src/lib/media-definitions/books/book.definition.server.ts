@@ -1,5 +1,5 @@
 import {getTableColumns, ne, not, sql} from "drizzle-orm";
-import {booksImportItemSchema} from "@/lib/server/domain/media/books/books.types";
+import {booksImportItemSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {BOOKS_FIXED_DURATION_MIN, booksDefinition} from "@/lib/media-definitions/books/books.definition";
@@ -48,7 +48,6 @@ export const booksServerDefinition = defineServerMediaDefinition({
                 filterColumn: booksList.customLanguage,
             },
             authors: {
-                searchable: true,
                 entityTable: booksAuthors,
                 filterColumn: booksAuthors.name,
             },

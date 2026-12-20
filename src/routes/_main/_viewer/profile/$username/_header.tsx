@@ -1,5 +1,5 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {profileHeaderSearchSchema} from "@/lib/schemas";
+import {profileHeaderSearchSchema} from "@/lib/schemas/search.schema";
 import {createFileRoute, Outlet} from "@tanstack/react-router";
 import {profileHeaderOptions} from "@/lib/client/react-query/query-options";
 import {ProfileHeader} from "@/lib/client/components/user-profile/ProfileHeader";

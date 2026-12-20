@@ -3,11 +3,11 @@ import type {InferInsertModel} from "drizzle-orm";
 import {getTmdbBackdropUrl} from "@/lib/server/core/images/image-url";
 import {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {AddedMediaDetails} from "@/lib/types/media-common.types";
-import type {TvSeasonState} from "@/lib/schemas/tv-seasons.schema";
+import type {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
+import type {TvSeasonState} from "@/lib/schemas/user-media.schema";
 import {user, userMediaSettings} from "@/lib/server/database/schema";
 import {ReleaseCalendarItem} from "@/lib/types/release-calendar.types";
 import {StatsRepository} from "@/lib/server/domain/stats/stats.repository";
-import {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
 import {createMediaQueries} from "@/lib/server/domain/media/base/media.queries";
 import {getDbClient, withTransaction} from "@/lib/server/database/async-storage";
 import {

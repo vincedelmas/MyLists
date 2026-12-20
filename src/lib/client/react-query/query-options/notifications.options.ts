@@ -1,5 +1,5 @@
 import {queryOptions} from "@tanstack/react-query";
-import {NotifTab} from "@/lib/types/notifications.types";
+import type {NotifTab} from "@/lib/schemas/social.schema";
 import {getNotifications, getNotificationsCount} from "@/lib/server/functions/notifications";
 
 

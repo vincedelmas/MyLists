@@ -12,7 +12,8 @@ import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {TrackingListView} from "@/lib/client/components/lists/TrackingListView";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
-import {mediaListSearchSchema, mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas";
+import {mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas/common.schema";
+import {mediaListSearchSchema} from "@/lib/schemas/media-lists.schema";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 

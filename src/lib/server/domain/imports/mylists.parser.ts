@@ -1,7 +1,7 @@
 import {MAX_IMPORT_ROWS} from "@/lib/utils/constants";
 import {IMPORT_MEDIA_TYPES} from "@/lib/utils/imports";
 import {ParsedImport, ParsedImportItem} from "@/lib/types/imports.types";
-import {autoTvImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
+import {autoTvImportItemSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {MYLISTS_FORMAT_ERROR, myListsImportEnvelopeSchema} from "@/lib/server/domain/imports/mylists-format";
 import {ApiProviderType, ImportItemStatus, type ImportMediaType} from "@/lib/utils/enums";

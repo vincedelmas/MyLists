@@ -6,7 +6,7 @@ import {Controller, useFormContext} from "react-hook-form";
 import {useCurrentDate} from "@/lib/client/hooks/use-dates";
 import {toDateInputValue} from "@/lib/utils/formatting/date";
 import {Checkbox} from "@/lib/client/components/ui/checkbox";
-import type {MonthlyActivityFieldsInput} from "@/lib/schemas";
+import type {MonthlyActivityFields} from "@/lib/schemas/activity.schema";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
 import {Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
 
@@ -24,7 +24,7 @@ export function MonthlyActivityFormFields({ mediaType, restrictToYear, showHidde
     const currentDate = useCurrentDate();
     const { progress } = getMediaDefinition(mediaType)
 
-    const form = useFormContext<MonthlyActivityFieldsInput>();
+    const form = useFormContext<MonthlyActivityFields>();
     const today = currentDate ?? toDateInputValue(new Date());
 
     const currentYear = Number(today.slice(0, 4));

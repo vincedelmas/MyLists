@@ -14,7 +14,7 @@ import {Separator} from "@/lib/client/components/ui/separator";
 import {Card, CardFooter} from "@/lib/client/components/ui/card";
 import {RadioGroup} from "@/lib/client/components/ui/radio-group";
 import {FormError} from "@/lib/client/components/forms/FormError";
-import {GeneralSettings, generalSettingsSchema} from "@/lib/schemas";
+import {GeneralSettings, generalSettingsSchema} from "@/lib/schemas/user-settings.schema";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";

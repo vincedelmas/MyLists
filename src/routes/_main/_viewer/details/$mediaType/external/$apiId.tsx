@@ -1,4 +1,4 @@
-import {mediaTypeApiIdSchema, parseRouteParams} from "@/lib/schemas";
+import {mediaTypeApiIdSchema, parseRouteParams} from "@/lib/schemas/common.schema";
 import {createFileRoute, redirect} from "@tanstack/react-router";
 import {mediaExternalOptions} from "@/lib/client/react-query/query-options";
 

@@ -1,7 +1,7 @@
 import authClient from "@/lib/client/auth-client";
 import {useMutation} from "@tanstack/react-query";
 import {disconnectApp} from "@/lib/server/functions/mcp";
-import {ForgotPassword, Login, Register} from "@/lib/schemas";
+import type {ForgotPassword, Login, Register} from "@/lib/schemas/auth.schema";
 import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 
 

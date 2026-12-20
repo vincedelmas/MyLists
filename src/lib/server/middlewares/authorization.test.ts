@@ -12,13 +12,6 @@ vi.mock("@/lib/server/core/container", () => ({
 }));
 
 
-vi.mock("@/lib/schemas", () => ({
-    baseUsernameSchema: {
-        safeParse: (data: unknown) => ({ success: true, data }),
-    },
-}));
-
-
 const {
     activeMediaListAuthorizationMiddleware,
     activeMediaListPreviewMiddleware,

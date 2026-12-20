@@ -1,5 +1,5 @@
 import {History} from "lucide-react";
-import {searchTypeSchema} from "@/lib/schemas";
+import {searchTypeSchema} from "@/lib/schemas/common.schema";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";

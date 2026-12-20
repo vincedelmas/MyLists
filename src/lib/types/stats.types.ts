@@ -1,22 +1,13 @@
 import type {Status} from "@/lib/utils/enums";
+import type {UserMediaStats} from "@/lib/types/user-media.types";
 
 
 export type HistogramTailDir = "lower" | "upper";
 export type NamedValue = { value: number; name: number | string };
 
-
-export type DeltaStats = {
-    timeSpent?: number;
-    totalRedo?: number;
-    totalEntries?: number;
-    entriesRated?: number;
-    totalSpecific?: number;
-    sumEntriesRated?: number;
-    entriesCommented?: number;
-    entriesFavorites?: number;
+export type DeltaStats = Partial<Omit<UserMediaStats, "userId" | "statusCounts">> & {
     statusCounts?: Partial<Record<Status, number>>;
 };
-
 
 export type HistogramBin = {
     start: number;
@@ -24,12 +15,10 @@ export type HistogramBin = {
     endExclusive: number | null;
 };
 
-
 export type CompactedHistogramBin = {
     bin: HistogramBin;
     overflow: HistogramTailDir | null;
 };
-
 
 export type TopAffinity = {
     name: string;

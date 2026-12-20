@@ -9,7 +9,6 @@ import {
     HighlightedMediaRef,
     HighlightedMediaResolvedItem,
     HighlightedMediaResolvedSettings,
-    HighlightedMediaSearchItem,
     HighlightedMediaSettings,
     HighlightedMediaTab,
     PROFILE_MAX_HIGHLIGHTED_MEDIA,
@@ -167,7 +166,7 @@ export class ProfileService {
         } as HighlightedMediaResolvedSettings;
     }
 
-    async searchHighlightedMedia(userId: number, tab: HighlightedMediaTab, query: string, activeOnly = false): Promise<HighlightedMediaSearchItem[]> {
+    async searchHighlightedMedia(userId: number, tab: HighlightedMediaTab, query: string, activeOnly = false): Promise<HighlightedMediaResolvedItem[]> {
         const activeTypes = activeOnly ? await this.repository.getActiveMediaTypes(userId) : null;
         const targetMediaTypes = tab === "overview"
             ? (activeTypes ?? Object.values(MediaType))

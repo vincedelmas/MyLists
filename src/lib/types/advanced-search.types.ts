@@ -1,5 +1,5 @@
 import type {ComponentType} from "react";
-import type {AdvancedSearchFilters} from "@/lib/schemas";
+import type {AdvancedSearchFilters} from "@/lib/schemas/search.schema";
 
 
 export interface ProviderSearchFilterProps {
@@ -8,13 +8,8 @@ export interface ProviderSearchFilterProps {
 }
 
 
-export type AppliedSearchFilterChipsProps = ProviderSearchFilterProps;
-
-
 export interface AdvancedSearchFilterDefinition {
     FilterPanel: ComponentType<ProviderSearchFilterProps>;
-    AppliedFilters: ComponentType<AppliedSearchFilterChipsProps>;
-    cleanFilters: (filters: AdvancedSearchFilters) => AdvancedSearchFilters;
+    AppliedFilters: ComponentType<ProviderSearchFilterProps>;
     createFilters: (applied?: AdvancedSearchFilters) => AdvancedSearchFilters;
-    validate: (query: string, filters: AdvancedSearchFilters) => string | undefined;
 }

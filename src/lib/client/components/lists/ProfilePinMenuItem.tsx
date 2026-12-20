@@ -3,7 +3,7 @@ import {useIsMutating, useQuery} from "@tanstack/react-query";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
 import {DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
-import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/lib/schemas/profile-pins.schema";
+import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/lib/schemas/media-lists.schema";
 import {useSetProfilePinMutation} from "@/lib/client/react-query/query-mutations/profile-pins.mutations";
 import {ownProfilePinsOptions} from "@/lib/client/react-query/query-options/profile-pins.options";
 

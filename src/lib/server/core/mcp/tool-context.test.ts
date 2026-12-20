@@ -1,4 +1,4 @@
-import z from "zod";
+import * as z from "zod";
 import {describe, expect, it, vi} from "vitest";
 import {createToolContext} from "./tool-context";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "./config";

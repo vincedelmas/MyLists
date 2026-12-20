@@ -1,6 +1,6 @@
 import type {MediaType} from "@/lib/utils/enums";
 import {queryOptions} from "@tanstack/react-query";
-import type {MonthlyActivitySearch} from "@/lib/schemas";
+import type {MonthlyActivitySearch} from "@/lib/schemas/activity.schema";
 import {getMonthlyActivity, getMonthlyActivityFilterOptions, getMonthlyActivityMediaSearch, getMonthlyActivityStats} from "@/lib/server/functions/user-monthly-activity";
 
 

@@ -8,14 +8,14 @@ import {allocateActivityCorrection, getActivityMonthRange} from "@/lib/utils/med
 import {resolveMonthlyActivityMedia} from "@/lib/server/domain/media/base/base.monthly-activity";
 import {MonthlyActivityRepository} from "@/lib/server/domain/tracking/monthly-activity.repository";
 import {calendarDateRangeToISOString, monthBucketFromDateInput} from "@/lib/utils/formatting/date";
-import {
+import type {
     AddMonthlyActivity,
     MonthlyActivityFilterOptions,
     MonthlyActivityFilterSearch,
     MonthlyActivityFilters,
     MonthlyActivityStatsFilters,
     UpdateMonthlyActivity,
-} from "@/lib/schemas";
+} from "@/lib/schemas/activity.schema";
 import {
     ActivityCorrectionChoice,
     ActivityCorrectionPreview,

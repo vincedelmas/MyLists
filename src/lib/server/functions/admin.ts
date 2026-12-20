@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {auth} from "@/lib/server/core/auth";
 import {createServerFn} from "@tanstack/react-start";
 import {RateLimiterRes} from "rate-limiter-flexible";
@@ -11,9 +11,6 @@ import {createRateLimiter} from "@/lib/server/core/rate-limiter";
 import {getAllTasksMetadata, getTask} from "@/lib/server/tasks/registry";
 import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository";
 import {listAdminLogFiles, readAdminLogFile} from "@/lib/server/core/admin-logs-reader";
-import {adminImportsSchema, importJobItemsSchema, searchTypeSchema} from "@/lib/schemas";
-import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/lib/server/core/admin-auth";
-import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     adminApiMonitoringSchema,
     adminBookCurationSearchSchema,
@@ -29,6 +26,10 @@ import {
     adminUpdateMediaCoverSchema,
     adminUpdateYearRecapReleaseSchema,
 } from "@/lib/schemas/admin.schema";
+import {coercedPositiveIntFieldSchema, searchTypeSchema} from "@/lib/schemas/common.schema";
+import {adminImportsSchema, importJobItemsSchema} from "@/lib/schemas/imports.schema";
+import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/lib/server/core/admin-auth";
+import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
 
 
 let adminAuthRateLimiter: ReturnType<typeof createRateLimiter> | undefined;
@@ -300,7 +301,7 @@ export const getAdminAllUpdatesHistory = createServerFn({ method: "GET" })
 
 export const postImpersonateUser = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(z.object({ userId: z.coerce.number().int().positive() }))
+    .validator(z.object({ userId: coercedPositiveIntFieldSchema }))
     .handler(async ({ data: { userId } }) => {
         const ctx = await auth.$context;
         const { sessionData, sessionToken } = ctx.authCookies;

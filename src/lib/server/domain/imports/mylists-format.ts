@@ -1,40 +1,19 @@
 import * as z from "zod";
+import {COMMON_IMPORT_OMIT} from "@/lib/server/domain/imports/import-list-validation";
 import {IMPORT_CONVERTER_URL, MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
 import {ApiProviderType, type ImportMediaType, MediaType} from "@/lib/utils/enums";
 
 
-export {MYLISTS_IMPORT_VERSION};
+type CommonImportOmitKey = keyof typeof COMMON_IMPORT_OMIT;
+type TvExportOmitKey = "redo" | "total" | "rating" | "currentSeason" | "currentEpisode";
 
-
-type ExportRow = {
-    id?: number;
-    userId?: number;
-    mediaId?: number;
-    mediaName: string;
-    redo?: number | null;
-    total?: number | null;
-    rating?: number | null;
-    addedAt?: string | null;
-    releaseDate: string | null;
-    lastUpdated?: string | null;
-    customCover?: string | null;
-    currentSeason?: number | null;
-    externalApiId: string | number;
-    currentEpisode?: number | null;
-    releaseNotificationsEnabled?: boolean;
-};
-
-export type MyListsImportItemBase = {
-    mediaName: string | null;
+export type MyListsImportItemBase = z.infer<typeof myListsImportBaseItemSchema> & {
     mediaType: ImportMediaType;
-    releaseDate: string | null;
     externalApiId: string | null;
-    externalApiSource: ApiProviderType | null;
 };
 
 export const MYLISTS_FORMAT_ERROR = `This file does not use the current MyLists JSON format (v${MYLISTS_IMPORT_VERSION}). ` +
     `Export your lists from Settings > Export & Cleanup or convert external files at ${IMPORT_CONVERTER_URL}`;
-
 
 export const myListsImportEnvelopeSchema = z.object({
     items: z.array(z.unknown()),
@@ -42,7 +21,6 @@ export const myListsImportEnvelopeSchema = z.object({
     formatVersion: z.literal(MYLISTS_IMPORT_VERSION),
     source: z.string().trim().min(1).max(50).optional(),
 });
-
 
 export const myListsImportBaseItemSchema = z.object({
     releaseDate: z.string().trim().nullish().transform(v => v || null),
@@ -52,7 +30,6 @@ export const myListsImportBaseItemSchema = z.object({
         .nullish().transform(v => v ?? null),
 });
 
-
 export const refineImportIdentity = (expectedProvider: ApiProviderType) => {
     type Data = {
         isbn?: string;
@@ -61,86 +38,40 @@ export const refineImportIdentity = (expectedProvider: ApiProviderType) => {
         mediaName: string | null;
         externalApiId: string | null;
         externalApiSource: ApiProviderType | null;
-    }
+    };
 
     return (data: Data, ctx: z.RefinementCtx) => {
-        if (data.externalApiId && !data.externalApiSource) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["externalApiSource"],
-                message: `externalApiSource must be "${expectedProvider}" when externalApiId is provided.`,
-            });
-        }
+        const fail = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
 
-        if (data.externalApiSource && data.externalApiSource !== expectedProvider) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["externalApiSource"],
-                message: `Expected externalApiSource "${expectedProvider}".`,
-            });
-        }
-
-        if (data.externalApiSource && !data.externalApiId) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["externalApiId"],
-                message: "externalApiId is required when externalApiSource is provided.",
-            });
-        }
-
+        if (data.externalApiId && !data.externalApiSource) fail("externalApiSource", `externalApiSource must be "${expectedProvider}" when externalApiId is provided.`);
+        if (data.externalApiSource && data.externalApiSource !== expectedProvider) fail("externalApiSource", `Expected externalApiSource "${expectedProvider}".`);
+        if (data.externalApiSource && !data.externalApiId) fail("externalApiId", "externalApiId is required when externalApiSource is provided.");
         if (!data.externalApiId && !data.imdbId && !data.isbn && !data.steamAppId && !data.mediaName) {
-            ctx.addIssue({
-                code: "custom",
-                path: ["mediaName"],
-                message: "Provide externalApiId, a universal ID (imdbId, isbn, steamAppId), or mediaName.",
-            });
+            fail("mediaName", "Provide externalApiId, a universal ID (imdbId, isbn, steamAppId), or mediaName.");
         }
     };
-}
+};
 
+const TV_EXPORT_OMIT_KEYS = new Set<string>(["redo", "total", "rating", "currentSeason", "currentEpisode"]);
 
-export const formatMyListsExportItems = <TRow extends ExportRow>(rows: TRow[], mediaType: MediaType, extApiSource: ApiProviderType) => {
+export const formatMyListsExportItems = <TRow extends { externalApiId: string | number }>(
+    rows: TRow[],
+    mediaType: MediaType,
+    extApiSource: ApiProviderType,
+) => {
     const isTv = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
 
     return rows.map((row) => {
-        const {
-            id: _id,
-            userId: _userId,
-            mediaId: _mediaId,
-            addedAt: _addedAt,
-            customCover: _customCover,
-            lastUpdated: _lastUpdated,
-            releaseNotificationsEnabled: _notifications,
-            ...rest
-        } = row;
+        const cleaned = Object.fromEntries(
+            Object.entries(row).filter(([key]) => !Object.hasOwn(COMMON_IMPORT_OMIT, key) && (!isTv || !TV_EXPORT_OMIT_KEYS.has(key))),
+        );
+        const base = { mediaType, externalApiSource: extApiSource, externalApiId: String(row.externalApiId) };
 
-        if (isTv) {
-            const {
-                redo: _redo,
-                total: _total,
-                rating: _rating,
-                currentSeason: _currentSeason,
-                currentEpisode: _currentEpisode,
-                ...tvRest
-            } = rest;
-
-            return {
-                ...tvRest,
-                mediaType,
-                externalApiSource: extApiSource,
-                externalApiId: String(row.externalApiId),
-            };
-        }
-
-        return {
-            ...rest,
-            mediaType,
-            externalApiSource: extApiSource,
-            externalApiId: String(row.externalApiId),
-        };
+        return isTv
+            ? { ...(cleaned as Omit<TRow, CommonImportOmitKey | TvExportOmitKey | "externalApiId">), ...base }
+            : { ...(cleaned as Omit<TRow, CommonImportOmitKey | "externalApiId">), ...base };
     });
 };
-
 
 export const formatMyListsJsonExport = <TItem>(items: TItem[]) => ({
     items,

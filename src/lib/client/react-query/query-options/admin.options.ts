@@ -1,8 +1,8 @@
-import {SearchType} from "@/lib/schemas";
-import {queryOptions} from "@tanstack/react-query";
-import type {AdminImportsSearch} from "@/lib/schemas/imports.schema";
-import type {AdminApiMonitoringParams, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
 import type {AdminBookCurationSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
+import type {SearchType} from "@/lib/schemas/common.schema";
+import type {AdminImportsSearch} from "@/lib/schemas/imports.schema";
+import {queryOptions} from "@tanstack/react-query";
+import type {AdminApiMonitoringParams, AdminMediaRefreshStatsParams} from "@/lib/schemas/admin.schema";
 import {
     getAdminAllUpdatesHistory,
     getAdminBookCurationInbox,

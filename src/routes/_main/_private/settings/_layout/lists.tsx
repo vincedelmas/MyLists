@@ -12,7 +12,7 @@ import {LayoutGrid, List, TriangleAlert} from "lucide-react";
 import {Separator} from "@/lib/client/components/ui/separator";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {RadioGroup} from "@/lib/client/components/ui/radio-group";
-import {ListSettings, mediaListSettingsSchema} from "@/lib/schemas";
+import {mediaListSettingsSchema} from "@/lib/schemas/user-settings.schema";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
@@ -48,7 +48,7 @@ function ListsDisplaySettingsPage() {
     const { currentUser, refreshCurrentUser } = useAuth();
     const listSettingsMutation = useListSettingsMutation({ noErrorToast: true });
 
-    const form = useForm<ListSettings>({
+    const form = useForm({
         resolver: zodResolver(mediaListSettingsSchema),
         values: {
             gridListView: currentUser!.gridListView,
@@ -101,7 +101,7 @@ function ListsDisplaySettingsPage() {
         }
     };
 
-    const onSubmit = (submittedData: ListSettings) => {
+    const onSubmit = form.handleSubmit((submittedData) => {
         listSettingsMutation.mutate({ data: submittedData }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
@@ -111,11 +111,11 @@ function ListsDisplaySettingsPage() {
                 form.reset(submittedData);
             },
         });
-    };
+    });
 
     return (
         <FormProvider {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full max-w-3xl flex-col gap-6">
+            <form onSubmit={onSubmit} className="flex w-full max-w-3xl flex-col gap-6">
                 <FieldSet disabled={listSettingsMutation.isPending} className="gap-7">
                     <section className="space-y-4">
                         <SectionHeader

@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {defineTask} from "@/lib/server/tasks/define-task";
 import {getDbClient} from "@/lib/server/database/async-storage";
 
@@ -6,7 +5,6 @@ import {getDbClient} from "@/lib/server/database/async-storage";
 export const dbMaintenanceTask = defineTask({
     name: "db-maintenance" as const,
     description: "WAL checkpoint, Vacuum, and Analyze on the db",
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const db = getDbClient();
 

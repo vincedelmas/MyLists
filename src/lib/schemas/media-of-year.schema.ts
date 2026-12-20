@@ -1,32 +1,30 @@
 import * as z from "zod";
 import {toItemKey} from "@/lib/utils/media/item-key";
-import {mediaTypeFieldSchema, positiveIntFieldSchema, usernameFieldSchema} from "@/lib/schemas/common.schema";
+import {mediaTypeFieldSchema, positiveIntFieldSchema} from "@/lib/schemas/common.schema";
 import {MEDIA_OF_YEAR_BLURB_MAX_LENGTH, MEDIA_OF_YEAR_MAX_ITEMS, MEDIA_OF_YEAR_MIN_YEAR} from "@/lib/types/media-of-year.types";
 
 
-export type MediaOfYearPickInput = z.infer<typeof mediaOfYearPickInputSchema>;
+export type MediaOfYearPick = z.infer<typeof mediaOfYearPickSchema>;
 
 
 export const mediaOfYearYearSchema = z.coerce.number().int().min(MEDIA_OF_YEAR_MIN_YEAR).max(2100);
 
-export const mediaOfYearUsernameSchema = z.strictObject({ username: usernameFieldSchema });
-
 export const mediaOfYearYearOnlySchema = z.strictObject({ year: mediaOfYearYearSchema });
 
 
-const mediaOfYearPickInputSchema = z.strictObject({
+const mediaOfYearPickSchema = z.strictObject({
     mediaId: positiveIntFieldSchema,
     mediaType: mediaTypeFieldSchema,
     isOverall: z.boolean().default(false),
     blurb: z.string().trim()
         .max(MEDIA_OF_YEAR_BLURB_MAX_LENGTH, `Blurb cannot exceed ${MEDIA_OF_YEAR_BLURB_MAX_LENGTH} characters.`)
-        .optional().nullable(),
+        .nullish(),
 });
 
 
 export const saveMediaOfYearSchema = z.strictObject({
     year: mediaOfYearYearSchema,
-    items: z.array(mediaOfYearPickInputSchema)
+    items: z.array(mediaOfYearPickSchema)
         .max(MEDIA_OF_YEAR_MAX_ITEMS, `You can pick at most ${MEDIA_OF_YEAR_MAX_ITEMS} items.`),
 }).superRefine(({ items }, ctx) => {
     const seen = new Set<string>();

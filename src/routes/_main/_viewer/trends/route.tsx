@@ -9,7 +9,7 @@ import {TrendHero} from "@/lib/client/components/trends/TrendHero";
 import {TabNav} from "@/lib/client/components/general/TabNav";
 import {trendsOptions} from "@/lib/client/react-query/query-options";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {TREND_MEDIA_TYPES, trendsSearchSchema} from "@/lib/schemas";
+import {TREND_MEDIA_TYPES, trendsSearchSchema} from "@/lib/schemas/search.schema";
 import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
 
 

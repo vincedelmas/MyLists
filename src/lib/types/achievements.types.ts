@@ -1,4 +1,5 @@
-import {AchievementCategory, MediaType} from "@/lib/utils/enums";
+import type {AchievementCategory} from "@/lib/utils/enums";
+import type {achievement, userAchievement} from "@/lib/server/database/schema/achievements.schema";
 import type {ACHIEVEMENT_ICON_MAP} from "@/lib/client/components/achievements/achievement-icons";
 
 
@@ -23,47 +24,25 @@ export const CLIENT_EVENT_ACHIEVEMENT_CODES = [
 export type ClientEventAchievementCode = (typeof CLIENT_EVENT_ACHIEVEMENT_CODES)[number];
 
 
-export type Achievement = {
-    id: number;
-    name: string;
-    target: number;
-    secret: boolean;
-    codeName: string;
-    sortOrder: number;
-    description: string;
-    rarity: number | null;
-    icon: AchievementIconKey;
-    mediaType: MediaType | null;
-    shape: AchievementBadgeShape;
-    category: AchievementCategory;
-    pattern: AchievementBadgePattern;
-};
-
+export type Achievement = typeof achievement.$inferSelect;
 
 export type AchievementSeedData = Omit<Achievement, "id" | "rarity" | "secret"> & {
     secret?: boolean;
 };
 
-
 export type UnlockedAchievementToast = Omit<Achievement, "target" | "sortOrder" | "mediaType"> & {
     metadata: AchievementMetadata;
 };
 
-
-export type UserAchievementItem = Achievement & {
-    count: number;
-    progress: number;
-    completed: boolean;
-    completedAt: string | null;
-    metadata: AchievementMetadata;
-};
-
+export type UserAchievementItem = Achievement & Pick<
+    typeof userAchievement.$inferSelect,
+    "count" | "progress" | "completed" | "completedAt" | "metadata"
+>;
 
 export type ProfileAchievementItem = Omit<Achievement, "target" | "sortOrder"> & {
     completedAt: string;
     metadata: AchievementMetadata;
 };
-
 
 export type ProfileAchievementsShowcase = {
     rareUnlocked: number;

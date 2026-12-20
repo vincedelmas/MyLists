@@ -14,10 +14,10 @@ import {
     getDynamicListSummary,
     searchDynamicListFilters,
 } from "@/lib/server/domain/dynamic-lists/dynamic-lists.queries";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
 import {
     dynamicListDetailsSchema,
     dynamicListFilterSearchSchema,
-    dynamicListIdSchema,
     dynamicListPreviewSchema,
     dynamicListSpecSchema,
     dynamicListUpdateSchema,
@@ -69,7 +69,7 @@ export const getDynamicLists = createServerFn({ method: "GET" })
 
 export const getDynamicListEditor = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(dynamicListIdSchema)
+    .validator(strictIdSchema)
     .handler(({ data: { id }, context: { currentUser } }) => {
         return dynamicListsRepository.get(currentUser.id, id);
     });
@@ -101,7 +101,7 @@ export const getDynamicList = createServerFn({ method: "GET" })
 
 export const getDynamicListFilters = createServerFn({ method: "GET" })
     .middleware([optionalMediaAuthMiddleware])
-    .validator(dynamicListIdSchema)
+    .validator(strictIdSchema)
     .handler(async ({ data: { id }, context: { currentUser } }) => {
         const { ownerId, view } = await resolveDynamicListAccess(id, currentUser);
         return getDynamicListFilterOptions(ownerId, view.spec);
@@ -156,7 +156,7 @@ export const postUpdateDynamicList = createServerFn({ method: "POST" })
 
 export const postDeleteDynamicList = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(dynamicListIdSchema)
+    .validator(strictIdSchema)
     .handler(({ data: { id }, context: { currentUser } }) => {
         return dynamicListsRepository.delete(currentUser.id, id);
     });

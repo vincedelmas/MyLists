@@ -1,15 +1,15 @@
-import {SimpleSearch} from "@/lib/schemas";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
+import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
+import type {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
 import {queryOptions} from "@tanstack/react-query";
 import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {getTrendsMedia} from "@/lib/server/functions/trends";
 import type {MediaFilterSearchSource} from "@/lib/types/media-list.types";
-import {ReleaseCalendarRange} from "@/lib/schemas/release-calendar.schema";
 import {getMediaListSearchFilters} from "@/lib/server/functions/media-lists";
 import {getCollectionSearchFilters} from "@/lib/server/functions/collections";
 import {getSharedListSearchFilters} from "@/lib/server/functions/shared-links";
 import {getReleaseCalendarMedia} from "@/lib/server/functions/release-calendar";
 import {getDynamicListSearchFilters} from "@/lib/server/functions/dynamic-lists";
-import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
 import {getMonthlyActivityFilterSearch} from "@/lib/server/functions/user-monthly-activity";
 import {

@@ -6,7 +6,7 @@ import {formatNumber} from "@/lib/utils/formatting/number";
 import {adminRefreshSchema} from "@/lib/schemas/admin.schema";
 import {BarChart3, Flame, RefreshCw, Users} from "lucide-react";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import type {AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
+import type {AdminMediaRefreshStatsParams} from "@/lib/schemas/admin.schema";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
 import {adminMediaRefreshOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {MediaRefreshUsers} from "@/lib/client/components/admin/media-refresh/MediaRefreshUsers";

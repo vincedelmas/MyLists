@@ -1,96 +1,14 @@
-import type * as z from "zod";
-import type {MediaType} from "@/lib/utils/enums";
-import type {adminApiMonitoringSchema, adminRefreshSchema} from "@/lib/schemas/admin.schema";
+import type {AdminService} from "@/lib/server/domain/admin/admin.service";
+import type {AdminCoversRepository} from "@/lib/server/domain/admin/admin-covers.repository";
+import type {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
 
 
-export type AdminMediaRefreshStatsParams = Partial<z.infer<typeof adminRefreshSchema>>;
-export type AdminApiMonitoringParams = Partial<z.infer<typeof adminApiMonitoringSchema>>;
+type BookCurationInbox = Awaited<ReturnType<typeof AdminBookCurationRepository.getBookCurationInbox>>;
 
-
-export type AdminMissingCoverMedia = {
-    name: string;
-    mediaId: number;
-    mediaType: MediaType;
-    authors: string | null;
-    releaseDate: string | null;
-};
-
-
-export type AdminBookMergeItem = {
-    id: number;
-    name: string;
-    pages: number;
-    usersCount: number;
-    imageCover: string;
-    authors: string | null;
-    language: string | null;
-    publishers: string | null;
-    releaseDate: string | null;
-};
-
-
-export type AdminBookMergePreview = {
-    movedActivities: number;
-    mergedActivities: number;
-    movedListEntries: number;
-    movedCollectionItems: number;
-    overlappingUsers: string[];
-};
-
-
-export type AdminBookMergeSuggestion = {
-    id: number;
-    reason: string;
-    targetBookId: number;
-    books: AdminBookMergeItem[];
-};
-
-
-export type AdminAuthorVariant = {
-    name: string;
-    bookCount: number;
-};
-
-
-export type AdminAuthorMergeSuggestion = {
-    id: number;
-    targetName: string;
-    reason: string | null;
-    targetBookCount: number;
-    sources: AdminAuthorVariant[];
-};
-
-
-export type AdminBookCurationCatalogHealth = {
-    totalBooks: number;
-    booksWithCovers: number;
-    booksWithGenres: number;
-    booksWithSynopsis: number;
-};
-
-
-export type AdminBookCurationEditItem = {
-    id: number;
-    createdAt: string;
-    synopsisUpdated: boolean;
-    book: AdminBookMergeItem;
-    nextGenres: string[] | null;
-    nextSynopsis: string | null;
-    previousGenres: string[] | null;
-    previousSynopsis: string | null;
-};
-
-
-export type AdminBookMergeResult = {
-    targetBookId: number;
-    mergedBookCount: number;
-    movedListEntries: number;
-    duplicateListEntriesRemoved: number;
-};
-
-
-export type AdminAuthorMergeResult = {
-    targetName: string;
-    mergedAuthorCount: number;
-    updatedBooksCount: number;
-};
+export type AdminMissingCoverMedia = Awaited<ReturnType<typeof AdminCoversRepository.getMissingCovers>>["items"][number];
+export type AdminBookMergeResult = ReturnType<AdminService["mergeBooks"]>;
+export type AdminAuthorMergeResult = ReturnType<AdminService["mergeAuthors"]>;
+export type AdminBookMergeItem = Extract<BookCurationInbox, { kind: "catalog" }>["items"][number];
+export type AdminAuthorMergeSuggestion = Extract<BookCurationInbox, { kind: "author-merges" }>["items"][number];
+export type AdminAuthorVariant = AdminAuthorMergeSuggestion["sources"][number];
+export type AdminBookCurationEditItem = Extract<BookCurationInbox, { kind: "edits" }>["items"][number];

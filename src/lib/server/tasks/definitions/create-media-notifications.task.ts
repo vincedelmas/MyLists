@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
 import {RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
@@ -7,7 +6,6 @@ import {RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/lib/media-definitions/definiti
 export const createMediaNotificationsTask = defineTask({
     name: "create-media-notifications" as const,
     description: "Create and send notifications for upcoming media releases",
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const container = await getContainer();
         const mediaRegistry = container.registries.mediaService;

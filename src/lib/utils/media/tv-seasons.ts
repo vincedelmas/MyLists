@@ -1,4 +1,4 @@
-import type {TvSeasonDetails, TvSeasonState} from "@/lib/schemas/tv-seasons.schema";
+import type {TvSeasonDetails, TvSeasonState} from "@/lib/schemas/user-media.schema";
 
 
 export const getTvSeasonTotals = (seasons: TvSeasonDetails[]) => {

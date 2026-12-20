@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {RoleType} from "@/lib/utils/enums";
 import {auth} from "@/lib/server/core/auth";
 import type {UserWithRole} from "better-auth/plugins";
@@ -11,7 +11,7 @@ export const createUserTask = defineTask({
     description: "Create a new user account",
     inputSchema: z.object({
         email: z.email().describe("Email address"),
-        password: z.string().min(8).describe("Password (min 8 characters)"),
+        password: z.string().min(8).max(128).describe("Password (min 8 characters)"),
         username: usernameSchema.describe("Username for the new account"),
         role: z.enum(RoleType).default(RoleType.USER).describe("User role"),
     }),
@@ -19,10 +19,6 @@ export const createUserTask = defineTask({
         const authCtx = await auth.$context;
 
         const email = input.email.toLowerCase();
-        const isValidEmail = z.email().safeParse(email);
-        if (!isValidEmail.success) {
-            throw new Error(`Invalid email address: ${email}`);
-        }
 
         const existUser = await authCtx.internalAdapter.findUserByEmail(email);
         if (existUser) {

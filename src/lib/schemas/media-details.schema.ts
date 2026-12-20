@@ -1,31 +1,18 @@
 import * as z from "zod";
-import {MediaCategory, type MediaType} from "@/lib/utils/enums";
+import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {gamesDefinition} from "@/lib/media-definitions/games/games.definition";
-import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
-import {mangaDefinition} from "@/lib/media-definitions/manga/manga.definition";
-import {moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
-import {animeDefinition} from "@/lib/media-definitions/tv/tv.definition";
 import {mediaCatalogBrowseFiltersSchema} from "@/lib/schemas/media-filters.schema";
-import {seriesDefinition} from "@/lib/media-definitions/tv/tv.definition";
 import {mediaTypeFieldSchema, mediaTypeMediaIdSchema, simpleSearchSchema} from "@/lib/schemas/common.schema";
 
 
 export type EditMediaDetailsInput = z.input<MediaMetadataSchemas[MediaType]>;
 export type EditMediaDetailsPayload = EditMediaDetailsPayloadByType[MediaType];
-export type EditMediaDetailsPayloadByType = { [T in MediaType]: z.output<MediaMetadataSchemas[T]> };
+export type EditMediaDetailsPayloadByType = { [T in MediaType]: z.infer<MediaMetadataSchemas[T]> };
 export type MediaEditFieldByType = { [T in MediaType]: keyof EditMediaDetailsPayloadByType[T] & string };
 type MediaMetadataSchemas = { [T in MediaType]: ReturnType<typeof getMediaDefinition<T>>["metadataSchema"] };
 
 
-export const mediaDetailsSchema = mediaTypeMediaIdSchema;
-
-export const refreshMediaDetailsSchema = mediaTypeMediaIdSchema;
-
-export const mediaDetailsToEditSchema = mediaTypeMediaIdSchema;
-
-
-export const mediaCommunityActivitySchema = mediaDetailsSchema.extend({
+export const mediaCommunityActivitySchema = mediaTypeMediaIdSchema.extend({
     search: simpleSearchSchema,
 });
 
@@ -36,13 +23,18 @@ export const externalMediaResolveSchema = z.object({
 });
 
 
+const createEditBranch = <T extends MediaType>(mediaType: T) => mediaTypeMediaIdSchema.extend({
+    mediaType: z.literal(mediaType),
+    payload: getMediaDefinition(mediaType).metadataSchema,
+});
+
 export const editMediaDetailsSchema = z.discriminatedUnion("mediaType", [
-    mediaTypeMediaIdSchema.extend({ mediaType: z.literal(seriesDefinition.identity.mediaType), payload: seriesDefinition.metadataSchema }),
-    mediaTypeMediaIdSchema.extend({ mediaType: z.literal(animeDefinition.identity.mediaType), payload: animeDefinition.metadataSchema }),
-    mediaTypeMediaIdSchema.extend({ mediaType: z.literal(moviesDefinition.identity.mediaType), payload: moviesDefinition.metadataSchema }),
-    mediaTypeMediaIdSchema.extend({ mediaType: z.literal(gamesDefinition.identity.mediaType), payload: gamesDefinition.metadataSchema }),
-    mediaTypeMediaIdSchema.extend({ mediaType: z.literal(booksDefinition.identity.mediaType), payload: booksDefinition.metadataSchema }),
-    mediaTypeMediaIdSchema.extend({ mediaType: z.literal(mangaDefinition.identity.mediaType), payload: mangaDefinition.metadataSchema }),
+    createEditBranch(MediaType.SERIES),
+    createEditBranch(MediaType.ANIME),
+    createEditBranch(MediaType.MOVIES),
+    createEditBranch(MediaType.GAMES),
+    createEditBranch(MediaType.BOOKS),
+    createEditBranch(MediaType.MANGA),
 ]);
 
 
@@ -50,11 +42,11 @@ export const mediaCategoryParamsSchema = z.object({
     name: z.string(),
     category: z.enum(MediaCategory),
     mediaType: mediaTypeFieldSchema,
-})
+});
 
 
 export const mediaCategoryDetailsSchema = mediaCategoryParamsSchema.extend({
-    filters: mediaCatalogBrowseFiltersSchema.strict(),
+    filters: z.strictObject(mediaCatalogBrowseFiltersSchema.shape),
 });
 
 

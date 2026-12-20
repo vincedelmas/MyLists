@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
@@ -9,7 +8,6 @@ import {MediaMaintenanceRepository} from "@/lib/server/domain/maintenance/media-
 export const removeAllOrphansMediaTask = defineTask({
     name: "remove-all-orphans-media" as const,
     description: "Remove media items not in any user's list and collections",
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const container = await getContainer();
         const mediaTypes = Object.values(MediaType);

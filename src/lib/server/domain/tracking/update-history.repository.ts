@@ -1,4 +1,4 @@
-import {SimpleSearch} from "@/lib/schemas";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
 import {isDeepStrictEqual} from "node:util";
 import {alias} from "drizzle-orm/sqlite-core";
 import {paginate} from "@/lib/server/database/pagination";

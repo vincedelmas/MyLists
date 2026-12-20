@@ -1,4 +1,4 @@
-import {userStatsInputSchema} from "@/lib/schemas";
+import {userStatsInputSchema} from "@/lib/schemas/stats.schema";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {AdvancedMediaStats} from "@/lib/types/user-stats.types";

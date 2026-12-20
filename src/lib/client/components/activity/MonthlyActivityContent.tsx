@@ -10,7 +10,7 @@ import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
-import type {ActivitySort, MonthlyActivitySearch} from "@/lib/schemas";
+import type {ActivitySort, MonthlyActivitySearch} from "@/lib/schemas/activity.schema";
 import {CalendarNav} from "@/lib/client/components/activity/CalendarNav";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {formatMonth, formatMonthYear} from "@/lib/utils/formatting/date";

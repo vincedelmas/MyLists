@@ -4,7 +4,7 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatHours} from "@/lib/utils/formatting/number";
 import {InactiveMediaTypeError} from "@/lib/utils/error-classes";
-import {StatsActiveTab, statsActiveTabSchema} from "@/lib/schemas";
+import {StatsActiveTab, statsActiveTabSchema} from "@/lib/schemas/stats.schema";
 import {YearRecapReleaseStatus} from "@/lib/types/year-recap.types";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {createFileRoute, Link, redirect} from "@tanstack/react-router";

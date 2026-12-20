@@ -73,10 +73,6 @@ vi.mock("@tanstack/react-start", () => ({
     },
 }));
 vi.mock("@/lib/server/middlewares/authentication", () => ({ requiredAuthMiddleware: {} }));
-vi.mock("@/lib/schemas", async () => {
-    const { baseUsernameSchema } = await import("@/lib/schemas/common.schema");
-    return { baseUsernameSchema };
-});
 vi.mock("@/lib/server/middlewares/media-authentication", () => ({
     optionalMediaAuthMiddleware: {}, requiredMediaReadMiddleware: {}, requiredMediaWriteMiddleware: {},
 }));

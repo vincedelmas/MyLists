@@ -1,5 +1,5 @@
 import type {InferSelectModel} from "drizzle-orm";
-import type {SearchType} from "@/lib/schemas";
+import type {SearchType} from "@/lib/schemas/common.schema";
 import {SocialState} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {resolvePagination} from "@/lib/server/database/pagination";

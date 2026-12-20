@@ -1,6 +1,6 @@
 import {getTableColumns, ne, sql} from "drizzle-orm";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {moviesImportItemSchema} from "@/lib/server/domain/media/movies/movies.types";
+import {moviesImportItemSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/lib/media-definitions/movies/movies.definition";
 import {getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
@@ -37,7 +37,6 @@ export const moviesServerDefinition = defineServerMediaDefinition({
         sortColumns,
         filters: defineMediaFilterDefinitions(moviesDefinition, tables, {
             actors: {
-                searchable: true,
                 entityTable: moviesActors,
                 filterColumn: moviesActors.name,
             },
@@ -45,7 +44,6 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 filterColumn: movies.originalLanguage,
             },
             directors: {
-                searchable: true,
                 filterColumn: movies.directorName,
             },
         }),

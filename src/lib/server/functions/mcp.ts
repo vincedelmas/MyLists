@@ -1,4 +1,4 @@
-import z from "zod";
+import * as z from "zod";
 import {auth} from "@/lib/server/core/auth";
 import {createServerFn} from "@tanstack/react-start";
 import {getRequest} from "@tanstack/react-start/server";

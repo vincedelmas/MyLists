@@ -1,15 +1,12 @@
 import type {MediaType, RatingSystemType} from "@/lib/utils/enums";
 import type {MediaOfYearItem} from "@/lib/types/media-of-year.types";
-
-
-type YearRecapScope = MediaType | "all";
-export type YearRecapReleaseMode = typeof yearRecapReleaseModes[number];
+import type {YearRecapService} from "@/lib/server/domain/year-recap/year-recap.service";
 
 
 export const YEAR_RECAP_FIRST_YEAR = 2026;
-
 export const yearRecapReleaseModes = ["automatic", "enabled", "disabled"] as const;
 
+export type YearRecapReleaseMode = (typeof yearRecapReleaseModes)[number];
 
 export type YearRecapReleaseStatus = {
     year: number;
@@ -17,24 +14,6 @@ export type YearRecapReleaseStatus = {
     mode: YearRecapReleaseMode;
     automaticReleaseAt: string;
 };
-
-
-export type YearRecapMonth = {
-    month: string;
-    hours: number;
-    titleCount: number;
-};
-
-
-export type YearRecapMediaSummary = {
-    mediaType: MediaType;
-    hours: number;
-    share: number;
-    progress: number;
-    titleCount: number;
-    progressUnit: string;
-};
-
 
 export type YearRecapTitle = {
     name: string;
@@ -50,35 +29,7 @@ export type YearRecapTitle = {
     releaseDate: string | null;
 };
 
-
-export type YearRecapData = {
-    year: number;
-    scope: YearRecapScope;
-    months: YearRecapMonth[];
-    topTitles: YearRecapTitle[];
-    media: YearRecapMediaSummary[];
-    availableMediaTypes: MediaType[];
-    topTitlesByMedia: YearRecapTitle[];
-    busiestMonth: YearRecapMonth | null;
-    mostRepeatedTitle: YearRecapTitle | null;
-    totals: {
-        hours: number;
-        repeats: number;
-        completions: number;
-        titleCount: number;
-        activeMonths: number;
-        longestActiveStreak: number;
-    };
-    comparison: {
-        referenceCount: number;
-        referenceLabel: string;
-        secondaryCount: number;
-        secondaryLabel: string;
-    } | null;
-};
-
-
-export type YearRecap = YearRecapData & {
+export type YearRecap = Awaited<ReturnType<YearRecapService["getYearRecap"]>> & {
     mediaOfYear: MediaOfYearItem[];
     user: {
         name: string;

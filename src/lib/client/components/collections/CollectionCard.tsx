@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {cn} from "@/lib/utils/classnames";
 import {Link} from "@tanstack/react-router";
-import type {CommunitySearch} from "@/lib/schemas";
+import type {CommunitySearch} from "@/lib/schemas/collections.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {List, ListOrdered, Pin} from "lucide-react";
 import {formatNumber} from "@/lib/utils/formatting/number";

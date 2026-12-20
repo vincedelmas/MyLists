@@ -1,4 +1,4 @@
-import type z from "zod";
+import type * as z from "zod";
 import type {MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
 import type {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import type {ContinueDefinition} from "@/lib/media-definitions/base/continue.definition";

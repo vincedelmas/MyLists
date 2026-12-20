@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";
 
@@ -6,7 +5,6 @@ import {defineTask} from "@/lib/server/tasks/define-task";
 export const checkHltbWorksTask = defineTask({
     name: "check-hltb-works" as const,
     description: "Verify HLTB API integration is working",
-    inputSchema: z.object({}),
     handler: async (ctx) => {
         const container = await getContainer();
         const hltbClient = container.apiClients.hltb;

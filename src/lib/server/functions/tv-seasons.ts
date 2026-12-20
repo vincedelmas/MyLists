@@ -2,7 +2,7 @@ import {notFound} from "@tanstack/react-router";
 import {toActor} from "@/lib/server/authorization";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {tvSeasonsQuerySchema} from "@/lib/schemas/tv-seasons.schema";
+import {tvSeasonsQuerySchema} from "@/lib/schemas/user-media.schema";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authentication";
 

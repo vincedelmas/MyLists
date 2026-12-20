@@ -2,7 +2,8 @@ import {describe, expect, it} from "vitest";
 import {MAX_IMPORT_ROWS} from "@/lib/utils/constants";
 import {parseMyListsJson} from "@/lib/server/domain/imports/mylists.parser";
 import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/lib/utils/enums";
-import {MYLISTS_FORMAT_ERROR, MYLISTS_IMPORT_VERSION} from "@/lib/server/domain/imports/mylists-format";
+import {MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
+import {MYLISTS_FORMAT_ERROR} from "@/lib/server/domain/imports/mylists-format";
 
 
 const toJson = (items: unknown[], overrides: Record<string, unknown> = {}) => JSON.stringify({

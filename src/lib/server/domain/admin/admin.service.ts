@@ -1,5 +1,16 @@
 import {MediaType} from "@/lib/utils/enums";
-import type {SearchType} from "@/lib/schemas";
+import type {
+    AdminApiMonitoringParams,
+    AdminBookCurationSearch,
+    AdminListsSearch,
+    AdminMediaRefreshStatsParams,
+    AdminMergeAuthors,
+    AdminMergeBooks,
+    AdminMissingCoversSearch,
+    AdminUpdateMediaCover,
+    AdminUpdatePayload,
+} from "@/lib/schemas/admin.schema";
+import type {SearchType} from "@/lib/schemas/common.schema";
 import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
@@ -17,16 +28,6 @@ import {getServerMediaDefinition} from "@/lib/media-definitions/definition.regis
 import {AdminAnalyticsRepository} from "@/lib/server/domain/admin/admin-analytics.repository";
 import {AdminMonitoringRepository} from "@/lib/server/domain/admin/admin-monitoring.repository";
 import {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
-import {AdminApiMonitoringParams, AdminAuthorMergeResult, AdminBookMergeResult, AdminMediaRefreshStatsParams} from "@/lib/types/admin.types";
-import type {
-    AdminBookCurationSearch,
-    AdminListsSearch,
-    AdminMergeAuthors,
-    AdminMergeBooks,
-    AdminMissingCoversSearch,
-    AdminUpdateMediaCover,
-    AdminUpdatePayload,
-} from "@/lib/schemas/admin.schema";
 
 
 export class AdminService {
@@ -112,7 +113,7 @@ export class AdminService {
         return AdminBookCurationRepository.getBookMergePreview(targetBookId, sourceBookIds);
     }
 
-    mergeBooks({ targetBookId, sourceBookIds }: AdminMergeBooks): AdminBookMergeResult {
+    mergeBooks({ targetBookId, sourceBookIds }: AdminMergeBooks) {
         return withTransaction(() => {
             this._assertMergeBooksExist(targetBookId, sourceBookIds, true);
 
@@ -127,7 +128,7 @@ export class AdminService {
         });
     }
 
-    mergeAuthors({ targetName, sourceNames }: AdminMergeAuthors): AdminAuthorMergeResult {
+    mergeAuthors({ targetName, sourceNames }: AdminMergeAuthors) {
         const result = AdminBookCurationRepository.mergeAuthors(targetName, sourceNames);
         if (result.updatedBooksCount === 0) {
             throw new FormattedError("Selected author variants no longer exist. Refresh the list to continue.");

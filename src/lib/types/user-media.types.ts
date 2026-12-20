@@ -1,78 +1,31 @@
-import {DeltaStats} from "@/lib/types/stats.types";
-import {NameObj} from "@/lib/types/media-common.types";
-import {LogPayload} from "@/lib/types/user-updates.types";
-import {GamesPlatformsEnum, RatingSystemType, Status, UpdateType} from "@/lib/utils/enums";
+import type {DeltaStats} from "@/lib/types/stats.types";
+import type {NameObj} from "@/lib/types/media-common.types";
+import type {LogPayload} from "@/lib/types/user-updates.types";
+import type {RatingSystemType, UpdateType} from "@/lib/utils/enums";
+import type {userMediaSettings} from "@/lib/server/database/schema/user.schema";
+import type {UpdateUserMedia} from "@/lib/schemas/user-media.schema";
 
 
-export type UpdatePayload = {
-    payload: {
-        type: UpdateType;
-        loggedAt?: string;
-    } & (CommentPayload | PlatformPayload | RatingPayload | FavoritePayload |
-        PlaytimePayload | AchievementsPayload | StatusPayload | PagePayload | ChapterPayload | RedoPayload |
-        RedoTvPayload | EpsSeasonPayload);
-}
+type UserMediaPayload = UpdateUserMedia["payload"];
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type PayloadFields<T extends UpdateType> = DistributiveOmit<Extract<UserMediaPayload, { type: T }>, "type" | "loggedAt">;
 
-type CommentPayload = {
-    comment: string | null | undefined,
-}
+export type UpdatePayload = { payload: UserMediaPayload };
+export type StatusPayload = PayloadFields<typeof UpdateType.STATUS>;
+export type PagePayload = PayloadFields<typeof UpdateType.PAGE>;
+export type ChapterPayload = PayloadFields<typeof UpdateType.CHAPTER>;
+export type PlaytimePayload = PayloadFields<typeof UpdateType.PLAYTIME>;
+export type AchievementsPayload = PayloadFields<typeof UpdateType.ACHIEVEMENTS>;
+export type EpsSeasonPayload = PayloadFields<typeof UpdateType.TV>;
+export type RatingPayload = PayloadFields<typeof UpdateType.RATING>;
+export type RedoPayload = Extract<PayloadFields<typeof UpdateType.REDO>, { redo: number }>;
+export type RedoTvPayload = Extract<PayloadFields<typeof UpdateType.REDO>, { seasonRedos: unknown }>;
 
-type PlatformPayload = {
-    platform: GamesPlatformsEnum | null,
-}
 
-export type RatingPayload = { rating: number | null } | { seasonRating: { season: number; rating: number | null } };
-
-type FavoritePayload = {
-    favorite: boolean,
-}
-
-export type PlaytimePayload = {
-    playtime: number,
-}
-
-export type AchievementsPayload = {
-    achievementsTotal: number | null,
-    achievementsUnlocked: number | null,
-}
-
-export type StatusPayload = {
-    status: Status,
-}
-
-export type PagePayload = {
-    actualPage: number,
-}
-
-export type ChapterPayload = {
-    currentChapter: number,
-}
-
-export type RedoPayload = {
-    redo: number,
-}
-
-export type RedoTvPayload = {
-    seasonRedos: { season: number; redo: number }[],
-}
-
-export type EpsSeasonPayload = {
-    currentSeason?: number,
-    currentEpisode?: number,
-}
-
-export type UserMediaStats = {
-    userId: number;
-    timeSpent: number;
-    totalRedo: number;
-    totalEntries: number;
-    entriesRated: number;
-    totalSpecific: number;
-    sumEntriesRated: number;
-    entriesFavorites: number;
-    entriesCommented: number;
-    statusCounts: Record<Status, number>;
-};
+export type UserMediaStats = Omit<
+    typeof userMediaSettings.$inferSelect,
+    "id" | "mediaType" | "views" | "active" | "releaseNotificationsEnabled"
+>;
 
 export type UserMediaWithTags<TList> = TList & {
     tags: NameObj[],
@@ -85,7 +38,7 @@ export type UserFollowsMediaData<TList> = {
     userMedia: TList;
     image: string | null;
     ratingSystem: RatingSystemType;
-}
+};
 
 export type MediaCommunityActivityStats = {
     total: number;
@@ -93,7 +46,7 @@ export type MediaCommunityActivityStats = {
     likedCount: number;
     totalPlaytime: number;
     averageRating: number | null;
-}
+};
 
 export type UpdateUserMediaDetails<TMedia, TList> = {
     media: TMedia;
@@ -101,6 +54,6 @@ export type UpdateUserMediaDetails<TMedia, TList> = {
     delta: DeltaStats;
     logPayload: LogPayload;
     statusLogPayload: LogPayload;
-}
+};
 
 export type UpdateHandlerFn<TState, TPayload, TMedia> = (currentState: TState, payload: TPayload, media: TMedia) => [TState, LogPayload];

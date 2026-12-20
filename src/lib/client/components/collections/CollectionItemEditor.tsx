@@ -1,4 +1,4 @@
-import type {CreateCollection} from "@/lib/schemas";
+import type {CreateCollection} from "@/lib/schemas/collections.schema";
 import {Input} from "@/lib/client/components/ui/input";
 import {Button} from "@/lib/client/components/ui/button";
 import {Controller, useFormContext} from "react-hook-form";

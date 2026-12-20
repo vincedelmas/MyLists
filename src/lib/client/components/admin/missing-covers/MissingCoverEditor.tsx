@@ -15,7 +15,7 @@ import {FieldGroup, FieldLegend, FieldSet} from "@/lib/client/components/ui/fiel
 import {CoverSourceFields} from "@/lib/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
 import {useRefreshMediaMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
-import {adminUpdateMediaCoverSchema, type AdminUpdateMediaCoverInput} from "@/lib/schemas/admin.schema";
+import {adminUpdateMediaCoverSchema} from "@/lib/schemas/admin.schema";
 import {useAdminUpdateMediaCoverMutation} from "@/lib/client/react-query/query-mutations/admin.mutations";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
@@ -31,7 +31,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
     const mutation = useAdminUpdateMediaCoverMutation(onUpdated);
     const [mode, setMode] = useState<"link" | "upload">("link");
 
-    const form = useForm<AdminUpdateMediaCoverInput>({
+    const form = useForm({
         resolver: zodResolver(adminUpdateMediaCoverSchema),
         defaultValues: {
             mediaId: media.mediaId,
@@ -42,7 +42,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
     const isPending = mutation.isPending || refreshMutation.isPending;
     const imageUrl = useWatch({ control: form.control, name: "imageUrl" });
 
-    const onSubmit = (data: AdminUpdateMediaCoverInput) => {
+    const onSubmit = form.handleSubmit((data) => {
         const formData = new FormData();
 
         formData.append("mediaType", data.mediaType);
@@ -54,7 +54,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
         mutation.mutate({ data: formData }, {
             onError: error => handleServerFormErrors(form, error),
         });
-    }
+    });
 
     return (
         <Card className="min-w-0" role="region" aria-label="Cover editor">
@@ -126,7 +126,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
                 </FieldSet>
                 <Separator/>
                 <FormProvider {...form}>
-                    <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(onSubmit)}>
+                    <form className="flex flex-col gap-4" onSubmit={onSubmit}>
                         <FieldSet disabled={isPending}>
                             <FieldLegend variant="label">
                                 Cover image

@@ -1,7 +1,11 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
-import {abandonWhichCameFirstRunSchema, answerWhichCameFirstRoundSchema, startWhichCameFirstRunSchema} from "@/lib/schemas";
+import {
+    abandonWhichCameFirstRunSchema,
+    answerWhichCameFirstRoundSchema,
+    startWhichCameFirstRunSchema,
+} from "@/lib/schemas/mini-games.schema";
 
 
 export const getWhichCameFirstGame = createServerFn({ method: "GET" })

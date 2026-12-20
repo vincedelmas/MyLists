@@ -1,12 +1,7 @@
-import type {MediaType} from "@/lib/utils/enums";
+import type {CollectionItem} from "@/lib/schemas/collections.schema";
 
 
-export type CollectionItemInput = {
-    mediaId: number;
-    mediaType: MediaType;
-    annotation?: string | null;
-};
-
+export type CollectionItemInput = Omit<CollectionItem, "mediaName" | "mediaCover">;
 
 export type DraftItem = CollectionItemInput & {
     mediaName: string;

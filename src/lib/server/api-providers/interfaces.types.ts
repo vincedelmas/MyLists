@@ -1,4 +1,4 @@
-import {AdvancedSearchFilters} from "@/lib/schemas";
+import type {AdvancedSearchFilters} from "@/lib/schemas/search.schema";
 import {GameAdvancedSearchOptions, ProviderSearchResults, TrendsMedia} from "@/lib/types/provider.types";
 
 

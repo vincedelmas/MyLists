@@ -1,6 +1,6 @@
 import {Tags, type LucideIcon} from "lucide-react";
 import type {ComponentType, ReactNode} from "react";
-import type {MediaStatsFor} from "@/lib/types/user-stats.types";
+import type {ExtractStatsByType} from "@/lib/types/user-stats.types";
 import type {MediaCommunityActivityStats} from "@/lib/types/user-media.types";
 import type {MediaFilterKeyFor} from "@/lib/media-definitions/definition.registry";
 import type {ContinueConfig} from "@/lib/client/components/continue/continue.utils";
@@ -96,7 +96,7 @@ export interface MediaClientConfig<T extends MediaType> {
         extraMetric: keyof Pick<MediaCommunityActivityStats, "totalRedo" | "totalPlaytime">;
     };
     statistics: {
-        getStatCards: (stats: MediaStatsFor<T>) => MediaStatCardDefinition[];
+        getStatCards: (stats: ExtractStatsByType<T>) => MediaStatCardDefinition[];
     };
 }
 

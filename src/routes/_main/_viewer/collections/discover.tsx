@@ -4,7 +4,7 @@ import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {collectionsBrowseFiltersSchema} from "@/lib/schemas";
+import {collectionsBrowseFiltersSchema} from "@/lib/schemas/collections.schema";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";

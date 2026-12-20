@@ -1,6 +1,6 @@
 import {MediaType} from "@/lib/utils/enums";
 import {formatNumber} from "@/lib/utils/formatting/number";
-import {listsSearchSchema} from "@/lib/schemas/lists.schema";
+import {listsSearchSchema} from "@/lib/schemas/media-lists.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {useSuspenseQuery} from "@tanstack/react-query";

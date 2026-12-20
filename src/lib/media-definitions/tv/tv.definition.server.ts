@@ -1,7 +1,7 @@
 import {getTableColumns, not, notInArray, sql} from "drizzle-orm";
 import type {EpsPerSeasonType} from "@/lib/types/media-common.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
-import {animeImportItemSchema, seriesImportItemSchema} from "@/lib/server/domain/media/tv/tv.types";
+import {animeImportItemSchema, seriesImportItemSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {getCommonMediaSortColumns} from "@/lib/server/domain/media/base/media-sorting.queries";
 import {
@@ -80,17 +80,14 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
         sortColumns,
         baseFilters: {
             actors: {
-                searchable: true,
                 entityTable: actorTable,
                 filterColumn: actorTable.name,
             },
             networks: {
-                searchable: true,
                 entityTable: networkTable,
                 filterColumn: networkTable.name,
             },
             creators: {
-                searchable: true,
                 splitValues: true,
                 filterColumn: mediaTable.createdBy,
             },

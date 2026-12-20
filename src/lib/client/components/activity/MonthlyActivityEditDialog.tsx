@@ -10,7 +10,7 @@ import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {toActivityDisplayValue, toActivityStoredValue} from "@/lib/utils/media/activity";
 import {MonthlyActivityFormFields} from "@/lib/client/components/activity/MonthlyActivityFormFields";
-import {MonthlyActivityFields, MonthlyActivityFieldsInput, monthlyActivityFieldsSchema} from "@/lib/schemas";
+import {MonthlyActivityFields, monthlyActivityFieldsSchema} from "@/lib/schemas/activity.schema";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
 import {useRemoveMonthlyActivityMutation, useUpdateMonthlyActivityMutation} from "@/lib/client/react-query/query-mutations/activity.mutations";
 
@@ -26,7 +26,7 @@ export const MonthlyActivityEditDialog = ({ open, activity, onOpenChange }: Mont
     const confirm = useConfirm();
     const updateMutation = useUpdateMonthlyActivityMutation({ noErrorToast: true });
     const removeMutation = useRemoveMonthlyActivityMutation({ noErrorToast: true });
-    const form = useForm<MonthlyActivityFieldsInput, unknown, MonthlyActivityFields>({
+    const form = useForm<MonthlyActivityFields, unknown, MonthlyActivityFields>({
         resolver: zodResolver(monthlyActivityFieldsSchema),
         values: {
             hidden: activity.hidden,

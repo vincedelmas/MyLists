@@ -1,5 +1,5 @@
 import {ApiProviderType} from "@/lib/utils/enums";
-import {AdvancedSearchFilters} from "@/lib/schemas";
+import type {AdvancedSearchFilters} from "@/lib/schemas/search.schema";
 import {keepPreviousData, queryOptions} from "@tanstack/react-query";
 import {countAdvancedSearchFilters, hasSearchCriteria} from "@/lib/utils/media/advanced-search";
 import {getCommandPaletteResults, getGameAdvancedSearchOptions, getSearchResults} from "@/lib/server/functions/search";

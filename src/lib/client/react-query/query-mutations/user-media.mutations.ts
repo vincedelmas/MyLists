@@ -10,7 +10,7 @@ import {toActivityDisplayValue} from "@/lib/utils/media/activity";
 import {postUpdateUserBookDetails} from "@/lib/server/functions/books";
 import {invalidateAppQueries} from "@/lib/client/react-query/query-client";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {loggedActivityUpdateTypes, updateUserMediaSchema} from "@/lib/schemas";
+import {loggedActivityUpdateTypes, updateUserMediaSchema} from "@/lib/schemas/user-media.schema";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import {maybeTriggerNightOwl} from "@/lib/client/achievements/achievement-toasts";
 import {tvSeasonsOptions} from "@/lib/client/react-query/query-options/tv-seasons.options";

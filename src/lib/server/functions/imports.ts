@@ -9,7 +9,13 @@ import type {ProviderSearchResult} from "@/lib/types/provider.types";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType} from "@/lib/utils/enums";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/lib/server/domain/search/media-search";
-import {importJobIdSchema, importJobItemsSchema, importUploadSchema, resolveImportItemSchema, searchImportCandidatesSchema} from "@/lib/schemas";
+import {
+    importJobIdSchema,
+    importJobItemsSchema,
+    importUploadSchema,
+    resolveImportItemSchema,
+    searchImportCandidatesSchema,
+} from "@/lib/schemas/imports.schema";
 
 
 type Job = Awaited<ReturnType<Awaited<ReturnType<typeof getContainer>>["services"]["imports"]["getImportJob"]>>["job"]

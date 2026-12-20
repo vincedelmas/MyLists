@@ -11,7 +11,7 @@ import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {useCreateBookMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
-import {createBookSchema, type CreateBookInput, type CreateBookPayload} from "@/lib/schemas/books.schema";
+import {createBookSchema} from "@/lib/schemas/books.schema";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 
@@ -31,23 +31,23 @@ export function BooksManualEntryForm({ initialTitle = "" }: { initialTitle?: str
     const id = useId();
     const navigate = useNavigate();
     const mutation = useCreateBookMutation();
-    const form = useForm<CreateBookInput, unknown, CreateBookPayload>({
+    const form = useForm({
         resolver: zodResolver(createBookSchema),
         defaultValues: { name: initialTitle, authors: "", pages: "", genres: [] },
     });
 
-    const onSubmit = (data: CreateBookPayload) => {
+    const onSubmit = form.handleSubmit((data) => {
         mutation.mutate({ data }, {
             onError: (error) => handleServerFormErrors(form, error),
             onSuccess: ({ mediaId }) => {
                 void navigate({ to: "/details/$mediaType/$mediaId", params: { mediaType: MediaType.BOOKS, mediaId } });
             },
         });
-    };
+    });
 
     return (
         <FormProvider {...form}>
-            <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
+            <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
                 <FieldSet disabled={mutation.isPending} className="rounded-xl border p-5 sm:p-6">
                     <FieldDescription>
                         All fields are required.

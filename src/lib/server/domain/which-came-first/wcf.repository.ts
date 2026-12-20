@@ -1,5 +1,5 @@
 import {MediaType} from "@/lib/utils/enums";
-import {WCF_MAX_ROUNDS} from "@/lib/schemas/wcf.schema";
+import {WCF_MAX_ROUNDS, type WcfMediaType} from "@/lib/schemas/mini-games.schema";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
@@ -163,7 +163,7 @@ export class WcfRepository {
             .get();
     }
 
-    static createRun(userId: number, mediaTypes: MediaType[]) {
+    static createRun(userId: number, mediaTypes: WcfMediaType[]) {
         getDbClient()
             .update(whichCameFirstRuns)
             .set({ status: "abandoned", completedAt: sql`CURRENT_TIMESTAMP` })

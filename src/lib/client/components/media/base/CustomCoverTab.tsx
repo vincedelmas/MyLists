@@ -9,7 +9,7 @@ import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {UserMedia, UserMediaItem} from "@/lib/types/query.options.types";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {UpdateUserCustomCoverInput, updateUserCustomCoverSchema} from "@/lib/schemas";
+import {updateUserCustomCoverSchema} from "@/lib/schemas/user-media.schema";
 import {CoverSourceFields} from "@/lib/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
 import {useUpdateCustomCoverMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
@@ -29,7 +29,7 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
     const { mediaType, userMedia, onUpdateMutation, mediaName, authors, disabled = false } = props;
 
     const [mode, setMode] = useState<"link" | "upload">("link");
-    const form = useForm<UpdateUserCustomCoverInput>({
+    const form = useForm({
         resolver: zodResolver(updateUserCustomCoverSchema),
         defaultValues: {
             mediaType,
@@ -51,7 +51,7 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
         });
     };
 
-    const handleSubmit = (data: UpdateUserCustomCoverInput) => {
+    const handleSubmit = form.handleSubmit((data) => {
         const formData = new FormData();
         formData.append("mediaType", data.mediaType);
         formData.append("mediaId", String(data.mediaId));
@@ -65,7 +65,7 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
             },
             onSuccess: () => resetForm(),
         });
-    };
+    });
 
     const handleRemove = () => {
         const formData = new FormData();
@@ -127,7 +127,7 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
             </div>
 
             <FormProvider {...form}>
-                <form onSubmit={form.handleSubmit(handleSubmit)} className="flex flex-col gap-3">
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                     <FieldSet disabled={isFormDisabled}>
                         <FieldGroup>
                             {mediaName &&

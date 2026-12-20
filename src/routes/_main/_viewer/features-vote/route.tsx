@@ -23,7 +23,7 @@ import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {AdminFeatureControlsDialog} from "@/lib/client/components/feature-votes/AdminFeaturesDialog";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
-import {FeatureVotesActiveTab, featureVotesSearchSchema, PostFeatureRequest, postFeatureRequestSchema} from "@/lib/schemas";
+import {featureVotesSearchSchema, postFeatureRequestSchema} from "@/lib/schemas/feature-votes.schema";
 import {CalendarClock, ChevronUp, CircleHelp, ExternalLink, Lightbulb, ListChecks, MessageSquarePlus, SearchX} from "lucide-react";
 import {useCreateFeatureRequestMutation, useToggleFeatureVoteMutation} from "@/lib/client/react-query/query-mutations/feature-votes.mutations";
 
@@ -67,7 +67,7 @@ function FeatureVotesPage() {
     const apiData = useSuspenseQuery(featureVotesQueryOptions).data;
     const isAdmin = currentUser?.capabilities.manageFeatureRequests ?? false;
     const createFeatureMutation = useCreateFeatureRequestMutation({ noErrorToast: true });
-    const form = useForm<PostFeatureRequest>({
+    const form = useForm({
         resolver: zodResolver(postFeatureRequestSchema),
         defaultValues: {
             title: "",
@@ -84,7 +84,7 @@ function FeatureVotesPage() {
         return activeTab === "active" ? ACTIVE_STATUSES.includes(item.status) : item.status === activeTab;
     }).sort((a, b) => b.totalVotes - a.totalVotes);
 
-    const onSubmitAddNewFeature = (submitted: PostFeatureRequest) => {
+    const onSubmitAddNewFeature = form.handleSubmit((submitted) => {
         createFeatureMutation.mutate({ data: submitted }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
@@ -93,13 +93,13 @@ function FeatureVotesPage() {
                 form.reset();
             },
         });
-    };
+    });
 
     const handleVote = (featureId: number) => {
         toggleVoteMutation.mutate({ data: { featureId } });
     };
 
-    const statusTabs: TabItem<FeatureVotesActiveTab>[] = [
+    const statusTabs: TabItem<typeof activeTab>[] = [
         {
             id: "active",
             isAccent: true,
@@ -161,7 +161,7 @@ function FeatureVotesPage() {
                     </p>
 
                     <FormProvider {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmitAddNewFeature)} className="mt-6 flex flex-col gap-4">
+                        <form onSubmit={onSubmitAddNewFeature} className="mt-6 flex flex-col gap-4">
                             <FieldSet disabled={createFeatureMutation.isPending || isAnonymous}>
                                 <FieldGroup className="gap-4">
                                     <FormTextField

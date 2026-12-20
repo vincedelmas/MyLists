@@ -1,7 +1,7 @@
 import {toItemKey} from "@/lib/utils/media/item-key";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {withTransaction} from "@/lib/server/database/async-storage";
-import type {MediaOfYearPickInput} from "@/lib/schemas/media-of-year.schema";
+import type {MediaOfYearPick} from "@/lib/schemas/media-of-year.schema";
 import {ProfileRepository} from "@/lib/server/domain/profile/profile.repository";
 import {YearRecapService} from "@/lib/server/domain/year-recap/year-recap.service";
 import {resolveMonthlyActivityMedia} from "@/lib/server/domain/media/base/base.monthly-activity";
@@ -53,7 +53,7 @@ export class MediaOfYearService {
         return group?.items ?? [];
     }
 
-    async saveYearPicks(userId: number, year: number, items: MediaOfYearPickInput[], now = new Date()) {
+    async saveYearPicks(userId: number, year: number, items: MediaOfYearPick[], now = new Date()) {
         const currentYear = now.getUTCFullYear();
         if (year < MEDIA_OF_YEAR_MIN_YEAR || year > currentYear) {
             throw new FormattedError(`Year must be between ${MEDIA_OF_YEAR_MIN_YEAR} and ${currentYear}.`);

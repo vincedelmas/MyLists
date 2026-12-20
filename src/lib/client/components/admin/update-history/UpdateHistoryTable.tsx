@@ -1,6 +1,6 @@
 import {History} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import type {SearchType} from "@/lib/schemas";
+import type {SearchType} from "@/lib/schemas/common.schema";
 import {Payload} from "@/lib/client/components/general/Payload";
 import {DataTable} from "@/lib/client/components/general/DataTable";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";

@@ -4,7 +4,7 @@ import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-erro
 import type {IgdbGamesProvider} from "@/lib/server/api-providers/igdb-games.provider";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/lib/types/imports.types";
-import {gamesFinalListInsertSchema, gamesImportPayloadSchema} from "@/lib/server/domain/media/games/games.types";
+import {gamesFinalListInsertSchema, gamesImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {
     filterImportCandidates,
     logImportResolutionError,

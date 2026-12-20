@@ -2,7 +2,7 @@ import {cn} from "@/lib/utils/classnames";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Label} from "@/lib/client/components/ui/label";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {tasteMatchesSearchSchema} from "@/lib/schemas";
+import {tasteMatchesSearchSchema} from "@/lib/schemas/social.schema";
 import {HeartHandshake, UsersRound} from "lucide-react";
 import {Switch} from "@/lib/client/components/ui/switch";
 import {formatNumber} from "@/lib/utils/formatting/number";

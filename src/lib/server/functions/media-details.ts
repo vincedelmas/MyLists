@@ -10,21 +10,18 @@ import {hasRequiredRole, toActor} from "@/lib/server/authorization";
 import {isManualBookId} from "@/lib/media-definitions/books/book.definition.server";
 import {publicAuthMiddleware, requiredAuthAndManagerRoleMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {requiredMediaReadMiddleware, requiredMediaWriteMiddleware, optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authentication";
+import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
 import {
     editMediaDetailsSchema,
     externalMediaResolveSchema,
     mediaCategoryDetailsSchema,
     mediaCommunityActivitySchema,
-    mediaDetailsSchema,
-    mediaDetailsToEditSchema,
-    mediaTypeMediaIdSchema,
-    refreshMediaDetailsSchema,
-} from "@/lib/schemas";
+} from "@/lib/schemas/media-details.schema";
 
 
 export const getMediaDetails = createServerFn({ method: "GET" })
     .middleware([optionalMediaAuthMiddleware])
-    .validator(mediaDetailsSchema)
+    .validator(mediaTypeMediaIdSchema)
     .handler(async ({ data: { mediaType, mediaId }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);
@@ -73,7 +70,7 @@ export const getMediaCategoryDetails = createServerFn({ method: "GET" })
 
 export const refreshMediaDetails = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(refreshMediaDetailsSchema)
+    .validator(mediaTypeMediaIdSchema)
     .handler(async ({ data: { mediaType, mediaId }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);
@@ -147,7 +144,7 @@ export const getGameCompatiblePlatforms = createServerFn({ method: "GET" })
 
 export const getMediaDetailsToEdit = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndManagerRoleMiddleware])
-    .validator(mediaDetailsToEditSchema)
+    .validator(mediaTypeMediaIdSchema)
     .handler(async ({ data: { mediaType, mediaId } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);

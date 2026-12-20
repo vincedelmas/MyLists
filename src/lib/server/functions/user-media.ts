@@ -4,16 +4,16 @@ import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {ActivityCorrectionRequired} from "@/lib/server/domain/tracking/monthly-activity.service";
 import {requiredMediaReadMiddleware, requiredMediaWriteMiddleware} from "@/lib/server/middlewares/media-authentication";
+import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
 import {
     addMediaToListSchema,
     deleteUserUpdatesSchema,
     editUserTagSchema,
-    mediaTypeMediaIdSchema,
     updateUserCustomCoverSchema,
     updateUserMediaSchema,
     updateUserMediaNotificationsSchema,
-    userTagNamesSchema
-} from "@/lib/schemas";
+    userTagNamesSchema,
+} from "@/lib/schemas/user-media.schema";
 
 
 export const getUserMediaHistory = createServerFn({ method: "GET" })
@@ -62,7 +62,7 @@ export const postUpdateUserMedia = createServerFn({ method: "POST" })
                 mediaType: data.mediaType,
                 updateType: data.payload.type,
                 status: saved.userMedia.status,
-                loggedAt: data.payload.loggedAt,
+                loggedAt: "loggedAt" in data.payload ? data.payload.loggedAt : undefined,
                 statusChanged: saved.statusChanged,
             });
 

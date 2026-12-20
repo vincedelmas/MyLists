@@ -51,7 +51,6 @@ vi.mock("@/lib/client/react-query/query-options/auth.options", () => ({
 vi.mock("@/lib/client/components/activity/MonthlyActivityCorrection", () => ({
     requestActivityCorrection: server.correction,
 }));
-vi.mock("@/lib/schemas", () => import("@/lib/schemas/user-media.schema"));
 vi.mock("@/lib/server/functions/user-media", () => ({
     postAddMediaToList: server.add,
     postUpdateUserMedia: server.update,

@@ -1,7 +1,7 @@
 import {MediaType, Status} from "@/lib/utils/enums";
 import {toItemKey} from "@/lib/utils/media/item-key";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import type {ContinueSearch} from "@/lib/schemas/continue.schema";
+import type {ContinueSearch} from "@/lib/schemas/media-lists.schema";
 import {and, asc, count, eq, inArray, like, not, or, sql} from "drizzle-orm";
 import type {MediaListRowByType} from "@/lib/server/domain/media/media-list.types";
 import {createMediaSortOrder} from "@/lib/server/domain/media/base/media-sorting.queries";

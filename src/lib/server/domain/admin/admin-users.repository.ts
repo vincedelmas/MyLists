@@ -1,10 +1,10 @@
-import type {SearchType} from "@/lib/schemas";
+import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
+import type {SearchType} from "@/lib/schemas/common.schema";
 import {user} from "@/lib/server/database/schema";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {asc, count, desc, eq, like, sql} from "drizzle-orm";
 import {PrivacyType, RatingSystemType} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {paginate, resolveSorting} from "@/lib/server/database/pagination";
 
 

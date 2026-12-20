@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {RefreshCw} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import {Login, loginSchema} from "@/lib/schemas";
+import {loginSchema} from "@/lib/schemas/auth.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
@@ -28,7 +28,7 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
     const isAwaitingVerification = getAuthState(null, !!unverifiedEmail) === AuthState.AWAITING_EMAIL_VERIFICATION;
     const resendMutation = useResendVerificationEmailMutation(`/register?${new URLSearchParams({ redirect: redirectTarget })}`);
 
-    const form = useForm<Login>({
+    const form = useForm({
         resolver: zodResolver(loginSchema),
         shouldFocusError: false,
         defaultValues: {
@@ -37,7 +37,7 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
         },
     });
 
-    const handleSubmit = (submitted: Login) => {
+    const handleSubmit = form.handleSubmit((submitted) => {
         form.clearErrors("root");
         setUnverifiedEmail(undefined);
 
@@ -58,11 +58,11 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
                 await completeSignIn(redirectTarget);
             },
         });
-    };
+    });
 
     return (
         <FormProvider {...form}>
-            <form className="flex flex-col gap-4" onSubmit={form.handleSubmit(handleSubmit)}>
+            <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
                 <FieldSet disabled={loginMutation.isPending}>
                     <FieldGroup>
                         <FormTextField

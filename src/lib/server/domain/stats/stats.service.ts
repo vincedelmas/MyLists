@@ -1,4 +1,4 @@
-import {HallOfFameSearch} from "@/lib/schemas";
+import type {HallOfFameSearch} from "@/lib/schemas/stats.schema";
 import {DeltaStats} from "@/lib/types/stats.types";
 import {MediaType, Status} from "@/lib/utils/enums";
 import {UserMediaStats} from "@/lib/types/user-media.types";

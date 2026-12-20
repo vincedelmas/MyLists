@@ -27,5 +27,5 @@ export const releaseCalendarRangeSchema = z.object({
 }).refine(({ startDate, endDate }) =>
     startDate <= endDate
     && Date.parse(endDate) - Date.parse(startDate) <= 41 * 86400000, {
-    message: "Choose a date range of up to six weeks.",
+    error: "Choose a date range of up to six weeks.",
 });

@@ -8,7 +8,7 @@ import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {handleServerFormErrors} from "@/lib/client/forms";
 import {Textarea} from "@/lib/client/components/ui/textarea";
 import {FormError} from "@/lib/client/components/forms/FormError";
-import {PostFeatureStatus, postFeatureStatusSchema} from "@/lib/schemas";
+import {postFeatureStatusSchema} from "@/lib/schemas/feature-votes.schema";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
@@ -35,7 +35,7 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
     const [open, setOpen] = useState(false);
     const updateStatusMutation = useAdminUpdateFeatureMutation({ noErrorToast: true });
     const deleteFeatureMutation = useAdminDeleteFeatureMutation({ noErrorToast: true });
-    const form = useForm<PostFeatureStatus>({
+    const form = useForm({
         resolver: zodResolver(postFeatureStatusSchema),
         defaultValues: {
             featureId: featureId,
@@ -59,14 +59,14 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
         }
     };
 
-    const handleOnSubmit = (submitted: PostFeatureStatus) => {
+    const handleOnSubmit = form.handleSubmit((submitted) => {
         updateStatusMutation.mutate({ data: submitted }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
             },
             onSuccess: () => setOpen(false),
         });
-    };
+    });
 
     const handleDelete = async () => {
         if (!await confirm({
@@ -98,7 +98,7 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
                     </DialogDescription>
                 </DialogHeader>
                 <FormProvider {...form}>
-                    <form onSubmit={form.handleSubmit(handleOnSubmit)} className="flex flex-col gap-4">
+                    <form onSubmit={handleOnSubmit} className="flex flex-col gap-4">
                         <FieldSet disabled={mutationsPending}>
                             <FieldGroup>
                                 <Controller

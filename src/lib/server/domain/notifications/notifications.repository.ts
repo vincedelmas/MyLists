@@ -1,4 +1,4 @@
-import {NotifTab} from "@/lib/types/notifications.types";
+import type {NotifTab} from "@/lib/schemas/social.schema";
 import {MediaType, SocialNotifType} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {and, desc, eq, getTableColumns, inArray, ne, sql} from "drizzle-orm";

@@ -12,7 +12,7 @@ import {
     monthlyActivityStatsSchema,
     removeMonthlyActivitySchema,
     updateMonthlyActivitySchema,
-} from "@/lib/schemas";
+} from "@/lib/schemas/activity.schema";
 
 
 export const getMonthlyActivityStats = createServerFn({ method: "GET" })

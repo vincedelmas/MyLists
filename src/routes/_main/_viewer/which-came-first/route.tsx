@@ -12,7 +12,7 @@ import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
-import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES} from "@/lib/schemas/wcf.schema";
+import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES, type WcfMediaType} from "@/lib/schemas/mini-games.schema";
 import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
 import {Leaderboard} from "@/lib/client/components/leaderboard/Leaderboard";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
@@ -58,7 +58,7 @@ function WhichCameFirstPage() {
 
     const [roundPhase, setRoundPhase] = useState<RoundPhase>({ phase: "playing" });
     const { activeRun, leaderboard, stats } = useSuspenseQuery(whichCameFirstQueryOptions).data;
-    const [selectedTypes, setSelectedTypes] = useState<MediaType[]>(activeRun?.selectedMediaTypes ?? [...WCF_MEDIA_TYPES]);
+    const [selectedTypes, setSelectedTypes] = useState<WcfMediaType[]>(activeRun?.selectedMediaTypes ?? [...WCF_MEDIA_TYPES]);
 
     const submitAnswer = (selectedSide: "left" | "right") => {
         if (!activeRun || roundPhase.phase !== "playing" || answerMutation.isPending) return;
@@ -202,8 +202,8 @@ function WhichCameFirstPage() {
 interface GameSetupProps {
     isPending: boolean;
     onStart: () => void;
-    selectedTypes: MediaType[];
-    onSelectionChange: (types: MediaType[]) => void;
+    selectedTypes: WcfMediaType[];
+    onSelectionChange: (types: WcfMediaType[]) => void;
 }
 
 
@@ -231,7 +231,7 @@ function GameSetup({ selectedTypes, onSelectionChange, isPending, onStart }: Gam
                 value={selectedTypes}
                 aria-label="Media pool"
                 className="w-full items-stretch overflow-hidden rounded-xl border"
-                onValueChange={(types) => onSelectionChange(types as MediaType[])}
+                onValueChange={(types) => onSelectionChange(types as WcfMediaType[])}
             >
                 {WCF_MEDIA_TYPES.map((mediaType) => {
                     const selected = selectedTypes.includes(mediaType);

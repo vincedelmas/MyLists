@@ -6,14 +6,14 @@ import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {RadioOptionCard} from "@/lib/client/components/forms/RadioOptionCard";
 import {CuratedMediaManager} from "@/lib/client/components/user-settings/CuratedMediaManager";
 import {Field, FieldError, FieldGroup, FieldLegend, FieldSet} from "@/lib/client/components/ui/field";
-import type {HighlightedMediaSearchItem, HighlightedMediaSettings, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
+import type {HighlightedMediaResolvedItem, HighlightedMediaSettings, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
 
 
 interface TabCustomContentProps {
     disabled?: boolean;
     activeTab: HighlightedMediaTab;
-    previewCache: Record<string, HighlightedMediaSearchItem>;
-    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaSearchItem>>>;
+    previewCache: Record<string, HighlightedMediaResolvedItem>;
+    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaResolvedItem>>>;
 }
 
 

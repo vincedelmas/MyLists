@@ -3,7 +3,8 @@ import type {MangaService} from "@/lib/server/domain/media/manga/manga.service";
 import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/media.matcher";
-import {type UpsertMangaWithDetails, mangaFinalListInsertSchema, mangaImportPayloadSchema} from "@/lib/server/domain/media/manga/manga.types";
+import type {UpsertMangaWithDetails} from "@/lib/server/domain/media/manga/manga.types";
+import {mangaFinalListInsertSchema, mangaImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
 
 
 export const createMangaMatcher = (

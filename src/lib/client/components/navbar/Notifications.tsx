@@ -5,7 +5,7 @@ import {SocialNotifType} from "@/lib/utils/enums";
 import {zeroPad} from "@/lib/utils/formatting/number";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
-import {NotifTab} from "@/lib/types/notifications.types";
+import type {NotifTab} from "@/lib/schemas/social.schema";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";

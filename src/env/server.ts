@@ -2,6 +2,9 @@ import * as z from "zod";
 import {createEnv} from "@t3-oss/env-core";
 
 
+const optionalNonEmptyString = z.string().trim().min(1).optional();
+
+
 export const serverEnv = createEnv({
     server: {
         // Database
@@ -16,28 +19,28 @@ export const serverEnv = createEnv({
         ADMIN_PASSWORD: z.string().min(8),
         ADMIN_TOKEN_SECRET: z.string().min(20),
         ADMIN_MAIL_PASSWORD: z.string().min(8).optional(),
-        ADMIN_TTL_COOKIE_MIN: z.coerce.number().int().default(10),
+        ADMIN_TTL_COOKIE_MIN: z.coerce.number().int().positive().default(10),
 
         // Redis
-        CACHE_TTL_MIN: z.coerce.number().int().default(5),
+        CACHE_TTL_MIN: z.coerce.number().int().positive().default(5),
         REDIS_URL: z.url().default("redis://localhost:6379"),
-        REDIS_ENABLED: z.string().transform((s) => s !== "false" && s !== "0").default(false),
+        REDIS_ENABLED: z.stringbool().default(false),
 
         // Better-Auth
         BETTER_AUTH_SECRET: z.string().min(20),
 
         // OAuth2 Providers
-        GITHUB_CLIENT_ID: z.string().trim().min(1).optional(),
-        GITHUB_CLIENT_SECRET: z.string().trim().min(1).optional(),
-        GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
-        GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+        GITHUB_CLIENT_ID: optionalNonEmptyString,
+        GITHUB_CLIENT_SECRET: optionalNonEmptyString,
+        GOOGLE_CLIENT_ID: optionalNonEmptyString,
+        GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
 
         // ApiKeys
-        THEMOVIEDB_API_KEY: z.string().trim().min(1).optional(),
-        GOOGLE_BOOKS_API_KEY: z.string().trim().min(1).optional(),
-        MAL_CLIENT_ID: z.string().trim().min(1).optional(),
-        IGDB_CLIENT_ID: z.string().trim().min(1).optional(),
-        IGDB_CLIENT_SECRET: z.string().trim().min(1).optional(),
+        THEMOVIEDB_API_KEY: optionalNonEmptyString,
+        GOOGLE_BOOKS_API_KEY: optionalNonEmptyString,
+        MAL_CLIENT_ID: optionalNonEmptyString,
+        IGDB_CLIENT_ID: optionalNonEmptyString,
+        IGDB_CLIENT_SECRET: optionalNonEmptyString,
     },
     runtimeEnv: process.env,
     emptyStringAsUndefined: true,

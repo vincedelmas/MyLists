@@ -1,25 +1,33 @@
 import * as z from "zod";
-import {MAX_IMAGE_BYTES} from "@/lib/utils/constants";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/lib/utils/enums";
-import {mediaTypeFieldSchema, mediaTypeMediaIdSchema, usernameSchema} from "@/lib/schemas/common.schema";
 import {
-    createDefaultHighlightedMediaSettings,
     HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
     HIGHLIGHTED_MEDIA_TABS,
-    HighlightedMediaRef,
-    HighlightedMediaSettings,
-    HighlightedMediaTabConfig,
-    PROFILE_MAX_HIGHLIGHTED_MEDIA
+    type HighlightedMediaTab,
+    PROFILE_MAX_HIGHLIGHTED_MEDIA,
 } from "@/lib/types/profile-custom.types";
+import {
+    imageFileSchema,
+    mediaTypeFieldSchema,
+    passwordFieldSchema,
+    positiveIntFieldSchema,
+    usernameSchema,
+} from "@/lib/schemas/common.schema";
 
 
-export type ListSettings = z.infer<typeof mediaListSettingsSchema>;
 export type GeneralSettings = z.infer<typeof generalSettingsSchema>;
 export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
 export type PasswordSettingsForm = z.infer<typeof passwordSettingsFormSchema>;
+export type HighlightedMediaRef = z.infer<typeof highlightedMediaRefSchema>;
+export type HighlightedMediaTabConfig = z.infer<typeof highlightedMediaTabConfigSchema>;
+export type HighlightedMediaSettings = z.infer<typeof highlightedMediaSettingsBaseSchema>;
+export type ProfileCustomizationSettings = z.infer<typeof profileCustomizationSettingsSchema>;
 
 
-const highlightedMediaRefSchema = mediaTypeMediaIdSchema satisfies z.core.$ZodType<HighlightedMediaRef>;
+const highlightedMediaRefSchema = z.object({
+    mediaId: positiveIntFieldSchema,
+    mediaType: mediaTypeFieldSchema,
+});
 
 const highlightedMediaTabConfigSchema = z.object({
     mode: z.enum(["random", "curated", "disabled"]),
@@ -27,57 +35,61 @@ const highlightedMediaTabConfigSchema = z.object({
     title: z.string().trim().max(50)
         .transform((value) => value || HIGHLIGHTED_MEDIA_DEFAULT_TITLE)
         .default(HIGHLIGHTED_MEDIA_DEFAULT_TITLE),
-}) satisfies z.core.$ZodType<HighlightedMediaTabConfig>;
+});
 
-const highlightedMediaSettingsShape = HIGHLIGHTED_MEDIA_TABS.reduce((acc, tab) => {
-    acc[tab] = highlightedMediaTabConfigSchema.default({
-        items: [],
-        mode: "random",
-        title: HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
-    });
-    return acc;
-}, {} as Record<(typeof HIGHLIGHTED_MEDIA_TABS)[number], z.ZodDefault<typeof highlightedMediaTabConfigSchema>>);
+const createDefaultTabConfig = (): HighlightedMediaTabConfig => ({
+    items: [],
+    mode: "random",
+    title: HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
+});
 
+const highlightedTabFieldSchema = highlightedMediaTabConfigSchema.default(createDefaultTabConfig);
 
-const highlightedMediaSettingsSchema = z.object(highlightedMediaSettingsShape)
-    .default(createDefaultHighlightedMediaSettings())
-    .superRefine((settings, ctx) => {
-        for (const tab of HIGHLIGHTED_MEDIA_TABS) {
-            const tabConfig = settings[tab];
+const highlightedMediaSettingsBaseSchema = z.object({
+    overview: highlightedTabFieldSchema,
+    [MediaType.SERIES]: highlightedTabFieldSchema,
+    [MediaType.ANIME]: highlightedTabFieldSchema,
+    [MediaType.MOVIES]: highlightedTabFieldSchema,
+    [MediaType.BOOKS]: highlightedTabFieldSchema,
+    [MediaType.GAMES]: highlightedTabFieldSchema,
+    [MediaType.MANGA]: highlightedTabFieldSchema,
+} satisfies Record<HighlightedMediaTab, typeof highlightedTabFieldSchema>);
 
-            if (tabConfig.mode === "curated" && tabConfig.items.length === 0) {
-                ctx.addIssue({
-                    code: "custom",
-                    path: [tab, "items"],
-                    message: "Add at least 1 item or switch this tab back to Random or Disabled.",
-                });
-            }
+const refineHighlightedMediaSettings = (settings: HighlightedMediaSettings, ctx: z.RefinementCtx) => {
+    for (const tab of HIGHLIGHTED_MEDIA_TABS) {
+        const tabConfig = settings[tab];
 
-            if (tab !== "overview") {
-                tabConfig.items.forEach((item: { mediaType: MediaType }, index: number) => {
-                    if (item.mediaType !== tab) {
-                        ctx.addIssue({
-                            code: "custom",
-                            path: [tab, "items", index, "mediaType"],
-                            message: "Items must match the media type of this tab.",
-                        });
-                    }
-                });
-            }
+        if (tabConfig.mode === "curated" && tabConfig.items.length === 0) {
+            ctx.addIssue({
+                code: "custom",
+                path: [tab, "items"],
+                message: "Add at least 1 item or switch this tab back to Random or Disabled.",
+            });
         }
-    }) as unknown as z.ZodType<HighlightedMediaSettings, HighlightedMediaSettings>;
 
-export const profileCustomizationSettingsSchema = highlightedMediaSettingsSchema.and(z.object({
+        if (tab !== "overview") {
+            tabConfig.items.forEach((item, index) => {
+                if (item.mediaType !== tab) {
+                    ctx.addIssue({
+                        code: "custom",
+                        path: [tab, "items", index, "mediaType"],
+                        message: "Items must match the media type of this tab.",
+                    });
+                }
+            });
+        }
+    }
+};
+
+export const profileCustomizationSettingsSchema = highlightedMediaSettingsBaseSchema.extend({
     showContinue: z.boolean(),
     showMediaOfYear: z.boolean(),
-}));
+}).superRefine(refineHighlightedMediaSettings);
 
 export const generalSettingsSchema = z.object({
     privacy: z.enum(PrivacyType),
-    profileImage: z.instanceof(File).optional()
-        .refine((file) => !file || file.size <= MAX_IMAGE_BYTES, "Image must be 10MB or smaller."),
-    backgroundImage: z.instanceof(File).optional()
-        .refine((file) => !file || file.size <= MAX_IMAGE_BYTES, "Image must be 10MB or smaller."),
+    profileImage: imageFileSchema.optional(),
+    backgroundImage: imageFileSchema.optional(),
     username: usernameSchema,
 });
 
@@ -91,7 +103,7 @@ export const mediaListSettingsSchema = z.object({
     ratingSystem: z.enum(RatingSystemType),
     searchSelector: z.enum(ApiProviderType),
     autoMoveCompletedTvToOnHold: z.boolean(),
-    releaseNotificationsEnabled: z.record(z.enum(MediaType), z.boolean()),
+    releaseNotificationsEnabled: z.record(mediaTypeFieldSchema, z.boolean()),
 });
 
 export const highlightedMediaSearchSchema = z.object({
@@ -102,20 +114,18 @@ export const highlightedMediaSearchSchema = z.object({
 
 export const passwordSettingsSchema = z.object({
     currentPassword: z.string().min(1, "Current password is required."),
-    newPassword: z.string()
-        .min(8, "The password is too short (8 min).")
-        .max(128, "The password is too long (128 max)."),
+    newPassword: passwordFieldSchema,
 });
 
-export const deleteAccountSchema = passwordSettingsSchema
-    .pick({ currentPassword: true })
-    .partial()
-    .extend({ confirmation: z.string().optional() });
+export const deleteAccountSchema = z.object({
+    currentPassword: z.string().min(1, "Current password is required.").optional(),
+    confirmation: z.string().optional(),
+});
 
 export const passwordSettingsFormSchema = passwordSettingsSchema.extend({
     confirmNewPassword: z.string().min(1, "Please confirm your password."),
 }).refine((data) => data.newPassword === data.confirmNewPassword, {
-    message: "Passwords do not match.",
+    error: "Passwords do not match.",
     path: ["confirmNewPassword"],
 });
 

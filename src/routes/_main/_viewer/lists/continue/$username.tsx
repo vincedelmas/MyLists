@@ -15,7 +15,7 @@ import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting
 import {continueOptions} from "@/lib/client/react-query/query-options/continue.options";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {CONTINUE_SORT_KEYS, continueSearchSchema, type ContinueSearch} from "@/lib/schemas/continue.schema";
+import {CONTINUE_SORT_KEYS, continueSearchSchema, type ContinueSearch} from "@/lib/schemas/media-lists.schema";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
 
 

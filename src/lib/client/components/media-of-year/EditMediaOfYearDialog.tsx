@@ -15,7 +15,7 @@ import {SearchSelect} from "@/lib/client/components/general/SearchSelect";
 import {profileCustomSearchOptions} from "@/lib/client/react-query/query-options";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
 import {MediaTypeIcon, MediaTypeText} from "@/lib/client/components/media/base/MediaTypeIndicator";
-import type {HighlightedMediaSearchItem, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
+import type {HighlightedMediaResolvedItem, HighlightedMediaTab} from "@/lib/types/profile-custom.types";
 import {useSaveMediaOfYearMutation} from "@/lib/client/react-query/query-mutations/media-of-year.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
@@ -109,7 +109,7 @@ export const EditMediaOfYearDialog = (props: EditMediaOfYearDialogProps) => {
         }
     };
 
-    const addItem = (item: HighlightedMediaSearchItem) => {
+    const addItem = (item: HighlightedMediaResolvedItem) => {
         if (isAtLimit || selectedKeys.has(toItemKey(item))) return;
         setPicks((prev) => [...prev, { ...item, isOverall: false, blurb: "" }]);
     };

@@ -1,25 +1,25 @@
-import z from "zod";
 import {getTvSeasons} from "@/lib/server/functions/tv-seasons";
 import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
+import {externalMediaResolveSchema} from "@/lib/schemas/media-details.schema";
+import {mediaFilterAutocompleteSchema} from "@/lib/schemas/media-filters.schema";
+import {
+    editMediaTagInputSchema,
+    gamePlatformsInputSchema,
+    mediaListInputSchema,
+    mediaSearchInputSchema,
+    tvSeasonsInputSchema,
+} from "@/lib/schemas/tool-schemas";
+import {addMediaToListSchema, updateUserMediaSchema, userTagNamesSchema} from "@/lib/schemas/user-media.schema";
 import type {ToolContext} from "@/lib/server/core/mcp/tool-context";
 import {getSearchResults, getGameAdvancedSearchOptions} from "@/lib/server/functions/search";
-import {mediaDetailsSchema, externalMediaResolveSchema} from "@/lib/schemas/media-details.schema";
-import {mediaListFiltersSchema, mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
-import {addMediaToListSchema, updateUserMediaSchema, userTagNamesSchema} from "@/lib/schemas/user-media.schema";
 import {getMediaListSF, getMediaListFilters, getMediaListSearchFilters} from "@/lib/server/functions/media-lists";
 import {getMediaDetails, resolveExternalMedia, getGameCompatiblePlatforms} from "@/lib/server/functions/media-details";
 import {postAddMediaToList, postUpdateUserMedia, postEditUserTag, getUserMediaHistory, getUserTagNames} from "@/lib/server/functions/user-media";
-import {
-    mediaListInputSchema,
-    tvSeasonsInputSchema,
-    mediaSearchInputSchema,
-    editMediaTagInputSchema
-} from "@/lib/schemas/tool-schemas";
 
 
 export const registerMediaTools = ({ register, userId, username }: ToolContext) => {
     register("media_details", {
-        inputSchema: mediaDetailsSchema,
+        inputSchema: mediaTypeMediaIdSchema,
         description: "Read catalog details, your list entry and similar titles. mediaId is a MyLists ID; userMedia is null if unlisted.",
     }, async (data) => {
         const { media, userMedia, similarMedia } = await getMediaDetails({ data });
@@ -32,7 +32,7 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
     }, (data) => getTvSeasons({ data: { ...data, userId } }));
 
     register("game_platforms", {
-        inputSchema: mediaTypeMediaIdSchema,
+        inputSchema: gamePlatformsInputSchema,
         description: "List a game's compatible platforms.",
     }, (data) => getGameCompatiblePlatforms({ data }));
 
@@ -51,7 +51,6 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
     }, (data) => getSearchResults({ data }));
 
     register("game_search_options", {
-        inputSchema: z.object({}),
         annotations: { openWorldHint: true },
         description: "List game genre and platform IDs for advanced searches.",
     }, () => getGameAdvancedSearchOptions());
@@ -64,12 +63,12 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
     }, (data) => getMediaListSF({ data: { ...data, username } }));
 
     register("my_list_filters", {
-        inputSchema: mediaListFiltersSchema.omit({ username: true }),
+        inputSchema: userTagNamesSchema,
         description: "List available filters and tags for your media list.",
     }, (data) => getMediaListFilters({ data: { ...data, username } }));
 
     register("search_my_list_filters", {
-        inputSchema: mediaListSearchFiltersSchema.omit({ username: true }),
+        inputSchema: mediaFilterAutocompleteSchema,
         description: "Find filter values for searchable people and companies: " +
             "movies (actors, directors), series/anime (actors, creators, networks), " +
             "games (companies), books (authors), manga (authors, publishers).",

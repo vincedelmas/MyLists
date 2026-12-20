@@ -13,7 +13,7 @@ import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {monthlyActivityMediaSearchOptions} from "@/lib/client/react-query/query-options";
 import {getDefaultActivityDate, toActivityStoredValue} from "@/lib/utils/media/activity";
 import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {AddMonthlyActivity, AddMonthlyActivityInput, addMonthlyActivitySchema} from "@/lib/schemas";
+import {type AddMonthlyActivity, addMonthlyActivitySchema} from "@/lib/schemas/activity.schema";
 import {MonthlyActivityFormFields} from "@/lib/client/components/activity/MonthlyActivityFormFields";
 import {useAddMonthlyActivityMutation} from "@/lib/client/react-query/query-mutations/activity.mutations";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet, FieldTitle} from "@/lib/client/components/ui/field";
@@ -38,7 +38,7 @@ export const MonthlyActivityAddDialog = ({ open, year, month, mediaTypes, onOpen
     const addMutation = useAddMonthlyActivityMutation({ noErrorToast: true });
     const [selectedMedia, setSelectedMedia] = useState<{ id: number; name: string; imageCover: string } | null>(null);
 
-    const form = useForm<AddMonthlyActivityInput, unknown, AddMonthlyActivity>({
+    const form = useForm({
         resolver: zodResolver(addMonthlyActivitySchema),
         defaultValues: {
             mediaId: 0,

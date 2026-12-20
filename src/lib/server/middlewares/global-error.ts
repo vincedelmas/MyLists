@@ -1,4 +1,4 @@
-import z from "zod";
+import * as z from "zod";
 import {logger} from "@/lib/server/core/logger";
 import {createMiddleware} from "@tanstack/react-start";
 import {getRequest} from "@tanstack/react-start/server";

@@ -7,7 +7,7 @@ import {MediaMonthlyActivityRegistry} from "@/lib/server/domain/media/media.regi
 import type {YearRecapRepository} from "@/lib/server/domain/year-recap/year-recap.repository";
 import {resolveMonthlyActivityMedia} from "@/lib/server/domain/media/base/base.monthly-activity";
 import {MonthlyActivityRepository} from "@/lib/server/domain/tracking/monthly-activity.repository";
-import {YEAR_RECAP_FIRST_YEAR, YearRecapData, YearRecapMediaSummary, YearRecapMonth, YearRecapReleaseMode, YearRecapTitle} from "@/lib/types/year-recap.types";
+import {YEAR_RECAP_FIRST_YEAR, type YearRecapReleaseMode, type YearRecapTitle} from "@/lib/types/year-recap.types";
 
 
 type YearRecapOptions = {
@@ -52,7 +52,7 @@ export class YearRecapService {
         return this.getReleaseStatus(year);
     }
 
-    async getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions): Promise<YearRecapData> {
+    async getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions) {
         if (!isAvailable) {
             throw new FormattedError(`${year} recap is not available yet`);
         }
@@ -63,20 +63,18 @@ export class YearRecapService {
         ]);
 
         const mediaDetailsByType = await resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry, userId);
-        const monthRecords = new Map<string, YearRecapMonth & { titleIds: Set<string> }>();
-
-        for (let month = 1; month <= 12; month++) {
-            const monthBucket = `${year}-${zeroPad(month)}`;
-            monthRecords.set(monthBucket, {
-                hours: 0,
-                titleCount: 0,
-                month: monthBucket,
-                titleIds: new Set(),
-            });
-        }
+        const monthRecords = new Map(Array.from({ length: 12 }, (_, index): [string, { hours: number; titleCount: number; month: string; titleIds: Set<string> }] => {
+            const monthBucket = `${year}-${zeroPad(index + 1)}`;
+            return [monthBucket, { hours: 0, titleCount: 0, month: monthBucket, titleIds: new Set<string>() }];
+        }));
 
         const titleRecords = new Map<string, YearRecapTitle>();
-        const mediaRecords = new Map<MediaType, Omit<YearRecapMediaSummary, "share"> & {
+        const mediaRecords = new Map<MediaType, {
+            mediaType: MediaType;
+            hours: number;
+            progress: number;
+            titleCount: number;
+            progressUnit: string;
             titleIds: Set<string>;
         }>();
 
@@ -189,7 +187,7 @@ export class YearRecapService {
             busiestMonth,
             mostRepeatedTitle,
             availableMediaTypes,
-            scope: mediaType ?? "all",
+            scope: mediaType ?? ("all" as const),
             topTitles: rankedTitles.slice(0, 6),
             topTitlesByMedia: media.flatMap(({ mediaType }) => rankedTitles.find((title) => title.mediaType === mediaType) ?? []),
             totals: {

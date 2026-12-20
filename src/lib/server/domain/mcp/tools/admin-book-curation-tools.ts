@@ -1,4 +1,4 @@
-import z from "zod";
+import * as z from "zod";
 import {clientEnv} from "@/env/client";
 import {RoleType} from "@/lib/utils/enums";
 import {QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";

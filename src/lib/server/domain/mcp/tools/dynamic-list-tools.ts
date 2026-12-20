@@ -1,4 +1,4 @@
-import z from "zod";
+import * as z from "zod";
 import {clientEnv} from "@/env/client";
 import type {ToolContext} from "@/lib/server/core/mcp/tool-context";
 import {DYNAMIC_LIST_PRESETS} from "@/lib/utils/dynamic-lists/presets";
@@ -10,7 +10,6 @@ import {getDynamicLists, getDynamicListEditorFilters, postCreateDynamicList, pre
 
 export const registerDynamicListTools = ({ register }: ToolContext) => {
     register("dynamic_list_schema", {
-        inputSchema: z.strictObject({}),
         description: "Read the JSON specification for saved dynamic lists and examples. Call before designing a dynamic list.",
     }, () => ({
         examples: DYNAMIC_LIST_PRESETS,
@@ -36,7 +35,6 @@ export const registerDynamicListTools = ({ register }: ToolContext) => {
     }, (data) => previewDynamicList({ data }));
 
     register("list_dynamic_lists", {
-        inputSchema: z.strictObject({}),
         description: "List your saved dynamic lists and specifications. Check for existing dynamic lists before creating a duplicate.",
     }, async () => {
         return (await getDynamicLists()).map(list => ({

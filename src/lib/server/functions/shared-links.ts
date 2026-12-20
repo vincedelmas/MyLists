@@ -2,9 +2,9 @@ import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {setResponseHeader} from "@tanstack/react-start/server";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
 import {
     SHARED_LINK_RESPONSE_HEADERS,
-    sharedLinkIdSchema,
     sharedLinkTargetSchema,
     sharedLinkTokenParamSchema,
     sharedListFilterSearchSchema,
@@ -38,7 +38,7 @@ export const postEnableSharedLink = createServerFn({ method: "POST" })
 
 export const postRevokeSharedLink = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(sharedLinkIdSchema)
+    .validator(strictIdSchema)
     .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
         container.services.sharedLinks.revokeLink(currentUser.id, id);

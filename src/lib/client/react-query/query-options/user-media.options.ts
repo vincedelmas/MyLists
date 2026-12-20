@@ -1,5 +1,5 @@
 import {MediaType} from "@/lib/utils/enums";
-import {MediaListArgs} from "@/lib/schemas";
+import type {MediaListArgs} from "@/lib/schemas/media-lists.schema";
 import {queryOptions} from "@tanstack/react-query";
 import {getUserMediaHistory, getUserTagNames} from "@/lib/server/functions/user-media";
 import {getMediaListFilters, getMediaListSF, getUserListHeaderSF} from "@/lib/server/functions/media-lists";

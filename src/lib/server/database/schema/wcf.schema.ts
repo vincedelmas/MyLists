@@ -1,5 +1,6 @@
 import {sql} from "drizzle-orm";
 import {MediaType} from "@/lib/utils/enums";
+import type {WcfMediaType} from "@/lib/schemas/mini-games.schema";
 import {user} from "@/lib/server/database/schema/auth.schema";
 import {customJson} from "@/lib/server/database/custom-types";
 import {check, index, integer, primaryKey, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";
@@ -21,7 +22,7 @@ export const whichCameFirstRuns = snakeCase.table("which_came_first_runs", {
     completedAt: text(),
     score: integer().default(0).notNull(),
     startedAt: text().default(sql`(CURRENT_TIMESTAMP)`).notNull(),
-    selectedMediaTypes: customJson<MediaType[]>("selected_media_types").notNull(),
+    selectedMediaTypes: customJson<WcfMediaType[]>("selected_media_types").notNull(),
     status: text().$type<"active" | "won" | "exhausted" | "lost" | "abandoned">().default("active").notNull(),
 }, (table) => [
     index("ix_wcf_runs_user_status").on(table.userId, table.status),

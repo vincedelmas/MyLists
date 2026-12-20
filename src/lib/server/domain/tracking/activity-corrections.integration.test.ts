@@ -5,7 +5,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/lib/server/database/schema";
 import {MediaType, Status, UpdateType} from "@/lib/utils/enums";
-import type {UpdateUserMedia} from "@/lib/schemas";
+import type {UpdateUserMedia} from "@/lib/schemas/user-media.schema";
 import {allocateActivityCorrection} from "@/lib/utils/media/activity";
 import {createBooksRepository, createBooksService} from "@/lib/server/domain/media/books";
 import {createGamesRepository, createGamesService} from "@/lib/server/domain/media/games";

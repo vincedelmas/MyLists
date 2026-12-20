@@ -5,10 +5,13 @@ import {coercedPositiveIntFieldSchema, imageUrlSchema} from "@/lib/schemas/commo
 import {blankMetadataFieldSchema, metadataDateSchema, metadataIntegerSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
-export type CreateBookInput = z.input<typeof createBookSchema>;
-export type CreateBookPayload = z.output<typeof createBookSchema>;
-export type UpdateUserBookDetailsInput = z.input<typeof updateUserBookDetailsSchema>;
-export type UpdateUserBookDetailsPayload = z.output<typeof updateUserBookDetailsSchema>;
+export type CreateBookPayload = z.infer<typeof createBookSchema>;
+export type UpdateUserBookDetailsPayload = z.infer<typeof updateUserBookDetailsSchema>;
+
+
+export const bookGenresSchema = z.array(z.enum(booksDefinition.genres))
+    .min(1, "Select at least one genre.")
+    .max(booksDefinition.maxGenres);
 
 
 const bookFields = booksDefinition.metadataSchema.pick({
@@ -19,7 +22,7 @@ const bookFields = booksDefinition.metadataSchema.pick({
 
 const requiredTextSchema = z.string().trim().min(1, "This field is required.");
 const optionalEditionTextSchema = z.union([z.string().trim().min(1).max(255), blankMetadataFieldSchema])
-    .nullable().optional().transform(v => v ?? null);
+    .nullish().transform(v => v ?? null);
 
 
 export const createBookSchema = bookFields.required().extend({
@@ -29,7 +32,7 @@ export const createBookSchema = bookFields.required().extend({
     imageCover: bookFields.shape.imageCover.pipe(imageUrlSchema),
     publishers: bookFields.shape.publishers.pipe(requiredTextSchema),
     pages: bookFields.shape.pages.unwrap().pipe(z.number().int().positive("Enter the number of pages.")),
-    genres: z.array(z.enum(booksDefinition.genres)).min(1, "Select at least one genre.").max(booksDefinition.maxGenres),
+    genres: bookGenresSchema,
     authors: bookFields.shape.authors.unwrap().trim()
         .refine(value => value.split(",").some(name => name.trim()), "Add at least one author."),
 });

@@ -11,9 +11,9 @@ import {
     collectionMediaItemActionSchema,
     collectionsBrowseFiltersSchema,
     createCollectionSchema,
-    mediaTypeMediaIdSchema,
-    updateCollectionSchema
-} from "@/lib/schemas";
+    updateCollectionSchema,
+} from "@/lib/schemas/collections.schema";
+import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
 
 
 export const getCommunityCollections = createServerFn({ method: "GET" })

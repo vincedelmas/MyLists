@@ -16,7 +16,7 @@ import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import {accountSecurityOptions} from "@/lib/client/react-query/query-options";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {DeleteAccountForm, PasswordSettingsForm, passwordSettingsFormSchema} from "@/lib/schemas";
+import {DeleteAccountForm, passwordSettingsFormSchema} from "@/lib/schemas/user-settings.schema";
 import {Card, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {useDeleteAccountMutation, usePasswordSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
@@ -43,7 +43,7 @@ function SecurityAccountPage() {
         defaultValues: { email: "" },
     });
 
-    const passwordForm = useForm<PasswordSettingsForm>({
+    const passwordForm = useForm({
         resolver: zodResolver(passwordSettingsFormSchema),
         defaultValues: {
             newPassword: "",
@@ -79,7 +79,7 @@ function SecurityAccountPage() {
         });
     };
 
-    const onPasswordSubmit = (values: PasswordSettingsForm) => {
+    const onPasswordSubmit = passwordForm.handleSubmit((values) => {
         passwordMutation.mutate({
             data: {
                 newPassword: values.newPassword,
@@ -93,7 +93,7 @@ function SecurityAccountPage() {
                 passwordForm.reset();
             },
         });
-    };
+    });
 
     const onDeleteDialogOpenChange = (nextOpen: boolean) => {
         if (deleteAccountMutation.isPending) return;
@@ -193,7 +193,7 @@ function SecurityAccountPage() {
 
             {hasPassword ?
                 <FormProvider {...passwordForm}>
-                    <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+                    <form onSubmit={onPasswordSubmit} className="space-y-4">
                         <SectionHeader
                             title="Password"
                             description="Confirm your current password before choosing a new one."

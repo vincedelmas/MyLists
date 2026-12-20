@@ -6,8 +6,8 @@ import {AppliedSearchFilterChip} from "@/lib/client/components/search/AppliedSea
 import {gameAdvancedSearchOptions} from "@/lib/client/react-query/query-options/search.options";
 import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
-import {AdvancedSearchFilterDefinition, AppliedSearchFilterChipsProps, ProviderSearchFilterProps} from "@/lib/types/advanced-search.types";
-import {AdvancedSearchFilters, cleanGameAdvancedSearchFilters, GameAdvancedSearchFilters, validateGameAdvancedSearch} from "@/lib/schemas";
+import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/lib/types/advanced-search.types";
+import type {AdvancedSearchFilters, GameAdvancedSearchFilters} from "@/lib/schemas/search.schema";
 
 
 const createGameFilters = (applied?: AdvancedSearchFilters): GameAdvancedSearchFilters => {
@@ -124,7 +124,7 @@ const GameFilterPanel = ({ filters, onChange }: ProviderSearchFilterProps) => {
 };
 
 
-const GameAppliedFilters = ({ filters, onChange }: AppliedSearchFilterChipsProps) => {
+const GameAppliedFilters = ({ filters, onChange }: ProviderSearchFilterProps) => {
     const gameFilters = createGameFilters(filters);
     const { data } = useQuery(gameAdvancedSearchOptions());
 
@@ -152,6 +152,4 @@ export const gameSearchFilterDefinition: AdvancedSearchFilterDefinition = {
     FilterPanel: GameFilterPanel,
     createFilters: createGameFilters,
     AppliedFilters: GameAppliedFilters,
-    validate: validateGameAdvancedSearch,
-    cleanFilters: cleanGameAdvancedSearchFilters,
 };

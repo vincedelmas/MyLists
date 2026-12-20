@@ -1,18 +1,16 @@
 import * as z from "zod";
-import {usernameSchema} from "@/lib/schemas/common.schema";
 import {getSafeRedirectPath} from "@/lib/utils/redirects";
+import {emailFieldSchema, passwordFieldSchema, usernameSchema} from "@/lib/schemas/common.schema";
 
 
 export type Login = z.infer<typeof loginSchema>;
 export type Register = z.infer<typeof registerSchema>;
-export type ResetPassword = z.infer<typeof resetPasswordSchema>;
 export type ForgotPassword = z.infer<typeof forgotPasswordSchema>;
 
 
 export const tokenSchema = z.object({
     token: z.string().min(1),
 });
-
 
 export const authRedirectSearchSchema = z.object({
     message: z.string().optional().catch(undefined),
@@ -24,37 +22,28 @@ export const authRedirectSearchSchema = z.object({
 });
 
 export const resetPasswordSchema = z.object({
-    newPassword: z.string()
-        .min(1, "The password is required.")
-        .min(8, "The password is too short (8 min).")
-        .max(128, "The password is too long (128 max)."),
+    newPassword: passwordFieldSchema,
     confirmPassword: z.string().min(1, "The password confirmation is required."),
 }).refine((data) => data.newPassword === data.confirmPassword, {
-    message: "The passwords do not match.",
+    error: "The passwords do not match.",
     path: ["confirmPassword"],
 });
 
-
 export const loginSchema = z.object({
-    email: z.email().min(1, "Email is required."),
+    email: emailFieldSchema,
     password: z.string().min(1, "Password is required."),
 });
 
-
 export const forgotPasswordSchema = z.object({
-    email: z.email().min(1, "Email is required."),
+    email: emailFieldSchema,
 });
-
 
 export const registerSchema = z.object({
     username: usernameSchema,
-    email: z.email().min(1, "Email is required."),
-    password: z.string()
-        .min(1, "Password is required.")
-        .min(8, "The password is too short (8 min).")
-        .max(128, "The password is too long (128 max)."),
+    email: emailFieldSchema,
+    password: passwordFieldSchema,
     confirmPassword: z.string().min(1, "The password confirmation is required."),
 }).refine((data) => data.password === data.confirmPassword, {
-    message: "The passwords do not match.",
+    error: "The passwords do not match.",
     path: ["confirmPassword"],
 });

@@ -1,5 +1,5 @@
 import {serverEnv} from "@/env/server";
-import {BookAdvancedSearchFilters} from "@/lib/schemas";
+import type {BookAdvancedSearchFilters} from "@/lib/schemas/search.schema";
 import {ProviderRequestError} from "@/lib/server/api-providers/api/provider-error";
 import {GBooksDetails, GBooksSearchResults, SearchData} from "@/lib/types/provider.types";
 import {ApiClientConfig, createApiHttpClient} from "@/lib/server/api-providers/api/http.base";

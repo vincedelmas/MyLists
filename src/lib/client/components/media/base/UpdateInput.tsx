@@ -21,7 +21,10 @@ export const UpdateInput = ({ total, initValue, updateInput, payloadName, update
             return Number.isInteger(value) && value >= 0 && (total === undefined || total === null || value <= total);
         },
         onCommit: async (value) => {
-            return Boolean(await updateInput.mutateAsync({ payload: { type: updateType, [payloadName]: value } }));
+            const payload = updateType === UpdateType.PAGE
+                ? { type: UpdateType.PAGE, actualPage: value }
+                : { type: UpdateType.CHAPTER, currentChapter: value };
+            return Boolean(await updateInput.mutateAsync({ payload }));
         },
     });
 

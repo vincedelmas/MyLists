@@ -3,7 +3,8 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link, useRouter} from "@tanstack/react-router";
 import {collectionDetailsEditOptions} from "@/lib/client/react-query/query-options";
 import {CollectionEditor} from "@/lib/client/components/collections/CollectionEditor";
-import {collectionIdSchema, collectionNavigationSchema, parseRouteParams} from "@/lib/schemas";
+import {collectionIdSchema, collectionNavigationSchema} from "@/lib/schemas/collections.schema";
+import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {useUpdateCollectionMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 
 

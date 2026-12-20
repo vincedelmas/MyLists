@@ -1,10 +1,10 @@
 import {RoleType} from "@/lib/utils/enums";
 import {Link} from "@tanstack/react-router";
-import type {SearchType} from "@/lib/schemas";
+import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
+import type {SearchType} from "@/lib/schemas/common.schema";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatDate} from "@/lib/utils/formatting/date";
 import {Badge} from "@/lib/client/components/ui/badge";
-import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {DataTable} from "@/lib/client/components/general/DataTable";
 import {CheckCircle, Compass, Newspaper, UserX} from "lucide-react";
 import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";

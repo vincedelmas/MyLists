@@ -2,7 +2,7 @@ import {RatingSystemType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {getTmdbBackdropUrl} from "@/lib/server/core/images/image-url";
-import {yearRecapImageInputSchema, yearRecapInputSchema} from "@/lib/schemas";
+import {yearRecapImageInputSchema, yearRecapInputSchema} from "@/lib/schemas/stats.schema";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
 

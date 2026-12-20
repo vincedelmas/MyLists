@@ -3,7 +3,7 @@ import {Link} from "@tanstack/react-router";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {buttonVariants} from "@/lib/client/components/ui/button";
-import {ForgotPassword, forgotPasswordSchema} from "@/lib/schemas";
+import {forgotPasswordSchema} from "@/lib/schemas/auth.schema";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {ClockAlert, MailCheck, RefreshCw, ShieldAlert} from "lucide-react";
@@ -54,19 +54,19 @@ export const EmailVerificationPanel = ({ status, redirect, defaultEmail, verific
     const StatusIcon = content.icon;
 
     const mutation = useResendVerificationEmailMutation(verificationCallbackURL);
-    const form = useForm<ForgotPassword>({
+    const form = useForm({
         resolver: zodResolver(forgotPasswordSchema),
         defaultValues: { email: defaultEmail || "" },
     });
 
-    const handleSubmit = (submitted: ForgotPassword) => {
+    const handleSubmit = form.handleSubmit((submitted) => {
         mutation.mutate(submitted, {
             onSuccess: async () => {
                 form.reset();
                 await onVerificationResent();
             },
         });
-    };
+    });
 
     return (
         <Empty className="min-h-96 border bg-muted/20 px-4 py-8">
@@ -90,7 +90,7 @@ export const EmailVerificationPanel = ({ status, redirect, defaultEmail, verific
                         The link is valid for one hour. Check your spam folder if it does not appear in your inbox.
                     </p>
                 }
-                <form className="flex w-full flex-col gap-4 text-left" onSubmit={form.handleSubmit(handleSubmit)}>
+                <form className="flex w-full flex-col gap-4 text-left" onSubmit={handleSubmit}>
                     <FieldSet disabled={mutation.isPending}>
                         <FieldGroup>
                             <FormTextField

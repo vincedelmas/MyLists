@@ -2,7 +2,7 @@ import {ApiProviderType, MediaType, Status} from "@/lib/utils/enums";
 import type {MoviesService} from "@/lib/server/domain/media/movies/movies.service";
 import type {TmdbMoviesProvider} from "@/lib/server/api-providers/tmdb-movies.provider";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
-import {moviesFinalListInsertSchema, moviesImportPayloadSchema} from "@/lib/server/domain/media/movies/movies.types";
+import {moviesFinalListInsertSchema, moviesImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {createMediaMatcher, filterImportCandidates, parseImportReleaseYear} from "@/lib/server/domain/imports/media.matcher";
 
 

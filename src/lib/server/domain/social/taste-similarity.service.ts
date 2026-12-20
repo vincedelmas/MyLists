@@ -1,4 +1,4 @@
-import {TasteMatchesSearch} from "@/lib/schemas";
+import type {TasteMatchesSearch} from "@/lib/schemas/social.schema";
 import {MediaType, SocialState} from "@/lib/utils/enums";
 import {AuthenticatedActor} from "@/lib/server/authorization/utils";
 import {profilePolicy} from "@/lib/server/authorization/policies/profile.policy";

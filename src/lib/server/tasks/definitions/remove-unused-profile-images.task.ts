@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {serverEnv} from "@/env/server";
 import {getContainer} from "@/lib/server/core/container";
 import {defineTask} from "@/lib/server/tasks/define-task";

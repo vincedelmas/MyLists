@@ -42,5 +42,4 @@ export type AdvancedMediaStats =
     | (BaseMediaStats & UpdatesStats & ActivityStats & DashboardContext & { kind: "media"; mediaType: typeof MediaType.MANGA; specificMediaStats: MangaSpecificStats });
 
 export type UserStatsResult = OverviewStats | AdvancedMediaStats;
-export type MediaStatsFor<T extends MediaType> = ExtractStatsByType<T>;
 export type ExtractStatsByType<T extends MediaType | null> = Extract<UserStatsResult, { mediaType: T }>;

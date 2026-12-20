@@ -1,4 +1,3 @@
-import {z} from "zod";
 import {defineTask} from "@/lib/server/tasks/define-task";
 import {curateWCFTask} from "@/lib/server/tasks/definitions/curate-wcf.task";
 import {dbMaintenanceTask} from "@/lib/server/tasks/definitions/db-maintenance.task";
@@ -20,7 +19,6 @@ import {removeUnusedProfileImagesTask} from "@/lib/server/tasks/definitions/remo
 export const maintenanceTask = defineTask({
     name: "maintenance" as const,
     description: "Run all daily maintenance tasks in sequence",
-    inputSchema: z.object({}),
     handler: async (ctx, input) => {
         await ctx.step(deleteNonActivatedUsersTask.name, () => deleteNonActivatedUsersTask.handler(ctx, input));
         await ctx.step(inactiveAccountDeletionTask.name, () => inactiveAccountDeletionTask.handler(ctx, input));

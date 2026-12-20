@@ -1,6 +1,6 @@
 import {Link} from "@tanstack/react-router";
 import {PencilLine, Trash2} from "lucide-react";
-import type {CommunitySearch} from "@/lib/schemas";
+import type {CommunitySearch} from "@/lib/schemas/collections.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";

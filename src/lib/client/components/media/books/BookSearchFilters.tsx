@@ -2,8 +2,8 @@ import {ApiProviderType} from "@/lib/utils/enums";
 import {Input} from "@/lib/client/components/ui/input";
 import {AppliedSearchFilterChip} from "@/lib/client/components/search/AppliedSearchFilterChip";
 import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
-import {AdvancedSearchFilterDefinition, AppliedSearchFilterChipsProps, ProviderSearchFilterProps} from "@/lib/types/advanced-search.types";
-import {AdvancedSearchFilters, BookAdvancedSearchFilters, cleanBookAdvancedSearchFilters, validateBookAdvancedSearch} from "@/lib/schemas";
+import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/lib/types/advanced-search.types";
+import type {AdvancedSearchFilters, BookAdvancedSearchFilters} from "@/lib/schemas/search.schema";
 
 
 const createBookFilters = (applied?: AdvancedSearchFilters): BookAdvancedSearchFilters => {
@@ -75,7 +75,7 @@ const BookFilterPanel = ({ filters, onChange }: ProviderSearchFilterProps) => {
 };
 
 
-const BookAppliedFilters = ({ filters, onChange }: AppliedSearchFilterChipsProps) => {
+const BookAppliedFilters = ({ filters, onChange }: ProviderSearchFilterProps) => {
     const bookFilters = createBookFilters(filters);
     const chips: Array<{ key: keyof BookAdvancedSearchFilters; label: string }> = [];
 
@@ -99,6 +99,4 @@ export const bookSearchFilterDefinition: AdvancedSearchFilterDefinition = {
     FilterPanel: BookFilterPanel,
     createFilters: createBookFilters,
     AppliedFilters: BookAppliedFilters,
-    validate: validateBookAdvancedSearch,
-    cleanFilters: cleanBookAdvancedSearchFilters,
 };

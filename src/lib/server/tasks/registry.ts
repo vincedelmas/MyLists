@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {TaskMetadata} from "@/lib/types/tasks.types";
 import {curateWCFTask} from "@/lib/server/tasks/definitions/curate-wcf.task";
 import {createUserTask} from "@/lib/server/tasks/definitions/create-user.task";

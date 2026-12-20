@@ -1,5 +1,5 @@
 import {UserRoundCheck} from "lucide-react";
-import type {SearchType} from "@/lib/schemas";
+import type {SearchType} from "@/lib/schemas/common.schema";
 import {formatDate} from "@/lib/utils/formatting/date";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {DEFAULT_DASH_FALLBACK} from "@/lib/utils/constants";

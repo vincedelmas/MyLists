@@ -1,4 +1,4 @@
-import {tokenSchema} from "@/lib/schemas";
+import {tokenSchema} from "@/lib/schemas/auth.schema";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {createFileRoute, Link, SearchParamError} from "@tanstack/react-router";
 import {getReactivateInactiveAccount} from "@/lib/server/functions/account-lifecycle";

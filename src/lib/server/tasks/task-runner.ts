@@ -1,4 +1,4 @@
-import {z} from "zod";
+import * as z from "zod";
 import {randomUUID} from "node:crypto";
 import {createTaskContext} from "@/lib/server/tasks/task-context";
 import {TaskResult, TaskStatus, TaskTrigger} from "@/lib/types/tasks.types";
@@ -9,7 +9,7 @@ import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository"
 type RunTaskOptions<TName extends TaskName> = {
     taskName: TName;
     triggeredBy: TaskTrigger;
-    input: typeof taskRegistry[TName] extends { inputSchema: infer S } ? S extends z.ZodType ? z.infer<S> : never : never;
+    input: typeof taskRegistry[TName] extends { inputSchema: infer S } ? S extends z.ZodType ? z.input<S> : never : never;
 };
 
 

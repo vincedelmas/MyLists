@@ -1,4 +1,4 @@
-import {profileSearchSchema} from "@/lib/schemas";
+import {profileSearchSchema} from "@/lib/schemas/common.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link} from "@tanstack/react-router";

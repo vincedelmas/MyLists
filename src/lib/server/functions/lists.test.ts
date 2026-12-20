@@ -69,10 +69,6 @@ vi.mock("@tanstack/react-start", () => ({
         return builder;
     },
 }));
-vi.mock("@/lib/schemas", async () => {
-    const { baseUsernameSchema } = await import("@/lib/schemas/common.schema");
-    return { baseUsernameSchema };
-});
 vi.mock("@/lib/server/middlewares/media-authentication", () => ({ optionalMediaAuthMiddleware: {} }));
 vi.mock("@/lib/server/authorization", async () => {
     const { toActor } = await import("@/lib/server/authorization/utils");

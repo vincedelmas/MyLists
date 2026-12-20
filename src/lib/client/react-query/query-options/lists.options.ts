@@ -1,6 +1,6 @@
 import {queryOptions} from "@tanstack/react-query";
-import type {UserCollectionsSearch} from "@/lib/schemas";
-import type {UserListViewsSearch} from "@/lib/schemas/lists.schema";
+import type {UserCollectionsSearch} from "@/lib/schemas/collections.schema";
+import type {UserListViewsSearch} from "@/lib/schemas/media-lists.schema";
 import {getListsCollections, getUserListViews} from "@/lib/server/functions/lists";
 
 

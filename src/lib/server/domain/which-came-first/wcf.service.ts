@@ -1,7 +1,7 @@
 import {MediaType} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {withTransaction} from "@/lib/server/database/async-storage";
-import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES} from "@/lib/schemas/wcf.schema";
+import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES, type WcfMediaType} from "@/lib/schemas/mini-games.schema";
 import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {WcfRepository} from "@/lib/server/domain/which-came-first/wcf.repository";
 
@@ -75,7 +75,7 @@ export class WcfService {
         };
     }
 
-    startRun(userId: number, mediaTypes: MediaType[]) {
+    startRun(userId: number, mediaTypes: WcfMediaType[]) {
         withTransaction(() => {
             const poolCounts = this.repository.countPool(mediaTypes);
             if (countPoolMedia(poolCounts) < 2) {

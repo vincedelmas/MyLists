@@ -1,10 +1,9 @@
 import * as z from "zod";
 import {PrivacyType} from "@/lib/utils/enums";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
-import {mediaListSearchFiltersSchema} from "@/lib/schemas/media-lists.schema";
 import {
     mediaBrowseFiltersBaseSchema,
-    mediaDisplayEnumSchema,
+    mediaFilterAutocompleteSchema,
     toSafeBrowseSearch,
     withMediaRangeRefinements,
 } from "@/lib/schemas/media-filters.schema";
@@ -19,6 +18,7 @@ import {
 } from "@/lib/schemas/common.schema";
 
 
+export type CollectionItem = z.infer<typeof collectionItemSchema>;
 export type CreateCollection = z.infer<typeof createCollectionSchema>;
 export type CommunitySearch = z.infer<typeof collectionsBrowseFiltersSchema>;
 export type UserCollectionsSearch = z.infer<typeof userCollectionsSearchSchema>;
@@ -30,14 +30,14 @@ const collectionItemSchema = z.object({
     mediaType: mediaTypeFieldSchema,
     mediaName: z.string().optional(),
     mediaCover: z.string().optional(),
-    annotation: z.string().trim().max(500).optional().nullable(),
+    annotation: z.string().trim().max(500).nullish(),
 });
 
 export const createCollectionSchema = z.object({
     ordered: z.boolean(),
     privacy: z.enum(PrivacyType),
     items: z.array(collectionItemSchema).min(1, "Collection must contain at least 1 item."),
-    description: z.string().trim().max(400, "Description cannot exceed 400 characters").optional().nullable(),
+    description: z.string().trim().max(400, "Description cannot exceed 400 characters").nullish(),
     title: z.string().trim()
         .min(3, "Title must be at least 3 characters long")
         .max(MEDIA_FILTER_NAME_MAX_LENGTH, `Title is too long (max ${MEDIA_FILTER_NAME_MAX_LENGTH} characters)`),
@@ -60,9 +60,8 @@ export const collectionFilterOptionsSchema = z.strictObject({
     library: mediaBrowseFiltersBaseSchema.shape.library,
 });
 
-export const collectionFilterSearchSchema = z.strictObject({
-    ...mediaListSearchFiltersSchema.omit({ username: true }).shape,
-    ...collectionIdSchema.shape,
+export const collectionFilterSearchSchema = mediaFilterAutocompleteSchema.extend({
+    collectionId: coercedPositiveIntFieldSchema,
     library: mediaBrowseFiltersBaseSchema.shape.library,
 });
 
@@ -78,7 +77,6 @@ export const userCollectionsSearchSchema = collectionsBrowseFiltersSchema.extend
 
 export const collectionBrowseSearchSchema = toSafeBrowseSearch(
     mediaBrowseFiltersBaseSchema.extend({
-        display: mediaDisplayEnumSchema.optional(),
         fromCommunity: collectionsBrowseFiltersSchema.optional(),
     }),
 );

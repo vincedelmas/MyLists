@@ -7,7 +7,7 @@ import {handleServerFormErrors} from "@/lib/client/forms";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {FormError} from "@/lib/client/components/forms/FormError";
-import {ForgotPassword, forgotPasswordSchema} from "@/lib/schemas";
+import {forgotPasswordSchema} from "@/lib/schemas/auth.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
@@ -25,14 +25,14 @@ function ForgotPasswordPage() {
     const [emailSent, setEmailSent] = useState(false);
     const { authMethodsQueryOptions } = Route.useRouteContext();
     const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
-    const form = useForm<ForgotPassword>({
+    const form = useForm({
         resolver: zodResolver(forgotPasswordSchema),
         defaultValues: {
             email: "",
         },
     });
 
-    const onSubmit = async (submitted: ForgotPassword) => {
+    const onSubmit = form.handleSubmit(async (submitted) => {
         await authClient.requestPasswordReset({ email: submitted.email, redirectTo: "/reset-password" }, {
             onError: (ctx) => {
                 handleServerFormErrors(form, ctx.error);
@@ -41,7 +41,7 @@ function ForgotPasswordPage() {
                 setEmailSent(true);
             },
         });
-    };
+    });
 
     return (
         <div className="mb-8 flex flex-col pt-8">
@@ -121,7 +121,7 @@ function ForgotPasswordPage() {
                             </div>
                             :
                             <FormProvider {...form}>
-                                <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-5">
+                                <form onSubmit={onSubmit} className="flex flex-col gap-5">
                                     <div>
                                         <h2 className="text-lg font-semibold tracking-tight text-foreground">
                                             Request a reset link

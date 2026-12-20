@@ -1,6 +1,6 @@
 import {useId, useRef} from "react";
 import {List, ListOrdered} from "lucide-react";
-import type {CreateCollection} from "@/lib/schemas";
+import type {CreateCollection} from "@/lib/schemas/collections.schema";
 import {toast} from "@/lib/client/components/ui/toast";
 import {Badge} from "@/lib/client/components/ui/badge";
 import type {DraftItem} from "@/lib/types/collections.types";

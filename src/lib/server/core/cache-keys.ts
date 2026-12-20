@@ -1,4 +1,4 @@
-import {StatsActiveTab} from "@/lib/schemas";
+import type {StatsActiveTab} from "@/lib/schemas/stats.schema";
 
 
 export const ONE_HOUR_CACHE_TTL_MS = 60 * 60 * 1000;

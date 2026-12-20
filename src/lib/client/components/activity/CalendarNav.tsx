@@ -1,5 +1,5 @@
 import {cn} from "@/lib/utils/classnames";
-import {ActivityPeriod} from "@/lib/schemas";
+import type {ActivityPeriod} from "@/lib/schemas/activity.schema";
 
 
 const START_YEAR = 2026;

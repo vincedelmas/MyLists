@@ -4,12 +4,13 @@ import {FormattedError} from "@/lib/utils/error-classes";
 import type {UserMediaOfYearData} from "@/lib/types/media-of-year.types";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
-import {mediaOfYearUsernameSchema, mediaOfYearYearOnlySchema, saveMediaOfYearSchema} from "@/lib/schemas/media-of-year.schema";
+import {strictUsernameSchema} from "@/lib/schemas/common.schema";
+import {mediaOfYearYearOnlySchema, saveMediaOfYearSchema} from "@/lib/schemas/media-of-year.schema";
 
 
 export const getUserMediaOfYear = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(mediaOfYearUsernameSchema)
+    .validator(strictUsernameSchema)
     .handler(async ({ context: { user } }): Promise<UserMediaOfYearData> => {
         const mediaOfYearService = await getContainer().then((c) => c.services.mediaOfYear);
         const data = await mediaOfYearService.getUserYears(user.id);

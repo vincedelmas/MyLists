@@ -5,7 +5,8 @@ import {toBookEditionSnapshot} from "@/lib/server/domain/media/books/books.repos
 import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/media.matcher";
-import {type UpsertBooksWithDetails, booksFinalListInsertSchema, booksImportPayloadSchema} from "@/lib/server/domain/media/books/books.types";
+import type {UpsertBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
+import {booksFinalListInsertSchema, booksImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
 
 
 export const createBooksMatcher = (booksService: BooksService, booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>, booksIngestion: MediaIngestionService) => {

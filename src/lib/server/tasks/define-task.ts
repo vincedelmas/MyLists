@@ -1,26 +1,34 @@
-import {z} from "zod";
+import * as z from "zod";
 import {TaskContext} from "@/lib/server/tasks/task-context";
 
 
-type TaskDefinition<TName extends string, TInputSchema extends z.ZodType> = {
+const emptyTaskInputSchema = z.object({});
+
+
+type TaskDefinition<TName extends string, TInputSchema extends z.ZodObject> = {
     name: TName;
     description: string;
     inputSchema: TInputSchema;
     handler: (ctx: TaskContext, input: z.input<TInputSchema>) => Promise<void>;
 };
 
-type TaskDefinitionConfig<TName extends string, TInputSchema extends z.ZodType> =
-    Omit<TaskDefinition<TName, TInputSchema>, "handler"> & {
-        handler: (ctx: TaskContext, input: z.output<TInputSchema>) => Promise<void>;
-    };
+type TaskDefinitionConfig<TName extends string, TInputSchema extends z.ZodObject> = {
+    name: TName;
+    description: string;
+    inputSchema?: TInputSchema;
+    handler: (ctx: TaskContext, input: z.output<TInputSchema>) => Promise<void>;
+};
 
 
 export const defineTask = <
     TName extends string,
-    TInputSchema extends z.ZodType,
+    TInputSchema extends z.ZodObject = typeof emptyTaskInputSchema,
 >(def: TaskDefinitionConfig<TName, TInputSchema>): TaskDefinition<TName, TInputSchema> => {
+    const inputSchema = (def.inputSchema ?? emptyTaskInputSchema) as TInputSchema;
+
     return {
         ...def,
-        handler: (ctx, input) => def.handler(ctx, def.inputSchema.parse(input)),
+        inputSchema,
+        handler: (ctx, input) => def.handler(ctx, inputSchema.parse(input)),
     };
-}
+};

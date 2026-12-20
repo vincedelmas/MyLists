@@ -1,5 +1,5 @@
 import {getTableColumns, ne, not, sql} from "drizzle-orm";
-import {mangaImportItemSchema} from "@/lib/server/domain/media/manga/manga.types";
+import {mangaImportItemSchema} from "@/lib/server/domain/imports/media-import.schemas";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/lib/utils/enums";
 import {defineMediaFilterDefinitions} from "@/lib/server/domain/media/base/media-filters.queries";
 import {MANGA_FIXED_DURATION_MIN, mangaDefinition} from "@/lib/media-definitions/manga/manga.definition";
@@ -35,12 +35,10 @@ export const mangaServerDefinition = defineServerMediaDefinition({
         continuePreviewCondition: not(sql`COALESCE(${manga.chapters} > 0 AND ${mangaList.currentChapter} = ${manga.chapters}, 0)`),
         filters: defineMediaFilterDefinitions(mangaDefinition, tables, {
             authors: {
-                searchable: true,
                 entityTable: mangaAuthors,
                 filterColumn: mangaAuthors.name,
             },
             publishers: {
-                searchable: true,
                 filterColumn: manga.publishers,
             },
         }),

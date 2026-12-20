@@ -1,7 +1,7 @@
 import {MediaType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {addMediadleGuessSchema, mediadleSuggestionsSchema} from "@/lib/schemas";
+import {addMediadleGuessSchema, mediadleSuggestionsSchema} from "@/lib/schemas/mini-games.schema";
 import {publicAuthMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 
 

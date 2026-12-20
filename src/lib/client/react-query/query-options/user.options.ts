@@ -4,7 +4,9 @@ import {getHallOfFame} from "@/lib/server/functions/hall-of-fame";
 import {HighlightedMediaTab} from "@/lib/types/profile-custom.types";
 import {getPlatformStats} from "@/lib/server/functions/platform-stats";
 import {getUserAchievements} from "@/lib/server/functions/user-achievements";
-import {HallOfFameSearch, highlightedMediaSearchSchema, SimpleSearch, StatsActiveTab} from "@/lib/schemas";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
+import type {HallOfFameSearch, StatsActiveTab} from "@/lib/schemas/stats.schema";
+import {highlightedMediaSearchSchema} from "@/lib/schemas/user-settings.schema";
 import {getAccountSecurity, getProfileCustomSearch, getProfileCustomSettings} from "@/lib/server/functions/user-settings";
 import {
     getAllUpdatesHistory,

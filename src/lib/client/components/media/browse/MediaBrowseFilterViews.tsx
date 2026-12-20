@@ -469,7 +469,7 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
             <div className="scrollbar-thin flex flex-col max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto">
                 {errorBanner}
 
-                <div className="scrollbar-thin flex flex-col gap-0.5 p-1.5 max-sm:gap-1 max-sm:p-3 sm:max-h-48 sm:overflow-y-auto">
+                <div className="scrollbar-thin flex flex-col gap-0.5 p-1.5 max-sm:gap-1 max-sm:p-3 sm:max-h-80 sm:overflow-y-auto">
                     <FilterOptionRow
                         label="Any time"
                         onToggle={() => selectYear(undefined)}
@@ -552,7 +552,7 @@ export const StatusView = ({ mediaTypes, selected, onBack, onClose, onChange }: 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <FilterPanelHeader label="Status" onBack={onBack} onClose={onClose}/>
-            <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3 sm:max-h-64">
+            <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3 sm:max-h-80">
                 {items.map(status =>
                     <FilterOptionRow
                         key={status}
@@ -594,7 +594,10 @@ export const FlagsView = ({ filters, allowHideCommon, onBack, onClose, onApply }
                 {PERSONAL_FLAG_FILTERS.map(row => {
                     const value = filters[row.key] === undefined ? "any" : String(filters[row.key]);
                     return (
-                        <div key={row.key} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-1 last:pb-1 max-sm:py-3">
+                        <div
+                            key={row.key}
+                            className="flex items-center justify-between gap-2 py-2 first:pt-1 last:pb-1 max-sm:flex-col max-sm:items-stretch max-sm:py-3"
+                        >
                             <span className="text-xs font-medium text-foreground max-sm:text-sm">
                                 {row.field}
                             </span>
@@ -604,15 +607,22 @@ export const FlagsView = ({ filters, allowHideCommon, onBack, onClose, onApply }
                                 value={[value]}
                                 variant="outline"
                                 aria-label={row.field}
+                                className="grid w-52 shrink-0 grid-cols-3 max-sm:w-full"
                                 onValueChange={vals => {
                                     const next = vals[0];
                                     if (!next) return;
                                     onApply({ [row.key]: next === "any" ? undefined : next === "true" });
                                 }}
                             >
-                                <ToggleGroupItem value="any" className={SEGMENT_NEUTRAL_CLASS}>Any</ToggleGroupItem>
-                                <ToggleGroupItem value="true" className={SEGMENT_BRAND_CLASS}>{row.yes}</ToggleGroupItem>
-                                <ToggleGroupItem value="false" className={SEGMENT_DESTRUCTIVE_CLASS}>{row.no}</ToggleGroupItem>
+                                <ToggleGroupItem value="any" className={`${SEGMENT_NEUTRAL_CLASS} min-w-0 group-data-[spacing=0]/toggle-group:px-1.5`}>
+                                    Any
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="true" className={`${SEGMENT_BRAND_CLASS} min-w-0 group-data-[spacing=0]/toggle-group:px-1.5`}>
+                                    {row.yes}
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="false" className={`${SEGMENT_DESTRUCTIVE_CLASS} min-w-0 group-data-[spacing=0]/toggle-group:px-1.5`}>
+                                    {row.no}
+                                </ToggleGroupItem>
                             </ToggleGroup>
                         </div>
                     );

@@ -67,7 +67,7 @@ const useDebouncedFilterFields = <TKey extends string, TValue>({
     parse: (raw: string) => TValue | undefined;
     onApply: (patch: Partial<Record<TKey, TValue>>) => void;
 }) => {
-    const buildKey = (record: Partial<Record<TKey, TValue>>) => keys.map(key => format(record[key])).join("|");
+    const buildKey = (record: Partial<Record<TKey, TValue>>) => `|${keys.map(key => format(record[key])).join("|")}`;
     const committedKey = buildKey(values);
 
     const { draft, setDraft } = useSyncedDraft(committedKey, () => ({

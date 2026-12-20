@@ -40,7 +40,8 @@ export const DynamicListPreview = ({ spec, activeMediaTypes, activeView, onEditV
     };
     const countValidation = dynamicListSpecSchema.safeParse(debouncedCountSpec);
     const countIsCurrent = countSpecKey === debouncedKey && countValidation.success;
-    const countQuery = useQuery({ ...dynamicListSummaryOptions(debouncedCountSpec), enabled: countValidation.success });
+    const summarySpec = countValidation.success ? countValidation.data : debouncedCountSpec;
+    const countQuery = useQuery({ ...dynamicListSummaryOptions(summarySpec), enabled: countValidation.success });
 
     const preview = countIsCurrent ? countQuery.data : undefined;
     const totalLabel = preview ? formatNumber(preview.total) : DEFAULT_DASH_FALLBACK;

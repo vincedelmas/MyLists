@@ -10,7 +10,7 @@ import {logger} from "@/lib/server/core/logger";
 import * as schema from "@/lib/server/database/schema";
 import {sendEmail} from "@/lib/server/core/mail-sender";
 import {createServerOnlyFn} from "@tanstack/react-start";
-import {usernameSchema} from "@/lib/schemas/common.schema";
+import {PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/lib/schemas/common.schema";
 import {drizzleAdapter} from "better-auth/adapters/drizzle";
 import {clearAdminCookie} from "@/lib/server/core/admin-auth";
 import {getDbClient} from "@/lib/server/database/async-storage";
@@ -294,8 +294,8 @@ const getAuthConfig = createServerOnlyFn(() => betterAuth({
     emailAndPassword: {
         enabled: true,
         autoSignIn: false,
-        minPasswordLength: 8,
-        maxPasswordLength: 128,
+        minPasswordLength: PASSWORD_MIN_LENGTH,
+        maxPasswordLength: PASSWORD_MAX_LENGTH,
         disableSignUp: !mailEnabled,
         resetPasswordTokenExpiresIn: 3600,
         revokeSessionsOnPasswordReset: true,

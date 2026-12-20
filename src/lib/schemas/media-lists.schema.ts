@@ -1,29 +1,14 @@
 import * as z from "zod";
-import {collectionsBrowseFiltersSchema} from "@/lib/schemas/collections.schema";
+import {MediaType} from "@/lib/utils/enums";
+import {MAX_PAGINATION_PAGE} from "@/lib/utils/constants";
 import {MEDIA_SORT_KEYS, type MediaSortKey} from "@/lib/media-definitions/base/media-sorting";
-import {
-    mediaBrowseCommonFiltersSchema,
-    mediaDisplayFieldSchema,
-    mediaFilterAutocompleteSchema,
-    toSafeBrowseSearch,
-    withMediaRangeRefinements,
-} from "@/lib/schemas/media-filters.schema";
-import {
-    coercedBooleanFieldSchema,
-    coercedPageFieldSchema,
-    coercedPositiveIntFieldSchema,
-    mediaTabSearchSchema,
-    mediaTypeFieldSchema,
-    optionalTrimmedSearchFieldSchema,
-    paginationSchema,
-    positiveIntFieldSchema,
-    usernameFieldSchema,
-} from "@/lib/schemas/common.schema";
+import {coercedBooleanFieldSchema, coercedPositiveIntFieldSchema, simpleSearchSchema} from "@/lib/schemas/common.schema";
+import {mediaBrowseFiltersBaseSchema, safeBrowseSearch, withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
 
 
-export type MediaListArgs = z.infer<typeof mediaListArgsSchema>;
+export type MediaListArgs = z.infer<typeof mediaListSchema>["args"];
+export type UserListViewsSearch = z.infer<typeof listsSearchSchema>;
 export type ContinueSearch = Partial<z.infer<typeof continueSearchSchema>>;
-export type UserListViewsSearch = z.infer<typeof userListViewsSearchSchema>;
 export type ProfilePinItem = Pick<z.infer<typeof profilePinSchema>, "kind" | "id">;
 
 
@@ -39,57 +24,38 @@ export const CONTINUE_SORT_KEYS = [
 ] as const satisfies readonly MediaSortKey[];
 
 
-export const mediaListArgsBaseSchema = mediaBrowseCommonFiltersSchema.extend({
-    page: coercedPageFieldSchema.optional(),
-    perPage: coercedPositiveIntFieldSchema.max(50).optional(),
-    sorting: z.enum(MEDIA_SORT_KEYS).optional(),
-    hideCommon: coercedBooleanFieldSchema.optional(),
+const { mediaType: _m, library: _l, sorting: _s, ...listFilterShape } = mediaBrowseFiltersBaseSchema.shape;
+
+export const mediaListSchema = z.object({
+    mediaType: z.enum(MediaType),
+    args: withMediaRangeRefinements(z.strictObject({
+        ...listFilterShape,
+        sorting: z.enum(MEDIA_SORT_KEYS).optional(),
+        hideCommon: coercedBooleanFieldSchema.optional(),
+        perPage: coercedPositiveIntFieldSchema.max(50).optional(),
+    })),
 });
 
-const mediaListArgsSchema = withMediaRangeRefinements(mediaListArgsBaseSchema);
+export const validateMediaListSearch = safeBrowseSearch(mediaListSchema.shape.args);
 
-
-export const mediaListSearchSchema = toSafeBrowseSearch(mediaListArgsBaseSchema);
-
-export const mediaListSchema = z.strictObject({
-    args: mediaListArgsSchema,
-    username: usernameFieldSchema,
-    mediaType: mediaTypeFieldSchema,
-});
-
-export const mediaListSearchFiltersSchema = mediaFilterAutocompleteSchema.extend({
-    username: usernameFieldSchema,
-});
-
-export const continueSearchSchema = mediaTabSearchSchema.extend({
-    display: mediaDisplayFieldSchema,
-    page: paginationSchema.shape.page,
-    search: optionalTrimmedSearchFieldSchema,
+export const continueSearchSchema = z.object({
+    preview: z.boolean().optional(),
+    page: simpleSearchSchema.shape.page,
+    search: simpleSearchSchema.shape.search,
+    display: z.enum(["grid", "table"]).optional().catch(undefined),
     sorting: z.enum(CONTINUE_SORT_KEYS).optional().catch(undefined),
     progress: z.enum(["all", "active", "ready"]).optional().catch(undefined),
+    activeTab: z.union([z.literal("all"), z.enum(MediaType)]).default("all").catch("all"),
 });
 
-export const continueRequestSchema = continueSearchSchema.omit({ display: true }).extend({
-    username: usernameFieldSchema,
-    preview: z.boolean().optional(),
-});
-
-export const listsSearchSchema = collectionsBrowseFiltersSchema.extend({
-    kind: z.enum(["presets", "dynamic", "collections", "pinned"]).optional().catch(undefined),
-    dynamicPage: coercedPageFieldSchema.optional().catch(undefined),
-});
-
-export const userListViewsSearchSchema = listsSearchSchema.pick({
-    search: true,
-    mediaType: true,
-    dynamicPage: true,
-}).extend({
-    username: usernameFieldSchema,
+export const listsSearchSchema = simpleSearchSchema.extend({
     pinnedOnly: z.boolean().optional(),
+    kind: z.enum(["presets", "dynamic", "collections", "pinned"]).optional().catch(undefined),
+    dynamicPage: coercedPositiveIntFieldSchema.max(MAX_PAGINATION_PAGE).optional().catch(undefined),
 });
 
 export const profilePinSchema = z.strictObject({
-    kind: z.enum(["dynamic", "collection"]),
-    id: positiveIntFieldSchema,
     pinned: z.boolean(),
+    id: z.number().int().positive(),
+    kind: z.enum(["dynamic", "collection"]),
 });

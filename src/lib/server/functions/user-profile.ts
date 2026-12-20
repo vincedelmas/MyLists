@@ -1,7 +1,7 @@
 import {toActor} from "@/lib/server/authorization";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {simpleSearchUsernameSchema} from "@/lib/schemas/common.schema";
+import {simpleSearchSchema} from "@/lib/schemas/common.schema";
 import {getPublishedMediaSettings} from "@/lib/utils/media/list-activation";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware, publicPreviewMiddleware} from "@/lib/server/middlewares/authorization";
@@ -159,7 +159,7 @@ const getPaginatedSocialList = async (
 
 export const getUsersFollows = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(simpleSearchUsernameSchema)
+    .validator(simpleSearchSchema)
     .handler(({ data, context: { user, currentUser } }) => {
         return getPaginatedSocialList("follows", currentUser?.id, user.id, data.page);
     });
@@ -167,7 +167,7 @@ export const getUsersFollows = createServerFn({ method: "GET" })
 
 export const getUsersFollowers = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(simpleSearchUsernameSchema)
+    .validator(simpleSearchSchema)
     .handler(({ data, context: { user, currentUser } }) => {
         return getPaginatedSocialList("followers", currentUser?.id, user.id, data.page);
     });
@@ -175,7 +175,7 @@ export const getUsersFollowers = createServerFn({ method: "GET" })
 
 export const getAllUpdatesHistory = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(simpleSearchUsernameSchema)
+    .validator(simpleSearchSchema)
     .handler(async ({ data, context: { user } }) => {
         const updateHistoryService = await getContainer().then((c) => c.services.updateHistory);
         return updateHistoryService.getUserUpdatesPaginated(data, user.id);

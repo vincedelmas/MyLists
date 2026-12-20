@@ -1,15 +1,9 @@
 import * as z from "zod";
 import {MAX_IMPORT_FILE_SIZE} from "@/lib/utils/constants";
-import {ImportItemStatus, ImportJobStatus} from "@/lib/utils/enums";
-import {
-    coercedPositiveIntFieldSchema,
-    mediaTypeFieldSchema,
-    paginationSchema,
-    simpleSearchSchema,
-} from "@/lib/schemas/common.schema";
+import {ImportItemStatus, MediaType} from "@/lib/utils/enums";
+import {coercedPositiveIntFieldSchema, searchValidator, simpleSearchSchema} from "@/lib/schemas/common.schema";
 
 
-export type AdminImportsSearch = z.infer<typeof adminImportsSchema>;
 export type ImportItemsFilter = (typeof importItemsFilterValues)[number];
 
 
@@ -32,18 +26,20 @@ export const importUploadSchema = z.object({
         .refine((file) => acceptedJsonMimeTypes.has(file.type.split(";", 1)[0].trim().toLowerCase()), "The import file must be a JSON file."),
 });
 
-export const importJobIdSchema = z.object({
-    jobId: coercedPositiveIntFieldSchema,
-});
-
-export const importReportSearchSchema = simpleSearchSchema.extend({
-    filter: z.enum(importItemsFilterValues).optional().catch(undefined),
-});
-
-export const importJobItemsSchema = paginationSchema.extend({
+export const importJobItemsSchema = z.object({
+    page: simpleSearchSchema.shape.page,
+    perPage: simpleSearchSchema.shape.perPage,
     jobId: coercedPositiveIntFieldSchema,
     search: z.string().trim().max(200).optional(),
     filter: z.enum(importItemsFilterValues).default("issues"),
+});
+
+export const validateImportReportSearch = searchValidator((raw) => {
+    const base = simpleSearchSchema.parse(raw);
+    const filter = typeof raw.filter === "string" && (importItemsFilterValues as readonly string[]).includes(raw.filter)
+        ? raw.filter as ImportItemsFilter
+        : undefined;
+    return { page: base.page, perPage: base.perPage, search: base.search, filter };
 });
 
 export const searchImportCandidatesSchema = z.object({
@@ -53,12 +49,8 @@ export const searchImportCandidatesSchema = z.object({
 });
 
 export const resolveImportItemSchema = z.object({
-    resolvedMediaType: mediaTypeFieldSchema,
+    resolvedMediaType: z.enum(MediaType),
     jobId: coercedPositiveIntFieldSchema,
     itemId: coercedPositiveIntFieldSchema,
     externalApiId: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
-});
-
-export const adminImportsSchema = simpleSearchSchema.extend({
-    status: z.enum(ImportJobStatus).optional().catch(undefined),
 });

@@ -16,7 +16,7 @@ import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
 import {accountSecurityOptions} from "@/lib/client/react-query/query-options";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {DeleteAccountForm, passwordSettingsFormSchema} from "@/lib/schemas/user-settings.schema";
+import {DeleteAccountForm, passwordSettingsSchema} from "@/lib/schemas/user-settings.schema";
 import {Card, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {useDeleteAccountMutation, usePasswordSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
@@ -44,7 +44,7 @@ function SecurityAccountPage() {
     });
 
     const passwordForm = useForm({
-        resolver: zodResolver(passwordSettingsFormSchema),
+        resolver: zodResolver(passwordSettingsSchema),
         defaultValues: {
             newPassword: "",
             currentPassword: "",
@@ -81,10 +81,7 @@ function SecurityAccountPage() {
 
     const onPasswordSubmit = passwordForm.handleSubmit((values) => {
         passwordMutation.mutate({
-            data: {
-                newPassword: values.newPassword,
-                currentPassword: values.currentPassword,
-            },
+            data: values,
         }, {
             onError: (error) => {
                 handleServerFormErrors(passwordForm, error);

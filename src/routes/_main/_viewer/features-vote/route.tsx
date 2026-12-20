@@ -23,13 +23,14 @@ import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 import {AdminFeatureControlsDialog} from "@/lib/client/components/feature-votes/AdminFeaturesDialog";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
-import {featureVotesSearchSchema, postFeatureRequestSchema} from "@/lib/schemas/feature-votes.schema";
+import {activeTabSearch} from "@/lib/schemas/common.schema";
+import {postFeatureRequestSchema} from "@/lib/schemas/feature-votes.schema";
 import {CalendarClock, ChevronUp, CircleHelp, ExternalLink, Lightbulb, ListChecks, MessageSquarePlus, SearchX} from "lucide-react";
 import {useCreateFeatureRequestMutation, useToggleFeatureVoteMutation} from "@/lib/client/react-query/query-mutations/feature-votes.mutations";
 
 
 export const Route = createFileRoute("/_main/_viewer/features-vote")({
-    validateSearch: featureVotesSearchSchema,
+    validateSearch: activeTabSearch(["active", ...Object.values(FeatureStatus)] as const, "active"),
     context: () => ({
         featureVotesQueryOptions: featureVotesOptions,
     }),
@@ -96,7 +97,7 @@ function FeatureVotesPage() {
     });
 
     const handleVote = (featureId: number) => {
-        toggleVoteMutation.mutate({ data: { featureId } });
+        toggleVoteMutation.mutate({ data: { id: featureId } });
     };
 
     const statusTabs: TabItem<typeof activeTab>[] = [
@@ -334,11 +335,11 @@ function FeatureVotesPage() {
                                             aria-label={`${voteLabel} for ${req.title}`}
                                             variant={req.hasUserVote ? "selected" : "outline"}
                                             title={isAnonymous ? "Sign in to vote" : isLocked ? "Voting is closed" : voteLabel}
-                                            isLoading={toggleVoteMutation.isPending && toggleVoteMutation.variables?.data.featureId === req.id}
+                                            isLoading={toggleVoteMutation.isPending && toggleVoteMutation.variables?.data.id === req.id}
                                             disabled={
                                                 isLocked ||
                                                 isAnonymous ||
-                                                (toggleVoteMutation.isPending && toggleVoteMutation.variables?.data.featureId !== req.id)
+                                                (toggleVoteMutation.isPending && toggleVoteMutation.variables?.data.id !== req.id)
                                             }
                                         />
                                         <strong className="mt-2 text-lg leading-none tabular-nums text-foreground">

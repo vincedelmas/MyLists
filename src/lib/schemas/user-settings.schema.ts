@@ -6,46 +6,34 @@ import {
     type HighlightedMediaTab,
     PROFILE_MAX_HIGHLIGHTED_MEDIA,
 } from "@/lib/types/profile-custom.types";
-import {
-    imageFileSchema,
-    mediaTypeFieldSchema,
-    passwordFieldSchema,
-    positiveIntFieldSchema,
-    usernameSchema,
-} from "@/lib/schemas/common.schema";
+import {mediaCoverUpdateSchema, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/lib/schemas/common.schema";
 
 
 export type GeneralSettings = z.infer<typeof generalSettingsSchema>;
 export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
-export type PasswordSettingsForm = z.infer<typeof passwordSettingsFormSchema>;
-export type HighlightedMediaRef = z.infer<typeof highlightedMediaRefSchema>;
-export type HighlightedMediaTabConfig = z.infer<typeof highlightedMediaTabConfigSchema>;
-export type HighlightedMediaSettings = z.infer<typeof highlightedMediaSettingsBaseSchema>;
+export type PasswordSettingsForm = z.infer<typeof passwordSettingsSchema>;
 export type ProfileCustomizationSettings = z.infer<typeof profileCustomizationSettingsSchema>;
+export type HighlightedMediaSettings = Pick<ProfileCustomizationSettings, HighlightedMediaTab>;
+export type HighlightedMediaTabConfig = HighlightedMediaSettings["overview"];
+export type HighlightedMediaRef = HighlightedMediaTabConfig["items"][number];
 
 
-const highlightedMediaRefSchema = z.object({
-    mediaId: positiveIntFieldSchema,
-    mediaType: mediaTypeFieldSchema,
-});
-
-const highlightedMediaTabConfigSchema = z.object({
+const highlightedTabFieldSchema = z.object({
     mode: z.enum(["random", "curated", "disabled"]),
-    items: z.array(highlightedMediaRefSchema).max(PROFILE_MAX_HIGHLIGHTED_MEDIA).default([]),
+    items: z.array(z.object({
+        mediaId: z.number().int().positive(),
+        mediaType: z.enum(MediaType),
+    })).max(PROFILE_MAX_HIGHLIGHTED_MEDIA).default([]),
     title: z.string().trim().max(50)
         .transform((value) => value || HIGHLIGHTED_MEDIA_DEFAULT_TITLE)
         .default(HIGHLIGHTED_MEDIA_DEFAULT_TITLE),
-});
-
-const createDefaultTabConfig = (): HighlightedMediaTabConfig => ({
+}).default(() => ({
     items: [],
-    mode: "random",
+    mode: "random" as const,
     title: HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
-});
+}));
 
-const highlightedTabFieldSchema = highlightedMediaTabConfigSchema.default(createDefaultTabConfig);
-
-const highlightedMediaSettingsBaseSchema = z.object({
+export const profileCustomizationSettingsSchema = z.object({
     overview: highlightedTabFieldSchema,
     [MediaType.SERIES]: highlightedTabFieldSchema,
     [MediaType.ANIME]: highlightedTabFieldSchema,
@@ -53,9 +41,9 @@ const highlightedMediaSettingsBaseSchema = z.object({
     [MediaType.BOOKS]: highlightedTabFieldSchema,
     [MediaType.GAMES]: highlightedTabFieldSchema,
     [MediaType.MANGA]: highlightedTabFieldSchema,
-} satisfies Record<HighlightedMediaTab, typeof highlightedTabFieldSchema>);
-
-const refineHighlightedMediaSettings = (settings: HighlightedMediaSettings, ctx: z.RefinementCtx) => {
+    showContinue: z.boolean(),
+    showMediaOfYear: z.boolean(),
+}).superRefine((settings, ctx) => {
     for (const tab of HIGHLIGHTED_MEDIA_TABS) {
         const tabConfig = settings[tab];
 
@@ -79,17 +67,12 @@ const refineHighlightedMediaSettings = (settings: HighlightedMediaSettings, ctx:
             });
         }
     }
-};
-
-export const profileCustomizationSettingsSchema = highlightedMediaSettingsBaseSchema.extend({
-    showContinue: z.boolean(),
-    showMediaOfYear: z.boolean(),
-}).superRefine(refineHighlightedMediaSettings);
+});
 
 export const generalSettingsSchema = z.object({
     privacy: z.enum(PrivacyType),
-    profileImage: imageFileSchema.optional(),
-    backgroundImage: imageFileSchema.optional(),
+    profileImage: mediaCoverUpdateSchema.shape.imageFile,
+    backgroundImage: mediaCoverUpdateSchema.shape.imageFile,
     username: usernameSchema,
 });
 
@@ -103,7 +86,7 @@ export const mediaListSettingsSchema = z.object({
     ratingSystem: z.enum(RatingSystemType),
     searchSelector: z.enum(ApiProviderType),
     autoMoveCompletedTvToOnHold: z.boolean(),
-    releaseNotificationsEnabled: z.record(mediaTypeFieldSchema, z.boolean()),
+    releaseNotificationsEnabled: z.record(z.enum(MediaType), z.boolean()),
 });
 
 export const highlightedMediaSearchSchema = z.object({
@@ -114,21 +97,17 @@ export const highlightedMediaSearchSchema = z.object({
 
 export const passwordSettingsSchema = z.object({
     currentPassword: z.string().min(1, "Current password is required."),
-    newPassword: passwordFieldSchema,
-});
-
-export const deleteAccountSchema = z.object({
-    currentPassword: z.string().min(1, "Current password is required.").optional(),
-    confirmation: z.string().optional(),
-});
-
-export const passwordSettingsFormSchema = passwordSettingsSchema.extend({
+    newPassword: z.string()
+        .min(1, "Password is required.")
+        .min(PASSWORD_MIN_LENGTH, `The password is too short (${PASSWORD_MIN_LENGTH} min).`)
+        .max(PASSWORD_MAX_LENGTH, `The password is too long (${PASSWORD_MAX_LENGTH} max).`),
     confirmNewPassword: z.string().min(1, "Please confirm your password."),
 }).refine((data) => data.newPassword === data.confirmNewPassword, {
     error: "Passwords do not match.",
     path: ["confirmNewPassword"],
 });
 
-export const downloadListAsCsvSchema = z.object({
-    selectedList: mediaTypeFieldSchema,
+export const deleteAccountSchema = z.object({
+    currentPassword: z.string().min(1, "Current password is required.").optional(),
+    confirmation: z.string().optional(),
 });

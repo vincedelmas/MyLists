@@ -10,10 +10,9 @@ import {hasRequiredRole, toActor} from "@/lib/server/authorization";
 import {isManualBookId} from "@/lib/media-definitions/books/book.definition.server";
 import {publicAuthMiddleware, requiredAuthAndManagerRoleMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {requiredMediaReadMiddleware, requiredMediaWriteMiddleware, optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authentication";
-import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
+import {mediaTypeApiIdSchema, mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
 import {
     editMediaDetailsSchema,
-    externalMediaResolveSchema,
     mediaCategoryDetailsSchema,
     mediaCommunityActivitySchema,
 } from "@/lib/schemas/media-details.schema";
@@ -49,7 +48,7 @@ export const getMediaCommunityActivity = createServerFn({ method: "GET" })
 
 export const resolveExternalMedia = createServerFn({ method: "POST" })
     .middleware([requiredMediaWriteMiddleware])
-    .validator(externalMediaResolveSchema)
+    .validator(mediaTypeApiIdSchema)
     .handler(async ({ data: { mediaType, apiId } }) => {
         const container = await getContainer();
         const ingestionService = container.registries.ingestionServices.get(mediaType);

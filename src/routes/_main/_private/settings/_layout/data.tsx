@@ -71,7 +71,7 @@ function ExportDataSection() {
     };
 
     const handleDownloadCSV = () => {
-        downloadListAsCSVMutation.mutate({ data: { selectedList: selectedListForExport } }, {
+        downloadListAsCSVMutation.mutate({ data: { mediaType: selectedListForExport } }, {
             onSuccess: (data) => {
                 try {
                     const formattedData = convertToCsv(data);

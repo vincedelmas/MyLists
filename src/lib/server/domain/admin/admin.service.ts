@@ -1,16 +1,14 @@
 import {MediaType} from "@/lib/utils/enums";
 import type {
-    AdminApiMonitoringParams,
     AdminBookCurationSearch,
     AdminListsSearch,
-    AdminMediaRefreshStatsParams,
     AdminMergeAuthors,
     AdminMergeBooks,
-    AdminMissingCoversSearch,
-    AdminUpdateMediaCover,
+    AdminStatsRange,
     AdminUpdatePayload,
+    SearchType,
 } from "@/lib/schemas/admin.schema";
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {MediaCoverUpdate, SimpleSearch} from "@/lib/schemas/common.schema";
 import {logger} from "@/lib/server/core/logger";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
@@ -28,6 +26,16 @@ import {getServerMediaDefinition} from "@/lib/media-definitions/definition.regis
 import {AdminAnalyticsRepository} from "@/lib/server/domain/admin/admin-analytics.repository";
 import {AdminMonitoringRepository} from "@/lib/server/domain/admin/admin-monitoring.repository";
 import {AdminBookCurationRepository} from "@/lib/server/domain/admin/admin-book-curation.repository";
+
+
+const ADMIN_STATS_RANGE_DAYS: Record<NonNullable<AdminStatsRange["range"]>, number | null> = {
+    "24h": 1,
+    "7d": 7,
+    "30d": 30,
+    "90d": 90,
+    "1y": 365,
+    all: null,
+};
 
 
 export class AdminService {
@@ -79,7 +87,7 @@ export class AdminService {
         await AdminUsersRepository.updateUser(userId, updatePayload);
     }
 
-    async getMissingCovers(search: AdminMissingCoversSearch) {
+    async getMissingCovers(search: SimpleSearch) {
         return AdminCoversRepository.getMissingCovers(search);
     }
 
@@ -136,7 +144,7 @@ export class AdminService {
         return result;
     }
 
-    async updateMissingCover({ mediaType, mediaId, imageUrl, imageFile }: AdminUpdateMediaCover) {
+    async updateMissingCover({ mediaType, mediaId, imageUrl, imageFile }: MediaCoverUpdate) {
         const { coverDirectory: dirSaveName } = getServerMediaDefinition(mediaType).identity;
 
         if (!AdminCoversRepository.hasMissingCover(mediaType, mediaId)) {
@@ -240,12 +248,10 @@ export class AdminService {
             : AdminAnalyticsRepository.getPaginatedCollections(data);
     }
 
-    async getMediaRefreshStats({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminMediaRefreshStatsParams = {}) {
-        const mediaRefreshRangeDays = { "30d": 30, "90d": 90, "1y": 365, all: null };
-
+    async getMediaRefreshStats({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminStatsRange = {}) {
         const mediaTypes = Object.values(MediaType);
-        const topDays = mediaRefreshRangeDays[topRange];
-        const dailyDays = mediaRefreshRangeDays[dailyRange];
+        const topDays = ADMIN_STATS_RANGE_DAYS[topRange];
+        const dailyDays = ADMIN_STATS_RANGE_DAYS[dailyRange];
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
         const [dailyByType, topUsers, totalsByRole, totalsByType, summary, recentRefreshes] = await Promise.all([
@@ -295,15 +301,13 @@ export class AdminService {
         };
     }
 
-    async getApiMonitoringStats({ range = "30d", dailyRange = "30d" }: AdminApiMonitoringParams = {}) {
+    async getApiMonitoringStats({ range = "30d", dailyRange = "30d" }: AdminStatsRange = {}) {
         await flushProviderApiRedisRollups().catch((err) => {
             logger.warn({ err }, "Failed to flush provider API Redis rollups before reading stats");
         });
 
-        const rangeDays = { "24h": 1, "7d": 7, "30d": 30, "90d": 90, all: null };
-
-        const selectedDays = rangeDays[range];
-        const dailyDays = rangeDays[dailyRange];
+        const selectedDays = ADMIN_STATS_RANGE_DAYS[range];
+        const dailyDays = ADMIN_STATS_RANGE_DAYS[dailyRange];
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
         const [providers, dailyByProvider, totalsByProvider, summary] = await Promise.all([

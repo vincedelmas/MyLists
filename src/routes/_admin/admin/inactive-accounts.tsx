@@ -1,5 +1,5 @@
 import {History} from "lucide-react";
-import {searchTypeSchema} from "@/lib/schemas/common.schema";
+import {adminSearchSchema} from "@/lib/schemas/admin.schema";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
@@ -10,7 +10,7 @@ import {InactiveAccountsTable} from "@/lib/client/components/admin/inactive-acco
 
 
 export const Route = createFileRoute("/_admin/admin/inactive-accounts")({
-    validateSearch: searchTypeSchema,
+    validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => ({
         inactiveAccountsQueryOptions: inactiveAccountDeletionsAdminOptions(search),

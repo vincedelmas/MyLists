@@ -1,14 +1,14 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
-import {dynamicListIdParamSchema, dynamicListSearchSchema} from "@/lib/schemas/dynamic-lists.schema";
+import {parseIntParam} from "@/lib/schemas/common.schema";
+import {validateDynamicListSearch} from "@/lib/schemas/dynamic-lists.schema";
 import {DynamicListEditor} from "@/lib/client/components/dynamic-lists/DynamicListEditor";
 import {dynamicListEditorOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 
 
 export const Route = createFileRoute("/_main/_private/lists/dynamic/$listId/edit")({
-    params: parseRouteParams(dynamicListIdParamSchema),
-    validateSearch: dynamicListSearchSchema,
+    params: parseIntParam("listId"),
+    validateSearch: validateDynamicListSearch,
     loader: ({ params: { listId }, context: { queryClient } }) => queryClient.query({ ...dynamicListEditorOptions(listId), staleTime: 0 }),
     component: DynamicListEditPage,
     head: ({ loaderData }) => ({

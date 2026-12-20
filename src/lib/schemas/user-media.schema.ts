@@ -16,20 +16,15 @@ import {
 import {
     coercedBooleanFieldSchema,
     coercedPositiveIntFieldSchema,
-    mediaCoverUpdateBaseSchema,
-    mediaTypeFieldSchema,
     mediaTypeMediaIdSchema,
-    positiveIntFieldSchema,
-    withCoverUpdateValidation,
-    yearMonthSchema,
+    YEAR_MONTH_REGEX,
 } from "@/lib/schemas/common.schema";
 
 
-export type TvSeasonState = z.infer<typeof tvSeasonStateSchema>;
+export type TvSeasonState = { season: number; redo: number; rating: number | null };
 export type TvSeasonDetails = TvSeasonState & { episodes: number | null };
 export type EditUserTag = z.infer<typeof editUserTagSchema>;
 export type UpdateUserMedia = z.infer<typeof updateUserMediaSchema>;
-export type UpdateUserCustomCover = z.infer<typeof updateUserCustomCoverSchema>;
 
 
 export const mediaStatusSchema = (mediaType: MediaType) => {
@@ -40,24 +35,16 @@ export const mediaStatusSchema = (mediaType: MediaType) => {
 };
 
 
-const mediaRatingSchema = z.number().min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX);
-const mediaRedoSchema = z.number().int().min(0).max(REDO_MAX);
-const mediaProgressSchema = z.number().int().min(0).max(PROGRESS_MAX, `Progress cannot exceed ${PROGRESS_MAX}!`);
+const ratingFieldSchema = z.number().min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX);
+const redoFieldSchema = z.number().int().min(0).max(REDO_MAX);
+const progressFieldSchema = z.number().int().min(0).max(PROGRESS_MAX, `Progress cannot exceed ${PROGRESS_MAX}!`);
+const seasonNumberFieldSchema = z.number().int().min(1).max(PROGRESS_MAX);
 const uniqueBySeason = <T extends { season: number }>(rows: readonly T[]) => new Set(rows.map(r => r.season)).size === rows.length;
 
-const tvSeasonStateSchema = z.object({
-    redo: mediaRedoSchema,
-    season: z.number().int().min(1).max(PROGRESS_MAX),
-    rating: mediaRatingSchema.nullable(),
-});
-
-export const tvSeasonStatesSchema = z.array(tvSeasonStateSchema)
-    .max(PROGRESS_MAX)
-    .refine(uniqueBySeason, "Duplicate season numbers.");
 
 export const tvSeasonsQuerySchema = z.object({
-    userId: positiveIntFieldSchema,
-    mediaId: positiveIntFieldSchema,
+    userId: z.number().int().positive(),
+    mediaId: z.number().int().positive(),
     mediaType: z.enum([MediaType.SERIES, MediaType.ANIME]),
 });
 
@@ -98,11 +85,6 @@ const validateStatusForMediaType = (mediaType: MediaType, status: Status, ctx: z
 };
 
 
-export const updateUserCustomCoverSchema = withCoverUpdateValidation(
-    mediaCoverUpdateBaseSchema.extend({ remove: coercedBooleanFieldSchema.default(false) }),
-    "Provide an image link, upload a file, or choose remove.",
-);
-
 export const updateUserMediaNotificationsSchema = mediaTypeMediaIdSchema.extend({
     releaseNotificationsEnabled: z.boolean(),
 });
@@ -114,66 +96,63 @@ export const addMediaToListSchema = mediaTypeMediaIdSchema.extend({
 });
 
 
-const userMediaUpdatePayloadSchema = z.discriminatedUnion("type", [
-    z.strictObject({ type: z.literal(UpdateType.STATUS), status: z.enum(Status), loggedAt: loggedAtSchema }),
-    z.strictObject({ type: z.literal(UpdateType.PAGE), actualPage: mediaProgressSchema, loggedAt: loggedAtSchema }),
-    z.strictObject({ type: z.literal(UpdateType.CHAPTER), currentChapter: mediaProgressSchema, loggedAt: loggedAtSchema }),
-    z.strictObject({
-        type: z.literal(UpdateType.PLAYTIME),
-        playtime: z.number().min(0).max(PLAYTIME_MAX_MINUTES, `Playtime cannot exceed ${PLAYTIME_MAX_MINUTES}!`),
-        loggedAt: loggedAtSchema,
-    }),
-    z.strictObject({ type: z.literal(UpdateType.FAVORITE), favorite: z.boolean() }),
-    z.strictObject({ type: z.literal(UpdateType.PLATFORM), platform: z.enum(GamesPlatformsEnum).nullable() }),
-    z.strictObject({
-        type: z.literal(UpdateType.COMMENT),
-        comment: z.preprocess(emptyStringToNull, z.string().max(COMMENT_MAX_LENGTH, `Comment cannot exceed ${COMMENT_MAX_LENGTH} characters`).nullable()),
-    }),
-    z.strictObject({
-        type: z.literal(UpdateType.RATING),
-        rating: mediaRatingSchema.nullable().optional(),
-        seasonRating: tvSeasonStateSchema.pick({ season: true, rating: true }).optional(),
-    }).refine(d => (d.rating !== undefined) !== (d.seasonRating !== undefined), "Provide either rating or seasonRating.")
-        .transform((d):
-            | { type: typeof UpdateType.RATING; rating: number | null }
-            | { type: typeof UpdateType.RATING; seasonRating: Pick<TvSeasonState, "season" | "rating"> } => (
-            d.seasonRating !== undefined ? { type: d.type, seasonRating: d.seasonRating } : { type: d.type, rating: d.rating ?? null }
-        )),
-    z.strictObject({
-        type: z.literal(UpdateType.REDO),
-        loggedAt: loggedAtSchema,
-        redo: mediaRedoSchema.optional(),
-        seasonRedos: z.array(tvSeasonStateSchema.pick({ season: true, redo: true }))
-            .min(1).max(PROGRESS_MAX).refine(uniqueBySeason, "Duplicate season numbers.").optional(),
-    }).refine(d => (d.redo !== undefined) !== (d.seasonRedos !== undefined), "Provide either redo or seasonRedos.")
-        .transform((d):
-            | { type: typeof UpdateType.REDO; loggedAt?: string; redo: number }
-            | { type: typeof UpdateType.REDO; loggedAt?: string; seasonRedos: Pick<TvSeasonState, "season" | "redo">[] } => {
-            const loggedAt = d.loggedAt !== undefined ? { loggedAt: d.loggedAt } : {};
-            return d.seasonRedos !== undefined ? { type: d.type, ...loggedAt, seasonRedos: d.seasonRedos } : { type: d.type, ...loggedAt, redo: d.redo! };
-        }),
-    z.strictObject({
-        type: z.literal(UpdateType.TV),
-        loggedAt: loggedAtSchema,
-        currentSeason: z.number().int().min(1).max(PROGRESS_MAX, `Progress cannot exceed ${PROGRESS_MAX}!`).optional(),
-        currentEpisode: mediaProgressSchema.optional(),
-    }).refine(d => d.currentSeason !== undefined || d.currentEpisode !== undefined, "Provide currentSeason, currentEpisode, or both."),
-    z.strictObject({
-        type: z.literal(UpdateType.ACHIEVEMENTS),
-        achievementsTotal: z.number().int().min(1).max(PROGRESS_MAX).nullable(),
-        achievementsUnlocked: z.number().int().min(0).max(PROGRESS_MAX).nullable(),
-    }).superRefine(refineGameAchievementsPair),
-]);
-
-
 export const updateUserMediaSchema = z.strictObject({
     ...mediaTypeMediaIdSchema.shape,
     activityCorrection: z.strictObject({
         version: z.string().length(64),
         keepHistory: z.boolean().optional(),
-        startMonth: yearMonthSchema.optional(),
+        startMonth: z.string().regex(YEAR_MONTH_REGEX, "Use YYYY-MM format.").optional(),
     }).optional(),
-    payload: userMediaUpdatePayloadSchema,
+    payload: z.discriminatedUnion("type", [
+        z.strictObject({ type: z.literal(UpdateType.STATUS), status: z.enum(Status), loggedAt: loggedAtSchema }),
+        z.strictObject({ type: z.literal(UpdateType.PAGE), actualPage: progressFieldSchema, loggedAt: loggedAtSchema }),
+        z.strictObject({ type: z.literal(UpdateType.CHAPTER), currentChapter: progressFieldSchema, loggedAt: loggedAtSchema }),
+        z.strictObject({
+            type: z.literal(UpdateType.PLAYTIME),
+            playtime: z.number().min(0).max(PLAYTIME_MAX_MINUTES, `Playtime cannot exceed ${PLAYTIME_MAX_MINUTES}!`),
+            loggedAt: loggedAtSchema,
+        }),
+        z.strictObject({ type: z.literal(UpdateType.FAVORITE), favorite: z.boolean() }),
+        z.strictObject({ type: z.literal(UpdateType.PLATFORM), platform: z.enum(GamesPlatformsEnum).nullable() }),
+        z.strictObject({
+            type: z.literal(UpdateType.COMMENT),
+            comment: z.preprocess(emptyStringToNull, z.string().max(COMMENT_MAX_LENGTH, `Comment cannot exceed ${COMMENT_MAX_LENGTH} characters`).nullable()),
+        }),
+        z.strictObject({
+            type: z.literal(UpdateType.RATING),
+            rating: ratingFieldSchema.nullable().optional(),
+            seasonRating: z.object({ season: seasonNumberFieldSchema, rating: ratingFieldSchema.nullable() }).optional(),
+        }).refine(d => (d.rating !== undefined) !== (d.seasonRating !== undefined), "Provide either rating or seasonRating.")
+            .transform((d):
+                | { type: typeof UpdateType.RATING; rating: number | null }
+                | { type: typeof UpdateType.RATING; seasonRating: Pick<TvSeasonState, "season" | "rating"> } => (
+                d.seasonRating !== undefined ? { type: d.type, seasonRating: d.seasonRating } : { type: d.type, rating: d.rating ?? null }
+            )),
+        z.strictObject({
+            type: z.literal(UpdateType.REDO),
+            loggedAt: loggedAtSchema,
+            redo: redoFieldSchema.optional(),
+            seasonRedos: z.array(z.object({ season: seasonNumberFieldSchema, redo: redoFieldSchema }))
+                .min(1).max(PROGRESS_MAX).refine(uniqueBySeason, "Duplicate season numbers.").optional(),
+        }).refine(d => (d.redo !== undefined) !== (d.seasonRedos !== undefined), "Provide either redo or seasonRedos.")
+            .transform((d):
+                | { type: typeof UpdateType.REDO; loggedAt?: string; redo: number }
+                | { type: typeof UpdateType.REDO; loggedAt?: string; seasonRedos: Pick<TvSeasonState, "season" | "redo">[] } => {
+                const loggedAt = d.loggedAt !== undefined ? { loggedAt: d.loggedAt } : {};
+                return d.seasonRedos !== undefined ? { type: d.type, ...loggedAt, seasonRedos: d.seasonRedos } : { type: d.type, ...loggedAt, redo: d.redo! };
+            }),
+        z.strictObject({
+            type: z.literal(UpdateType.TV),
+            loggedAt: loggedAtSchema,
+            currentSeason: z.number().int().min(1).max(PROGRESS_MAX, `Progress cannot exceed ${PROGRESS_MAX}!`).optional(),
+            currentEpisode: progressFieldSchema.optional(),
+        }).refine(d => d.currentSeason !== undefined || d.currentEpisode !== undefined, "Provide currentSeason, currentEpisode, or both."),
+        z.strictObject({
+            type: z.literal(UpdateType.ACHIEVEMENTS),
+            achievementsTotal: z.number().int().min(1).max(PROGRESS_MAX).nullable(),
+            achievementsUnlocked: z.number().int().min(0).max(PROGRESS_MAX).nullable(),
+        }).superRefine(refineGameAchievementsPair),
+    ]),
 }).superRefine(({ mediaType, payload }, ctx) => {
     const isTv = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
 
@@ -192,17 +171,13 @@ export const updateUserMediaSchema = z.strictObject({
 });
 
 export const deleteUserUpdatesSchema = z.object({
-    updateIds: z.array(positiveIntFieldSchema),
+    updateIds: z.array(z.number().int().positive()),
     returnData: coercedBooleanFieldSchema.default(false),
-});
-
-export const userTagNamesSchema = z.object({
-    mediaType: mediaTypeFieldSchema,
 });
 
 export const editUserTagSchema = z.object({
     action: z.enum(TagAction),
-    mediaType: mediaTypeFieldSchema,
+    mediaType: z.enum(MediaType),
     mediaId: coercedPositiveIntFieldSchema.optional(),
     tag: z.strictObject({
         name: z.string().max(MEDIA_FILTER_NAME_MAX_LENGTH),

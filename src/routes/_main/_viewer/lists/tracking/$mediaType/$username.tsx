@@ -1,5 +1,6 @@
 import {Tag} from "lucide-react";
 import {useEffect, useState} from "react";
+import {isMediaType} from "@/lib/schemas/common.schema";
 import {getThemeColor} from "@/lib/client/theme";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -8,19 +9,24 @@ import {createFileRoute} from "@tanstack/react-router";
 import {calculateMediaLevel} from "@/lib/utils/media/level";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {TagsDialog} from "@/lib/client/components/media/base/TagsDialog";
+import {validateMediaListSearch} from "@/lib/schemas/media-lists.schema";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
 import {TrackingListView} from "@/lib/client/components/lists/TrackingListView";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
-import {mediaTypeUsernameSchema, parseRouteParams} from "@/lib/schemas/common.schema";
-import {mediaListSearchSchema} from "@/lib/schemas/media-lists.schema";
 import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
 import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({
-    params: parseRouteParams(mediaTypeUsernameSchema),
-    validateSearch: mediaListSearchSchema,
+    params: {
+        parse: (params: Record<string, string>) => (
+            isMediaType(params.mediaType) && params.username?.length > 0
+                ? { mediaType: params.mediaType, username: params.username }
+                : false as const
+        ),
+    },
+    validateSearch: validateMediaListSearch,
     loaderDeps: ({ search: { display: _display, ...search } }) => ({ search }),
     context: ({ params: { mediaType, username }, deps: { search } }) => ({
         mediaListQueryOptions: mediaListOptions(mediaType, username, search),

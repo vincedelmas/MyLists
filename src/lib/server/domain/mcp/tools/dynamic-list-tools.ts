@@ -3,7 +3,7 @@ import {clientEnv} from "@/env/client";
 import type {ToolContext} from "@/lib/server/core/mcp/tool-context";
 import {DYNAMIC_LIST_PRESETS} from "@/lib/utils/dynamic-lists/presets";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {scopedMediaFiltersSchema} from "@/lib/schemas/media-filters.schema";
+import {mediaBrowseFiltersBaseSchema} from "@/lib/schemas/media-filters.schema";
 import {dynamicListPreviewSchema, dynamicListSpecSchema} from "@/lib/schemas/dynamic-lists.schema";
 import {getDynamicLists, getDynamicListEditorFilters, postCreateDynamicList, previewDynamicList} from "@/lib/server/functions/dynamic-lists";
 
@@ -14,7 +14,7 @@ export const registerDynamicListTools = ({ register }: ToolContext) => {
     }, () => ({
         examples: DYNAMIC_LIST_PRESETS,
         schema: z.toJSONSchema(dynamicListSpecSchema, { io: "input" }),
-        supportedMediaFilters: Object.fromEntries(ALL_MEDIA_TYPES.map(mediaType => [mediaType, Object.keys(scopedMediaFiltersSchema.shape[mediaType].unwrap().shape)])),
+        supportedMediaFilters: Object.fromEntries(ALL_MEDIA_TYPES.map(mediaType => [mediaType, Object.keys(mediaBrowseFiltersBaseSchema.shape.mediaFilters.unwrap().shape[mediaType].unwrap().shape)])),
         rules: [
             "Only the connected user's active media lists are included; saved results refresh automatically.",
             "Filters combine with AND; status, genres, tags and metadata values match any supplied value unless switched to all.",

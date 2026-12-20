@@ -63,7 +63,7 @@ export const MonthlyActivityEditDialog = ({ open, activity, onOpenChange }: Mont
             description: "Its progress, completion, and redo contributions for this month will be permanently removed.",
         })) return;
 
-        removeMutation.mutate({ data: { activityId: activity.id } }, {
+        removeMutation.mutate({ data: { id: activity.id } }, {
             onError: (error) => handleServerFormErrors(form, error),
             onSuccess: () => onOpenChange(false),
         });

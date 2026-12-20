@@ -6,8 +6,8 @@ import {Status, UpdateType} from "@/lib/utils/enums";
 import {FormattedError} from "@/lib/utils/error-classes";
 import type {AddedMediaDetails} from "@/lib/types/media-common.types";
 import type {MediaQueries} from "@/lib/server/domain/media/base/media.queries";
-import type {SearchType} from "@/lib/schemas/common.schema";
-import type {UpdateUserCustomCover, UpdateUserMedia} from "@/lib/schemas/user-media.schema";
+import type {MediaCoverUpdate, SimpleSearch} from "@/lib/schemas/common.schema";
+import type {UpdateUserMedia} from "@/lib/schemas/user-media.schema";
 import {formatMyListsExportItems} from "@/lib/server/domain/imports/mylists-format";
 import {createMediaTagQueries} from "@/lib/server/domain/media/base/media-tag.queries";
 import {createMediaListQueries} from "@/lib/server/domain/media/base/media-list.queries";
@@ -52,7 +52,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
         return formatMyListsExportItems(rows, identity.mediaType, ingestion.externalApiSource);
     }
 
-    async function getMediaCommunityActivity(actor: Actor, mediaId: number, search: SearchType) {
+    async function getMediaCommunityActivity(actor: Actor, mediaId: number, search: SimpleSearch) {
         const media = repository.findById(mediaId);
         if (!media) throw notFound();
 
@@ -108,7 +108,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
         return repository.updateUserMediaDetails(userId, mediaId, { releaseNotificationsEnabled });
     }
 
-    async function updateUserCustomCover(userId: number, payload: UpdateUserCustomCover) {
+    async function updateUserCustomCover(userId: number, payload: MediaCoverUpdate) {
         const media = repository.findById(payload.mediaId);
         if (!media) throw notFound();
 

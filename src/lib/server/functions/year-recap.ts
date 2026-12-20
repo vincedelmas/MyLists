@@ -2,7 +2,7 @@ import {RatingSystemType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {getTmdbBackdropUrl} from "@/lib/server/core/images/image-url";
-import {yearRecapImageInputSchema, yearRecapInputSchema} from "@/lib/schemas/stats.schema";
+import {yearRecapInputSchema} from "@/lib/schemas/stats.schema";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
 
@@ -41,7 +41,7 @@ export const getYearRecapReleases = createServerFn({ method: "GET" })
 
 export const postGenerateYearRecapImage = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(yearRecapImageInputSchema)
+    .validator(yearRecapInputSchema)
     .handler(async ({ data: { year, mediaType }, context: { currentUser } }) => {
         const { isWideRecapScope, renderYearRecapImage } = await import("@/lib/server/domain/year-recap/year-recap-image");
 

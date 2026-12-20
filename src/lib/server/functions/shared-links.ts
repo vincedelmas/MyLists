@@ -1,22 +1,9 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {setResponseHeader} from "@tanstack/react-start/server";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {strictIdSchema} from "@/lib/schemas/common.schema";
-import {
-    SHARED_LINK_RESPONSE_HEADERS,
-    sharedLinkTargetSchema,
-    sharedLinkTokenParamSchema,
-    sharedListFilterSearchSchema,
-    sharedListReadSchema,
-} from "@/lib/schemas/shared-links.schema";
-
-
-const applySharedResponseHeaders = () => {
-    setResponseHeader("X-Robots-Tag", SHARED_LINK_RESPONSE_HEADERS["X-Robots-Tag"]);
-    setResponseHeader("Cache-Control", SHARED_LINK_RESPONSE_HEADERS["Cache-Control"]);
-    setResponseHeader("Referrer-Policy", SHARED_LINK_RESPONSE_HEADERS["Referrer-Policy"]);
-};
+import {sharedLinkTargetSchema, sharedListReadSchema} from "@/lib/schemas/shared-links.schema";
+import {applySharedResponseHeaders} from "@/lib/server/domain/shared-links/shared-response-headers";
 
 
 export const getOwnSharedLinks = createServerFn({ method: "GET" })
@@ -55,18 +42,9 @@ export const getSharedList = createServerFn({ method: "GET" })
 
 
 export const getSharedListFilters = createServerFn({ method: "GET" })
-    .validator(sharedLinkTokenParamSchema)
+    .validator(sharedListReadSchema)
     .handler(async ({ data: { token } }) => {
         applySharedResponseHeaders();
         const container = await getContainer();
         return container.services.sharedLinks.getSharedListFilters(token);
-    });
-
-
-export const getSharedListSearchFilters = createServerFn({ method: "GET" })
-    .validator(sharedListFilterSearchSchema)
-    .handler(async ({ data }) => {
-        applySharedResponseHeaders();
-        const container = await getContainer();
-        return container.services.sharedLinks.searchSharedListFilters(data);
     });

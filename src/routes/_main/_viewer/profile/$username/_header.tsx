@@ -1,12 +1,14 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {profileHeaderSearchSchema} from "@/lib/schemas/search.schema";
+import {searchValidator} from "@/lib/schemas/common.schema";
 import {createFileRoute, Outlet} from "@tanstack/react-router";
 import {profileHeaderOptions} from "@/lib/client/react-query/query-options";
 import {ProfileHeader} from "@/lib/client/components/user-profile/ProfileHeader";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header")({
-    validateSearch: profileHeaderSearchSchema,
+    validateSearch: searchValidator((raw) => ({
+        usernameNotice: raw.usernameNotice === "assigned" ? "assigned" as const : undefined,
+    })),
     context: ({ params: { username } }) => ({
         profileHeaderQueryOptions: profileHeaderOptions(username),
     }),

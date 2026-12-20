@@ -25,9 +25,7 @@ import {
     MEDIA_RATING_MIN,
 } from "@/lib/utils/constants";
 import {
-    mediaActivityFilterSchema,
-    mediaRangeFilterSchema,
-    mediaRollingDateFilterSchema,
+    mediaBrowseFiltersBaseSchema,
     type MediaActivityFilter,
     type MediaBrowseFilters,
     type MediaFilterMatch,
@@ -327,7 +325,7 @@ export const RangeView = ({ showRating, filters, onBack, onClose, onApply }: {
         values: filters,
         onApply,
         parse: parseOptionalNumber,
-        schema: mediaRangeFilterSchema,
+        schema: mediaBrowseFiltersBaseSchema,
         format: val => (val !== undefined ? String(val) : ""),
     });
 
@@ -417,7 +415,7 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
 
     const customActive = draft.showCustom || hasMonthRange;
     const parsed = customActive && (draft.startMonth || draft.endMonth)
-        ? mediaActivityFilterSchema.safeParse({
+        ? mediaBrowseFiltersBaseSchema.shape.activity.safeParse({
             ...(draft.startMonth && { startMonth: draft.startMonth }),
             ...(draft.endMonth && { endMonth: draft.endMonth }),
         })
@@ -443,9 +441,9 @@ export const ActivityView = ({ value, availableYears = [], errorBanner, onBack, 
             return;
         }
 
-        const validated = mediaActivityFilterSchema.safeParse(next);
+        const validated = mediaBrowseFiltersBaseSchema.shape.activity.safeParse(next);
         if (validated.success) {
-            setDraft({ showCustom: true, startMonth, endMonth }, `|${validated.data.startMonth ?? ""}|${validated.data.endMonth ?? ""}`);
+            setDraft({ showCustom: true, startMonth, endMonth }, `|${validated.data?.startMonth ?? ""}|${validated.data?.endMonth ?? ""}`);
             onApply(validated.data);
             return;
         }
@@ -667,7 +665,7 @@ export const RollingDatesView = ({ filters, onBack, onClose, onApply }: {
         keys: ROLLING_DATE_KEYS,
         values: filters,
         onApply,
-        schema: mediaRollingDateFilterSchema,
+        schema: mediaBrowseFiltersBaseSchema,
         format: val => (val !== undefined ? String(val.monthsAgo) : ""),
         parse: raw => {
             const parsed = parseOptionalNumber(raw);

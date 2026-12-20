@@ -3,13 +3,13 @@ import {paginate} from "@/lib/server/database/pagination";
 import {booksAuthors} from "@/lib/server/database/schema";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {and, asc, count, eq, inArray, like, sql} from "drizzle-orm";
-import type {AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 
 
 export class AdminCoversRepository {
-    static async getMissingCovers({ mediaType, search, ...pagination }: AdminMissingCoversSearch) {
+    static async getMissingCovers({ mediaType, search, ...pagination }: SimpleSearch) {
         const db = getDbClient();
         const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;
 

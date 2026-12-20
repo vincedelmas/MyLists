@@ -2,22 +2,19 @@ import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
 import {
     addMonthlyActivitySchema,
     bulkHideActivitySchema,
-    monthlyActivityFilterOptionsSchema,
-    monthlyActivityFilterSearchSchema,
     monthlyActivityMediaSearchSchema,
     monthlyActivitySchema,
-    monthlyActivityStatsSchema,
-    removeMonthlyActivitySchema,
     updateMonthlyActivitySchema,
 } from "@/lib/schemas/activity.schema";
 
 
 export const getMonthlyActivityStats = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(monthlyActivityStatsSchema)
+    .validator(monthlyActivitySchema)
     .handler(async ({ data, context: { user } }) => {
         const activityService = await getContainer().then(c => c.services.activity);
         return activityService.getMonthlyActivityStats(user.id, data);
@@ -35,19 +32,10 @@ export const getMonthlyActivity = createServerFn({ method: "GET" })
 
 export const getMonthlyActivityFilterOptions = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(monthlyActivityFilterOptionsSchema)
+    .validator(monthlyActivitySchema)
     .handler(async ({ data, context: { user, currentUser } }) => {
         const activityService = await getContainer().then(c => c.services.activity);
         return activityService.getMonthlyActivityFilterOptions(user.id, data, currentUser?.id === user.id);
-    });
-
-
-export const getMonthlyActivityFilterSearch = createServerFn({ method: "GET" })
-    .middleware([contentAuthorizationMiddleware])
-    .validator(monthlyActivityFilterSearchSchema)
-    .handler(async ({ data, context: { user, currentUser } }) => {
-        const activityService = await getContainer().then(c => c.services.activity);
-        return activityService.searchMonthlyActivityFilters(user.id, data, currentUser?.id === user.id);
     });
 
 
@@ -90,10 +78,10 @@ export const postAddMonthlyActivity = createServerFn({ method: "POST" })
 
 export const postRemoveMonthlyActivity = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(removeMonthlyActivitySchema)
-    .handler(async ({ data: { activityId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const activityService = await getContainer().then(c => c.services.activity);
-        activityService.removeFromMonth(currentUser.id, activityId);
+        activityService.removeFromMonth(currentUser.id, id);
     });
 
 

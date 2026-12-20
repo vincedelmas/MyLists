@@ -1,42 +1,40 @@
 import * as z from "zod";
-import {PrivacyType} from "@/lib/utils/enums";
+import {MediaType, PrivacyType} from "@/lib/utils/enums";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 import {
     mediaBrowseFiltersBaseSchema,
-    mediaFilterAutocompleteSchema,
-    toSafeBrowseSearch,
-    withMediaRangeRefinements,
+    type MediaBrowseFilters,
+    type MediaFilterAutocomplete,
+    safeBrowseSearch,
 } from "@/lib/schemas/media-filters.schema";
 import {
     coercedPositiveIntFieldSchema,
-    mediaTypeFieldSchema,
     mediaTypeMediaIdSchema,
-    optionalSearchFieldSchema,
-    paginationSchema,
-    positiveIntFieldSchema,
-    usernameFieldSchema,
+    searchValidator,
+    simpleSearchSchema,
+    type SimpleSearch,
 } from "@/lib/schemas/common.schema";
 
 
-export type CollectionItem = z.infer<typeof collectionItemSchema>;
 export type CreateCollection = z.infer<typeof createCollectionSchema>;
-export type CommunitySearch = z.infer<typeof collectionsBrowseFiltersSchema>;
-export type UserCollectionsSearch = z.infer<typeof userCollectionsSearchSchema>;
-export type CollectionFilterSearch = z.infer<typeof collectionFilterSearchSchema>;
+export type CollectionItem = CreateCollection["items"][number];
+export type CommunitySearch = SimpleSearch;
+export type CollectionFilterSearch = MediaFilterAutocomplete & {
+    collectionId: number;
+    library?: MediaBrowseFilters["library"];
+};
 
-
-const collectionItemSchema = z.object({
-    mediaId: positiveIntFieldSchema,
-    mediaType: mediaTypeFieldSchema,
-    mediaName: z.string().optional(),
-    mediaCover: z.string().optional(),
-    annotation: z.string().trim().max(500).nullish(),
-});
 
 export const createCollectionSchema = z.object({
     ordered: z.boolean(),
     privacy: z.enum(PrivacyType),
-    items: z.array(collectionItemSchema).min(1, "Collection must contain at least 1 item."),
+    items: z.array(z.object({
+        mediaId: z.number().int().positive(),
+        mediaType: z.enum(MediaType),
+        mediaName: z.string().optional(),
+        mediaCover: z.string().optional(),
+        annotation: z.string().trim().max(500).nullish(),
+    })).min(1, "Collection must contain at least 1 item."),
     description: z.string().trim().max(400, "Description cannot exceed 400 characters").nullish(),
     title: z.string().trim()
         .min(3, "Title must be at least 3 characters long")
@@ -47,44 +45,24 @@ export const updateCollectionSchema = createCollectionSchema.extend({
     collectionId: coercedPositiveIntFieldSchema,
 });
 
-export const collectionIdSchema = z.object({
+export const collectionDetailsReadSchema = mediaBrowseFiltersBaseSchema.extend({
     collectionId: coercedPositiveIntFieldSchema,
-});
-
-export const collectionDetailsReadSchema = withMediaRangeRefinements(mediaBrowseFiltersBaseSchema.extend({
-    collectionId: coercedPositiveIntFieldSchema,
-}));
-
-export const collectionFilterOptionsSchema = z.strictObject({
-    collectionId: coercedPositiveIntFieldSchema,
-    library: mediaBrowseFiltersBaseSchema.shape.library,
-});
-
-export const collectionFilterSearchSchema = mediaFilterAutocompleteSchema.extend({
-    collectionId: coercedPositiveIntFieldSchema,
-    library: mediaBrowseFiltersBaseSchema.shape.library,
-});
-
-export const collectionsBrowseFiltersSchema = paginationSchema.extend({
-    search: optionalSearchFieldSchema,
-    mediaType: mediaTypeFieldSchema.optional().catch(undefined),
-});
-
-export const userCollectionsSearchSchema = collectionsBrowseFiltersSchema.extend({
-    username: usernameFieldSchema,
-    pinnedOnly: z.boolean().optional(),
-});
-
-export const collectionBrowseSearchSchema = toSafeBrowseSearch(
-    mediaBrowseFiltersBaseSchema.extend({
-        fromCommunity: collectionsBrowseFiltersSchema.optional(),
-    }),
-);
-
-export const collectionNavigationSchema = z.object({
-    fromCommunity: collectionsBrowseFiltersSchema.optional().catch(undefined),
 });
 
 export const collectionMediaItemActionSchema = mediaTypeMediaIdSchema.extend({
     collectionId: coercedPositiveIntFieldSchema,
 });
+
+const parseFromCommunity = (raw: unknown): SimpleSearch | undefined => {
+    if (!raw || typeof raw !== "object") return undefined;
+    const parsed = simpleSearchSchema.safeParse(raw);
+    return parsed.success ? parsed.data : undefined;
+};
+
+export const validateCollectionBrowseSearch = safeBrowseSearch(mediaBrowseFiltersBaseSchema, {
+    fromCommunity: parseFromCommunity,
+});
+
+export const validateCollectionNavigation = searchValidator((raw) => ({
+    fromCommunity: parseFromCommunity(raw.fromCommunity),
+}));

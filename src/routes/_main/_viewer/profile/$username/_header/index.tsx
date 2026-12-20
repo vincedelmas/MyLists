@@ -1,4 +1,5 @@
-import {profileSearchSchema} from "@/lib/schemas/common.schema";
+import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {activeTabSearch} from "@/lib/schemas/common.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link} from "@tanstack/react-router";
@@ -19,7 +20,7 @@ import {profileOptions, profileRecentFeedOptions, profileSummaryOptions} from "@
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/")({
-    validateSearch: profileSearchSchema,
+    validateSearch: activeTabSearch(["overview", ...ALL_MEDIA_TYPES] as const, "overview"),
     context: ({ params: { username } }) => ({
         profileQueryOptions: profileOptions(username),
         pinsQueryOptions: profilePinsOptions(username),

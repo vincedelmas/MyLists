@@ -1,6 +1,5 @@
 import {getTvSeasons} from "@/lib/server/functions/tv-seasons";
-import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
-import {externalMediaResolveSchema} from "@/lib/schemas/media-details.schema";
+import {mediaTypeApiIdSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/lib/schemas/common.schema";
 import {mediaFilterAutocompleteSchema} from "@/lib/schemas/media-filters.schema";
 import {
     editMediaTagInputSchema,
@@ -9,7 +8,7 @@ import {
     mediaSearchInputSchema,
     tvSeasonsInputSchema,
 } from "@/lib/schemas/tool-schemas";
-import {addMediaToListSchema, updateUserMediaSchema, userTagNamesSchema} from "@/lib/schemas/user-media.schema";
+import {addMediaToListSchema, updateUserMediaSchema} from "@/lib/schemas/user-media.schema";
 import type {ToolContext} from "@/lib/server/core/mcp/tool-context";
 import {getSearchResults, getGameAdvancedSearchOptions} from "@/lib/server/functions/search";
 import {getMediaListSF, getMediaListFilters, getMediaListSearchFilters} from "@/lib/server/functions/media-lists";
@@ -63,7 +62,7 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
     }, (data) => getMediaListSF({ data: { ...data, username } }));
 
     register("my_list_filters", {
-        inputSchema: userTagNamesSchema,
+        inputSchema: mediaTypeSchema,
         description: "List available filters and tags for your media list.",
     }, (data) => getMediaListFilters({ data: { ...data, username } }));
 
@@ -75,13 +74,13 @@ export const registerMediaTools = ({ register, userId, username }: ToolContext) 
     }, (data) => getMediaListSearchFilters({ data: { ...data, username } }));
 
     register("my_tags", {
-        inputSchema: userTagNamesSchema,
+        inputSchema: mediaTypeSchema,
         description: "List your tag names for a media type.",
     }, (data) => getUserTagNames({ data }));
 
     register("resolve_catalog_media", {
         write: true,
-        inputSchema: externalMediaResolveSchema,
+        inputSchema: mediaTypeApiIdSchema,
         annotations: { openWorldHint: true },
         description: "Convert a provider apiId to a MyLists mediaId, importing metadata if needed. " +
             "Then call add_media to add it to your list.",

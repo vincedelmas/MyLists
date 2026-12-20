@@ -3,14 +3,14 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link, useRouter} from "@tanstack/react-router";
 import {collectionDetailsEditOptions} from "@/lib/client/react-query/query-options";
 import {CollectionEditor} from "@/lib/client/components/collections/CollectionEditor";
-import {collectionIdSchema, collectionNavigationSchema} from "@/lib/schemas/collections.schema";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
+import {validateCollectionNavigation} from "@/lib/schemas/collections.schema";
+import {parseIntParam} from "@/lib/schemas/common.schema";
 import {useUpdateCollectionMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 
 
 export const Route = createFileRoute("/_main/_private/lists/collections/$collectionId/edit")({
-    validateSearch: collectionNavigationSchema,
-    params: parseRouteParams(collectionIdSchema),
+    validateSearch: validateCollectionNavigation,
+    params: parseIntParam("collectionId"),
     context: ({ params: { collectionId } }) => ({
         collectionDetailsQueryOptions: collectionDetailsEditOptions(collectionId),
     }),

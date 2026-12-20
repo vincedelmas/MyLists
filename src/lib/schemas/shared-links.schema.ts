@@ -1,9 +1,11 @@
 import * as z from "zod";
-import {mediaTypeFieldSchema, positiveIntFieldSchema} from "@/lib/schemas/common.schema";
+import {MediaType} from "@/lib/utils/enums";
+import {SHARED_LINK_TOKEN_REGEX} from "@/lib/schemas/common.schema";
 import {
     mediaBrowseFiltersBaseSchema,
-    mediaFilterAutocompleteSchema,
-    toSafeBrowseSearch,
+    type MediaFilterAutocomplete,
+    safeBrowseSearch,
+    withMediaRangeRefinements,
 } from "@/lib/schemas/media-filters.schema";
 
 
@@ -15,34 +17,29 @@ export const SHARED_LINK_RESPONSE_HEADERS = {
 
 
 export type SharedLinkTarget = z.infer<typeof sharedLinkTargetSchema>;
-export type SharedListSearch = z.infer<typeof sharedListSearchSchema>;
 export type SharedLinkTargetKind = SharedLinkTarget["targetKind"];
-export type SharedListFilterSearch = z.infer<typeof sharedListFilterSearchSchema>;
+export type SharedListSearch = ReturnType<typeof validateSharedListSearch.parse>;
+export type SharedListFilterSearch = MediaFilterAutocomplete & { token: string };
 
 
-const sharedLinkTokenSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{24,64}$/);
+const { library: _l, ...sharedFilterShape } = mediaBrowseFiltersBaseSchema.shape;
 
-export const sharedLinkTokenParamSchema = z.strictObject({ token: sharedLinkTokenSchema });
-
+export const parseSharedLinkTokenParam = {
+    parse: (params: Record<string, string>) => {
+        const token = params.token?.trim();
+        return token && SHARED_LINK_TOKEN_REGEX.test(token) ? { token } : false as const;
+    },
+};
 
 export const sharedLinkTargetSchema = z.discriminatedUnion("targetKind", [
-    z.strictObject({ targetKind: z.literal("tracking"), mediaType: mediaTypeFieldSchema }),
-    z.strictObject({ targetKind: z.literal("dynamic"), dynamicListId: positiveIntFieldSchema }),
-    z.strictObject({ targetKind: z.literal("collection"), collectionId: positiveIntFieldSchema }),
+    z.strictObject({ targetKind: z.literal("tracking"), mediaType: z.enum(MediaType) }),
+    z.strictObject({ targetKind: z.literal("dynamic"), dynamicListId: z.number().int().positive() }),
+    z.strictObject({ targetKind: z.literal("collection"), collectionId: z.number().int().positive() }),
 ]);
 
-
-export const sharedListSearchSchema = toSafeBrowseSearch(
-    mediaBrowseFiltersBaseSchema.omit({ library: true }),
-);
-
-
 export const sharedListReadSchema = z.strictObject({
-    token: sharedLinkTokenSchema,
-    filters: sharedListSearchSchema.default({}),
+    token: z.string().trim().regex(SHARED_LINK_TOKEN_REGEX),
+    filters: withMediaRangeRefinements(z.strictObject(sharedFilterShape)).default({}),
 });
 
-
-export const sharedListFilterSearchSchema = mediaFilterAutocompleteSchema.extend({
-    token: sharedLinkTokenSchema,
-});
+export const validateSharedListSearch = safeBrowseSearch(sharedListReadSchema.shape.filters.unwrap());

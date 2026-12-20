@@ -4,13 +4,12 @@ import {FormattedError} from "@/lib/utils/error-classes";
 import type {UserMediaOfYearData} from "@/lib/types/media-of-year.types";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
-import {strictUsernameSchema} from "@/lib/schemas/common.schema";
-import {mediaOfYearYearOnlySchema, saveMediaOfYearSchema} from "@/lib/schemas/media-of-year.schema";
+import {yearRecapInputSchema} from "@/lib/schemas/stats.schema";
+import {saveMediaOfYearSchema} from "@/lib/schemas/media-of-year.schema";
 
 
 export const getUserMediaOfYear = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(strictUsernameSchema)
     .handler(async ({ context: { user } }): Promise<UserMediaOfYearData> => {
         const mediaOfYearService = await getContainer().then((c) => c.services.mediaOfYear);
         const data = await mediaOfYearService.getUserYears(user.id);
@@ -33,7 +32,7 @@ export const postSaveMediaOfYear = createServerFn({ method: "POST" })
 
 export const postGenerateMediaOfYearImage = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(mediaOfYearYearOnlySchema)
+    .validator(yearRecapInputSchema)
     .handler(async ({ data: { year }, context: { currentUser } }) => {
         const { renderMediaOfYearImage } = await import("@/lib/server/domain/media-of-year/media-of-year-image");
         const mediaOfYearService = await getContainer().then((c) => c.services.mediaOfYear);

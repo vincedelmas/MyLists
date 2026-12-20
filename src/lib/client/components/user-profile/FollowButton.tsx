@@ -62,7 +62,7 @@ export const FollowButton = ({ targetUserId, followStatus, profileUsername, foll
 
     const handleClick = () => {
         const mutation = (config.action === "follow") ? followMutation : unfollowMutation;
-        mutation.mutate({ data: { targetUserId } });
+        mutation.mutate({ data: { id: targetUserId } });
     };
 
     return (

@@ -15,12 +15,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-start", () => ({
     createServerFn: () => {
-        let validator: { parse: (data: unknown) => unknown };
+        let validator: { parse: (data: unknown) => unknown } | undefined;
         const builder = {
             middleware: () => builder,
-            validator: (schema: typeof validator) => { validator = schema; return builder; },
+            validator: (schema: { parse: (data: unknown) => unknown }) => { validator = schema; return builder; },
             handler: (handler: (args: unknown) => unknown) => async (args: { data: unknown }) => handler({
-                data: validator.parse(args.data), context: { currentUser: mocks.currentUser, user: mocks.user },
+                data: validator ? validator.parse(args.data) : args.data, context: { currentUser: mocks.currentUser, user: mocks.user },
             }),
         };
         return builder;

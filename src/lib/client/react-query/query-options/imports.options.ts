@@ -44,7 +44,7 @@ export const allUserJobsOptions = () => queryOptions({
 
 export const importJobOptions = (jobId: number) => queryOptions({
     queryKey: importJobQueryKey(jobId),
-    queryFn: () => getImportJob({ data: { jobId } }),
+    queryFn: () => getImportJob({ data: { id: jobId } }),
     staleTime: 5 * 1000,
     refetchInterval: (query) => {
         const job = query.state.data;

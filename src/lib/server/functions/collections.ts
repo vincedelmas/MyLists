@@ -5,20 +5,16 @@ import type {UnlockedAchievementToast} from "@/lib/types/achievements.types";
 import {publicAuthMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {
     collectionDetailsReadSchema,
-    collectionFilterOptionsSchema,
-    collectionFilterSearchSchema,
-    collectionIdSchema,
     collectionMediaItemActionSchema,
-    collectionsBrowseFiltersSchema,
     createCollectionSchema,
     updateCollectionSchema,
 } from "@/lib/schemas/collections.schema";
-import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
+import {mediaTypeMediaIdSchema, simpleSearchSchema, strictIdSchema} from "@/lib/schemas/common.schema";
 
 
 export const getCommunityCollections = createServerFn({ method: "GET" })
     .middleware([publicAuthMiddleware])
-    .validator(collectionsBrowseFiltersSchema)
+    .validator(simpleSearchSchema)
     .handler(async ({ data: { search, page, mediaType }, context: { currentUser } }) => {
         const container = await getContainer();
         const collectionService = container.services.collections;
@@ -48,28 +44,19 @@ export const getReadCollectionDetails = createServerFn({ method: "GET" })
 
 export const getCollectionFilters = createServerFn({ method: "GET" })
     .middleware([publicAuthMiddleware])
-    .validator(collectionFilterOptionsSchema)
+    .validator(collectionDetailsReadSchema)
     .handler(async ({ data: { collectionId, library }, context: { currentUser } }) => {
         const container = await getContainer();
         return container.services.collections.getCollectionFilterOptions(collectionId, toActor(currentUser), library);
     });
 
 
-export const getCollectionSearchFilters = createServerFn({ method: "GET" })
-    .middleware([publicAuthMiddleware])
-    .validator(collectionFilterSearchSchema)
-    .handler(async ({ data, context: { currentUser } }) => {
-        const container = await getContainer();
-        return container.services.collections.searchCollectionFilters(data, toActor(currentUser));
-    });
-
-
 export const postRecordCollectionView = createServerFn({ method: "POST" })
     .middleware([publicAuthMiddleware])
-    .validator(collectionIdSchema)
-    .handler(async ({ data: { collectionId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
-        return container.services.collections.recordCollectionView(collectionId, toActor(currentUser));
+        return container.services.collections.recordCollectionView(id, toActor(currentUser));
     });
 
 
@@ -85,11 +72,11 @@ export const getUserCollectionMemberships = createServerFn({ method: "GET" })
 
 export const getEditCollectionDetails = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(collectionIdSchema)
-    .handler(async ({ data: { collectionId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
         const collectionService = container.services.collections;
-        return collectionService.getCollectionDetails(collectionId, "edit", toActor(currentUser));
+        return collectionService.getCollectionDetails(id, "edit", toActor(currentUser));
     });
 
 
@@ -148,21 +135,21 @@ export const postRemoveMediaFromCollection = createServerFn({ method: "POST" })
 
 export const postDeleteCollection = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(collectionIdSchema)
-    .handler(async ({ data: { collectionId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
         const collectionService = container.services.collections;
-        collectionService.deleteCollection(collectionId, toActor(currentUser));
+        collectionService.deleteCollection(id, toActor(currentUser));
     });
 
 
 export const postToggleCollectionLike = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(collectionIdSchema)
-    .handler(async ({ data: { collectionId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
         const collectionService = container.services.collections;
-        const { ownerId, ...result } = collectionService.toggleLike(collectionId, toActor(currentUser));
+        const { ownerId, ...result } = collectionService.toggleLike(id, toActor(currentUser));
         
         let unlockedAchievements: UnlockedAchievementToast[] = [];
         if (result.isLiked && ownerId !== currentUser.id) {
@@ -176,11 +163,11 @@ export const postToggleCollectionLike = createServerFn({ method: "POST" })
 
 export const postCopyCollection = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(collectionIdSchema)
-    .handler(async ({ data: { collectionId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
         const collectionService = container.services.collections;
-        const result = collectionService.copyCollection(collectionId, toActor(currentUser));
+        const result = collectionService.copyCollection(id, toActor(currentUser));
         const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "collection");
 
         return { ...result, unlockedAchievements };

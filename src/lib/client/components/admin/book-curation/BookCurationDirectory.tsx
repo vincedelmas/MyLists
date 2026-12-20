@@ -141,7 +141,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                     variant="outline"
                     className="flex-wrap"
                     aria-label="Book curation queues"
-                    value={[filters.view]}
+                    value={[filters.view ?? "book-merges"]}
                     onValueChange={values => {
                         const [view] = values as AdminBookCurationSearch["view"][];
                         if (view) void updateFilters({ view, search: undefined, page: 1 });
@@ -245,7 +245,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                                 : data.kind === "book-merges" ?
                                     data.items.map(suggestion => {
                                         const [suggested, ...duplicates] = suggestion.books;
-                                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.data.suggestionId === suggestion.id;
+                                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.data.id === suggestion.id;
 
                                         const isStaged = suggestion.books.some(book => book.id === targetBook?.id)
                                             && sourceBooks.length === duplicates.length
@@ -260,7 +260,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                                                 isDismissing={isDismissing}
                                                 hasMergePlan={hasMergePlan}
                                                 disabled={mergeMutation.isPending || dismissMutation.isPending}
-                                                onDismiss={() => dismissMutation.mutate({ data: { suggestionId: suggestion.id } })}
+                                                onDismiss={() => dismissMutation.mutate({ data: { id: suggestion.id } })}
                                                 onStage={() => {
                                                     setTargetBook(suggested);
                                                     setSourceBooks(duplicates);

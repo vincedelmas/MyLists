@@ -1,8 +1,12 @@
-import type {AdminBookCurationSearch, AdminListsSearch, AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
-import type {SearchType} from "@/lib/schemas/common.schema";
-import type {AdminImportsSearch} from "@/lib/schemas/imports.schema";
+import type {
+    AdminBookCurationSearch,
+    AdminImportsSearch,
+    AdminListsSearch,
+    AdminStatsRange,
+    SearchType,
+} from "@/lib/schemas/admin.schema";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
 import {queryOptions} from "@tanstack/react-query";
-import type {AdminApiMonitoringParams, AdminMediaRefreshStatsParams} from "@/lib/schemas/admin.schema";
 import {
     getAdminAllUpdatesHistory,
     getAdminBookCurationInbox,
@@ -53,7 +57,7 @@ export const adminImportsOptions = (search: AdminImportsSearch) => queryOptions(
 });
 
 
-export const adminMissingCoversOptions = (search: AdminMissingCoversSearch) => queryOptions({
+export const adminMissingCoversOptions = (search: SimpleSearch) => queryOptions({
     queryKey: ["admin", "missing-covers", search],
     queryFn: () => getAdminMissingCovers({ data: search }),
 });
@@ -134,13 +138,13 @@ export const adminArchivedTasksOptions = queryOptions({
 });
 
 
-export const adminMediaRefreshOptions = (params: AdminMediaRefreshStatsParams = {}) => queryOptions({
+export const adminMediaRefreshOptions = (params: AdminStatsRange = {}) => queryOptions({
     queryKey: ["admin", "media-refresh", params],
     queryFn: () => getAdminMediaRefreshStats({ data: params }),
 });
 
 
-export const adminApiMonitoringOptions = (params: AdminApiMonitoringParams = {}) => queryOptions({
+export const adminApiMonitoringOptions = (params: AdminStatsRange = {}) => queryOptions({
     queryKey: ["admin", "api-monitoring", params],
     queryFn: () => getAdminApiMonitoringStats({ data: params }),
 });

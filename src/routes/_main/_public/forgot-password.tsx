@@ -1,13 +1,11 @@
 import {useState} from "react";
 import authClient from "@/lib/client/auth-client";
-import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {handleServerFormErrors} from "@/lib/client/forms";
+import {EMAIL_FIELD_RULES, handleServerFormErrors} from "@/lib/client/forms";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {FormError} from "@/lib/client/components/forms/FormError";
-import {forgotPasswordSchema} from "@/lib/schemas/auth.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
@@ -26,14 +24,13 @@ function ForgotPasswordPage() {
     const { authMethodsQueryOptions } = Route.useRouteContext();
     const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
     const form = useForm({
-        resolver: zodResolver(forgotPasswordSchema),
         defaultValues: {
             email: "",
         },
     });
 
     const onSubmit = form.handleSubmit(async (submitted) => {
-        await authClient.requestPasswordReset({ email: submitted.email, redirectTo: "/reset-password" }, {
+        await authClient.requestPasswordReset({ email: submitted.email.trim(), redirectTo: "/reset-password" }, {
             onError: (ctx) => {
                 handleServerFormErrors(form, ctx.error);
             },
@@ -139,6 +136,7 @@ function ForgotPasswordPage() {
                                                 autoComplete="email"
                                                 label="Email address"
                                                 control={form.control}
+                                                rules={EMAIL_FIELD_RULES}
                                                 id="forgot-password-email"
                                                 placeholder="john.doe@example.com"
                                                 disabled={form.formState.isSubmitting}

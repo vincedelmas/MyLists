@@ -53,7 +53,7 @@ export const useFollowMutation = (profileUsername: string) => {
     return useMutation({
         mutationFn: postFollow,
         onSuccess: ({ status }, variables) => {
-            updateNavbarFollowStatus(queryClient, Number(variables.data.targetUserId), status);
+            updateNavbarFollowStatus(queryClient, Number(variables.data.id), status);
             return invalidateSocialQueries(queryClient, profileUsername);
         },
     });
@@ -66,7 +66,7 @@ export const useUnfollowMutation = (profileUsername: string) => {
     return useMutation({
         mutationFn: postUnfollow,
         onSuccess: (_data, variables) => {
-            updateNavbarFollowStatus(queryClient, Number(variables.data.targetUserId), null);
+            updateNavbarFollowStatus(queryClient, Number(variables.data.id), null);
             return invalidateSocialQueries(queryClient, profileUsername);
         },
     });

@@ -1,8 +1,9 @@
 import {useRef} from "react";
 import {Award} from "lucide-react";
+import {AchievementCategory} from "@/lib/utils/enums";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {achievementTabSearchSchema} from "@/lib/schemas/search.schema";
+import {activeTabSearch} from "@/lib/schemas/common.schema";
 import type {AchPageData} from "@/lib/types/query.options.types";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {Pagination} from "@/lib/client/components/general/Pagination";
@@ -17,7 +18,7 @@ import {type AchievementCategoryFilter, useAchievementsPage} from "@/lib/client/
 
 
 export const Route = createFileRoute("/_main/_viewer/achievements/$username")({
-    validateSearch: achievementTabSearchSchema,
+    validateSearch: activeTabSearch(["all", "pinned", ...Object.values(AchievementCategory)] as const, "all"),
     context: ({ params: { username } }) => ({
         achievementQueryOptions: achievementOptions(username),
     }),

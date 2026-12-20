@@ -1,5 +1,5 @@
 import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {SearchType} from "@/lib/schemas/admin.schema";
 import {user} from "@/lib/server/database/schema";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {asc, count, desc, eq, like, sql} from "drizzle-orm";

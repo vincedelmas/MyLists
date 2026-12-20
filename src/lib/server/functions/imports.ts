@@ -9,8 +9,8 @@ import type {ProviderSearchResult} from "@/lib/types/provider.types";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType} from "@/lib/utils/enums";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/lib/server/domain/search/media-search";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
 import {
-    importJobIdSchema,
     importJobItemsSchema,
     importUploadSchema,
     resolveImportItemSchema,
@@ -70,10 +70,10 @@ export const postCreateImportJob = createServerFn({ method: "POST" })
 
 export const postDeleteImportJob = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(importJobIdSchema)
-    .handler(async ({ data: { jobId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
-        return container.services.imports.deleteImportJob(currentUser.id, jobId);
+        return container.services.imports.deleteImportJob(currentUser.id, id);
     });
 
 
@@ -88,10 +88,10 @@ export const getAllUserJobs = createServerFn({ method: "GET" })
 
 export const getImportJob = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(importJobIdSchema)
-    .handler(async ({ data: { jobId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
-        const { job, jobsAhead } = await container.services.imports.getImportJob(currentUser.id, jobId);
+        const { job, jobsAhead } = await container.services.imports.getImportJob(currentUser.id, id);
         return serializeJob(job, jobsAhead);
     });
 

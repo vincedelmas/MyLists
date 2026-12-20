@@ -1,8 +1,9 @@
 import * as z from "zod";
-import {imageUrlSchema} from "@/lib/schemas/common.schema";
+import {HTTP_URL_PROTOCOL} from "@/lib/schemas/common.schema";
 
 
 const metadataNumberSchema = z.union([z.number(), z.string().trim().min(1)]).pipe(z.coerce.number<string | number>().nonnegative());
+const metadataHttpUrlSchema = z.url({ protocol: HTTP_URL_PROTOCOL }).trim();
 
 export const metadataTextSchema = z.string().nullable().optional();
 
@@ -12,7 +13,7 @@ export const blankMetadataFieldSchema = z.string().trim().length(0).transform(()
 
 export const metadataDateSchema = z.union([z.iso.date(), blankMetadataFieldSchema]).nullable().optional();
 
-export const metadataUrlSchema = z.union([imageUrlSchema, blankMetadataFieldSchema]).nullable().optional();
+export const metadataUrlSchema = z.union([metadataHttpUrlSchema, blankMetadataFieldSchema]).nullable().optional();
 
 export const nullableMetadataNumberSchema = z.union([metadataNumberSchema, blankMetadataFieldSchema]).nullable().optional();
 
@@ -21,7 +22,7 @@ export const commonEditableFields = {
     synopsis: metadataTextSchema,
     releaseDate: metadataDateSchema,
     name: z.string().trim().min(1, "Name is required.").optional(),
-    imageCover: z.union([imageUrlSchema, z.string().trim().length(0).transform(() => undefined)]).optional(),
+    imageCover: z.union([metadataHttpUrlSchema, z.string().trim().length(0).transform(() => undefined)]).optional(),
     lockStatus: z.union([
         z.boolean(),
         z.literal("true").transform(() => true),

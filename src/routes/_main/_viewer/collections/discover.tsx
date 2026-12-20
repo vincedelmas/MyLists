@@ -4,7 +4,7 @@ import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {collectionsBrowseFiltersSchema} from "@/lib/schemas/collections.schema";
+import {simpleSearchSchema} from "@/lib/schemas/common.schema";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
@@ -20,7 +20,7 @@ import {createMediaSelectItems} from "@/lib/client/components/general/media-type
 
 
 export const Route = createFileRoute("/_main/_viewer/collections/discover")({
-    validateSearch: collectionsBrowseFiltersSchema,
+    validateSearch: simpleSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => ({
         communityCollectionsQueryOptions: communityCollectionsOptions(search),

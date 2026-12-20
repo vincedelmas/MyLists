@@ -1,32 +1,52 @@
 import * as z from "zod";
-import {createInsertSchema} from "drizzle-orm/zod";
-import {booksList, gamesList, mangaList, moviesList, seriesList} from "@/lib/server/database/schema";
 import {ApiProviderType, GamesPlatformsEnum, MediaType, type TvMediaType} from "@/lib/utils/enums";
 import {myListsImportBaseItemSchema, refineImportIdentity} from "@/lib/server/domain/imports/mylists-format";
-import {mediaStatusSchema, refineGameAchievementsPair, tvSeasonStatesSchema} from "@/lib/schemas/user-media.schema";
+import {mediaStatusSchema, refineGameAchievementsPair} from "@/lib/schemas/user-media.schema";
 import {
-    COMMON_IMPORT_OMIT,
-    importCommonListFields,
-    importExternalNumericIdSchema,
-    importExternalStringIdSchema,
-    importImdbIdSchema,
-    importIsbnSchema,
-    importPlaytimeSchema,
-    importProgressSchema,
-    importRedoSchema,
-    importSteamAppIdSchema,
-    nullableImportProgressSchema,
-    optionalImportTextSchema,
-} from "@/lib/server/domain/imports/import-list-validation";
+    COMMENT_MAX_LENGTH,
+    MEDIA_RATING_MAX,
+    MEDIA_RATING_MIN,
+    PLAYTIME_MAX_MINUTES,
+    PROGRESS_MAX,
+    REDO_MAX,
+} from "@/lib/utils/constants";
 
 
-const createImportItemSchema = <
+const nullishInt = (max: number) => z.number().int().min(0).max(max).nullish().transform(v => v ?? undefined);
+const nullableProgressSchema = z.number().int().min(0).max(PROGRESS_MAX).nullish();
+const optionalTextSchema = z.string().trim().nullish().transform(v => (v === "" ? null : v));
+
+const positiveNumericStringId = (error: string, requireSafeInt = false) => z.union([z.string(), z.number().int().positive()])
+    .transform(v => String(v).trim())
+    .pipe(z.string().min(1, error).refine(v => /^[1-9]\d*$/.test(v) && (!requireSafeInt || Number.isSafeInteger(Number(v))), error))
+    .nullish();
+
+const externalNumericIdSchema = positiveNumericStringId("External media ID must be a positive whole number", true).transform(v => v ?? null);
+const imdbIdSchema = z.string().trim().regex(/^tt\d+$/, "IMDb ID must start with tt followed by digits").nullish().transform(v => v ?? undefined);
+
+const tvSeasonStatesSchema = z.array(z.object({
+    redo: z.number().int().min(0).max(REDO_MAX),
+    season: z.number().int().min(1).max(PROGRESS_MAX),
+    rating: z.number().min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX).nullable(),
+})).max(PROGRESS_MAX).refine(rows => new Set(rows.map(r => r.season)).size === rows.length, "Duplicate season numbers.");
+
+const importCommonListFields = {
+    favorite: z.boolean().nullish().transform(v => v ?? undefined),
+    rating: z.number().min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX).nullish(),
+    comment: z.string()
+        .max(COMMENT_MAX_LENGTH, `Comment cannot exceed ${COMMENT_MAX_LENGTH} characters`).nullish()
+        .transform(v => (v === undefined ? undefined : v || null)),
+};
+
+
+const buildImportItemSchema = <
     TMediaType extends MediaType | "tv",
+    TExternalId extends z.ZodType<string | null>,
     TPayloadShape extends z.ZodRawShape,
 >(
     mediaType: TMediaType,
     provider: ApiProviderType,
-    externalApiId: typeof importExternalNumericIdSchema | typeof importExternalStringIdSchema,
+    externalApiId: TExternalId,
     payloadShape: TPayloadShape,
 ) => {
     const refineIdentity = refineImportIdentity(provider);
@@ -38,128 +58,104 @@ const createImportItemSchema = <
 };
 
 const createMediaImportSet = <
-    TBaseShape extends z.ZodRawShape,
     TMediaType extends MediaType,
     TListFields extends z.ZodRawShape,
     TPayloadExtra extends z.ZodRawShape = Record<never, never>,
-    TFinalExtra extends z.ZodRawShape = Record<never, never>,
 >(config: {
-    base: z.ZodObject<TBaseShape>;
     mediaType: TMediaType;
     provider: ApiProviderType;
     listFields: TListFields;
-    finalExtra?: TFinalExtra;
     payloadExtra?: TPayloadExtra;
-    externalApiId?: typeof importExternalNumericIdSchema | typeof importExternalStringIdSchema;
+    externalApiId?: z.ZodType<string | null>;
 }) => {
-    const status = mediaStatusSchema(config.mediaType);
-    const finalInsert = config.base.extend({
-        status,
-        customCover: z.string().nullable().optional(),
-        ...config.finalExtra,
-    } as { status: typeof status; customCover: z.ZodOptional<z.ZodNullable<z.ZodString>> } & TFinalExtra);
-    const payload = config.base.extend({ ...importCommonListFields, ...config.listFields, status })
-        .omit(COMMON_IMPORT_OMIT)
-        .extend((config.payloadExtra ?? {}) as TPayloadExtra) as unknown as z.ZodObject<
-            Omit<TBaseShape, keyof typeof COMMON_IMPORT_OMIT | keyof typeof importCommonListFields | keyof TListFields | "status">
-            & typeof importCommonListFields
-            & TListFields
-            & { status: typeof status }
-            & TPayloadExtra
-        >;
-    const item = createImportItemSchema(
+    const payload = z.object({
+        ...importCommonListFields,
+        ...config.listFields,
+        status: mediaStatusSchema(config.mediaType),
+        ...(config.payloadExtra ?? {} as TPayloadExtra),
+    });
+    const item = buildImportItemSchema(
         config.mediaType,
         config.provider,
-        config.externalApiId ?? importExternalNumericIdSchema,
+        config.externalApiId ?? externalNumericIdSchema,
         payload.shape,
     );
-    return { finalInsert, payload, item };
+    return { payload, item };
 };
 
 
 const booksImport = createMediaImportSet({
-    base: createInsertSchema(booksList),
     mediaType: MediaType.BOOKS,
     provider: ApiProviderType.BOOKS,
-    externalApiId: importExternalStringIdSchema,
-    payloadExtra: { isbn: importIsbnSchema },
+    externalApiId: z.string().trim().min(1, "External media ID is required").nullish().transform(v => v ?? null),
+    payloadExtra: {
+        isbn: z.string().trim().transform(v => v.replace(/[\s-]/g, ""))
+            .pipe(z.string().regex(/^(?:\d{9}[\dXx]|\d{13})$/, "ISBN must be 10 or 13 characters"))
+            .nullish().transform(v => v ?? undefined),
+    },
     listFields: {
-        redo: importRedoSchema,
-        total: importProgressSchema,
-        customPages: importProgressSchema,
-        customTitle: optionalImportTextSchema,
-        customLanguage: optionalImportTextSchema,
-        customPublisher: optionalImportTextSchema,
-        customReleaseDate: optionalImportTextSchema,
-        actualPage: nullableImportProgressSchema,
+        redo: nullishInt(REDO_MAX),
+        total: nullishInt(PROGRESS_MAX),
+        customPages: nullishInt(PROGRESS_MAX),
+        customTitle: optionalTextSchema,
+        customLanguage: optionalTextSchema,
+        customPublisher: optionalTextSchema,
+        customReleaseDate: optionalTextSchema,
+        actualPage: nullableProgressSchema,
     },
 });
-export const { finalInsert: booksFinalListInsertSchema, payload: booksImportPayloadSchema, item: booksImportItemSchema } = booksImport;
+export const { payload: booksImportPayloadSchema, item: booksImportItemSchema } = booksImport;
 
 
 const gamesImport = createMediaImportSet({
-    base: createInsertSchema(gamesList),
     mediaType: MediaType.GAMES,
     provider: ApiProviderType.IGDB,
-    payloadExtra: { steamAppId: importSteamAppIdSchema },
-    finalExtra: { platform: z.enum(GamesPlatformsEnum).nullable().optional() },
+    payloadExtra: {
+        steamAppId: positiveNumericStringId("Steam App ID must be a positive whole number").transform(v => v ?? undefined),
+    },
     listFields: {
-        playtime: importPlaytimeSchema,
-        achievementsTotal: nullableImportProgressSchema,
-        achievementsUnlocked: nullableImportProgressSchema,
+        playtime: nullishInt(PLAYTIME_MAX_MINUTES),
+        achievementsTotal: nullableProgressSchema,
+        achievementsUnlocked: nullableProgressSchema,
         platform: z.enum(GamesPlatformsEnum).nullish(),
     },
 });
-export const gamesFinalListInsertSchema = gamesImport.finalInsert;
 export const gamesImportPayloadSchema = gamesImport.payload.superRefine(refineGameAchievementsPair);
 export const gamesImportItemSchema = gamesImport.item.superRefine(refineGameAchievementsPair);
 
 
 const mangaImport = createMediaImportSet({
-    base: createInsertSchema(mangaList),
     mediaType: MediaType.MANGA,
     provider: ApiProviderType.MANGA,
-    listFields: { redo: importRedoSchema, total: importProgressSchema, currentChapter: importProgressSchema },
+    listFields: { redo: nullishInt(REDO_MAX), total: nullishInt(PROGRESS_MAX), currentChapter: nullishInt(PROGRESS_MAX) },
 });
-export const { finalInsert: mangaFinalListInsertSchema, payload: mangaImportPayloadSchema, item: mangaImportItemSchema } = mangaImport;
+export const { payload: mangaImportPayloadSchema, item: mangaImportItemSchema } = mangaImport;
 
 
 const moviesImport = createMediaImportSet({
-    base: createInsertSchema(moviesList),
     mediaType: MediaType.MOVIES,
     provider: ApiProviderType.TMDB,
-    payloadExtra: { imdbId: importImdbIdSchema },
-    listFields: { redo: importRedoSchema, total: importProgressSchema },
+    payloadExtra: { imdbId: imdbIdSchema },
+    listFields: { redo: nullishInt(REDO_MAX), total: nullishInt(PROGRESS_MAX) },
 });
-export const { finalInsert: moviesFinalListInsertSchema, payload: moviesImportPayloadSchema, item: moviesImportItemSchema } = moviesImport;
+export const { payload: moviesImportPayloadSchema, item: moviesImportItemSchema } = moviesImport;
 
 
-const tvBase = createInsertSchema(seriesList);
-const tvImportPayloadBaseSchema = tvBase.extend({
+const tvPayloadBase = z.object({
     ...importCommonListFields,
-    firstWatchProgress: importProgressSchema,
+    firstWatchProgress: nullishInt(PROGRESS_MAX),
     seasons: tvSeasonStatesSchema.nullish().transform(v => v ?? undefined),
-}).omit({ ...COMMON_IMPORT_OMIT, redo: true, total: true, status: true, currentSeason: true, currentEpisode: true })
-    .extend({ imdbId: importImdbIdSchema });
-
-const tvFinalBase = tvBase.extend({
-    customCover: z.string().nullable().optional(),
-    redo: z.number().int().min(0),
-    seasons: tvSeasonStatesSchema,
+    imdbId: imdbIdSchema,
 });
 
 export const tvImportPayloadSchemas = {
-    [MediaType.SERIES]: tvImportPayloadBaseSchema.extend({ status: mediaStatusSchema(MediaType.SERIES) }),
-    [MediaType.ANIME]: tvImportPayloadBaseSchema.extend({ status: mediaStatusSchema(MediaType.ANIME) }),
-};
-export const tvFinalListInsertSchemas = {
-    [MediaType.SERIES]: tvFinalBase.extend({ status: mediaStatusSchema(MediaType.SERIES) }),
-    [MediaType.ANIME]: tvFinalBase.extend({ status: mediaStatusSchema(MediaType.ANIME) }),
+    [MediaType.SERIES]: tvPayloadBase.extend({ status: mediaStatusSchema(MediaType.SERIES) }),
+    [MediaType.ANIME]: tvPayloadBase.extend({ status: mediaStatusSchema(MediaType.ANIME) }),
 };
 
 const createTvImportItemSchema = <T extends TvMediaType | "tv">(mediaType: T) =>
-    createImportItemSchema(mediaType, ApiProviderType.TMDB, importExternalNumericIdSchema, {
-        ...tvImportPayloadBaseSchema.shape,
+    buildImportItemSchema(mediaType, ApiProviderType.TMDB, externalNumericIdSchema, {
+        ...tvPayloadBase.shape,
         status: mediaStatusSchema(mediaType === MediaType.ANIME ? MediaType.ANIME : MediaType.SERIES),
     });
 

@@ -39,7 +39,7 @@ import {
 
 
 export class AdminBookCurationRepository {
-    static async getBookCurationInbox({ view, search, ...pagination }: AdminBookCurationSearch) {
+    static async getBookCurationInbox({ view = "book-merges", search, ...pagination }: AdminBookCurationSearch) {
         const db = getDbClient();
         const trimmed = search?.trim();
         const numericId = trimmed && /^#?\d+$/.test(trimmed)

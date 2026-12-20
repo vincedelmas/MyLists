@@ -9,7 +9,7 @@ import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {UserMedia, UserMediaItem} from "@/lib/types/query.options.types";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {updateUserCustomCoverSchema} from "@/lib/schemas/user-media.schema";
+import {mediaCoverUpdateSchema} from "@/lib/schemas/common.schema";
 import {CoverSourceFields} from "@/lib/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
 import {useUpdateCustomCoverMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
@@ -30,7 +30,7 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
 
     const [mode, setMode] = useState<"link" | "upload">("link");
     const form = useForm({
-        resolver: zodResolver(updateUserCustomCoverSchema),
+        resolver: zodResolver(mediaCoverUpdateSchema),
         defaultValues: {
             mediaType,
             remove: false,

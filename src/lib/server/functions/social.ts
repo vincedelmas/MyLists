@@ -4,13 +4,14 @@ import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {PrivacyType, SocialState} from "@/lib/utils/enums";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
-import {followUserSchema, removeFollowerSchema, respondToFollowRequestSchema} from "@/lib/schemas/social.schema";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
+import {respondToFollowRequestSchema} from "@/lib/schemas/social.schema";
 
 
 export const postFollow = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(followUserSchema)
-    .handler(async ({ data: { targetUserId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id: targetUserId }, context: { currentUser } }) => {
         const container = await getContainer();
         const socialService = container.services.social;
         const accountService = container.services.account;
@@ -33,8 +34,8 @@ export const postFollow = createServerFn({ method: "POST" })
 
 export const postUnfollow = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(followUserSchema)
-    .handler(async ({ data: { targetUserId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id: targetUserId }, context: { currentUser } }) => {
         const container = await getContainer();
         const socialService = container.services.social;
 
@@ -69,8 +70,8 @@ export const postRespondToFollowRequest = createServerFn({ method: "POST" })
 
 export const postRemoveFollower = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(removeFollowerSchema)
-    .handler(async ({ data: { followerId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id: followerId }, context: { currentUser } }) => {
         const container = await getContainer();
         const socialService = container.services.social;
 

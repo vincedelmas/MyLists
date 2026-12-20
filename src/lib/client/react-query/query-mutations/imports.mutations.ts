@@ -46,7 +46,7 @@ export const useConfirmDeleteImportJob = () => {
             description: isQueued
                 ? "This cancels the import. Any entries already added to your lists stay."
                 : "This deletes the import report and its item details. Entries already added to your lists stay.",
-            onConfirm: () => deleteMutation.mutateAsync({ data: { jobId: job.jobId } }),
+            onConfirm: () => deleteMutation.mutateAsync({ data: { id: job.jobId } }),
         });
     };
 

@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {PROGRESS_MAX} from "@/lib/utils/constants";
 import {booksDefinition} from "@/lib/media-definitions/books/books.definition";
-import {coercedPositiveIntFieldSchema, imageUrlSchema} from "@/lib/schemas/common.schema";
+import {coercedPositiveIntFieldSchema, HTTP_URL_PROTOCOL} from "@/lib/schemas/common.schema";
 import {blankMetadataFieldSchema, metadataDateSchema, metadataIntegerSchema} from "@/lib/media-definitions/base/media-metadata";
 
 
@@ -9,31 +9,25 @@ export type CreateBookPayload = z.infer<typeof createBookSchema>;
 export type UpdateUserBookDetailsPayload = z.infer<typeof updateUserBookDetailsSchema>;
 
 
-export const bookGenresSchema = z.array(z.enum(booksDefinition.genres))
-    .min(1, "Select at least one genre.")
-    .max(booksDefinition.maxGenres);
-
-
-const bookFields = booksDefinition.metadataSchema.pick({
-    name: true, authors: true, pages: true, language: true, publishers: true,
-    releaseDate: true, synopsis: true, imageCover: true,
-});
-
-
 const requiredTextSchema = z.string().trim().min(1, "This field is required.");
 const optionalEditionTextSchema = z.union([z.string().trim().min(1).max(255), blankMetadataFieldSchema])
     .nullish().transform(v => v ?? null);
 
 
-export const createBookSchema = bookFields.required().extend({
-    language: bookFields.shape.language.pipe(requiredTextSchema),
-    synopsis: bookFields.shape.synopsis.pipe(requiredTextSchema),
-    releaseDate: bookFields.shape.releaseDate.pipe(z.iso.date()),
-    imageCover: bookFields.shape.imageCover.pipe(imageUrlSchema),
-    publishers: bookFields.shape.publishers.pipe(requiredTextSchema),
-    pages: bookFields.shape.pages.unwrap().pipe(z.number().int().positive("Enter the number of pages.")),
-    genres: bookGenresSchema,
-    authors: bookFields.shape.authors.unwrap().trim()
+export const createBookSchema = booksDefinition.metadataSchema.pick({
+    name: true, authors: true, pages: true, language: true, publishers: true,
+    releaseDate: true, synopsis: true, imageCover: true,
+}).required().extend({
+    language: booksDefinition.metadataSchema.shape.language.pipe(requiredTextSchema),
+    synopsis: booksDefinition.metadataSchema.shape.synopsis.pipe(requiredTextSchema),
+    releaseDate: booksDefinition.metadataSchema.shape.releaseDate.pipe(z.iso.date()),
+    imageCover: booksDefinition.metadataSchema.shape.imageCover.pipe(z.url({ protocol: HTTP_URL_PROTOCOL }).trim()),
+    publishers: booksDefinition.metadataSchema.shape.publishers.pipe(requiredTextSchema),
+    pages: booksDefinition.metadataSchema.shape.pages.unwrap().pipe(z.number().int().positive("Enter the number of pages.")),
+    genres: z.array(z.enum(booksDefinition.genres))
+        .min(1, "Select at least one genre.")
+        .max(booksDefinition.maxGenres),
+    authors: booksDefinition.metadataSchema.shape.authors.unwrap().trim()
         .refine(value => value.split(",").some(name => name.trim()), "Add at least one author."),
 });
 

@@ -7,15 +7,19 @@ import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authentication";
 import {searchCommandPalette} from "@/lib/server/domain/search/command-palette.repository";
-import {commandPaletteSearchSchema, navbarSearchSchema} from "@/lib/schemas/search.schema";
+import {querySchema} from "@/lib/schemas/common.schema";
+import {navbarSearchSchema} from "@/lib/schemas/search.schema";
 import {IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY, ONE_DAY_CACHE_TTL_MS} from "@/lib/server/core/cache-keys";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/lib/server/domain/search/media-search";
 
 
 export const getCommandPaletteResults = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(commandPaletteSearchSchema)
+    .validator(querySchema)
     .handler(async ({ data: { query }, context: { currentUser } }) => {
+        if (query.length < 2) {
+            return { media: [], follows: [], collections: [], dynamicLists: [] };
+        }
         const container = await getContainer();
         const settings = await container.services.account.getMinimalUserSettings(currentUser.id);
         const activeMediaTypes = getActiveMediaTypes(settings);

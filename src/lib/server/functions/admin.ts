@@ -12,22 +12,17 @@ import {getAllTasksMetadata, getTask} from "@/lib/server/tasks/registry";
 import {TaskHistoryRepository} from "@/lib/server/tasks/task-history.repository";
 import {listAdminLogFiles, readAdminLogFile} from "@/lib/server/core/admin-logs-reader";
 import {
-    adminApiMonitoringSchema,
-    adminBookCurationSearchSchema,
-    adminBookCurationSuggestionIdSchema,
     adminDeleteArchivedTaskSchema,
-    adminListsSearchSchema,
     adminMergeAuthorsSchema,
     adminMergeBooksSchema,
-    adminMissingCoversSchema,
     adminPostUpdateUserSchema,
-    adminRefreshSchema,
+    adminSearchSchema,
+    adminStatsRangeSchema,
     adminTriggerTaskSchema,
-    adminUpdateMediaCoverSchema,
     adminUpdateYearRecapReleaseSchema,
 } from "@/lib/schemas/admin.schema";
-import {coercedPositiveIntFieldSchema, searchTypeSchema} from "@/lib/schemas/common.schema";
-import {adminImportsSchema, importJobItemsSchema} from "@/lib/schemas/imports.schema";
+import {mediaCoverUpdateSchema, simpleSearchSchema, strictIdSchema} from "@/lib/schemas/common.schema";
+import {importJobItemsSchema} from "@/lib/schemas/imports.schema";
 import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/lib/server/core/admin-auth";
 import {requiredAuthAndAdminRoleMiddleware, requiredAuthAndAdminTokenMiddleware} from "@/lib/server/middlewares/authentication";
 
@@ -36,7 +31,7 @@ let adminAuthRateLimiter: ReturnType<typeof createRateLimiter> | undefined;
 
 export const getAdminMissingCovers = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminMissingCoversSchema)
+    .validator(simpleSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.getMissingCovers(data);
@@ -44,8 +39,9 @@ export const getAdminMissingCovers = createServerFn({ method: "GET" })
 
 export const postAdminUpdateMediaCover = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator((data) => adminUpdateMediaCoverSchema.parse(data instanceof FormData ? Object.fromEntries(data.entries()) : data))
+    .validator((data) => mediaCoverUpdateSchema.parse(data instanceof FormData ? Object.fromEntries(data.entries()) : data))
     .handler(async ({ data }) => {
+        if (data.remove) throw new FormattedError("Provide an image link or upload a file.");
         const { services } = await getContainer();
         await services.admin.updateMissingCover(data);
     });
@@ -53,7 +49,7 @@ export const postAdminUpdateMediaCover = createServerFn({ method: "POST" })
 
 export const getAdminBookCurationInbox = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminBookCurationSearchSchema)
+    .validator(adminSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.getBookCurationInbox(data);
@@ -89,16 +85,16 @@ export const postAdminMergeAuthors = createServerFn({ method: "POST" })
 
 export const postAdminDismissBookCurationSuggestion = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminBookCurationSuggestionIdSchema)
-    .handler(async ({ data: { suggestionId } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id } }) => {
         const { services } = await getContainer();
-        services.admin.dismissBookCurationSuggestion(suggestionId);
+        services.admin.dismissBookCurationSuggestion(id);
     });
 
 
 export const getAdminImports = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminImportsSchema)
+    .validator(adminSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.imports.getJobsForAdmin(data);
@@ -196,7 +192,7 @@ export const getAdminListsOverview = createServerFn({ method: "GET" })
 
 export const getAdminLists = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminListsSearchSchema)
+    .validator(adminSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.getPaginatedLists(data);
@@ -205,7 +201,7 @@ export const getAdminLists = createServerFn({ method: "GET" })
 
 export const getAdminAllUsers = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(searchTypeSchema)
+    .validator(adminSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.getPaginatedUsers(data);
@@ -214,7 +210,7 @@ export const getAdminAllUsers = createServerFn({ method: "GET" })
 
 export const getAdminInactiveAccountDeletions = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(searchTypeSchema)
+    .validator(adminSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.inactiveAccount.getAdminOverview(data);
@@ -274,7 +270,7 @@ export const postAdminDeleteArchivedTask = createServerFn({ method: "POST" })
 
 export const getAdminMediaRefreshStats = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminRefreshSchema)
+    .validator(adminStatsRangeSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.getMediaRefreshStats(data);
@@ -283,7 +279,7 @@ export const getAdminMediaRefreshStats = createServerFn({ method: "GET" })
 
 export const getAdminApiMonitoringStats = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(adminApiMonitoringSchema)
+    .validator(adminStatsRangeSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.admin.getApiMonitoringStats(data);
@@ -292,7 +288,7 @@ export const getAdminApiMonitoringStats = createServerFn({ method: "GET" })
 
 export const getAdminAllUpdatesHistory = createServerFn({ method: "GET" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(searchTypeSchema)
+    .validator(adminSearchSchema)
     .handler(async ({ data }) => {
         const { services } = await getContainer();
         return services.updateHistory.getUserUpdatesPaginated(data);
@@ -301,8 +297,8 @@ export const getAdminAllUpdatesHistory = createServerFn({ method: "GET" })
 
 export const postImpersonateUser = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminTokenMiddleware])
-    .validator(z.object({ userId: coercedPositiveIntFieldSchema }))
-    .handler(async ({ data: { userId } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id: userId } }) => {
         const ctx = await auth.$context;
         const { sessionData, sessionToken } = ctx.authCookies;
 

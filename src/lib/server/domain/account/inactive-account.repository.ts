@@ -1,4 +1,4 @@
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {SearchType} from "@/lib/schemas/admin.schema";
 import {paginate} from "@/lib/server/database/pagination";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {inactiveAccountDeletion, user} from "@/lib/server/database/schema";

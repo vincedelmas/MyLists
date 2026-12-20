@@ -125,7 +125,7 @@ export class MonthlyActivityService {
             throw new FormattedError("Hidden activity is only available to the profile owner");
         }
 
-        const { username: _username, year, month, view, activeTab, ...filterFields } = filters;
+        const { year, month, view, activeTab, ...filterFields } = filters;
         const range = getActivityMonthRange(year, month, view);
 
         const [availableMediaTypes, result] = await Promise.all([

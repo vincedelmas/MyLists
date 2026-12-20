@@ -6,7 +6,6 @@ import {mcpRequestContext} from "@/lib/server/core/mcp/tool-context";
 import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {contentAuthorizationMiddleware} from "@/lib/server/middlewares/authorization";
-import {strictUsernameSchema} from "@/lib/schemas/common.schema";
 import {profilePinSchema} from "@/lib/schemas/media-lists.schema";
 import {profilePinsRepository} from "@/lib/server/domain/profile/profile-pins.repository";
 import {getDynamicListSummaries} from "@/lib/server/domain/dynamic-lists/dynamic-lists.queries";
@@ -28,7 +27,6 @@ export const postSetProfilePin = createServerFn({ method: "POST" })
 
 export const getProfilePins = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(strictUsernameSchema)
     .handler(async ({ context: { user, currentUser } }) => {
         if (mcpRequestContext.getStore()) {
             throw new FormattedError("Profile pins are available on the website.");

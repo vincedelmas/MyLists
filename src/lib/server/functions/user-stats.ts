@@ -1,4 +1,4 @@
-import {userStatsInputSchema} from "@/lib/schemas/stats.schema";
+import {statsActiveTabSchema} from "@/lib/schemas/stats.schema";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {AdvancedMediaStats} from "@/lib/types/user-stats.types";
@@ -9,7 +9,7 @@ import {getUserStatsCacheKey, ONE_HOUR_CACHE_TTL_MS} from "@/lib/server/core/cac
 
 export const getUserStats = createServerFn({ method: "GET" })
     .middleware([contentAuthorizationMiddleware])
-    .validator(userStatsInputSchema)
+    .validator(statsActiveTabSchema)
     .handler(async ({ data: { activeTab }, context: { user } }) => {
         const container = await getContainer();
         const statsService = container.services.stats;

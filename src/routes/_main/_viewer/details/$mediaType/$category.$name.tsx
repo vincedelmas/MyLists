@@ -2,9 +2,6 @@ import {getThemeIcon} from "@/lib/client/theme";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
-import {mediaCategoryParamsSchema} from "@/lib/schemas/media-details.schema";
-import {mediaCatalogBrowseSearchSchema, type MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
@@ -13,16 +10,18 @@ import {Pagination} from "@/lib/client/components/general/Pagination";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {getMediaConfig} from "@/lib/client/components/media/media-config";
 import {capitalize, formatMediaCategoryName} from "@/lib/utils/formatting/text";
+import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {mediaCategoryDetailsOptions} from "@/lib/client/react-query/query-options";
 import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
 import {MediaBrowseResults} from "@/lib/client/components/media/browse/MediaBrowseResults";
 import {MEDIA_BROWSE_LIBRARY_OPTIONS} from "@/lib/client/components/media/browse/media-browse.config";
+import {parseMediaCategoryParams, validateMediaCatalogBrowseSearch} from "@/lib/schemas/media-details.schema";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$category/$name")({
-    params: parseRouteParams(mediaCategoryParamsSchema),
-    validateSearch: mediaCatalogBrowseSearchSchema,
+    params: parseMediaCategoryParams,
+    validateSearch: validateMediaCatalogBrowseSearch,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
     context: ({ params: { mediaType, category, name }, deps: { filters } }) => ({
         mediaCategoryDetailsQueryOptions: mediaCategoryDetailsOptions(mediaType, category, name, filters),

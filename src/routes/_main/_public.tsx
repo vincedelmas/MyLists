@@ -1,13 +1,24 @@
+import * as z from "zod";
 import {useEffect} from "react";
 import {toast} from "@/lib/client/components/ui/toast";
-import {authRedirectSearchSchema} from "@/lib/schemas/auth.schema";
+import {getSafeRedirectPath} from "@/lib/utils/redirects";
 import {authOptions} from "@/lib/client/react-query/query-options";
-import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
 import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";
+import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
+
+
+const publicSearchSchema = z.object({
+    message: z.string().optional().catch(undefined),
+    step: z.enum(["verify"]).optional().catch(undefined),
+    usernameNotice: z.literal("check").optional().catch(undefined),
+    error: z.string().trim().min(1).max(100).optional().catch(undefined),
+    authExpired: z.preprocess((val) => (val === true || val === "true") ? true : undefined, z.literal(true).optional()),
+    redirect: z.preprocess((val?: unknown) => getSafeRedirectPath(val, "http://mylists.local"), z.string().optional()),
+});
 
 
 export const Route = createFileRoute("/_main/_public")({
-    validateSearch: authRedirectSearchSchema,
+    validateSearch: publicSearchSchema,
     beforeLoad: async ({ context: { queryClient }, search }) => {
         const currentUser = queryClient.getQueryData(authOptions.queryKey);
         const authState = getAuthState(currentUser);

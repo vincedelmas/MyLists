@@ -9,12 +9,13 @@ import {TrendHero} from "@/lib/client/components/trends/TrendHero";
 import {TabNav} from "@/lib/client/components/general/TabNav";
 import {trendsOptions} from "@/lib/client/react-query/query-options";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {TREND_MEDIA_TYPES, trendsSearchSchema} from "@/lib/schemas/search.schema";
+import {activeTabSearch} from "@/lib/schemas/common.schema";
+import {TREND_MEDIA_TYPES} from "@/lib/schemas/search.schema";
 import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/trends")({
-    validateSearch: trendsSearchSchema,
+    validateSearch: activeTabSearch(["all", ...TREND_MEDIA_TYPES] as const, "all"),
     context: () => ({
         trendsQueryOptions: trendsOptions,
     }),

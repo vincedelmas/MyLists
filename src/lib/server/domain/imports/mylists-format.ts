@@ -1,7 +1,17 @@
 import * as z from "zod";
-import {COMMON_IMPORT_OMIT} from "@/lib/server/domain/imports/import-list-validation";
 import {IMPORT_CONVERTER_URL, MYLISTS_IMPORT_VERSION} from "@/lib/utils/constants";
 import {ApiProviderType, type ImportMediaType, MediaType} from "@/lib/utils/enums";
+
+
+const COMMON_IMPORT_OMIT = {
+    id: true,
+    userId: true,
+    mediaId: true,
+    addedAt: true,
+    customCover: true,
+    lastUpdated: true,
+    releaseNotificationsEnabled: true,
+} as const;
 
 
 type CommonImportOmitKey = keyof typeof COMMON_IMPORT_OMIT;

@@ -1,15 +1,11 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
+import {MEDIA_OF_YEAR_MAX_YEAR, MEDIA_OF_YEAR_MIN_YEAR} from "@/lib/types/media-of-year.types";
 import {YEAR_RECAP_FIRST_YEAR} from "@/lib/types/year-recap.types";
-import {
-    mediaTypeFieldSchema,
-    profileSearchSchema,
-    simpleSearchSchema,
-    usernameFieldSchema,
-} from "@/lib/schemas/common.schema";
+import {simpleSearchSchema} from "@/lib/schemas/common.schema";
 
 
-export type StatsActiveTab = z.infer<typeof statsActiveTabField>;
+export type StatsActiveTab = z.infer<typeof statsActiveTabSchema>["activeTab"];
 export type HallOfFameSearch = z.infer<typeof hallOfFameSearchSchema>;
 
 
@@ -23,17 +19,9 @@ export const HALL_OF_FAME_SORT_KEYS = [
 ] as const;
 
 
-const statsActiveTabField = profileSearchSchema.shape.activeTab;
-
-
 export const statsActiveTabSchema = z.object({
-    activeTab: statsActiveTabField,
+    activeTab: z.union([z.literal("overview"), z.enum(MediaType)]).default("overview").catch("overview"),
     recap: z.coerce.number().int().min(YEAR_RECAP_FIRST_YEAR).optional().catch(undefined),
-});
-
-export const userStatsInputSchema = z.object({
-    username: usernameFieldSchema,
-    activeTab: statsActiveTabField,
 });
 
 export const hallOfFameSearchSchema = simpleSearchSchema.extend({
@@ -41,12 +29,6 @@ export const hallOfFameSearchSchema = simpleSearchSchema.extend({
 });
 
 export const yearRecapInputSchema = z.object({
-    username: usernameFieldSchema,
-    year: z.coerce.number().int().min(YEAR_RECAP_FIRST_YEAR).max(2100),
-    mediaType: mediaTypeFieldSchema.optional().catch(undefined),
-});
-
-export const yearRecapImageInputSchema = z.object({
-    year: z.number().int().min(YEAR_RECAP_FIRST_YEAR).max(2100),
-    mediaType: mediaTypeFieldSchema.optional(),
+    year: z.coerce.number().int().min(MEDIA_OF_YEAR_MIN_YEAR).max(MEDIA_OF_YEAR_MAX_YEAR),
+    mediaType: z.enum(MediaType).optional().catch(undefined),
 });

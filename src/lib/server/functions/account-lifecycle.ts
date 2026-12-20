@@ -1,5 +1,5 @@
 import {serverEnv} from "@/env/server";
-import {tokenSchema} from "@/lib/schemas/auth.schema";
+import {tokenSchema} from "@/lib/schemas/common.schema";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {signCookieValue} from "@/lib/server/core/signed-cookies";

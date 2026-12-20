@@ -1,6 +1,7 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {notificationIdSchema, notificationSchema} from "@/lib/schemas/social.schema";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
+import {notificationSchema} from "@/lib/schemas/social.schema";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 
 
@@ -35,9 +36,9 @@ export const markAllNotifAsRead = createServerFn({ method: "POST" })
 
 export const postDeleteSocialNotif = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(notificationIdSchema)
-    .handler(async ({ data: { notificationId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
         const notificationsService = container.services.notifications;
-        return notificationsService.deleteSocialNotif(currentUser.id, notificationId);
+        return notificationsService.deleteSocialNotif(currentUser.id, id);
     });

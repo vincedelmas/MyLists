@@ -1,19 +1,17 @@
-import * as z from "zod";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {mediaOfYearYearSchema} from "@/lib/schemas/media-of-year.schema";
+import {searchValidator} from "@/lib/schemas/common.schema";
+import {yearRecapInputSchema} from "@/lib/schemas/stats.schema";
 import {userMediaOfYearOptions} from "@/lib/client/react-query/query-options";
 import {MediaOfYearTimeline} from "@/lib/client/components/media-of-year/MediaOfYearTimeline";
 
 
-const mediaOfYearSearchSchema = z.object({
-    editYear: mediaOfYearYearSchema.optional().catch(undefined),
-});
-
-
 export const Route = createFileRoute("/_main/_viewer/media-of-the-year/$username")({
-    validateSearch: mediaOfYearSearchSchema,
+    validateSearch: searchValidator((raw) => {
+        const parsed = yearRecapInputSchema.shape.year.safeParse(raw.editYear);
+        return { editYear: parsed.success ? parsed.data : undefined };
+    }),
     context: ({ params: { username } }) => ({
         mediaOfYearQueryOptions: userMediaOfYearOptions(username),
     }),

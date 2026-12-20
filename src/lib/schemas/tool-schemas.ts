@@ -1,38 +1,35 @@
 import * as z from "zod";
 import {MediaType, TagAction} from "@/lib/utils/enums";
-import {bookGenresSchema} from "@/lib/schemas/books.schema";
+import {createBookSchema} from "@/lib/schemas/books.schema";
 import {navbarSearchSchema} from "@/lib/schemas/search.schema";
 import {withMediaRangeRefinements} from "@/lib/schemas/media-filters.schema";
-import {mediaListArgsBaseSchema} from "@/lib/schemas/media-lists.schema";
+import {mediaListSchema} from "@/lib/schemas/media-lists.schema";
 import {adminMergeAuthorsSchema, adminMergeBooksSchema} from "@/lib/schemas/admin.schema";
 import {MAX_QUERY_SQL_LENGTH, QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";
 import {editUserTagSchema, tvSeasonsQuerySchema} from "@/lib/schemas/user-media.schema";
-import {mediaTypeFieldSchema, positiveIntFieldSchema} from "@/lib/schemas/common.schema";
 
 
 export type AdminUpdateBooksInput = z.infer<typeof adminUpdateBooksInputSchema>;
 export type AdminProposeBookCurationInput = z.infer<typeof adminProposeBookCurationInputSchema>;
 
 
+const { hideCommon: _h, ...mcpMediaListArgsShape } = mediaListSchema.shape.args.shape;
+
 export const tvSeasonsInputSchema = tvSeasonsQuerySchema.omit({ userId: true });
 
-
 export const mediaListInputSchema = z.strictObject({
-    mediaType: mediaTypeFieldSchema,
-    args: withMediaRangeRefinements(mediaListArgsBaseSchema.omit({ hideCommon: true })),
+    mediaType: z.enum(MediaType),
+    args: withMediaRangeRefinements(z.strictObject(mcpMediaListArgsShape)),
 });
-
 
 export const gamePlatformsInputSchema = z.strictObject({
-    mediaId: positiveIntFieldSchema,
+    mediaId: z.number().int().positive(),
     mediaType: z.literal(MediaType.GAMES),
 });
-
 
 export const mediaSearchInputSchema = navbarSearchSchema.safeExtend({
     apiProvider: navbarSearchSchema.shape.apiProvider.exclude(["USERS"]),
 });
-
 
 // Limit tag edits to one list entry, global rename/deletion remain website operations.
 export const editMediaTagInputSchema = editUserTagSchema.safeExtend({
@@ -40,7 +37,6 @@ export const editMediaTagInputSchema = editUserTagSchema.safeExtend({
     action: z.enum([TagAction.ADD, TagAction.DELETE_ONE]),
     tag: editUserTagSchema.shape.tag.omit({ oldName: true }),
 });
-
 
 export const myListsQueryInputSchema = z.strictObject({
     action: z.enum(["schema", "sql"]),
@@ -64,39 +60,26 @@ export const myListsQueryInputSchema = z.strictObject({
     }
 });
 
-
-const curationReasonSchema = z.string().trim().min(1).max(500);
-
-
-const adminBookMetadataUpdateSchema = z.strictObject({
-    bookId: positiveIntFieldSchema,
-    synopsis: z.string().trim().max(10_000).nullish(),
-    genres: bookGenresSchema.optional(),
-}).refine(data => data.genres !== undefined || data.synopsis !== undefined, "Provide at least genres or synopsis to update.");
-
-
 export const adminUpdateBooksInputSchema = z.strictObject({
-    updates: z.array(adminBookMetadataUpdateSchema).min(1).max(100),
+    updates: z.array(z.strictObject({
+        bookId: z.number().int().positive(),
+        synopsis: z.string().trim().max(10_000).nullish(),
+        genres: createBookSchema.shape.genres.optional(),
+    }).refine(data => data.genres !== undefined || data.synopsis !== undefined, "Provide at least genres or synopsis to update."))
+        .min(1).max(100),
 });
-
-
-const bookMergeProposalSchema = adminMergeBooksSchema.safeExtend({
-    kind: z.literal("book_merge"),
-    reason: curationReasonSchema,
-    sourceBookIds: adminMergeBooksSchema.shape.sourceBookIds.max(50),
-}).strict();
-
-
-const authorMergeProposalSchema = adminMergeAuthorsSchema.safeExtend({
-    kind: z.literal("author_merge"),
-    reason: curationReasonSchema.optional(),
-    sourceNames: adminMergeAuthorsSchema.shape.sourceNames.max(50),
-}).strict();
-
 
 export const adminProposeBookCurationInputSchema = z.strictObject({
     proposals: z.array(z.discriminatedUnion("kind", [
-        bookMergeProposalSchema,
-        authorMergeProposalSchema,
+        adminMergeBooksSchema.safeExtend({
+            kind: z.literal("book_merge"),
+            reason: z.string().trim().min(1).max(500),
+            sourceBookIds: adminMergeBooksSchema.shape.sourceBookIds.max(50),
+        }).strict(),
+        adminMergeAuthorsSchema.safeExtend({
+            kind: z.literal("author_merge"),
+            reason: z.string().trim().min(1).max(500).optional(),
+            sourceNames: adminMergeAuthorsSchema.shape.sourceNames.max(50),
+        }).strict(),
     ])).min(1).max(100),
 });

@@ -4,15 +4,13 @@ import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {ActivityCorrectionRequired} from "@/lib/server/domain/tracking/monthly-activity.service";
 import {requiredMediaReadMiddleware, requiredMediaWriteMiddleware} from "@/lib/server/middlewares/media-authentication";
-import {mediaTypeMediaIdSchema} from "@/lib/schemas/common.schema";
+import {mediaCoverUpdateSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/lib/schemas/common.schema";
 import {
     addMediaToListSchema,
     deleteUserUpdatesSchema,
     editUserTagSchema,
-    updateUserCustomCoverSchema,
     updateUserMediaSchema,
     updateUserMediaNotificationsSchema,
-    userTagNamesSchema,
 } from "@/lib/schemas/user-media.schema";
 
 
@@ -100,7 +98,7 @@ export const postUpdateUserMediaNotifications = createServerFn({ method: "POST" 
 export const postUpdateUserCustomCover = createServerFn({ method: "POST" })
     .middleware([requiredMediaWriteMiddleware])
     .validator((data) => {
-        return updateUserCustomCoverSchema.parse(data instanceof FormData ? Object.fromEntries(data.entries()) : data);
+        return mediaCoverUpdateSchema.parse(data instanceof FormData ? Object.fromEntries(data.entries()) : data);
     })
     .handler(async ({ data, context: { currentUser } }) => {
         const { mediaType } = data;
@@ -141,7 +139,7 @@ export const postDeleteUserUpdates = createServerFn({ method: "POST" })
 
 export const getUserTagNames = createServerFn({ method: "GET" })
     .middleware([requiredMediaReadMiddleware])
-    .validator(userTagNamesSchema)
+    .validator(mediaTypeSchema)
     .handler(async ({ data: { mediaType }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediaService = container.registries.mediaService.get(mediaType);

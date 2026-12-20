@@ -15,7 +15,7 @@ import {FieldGroup, FieldLegend, FieldSet} from "@/lib/client/components/ui/fiel
 import {CoverSourceFields} from "@/lib/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
 import {useRefreshMediaMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
-import {adminUpdateMediaCoverSchema} from "@/lib/schemas/admin.schema";
+import {mediaCoverUpdateSchema} from "@/lib/schemas/common.schema";
 import {useAdminUpdateMediaCoverMutation} from "@/lib/client/react-query/query-mutations/admin.mutations";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 
@@ -32,7 +32,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
     const [mode, setMode] = useState<"link" | "upload">("link");
 
     const form = useForm({
-        resolver: zodResolver(adminUpdateMediaCoverSchema),
+        resolver: zodResolver(mediaCoverUpdateSchema),
         defaultValues: {
             mediaId: media.mediaId,
             mediaType: media.mediaType,

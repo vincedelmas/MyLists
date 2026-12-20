@@ -1,11 +1,10 @@
-import type * as z from "zod";
 import {Link} from "@tanstack/react-router";
 import {PencilLine, Trash2} from "lucide-react";
 import {useConfirm} from "@/lib/client/hooks/use-confirm";
 import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useDelayedLoading} from "@/lib/client/hooks/use-delayed-loading";
 import {ShareMenuItem} from "@/lib/client/components/lists/ShareListDialog";
-import type {dynamicListSearchSchema} from "@/lib/schemas/dynamic-lists.schema";
+import type {DynamicListSearch} from "@/lib/schemas/dynamic-lists.schema";
 import {ProfilePinMenuItem} from "@/lib/client/components/lists/ProfilePinMenuItem";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
 import type {DynamicListRecord} from "@/lib/client/react-query/query-options/dynamic-lists.options";
@@ -17,7 +16,7 @@ interface DynamicListActionsProps {
     onShare?: () => void;
     onDeleted?: () => void;
     view: Pick<DynamicListRecord, "id" | "spec">;
-    search?: z.infer<typeof dynamicListSearchSchema>;
+    search?: DynamicListSearch;
 }
 
 

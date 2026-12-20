@@ -1,12 +1,14 @@
 import authClient from "@/lib/client/auth-client";
 import {useMutation} from "@tanstack/react-query";
 import {disconnectApp} from "@/lib/server/functions/mcp";
-import type {ForgotPassword, Login, Register} from "@/lib/schemas/auth.schema";
 import {createMutationHook} from "@/lib/client/react-query/query-mutations/create-mutation-hook";
 
 
 export type SocialProvider = "google" | "github";
 type AuthMutationError = Error & { code?: string };
+type Login = { email: string; password: string };
+type ForgotPassword = { email: string };
+type Register = { username: string; email: string; password: string; confirmPassword: string };
 
 
 export const useDisconnectAppMutation = createMutationHook((clientId: string) => disconnectApp({ data: { clientId } }),
@@ -19,7 +21,7 @@ export const useEmailLoginMutation = () => {
         mutationFn: async (submitted) => {
             const { data, error } = await authClient.signIn.email({
                 rememberMe: true,
-                email: submitted.email,
+                email: submitted.email.trim(),
                 password: submitted.password,
             });
 
@@ -36,8 +38,8 @@ export const useEmailRegistrationMutation = (callbackURL: string) => {
         mutationFn: async (submitted) => {
             const { error } = await authClient.signUp.email({
                 callbackURL,
-                email: submitted.email,
-                name: submitted.username,
+                email: submitted.email.trim(),
+                name: submitted.username.trim(),
                 password: submitted.password,
             });
 
@@ -51,7 +53,7 @@ export const useEmailRegistrationMutation = (callbackURL: string) => {
 export const useResendVerificationEmailMutation = (callbackURL: string) => {
     return useMutation<void, AuthMutationError, ForgotPassword>({
         mutationFn: async ({ email }) => {
-            const { error } = await authClient.sendVerificationEmail({ email, callbackURL });
+            const { error } = await authClient.sendVerificationEmail({ email: email.trim(), callbackURL });
             if (error) throw error;
         },
         meta: {

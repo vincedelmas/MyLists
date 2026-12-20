@@ -1,6 +1,6 @@
-import * as z from "zod";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
+import {searchValidator} from "@/lib/schemas/common.schema";
 import {DYNAMIC_LIST_PRESETS} from "@/lib/utils/dynamic-lists/presets";
 import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
 import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
@@ -9,8 +9,15 @@ import {DYNAMIC_LIST_PRESET_ICONS} from "@/lib/client/components/dynamic-lists/d
 
 
 export const Route = createFileRoute("/_main/_private/lists/dynamic/create")({
-    validateSearch: z.object({
-        preset: z.number().int().min(0).max(DYNAMIC_LIST_PRESETS.length - 1).optional().catch(undefined),
+    validateSearch: searchValidator((raw) => {
+        const value = typeof raw.preset === "number"
+            ? raw.preset
+            : typeof raw.preset === "string" && raw.preset.trim() !== ""
+                ? Number(raw.preset)
+                : Number.NaN;
+        return {
+            preset: Number.isInteger(value) && value >= 0 && value < DYNAMIC_LIST_PRESETS.length ? value : undefined,
+        };
     }),
     component: DynamicListCreatePage,
     head: () => ({ meta: [{ title: "Create a dynamic list - MyLists" }] }),

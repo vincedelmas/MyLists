@@ -1,5 +1,5 @@
 import {History} from "lucide-react";
-import {searchTypeSchema} from "@/lib/schemas/common.schema";
+import {adminSearchSchema} from "@/lib/schemas/admin.schema";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
@@ -9,7 +9,7 @@ import {UpdateHistoryTable} from "@/lib/client/components/admin/update-history/U
 
 
 export const Route = createFileRoute("/_admin/admin/history")({
-    validateSearch: searchTypeSchema,
+    validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => ({
         adminHistoryQueryOptions: adminAllUpdatesOptions(search),

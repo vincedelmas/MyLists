@@ -4,7 +4,7 @@ import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/media.matcher";
 import type {UpsertMangaWithDetails} from "@/lib/server/domain/media/manga/manga.types";
-import {mangaFinalListInsertSchema, mangaImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
+import {mangaImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
 
 
 export const createMangaMatcher = (
@@ -46,6 +46,6 @@ export const createMangaMatcher = (
             else total = currentChapter + redo * (media.chapters ?? 0);
         }
 
-        return mangaFinalListInsertSchema.parse({ userId, mediaId, ...payload, redo, total, currentChapter });
+        return { userId, mediaId, ...payload, redo, total, currentChapter };
     },
 });

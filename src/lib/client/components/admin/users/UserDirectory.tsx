@@ -1,7 +1,7 @@
 import {RoleType} from "@/lib/utils/enums";
 import {Link} from "@tanstack/react-router";
 import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {SearchType} from "@/lib/schemas/admin.schema";
 import {capitalize} from "@/lib/utils/formatting/text";
 import {formatDate} from "@/lib/utils/formatting/date";
 import {Badge} from "@/lib/client/components/ui/badge";

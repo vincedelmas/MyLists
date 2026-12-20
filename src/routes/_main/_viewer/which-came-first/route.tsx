@@ -145,7 +145,7 @@ function WhichCameFirstPage() {
                                 isPending={answerMutation.isPending}
                                 isAbandoning={abandonMutation.isPending}
                                 result={roundPhase.phase === "revealing" ? roundPhase.result : null}
-                                onAbandon={() => abandonMutation.mutate({ data: { runId: activeRun.id } })}
+                                onAbandon={() => abandonMutation.mutate({ data: { id: activeRun.id } })}
                             />
                             :
                             <GameSetup

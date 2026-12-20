@@ -2,8 +2,7 @@ import {toActor} from "@/lib/server/authorization";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {FormattedError} from "@/lib/utils/error-classes";
-import {userCollectionsSearchSchema} from "@/lib/schemas/collections.schema";
-import {userListViewsSearchSchema} from "@/lib/schemas/media-lists.schema";
+import {listsSearchSchema} from "@/lib/schemas/media-lists.schema";
 import {mcpRequestContext} from "@/lib/server/core/mcp/tool-context";
 import {getActiveMediaSettings} from "@/lib/utils/media/list-activation";
 import {publicPreviewMiddleware} from "@/lib/server/middlewares/authorization";
@@ -13,7 +12,7 @@ import {dynamicListsRepository} from "@/lib/server/domain/dynamic-lists/dynamic-
 
 export const getUserListViews = createServerFn({ method: "GET" })
     .middleware([publicPreviewMiddleware])
-    .validator(userListViewsSearchSchema)
+    .validator(listsSearchSchema)
     .handler(async ({ data: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { targetUser, currentUser } }) => {
         if (mcpRequestContext.getStore()) {
             throw new FormattedError("Lists are only available on the web app.");
@@ -66,8 +65,8 @@ export const getUserListViews = createServerFn({ method: "GET" })
 
 export const getListsCollections = createServerFn({ method: "GET" })
     .middleware([publicPreviewMiddleware])
-    .validator(userCollectionsSearchSchema)
-    .handler(async ({ data: { username: _username, ...filters }, context: { targetUser, currentUser } }) => {
+    .validator(listsSearchSchema)
+    .handler(async ({ data: { page, perPage, search, mediaType, pinnedOnly }, context: { targetUser, currentUser } }) => {
         if (mcpRequestContext.getStore()) {
             throw new FormattedError("Collections are only available on the web app.");
         }
@@ -77,5 +76,5 @@ export const getListsCollections = createServerFn({ method: "GET" })
         const actor = toActor(currentUser);
         const decision = await container.services.authorization.decideProfile(actor, targetUser);
 
-        return container.services.collections.getPaginatedUserCollections(targetUser.id, filters, actor, !decision.allowed);
+        return container.services.collections.getPaginatedUserCollections(targetUser.id, { page, perPage, search, mediaType, pinnedOnly }, actor, !decision.allowed);
     });

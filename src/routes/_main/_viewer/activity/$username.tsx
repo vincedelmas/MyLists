@@ -1,12 +1,12 @@
 import {createFileRoute} from "@tanstack/react-router";
-import {monthlyActivitySearchSchema} from "@/lib/schemas/activity.schema";
 import {formatMonth} from "@/lib/utils/formatting/date";
+import {validateMonthlyActivitySearch} from "@/lib/schemas/activity.schema";
 import {MonthlyActivityContent} from "@/lib/client/components/activity/MonthlyActivityContent";
 import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/react-query/query-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/activity/$username")({
-    validateSearch: monthlyActivitySearchSchema,
+    validateSearch: validateMonthlyActivitySearch,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
     context: ({ params: { username }, deps: { filters } }) => ({
         activityQueryOptions: monthlyActivityOptions(username, filters),

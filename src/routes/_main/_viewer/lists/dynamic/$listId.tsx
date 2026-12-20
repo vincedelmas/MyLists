@@ -2,23 +2,23 @@ import {useState} from "react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {Layers3, PencilLine, Pin} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
+import {parseIntParam} from "@/lib/schemas/common.schema";
 import {formatNumber} from "@/lib/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {buttonVariants} from "@/lib/client/components/ui/button";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {QuickActions} from "@/lib/client/components/general/QuickActions";
 import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
+import {validateDynamicListSearch} from "@/lib/schemas/dynamic-lists.schema";
 import {DynamicListView} from "@/lib/client/components/dynamic-lists/DynamicListView";
 import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
-import {dynamicListIdParamSchema, dynamicListSearchSchema} from "@/lib/schemas/dynamic-lists.schema";
 import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({
-    params: parseRouteParams(dynamicListIdParamSchema),
-    validateSearch: dynamicListSearchSchema,
+    params: parseIntParam("listId"),
+    validateSearch: validateDynamicListSearch,
     loaderDeps: ({ search: { page = 1, display: _display, ...filters } }) => ({ page, filters }),
     loader: ({ params: { listId }, deps: { page, filters }, context: { queryClient } }) => {
         return queryClient.query({ ...dynamicListOptions(listId, page, filters), staleTime: "static" });
@@ -31,10 +31,10 @@ export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({
 
 
 function DynamicListPage() {
+    const search = Route.useSearch();
     const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { listId } = Route.useParams();
-    const search = Route.useSearch();
     const [shareOpen, setShareOpen] = useState(false);
     const { page = 1, display: displayOverride, ...filters } = search;
 

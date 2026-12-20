@@ -5,7 +5,8 @@ import {paginate} from "@/lib/server/database/pagination";
 import {getMediaSortOptions} from "@/lib/utils/media/sorting";
 import {getImageUrl} from "@/lib/server/core/images/image-url";
 import {getDbClient} from "@/lib/server/database/async-storage";
-import type {CommunitySearch, UserCollectionsSearch, CollectionFilterSearch} from "@/lib/schemas/collections.schema";
+import type {UserListViewsSearch} from "@/lib/schemas/media-lists.schema";
+import type {CommunitySearch, CollectionFilterSearch} from "@/lib/schemas/collections.schema";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-filters.schema";
 import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
 import {Actor, profileCollectionVisibilityCondition} from "@/lib/server/authorization";
@@ -308,7 +309,7 @@ export class CollectionsRepository {
             )).orderBy(desc(collections.likeCount));
     }
 
-    static async getPaginatedUserCollections(targetUserId: number, actor: Actor, params: Omit<UserCollectionsSearch, "username">, publicOnly = false) {
+    static async getPaginatedUserCollections(targetUserId: number, actor: Actor, params: Pick<UserListViewsSearch, "page" | "perPage" | "search" | "mediaType" | "pinnedOnly">, publicOnly = false) {
         const searchFilter = params.search?.trim();
 
         const conditions = and(

@@ -12,7 +12,8 @@ import {MediaServiceRegistry} from "@/lib/server/domain/media/media.registries";
 import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
 import {CollectionsRepository} from "@/lib/server/domain/collections/collections.repository";
 import {Actor, AuthorizationService, CollectionAction, collectionPolicy} from "@/lib/server/authorization";
-import {type CollectionFilterSearch, type CommunitySearch, createCollectionSchema, type UserCollectionsSearch} from "@/lib/schemas/collections.schema";
+import type {UserListViewsSearch} from "@/lib/schemas/media-lists.schema";
+import {type CollectionFilterSearch, type CommunitySearch, createCollectionSchema} from "@/lib/schemas/collections.schema";
 
 
 export class CollectionsService {
@@ -98,7 +99,7 @@ export class CollectionsService {
         return this._enrichWithPreviews(collections, actor);
     }
 
-    async getPaginatedUserCollections(targetUserId: number, params: Omit<UserCollectionsSearch, "username">, actor: Actor, publicOnly = false) {
+    async getPaginatedUserCollections(targetUserId: number, params: Pick<UserListViewsSearch, "page" | "perPage" | "search" | "mediaType" | "pinnedOnly">, actor: Actor, publicOnly = false) {
         const paginatedCollections = await this.repository.getPaginatedUserCollections(targetUserId, actor, params, publicOnly);
         const results = await this._enrichWithPreviews(paginatedCollections.items, actor);
 

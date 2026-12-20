@@ -1,22 +1,20 @@
 import {describe, expect, it} from "vitest";
 import {MediaType, Status, TagAction, UpdateType} from "@/lib/utils/enums";
-import {addMediaToListSchema, editUserTagSchema, updateUserCustomCoverSchema, updateUserMediaSchema} from "@/lib/schemas/user-media.schema";
-import {adminUpdateMediaCoverSchema} from "@/lib/schemas/admin.schema";
+import {mediaCoverUpdateSchema} from "@/lib/schemas/common.schema";
+import {addMediaToListSchema, editUserTagSchema, updateUserMediaSchema} from "@/lib/schemas/user-media.schema";
 import {MAX_IMAGE_BYTES} from "@/lib/utils/constants";
 
 
-describe.each([
-    { name: "custom cover", schema: updateUserCustomCoverSchema, fields: { mediaType: MediaType.MOVIES, mediaId: 1 } },
-    { name: "admin media cover", schema: adminUpdateMediaCoverSchema, fields: { mediaType: MediaType.BOOKS, mediaId: 1 } },
-])("$name input", ({ schema, fields }) => {
+describe("media cover update input", () => {
+    const fields = { mediaType: MediaType.MOVIES, mediaId: 1 };
 
     it("limits uploads to non-empty files up to 10MB", () => {
         for (const size of [0, MAX_IMAGE_BYTES + 1]) {
             const imageFile = new File([new Uint8Array(size)], "cover.png");
-            expect(schema.safeParse({ ...fields, imageFile }).success).toBe(false);
+            expect(mediaCoverUpdateSchema.safeParse({ ...fields, imageFile }).success).toBe(false);
         }
         const imageFile = new File([new Uint8Array(MAX_IMAGE_BYTES)], "cover.png");
-        expect(schema.safeParse({ ...fields, imageFile }).success).toBe(true);
+        expect(mediaCoverUpdateSchema.safeParse({ ...fields, imageFile }).success).toBe(true);
     });
 });
 

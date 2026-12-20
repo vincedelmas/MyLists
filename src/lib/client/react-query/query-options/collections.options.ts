@@ -40,7 +40,7 @@ export const collectionFilterOptionsQuery = (collectionId: number, library?: Med
 
 export const collectionDetailsEditOptions = (collectionId: number) => queryOptions({
     queryKey: ["collections", "details", "edit", collectionId] as const,
-    queryFn: () => getEditCollectionDetails({ data: { collectionId } }),
+    queryFn: () => getEditCollectionDetails({ data: { id: collectionId } }),
 });
 
 

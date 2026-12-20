@@ -1,8 +1,8 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
 import {
-    abandonWhichCameFirstRunSchema,
     answerWhichCameFirstRoundSchema,
     startWhichCameFirstRunSchema,
 } from "@/lib/schemas/mini-games.schema";
@@ -46,10 +46,10 @@ export const postAnswerWhichCameFirstRound = createServerFn({ method: "POST" })
 
 export const postAbandonWhichCameFirstRun = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(abandonWhichCameFirstRunSchema)
-    .handler(async ({ data: { runId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const whichCameFirstService = await getContainer().then(c => c.services.whichCameFirst);
-        whichCameFirstService.abandonRun(currentUser.id, runId);
+        whichCameFirstService.abandonRun(currentUser.id, id);
 
         return { success: true };
     });

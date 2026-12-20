@@ -9,7 +9,7 @@ import {
     ROLLING_DATE_FILTERS,
 } from "@/lib/client/components/media/browse/media-browse.config";
 import {
-    commonMediaFilters,
+    mediaBrowseFiltersBaseSchema,
     getPersonalMetadataKeys,
     stripPersonalScopedFilters,
     type MediaBrowseFilters,
@@ -22,10 +22,12 @@ export type AdvancedBrowseFilters = Omit<MediaBrowseFilters, "page" | "search" |
 export type BrowseFilterPatch = Partial<Omit<MediaBrowseFilters, "page" | "sorting">> & { hideCommon?: boolean };
 
 
+const NON_ADVANCED_BROWSE_KEYS = new Set(["page", "search", "mediaType", "library", "sorting", "mediaFilters"]);
+
 export const EMPTY_ADVANCED_FILTERS: AdvancedBrowseFilters = {
     ...Object.fromEntries(
-        Object.keys(commonMediaFilters)
-            .filter(key => key !== "search")
+        Object.keys(mediaBrowseFiltersBaseSchema.shape)
+            .filter(key => !NON_ADVANCED_BROWSE_KEYS.has(key))
             .map(key => [key, undefined]),
     ),
     hideCommon: undefined,

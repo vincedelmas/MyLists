@@ -53,7 +53,7 @@ export class YearRecapService {
     }
 
     async getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions) {
-        if (!isAvailable) {
+        if (year < YEAR_RECAP_FIRST_YEAR || !isAvailable) {
             throw new FormattedError(`${year} recap is not available yet`);
         }
 

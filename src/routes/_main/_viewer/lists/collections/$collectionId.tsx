@@ -15,8 +15,8 @@ import {CollectionView} from "@/lib/client/components/collections/CollectionView
 import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
 import {useMutation, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
-import {collectionBrowseSearchSchema, collectionIdSchema} from "@/lib/schemas/collections.schema";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
+import {validateCollectionBrowseSearch} from "@/lib/schemas/collections.schema";
+import {parseIntParam} from "@/lib/schemas/common.schema";
 import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
 import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
 import {
@@ -28,9 +28,9 @@ import {
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/collections/$collectionId")({
-    validateSearch: collectionBrowseSearchSchema,
+    validateSearch: validateCollectionBrowseSearch,
     loaderDeps: ({ search: { display: _display, fromCommunity: _fromCommunity, ...filters } }) => ({ filters }),
-    params: parseRouteParams(collectionIdSchema),
+    params: parseIntParam("collectionId"),
     context: ({ params: { collectionId }, deps: { filters } }) => ({
         collectionDetailsQueryOptions: collectionDetailsReadOptions(collectionId, filters),
     }),
@@ -58,7 +58,7 @@ function CollectionViewer() {
     useEffect(() => {
         if (countedCollection.current === collectionId) return;
         countedCollection.current = collectionId;
-        recordView({ data: { collectionId } });
+        recordView({ data: { id: collectionId } });
     }, [collectionId, recordView]);
 
     const copyMutation = useCopyCollectionMutation();
@@ -80,7 +80,7 @@ function CollectionViewer() {
     };
 
     const handleCopyCollection = async () => {
-        const result = await copyMutation.mutateAsync({ data: { collectionId } });
+        const result = await copyMutation.mutateAsync({ data: { id: collectionId } });
         await navigate({ to: "/lists/collections/$collectionId/edit", params: { collectionId: result.id } });
     };
 
@@ -175,7 +175,7 @@ function CollectionViewer() {
                             variant="ghost"
                             isLoading={toggleLikeMutation.isPending}
                             className="gap-1.5 text-xs text-muted-foreground"
-                            onClick={() => toggleLikeMutation.mutate({ data: { collectionId } })}
+                            onClick={() => toggleLikeMutation.mutate({ data: { id: collectionId } })}
                             icon={<Heart className={`size-3.5 ${isLiked ? "fill-favorite text-favorite" : "text-brand"}`}/>}
                         >
                             {isLiked ? "Liked" : "Like"}

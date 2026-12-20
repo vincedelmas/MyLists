@@ -1,5 +1,4 @@
 import {notFound} from "@tanstack/react-router";
-import {baseUsernameSchema} from "@/lib/schemas/common.schema";
 import {toActor} from "@/lib/server/authorization";
 import {createMiddleware} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
@@ -15,10 +14,9 @@ import {optionalMediaAuthMiddleware} from "@/lib/server/middlewares/media-authen
  */
 export const publicPreviewMiddleware = createMiddleware({ type: "function" })
     .middleware([optionalMediaAuthMiddleware])
-    .validator((data) => {
-        const result = baseUsernameSchema.safeParse(data);
-        if (!result.success) throw notFound();
-        return result.data;
+    .validator((data: { username: string }) => {
+        if (!data || typeof data !== "object" || typeof data.username !== "string") throw notFound();
+        return data as { username: string; [key: string]: unknown };
     })
     .server(async ({ next, data: { username }, context: { currentUser } }) => {
         const container = await getContainer();

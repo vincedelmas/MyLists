@@ -1,7 +1,7 @@
 import {MediaType} from "@/lib/utils/enums";
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {addMediadleGuessSchema, mediadleSuggestionsSchema} from "@/lib/schemas/mini-games.schema";
+import {querySchema} from "@/lib/schemas/common.schema";
 import {publicAuthMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 
 
@@ -26,7 +26,7 @@ export const getMediadleLeaderboard = createServerFn({ method: "GET" })
 
 export const getMediadleSuggestions = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(mediadleSuggestionsSchema)
+    .validator(querySchema)
     .handler(async ({ data: { query } }) => {
         const container = await getContainer();
         const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
@@ -36,8 +36,8 @@ export const getMediadleSuggestions = createServerFn({ method: "GET" })
 
 export const postAddMediadleGuess = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(addMediadleGuessSchema)
-    .handler(async ({ data: { guess }, context: { currentUser } }) => {
+    .validator(querySchema)
+    .handler(async ({ data: { query: guess }, context: { currentUser } }) => {
         const container = await getContainer();
         const mediadleService = container.services.mediadle;
         

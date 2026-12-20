@@ -15,14 +15,14 @@ import {Copy, Eye, FolderKanban, Heart, ListFilter, Users} from "lucide-react";
 import {TablePagination} from "@/lib/client/components/general/TablePagination";
 import {MainThemeIcon, PrivacyIcon} from "@/lib/client/components/general/MainIcons";
 import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {adminListsSearchSchema, type AdminListsSearch} from "@/lib/schemas/admin.schema";
+import {adminSearchSchema, type AdminListsSearch} from "@/lib/schemas/admin.schema";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
 import {adminListsOptions, adminListsOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {ColumnDef, OnChangeFn, rowSortingFeature, SortingState, tableFeatures, useTable} from "@tanstack/react-table";
 
 
 export const Route = createFileRoute("/_admin/admin/collections-overview")({
-    validateSearch: adminListsSearchSchema,
+    validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => ({
         listsQueryOptions: adminListsOptions(search),
@@ -292,7 +292,7 @@ function AdminListsActivityPage() {
                 </CardHeader>
                 <CardContent className="flex min-w-0 flex-col gap-4">
                     <TabNav
-                        value={filters.listType}
+                        value={filters.listType ?? "collections"}
                         tabs={[
                             {
                                 id: "collections",

@@ -1,10 +1,9 @@
 import * as z from "zod";
+import {MediaType} from "@/lib/utils/enums";
 import {
     coercedBooleanFieldSchema,
     coercedPositiveIntFieldSchema,
-    mediaTabSearchSchema,
-    optionalTrimmedSearchFieldSchema,
-    paginationSchema,
+    simpleSearchSchema,
 } from "@/lib/schemas/common.schema";
 
 
@@ -12,30 +11,17 @@ export type NotifTab = z.infer<typeof notificationSchema>["type"];
 export type TasteMatchesSearch = z.infer<typeof tasteMatchesSearchSchema>;
 
 
-export const followUserSchema = z.object({
-    targetUserId: coercedPositiveIntFieldSchema,
-});
-
 export const respondToFollowRequestSchema = z.object({
     action: z.enum(["accept", "decline"]),
     followerId: coercedPositiveIntFieldSchema,
 });
 
-export const removeFollowerSchema = z.object({
-    followerId: coercedPositiveIntFieldSchema,
-});
-
-export const tasteMatchesSearchSchema = paginationSchema.extend({
-    search: optionalTrimmedSearchFieldSchema,
-    activeTab: mediaTabSearchSchema.shape.activeTab,
+export const tasteMatchesSearchSchema = simpleSearchSchema.omit({ mediaType: true }).extend({
+    activeTab: z.union([z.literal("all"), z.enum(MediaType)]).default("all").catch("all"),
     sorting: z.enum(["match", "overlap"]).default("match").catch("match"),
     hideFollowed: coercedBooleanFieldSchema.default(false).catch(false),
 });
 
 export const notificationSchema = z.object({
     type: z.enum(["media", "social"]),
-});
-
-export const notificationIdSchema = z.object({
-    notificationId: coercedPositiveIntFieldSchema,
 });

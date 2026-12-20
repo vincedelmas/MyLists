@@ -1,8 +1,9 @@
 import * as z from "zod";
 import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {mediaCatalogBrowseFiltersSchema} from "@/lib/schemas/media-filters.schema";
-import {mediaTypeFieldSchema, mediaTypeMediaIdSchema, simpleSearchSchema} from "@/lib/schemas/common.schema";
+import {MEDIA_CATALOG_SORT_KEYS} from "@/lib/media-definitions/base/media-sorting";
+import {mediaBrowseFiltersBaseSchema, safeBrowseSearch} from "@/lib/schemas/media-filters.schema";
+import {isMediaType, mediaTypeMediaIdSchema, simpleSearchSchema} from "@/lib/schemas/common.schema";
 
 
 export type EditMediaDetailsInput = z.input<MediaMetadataSchemas[MediaType]>;
@@ -14,12 +15,6 @@ type MediaMetadataSchemas = { [T in MediaType]: ReturnType<typeof getMediaDefini
 
 export const mediaCommunityActivitySchema = mediaTypeMediaIdSchema.extend({
     search: simpleSearchSchema,
-});
-
-
-export const externalMediaResolveSchema = z.object({
-    apiId: z.coerce.string(),
-    mediaType: mediaTypeFieldSchema,
 });
 
 
@@ -38,16 +33,29 @@ export const editMediaDetailsSchema = z.discriminatedUnion("mediaType", [
 ]);
 
 
-export const mediaCategoryParamsSchema = z.object({
+export const mediaCategoryDetailsSchema = z.object({
     name: z.string(),
     category: z.enum(MediaCategory),
-    mediaType: mediaTypeFieldSchema,
+    mediaType: z.enum(MediaType),
+    filters: z.strictObject({
+        page: mediaBrowseFiltersBaseSchema.shape.page,
+        search: mediaBrowseFiltersBaseSchema.shape.search,
+        library: mediaBrowseFiltersBaseSchema.shape.library,
+        sorting: z.enum(["default", ...MEDIA_CATALOG_SORT_KEYS]).optional(),
+    }),
 });
 
+export const validateMediaCatalogBrowseSearch = safeBrowseSearch(mediaCategoryDetailsSchema.shape.filters);
 
-export const mediaCategoryDetailsSchema = mediaCategoryParamsSchema.extend({
-    filters: z.strictObject(mediaCatalogBrowseFiltersSchema.shape),
-});
+const validCategories = new Set<string>(Object.values(MediaCategory));
+
+export const parseMediaCategoryParams = {
+    parse: (params: Record<string, string>) => (
+        isMediaType(params.mediaType) && validCategories.has(params.category) && typeof params.name === "string"
+            ? { name: params.name, category: params.category as MediaCategory, mediaType: params.mediaType }
+            : false as const
+    ),
+};
 
 
 export const createMediaEditPayloadSchema = <T extends MediaType>(mediaType: T, editableFields: readonly MediaEditFieldByType[T][]) => {

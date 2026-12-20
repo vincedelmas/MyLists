@@ -103,7 +103,7 @@ function SocialUserCard({ socialUser, currentUserName, profileOwner, isViewingOw
             description: <span><b>{socialUser.username}</b> will no longer follow you.</span>,
         })) return;
 
-        removeMutation.mutate({ data: { followerId: socialUser.id } }, {
+        removeMutation.mutate({ data: { id: socialUser.id } }, {
             onSuccess: () => toast.add({ title: "Follower removed!", type: "success" }),
         });
     };

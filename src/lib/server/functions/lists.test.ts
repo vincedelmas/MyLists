@@ -27,11 +27,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-start", () => ({
     createMiddleware: () => {
-        const options: { server?: (args: unknown) => unknown } = {};
+        const options: { validator?: (data: unknown) => unknown; server?: (args: unknown) => unknown } = {};
         const builder = {
             options,
             middleware: () => builder,
-            validator: () => builder,
+            validator: (validator: (data: unknown) => unknown) => {
+                options.validator = validator;
+                return builder;
+            },
             server: (server: (args: unknown) => unknown) => {
                 options.server = server;
                 return builder;
@@ -40,30 +43,30 @@ vi.mock("@tanstack/react-start", () => ({
         return builder;
     },
     createServerFn: () => {
-        let validator: { parse: (data: unknown) => unknown };
-        let middlewares: { options?: { server?: (args: unknown) => unknown } }[] = [];
+        let validator: { parse: (data: unknown) => unknown } | undefined;
+        let middlewares: { options?: { validator?: (data: unknown) => unknown; server?: (args: unknown) => unknown } }[] = [];
         const builder = {
             middleware: (values: typeof middlewares) => {
                 middlewares = values;
                 return builder;
             },
-            validator: (schema: typeof validator) => {
+            validator: (schema: { parse: (data: unknown) => unknown }) => {
                 validator = schema;
                 return builder;
             },
             handler: (handler: (args: unknown) => unknown) => async (args: { data: unknown }) => {
-                const data = validator.parse(args.data);
                 type Context = { currentUser: typeof mocks.currentUser; targetUser?: typeof mocks.owner };
-                const run = (index: number, context: Context): unknown => {
+                const run = (index: number, context: Context, data: unknown): unknown => {
                     const middleware = middlewares[index];
-                    if (!middleware) return handler({ data, context });
-                    if (!middleware.options?.server) return run(index + 1, context);
+                    if (!middleware) return handler({ data: validator ? validator.parse(data) : data, context });
+                    const validated = middleware.options?.validator ? middleware.options.validator(data) : data;
+                    if (!middleware.options?.server) return run(index + 1, context, validated);
                     return middleware.options.server({
-                        data, context,
-                        next: ({ context: nextContext }: { context: Partial<Context> }) => run(index + 1, { ...context, ...nextContext }),
+                        data: validated, context,
+                        next: ({ context: nextContext }: { context: Partial<Context> }) => run(index + 1, { ...context, ...nextContext }, validated),
                     });
                 };
-                return run(0, { currentUser: mocks.currentUser });
+                return run(0, { currentUser: mocks.currentUser }, args.data);
             },
         };
         return builder;

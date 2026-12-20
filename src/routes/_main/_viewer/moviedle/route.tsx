@@ -56,7 +56,7 @@ function MediadlePage() {
     const { data: suggestions = [], isFetching, error } = useQuery(mediadleSuggestionsOptions(debouncedSearch));
 
     const pending = makeGuessMutation.isPending || saving;
-    const skipping = makeGuessMutation.variables?.data.guess === SKIP_VAL;
+    const skipping = makeGuessMutation.variables?.data.query === SKIP_VAL;
 
     const isSearching = search.trim() !== debouncedSearch.trim() || isFetching;
     const availableSuggestions = isSearching || error ? [] : suggestions;
@@ -64,7 +64,7 @@ function MediadlePage() {
 
     const handleMutation = (guessValue: string) => {
         if (pending) return;
-        makeGuessMutation.mutate({ data: { guess: guessValue } }, {
+        makeGuessMutation.mutate({ data: { query: guessValue } }, {
             onSuccess: () => {
                 setSearch("");
                 setSearchOpen(false);

@@ -1,20 +1,10 @@
 import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
-import {positiveIntFieldSchema} from "@/lib/schemas/common.schema";
 
 
 export const WCF_MAX_ROUNDS = 30;
 export const WCF_MEDIA_TYPES = [MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GAMES, MediaType.MANGA] as const;
 export type WcfMediaType = (typeof WCF_MEDIA_TYPES)[number];
-
-
-export const mediadleSuggestionsSchema = z.object({
-    query: z.string().trim().min(1),
-});
-
-export const addMediadleGuessSchema = z.object({
-    guess: z.string().trim().min(1),
-});
 
 
 export const startWhichCameFirstRunSchema = z.object({
@@ -24,11 +14,7 @@ export const startWhichCameFirstRunSchema = z.object({
 });
 
 export const answerWhichCameFirstRoundSchema = z.object({
-    runId: positiveIntFieldSchema,
-    roundId: positiveIntFieldSchema,
+    runId: z.number().int().positive(),
+    roundId: z.number().int().positive(),
     selectedSide: z.enum(["left", "right"]),
-});
-
-export const abandonWhichCameFirstRunSchema = z.object({
-    runId: positiveIntFieldSchema,
 });

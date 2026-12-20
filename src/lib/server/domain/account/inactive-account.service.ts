@@ -1,4 +1,4 @@
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {SearchType} from "@/lib/schemas/admin.schema";
 import {WarningFailedPayload, WarningSentPayload} from "@/lib/types/inactive.types";
 import {InactiveAccountRepository} from "@/lib/server/domain/account/inactive-account.repository";
 

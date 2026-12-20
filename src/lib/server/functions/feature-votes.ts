@@ -1,6 +1,7 @@
 import {createServerFn} from "@tanstack/react-start";
 import {getContainer} from "@/lib/server/core/container";
-import {featureIdSchema, postFeatureRequestSchema, postFeatureStatusSchema} from "@/lib/schemas/feature-votes.schema";
+import {strictIdSchema} from "@/lib/schemas/common.schema";
+import {postFeatureRequestSchema, postFeatureStatusSchema} from "@/lib/schemas/feature-votes.schema";
 import {publicAuthMiddleware, requiredAuthAndAdminRoleMiddleware, requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 
 
@@ -26,10 +27,10 @@ export const postCreateFeatureRequest = createServerFn({ method: "POST" })
 
 export const postToggleFeatureVote = createServerFn({ method: "POST" })
     .middleware([requiredAuthMiddleware])
-    .validator(featureIdSchema)
-    .handler(async ({ data: { featureId }, context: { currentUser } }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id }, context: { currentUser } }) => {
         const container = await getContainer();
-        const { voted } = container.services.featureVotes.toggleFeatureVote(featureId, currentUser.id);
+        const { voted } = container.services.featureVotes.toggleFeatureVote(id, currentUser.id);
 
         const unlockedAchievements = voted
             ? await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote")
@@ -50,8 +51,8 @@ export const postAdminUpdateFeatureStatus = createServerFn({ method: "POST" })
 
 export const postAdminDeleteFeatureRequest = createServerFn({ method: "POST" })
     .middleware([requiredAuthAndAdminRoleMiddleware])
-    .validator(featureIdSchema)
-    .handler(async ({ data }) => {
+    .validator(strictIdSchema)
+    .handler(async ({ data: { id } }) => {
         const featureVotesService = await getContainer().then((c) => c.services.featureVotes);
-        featureVotesService.deleteFeatureRequest(data.featureId);
+        featureVotesService.deleteFeatureRequest(id);
     });

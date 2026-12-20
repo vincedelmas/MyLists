@@ -1,15 +1,14 @@
 import authClient from "@/lib/client/auth-client";
 import {KeyRound, ShieldCheck} from "lucide-react";
-import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
 import {toast} from "@/lib/client/components/ui/toast";
 import {Button} from "@/lib/client/components/ui/button";
-import {handleServerFormErrors} from "@/lib/client/forms";
+import {handleServerFormErrors, PASSWORD_FIELD_RULES} from "@/lib/client/forms";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
-import {resetPasswordSchema, tokenSchema} from "@/lib/schemas/auth.schema";
+import {tokenSchema} from "@/lib/schemas/common.schema";
 import {createFileRoute, Link, SearchParamError} from "@tanstack/react-router";
 import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
 
@@ -44,7 +43,6 @@ function ResetPasswordPage() {
     const { token } = Route.useSearch();
     const navigate = Route.useNavigate();
     const form = useForm({
-        resolver: zodResolver(resetPasswordSchema),
         defaultValues: {
             newPassword: "",
             confirmPassword: "",
@@ -86,6 +84,7 @@ function ResetPasswordPage() {
                                     name="newPassword"
                                     placeholder="********"
                                     control={form.control}
+                                    rules={PASSWORD_FIELD_RULES}
                                     id="reset-password-new-password"
                                     disabled={form.formState.isSubmitting}
                                 />
@@ -97,6 +96,10 @@ function ResetPasswordPage() {
                                     label="Confirm Password"
                                     id="reset-password-confirm-password"
                                     disabled={form.formState.isSubmitting}
+                                    rules={{
+                                        required: "The password confirmation is required.",
+                                        validate: (val) => val === form.getValues("newPassword") || "The passwords do not match.",
+                                    }}
                                 />
                             </FieldGroup>
                         </FieldSet>

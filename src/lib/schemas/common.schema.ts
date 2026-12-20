@@ -3,8 +3,20 @@ import {MediaType} from "@/lib/utils/enums";
 import {MAX_IMAGE_BYTES, MAX_MEDIA_FILTER_VALUES, MAX_PAGINATION_PAGE, MEDIA_FILTER_NAME_MAX_LENGTH} from "@/lib/utils/constants";
 
 
-export type SearchType = z.infer<typeof searchTypeSchema>;
 export type SimpleSearch = z.infer<typeof simpleSearchSchema>;
+export type MediaCoverUpdate = z.infer<typeof mediaCoverUpdateSchema>;
+
+
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 15;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+export const HTTP_URL_PROTOCOL = /^https?$/;
+export const YEAR_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const SHARED_LINK_TOKEN_REGEX = /^[A-Za-z0-9_-]{24,64}$/;
+
+const validMediaTypes = new Set<string>(Object.values(MediaType));
+export const isMediaType = (value: unknown): value is MediaType => typeof value === "string" && validMediaTypes.has(value);
 
 
 export const parseRouteParams = <T extends z.ZodType>(schema: T) => ({
@@ -15,21 +27,35 @@ export const parseRouteParams = <T extends z.ZodType>(schema: T) => ({
 });
 
 
-export const USERNAME_MIN_LENGTH = 3;
-export const USERNAME_MAX_LENGTH = 15;
+export const parseIntParam = <TKey extends string>(key: TKey) => ({
+    parse: (params: Record<string, string>): Record<TKey, number> | false => {
+        const value = Number(params[key]);
+        return Number.isInteger(value) && value > 0 ? { [key]: value } as Record<TKey, number> : false;
+    },
+});
 
-export const imageUrlSchema = z.url({ protocol: /^https?$/ }).trim();
 
-export const imageFileSchema = z.file()
-    .min(1, "Choose a non-empty image.")
-    .max(MAX_IMAGE_BYTES, "Image must be 10MB or smaller.");
+export const searchValidator = <TOut extends Record<string, unknown>, TIn = Partial<TOut>>(
+    parse: (raw: Record<string, unknown>) => TOut,
+) => {
+    return {
+        types: undefined as unknown as { input: TIn; output: TOut },
+        parse: (input: unknown): TOut => {
+            const parsed = parse(input && typeof input === "object" ? input as Record<string, unknown> : {});
+            return Object.fromEntries(Object.entries(parsed).filter(([, value]) => value !== undefined)) as TOut;
+        },
+    };
+}
 
-export const emailFieldSchema = z.string().min(1, "Email is required.").pipe(z.email());
 
-export const passwordFieldSchema = z.string()
-    .min(1, "Password is required.")
-    .min(8, "The password is too short (8 min).")
-    .max(128, "The password is too long (128 max).");
+export const activeTabSearch = <const T extends readonly string[]>(values: T, fallback: T[number]) => {
+    return searchValidator<{ activeTab: T[number] }>((search) => ({
+        activeTab: typeof search.activeTab === "string" && values.includes(search.activeTab)
+            ? search.activeTab as T[number]
+            : fallback,
+    }));
+}
+
 
 export const usernameSchema = z.string()
     .trim()
@@ -39,100 +65,46 @@ export const usernameSchema = z.string()
     .regex(/^[a-zA-Z0-9_-]+$/, "Use only letters, numbers, underscores, and hyphens.");
 
 
-export const usernameFieldSchema = z.string();
-export const strictUsernameSchema = z.strictObject({ username: usernameFieldSchema });
-export const baseUsernameSchema = z.looseObject({ username: usernameFieldSchema });
-
-export const mediaTypeFieldSchema = z.enum(MediaType);
-export const positiveIntFieldSchema = z.number().int().positive();
-export const strictIdSchema = z.strictObject({ id: positiveIntFieldSchema });
+export const mediaTypeSchema = z.object({ mediaType: z.enum(MediaType) });
+export const tokenSchema = z.object({ token: z.string().min(1) });
 export const coercedPositiveIntFieldSchema = z.coerce.number().int().positive();
-export const coercedPageFieldSchema = coercedPositiveIntFieldSchema.max(MAX_PAGINATION_PAGE);
-export const optionalSearchFieldSchema = z.string().optional().catch(undefined);
-export const optionalTrimmedSearchFieldSchema = z.string().trim().optional().catch(undefined);
+export const strictIdSchema = z.strictObject({ id: coercedPositiveIntFieldSchema });
+export const querySchema = z.object({ query: z.string().trim().min(1).max(200) });
 export const coercedBooleanFieldSchema = z.preprocess(v => (v === "true" ? true : v === "false" ? false : v), z.boolean());
-export const yearMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM format.");
 export const mediaFilterNamesSchema = z.array(z.string().trim().min(1).max(MEDIA_FILTER_NAME_MAX_LENGTH)).max(MAX_MEDIA_FILTER_VALUES);
 
 
-export const createActiveTabSearchSchema = <TValue extends string>(tabSchema: z.ZodType<TValue, TValue>, fallback: NoInfer<TValue>) => z.object({
-    activeTab: tabSchema.default(() => fallback).catch(() => fallback),
+export const simpleSearchSchema = z.object({
+    search: z.string().trim().optional().catch(undefined),
+    mediaType: z.enum(MediaType).optional().catch(undefined),
+    perPage: coercedPositiveIntFieldSchema.max(50).optional().catch(undefined),
+    page: coercedPositiveIntFieldSchema.max(MAX_PAGINATION_PAGE).optional().catch(undefined),
 });
-
-export const profileSearchSchema = createActiveTabSearchSchema(
-    z.union([z.literal("overview"), mediaTypeFieldSchema]),
-    "overview",
-);
-
-export const mediaTabSearchSchema = createActiveTabSearchSchema(
-    z.union([z.literal("all"), mediaTypeFieldSchema]),
-    "all",
-);
 
 
 export const mediaTypeApiIdSchema = z.object({
-    apiId: z.string(),
-    mediaType: mediaTypeFieldSchema,
+    apiId: z.coerce.string(),
+    mediaType: z.enum(MediaType),
 });
 
+
 export const mediaTypeMediaIdSchema = z.object({
-    mediaType: mediaTypeFieldSchema,
+    mediaType: z.enum(MediaType),
     mediaId: coercedPositiveIntFieldSchema,
 });
 
-export const mediaTypeUsernameSchema = z.object({
-    mediaType: mediaTypeFieldSchema,
-    username: z.string().min(1),
-});
 
-export const paginationSchema = z.object({
-    page: coercedPageFieldSchema.optional().catch(undefined),
-    perPage: coercedPositiveIntFieldSchema.max(50).optional().catch(undefined),
-});
-
-export const simpleSearchSchema = paginationSchema.extend({
-    search: optionalTrimmedSearchFieldSchema,
-});
-
-export const simpleSearchUsernameSchema = simpleSearchSchema.extend({
-    username: usernameFieldSchema,
-});
-
-export const searchTypeSchema = paginationSchema.extend({
-    search: optionalSearchFieldSchema,
-    sortDesc: z.boolean().optional().catch(true),
-    sorting: z.string().optional().catch(undefined),
-    total: coercedPositiveIntFieldSchema.optional().catch(undefined),
-});
-
-
-const refineCoverUpdate = (
-    data: { imageUrl?: string; imageFile?: File; remove?: boolean },
-    ctx: z.RefinementCtx,
-    missingMessage: string,
-) => {
+export const mediaCoverUpdateSchema = mediaTypeMediaIdSchema.extend({
+    remove: coercedBooleanFieldSchema.default(false),
+    imageUrl: z.url({ protocol: HTTP_URL_PROTOCOL }).trim().optional(),
+    imageFile: z.file().min(1, "Choose a non-empty image.").max(MAX_IMAGE_BYTES, "Image must be 10MB or smaller.").optional(),
+}).superRefine((data, ctx) => {
     const addFieldIssues = (message: string) => {
         ctx.addIssue({ code: "custom", message, path: ["imageUrl"] });
         ctx.addIssue({ code: "custom", message, path: ["imageFile"] });
     };
 
-    if (data.remove && (data.imageUrl || data.imageFile)) {
-        addFieldIssues(missingMessage);
-    }
-    if (!data.remove && !data.imageUrl && !data.imageFile) {
-        addFieldIssues(missingMessage);
-    }
-    if (!data.remove && data.imageUrl && data.imageFile) {
-        addFieldIssues("Please, choose only one cover option.");
-    }
-};
-
-export const mediaCoverUpdateBaseSchema = mediaTypeMediaIdSchema.extend({
-    imageUrl: imageUrlSchema.optional(),
-    imageFile: imageFileSchema.optional(),
+    if (data.remove && (data.imageUrl || data.imageFile)) addFieldIssues("Please, choose only one cover option.");
+    if (!data.remove && !data.imageUrl && !data.imageFile) addFieldIssues("Provide an image link or upload a file.");
+    if (!data.remove && data.imageUrl && data.imageFile) addFieldIssues("Please, choose only one cover option.");
 });
-
-export const withCoverUpdateValidation = <TSchema extends z.ZodType<{ imageUrl?: string; imageFile?: File; remove?: boolean }>>(
-    schema: TSchema,
-    missingMessage: string,
-) => schema.superRefine((data, ctx) => refineCoverUpdate(data, ctx, missingMessage));

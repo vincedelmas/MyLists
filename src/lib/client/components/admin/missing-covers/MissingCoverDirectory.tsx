@@ -5,7 +5,7 @@ import {CheckCheck, RefreshCw, SearchX} from "lucide-react";
 import {EmptyState} from "@/lib/client/components/general/EmptyState";
 import {Pagination} from "@/lib/client/components/general/Pagination";
 import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import type {AdminMissingCoversSearch} from "@/lib/schemas/admin.schema";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
 import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
 import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
 import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
@@ -22,7 +22,7 @@ interface MissingCoverDirectoryProps {
     isRefreshing: boolean;
     isRefreshError: boolean;
     data: AdminMissingCoversData;
-    filters: AdminMissingCoversSearch;
+    filters: SimpleSearch;
     onRefresh: () => Promise<unknown>;
 }
 
@@ -78,7 +78,7 @@ export function MissingCoverDirectory({ data, filters, isRefreshing, isRefreshEr
                             value={filters.mediaType ?? "all"}
                             onChange={value => updateFilters({
                                 page: 1,
-                                mediaType: value === "all" ? undefined : value as AdminMissingCoversSearch["mediaType"],
+                                mediaType: value === "all" ? undefined : value as SimpleSearch["mediaType"],
                             })}
                         />
                     </Field>

@@ -1,12 +1,10 @@
 import {useState} from "react";
 import {RefreshCw} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import {loginSchema} from "@/lib/schemas/auth.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
-import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
 import {AuthState, getAuthState} from "@/lib/utils/auth";
-import {handleServerFormErrors} from "@/lib/client/forms";
+import {EMAIL_FIELD_RULES, handleServerFormErrors} from "@/lib/client/forms";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
@@ -29,7 +27,6 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
     const resendMutation = useResendVerificationEmailMutation(`/register?${new URLSearchParams({ redirect: redirectTarget })}`);
 
     const form = useForm({
-        resolver: zodResolver(loginSchema),
         shouldFocusError: false,
         defaultValues: {
             email: "",
@@ -44,7 +41,7 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
         loginMutation.mutate(submitted, {
             onError: (error) => {
                 if (error.code === "EMAIL_NOT_VERIFIED") {
-                    setUnverifiedEmail(submitted.email);
+                    setUnverifiedEmail(submitted.email.trim());
                     return;
                 }
 
@@ -71,6 +68,7 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
                             label="Email"
                             placeholder="Email"
                             control={form.control}
+                            rules={EMAIL_FIELD_RULES}
                             disabled={loginMutation.isPending}
                         />
                         <FormTextField
@@ -79,6 +77,7 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
                             label="Password"
                             control={form.control}
                             placeholder="********"
+                            rules={{ required: "Password is required." }}
                             disabled={loginMutation.isPending}
                             labelAction={passwordResetEnabled ?
                                 <Link to="/forgot-password" className="text-sm underline">

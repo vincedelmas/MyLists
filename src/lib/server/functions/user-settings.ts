@@ -13,16 +13,16 @@ import {saveUploadedImage} from "@/lib/server/core/images/image-saver";
 import {requiredAuthMiddleware} from "@/lib/server/middlewares/authentication";
 import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
 import {formatMyListsJsonExport} from "@/lib/server/domain/imports/mylists-format";
+import {mediaTypeSchema} from "@/lib/schemas/common.schema";
 import {
     deleteAccountSchema,
     DeleteAccountForm,
-    downloadListAsCsvSchema,
     generalSettingsSchema,
     highlightedMediaSearchSchema,
     mediaListSettingsSchema,
     PasswordSettingsForm,
     passwordSettingsSchema,
-    profileCustomizationSettingsSchema
+    profileCustomizationSettingsSchema,
 } from "@/lib/schemas/user-settings.schema";
 
 
@@ -137,10 +137,10 @@ export const postProfileCustomSettings = createServerFn({ method: "POST" })
 
 export const getDownloadListAsCSV = createServerFn({ method: "GET" })
     .middleware([requiredAuthMiddleware])
-    .validator(downloadListAsCsvSchema)
-    .handler(async ({ data: { selectedList }, context: { currentUser } }) => {
+    .validator(mediaTypeSchema)
+    .handler(async ({ data: { mediaType }, context: { currentUser } }) => {
         const container = await getContainer();
-        const mediaService = container.registries.mediaService.get(selectedList);
+        const mediaService = container.registries.mediaService.get(mediaType);
         return mediaService.exportMediaList(currentUser.id);
     });
 

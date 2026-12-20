@@ -1,6 +1,5 @@
 import {Users} from "lucide-react";
-import type {AdminUpdatePayload} from "@/lib/schemas/admin.schema";
-import {searchTypeSchema} from "@/lib/schemas/common.schema";
+import {adminSearchSchema, type AdminUpdatePayload} from "@/lib/schemas/admin.schema";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -14,7 +13,7 @@ import {useAdminImpersonateUserMutation, useAdminUpdateUserMutation} from "@/lib
 
 
 export const Route = createFileRoute("/_admin/admin/users")({
-    validateSearch: searchTypeSchema,
+    validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => ({
         usersQueryOptions: userAdminOptions(search),
@@ -85,7 +84,7 @@ function UserManagementPage() {
                 filters={filters}
                 isPending={isPending}
                 onUpdateUser={updateUser}
-                onImpersonate={user => impersonateMutation.mutate({ data: { userId: user.id } }, {
+                onImpersonate={user => impersonateMutation.mutate({ data: { id: user.id } }, {
                     onSuccess: () => {
                         return completeSignIn(`/profile/${encodeURIComponent(user.name)}`);
                     }

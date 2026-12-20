@@ -4,12 +4,11 @@ import {createFileRoute} from "@tanstack/react-router";
 import {createMiddleware} from "@tanstack/react-start";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/lib/utils/formatting/number";
-import {parseRouteParams} from "@/lib/schemas/common.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {TrackingListView} from "@/lib/client/components/lists/TrackingListView";
 import {CollectionView} from "@/lib/client/components/collections/CollectionView";
 import {DynamicListView} from "@/lib/client/components/dynamic-lists/DynamicListView";
-import {SHARED_LINK_RESPONSE_HEADERS, sharedLinkTokenParamSchema, sharedListSearchSchema} from "@/lib/schemas/shared-links.schema";
+import {parseSharedLinkTokenParam, SHARED_LINK_RESPONSE_HEADERS, validateSharedListSearch} from "@/lib/schemas/shared-links.schema";
 import {sharedListFiltersOptions, sharedListOptions, type SharedListData} from "@/lib/client/react-query/query-options/shared-links.options";
 
 
@@ -32,8 +31,8 @@ const getSharedPageTitle = (data: SharedListData | undefined) => {
 
 export const Route = createFileRoute("/_main/_viewer/share/$token")({
     server: { middleware: [sharedLinkHeadersMiddleware] },
-    params: parseRouteParams(sharedLinkTokenParamSchema),
-    validateSearch: sharedListSearchSchema,
+    params: parseSharedLinkTokenParam,
+    validateSearch: validateSharedListSearch,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
     context: ({ params: { token }, deps: { filters } }) => ({
         sharedListQueryOptions: sharedListOptions(token, filters),

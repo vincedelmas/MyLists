@@ -6,7 +6,7 @@ import type {ExternalMediaProvider} from "@/lib/server/api-providers/interfaces.
 import type {MediaIngestionService} from "@/lib/server/api-providers/media-ingestion.service";
 import {createMediaMatcher, filterImportCandidates} from "@/lib/server/domain/imports/media.matcher";
 import type {UpsertBooksWithDetails} from "@/lib/server/domain/media/books/books.types";
-import {booksFinalListInsertSchema, booksImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
+import {booksImportPayloadSchema} from "@/lib/server/domain/imports/media-import.schemas";
 
 
 export const createBooksMatcher = (booksService: BooksService, booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>, booksIngestion: MediaIngestionService) => {
@@ -77,7 +77,7 @@ export const createBooksMatcher = (booksService: BooksService, booksProvider: Ex
                 else total = (actualPage ?? 0) + redo * customPages;
             }
 
-            return booksFinalListInsertSchema.parse({
+            return {
                 ...payload,
                 redo,
                 total,
@@ -89,7 +89,7 @@ export const createBooksMatcher = (booksService: BooksService, booksProvider: Ex
                 customLanguage,
                 customPublisher,
                 customReleaseDate,
-            });
+            };
         },
     });
 }

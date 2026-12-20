@@ -196,7 +196,7 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
     };
 
     const deleteNotif = async () => {
-        deleteMutation.mutate({ data: { notificationId: notification.id } });
+        deleteMutation.mutate({ data: { id: notification.id } });
     };
 
     return (

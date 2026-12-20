@@ -1,8 +1,7 @@
 import {Radio} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {adminApiMonitoringSchema} from "@/lib/schemas/admin.schema";
-import type {AdminApiMonitoringParams} from "@/lib/schemas/admin.schema";
+import {adminStatsRangeSchema, type AdminStatsRange} from "@/lib/schemas/admin.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {adminApiMonitoringOptions} from "@/lib/client/react-query/query-options/admin.options";
 import {ApiRequestTraffic} from "@/lib/client/components/admin/api-requests/ApiRequestTraffic";
@@ -11,7 +10,7 @@ import {ApiRequestProviders} from "@/lib/client/components/admin/api-requests/Ap
 
 
 export const Route = createFileRoute("/_admin/admin/api-monitoring")({
-    validateSearch: adminApiMonitoringSchema,
+    validateSearch: adminStatsRangeSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => ({
         apiMonitoringQueryOptions: adminApiMonitoringOptions(search),
@@ -45,7 +44,7 @@ function ApiMonitoringPage() {
         providerColors[index % providerColors.length],
     ]));
 
-    const updateFilters = (params: AdminApiMonitoringParams) => {
+    const updateFilters = (params: AdminStatsRange) => {
         void navigate({ search: prev => ({ ...prev, ...params }), resetScroll: false });
     };
 

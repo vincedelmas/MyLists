@@ -1,4 +1,4 @@
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {SearchType} from "@/lib/schemas/admin.schema";
 import {MediaType, PrivacyType} from "@/lib/utils/enums";
 import {formatMonthYear} from "@/lib/utils/formatting/date";
 import {getDbClient} from "@/lib/server/database/async-storage";

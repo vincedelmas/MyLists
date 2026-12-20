@@ -1,8 +1,8 @@
-import * as z from "zod";
 import {MediaType} from "@/lib/utils/enums";
 import {Library, PencilLine} from "lucide-react";
 import {useAuth} from "@/lib/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
+import {searchValidator} from "@/lib/schemas/common.schema";
 import {PageHeader} from "@/lib/client/components/general/PageHeader";
 import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
 import {BooksManualEntryForm} from "@/lib/client/components/media/books/BooksManualEntryForm";
@@ -10,7 +10,7 @@ import {DisabledMediaListNotice} from "@/lib/client/components/media/base/Disabl
 
 
 export const Route = createFileRoute("/_main/_private/add-book")({
-    validateSearch: z.object({ title: z.string().optional() }),
+    validateSearch: searchValidator((raw) => ({ title: typeof raw.title === "string" ? raw.title : undefined })),
     component: AddBookPage,
     head: () => ({
         meta: [{ title: "Add a book - MyLists" }],

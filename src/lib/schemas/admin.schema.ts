@@ -1,29 +1,21 @@
 import * as z from "zod";
-import {PrivacyType, RoleType} from "@/lib/utils/enums";
+import {ImportJobStatus, PrivacyType, RoleType} from "@/lib/utils/enums";
+import {MAX_PAGINATION_PAGE} from "@/lib/utils/constants";
 import {YEAR_RECAP_FIRST_YEAR, yearRecapReleaseModes} from "@/lib/types/year-recap.types";
-import {
-    coercedPageFieldSchema,
-    mediaCoverUpdateBaseSchema,
-    mediaTypeFieldSchema,
-    positiveIntFieldSchema,
-    searchTypeSchema,
-    simpleSearchSchema,
-    withCoverUpdateValidation,
-} from "@/lib/schemas/common.schema";
+import {coercedPositiveIntFieldSchema, simpleSearchSchema} from "@/lib/schemas/common.schema";
 
 
+export type SearchType = z.infer<typeof adminSearchSchema>;
+export type AdminListsSearch = SearchType;
+export type AdminImportsSearch = SearchType;
+export type AdminBookCurationSearch = SearchType;
 export type AdminMergeBooks = z.infer<typeof adminMergeBooksSchema>;
-export type AdminListsSearch = z.infer<typeof adminListsSearchSchema>;
 export type AdminMergeAuthors = z.infer<typeof adminMergeAuthorsSchema>;
-export type AdminUpdatePayload = z.infer<typeof adminUpdatePayloadSchema>;
-export type AdminMissingCoversSearch = z.infer<typeof adminMissingCoversSchema>;
-export type AdminUpdateMediaCover = z.infer<typeof adminUpdateMediaCoverSchema>;
-export type AdminBookCurationSearch = z.infer<typeof adminBookCurationSearchSchema>;
-export type AdminMediaRefreshStatsParams = Partial<z.infer<typeof adminRefreshSchema>>;
-export type AdminApiMonitoringParams = Partial<z.infer<typeof adminApiMonitoringSchema>>;
+export type AdminUpdatePayload = z.infer<typeof adminPostUpdateUserSchema>["payload"];
+export type AdminStatsRange = z.infer<typeof adminStatsRangeSchema>;
 
 
-const adminRefreshRangeSchema = z.enum(["30d", "90d", "1y", "all"]);
+const ADMIN_STATS_RANGE_VALUES = ["24h", "7d", "30d", "90d", "1y", "all"] as const;
 
 
 const refineDistinctMerge = <T>(
@@ -43,30 +35,18 @@ const refineDistinctMerge = <T>(
 };
 
 
-export const adminBookCurationSearchSchema = simpleSearchSchema.extend({
-    view: z.enum(["book-merges", "author-merges", "edits", "catalog"]).default("book-merges").catch("book-merges"),
+export const adminSearchSchema = simpleSearchSchema.extend({
+    sortDesc: z.boolean().optional().catch(true),
+    sorting: z.string().optional().catch(undefined),
+    total: coercedPositiveIntFieldSchema.optional().catch(undefined),
+    status: z.enum(ImportJobStatus).optional().catch(undefined),
+    listType: z.enum(["collections", "dynamic"]).optional().catch(undefined),
+    view: z.enum(["book-merges", "author-merges", "edits", "catalog"]).optional().catch(undefined),
 });
-
-export const adminBookCurationSuggestionIdSchema = z.object({
-    suggestionId: positiveIntFieldSchema,
-});
-
-export const adminListsSearchSchema = searchTypeSchema.extend({
-    listType: z.enum(["collections", "dynamic"]).default("collections").catch("collections"),
-});
-
-export const adminMissingCoversSchema = simpleSearchSchema.extend({
-    mediaType: mediaTypeFieldSchema.optional().catch(undefined),
-});
-
-export const adminUpdateMediaCoverSchema = withCoverUpdateValidation(
-    mediaCoverUpdateBaseSchema,
-    "Provide an image link or upload a file.",
-);
 
 export const adminMergeBooksSchema = z.object({
-    targetBookId: positiveIntFieldSchema,
-    sourceBookIds: z.array(positiveIntFieldSchema).min(1, "Select at least one duplicate book to merge."),
+    targetBookId: z.number().int().positive(),
+    sourceBookIds: z.array(z.number().int().positive()).min(1, "Select at least one duplicate book to merge."),
 }).superRefine((data, ctx) => refineDistinctMerge(
     data.targetBookId,
     data.sourceBookIds,
@@ -88,19 +68,16 @@ export const adminMergeAuthorsSchema = z.object({
     ctx,
 ));
 
-
-const adminUpdatePayloadSchema = z.object({
-    role: z.enum(RoleType).optional(),
-    deleteUser: z.boolean().optional(),
-    emailVerified: z.boolean().optional(),
-    showOnboarding: z.boolean().optional(),
-    privacy: z.enum(PrivacyType).optional(),
-    showUpdateModal: z.boolean().optional(),
-});
-
 export const adminPostUpdateUserSchema = z.object({
-    userId: positiveIntFieldSchema.optional(),
-    payload: adminUpdatePayloadSchema,
+    userId: z.number().int().positive().optional(),
+    payload: z.object({
+        role: z.enum(RoleType).optional(),
+        deleteUser: z.boolean().optional(),
+        emailVerified: z.boolean().optional(),
+        showOnboarding: z.boolean().optional(),
+        privacy: z.enum(PrivacyType).optional(),
+        showUpdateModal: z.boolean().optional(),
+    }),
 });
 
 export const adminUpdateYearRecapReleaseSchema = z.object({
@@ -117,13 +94,9 @@ export const adminDeleteArchivedTaskSchema = z.object({
     taskId: z.string().optional(),
 });
 
-export const adminRefreshSchema = z.object({
-    recentPage: coercedPageFieldSchema.default(1).catch(1),
-    topRange: adminRefreshRangeSchema.default("all").catch("all"),
-    dailyRange: adminRefreshRangeSchema.default("30d").catch("30d"),
-});
-
-export const adminApiMonitoringSchema = z.object({
-    range: z.enum(["24h", "7d", "30d", "90d", "all"]).default("30d").catch("30d"),
-    dailyRange: z.enum(["7d", "30d", "90d", "all"]).default("30d").catch("30d"),
+export const adminStatsRangeSchema = z.object({
+    recentPage: coercedPositiveIntFieldSchema.max(MAX_PAGINATION_PAGE).optional().catch(undefined),
+    range: z.enum(ADMIN_STATS_RANGE_VALUES).optional().catch(undefined),
+    topRange: z.enum(ADMIN_STATS_RANGE_VALUES).optional().catch(undefined),
+    dailyRange: z.enum(ADMIN_STATS_RANGE_VALUES).optional().catch(undefined),
 });

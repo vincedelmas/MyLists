@@ -5,13 +5,9 @@ import {queryOptions} from "@tanstack/react-query";
 import {MediaCategory, MediaType} from "@/lib/utils/enums";
 import {getTrendsMedia} from "@/lib/server/functions/trends";
 import type {MediaFilterSearchSource} from "@/lib/types/media-list.types";
-import {getMediaListSearchFilters} from "@/lib/server/functions/media-lists";
-import {getCollectionSearchFilters} from "@/lib/server/functions/collections";
-import {getSharedListSearchFilters} from "@/lib/server/functions/shared-links";
+import {getMediaListSearchFilters, getScopedMediaFilterSearch} from "@/lib/server/functions/media-lists";
 import {getReleaseCalendarMedia} from "@/lib/server/functions/release-calendar";
-import {getDynamicListSearchFilters} from "@/lib/server/functions/dynamic-lists";
 import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
-import {getMonthlyActivityFilterSearch} from "@/lib/server/functions/user-monthly-activity";
 import {
     checkGameHltb,
     getGameCompatiblePlatforms,
@@ -51,36 +47,9 @@ export const mediaDetailsOptions = (mediaType: MediaType, mediaId: number) => qu
 
 export const mediaFilterSearchOptions = (source: MediaFilterSearchSource, mediaType: MediaType, field: MediaMetadataFilterKey, query: string) => queryOptions({
     queryKey: ["mediaFilterSearch", source, mediaType, field, query],
-    queryFn: () => {
-        const data = { mediaType, field, query };
-
-        if (source.type === "tracking") {
-            return getMediaListSearchFilters({ data: { ...data, username: source.username } });
-        }
-
-        if (source.type === "dynamicList") {
-            return getDynamicListSearchFilters({ data: { ...data, id: source.listId } });
-        }
-
-        if (source.type === "shared") {
-            return getSharedListSearchFilters({ data: { ...data, token: source.token } });
-        }
-
-        if (source.type === "activity") {
-            return getMonthlyActivityFilterSearch({
-                data: {
-                    ...data,
-                    view: source.view,
-                    year: source.year,
-                    month: source.month,
-                    username: source.username,
-                    hiddenOnly: source.hiddenOnly,
-                },
-            });
-        }
-
-        return getCollectionSearchFilters({ data: { ...data, collectionId: source.collectionId, library: source.library } });
-    },
+    queryFn: () => source.type === "tracking"
+        ? getMediaListSearchFilters({ data: { mediaType, field, query, username: source.username } })
+        : getScopedMediaFilterSearch({ data: { mediaType, field, query, source } }),
 });
 
 

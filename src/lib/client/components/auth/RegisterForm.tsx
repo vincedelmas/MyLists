@@ -1,7 +1,5 @@
-import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
-import {registerSchema} from "@/lib/schemas/auth.schema";
-import {handleServerFormErrors} from "@/lib/client/forms";
+import {EMAIL_FIELD_RULES, handleServerFormErrors, PASSWORD_FIELD_RULES, USERNAME_FIELD_RULES} from "@/lib/client/forms";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
@@ -18,7 +16,6 @@ interface RegisterFormProps {
 export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested }: RegisterFormProps) => {
     const mutation = useEmailRegistrationMutation(verificationCallbackURL);
     const form = useForm({
-        resolver: zodResolver(registerSchema),
         shouldFocusError: false,
         defaultValues: {
             email: "",
@@ -41,7 +38,7 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
                 handleServerFormErrors(form, error);
             },
             onSuccess: async () => {
-                await onVerificationRequested(submitted.email);
+                await onVerificationRequested(submitted.email.trim());
             },
         });
     });
@@ -56,6 +53,7 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
                             label="Username"
                             control={form.control}
                             placeholder="Username"
+                            rules={USERNAME_FIELD_RULES}
                             disabled={mutation.isPending}
                         />
                         <FormTextField
@@ -64,6 +62,7 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
                             label="Email"
                             autoComplete="email"
                             control={form.control}
+                            rules={EMAIL_FIELD_RULES}
                             disabled={mutation.isPending}
                             placeholder="john.doe@example.com"
                         />
@@ -74,6 +73,7 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
                             control={form.control}
                             placeholder="********"
                             autoComplete="new-password"
+                            rules={PASSWORD_FIELD_RULES}
                             disabled={mutation.isPending}
                         />
                         <FormTextField
@@ -84,6 +84,10 @@ export const RegisterForm = ({ verificationCallbackURL, onVerificationRequested 
                             label="Confirm Password"
                             autoComplete="new-password"
                             disabled={mutation.isPending}
+                            rules={{
+                                required: "The password confirmation is required.",
+                                validate: (val) => val === form.getValues("password") || "The passwords do not match.",
+                            }}
                         />
                     </FieldGroup>
                 </FieldSet>

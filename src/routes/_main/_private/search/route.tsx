@@ -15,8 +15,8 @@ import {navSearchOptions} from "@/lib/client/react-query/query-options";
 import {
     type AdvancedSearchFilters,
     cleanAdvancedSearchFilters,
-    globalSearchSchema,
     validateAdvancedSearch,
+    validateGlobalSearch,
 } from "@/lib/schemas/search.schema";
 import {FormError} from "@/lib/client/components/forms/FormError";
 import {useSearchAnalytics} from "@/lib/client/hooks/use-search-analytics";
@@ -32,7 +32,7 @@ import {MediaCard, MediaCardDetails, MediaCardFooter, MediaCardMeta, MediaCardTi
 
 
 export const Route = createFileRoute("/_main/_private/search")({
-    validateSearch: globalSearchSchema,
+    validateSearch: validateGlobalSearch,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ deps: { search } }) => {
         const { query = "", page = 1, apiProvider = ApiProviderType.TMDB, advancedFilters } = search;

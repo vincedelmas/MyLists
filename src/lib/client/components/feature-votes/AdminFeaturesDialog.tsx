@@ -76,7 +76,7 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
             description: "The request and all of its votes will be permanently deleted.",
         })) return;
 
-        deleteFeatureMutation.mutate({ data: { featureId } }, {
+        deleteFeatureMutation.mutate({ data: { id: featureId } }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
             },

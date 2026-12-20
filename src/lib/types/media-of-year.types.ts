@@ -3,6 +3,7 @@ import type {MediaType, RatingSystemType} from "@/lib/utils/enums";
 
 export const MEDIA_OF_YEAR_MAX_ITEMS = 6;
 export const MEDIA_OF_YEAR_MIN_YEAR = 1900;
+export const MEDIA_OF_YEAR_MAX_YEAR = 2100;
 export const MEDIA_OF_YEAR_BLURB_MAX_LENGTH = 160;
 
 

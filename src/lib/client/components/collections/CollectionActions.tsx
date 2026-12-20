@@ -78,7 +78,7 @@ export const CollectionActions = ({ collection, capabilities, fromCommunity, isS
                             confirmLabel: "Delete collection",
                             description: "This collection will be permanently deleted.",
                             onConfirm: () => {
-                                return deleteMutation.mutateAsync({ data: { collectionId: collection.id } });
+                                return deleteMutation.mutateAsync({ data: { id: collection.id } });
                             },
                         })) {
                             return;

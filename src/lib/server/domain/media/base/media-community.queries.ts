@@ -1,5 +1,5 @@
 import type {InferSelectModel} from "drizzle-orm";
-import type {SearchType} from "@/lib/schemas/common.schema";
+import type {SimpleSearch} from "@/lib/schemas/common.schema";
 import {SocialState} from "@/lib/utils/enums";
 import {getDbClient} from "@/lib/server/database/async-storage";
 import {resolvePagination} from "@/lib/server/database/pagination";
@@ -15,7 +15,7 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
     const { tables: { listTable }, communityActivity: { aggregates } } = definition.repository;
 
     return {
-        async getMediaCommunityActivity(actor: Actor, mediaId: number, search: SearchType) {
+        async getMediaCommunityActivity(actor: Actor, mediaId: number, search: SimpleSearch) {
             const totalRedo = aggregates.totalRedo ?? sql<number>`0`;
             const totalPlaytime = aggregates.totalPlaytime ?? sql<number>`0`;
 

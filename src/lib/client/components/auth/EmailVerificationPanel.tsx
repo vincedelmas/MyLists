@@ -1,9 +1,8 @@
 import {useForm} from "react-hook-form";
 import {Link} from "@tanstack/react-router";
-import {zodResolver} from "@hookform/resolvers/zod";
+import {EMAIL_FIELD_RULES} from "@/lib/client/forms";
 import {Badge} from "@/lib/client/components/ui/badge";
 import {buttonVariants} from "@/lib/client/components/ui/button";
-import {forgotPasswordSchema} from "@/lib/schemas/auth.schema";
 import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
 import {FormTextField} from "@/lib/client/components/forms/FormTextField";
 import {ClockAlert, MailCheck, RefreshCw, ShieldAlert} from "lucide-react";
@@ -55,7 +54,6 @@ export const EmailVerificationPanel = ({ status, redirect, defaultEmail, verific
 
     const mutation = useResendVerificationEmailMutation(verificationCallbackURL);
     const form = useForm({
-        resolver: zodResolver(forgotPasswordSchema),
         defaultValues: { email: defaultEmail || "" },
     });
 
@@ -99,6 +97,7 @@ export const EmailVerificationPanel = ({ status, redirect, defaultEmail, verific
                                 autoComplete="email"
                                 label="Account email"
                                 control={form.control}
+                                rules={EMAIL_FIELD_RULES}
                                 disabled={mutation.isPending}
                                 placeholder="john.doe@example.com"
                             />

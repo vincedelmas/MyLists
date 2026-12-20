@@ -114,7 +114,7 @@ export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingList
                 itemLabel={capitalize(mediaType)}
                 total={results.pagination.totalItems}
                 totalPages={results.pagination.totalPages}
-                onRemove={(key, scope) => void handleFilterChange(browse.removeFilter(key, scope))}
+                onRemove={({ library: _lib, mediaType: _mt, ...patch }) => void handleFilterChange(patch)}
             />
 
             {results.items.length === 0 ?

@@ -1,7 +1,15 @@
 import * as z from "zod";
 import {MediaType, Status} from "@/lib/utils/enums";
-import {MAX_ACTIVITY_YEAR, MEDIA_RATING_MAX, MEDIA_RATING_MIN, MIN_ACTIVITY_YEAR} from "@/lib/utils/constants";
 import {coercedBooleanFieldSchema, mediaFilterNamesSchema} from "@/lib/schemas/common.schema";
+import {
+    DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
+    DYNAMIC_LIST_MIN_RELATIVE_MONTHS,
+    MAX_ACTIVITY_YEAR,
+    MEDIA_FILTER_NAME_MAX_LENGTH,
+    MEDIA_RATING_MAX,
+    MEDIA_RATING_MIN,
+    MIN_ACTIVITY_YEAR,
+} from "@/lib/utils/constants";
 import {
     ALL_MEDIA_TYPES,
     getMediaDefinition,
@@ -11,32 +19,36 @@ import {
 } from "@/lib/media-definitions/definition.registry";
 
 
-type MediaFilterSchema = z.core.SomeType & { optional(): z.core.SomeType };
-type RangeFilterValues = { minRating?: number; maxRating?: number; minReleaseYear?: number; maxReleaseYear?: number };
+type RelativeMonthsFilter = { monthsAgo: number };
+type RangeFilterValues = {
+    minRating?: number;
+    maxRating?: number;
+    minReleaseYear?: number;
+    maxReleaseYear?: number;
+    addedBefore?: RelativeMonthsFilter;
+    addedWithin?: RelativeMonthsFilter;
+};
 
 
 export type MediaFilterMatch = z.infer<typeof mediaFilterMatchSchema>;
 export type MediaActivityFilter = z.infer<typeof mediaActivityFilterSchema>;
-export type MediaCommonFilterKey = keyof typeof commonMediaFilters;
-export type MediaCommonFilters = { [Key in MediaCommonFilterKey]?: z.infer<(typeof commonMediaFilters)[Key]> };
+export type MediaCommonFilters = { [Key in keyof typeof commonMediaFilters]?: z.infer<(typeof commonMediaFilters)[Key]> };
 export type ScopedMediaFilters = z.infer<typeof scopedMediaFiltersSchema>;
-export type ScopedMediaFieldKey = "genres" | MediaMetadataFilterKey;
-export type ScopedMediaMatchMap = Partial<Record<ScopedMediaFieldKey, MediaFilterMatch>>;
-export type ScopedMediaArrayFilterKey = "tags" | "genres" | MediaMetadataFilterKey;
 
 export type ScopedMediaFilterValues = MediaMetadataFilters & {
     tags?: string[];
     genres?: string[];
     tagsMatch?: MediaFilterMatch;
-    match?: ScopedMediaMatchMap;
+    match?: Partial<Record<"genres" | MediaMetadataFilterKey, MediaFilterMatch>>;
 };
 
 
 const RATING_RANGE_ERROR = `Enter a rating between ${MEDIA_RATING_MIN} and ${MEDIA_RATING_MAX}.`;
 const RELEASE_YEAR_ERROR = "Enter a valid year (1–9999).";
+const RELATIVE_MONTHS_ERROR = `Enter whole months between ${DYNAMIC_LIST_MIN_RELATIVE_MONTHS} and ${DYNAMIC_LIST_MAX_RELATIVE_MONTHS}.`;
 
 
-const strictNumericCoerce = <T extends z.ZodType>(schema: T) => z.preprocess(value => {
+const strictNumericCoerce = <T extends z.ZodType<number>>(schema: T): z.ZodType<number> => z.preprocess(value => {
     if (typeof value === "string") {
         const trimmed = value.trim();
         if (trimmed === "") return Number.NaN;
@@ -47,18 +59,35 @@ const strictNumericCoerce = <T extends z.ZodType>(schema: T) => z.preprocess(val
 }, schema);
 
 
-export const mediaRatingFilterSchema = z.number({ error: RATING_RANGE_ERROR })
+const mediaRatingFilterSchema = z.number({ error: RATING_RANGE_ERROR })
     .min(MEDIA_RATING_MIN, RATING_RANGE_ERROR)
     .max(MEDIA_RATING_MAX, RATING_RANGE_ERROR);
 
-
-export const mediaReleaseYearValueSchema = z.number({ error: RELEASE_YEAR_ERROR })
+const mediaReleaseYearValueSchema = z.number({ error: RELEASE_YEAR_ERROR })
     .int(RELEASE_YEAR_ERROR)
     .min(1, RELEASE_YEAR_ERROR)
     .max(9999, RELEASE_YEAR_ERROR);
 
+const relativeMonthsValueSchema = z.number({ error: RELATIVE_MONTHS_ERROR })
+    .int(RELATIVE_MONTHS_ERROR)
+    .min(DYNAMIC_LIST_MIN_RELATIVE_MONTHS, RELATIVE_MONTHS_ERROR)
+    .max(DYNAMIC_LIST_MAX_RELATIVE_MONTHS, RELATIVE_MONTHS_ERROR);
 
-const mediaReleaseYearSchema = strictNumericCoerce(mediaReleaseYearValueSchema);
+const mediaStatusListSchema = z.array(z.enum(Status))
+    .min(1)
+    .max(Object.keys(Status).length)
+    .refine(statuses => new Set(statuses).size === statuses.length, "Choose each status once.");
+
+const activityMonthSchema = z.string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM format.")
+    .refine(
+        value => Number(value.slice(0, 4)) >= MIN_ACTIVITY_YEAR,
+        `Use a month from ${MIN_ACTIVITY_YEAR} onward.`,
+    );
+
+const activityYearValueSchema = z.number().int().min(MIN_ACTIVITY_YEAR).max(MAX_ACTIVITY_YEAR);
+
+const mediaFilterMatchSchema = z.enum(["any", "all"]);
 
 
 export const withMediaRangeRefinements = <TSchema extends z.ZodType<RangeFilterValues>>(schema: TSchema) => schema
@@ -66,15 +95,9 @@ export const withMediaRangeRefinements = <TSchema extends z.ZodType<RangeFilterV
         message: "Minimum rating cannot exceed maximum rating.", path: ["maxRating"],
     }).refine(v => v.minReleaseYear === undefined || v.maxReleaseYear === undefined || v.minReleaseYear <= v.maxReleaseYear, {
         message: "First release year cannot exceed last release year.", path: ["maxReleaseYear"],
+    }).refine(v => !v.addedBefore || !v.addedWithin || v.addedBefore.monthsAgo < v.addedWithin.monthsAgo, {
+        message: "The added-before age must be shorter than the added-within period.", path: ["addedWithin"],
     });
-
-
-export const mediaRangeFilterSchema = withMediaRangeRefinements(z.strictObject({
-    minRating: mediaRatingFilterSchema.optional(),
-    maxRating: mediaRatingFilterSchema.optional(),
-    minReleaseYear: mediaReleaseYearValueSchema.optional(),
-    maxReleaseYear: mediaReleaseYearValueSchema.optional(),
-}));
 
 
 export const sanitizeMediaRangeFilters = <T extends RangeFilterValues>(filters: T): T => ({
@@ -85,98 +108,97 @@ export const sanitizeMediaRangeFilters = <T extends RangeFilterValues>(filters: 
     ...(filters.minReleaseYear !== undefined && filters.maxReleaseYear !== undefined && filters.minReleaseYear > filters.maxReleaseYear && {
         minReleaseYear: undefined, maxReleaseYear: undefined,
     }),
+    ...(filters.addedBefore && filters.addedWithin && filters.addedBefore.monthsAgo >= filters.addedWithin.monthsAgo && {
+        addedBefore: undefined, addedWithin: undefined,
+    }),
 });
 
 
-export const mediaStatusListSchema = z.array(z.enum(Status))
-    .max(Object.keys(Status).length)
-    .refine(statuses => new Set(statuses).size === statuses.length, "Choose each status once.");
+const buildCommonMediaFilters = (coerce: boolean) => {
+    const bool: z.ZodType<boolean> = coerce ? coercedBooleanFieldSchema : z.boolean();
+    const num = <T extends z.ZodType<number>>(schema: T): z.ZodType<number> => (coerce ? strictNumericCoerce(schema) : schema);
 
-
-const activityMonthSchema = z.string()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM format.")
-    .refine(
-        value => Number(value.slice(0, 4)) >= MIN_ACTIVITY_YEAR,
-        `Use a month from ${MIN_ACTIVITY_YEAR} onward.`,
-    );
-
-
-const activityYearValueSchema = z.number().int().min(MIN_ACTIVITY_YEAR).max(MAX_ACTIVITY_YEAR);
-
-
-const createMediaActivityFilterSchema = <TYear extends z.ZodType<number>>(yearSchema: TYear) => z.strictObject({
-    endMonth: activityMonthSchema.optional().describe("Inclusive upper YYYY-MM activity month bound."),
-    startMonth: activityMonthSchema.optional().describe("Inclusive lower YYYY-MM activity month bound."),
-    year: yearSchema.optional().describe("Inclusive calendar year based on recorded non-hidden activity."),
-})
-    .refine(v => v.year === undefined || (v.startMonth === undefined && v.endMonth === undefined), {
-        message: "Choose either a year or a month range.", path: ["year"],
-    }).refine(v => !v.startMonth || !v.endMonth || v.startMonth <= v.endMonth, {
-        message: "Start month must be on or before end month.", path: ["endMonth"],
+    const months = z.strictObject({
+        monthsAgo: num(relativeMonthsValueSchema)
+            .describe("Rolling UTC calendar-month cutoff with month ends clamped; unknown dates are excluded."),
     });
 
+    const activity = z.strictObject({
+        endMonth: activityMonthSchema.optional().describe("Inclusive upper YYYY-MM activity month bound."),
+        startMonth: activityMonthSchema.optional().describe("Inclusive lower YYYY-MM activity month bound."),
+        year: num(activityYearValueSchema).optional().describe("Inclusive calendar year based on recorded non-hidden activity."),
+    })
+        .refine(v => v.year === undefined || (v.startMonth === undefined && v.endMonth === undefined), {
+            message: "Choose either a year or a month range.", path: ["year"],
+        }).refine(v => !v.startMonth || !v.endMonth || v.startMonth <= v.endMonth, {
+            message: "Start month must be on or before end month.", path: ["endMonth"],
+        });
 
-export const mediaFilterMatchSchema = z.enum(["any", "all"]);
-
-export const mediaActivityFilterSchema = createMediaActivityFilterSchema(strictNumericCoerce(activityYearValueSchema));
-
-export const strictMediaActivityFilterSchema = createMediaActivityFilterSchema(activityYearValueSchema);
-
-
-export const commonMediaFilters = {
-    search: z.string(),
-    status: mediaStatusListSchema,
-    comment: coercedBooleanFieldSchema,
-    favorite: coercedBooleanFieldSchema,
-    activity: mediaActivityFilterSchema,
-    minReleaseYear: mediaReleaseYearSchema,
-    maxReleaseYear: mediaReleaseYearSchema,
-    minRating: strictNumericCoerce(mediaRatingFilterSchema),
-    maxRating: strictNumericCoerce(mediaRatingFilterSchema),
-};
-
-
-export const PERSONAL_COMMON_FILTER_KEYS = [
-    "status", "favorite", "comment", "minRating", "maxRating", "activity",
-] as const satisfies readonly MediaCommonFilterKey[];
-
-
-export const createMediaFiltersSchema = <const TSchemas extends Readonly<Record<string, MediaFilterSchema>>>(schemas: TSchemas) => {
-    const shape = Object.fromEntries(
-        Object.entries(schemas).map(([key, schema]) => [key, schema.optional()]),
-    ) as unknown as {
-        [Key in keyof TSchemas]: z.ZodOptional<TSchemas[Key]>;
+    return {
+        search: (coerce ? z.string() : z.string().trim().min(1).max(MEDIA_FILTER_NAME_MAX_LENGTH))
+            .describe("Case-insensitive literal substring of the catalog title."),
+        status: mediaStatusListSchema
+            .describe("Match any selected status; omit for any status."),
+        rated: bool.describe("Whether a user rating is set; zero counts as rated."),
+        comment: bool.describe("Whether the entry has a nonblank user comment."),
+        favorite: bool,
+        activity,
+        addedBefore: months.describe("Added before the cutoff, regardless of time spent in the current status."),
+        addedWithin: months.describe("Added at or after the cutoff, regardless of time spent in the current status."),
+        updatedBefore: months.describe("Last updated before the cutoff."),
+        minReleaseYear: num(mediaReleaseYearValueSchema).describe("Inclusive lower release-year bound; unknown release dates are excluded."),
+        maxReleaseYear: num(mediaReleaseYearValueSchema).describe("Inclusive upper release-year bound; unknown release dates are excluded."),
+        minRating: num(mediaRatingFilterSchema),
+        maxRating: num(mediaRatingFilterSchema),
     };
-
-    return z.strictObject(shape);
 };
 
 
-export const createScopedMediaTypeMapSchema = <const TSchema extends z.ZodType>(build: (mediaType: MediaType) => TSchema) => {
-    const shape = Object.fromEntries(
-        ALL_MEDIA_TYPES.map(mediaType => [mediaType, build(mediaType).optional()]),
-    ) as Record<MediaType, z.ZodOptional<TSchema>>;
+export const commonMediaFilters = buildCommonMediaFilters(true);
+export const strictCommonMediaFilters = buildCommonMediaFilters(false);
+export const mediaActivityFilterSchema = commonMediaFilters.activity;
 
-    return z.strictObject(shape);
-};
+export const mediaRangeFilterSchema = withMediaRangeRefinements(z.strictObject({
+    minRating: mediaRatingFilterSchema,
+    maxRating: mediaRatingFilterSchema,
+    minReleaseYear: mediaReleaseYearValueSchema,
+    maxReleaseYear: mediaReleaseYearValueSchema,
+}).partial());
+
+export const mediaRollingDateFilterSchema = withMediaRangeRefinements(z.strictObject({
+    addedBefore: commonMediaFilters.addedBefore,
+    addedWithin: commonMediaFilters.addedWithin,
+    updatedBefore: commonMediaFilters.updatedBefore,
+}).partial());
 
 
-const createScopedMediaFiltersSchema = <Type extends MediaType>(mediaType: Type) => {
+const PERSONAL_COMMON_FILTER_KEYS = [
+    "status", "favorite", "rated", "comment", "minRating", "maxRating", "activity", "addedBefore", "addedWithin", "updatedBefore",
+] as const satisfies readonly (keyof MediaCommonFilters)[];
+
+export const CLEARED_PERSONAL_COMMON_FILTERS = Object
+    .fromEntries(PERSONAL_COMMON_FILTER_KEYS.map(key => [key, undefined])) as Record<(typeof PERSONAL_COMMON_FILTER_KEYS)[number], undefined>;
+
+
+const buildScopedMediaEntry = (mediaType: MediaType) => {
     const { metadata } = getMediaDefinition(mediaType).filters;
-    const matchKeys: ScopedMediaFieldKey[] = ["genres", ...getMultiValueMediaFilterKeys(mediaType)];
-    const matchSchema = z.strictObject(Object.fromEntries(matchKeys.map(key => [key, mediaFilterMatchSchema.optional()])));
+    const matchKeys = ["genres", ...getMultiValueMediaFilterKeys(mediaType)];
+    const match = z.strictObject(
+        Object.fromEntries(matchKeys.map(key => [key, mediaFilterMatchSchema])),
+    ).partial();
 
-    return createMediaFiltersSchema({
+    return z.strictObject({
         ...metadata,
-        match: matchSchema,
-        tags: mediaFilterNamesSchema,
+        match,
         genres: mediaFilterNamesSchema,
+        tags: mediaFilterNamesSchema,
         tagsMatch: mediaFilterMatchSchema,
-    });
+    }).partial();
 };
 
-
-export const scopedMediaFiltersSchema = createScopedMediaTypeMapSchema(createScopedMediaFiltersSchema);
+export const scopedMediaFiltersSchema = z.strictObject(
+    Object.fromEntries(ALL_MEDIA_TYPES.map(mediaType => [mediaType, buildScopedMediaEntry(mediaType)])) as Record<MediaType, ReturnType<typeof buildScopedMediaEntry>>,
+).partial();
 
 
 export const getPersonalMetadataKeys = (mediaType: MediaType): Set<string> => {

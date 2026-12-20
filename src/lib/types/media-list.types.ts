@@ -8,14 +8,14 @@ import type {MediaMetadataFilterKey} from "@/lib/media-definitions/definition.re
 type MediaMetadataFilterOptions = Partial<Record<MediaMetadataFilterKey, NameObj[]>>;
 
 
-export type ScopedMediaFilterOptions<TagOption extends NameObj = NameObj> = Partial<Record<MediaType, MediaMetadataFilterOptions
-    & { genres?: NameObj[]; tags?: TagOption[] }>>;
+type ScopedMediaFilterOptions = Partial<Record<MediaType, MediaMetadataFilterOptions
+    & { genres?: NameObj[]; tags?: NameObj[] }>>;
 
 
-export type BrowseFilterOptions<TagOption extends NameObj = NameObj> = {
+export type BrowseFilterOptions = {
     mediaTypes?: MediaType[];
     activityYears?: number[];
-    mediaFilters: ScopedMediaFilterOptions<TagOption>;
+    mediaFilters: ScopedMediaFilterOptions;
 };
 
 

@@ -1,6 +1,4 @@
 import {describe, expect, it} from "vitest";
-
-
 import {DYNAMIC_LIST_PRESETS} from "@/lib/utils/dynamic-lists/presets";
 import {dynamicListPreviewSchema, dynamicListSpecSchema} from "./dynamic-lists.schema";
 
@@ -8,7 +6,7 @@ import {dynamicListPreviewSchema, dynamicListSpecSchema} from "./dynamic-lists.s
 describe("untrusted dynamic list specifications", () => {
     const spec = DYNAMIC_LIST_PRESETS[0];
 
-it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
+    it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
         for (const candidate of [
             { ...spec, userId: 2 },
             { ...spec, sql: "SELECT * FROM user" },
@@ -19,22 +17,23 @@ it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
         expect(dynamicListPreviewSchema.safeParse({ spec, userId: 2 }).success).toBe(false);
     });
 
-    it("bounds titles and accepts only distinct positive tag IDs", () => {
+    it("bounds titles, rejects empty statuses, and validates scoped tag names", () => {
         for (const title of ["", "  ", "x".repeat(101)]) {
             expect(dynamicListSpecSchema.safeParse({ ...spec, title }).success).toBe(false);
         }
-        for (const tags of [[0], [-1], [1.5], ["cozy"], [1, 1], Array.from({ length: 21 }, (_, i) => i + 1)]) {
-            expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { mediaFilters: { movies: { tagRules: [{ tags }] } } } }).success).toBe(false);
+        expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { status: [] } }).success).toBe(false);
+        for (const tags of [[""], ["  "], ["x".repeat(101)], [1], Array.from({ length: 21 }, (_, i) => `tag-${i}`)]) {
+            expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { mediaFilters: { movies: { tags } } } }).success).toBe(false);
         }
     });
 
     it("accepts scoped media facets and rejects unsupported or unbounded metadata", () => {
         expect(dynamicListSpecSchema.parse({ ...spec, filters: { mediaFilters: {
-            movies: { actors: ["  Actor  "], directors: ["Director"], langs: ["en"] },
+            movies: { actors: ["  Actor  "], directors: ["Director"], langs: ["en"], tags: ["cozy"] },
             books: { authors: ["Author"] }, games: { companies: ["Studio"], platforms: ["PC"] },
             series: { creators: ["Creator"], networks: ["Network"], langs: ["en"], countries: ["US"] },
             manga: { publishers: ["Publisher"] },
-        } } })).toMatchObject({ filters: { mediaFilters: { movies: { actors: ["Actor"] } } } });
+        } } })).toMatchObject({ filters: { mediaFilters: { movies: { actors: ["Actor"], tags: ["cozy"] } } } });
 
         for (const mediaFilters of [
             { books: { actors: ["Actor"] } }, { movies: { platforms: ["PC"] } },
@@ -59,5 +58,4 @@ it("rejects ownership overrides, raw SQL and unknown nested fields", () => {
             expect(dynamicListSpecSchema.safeParse({ ...spec, filters: { activity } }).success).toBe(false);
         }
     });
-
 });

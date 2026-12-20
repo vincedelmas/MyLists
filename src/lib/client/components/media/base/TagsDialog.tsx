@@ -21,7 +21,7 @@ import {MembershipSearchInput} from "@/lib/client/components/media/base/Membersh
 import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
 import {useEditTagMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
 import {MembershipDialogContent} from "@/lib/client/components/media/base/MembershipDialogContent";
-import {renameTagInScopedFilters} from "@/lib/client/components/media/browse/media-filter.utils";
+import {mergeScopedMediaFilter} from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 interface TagsDialogProps {
@@ -65,8 +65,11 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
 
     const syncTagInUrl = (oldName: string, newName?: string) => {
         const currentSearch = router.state.location.search as { mediaFilters?: ScopedMediaFilters };
-        const nextScoped = renameTagInScopedFilters(currentSearch.mediaFilters, mediaType, oldName, newName);
-        if (nextScoped === currentSearch.mediaFilters) return;
+        const currentTags = currentSearch.mediaFilters?.[mediaType]?.tags;
+        if (!currentTags?.includes(oldName)) return;
+
+        const nextTags = currentTags.flatMap(name => (name === oldName ? (newName ? [newName] : []) : [name]));
+        const nextScoped = mergeScopedMediaFilter(currentSearch.mediaFilters, mediaType, { tags: nextTags });
 
         void router.navigate({
             replace: true,

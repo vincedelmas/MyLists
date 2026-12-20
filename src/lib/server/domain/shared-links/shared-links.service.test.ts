@@ -219,30 +219,23 @@ describe("shared links service & persistence", () => {
     });
 
     it("scopes active media types and redacts inactive list rules and tags on shared dynamic lists", async () => {
-        const gameTag = dbContext.db.insert(schema.mediaTags).values({
-            userId: 1,
-            name: "Secret Backlog",
-            mediaType: MediaType.GAMES,
-        }).returning({ id: schema.mediaTags.id }).get();
-
-        const movieTag = dbContext.db.insert(schema.mediaTags).values({
-            userId: 1,
-            name: "Sci-Fi Picks",
-            mediaType: MediaType.MOVIES,
-        }).returning({ id: schema.mediaTags.id }).get();
+        dbContext.db.insert(schema.mediaTags).values([
+            { userId: 1, name: "Secret Backlog", mediaType: MediaType.GAMES },
+            { userId: 1, name: "Sci-Fi Picks", mediaType: MediaType.MOVIES },
+        ]).run();
 
         const moviesOnlyView = dynamicListsRepository.create(1, {
             ...dynamicSpec,
             mediaTypes: [MediaType.MOVIES],
-            filters: { mediaFilters: { [MediaType.MOVIES]: { tagRules: [{ tags: [movieTag.id] }] } } },
+            filters: { mediaFilters: { [MediaType.MOVIES]: { tags: ["Sci-Fi Picks"] } } },
         });
         const mixedView = dynamicListsRepository.create(1, {
             ...dynamicSpec,
             mediaTypes: "all",
             filters: {
                 mediaFilters: {
-                    [MediaType.MOVIES]: { tagRules: [{ tags: [movieTag.id] }] },
-                    [MediaType.GAMES]: { tagRules: [{ tags: [gameTag.id] }] },
+                    [MediaType.MOVIES]: { tags: ["Sci-Fi Picks"] },
+                    [MediaType.GAMES]: { tags: ["Secret Backlog"] },
                 },
             },
         });
@@ -266,7 +259,7 @@ describe("shared links service & persistence", () => {
         });
         expect(excludedSearch).toEqual([]);
 
-        // Deactivating Games must redact its rules and tag names from shared dynamic lists
+        // Deactivating Games must redact its rules and tags from shared dynamic lists
         dbContext.db.update(schema.userMediaSettings)
             .set({ active: false })
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.GAMES)))
@@ -277,9 +270,7 @@ describe("shared links service & persistence", () => {
         if (mixedRes.kind === "dynamic") {
             expect(mixedRes.activeMediaTypes).toEqual([MediaType.MOVIES]);
             expect(mixedRes.view.spec.filters.mediaFilters?.[MediaType.GAMES]).toBeUndefined();
-            expect(mixedRes.view.spec.filters.mediaFilters?.[MediaType.MOVIES]).toBeDefined();
-            expect(mixedRes.view.tagNames[gameTag.id]).toBeUndefined();
-            expect(mixedRes.view.tagNames[movieTag.id]).toBe("Sci-Fi Picks");
+            expect(mixedRes.view.spec.filters.mediaFilters?.[MediaType.MOVIES]).toEqual({ tags: ["Sci-Fi Picks"] });
         }
     });
 });

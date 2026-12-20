@@ -1,13 +1,129 @@
 import {cn} from "@/lib/utils/classnames";
 import type {ReactNode} from "react";
-import {Check, ChevronLeft, X} from "lucide-react";
-import {Input} from "@/lib/client/components/ui/input";
+import type {MediaType} from "@/lib/utils/enums";
+import {capitalize} from "@/lib/utils/formatting/text";
+import {Check, ChevronLeft, ChevronRight, X} from "lucide-react";
+import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
-import {normalizeActivityFilter} from "@/lib/utils/media/activity";
-import {useSyncedDraft} from "@/lib/client/hooks/use-synced-draft";
-import {Field, FieldError, FieldLabel} from "@/lib/client/components/ui/field";
-import {getActivityYearOptions} from "@/lib/client/components/media/browse/media-filter.utils";
-import {mediaActivityFilterSchema, type MediaActivityFilter} from "@/lib/schemas/media-filters.schema";
+import {Spinner} from "@/lib/client/components/ui/spinner";
+import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
+import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
+import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
+
+
+export const FilterOptionsError = ({ noun, onRetry }: { noun: string; onRetry?: () => void }) => (
+    <div className="p-2.5 max-sm:p-4">
+        <Alert variant="destructive">
+            <AlertDescription className="flex items-center justify-between gap-2 text-xs max-sm:text-sm">
+                <span>Couldn’t load {noun}.</span>
+                {onRetry &&
+                    <Button type="button" variant="ghost" size="xs" onClick={onRetry} className="max-sm:h-9 max-sm:px-3 max-sm:text-sm">
+                        Retry
+                    </Button>
+                }
+            </AlertDescription>
+        </Alert>
+    </div>
+);
+
+
+export const FilterAsyncView = ({ label, noun, dotColor, error, onBack, onClose, onRetry }: {
+    noun: string;
+    label: string;
+    error: boolean;
+    dotColor?: string;
+    onBack: () => void;
+    onClose?: () => void;
+    onRetry?: () => void;
+}) => (
+    <div className="flex min-h-0 flex-1 flex-col">
+        <FilterPanelHeader label={label} onClose={onClose} dotColor={dotColor} onBack={onBack}/>
+        {error ?
+            <FilterOptionsError noun={noun} onRetry={onRetry}/>
+            :
+            <div role="status" className="flex flex-1 items-center justify-center py-14">
+                <Spinner className="size-6 max-sm:size-8"/>
+            </div>
+        }
+    </div>
+);
+
+
+export const FilterMediaTypePicker = ({ mediaTypes, value, getCount, onChange }: {
+    value: MediaType;
+    mediaTypes: readonly MediaType[];
+    getCount: (type: MediaType) => number;
+    onChange: (type: MediaType) => void;
+}) => (
+    <>
+        <span className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1.5 max-sm:text-xs">
+            Scoped by media type
+        </span>
+        <ToggleGroup
+            size="sm"
+            variant="brand"
+            value={[value]}
+            aria-label="Filter media type"
+            className="grid w-full grid-cols-2 gap-1 px-1 pb-1.5 max-sm:gap-2 max-sm:px-0 max-sm:pb-2"
+            onValueChange={vals => vals[0] && onChange(vals[0] as MediaType)}
+        >
+            {mediaTypes.map(type => {
+                const count = getCount(type);
+                return (
+                    <ToggleGroupItem
+                        key={type}
+                        value={type}
+                        aria-label={`${capitalize(type)} filters`}
+                        className="h-7 min-w-0 justify-start gap-1.5 rounded-md border-border/70 px-2 text-xs font-medium hover:bg-muted/50 hover:text-foreground aria-pressed:border-brand/45 aria-pressed:bg-brand/10 aria-pressed:text-foreground max-sm:h-11 max-sm:gap-2 max-sm:rounded-lg max-sm:px-3 max-sm:text-sm"
+                    >
+                        <MainThemeIcon type={type} className="size-3.5 max-sm:size-4"/>
+                        <span className="truncate capitalize">{type}</span>
+                        {count > 0 && <FilterCountBadge className="ml-auto">{count}</FilterCountBadge>}
+                    </ToggleGroupItem>
+                );
+            })}
+        </ToggleGroup>
+    </>
+);
+
+
+export const FilterCountBadge = ({ children, className }: { children: ReactNode; className?: string }) => (
+    <Badge
+        variant="secondary"
+        className={cn(
+            "h-auto border-0 bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-brand " +
+            "max-sm:px-2 max-sm:py-0.5 max-sm:text-xs",
+            className,
+        )}
+    >
+        {children}
+    </Badge>
+);
+
+
+export const FilterMenuRow = ({ label, hint, icon, badge, onClick }: {
+    label: string;
+    hint?: string;
+    icon: ReactNode;
+    badge?: ReactNode;
+    onClick: () => void;
+}) => (
+    <button
+        type="button"
+        onClick={onClick}
+        className="flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-md px-2 text-left text-xs transition-colors hover:bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:h-12 max-sm:gap-3 max-sm:rounded-lg max-sm:px-3 max-sm:text-base"
+    >
+        <span className="flex min-w-0 items-center gap-2 max-sm:gap-3 [&_svg]:size-3.5 [&_svg]:shrink-0 max-sm:[&_svg]:size-5">
+            {icon}
+            <span className="truncate font-medium text-foreground">{label}</span>
+            {hint && <span className="truncate text-[11px] text-muted-foreground max-sm:text-xs">{hint}</span>}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 max-sm:gap-2">
+            {badge}
+            <ChevronRight className="size-3.5 text-muted-foreground max-sm:size-5"/>
+        </span>
+    </button>
+);
 
 
 interface FilterOptionRowProps {
@@ -130,14 +246,15 @@ export const FilterOptionRow = (props: FilterOptionRowProps) => {
 
 
 type FilterPanelHeaderProps = {
-    onClose: () => void;
+    onClose?: () => void;
+    trailing?: ReactNode;
 } & (
     | { label: string; onBack: () => void; dotColor?: string; children?: never }
     | { children: ReactNode; label?: never; onBack?: never; dotColor?: never }
     );
 
 
-export const FilterPanelHeader = ({ label, dotColor, onBack, onClose, children }: FilterPanelHeaderProps) => (
+export const FilterPanelHeader = ({ label, dotColor, onBack, onClose, trailing, children }: FilterPanelHeaderProps) => (
     <div className={cn(
         "flex shrink-0 items-center justify-between gap-2 border-b border-border/70 py-1.5 max-sm:py-2.5",
         onBack ? "px-2 max-sm:px-3" : "px-3 max-sm:px-4",
@@ -165,16 +282,19 @@ export const FilterPanelHeader = ({ label, dotColor, onBack, onClose, children }
             :
             children
         }
-        <Button
-            type="button"
-            size="icon-xs"
-            variant="ghost"
-            onClick={onClose}
-            aria-label="Close filters"
-            className="shrink-0 text-muted-foreground hover:text-foreground max-sm:size-10"
-        >
-            <X className="size-3.5 max-sm:size-5"/>
-        </Button>
+        {onClose ?
+            <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                onClick={onClose}
+                aria-label="Close filters"
+                className="shrink-0 text-muted-foreground hover:text-foreground max-sm:size-10"
+            >
+                <X className="size-3.5 max-sm:size-5"/>
+            </Button>
+            : trailing
+        }
     </div>
 );
 
@@ -209,151 +329,4 @@ export const PopoverResetFooter = ({ leading, hasActive, onReset }: PopoverReset
             }
         </div>
     );
-};
-
-
-interface ActivityMonthInputsProps {
-    id: string;
-    endMonth: string;
-    compact?: boolean;
-    endError?: string;
-    disabled?: boolean;
-    startMonth: string;
-    startError?: string;
-    onChange: (next: { startMonth: string; endMonth: string }) => void;
-}
-
-
-export const ActivityMonthInputs = (props: ActivityMonthInputsProps) => {
-    const { id, disabled, startMonth, endMonth, onChange, endError, startError, compact = false } = props;
-
-    const fields: { key: string; label: string; value: string; error?: string; onUpdate: (value: string) => void }[] = [{
-        key: "start",
-        label: "From",
-        value: startMonth,
-        error: startError,
-        onUpdate: (value: string) => onChange({ startMonth: value, endMonth }),
-    }, {
-        key: "end",
-        label: "To",
-        value: endMonth,
-        error: endError,
-        onUpdate: (value: string) => onChange({ startMonth, endMonth: value }),
-    }];
-
-    return (
-        <div className={cn("grid gap-2", compact ? "grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3" : "grid-cols-1 gap-3 @sm/field-group:grid-cols-2")}>
-            {fields.map(field =>
-                <Field key={field.key} data-invalid={!!field.error}>
-                    <FieldLabel
-                        htmlFor={`${id}-${field.key}`}
-                        className={cn(compact ? "text-[11px] max-sm:text-sm" : "text-xs", "text-muted-foreground")}
-                    >
-                        {field.label}
-                    </FieldLabel>
-                    <Input
-                        type="month"
-                        value={field.value}
-                        disabled={disabled}
-                        id={`${id}-${field.key}`}
-                        aria-invalid={!!field.error}
-                        onChange={ev => field.onUpdate(ev.target.value)}
-                        className={compact ? "h-8 text-xs max-sm:h-11 max-sm:text-base" : "max-sm:h-11"}
-                    />
-                    {field.error && <FieldError>{field.error}</FieldError>}
-                </Field>
-            )}
-        </div>
-    );
-};
-
-
-interface ActivityFilterStateOptions {
-    commitInvalid?: boolean;
-    value?: MediaActivityFilter;
-    availableYears?: readonly number[];
-    onChange: (next: MediaActivityFilter | undefined) => void;
-}
-
-
-export const useActivityFilterState = ({ value, availableYears = [], commitInvalid = false, onChange }: ActivityFilterStateOptions) => {
-    const hasMonthRange = Boolean(value?.startMonth || value?.endMonth);
-    const committedKey = `${value?.year ?? ""}|${value?.startMonth ?? ""}|${value?.endMonth ?? ""}`;
-
-    const { draft, setDraft } = useSyncedDraft(committedKey, () => ({
-        showCustom: hasMonthRange,
-        endMonth: value?.endMonth ?? "",
-        startMonth: value?.startMonth ?? "",
-    }));
-
-    const years = getActivityYearOptions(availableYears, value?.year);
-    const customActive = draft.showCustom || hasMonthRange;
-
-    const parsed = customActive && (draft.startMonth || draft.endMonth)
-        ? mediaActivityFilterSchema.safeParse({
-            ...(draft.startMonth && { startMonth: draft.startMonth }),
-            ...(draft.endMonth && { endMonth: draft.endMonth }),
-        })
-        : null;
-
-    const endMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "endMonth")?.message : undefined;
-    const startMonthError = parsed && !parsed.success ? parsed.error.issues.find(i => i.path[0] === "startMonth")?.message : undefined;
-
-    const applyMonths = (startMonth: string, endMonth: string) => {
-        const next = normalizeActivityFilter({
-            ...(startMonth && { startMonth }),
-            ...(endMonth && { endMonth }),
-        });
-
-        if (!next) {
-            setDraft({ showCustom: true, startMonth, endMonth }, "||");
-            onChange(undefined);
-            return;
-        }
-
-        const validated = mediaActivityFilterSchema.safeParse(next);
-        if (validated.success) {
-            const nextKey = `|${validated.data.startMonth ?? ""}|${validated.data.endMonth ?? ""}`;
-            setDraft({ showCustom: true, startMonth, endMonth }, nextKey);
-            onChange(validated.data);
-            return;
-        }
-
-        if (commitInvalid) {
-            const nextKey = `|${startMonth}|${endMonth}`;
-            setDraft({ showCustom: true, startMonth, endMonth }, nextKey);
-            onChange(next);
-            return;
-        }
-
-        setDraft({ showCustom: true, startMonth, endMonth });
-    };
-
-    const selectYear = (year: number | undefined) => {
-        setDraft({ showCustom: false, startMonth: "", endMonth: "" }, `${year ?? ""}||`);
-        onChange(year !== undefined ? { year } : undefined);
-    };
-
-    const reset = () => selectYear(undefined);
-
-    const openCustomRange = () => {
-        if (customActive) return;
-        setDraft({ showCustom: true, startMonth: "", endMonth: "" }, "||");
-        if (value?.year !== undefined) onChange(undefined);
-    };
-
-    const toggleCustomRange = () => (customActive ? reset() : openCustomRange());
-
-    return {
-        years,
-        draft,
-        reset,
-        selectYear,
-        customActive,
-        endMonthError,
-        openCustomRange,
-        startMonthError,
-        toggleCustomRange,
-        updateMonths: ({ startMonth, endMonth }: { startMonth: string; endMonth: string }) => applyMonths(startMonth, endMonth),
-    };
 };

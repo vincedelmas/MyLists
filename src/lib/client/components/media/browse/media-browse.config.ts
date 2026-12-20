@@ -12,8 +12,16 @@ export const ACTIVITY_KIND_OPTIONS: readonly { value: ActivityKind; label: strin
 
 
 export const PERSONAL_FLAG_FILTERS = [
-    { key: "favorite", field: "Favorites", label: "Favorites only", pillLabel: "Favorites" },
-    { key: "comment", field: "Comments", label: "Has comment", pillLabel: "Has comment" },
+    { key: "favorite", field: "Favorites", yes: "Only", no: "Exclude", trueLabel: "Favorites only", falseLabel: "Exclude favorites" },
+    { key: "rated", field: "Rating state", yes: "Rated", no: "Unrated", trueLabel: "Rated", falseLabel: "Unrated" },
+    { key: "comment", field: "Comments", yes: "With note", no: "None", trueLabel: "With note", falseLabel: "Without comment" },
+] as const;
+
+
+export const ROLLING_DATE_FILTERS = [
+    { key: "addedBefore", label: "Added more than … months ago", placeholder: "e.g. 6", field: "Added", operator: "older than", suffix: " ago" },
+    { key: "addedWithin", label: "Added within … months", placeholder: "e.g. 1", field: "Added", operator: "within", suffix: "" },
+    { key: "updatedBefore", label: "Not updated for … months", placeholder: "e.g. 3", field: "Idle", operator: "for over", suffix: "" },
 ] as const;
 
 

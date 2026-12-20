@@ -1,67 +1,63 @@
 import {cn} from "@/lib/utils/classnames";
 import {useState, type ReactNode} from "react";
 import {getThemeColor} from "@/lib/client/theme";
-import {MediaType, Status} from "@/lib/utils/enums";
+import type {MediaType} from "@/lib/utils/enums";
 import {capitalize} from "@/lib/utils/formatting/text";
-import {Badge} from "@/lib/client/components/ui/badge";
 import {Button} from "@/lib/client/components/ui/button";
-import {Spinner} from "@/lib/client/components/ui/spinner";
 import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
 import {isActivityFilterActive} from "@/lib/utils/media/activity";
 import {Sheet, SheetContent} from "@/lib/client/components/ui/sheet";
 import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
-import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
 import type {MediaBrowseFilters} from "@/lib/schemas/media-browse.schema";
-import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
 import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/lib/types/media-list.types";
-import {stripPersonalScopedFilters, type ScopedMediaFieldKey, type ScopedMediaFilterValues} from "@/lib/schemas/media-filters.schema";
+import {
+    CLEARED_PERSONAL_COMMON_FILTERS,
+    stripPersonalScopedFilters,
+    type ScopedMediaFilterValues,
+} from "@/lib/schemas/media-filters.schema";
 import {isMultiValueMediaFilter, type MediaMetadataFilterKey} from "@/lib/media-definitions/definition.registry";
-import {CalendarDays, ChevronRight, Flag, Layers3, ListFilter, Plus, SlidersHorizontal, Star, Tag} from "lucide-react";
-import {getAvailableMediaStatuses, PERSONAL_FLAG_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
-import {ActivityView, RangeView, SearchFacetView, StaticFacetView} from "@/lib/client/components/media/browse/MediaBrowseFilterViews";
-import {FilterOptionRow, FilterPanelHeader, PopoverResetFooter} from "@/lib/client/components/media/browse/FilterPrimitives";
+import {CalendarDays, Clock3, Flag, Layers3, ListFilter, Plus, SlidersHorizontal, Star, Tag} from "lucide-react";
+import {PERSONAL_FLAG_FILTERS, ROLLING_DATE_FILTERS} from "@/lib/client/components/media/browse/media-browse.config";
+import {
+    ActivityView,
+    FlagsView,
+    RangeView,
+    RollingDatesView,
+    SearchFacetView,
+    StaticFacetView,
+    StatusView,
+} from "@/lib/client/components/media/browse/MediaBrowseFilterViews";
+import {
+    FilterAsyncView,
+    FilterCountBadge,
+    FilterMediaTypePicker,
+    FilterMenuRow,
+    FilterOptionsError,
+    FilterPanelHeader,
+} from "@/lib/client/components/media/browse/FilterPrimitives";
 import {
     type AdvancedBrowseFilters,
-    CLEARED_PERSONAL_COMMON_FILTERS,
     countAdvancedBrowseFilters,
     countScopedMediaFilters,
     getMediaFilterDefinitions,
     mergeScopedMediaFilter,
     pickAdvancedBrowseFilters,
-    removeMediaBrowseFilter,
     scopeMediaFiltersToTypes,
-    updateScopedFieldMatch,
-    type MediaBrowseFilterKey,
-    type MediaBrowseFilterScope,
 } from "@/lib/client/components/media/browse/media-filter.utils";
 
 
 type FilterFacetField = "tags" | "genres" | MediaMetadataFilterKey;
 
 
-type FilterPopoverView =
+export type FilterMenuView =
     | { view: "menu" }
     | { view: "status" }
     | { view: "flags" }
     | { view: "activity" }
     | { view: "range" }
+    | { view: "rolling" }
     | { view: "facet"; mediaType: MediaType; field: FilterFacetField };
-
-
-const FilterCountBadge = ({ children, className }: { children: ReactNode; className?: string }) => (
-    <Badge
-        variant="secondary"
-        className={cn(
-            "h-auto border-0 bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-brand " +
-            "max-sm:px-2 max-sm:py-0.5 max-sm:text-xs",
-            className,
-        )}
-    >
-        {children}
-    </Badge>
-);
 
 
 interface UseBrowseFiltersOptions<TFilters extends MediaBrowseFilters & { hideCommon?: boolean }> {
@@ -93,57 +89,29 @@ export const useBrowseFilters = <TFilters extends MediaBrowseFilters & { hideCom
     };
 
     const activeCount = countAdvancedBrowseFilters(scopedFilters, { includeStatus, personal, allowHideCommon });
-    const removeFilter = (key: MediaBrowseFilterKey, scope?: MediaBrowseFilterScope) => {
-        return removeMediaBrowseFilter(scopedFilters, key, scope);
-    };
 
     return {
         open,
         setOpen,
         activeCount,
-        removeFilter,
         scopedFilters,
     };
 };
 
 
-const MenuRow = ({ label, hint, icon, badge, onClick }: {
-    label: string;
-    hint?: string;
-    icon: ReactNode;
-    badge?: ReactNode;
-    onClick: () => void;
-}) => (
-    <button
-        type="button"
-        onClick={onClick}
-        className="flex h-8 w-full shrink-0 items-center justify-between gap-2 rounded-md px-2 text-left text-xs
-        transition-colors hover:bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring
-        max-sm:h-12 max-sm:gap-3 max-sm:rounded-lg max-sm:px-3 max-sm:text-base"
-    >
-        <span className="flex min-w-0 items-center gap-2 max-sm:gap-3 [&_svg]:size-3.5 [&_svg]:shrink-0 max-sm:[&_svg]:size-5">
-            {icon}
-            <span className="truncate font-medium text-foreground">{label}</span>
-            {hint && <span className="truncate text-[11px] text-muted-foreground max-sm:text-xs">{hint}</span>}
-        </span>
-        <span className="flex shrink-0 items-center gap-1 max-sm:gap-2">
-            {badge}
-            <ChevronRight className="size-3.5 text-muted-foreground max-sm:size-5"/>
-        </span>
-    </button>
-);
-
-
 interface MediaBrowseFilterMenuProps {
-    open: boolean;
+    open?: boolean;
     personal: boolean;
     activeCount?: number;
     isPending?: boolean;
     error?: Error | null;
     onRetry?: () => void;
+    mode?: "popover" | "docked";
+    view?: FilterMenuView;
+    onViewChange?: (view: FilterMenuView) => void;
     allowHideCommon?: boolean;
     showActivityFilter?: boolean;
-    onOpenChange: (open: boolean) => void;
+    onOpenChange?: (open: boolean) => void;
     searchSource: MediaFilterSearchSource;
     filters: MediaBrowseFilters & { hideCommon?: boolean };
     options: BrowseFilterOptions & { mediaTypes: readonly MediaType[] };
@@ -153,15 +121,25 @@ interface MediaBrowseFilterMenuProps {
 
 export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
     const {
-        open, onOpenChange, personal, activeCount = 0, isPending = false, error, onRetry,
+        open = true, onOpenChange, personal, activeCount = 0, isPending = false, error, onRetry,
+        mode = "popover", view: controlledView, onViewChange,
         allowHideCommon = false, showActivityFilter = true, options, searchSource, filters, onApply,
     } = props;
 
+    const isDocked = mode === "docked";
     const isMobile = useBreakpoint("sm");
     const { mediaTypes } = options;
-    const [view, setView] = useState<FilterPopoverView>({ view: "menu" });
+    const [uncontrolledView, setUncontrolledView] = useState<FilterMenuView>({ view: "menu" });
+    const view = controlledView ?? uncontrolledView;
+    const setView = onViewChange ?? setUncontrolledView;
+
     const [selectedMenuType, setSelectedMenuType] = useState<MediaType | undefined>(mediaTypes[0]);
-    const activeMenuType = selectedMenuType && mediaTypes.includes(selectedMenuType) ? selectedMenuType : mediaTypes[0];
+    const viewMediaType = view.view === "facet" ? view.mediaType : undefined;
+    const activeMenuType = viewMediaType && mediaTypes.includes(viewMediaType)
+        ? viewMediaType
+        : selectedMenuType && mediaTypes.includes(selectedMenuType)
+            ? selectedMenuType
+            : mediaTypes[0];
 
     const isMulti = mediaTypes.length > 1;
     const advancedFilters = pickAdvancedBrowseFilters(filters);
@@ -172,9 +150,9 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
     const hasLoadedOptions = Object.keys(options.mediaFilters ?? {}).length > 0;
     const isFatalError = Boolean(error) && !hasLoadedOptions;
 
-    const close = () => {
+    const close = isDocked ? undefined : () => {
         setView({ view: "menu" });
-        onOpenChange(false);
+        onOpenChange?.(false);
     };
 
     const backToMenu = (mediaType?: MediaType) => {
@@ -184,24 +162,9 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
         setView({ view: "menu" });
     };
 
-    const renderOptionsError = (noun: string) => (
-        <div className="p-2.5 max-sm:p-4">
-            <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-2 text-xs max-sm:text-sm">
-                    <span>Couldn’t load {noun}.</span>
-                    {onRetry &&
-                        <Button type="button" variant="ghost" size="xs" onClick={onRetry} className="max-sm:h-9 max-sm:px-3 max-sm:text-sm">
-                            Retry
-                        </Button>
-                    }
-                </AlertDescription>
-            </Alert>
-        </div>
-    );
-
     const handleOpenChange = (nextOpen: boolean, details?: { reason?: string; event?: Event; cancel?: () => void }) => {
         if (nextOpen) {
-            onOpenChange(true);
+            onOpenChange?.(true);
             return;
         }
         if (details?.reason === "escape-key" && details.event?.defaultPrevented) {
@@ -215,7 +178,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                 return;
             }
         }
-        close();
+        close?.();
     };
 
     const updateScoped = (mediaType: MediaType, patch: Parameters<typeof mergeScopedMediaFilter>[2]) => {
@@ -224,34 +187,40 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
         });
     };
 
-    const resolveEffectiveView = (view: FilterPopoverView): FilterPopoverView => {
-        if ((view.view === "status" || view.view === "flags") && !personal) return { view: "menu" };
-        if (view.view === "activity" && !hasActivitySection) return { view: "menu" };
+    const resolveEffectiveView = (currentView: FilterMenuView): FilterMenuView => {
+        if ((currentView.view === "status" || currentView.view === "flags" || currentView.view === "rolling") && !personal) {
+            return { view: "menu" };
+        }
+        if (currentView.view === "activity" && !hasActivitySection) return { view: "menu" };
 
-        if (view.view === "facet") {
-            if (!mediaTypes.includes(view.mediaType)) return { view: "menu" };
-            if (view.field === "tags" && !personal) return { view: "menu" };
-            if (view.field !== "tags" && view.field !== "genres") {
-                const metaDef = getMediaFilterDefinitions(view.mediaType).find(def => def.key === view.field);
+        if (currentView.view === "facet") {
+            if (!mediaTypes.includes(currentView.mediaType)) return { view: "menu" };
+            if (currentView.field === "tags" && !personal) return { view: "menu" };
+            if (currentView.field !== "tags" && currentView.field !== "genres") {
+                const metaDef = getMediaFilterDefinitions(currentView.mediaType).find(def => def.key === currentView.field);
                 if (!metaDef || (metaDef.personal && !personal)) return { view: "menu" };
             }
         }
 
-        return view;
+        return currentView;
     };
 
     const renderCount = (count?: number) => count ? <FilterCountBadge>{count}</FilterCountBadge> : undefined;
 
     const renderBody = (): ReactNode => {
-        if (!open) return null;
+        if (!isDocked && !open) return null;
         const currentView = resolveEffectiveView(view);
 
         if (currentView.view === "menu") {
-            const flagsCount = PERSONAL_FLAG_FILTERS.filter(row => advancedFilters[row.key] === true).length
+            const flagsCount = PERSONAL_FLAG_FILTERS.filter(row => advancedFilters[row.key] !== undefined).length
                 + Number(allowHideCommon && !!advancedFilters.hideCommon);
 
             const rangeCount = Number(personal && (advancedFilters.minRating !== undefined || advancedFilters.maxRating !== undefined))
                 + Number(advancedFilters.minReleaseYear !== undefined || advancedFilters.maxReleaseYear !== undefined);
+
+            const rollingCount = personal
+                ? ROLLING_DATE_FILTERS.filter(row => advancedFilters[row.key] !== undefined).length
+                : 0;
 
             const activityActive = hasActivitySection && isActivityFilterActive(advancedFilters.activity);
             const scoped: ScopedMediaFilterValues = activeMenuType ? (advancedFilters.mediaFilters?.[activeMenuType] ?? {}) : {};
@@ -265,9 +234,14 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                 ...(allowHideCommon ? ["comparison"] : []),
             ].join(", ");
 
+            const rollingHint = [...new Set(ROLLING_DATE_FILTERS.map(row => row.field.toLowerCase()))].join(", ");
+
             return (
                 <div className="flex min-h-0 flex-1 flex-col">
-                    <FilterPanelHeader onClose={close}>
+                    <FilterPanelHeader
+                        onClose={close}
+                        trailing={isDocked ? <span className="text-[11px] text-muted-foreground">Live rules</span> : undefined}
+                    >
                         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground max-sm:gap-2 max-sm:text-base">
                             <ListFilter className="size-3.5 text-brand max-sm:size-5"/>
                             <span>Filter by…</span>
@@ -299,7 +273,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                         </div>
                     </FilterPanelHeader>
 
-                    {isFatalError && renderOptionsError("filter options")}
+                    {isFatalError && <FilterOptionsError noun="filter options" onRetry={onRetry}/>}
 
                     <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:gap-1 max-sm:p-3">
                         {isMulti &&
@@ -310,7 +284,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                         }
 
                         {personal &&
-                            <MenuRow
+                            <FilterMenuRow
                                 label="Status"
                                 badge={renderCount(advancedFilters.status?.length)}
                                 onClick={() => setView({ view: "status" })}
@@ -319,7 +293,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                         }
 
                         {personal &&
-                            <MenuRow
+                            <FilterMenuRow
                                 label="Flags"
                                 hint={flagsHint}
                                 badge={renderCount(flagsCount)}
@@ -328,8 +302,25 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                             />
                         }
 
+                        <FilterMenuRow
+                            badge={renderCount(rangeCount)}
+                            icon={<Star className="text-rating"/>}
+                            onClick={() => setView({ view: "range" })}
+                            label={personal ? "Rating & release year" : "Release year"}
+                        />
+
+                        {personal &&
+                            <FilterMenuRow
+                                label="Rolling dates"
+                                hint={rollingHint}
+                                badge={renderCount(rollingCount)}
+                                icon={<Clock3 className="text-brand"/>}
+                                onClick={() => setView({ view: "rolling" })}
+                            />
+                        }
+
                         {hasActivitySection &&
-                            <MenuRow
+                            <FilterMenuRow
                                 label="Activity"
                                 icon={<CalendarDays className="text-info"/>}
                                 onClick={() => setView({ view: "activity" })}
@@ -342,54 +333,20 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                             />
                         }
 
-                        <MenuRow
-                            badge={renderCount(rangeCount)}
-                            icon={<Star className="text-rating"/>}
-                            onClick={() => setView({ view: "range" })}
-                            label={personal ? "Rating & release year" : "Release year"}
-                        />
-
                         {activeMenuType &&
                             <>
                                 <div className="my-1 border-t border-border/60 max-sm:my-2"/>
                                 {isMulti &&
-                                    <>
-                                        <span
-                                            className="px-2 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground max-sm:px-3 max-sm:pt-2 max-sm:pb-1.5 max-sm:text-xs">
-                                            Scoped by media type
-                                        </span>
-                                        <ToggleGroup
-                                            size="sm"
-                                            variant="brand"
-                                            value={[activeMenuType]}
-                                            aria-label="Filter media type"
-                                            className="grid w-full grid-cols-2 gap-1 px-1 pb-1.5 max-sm:gap-2 max-sm:px-0 max-sm:pb-2"
-                                            onValueChange={vals => vals[0] && setSelectedMenuType(vals[0] as MediaType)}
-                                        >
-                                            {mediaTypes.map(type => {
-                                                const count = countScopedMediaFilters(advancedFilters.mediaFilters?.[type]);
-                                                return (
-                                                    <ToggleGroupItem
-                                                        key={type}
-                                                        value={type}
-                                                        aria-label={`${capitalize(type)} filters`}
-                                                        className="h-7 min-w-0 justify-start gap-1.5 rounded-md border-border/70 px-2 text-xs
-                                                        font-medium hover:bg-muted/50 hover:text-foreground aria-pressed:border-brand/45
-                                                        aria-pressed:bg-brand/10 aria-pressed:text-foreground
-                                                        max-sm:h-11 max-sm:gap-2 max-sm:rounded-lg max-sm:px-3 max-sm:text-sm"
-                                                    >
-                                                        <MainThemeIcon type={type} className="size-3.5 max-sm:size-4"/>
-                                                        <span className="truncate capitalize">{type}</span>
-                                                        {count > 0 && <FilterCountBadge className="ml-auto">{count}</FilterCountBadge>}
-                                                    </ToggleGroupItem>
-                                                );
-                                            })}
-                                        </ToggleGroup>
-                                    </>
+                                    <FilterMediaTypePicker
+                                        value={activeMenuType}
+                                        mediaTypes={mediaTypes}
+                                        onChange={setSelectedMenuType}
+                                        getCount={type => countScopedMediaFilters(advancedFilters.mediaFilters?.[type])}
+                                    />
                                 }
 
                                 {personal &&
-                                    <MenuRow
+                                    <FilterMenuRow
                                         badge={renderCount(scoped.tags?.length)}
                                         icon={<Tag className="text-brand"/>}
                                         label={isMulti ? `${typeLabel} tags` : "Tags"}
@@ -397,7 +354,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                     />
                                 }
 
-                                <MenuRow
+                                <FilterMenuRow
                                     badge={renderCount(scoped.genres?.length)}
                                     label={isMulti ? `${typeLabel} genres` : "Genres"}
                                     icon={<Layers3 className="text-muted-foreground"/>}
@@ -414,7 +371,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                                     }
 
                                     return (
-                                        <MenuRow
+                                        <FilterMenuRow
                                             key={def.key}
                                             badge={renderCount(count)}
                                             icon={<SlidersHorizontal className="text-muted-foreground"/>}
@@ -431,78 +388,37 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
         }
 
         if (currentView.view === "status") {
-            const selectedStatuses = advancedFilters.status ?? [];
-            const items = [...new Set([...getAvailableMediaStatuses(mediaTypes), ...selectedStatuses])];
-
-            const toggleStatus = (status: Status) => {
-                const next = selectedStatuses.includes(status)
-                    ? selectedStatuses.filter(s => s !== status)
-                    : [...selectedStatuses, status];
-                void onApply({ status: next.length ? next : undefined });
-            };
-
             return (
-                <div className="flex min-h-0 flex-1 flex-col">
-                    <FilterPanelHeader label="Status" onBack={() => backToMenu()} onClose={close}/>
-                    <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3 sm:max-h-64">
-                        {items.map(status =>
-                            <FilterOptionRow
-                                key={status}
-                                checkboxRole
-                                label={status}
-                                dotColor={getThemeColor(status)}
-                                onToggle={() => toggleStatus(status)}
-                                checked={selectedStatuses.includes(status)}
-                            />
-                        )}
-                    </div>
-                    <PopoverResetFooter
-                        hasActive={selectedStatuses.length > 0}
-                        onReset={() => void onApply({ status: undefined })}
-                    />
-                </div>
+                <StatusView
+                    onClose={close}
+                    mediaTypes={mediaTypes}
+                    onBack={() => backToMenu()}
+                    selected={advancedFilters.status}
+                    onChange={status => void onApply({ status })}
+                />
             );
         }
 
         if (currentView.view === "flags") {
-            const hasFlags = PERSONAL_FLAG_FILTERS.some(row => advancedFilters[row.key] === true)
-                || (allowHideCommon && Boolean(advancedFilters.hideCommon));
-
             return (
-                <div className="flex min-h-0 flex-1 flex-col">
-                    <FilterPanelHeader label="Flags" onBack={() => backToMenu()} onClose={close}/>
-                    <div className="scrollbar-thin flex flex-col gap-0.5 overflow-y-auto p-1.5 max-sm:min-h-0 max-sm:flex-1 max-sm:gap-1 max-sm:p-3">
-                        {PERSONAL_FLAG_FILTERS.map(row => {
-                            const checked = advancedFilters[row.key] === true;
-                            return (
-                                <FilterOptionRow
-                                    key={row.key}
-                                    checkboxRole
-                                    className="h-9"
-                                    label={row.label}
-                                    checked={checked}
-                                    onToggle={() => void onApply({ [row.key]: checked ? undefined : true })}
-                                />
-                            );
-                        })}
+                <FlagsView
+                    onClose={close}
+                    filters={advancedFilters}
+                    onBack={() => backToMenu()}
+                    allowHideCommon={allowHideCommon}
+                    onApply={patch => void onApply(patch)}
+                />
+            );
+        }
 
-                        {allowHideCommon &&
-                            <div className="mt-1 border-t border-border/50 pt-1 max-sm:mt-2 max-sm:pt-2">
-                                <FilterOptionRow
-                                    checkboxRole
-                                    className="h-9"
-                                    label="Hide titles already in my list"
-                                    checked={Boolean(advancedFilters.hideCommon)}
-                                    onToggle={() => void onApply({ hideCommon: advancedFilters.hideCommon ? undefined : true })}
-                                />
-                            </div>
-                        }
-                    </div>
-                    <PopoverResetFooter
-                        hasActive={hasFlags}
-                        onReset={() => void onApply({ comment: undefined, favorite: undefined, hideCommon: undefined })}
-                    />
-                </div>
+        if (currentView.view === "rolling") {
+            return (
+                <RollingDatesView
+                    onClose={close}
+                    filters={advancedFilters}
+                    onBack={() => backToMenu()}
+                    onApply={patch => void onApply(patch)}
+                />
             );
         }
 
@@ -513,7 +429,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                     onBack={() => backToMenu()}
                     value={advancedFilters.activity}
                     availableYears={options.activityYears}
-                    errorBanner={isFatalError ? renderOptionsError("activity years") : undefined}
+                    errorBanner={isFatalError ? <FilterOptionsError noun="activity years" onRetry={onRetry}/> : undefined}
                     onApply={activity => void onApply({ activity })}
                 />
             );
@@ -539,94 +455,80 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
         const facetTypeLoaded = hasLoadedTypeOptions(mediaType);
         const onBackFromFacet = () => backToMenu(mediaType);
 
-        const renderAsyncState = (label: string, noun: string) => {
-            const facetError = Boolean(error) && !facetTypeLoaded;
-            const facetLoading = isPending && !facetTypeLoaded;
-            if (!facetError && !facetLoading) return null;
-
-            return (
-                <div className="flex min-h-0 flex-1 flex-col">
-                    <FilterPanelHeader label={label} onClose={close} dotColor={dotColor} onBack={onBackFromFacet}/>
-                    {facetError ?
-                        renderOptionsError(noun)
-                        :
-                        <div role="status" className="flex flex-1 items-center justify-center py-14">
-                            <Spinner className="size-6 max-sm:size-8"/>
-                        </div>
-                    }
-                </div>
-            );
-        };
-
-        const createFieldHandlers = (scopedField: ScopedMediaFieldKey, multiValue: boolean) => ({
-            onMatchChange: multiValue
-                ? (mode: "any" | "all") => updateScoped(mediaType, updateScopedFieldMatch(scoped, scopedField, mode))
-                : undefined,
-            onChange: (selected: string[]) => updateScoped(mediaType, {
-                [scopedField]: selected.length ? selected : undefined,
-            }),
-            onReset: () => updateScoped(mediaType, { [scopedField]: undefined }),
-        });
-
         const metaDef = (field !== "tags" && field !== "genres")
             ? getMediaFilterDefinitions(mediaType).find(def => def.key === field)!
             : undefined;
 
         const title = metaDef ? metaDef.title : field === "tags" ? "Tags" : "Genres";
         const multiValue = metaDef ? isMultiValueMediaFilter(mediaType, metaDef.key) : true;
-
         const label = isMulti ? `${typeLabel} · ${title}` : title;
         const match = (field === "tags" ? scoped.tagsMatch : scoped.match?.[field]) ?? "any";
         const selected = (field === "tags" ? scoped.tags : field === "genres" ? scoped.genres : scoped[metaDef!.key]) ?? [];
 
-        const handlers = field === "tags"
-            ? {
-                onMatchChange: (tagsMatch: "any" | "all") => updateScoped(mediaType, { tagsMatch }),
-                onReset: () => updateScoped(mediaType, { tags: undefined, tagsMatch: undefined }),
-                onChange: (tags: string[]) => updateScoped(mediaType, { tags: tags.length ? tags : undefined }),
-            }
-            : createFieldHandlers(field, multiValue);
+        const facetProps = {
+            label,
+            match,
+            onClose: close,
+            selected,
+            dotColor,
+            isMobile,
+            multiValue,
+            onBack: onBackFromFacet,
+            onChange: (values: string[]) => updateScoped(mediaType, { [field]: values.length ? values : undefined }),
+            onReset: () => updateScoped(mediaType, field === "tags" ? { tags: undefined, tagsMatch: undefined } : { [field]: undefined }),
+            onMatchChange: multiValue
+                ? (mode: "any" | "all") => updateScoped(mediaType, field === "tags"
+                    ? { tagsMatch: mode }
+                    : { match: { ...scoped.match, [field]: mode } })
+                : undefined,
+        };
 
         if (metaDef?.type === "search") {
             return (
                 <SearchFacetView
-                    label={label}
-                    match={match}
-                    onClose={close}
-                    selected={selected}
-                    dotColor={dotColor}
-                    isMobile={isMobile}
+                    key={`${mediaType}.${field}`}
                     field={metaDef.key}
                     mediaType={mediaType}
                     source={searchSource}
-                    multiValue={multiValue}
-                    onBack={onBackFromFacet}
-                    key={`${mediaType}.${field}`}
-                    {...handlers}
+                    {...facetProps}
                 />
             );
         }
 
-        const pendingOrError = renderAsyncState(label, title.toLowerCase());
-        if (pendingOrError) return pendingOrError;
+        if (!facetTypeLoaded && (Boolean(error) || isPending)) {
+            return (
+                <FilterAsyncView
+                    label={label}
+                    onClose={close}
+                    onRetry={onRetry}
+                    dotColor={dotColor}
+                    error={Boolean(error)}
+                    onBack={onBackFromFacet}
+                    noun={title.toLowerCase()}
+                />
+            );
+        }
 
         return (
             <StaticFacetView
-                label={label}
-                match={match}
-                onClose={close}
-                selected={selected}
-                dotColor={dotColor}
-                isMobile={isMobile}
-                multiValue={multiValue}
-                onBack={onBackFromFacet}
-                renderLabel={metaDef?.render}
                 key={`${mediaType}.${field}`}
+                renderLabel={metaDef?.render}
                 options={typeOptions[field] ?? []}
-                {...handlers}
+                {...facetProps}
             />
         );
     };
+
+    if (isDocked) {
+        return (
+            <div
+                aria-label="Rule filters"
+                className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10"
+            >
+                {renderBody()}
+            </div>
+        );
+    }
 
     const triggerContent = (
         <>
@@ -647,7 +549,7 @@ export const MediaBrowseFilterMenu = (props: MediaBrowseFilterMenuProps) => {
                     type="button"
                     variant="outline"
                     aria-expanded={open}
-                    onClick={() => (open ? close() : onOpenChange(true))}
+                    onClick={() => (open ? close?.() : onOpenChange?.(true))}
                     className={cn(
                         "h-10 px-3.5",
                         open && "border-brand/45 bg-brand/10 text-brand hover:bg-brand/15 hover:text-brand",

@@ -291,6 +291,7 @@ export const useEditTagMutation = (mediaType: MediaType, mediaId?: number, meta?
                         ? [
                             queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] }),
                             queryClient.invalidateQueries({ queryKey: ["details", mediaType] }),
+                            queryClient.invalidateQueries({ queryKey: ["dynamic-lists"] }),
                         ]
                         : []),
                 ]);

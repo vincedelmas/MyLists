@@ -53,7 +53,7 @@ function DynamicListCreatePage() {
                 disabled={disabled}
                 options={startingPoints}
                 label="List starting point"
-                className="w-full sm:max-w-md"
+                className="w-full sm:w-64"
                 value={preset === undefined ? "blank" : String(preset)}
                 onChange={value => void navigate({ search: { preset: value === "blank" ? undefined : Number(value) }, replace: true })}
             />

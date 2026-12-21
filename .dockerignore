@@ -23,10 +23,6 @@ secrets/
 # Mobile app
 apps/mobile/
 
-# Uploaded images
-public/static/**
-
-# Keep default images
-!public/static/
-!public/static/*/
+# Uploaded images (keep default.jpg placeholders)
+public/static/*/*
 !public/static/*/default.jpg

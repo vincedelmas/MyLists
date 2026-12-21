@@ -1,5 +1,4 @@
 import Database from "bun:sqlite";
-import {resolve} from "node:path";
 
 
 if (process.argv.length === 3 && process.argv[2] === "migrate") {
@@ -11,7 +10,8 @@ if (process.argv.length === 3 && process.argv[2] === "migrate") {
         }
 
         const { runMigrateCommand } = await import("./migrate-command");
-        runMigrateCommand(databaseUrl, resolve(import.meta.dirname, "../../drizzle"));
+        runMigrateCommand(databaseUrl);
+
         console.log("Database migrations applied.");
         process.exit(0);
     }

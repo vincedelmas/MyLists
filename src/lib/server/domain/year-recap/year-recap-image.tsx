@@ -11,13 +11,16 @@ import {type YearRecap, type YearRecapTitle} from "@/lib/types/year-recap.types"
 import {formatContinuousTime, formatHours, formatNumber, formatPercent, zeroPad} from "@/lib/utils/formatting/number";
 
 
+export const bodyFont = "Open Sans, Noto Sans JP, Noto Emoji";
+export const serifFont = `"Source Serif 4", ${bodyFont}`;
+export const displayFont = `Fira Sans Condensed, ${bodyFont}`;
+
+
 const WIDTH = 1080;
 const HEIGHT = 1350;
-
-
-export const bodyFont = "Open Sans, Noto Sans JP, Noto Emoji";
-export const displayFont = `Fira Sans Condensed, ${bodyFont}`;
-export const serifFont = `"Source Serif 4", ${bodyFont}`;
+const fontWeights = [400, 700] as const;
+const eyebrow = "text-[23px] font-bold tracking-[2px]";
+const resolveDependency = createRequire(import.meta.url).resolve;
 
 
 const palettes = {
@@ -37,16 +40,33 @@ const mediaColors = {
 } as const;
 
 
-const fontWeights = [400, 700] as const;
-const eyebrow = "text-[23px] font-bold tracking-[2px]";
-const resolveDependency = createRequire(import.meta.url).resolve;
-const fontSubsets = ["latin", "latin-ext", "cyrillic", "cyrillic-ext", "greek", "greek-ext", "hebrew", "vietnamese", "symbols", "math"] as const;
+const fontSubsets = [
+    "latin", "latin-ext", "cyrillic", "cyrillic-ext", "greek",
+    "greek-ext", "hebrew", "vietnamese", "symbols", "math",
+] as const;
+
+
+const resolveFontFile = (file: string) => {
+    if (import.meta.url.startsWith("file:///$bunfs/")) {
+        return path.join(path.dirname(process.execPath), "fonts", file);
+    }
+
+    return resolveDependency(file);
+};
 
 
 const fontSources: (Omit<FontDetails, "data"> & { file: string })[] = [
-    { name: "Fira Sans Condensed", weight: 900, file: "@fontsource/fira-sans-condensed/files/fira-sans-condensed-latin-900-normal.woff" },
-    { name: "Source Serif 4", weight: 400, file: "@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff" },
-    ...fontSubsets.flatMap((subset, subsetRank) => fontWeights.map((weight) => ({
+    {
+        weight: 400,
+        name: "Source Serif 4",
+        file: "@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff",
+    },
+    {
+        weight: 900,
+        name: "Fira Sans Condensed",
+        file: "@fontsource/fira-sans-condensed/files/fira-sans-condensed-latin-900-normal.woff",
+    },
+    ...fontSubsets.flatMap((subset, subsetRank) => fontWeights.map(weight => ({
         weight,
         subsetRank,
         subsetOf: "Open Sans",
@@ -73,11 +93,11 @@ const fontSources: (Omit<FontDetails, "data"> & { file: string })[] = [
 export const yearRecapImageRenderer = Promise.all(fontSources.map(async ({ file, ...font }) => {
     return {
         ...font,
-        data: await Bun.file(resolveDependency(file)).arrayBuffer(),
+        data: await Bun.file(resolveFontFile(file)).arrayBuffer(),
     };
 })).then(async (fonts) => {
     const renderer = new Renderer();
-    await Promise.all(fonts.map((font) => renderer.registerFont(font)));
+    await Promise.all(fonts.map(font => renderer.registerFont(font)));
     return renderer;
 });
 
@@ -98,13 +118,10 @@ export const readMediaCoverBuffer = async (mediaType: MediaType, imageCover: str
 };
 
 
-type Metric = { value: string; label: string };
-
-
-function RecapMetrics({ metrics, line }: { metrics: Metric[]; line: string }) {
+function RecapMetrics({ line, metrics }: { line: string; metrics: { value: string; label: string }[] }) {
     return (
         <div className="flex">
-            {metrics.map(({ value, label }, index) => (
+            {metrics.map(({ value, label }, index) =>
                 <div
                     key={label}
                     className="flex min-w-0 flex-1 flex-col gap-1"
@@ -116,9 +133,11 @@ function RecapMetrics({ metrics, line }: { metrics: Metric[]; line: string }) {
                     >
                         {value}
                     </span>
-                    <span className="text-[19px] font-bold tracking-[1px]">{label}</span>
+                    <span className="text-[19px] font-bold tracking-[1px]">
+                        {label}
+                    </span>
                 </div>
-            ))}
+            )}
         </div>
     );
 }
@@ -136,8 +155,14 @@ function RecapTitleList({ titles, scope }: { titles: YearRecapTitle[]; scope: Ye
     return (
         <div className="flex flex-col">
             <div className="mb-3 flex items-center justify-between" style={{ color: light ? palette.ink : palette.accent }}>
-                <span className={eyebrow}>{heading}</span>
-                {overview && <span className="text-[19px] font-bold tracking-[1px]">TRACKED TIME</span>}
+                <span className={eyebrow}>
+                    {heading}
+                </span>
+                {overview &&
+                    <span className="text-[19px] font-bold tracking-[1px]">
+                        TRACKED TIME
+                    </span>
+                }
             </div>
             {titles.map((title, index) => (
                 <div
@@ -162,7 +187,10 @@ function RecapTitleList({ titles, scope }: { titles: YearRecapTitle[]; scope: Ye
                     </span>
                     {overview || title.releaseDate
                         ? <span className="shrink-0 text-[23px]">
-                            {overview ? formatHours(title.hours, { onlyHours: true }) : title.releaseDate?.slice(0, 4)}
+                            {overview
+                                ? formatHours(title.hours, { onlyHours: true })
+                                : title.releaseDate?.slice(0, 4)
+                            }
                         </span>
                         : null
                     }
@@ -191,10 +219,7 @@ function OverviewRecap({ recap, time }: { recap: YearRecap; time: string }) {
                     <div
                         key={radius}
                         className="absolute rounded-full"
-                        style={{
-                            border: "2px solid #8fd6aa",
-                            width: radius * 2, height: radius * 2, right: 120 - radius, bottom: 120 - radius,
-                        }}
+                        style={{ border: "2px solid #8fd6aa", width: radius * 2, height: radius * 2, right: 120 - radius, bottom: 120 - radius }}
                     />
                 ))}
                 <span className={`${eyebrow} relative line-clamp-1`}>
@@ -266,16 +291,16 @@ interface CategoryRecapProps {
 
 
 function CategoryRecap({ recap, scope, time, coverSrc, backdropSrc }: CategoryRecapProps) {
-    const palette = palettes[scope];
     const [lead] = recap.topTitles;
+    const palette = palettes[scope];
     const topFive = recap.topTitles.slice(0, 5);
 
     const count = formatNumber(recap.totals.titleCount);
     const completions = { value: formatNumber(recap.totals.completions), label: "COMPLETIONS" };
     const logged = scope === "movies" ? "films logged" : scope === "manga" ? "manga titles logged" : `${scope} logged`;
 
-    const hours = { value: time, label: "TRACKED TIME" };
     const wide = isWideRecapScope(scope);
+    const hours = { value: time, label: "TRACKED TIME" };
 
     const wideMetrics = [
         hours,
@@ -311,8 +336,8 @@ function CategoryRecap({ recap, scope, time, coverSrc, backdropSrc }: CategoryRe
                             <img
                                 alt=""
                                 src={coverSrc}
-                                style={{ filter: "blur(24px)", opacity: 0.35, transform: "scale(1.15)" }}
                                 className="absolute inset-0 size-full object-cover"
+                                style={{ filter: "blur(24px)", opacity: 0.35, transform: "scale(1.15)" }}
                             />
                             <div
                                 className="absolute inset-0"
@@ -331,8 +356,8 @@ function CategoryRecap({ recap, scope, time, coverSrc, backdropSrc }: CategoryRe
 
                         {lead &&
                             <span
-                                className={`mt-2 leading-tight ${showPosterFallback ? "line-clamp-3" : "line-clamp-2"}`}
                                 style={{ fontFamily: serifFont, fontSize: backdropSrc || coverSrc ? 64 : 100 }}
+                                className={`mt-2 leading-tight ${showPosterFallback ? "line-clamp-3" : "line-clamp-2"}`}
                             >
                                 {lead.name}
                             </span>}
@@ -476,12 +501,12 @@ export const renderYearRecapImage = async (recap: YearRecap, options?: { leadBac
     const cover = scope !== "all" && lead && !backdrop
         ? await readMediaCoverBuffer(lead.mediaType, lead.imageCover, "recap-lead-cover")
         : null;
-    const heroImage = backdrop ?? cover;
 
+    const heroImage = backdrop ?? cover;
     const time = formatContinuousTime(recap.totals.hours);
-    const scopeLabel = scope === "all" ? "ALL MEDIA" : scope.toUpperCase();
 
     const pixelRatio = scope !== "all" && !wide && lead ? 2 : 1;
+    const scopeLabel = scope === "all" ? "ALL MEDIA" : scope.toUpperCase();
 
     const rendered = await render(
         <div className="flex size-full flex-col" style={{ fontFamily: bodyFont, backgroundColor: palette.paper, color: palette.ink }}>

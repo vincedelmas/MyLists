@@ -15,8 +15,7 @@
     ],
     "vite": {
         "config": [
-            "vite.config.ts",
-            "vite.cli.config.ts"
+            "vite.config.ts"
         ]
     },
     "ignoreDependencies": [

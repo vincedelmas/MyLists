@@ -76,6 +76,9 @@ export default defineConfig(({ mode }) => ({
     },
     plugins: [
         tanstackStart({
+            spa: {
+                enabled: true,
+            },
             router: {
                 semicolons: true,
                 quoteStyle: "double",
@@ -83,7 +86,6 @@ export default defineConfig(({ mode }) => ({
                     defaultBehavior: [
                         [
                             "component",
-                            "pendingComponent",
                             "errorComponent",
                             "notFoundComponent",
                             "loader",

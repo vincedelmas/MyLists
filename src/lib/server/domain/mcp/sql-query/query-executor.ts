@@ -1,4 +1,4 @@
-import queryProcessSource from "./query-process.js?raw";
+import {fileURLToPath} from "node:url";
 import {FormattedError} from "@/lib/utils/error-classes";
 import {QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";
 
@@ -36,7 +36,11 @@ export const executeSnapshotQuery = async (snapshot: Uint8Array, input: Snapshot
         maxRows: input.maxRows ?? QUERY_LIMITS.defaultRows,
     });
 
-    const child = Bun.spawn([process.execPath, "--no-env-file", "--eval", queryProcessSource], {
+    const workerCmd = import.meta.url.startsWith("file:///$bunfs/")
+        ? [process.execPath, "--internal-sql-worker"]
+        : [process.execPath, "--no-env-file", fileURLToPath(new URL("./query-process.js", import.meta.url))];
+
+    const child = Bun.spawn(workerCmd, {
         stdout: "pipe",
         stderr: "ignore",
         env: { TZ: "UTC" },

@@ -2,14 +2,14 @@ import {PanelLeftIcon} from "lucide-react";
 import {Button} from "@/lib/client/components/ui/button";
 import {useEffect, useEffectEvent, useState} from "react";
 import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
-import {authOptions} from "@/lib/client/react-query/query-options";
 import {AdminSidebar} from "@/lib/client/components/admin/AdminSidebar";
 import {createFileRoute, notFound, Outlet} from "@tanstack/react-router";
+import {AuthSessionSync} from "@/lib/client/components/general/AuthSessionSync";
 
 
 export const Route = createFileRoute("/_admin")({
-    beforeLoad: ({ context: { queryClient } }) => {
-        const currentUser = queryClient.getQueryData(authOptions.queryKey);
+    beforeLoad: async ({ context }) => {
+        const currentUser = await context.queryClient.query({ ...context.authQueryOptions, staleTime: "static" });
         if (!currentUser?.capabilities.enterAdminDashboard) {
             throw notFound();
         }
@@ -44,26 +44,29 @@ function AdminLayout() {
     }, []);
 
     return (
-        <div className="flex min-h-svh w-full">
-            <AdminSidebar
-                open={open}
-                isMobile={isMobile}
-                openMobile={openMobile}
-                onOpenMobileChange={setOpenMobile}
-            />
-            <main className="relative flex w-full min-w-0 flex-1 flex-col bg-background">
-                <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-background/95 px-4 backdrop-blur">
-                    <Button size="icon-sm" variant="ghost" className="-ml-1" onClick={toggleSidebar}>
-                        <PanelLeftIcon/>
-                        <span className="sr-only">Toggle Sidebar</span>
-                    </Button>
-                </header>
-                <div className="flex flex-col gap-4 p-4 pb-0">
-                    <div className="mx-auto mb-30 flex w-full max-w-300 flex-col">
-                        <Outlet/>
+        <>
+            <AuthSessionSync/>
+            <div className="flex min-h-svh w-full">
+                <AdminSidebar
+                    open={open}
+                    isMobile={isMobile}
+                    openMobile={openMobile}
+                    onOpenMobileChange={setOpenMobile}
+                />
+                <main className="relative flex w-full min-w-0 flex-1 flex-col bg-background">
+                    <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 bg-background/95 px-4 backdrop-blur">
+                        <Button size="icon-sm" variant="ghost" className="-ml-1" onClick={toggleSidebar}>
+                            <PanelLeftIcon/>
+                            <span className="sr-only">Toggle Sidebar</span>
+                        </Button>
+                    </header>
+                    <div className="flex flex-col gap-4 p-4 pb-0">
+                        <div className="mx-auto mb-30 flex w-full max-w-300 flex-col">
+                            <Outlet/>
+                        </div>
                     </div>
-                </div>
-            </main>
-        </div>
+                </main>
+            </div>
+        </>
     );
 }

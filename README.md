@@ -178,7 +178,7 @@ A partial pair is treated as a config error.
 ## Database upgrades
 
 For a new database, run `bun run new:db`.
-For an existing db with migration records, back it up and run `bun run cli -- migrate` (or `bun dist/cli/index.js migrate` in the
+For an existing db with migration records, back it up and run `bun run cli -- migrate` (or `/app/mylists cli migrate` in the
 prod Docker image).
 
 If upgrading from a pre-`v4.0.0` database, upgrade through `v3.21.1` (if older than migration `0070`) and then `v4.0.0` before running
@@ -293,7 +293,7 @@ bun run typecheck
 bun run test
 ```
 
-Route gen is required on fresh checkout because `routeTree.gen.ts` is not committed. CI uses Bun 1.4.4. Three Redis integration tests
+Route gen is required on fresh checkout because `routeTree.gen.ts` is not committed. CI uses Bun 1.5.0. Three Redis integration tests
 require `MYLISTS_TEST_REDIS_URL` pointing to a Redis instance. They pause that server and must not use a dev or prod Redis. CI has an
 isolated Redis service.
 

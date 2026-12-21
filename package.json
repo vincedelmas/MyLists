@@ -2,7 +2,7 @@
     "name": "mylists",
     "private": true,
     "type": "module",
-    "packageManager": "bun@1.4.4",
+    "packageManager": "bun@1.5.0",
     "browserslist": [
         ">0.3%, defaults, supports es6-module"
     ],
@@ -12,6 +12,7 @@
         "dk": "drizzle-kit",
         "typecheck": "bun check",
         "ui": "bunx shadcn@latest",
+        "build": "bun scripts/build.ts",
         "test": "bun run --bun vitest run",
         "preview": "bun --bun vite preview",
         "dev": "bun --bun vite dev --port 3000",
@@ -21,8 +22,7 @@
         "routes:generate": "bun --no-env-file scripts/generate-routes.ts",
         "new:db": "mkdir -p instance && bun run cli -- migrate && bun run cli -- seed-achievements",
         "dev:user": "bun run cli -- create-user --email browser@example.invalid --password BrowserDevPassword! --username browserdev --role user",
-        "auth:generate": "bunx --bun auth@1.7.30 generate --yes --config src/lib/server/core/auth.ts --output src/lib/server/database/schema/auth.schema.ts",
-        "build": "bun --bun vite build && bun --bun vite build --config vite.cli.config.ts && bun build ./server.ts --target=bun --outfile=./dist/server.js"
+        "auth:generate": "bunx --bun auth@1.7.30 generate --yes --config src/lib/server/core/auth.ts --output src/lib/server/database/schema/auth.schema.ts"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",

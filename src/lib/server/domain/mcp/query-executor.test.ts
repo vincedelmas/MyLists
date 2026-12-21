@@ -1,9 +1,12 @@
 import Database from "bun:sqlite";
+import {fileURLToPath} from "node:url";
 import {describe, expect, it} from "vitest";
 import {validateQuerySql} from "@/lib/server/domain/mcp/sql-query/query-validation";
 import {executeSnapshotQuery} from "@/lib/server/domain/mcp/sql-query/query-executor";
-import queryProcessSource from "@/lib/server/domain/mcp/sql-query/query-process.js?raw";
 import {QUERY_LIMITS} from "@/lib/utils/mcp/query-limits";
+
+
+const queryProcessPath = fileURLToPath(new URL("./sql-query/query-process.js", import.meta.url));
 
 
 const createSnapshot = (count = 3, title = "Movie") => {
@@ -94,7 +97,7 @@ describe("isolated insight query execution", () => {
 
         // Run the identical worker and allocation with a larger cap first. Returning
         // only the length avoids hitting the response-size or binary-value limits.
-        const control = Bun.spawn([process.execPath, "--no-env-file", "--eval", queryProcessSource], {
+        const control = Bun.spawn([process.execPath, "--no-env-file", queryProcessPath], {
             stdout: "pipe",
             stderr: "pipe",
             env: { TZ: "UTC" },

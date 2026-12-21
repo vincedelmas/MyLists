@@ -1,152 +1,174 @@
 /**
- This file is the entry point for the server in production mode.
- It loads the TanStack Start handler and registers static file routes.
- **/
+ * Production HTTP server serving static SPA assets, pre-rendered `_shell.html`,
+ * user uploads, and TanStack Start API / server-function routes.
+ */
 
-import path from "path";
+import path from "node:path";
+import type {Logger} from "pino";
 import {serverEnv} from "@/env/server";
-import {logger} from "@/lib/server/core/logger";
 import {getStaticCacheControl} from "@/lib/server/core/static-cache-control";
-import {installProcessErrorHandlers} from "@/lib/server/core/process-errors";
+import {SHARED_LINK_RESPONSE_HEADERS} from "@/lib/schemas/shared-links.schema";
 
 
-installProcessErrorHandlers();
+export interface StartHandler {
+    logger: Logger;
+    closeResources?: () => Promise<void>;
+    installProcessErrorHandlers: () => void;
+    fetch: (req: Request) => Response | Promise<Response>;
+}
 
 
-const DIST_DIR = import.meta.dir;
-const PORT = Number(process.env.PORT ?? 3000);
-const CLIENT_DIR = path.resolve(DIST_DIR, "client");
-const SERVER_ENTRY = path.resolve(DIST_DIR, "server/server.js");
+export async function startServer(handler: StartHandler) {
+    const { logger } = handler;
+    handler.installProcessErrorHandlers();
 
-const UPLOADS_DIR_NAME = serverEnv.UPLOADS_DIR_NAME;
-const BASE_UPLOADS_LOCATION = serverEnv.BASE_UPLOADS_LOCATION;
-const UPLOADS_ROUTE = `/${UPLOADS_DIR_NAME}/*`;
+    const isCompiled = import.meta.url.startsWith("file:///$bunfs/");
 
+    const PORT = Number(process.env.PORT ?? 3000);
+    const UPLOADS_DIR_NAME = serverEnv.UPLOADS_DIR_NAME;
+    const BASE_UPLOADS_LOCATION = serverEnv.BASE_UPLOADS_LOCATION;
 
-let isShuttingDown = false;
-let server: Bun.Server<undefined> | undefined;
-let closeResources: (() => Promise<void>) | undefined;
+    const UPLOADS_ROUTE = `/${UPLOADS_DIR_NAME}/*`;
+    const CLIENT_DIR = path.resolve(isCompiled ? path.dirname(process.execPath) : path.resolve(import.meta.dir, "dist"), "client");
 
+    let isShuttingDown = false;
+    let server: Bun.Server<undefined> | undefined;
 
-const startServer = async () => {
-    logger.info({ port: PORT }, "Starting server");
+    const shutdown = async (signal: string) => {
+        if (isShuttingDown) return;
 
-    // Load TanStack Start handler
-    const { default: handler } = await import(SERVER_ENTRY);
+        isShuttingDown = true;
+        logger.info({ signal }, "Starting graceful shutdown");
 
-    closeResources = handler.closeResources;
-    logger.info("TanStack Start handler loaded");
-
-    // Scan and register static file routes at startup
-    const glob = new Bun.Glob("**/*");
-    const routes: Record<string, (req: Request) => Response | Promise<Response>> = {};
-
-    for await (const relativePath of glob.scan({ cwd: CLIENT_DIR })) {
-        const filepath = path.join(CLIENT_DIR, relativePath);
-        const route = `/${relativePath.split(path.sep).join(path.posix.sep)}`;
-
-        // Create route handler that serves file on-demand
-        routes[route] = () => {
-            const file = Bun.file(filepath);
-            return new Response(file, {
-                headers: {
-                    "Cache-Control": getStaticCacheControl(route),
-                    "Content-Type": file.type || "application/octet-stream",
-                },
-            })
-        }
-    }
-
-    logger.info({ count: Object.keys(routes).length }, "Registered static routes");
-
-    routes[UPLOADS_ROUTE] = async (req: Request) => {
-        let relativePath: string;
-        const url = new URL(req.url);
-        const routePrefix = `/${UPLOADS_DIR_NAME}/`;
+        const shutdownTimeout = setTimeout(() => {
+            logger.error("Graceful shutdown timed out after 30 seconds, forcing exit");
+            process.exit(1);
+        }, 30_000);
 
         try {
-            relativePath = decodeURIComponent(url.pathname.slice(routePrefix.length));
+            await server?.stop();
+            await handler.closeResources?.();
         }
-        catch {
-            return new Response("Bad Request", { status: 400 });
-        }
-
-        const uploadsRoot = path.resolve(BASE_UPLOADS_LOCATION);
-        const resolvedPath = path.resolve(BASE_UPLOADS_LOCATION, relativePath);
-
-        if (!resolvedPath.startsWith(`${uploadsRoot}${path.sep}`) && resolvedPath !== uploadsRoot) {
-            return new Response("Not Found", { status: 404 });
+        catch (err) {
+            logger.error({ err }, "Failed to shutdown gracefully");
+            process.exit(1);
         }
 
-        const file = Bun.file(resolvedPath);
-        if (!await file.exists()) {
-            return new Response("Not Found", { status: 404 });
-        }
-
-        return new Response(file, {
-            headers: {
-                "Cache-Control": getStaticCacheControl(relativePath),
-                "Content-Type": file.type || "application/octet-stream",
-            },
-        });
+        clearTimeout(shutdownTimeout);
+        logger.info("Server stopped gracefully");
+        process.exit(0);
     };
 
-    routes["/*"] = (req: Request) => {
-        // Reject new requests during shutdown
-        if (isShuttingDown) {
-            return new Response("Service Unavailable", { status: 503, headers: { "Retry-After": "5" } });
-        }
-        return handler.fetch(req);
-    };
-
-    // Start Bun server
-    server = Bun.serve<undefined, string>({
-        port: PORT,
-        routes,
-        error(err) {
-            logger.error({ err }, "Bun server error");
-            return new Response("Internal Server Error", { status: 500 });
-        },
-    })
-
-    logger.info({ port: server.port, url: `http://localhost:${server.port}` }, "Server running");
-};
-
-
-// Graceful shutdown handler
-const shutdown = async (signal: string) => {
-    if (isShuttingDown) return;
-
-    logger.info({ signal }, "Starting graceful shutdown");
-    isShuttingDown = true;
-
-    // Keep this deadline below deployment platform stop timeout
-    const shutdownTimeout = setTimeout(() => {
-        logger.error("Graceful shutdown timed out after 30 seconds, forcing exit");
-        process.exit(1);
-    }, 30_000);
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
 
     try {
-        // Stop accepting connections immediately and wait for active requests to finish.
-        await server?.stop();
-        await closeResources?.();
+        logger.info({ port: PORT }, "Starting server");
+
+        const shellPath = path.join(CLIENT_DIR, "_shell.html");
+        const shellFile = Bun.file(shellPath);
+        if (!await shellFile.exists()) {
+            throw new Error(`Missing SPA shell at ${shellPath}`);
+        }
+        const shellHtml = await shellFile.bytes();
+
+        const glob = new Bun.Glob("**/*");
+        const routes: Record<string, (req: Request) => Response | Promise<Response>> = {};
+
+        for await (const relativePath of glob.scan({ cwd: CLIENT_DIR })) {
+            if (relativePath === "_shell.html") continue;
+
+            const filepath = path.join(CLIENT_DIR, relativePath);
+            const route = `/${relativePath.split(path.sep).join(path.posix.sep)}`;
+
+            routes[route] = () => {
+                const file = Bun.file(filepath);
+                return new Response(file, {
+                    headers: {
+                        "Cache-Control": getStaticCacheControl(route),
+                        "Content-Type": file.type || "application/octet-stream",
+                    },
+                });
+            };
+        }
+
+        logger.info({ count: Object.keys(routes).length }, "Registered static routes");
+
+        routes[UPLOADS_ROUTE] = async (req: Request) => {
+            let relativePath: string;
+            const url = new URL(req.url);
+            const routePrefix = `/${UPLOADS_DIR_NAME}/`;
+
+            try {
+                relativePath = decodeURIComponent(url.pathname.slice(routePrefix.length));
+            }
+            catch {
+                return new Response("Bad Request", { status: 400 });
+            }
+
+            const uploadsRoot = path.resolve(BASE_UPLOADS_LOCATION);
+            const resolvedPath = path.resolve(BASE_UPLOADS_LOCATION, relativePath);
+
+            if (!resolvedPath.startsWith(`${uploadsRoot}${path.sep}`) && resolvedPath !== uploadsRoot) {
+                return new Response("Not Found", { status: 404 });
+            }
+
+            const file = Bun.file(resolvedPath);
+            if (!await file.exists()) return new Response("Not Found", { status: 404 });
+
+            return new Response(file, {
+                headers: {
+                    "Cache-Control": getStaticCacheControl(relativePath),
+                    "Content-Type": file.type || "application/octet-stream",
+                },
+            });
+        };
+
+        const handleBackend = (req: Request) => {
+            if (isShuttingDown) {
+                return new Response("Service Unavailable", { status: 503, headers: { "Retry-After": "5" } });
+            }
+            return handler.fetch(req);
+        };
+
+        const handlePage = (req: Request) => {
+            if (isShuttingDown) {
+                return new Response("Service Unavailable", { status: 503, headers: { "Retry-After": "5" } });
+            }
+
+            if (req.method === "GET" || req.method === "HEAD") {
+                const pathname = new URL(req.url).pathname;
+
+                const headers: Record<string, string> = {
+                    "Cache-Control": "no-cache",
+                    "Content-Type": "text/html; charset=utf-8",
+                    ...(pathname.startsWith("/share/") ? SHARED_LINK_RESPONSE_HEADERS : {}),
+                };
+
+                return new Response(req.method === "HEAD" ? null : shellHtml, { headers });
+            }
+
+            return handler.fetch(req);
+        };
+
+        routes["/*"] = handlePage;
+        routes["/api/*"] = handleBackend;
+        routes["/_serverFn/*"] = handleBackend;
+        routes["/.well-known/*"] = handleBackend;
+
+        server = Bun.serve<undefined, string>({
+            port: PORT,
+            routes,
+            error(err) {
+                logger.error({ err }, "Bun server error");
+                return new Response("Internal Server Error", { status: 500 });
+            },
+        });
+
+        logger.info({ port: server.port, url: `http://localhost:${server.port}` }, "Server running");
     }
     catch (err) {
-        logger.error({ err }, "Failed to shutdown gracefully");
+        logger.fatal({ err }, "Failed to start server");
         process.exit(1);
     }
-
-    clearTimeout(shutdownTimeout);
-    logger.info("Server stopped gracefully");
-    process.exit(0);
-};
-
-
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-
-
-startServer().catch((err) => {
-    logger.fatal({ err }, "Failed to start server");
-    process.exit(1);
-})
+}

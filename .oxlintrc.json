@@ -21,7 +21,6 @@
         "build/**",
         "node_modules/**",
         "*.config.js",
-        ".tanstack-start",
         "public"
     ],
     "rules": {

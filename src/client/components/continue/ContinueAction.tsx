@@ -1,9 +1,9 @@
 import {ArrowUp} from "lucide-react";
 import {getMediaConfig} from "@/client/components/media/media-config";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import type {ContinueItem} from "@/client/react-query/query-options/continue.options";
+import type {ContinueItem} from "@/client/rpc/queries/continue.options";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/client/components/ui/tooltip";
-import {useContinueMediaMutation} from "@/client/react-query/query-mutations/continue.mutations";
+import {useContinueMediaMutation} from "@/client/rpc/mutations/continue.mutations";
 
 
 export const ContinueAction = ({ item, showLabel = false }: { item: ContinueItem; showLabel?: boolean }) => {

@@ -6,7 +6,7 @@ import {Button} from "@/client/components/ui/button";
 import {Textarea} from "@/client/components/ui/textarea";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {StructuredComment} from "@/client/components/media/base/StructuredComment";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
 
 

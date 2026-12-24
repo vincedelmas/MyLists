@@ -10,7 +10,7 @@ import {DynamicListBadges} from "@/client/components/dynamic-lists/DynamicListBa
 import type {FilterMenuView} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {dynamicListSpecSchema, type DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {dynamicListSummaryOptions} from "@/client/react-query/query-options/dynamic-lists.options";
+import {dynamicListSummaryOptions} from "@/client/rpc/queries/dynamic-lists.options";
 import {buildBrowseFilterPills, CompoundPill} from "@/client/components/media/browse/AppliedFilters";
 import type {BrowseFilterPatch} from "@/client/components/media/browse/media-filter.utils";
 

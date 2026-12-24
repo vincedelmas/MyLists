@@ -3,7 +3,7 @@ import {ApiProviderType} from "@/shared/utils/enums";
 import {Input} from "@/client/components/ui/input";
 import {toOptionalNumber} from "@/shared/utils/media/advanced-search";
 import {AppliedSearchFilterChip} from "@/client/components/search/AppliedSearchFilterChip";
-import {gameAdvancedSearchOptions} from "@/client/react-query/query-options/search.options";
+import {gameAdvancedSearchOptions} from "@/client/rpc/queries/search.options";
 import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/shared/types/advanced-search.types";

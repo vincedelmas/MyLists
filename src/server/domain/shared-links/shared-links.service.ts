@@ -1,9 +1,8 @@
 import {randomBytes} from "node:crypto";
 import {and, desc, eq} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
-import {notFound} from "@tanstack/react-router";
+import {FormattedError, NotFoundError} from "@/server/core/errors";
 import {capitalize} from "@/shared/utils/formatting/text";
-import {FormattedError} from "@/shared/utils/error-classes";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
 import {CLEARED_PERSONAL_COMMON_FILTERS, stripPersonalScopedFilters} from "@/shared/schemas/media-filters.schema";
@@ -244,7 +243,7 @@ export class SharedLinksService {
         const resolved = this._resolveLink(params.token);
 
         if (resolved.kind === "tracking") {
-            if (params.mediaType !== resolved.mediaType) throw notFound();
+            if (params.mediaType !== resolved.mediaType) throw new NotFoundError();
             return this.mediaRegistry.get(resolved.mediaType).getSearchListFilters(resolved.owner.id, params.query, params.field);
         }
 
@@ -293,11 +292,11 @@ export class SharedLinksService {
             .where(eq(sharedLinks.token, token))
             .get();
 
-        if (!link) throw notFound();
+        if (!link) throw new NotFoundError();
 
         if (link.targetKind === "tracking") {
             const mediaType = link.mediaType!;
-            if (!resolveMediaTypeActive(getOwnerMediaSettings(link.userId), mediaType)) throw notFound();
+            if (!resolveMediaTypeActive(getOwnerMediaSettings(link.userId), mediaType)) throw new NotFoundError();
 
             return {
                 mediaType,
@@ -316,7 +315,7 @@ export class SharedLinksService {
         }
 
         const collection = this.collectionsRepository.getCollectionById(link.collectionId!);
-        if (!collection) throw notFound();
+        if (!collection) throw new NotFoundError();
 
         return {
             kind: "collection" as const,

@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {withTransaction} from "@/server/database/async-storage";
 import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES, type WcfMediaType} from "@/shared/schemas/mini-games.schema";
 import {MediaServiceRegistry} from "@/server/domain/media/media.registries";

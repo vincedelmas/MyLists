@@ -1,5 +1,4 @@
 import path from "node:path";
-import "@tanstack/react-start/server-only";
 import {loggingConfig as config} from "@/server/core/logger";
 import {readdir, readFile, stat} from "node:fs/promises";
 

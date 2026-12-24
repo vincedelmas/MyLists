@@ -13,7 +13,7 @@ import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseTo
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/shared/types/media-list.types";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {useQuery, useQueryClient, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
-import type {dynamicListOptions} from "@/client/react-query/query-options/dynamic-lists.options";
+import type {dynamicListOptions} from "@/client/rpc/queries/dynamic-lists.options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/client/components/media/browse/media-browse.config";

@@ -4,8 +4,8 @@ import {Spinner} from "@/client/components/ui/spinner";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
 import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/shared/schemas/media-lists.schema";
-import {useSetProfilePinMutation} from "@/client/react-query/query-mutations/profile-pins.mutations";
-import {ownProfilePinsOptions} from "@/client/react-query/query-options/profile-pins.options";
+import {useSetProfilePinMutation} from "@/client/rpc/mutations/profile-pins.mutations";
+import {ownProfilePinsOptions} from "@/client/rpc/queries/profile-pins.options";
 
 
 interface ProfilePinMenuItemProps {

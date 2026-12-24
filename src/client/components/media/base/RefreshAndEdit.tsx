@@ -7,7 +7,7 @@ import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {buttonVariants} from "@/client/components/ui/button";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {useRefreshMediaMutation} from "@/client/react-query/query-mutations/media.mutations";
+import {useRefreshMediaMutation} from "@/client/rpc/mutations/media.mutations";
 
 
 interface RefreshAndEditProps {
@@ -44,7 +44,7 @@ export const RefreshAndEdit = ({ mediaType, mediaId, lastUpdate, isManual = fals
     const refreshDisabled = !currentUser || isRefreshCooldown;
 
     const handleRefresh = () => {
-        refreshMutation.mutate({ data: { mediaId, mediaType } }, {
+        refreshMutation.mutate({ mediaId, mediaType }, {
             onSuccess: () => void router.invalidate(),
         });
     };

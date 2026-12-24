@@ -1,4 +1,4 @@
-import {notFound} from "@tanstack/react-router";
+import {FormattedError, NotFoundError, UnauthorizedError} from "@/server/core/errors";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import type {MediaInfo} from "@/shared/types/media-common.types";
@@ -7,7 +7,6 @@ import {CollectionItemInput} from "@/shared/types/collections.types";
 import {withTransaction} from "@/server/database/async-storage";
 import {DenialReason, MediaType, PrivacyType} from "@/shared/utils/enums";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
-import {FormattedError, UnauthorizedError} from "@/shared/utils/error-classes";
 import {MediaServiceRegistry} from "@/server/domain/media/media.registries";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
@@ -203,7 +202,7 @@ export class CollectionsService {
     }) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(params.collectionId);
-            if (!collection) throw notFound();
+            if (!collection) throw new NotFoundError();
 
             this._assertAction(collection, params.actor, "edit", "Unauthorized to update this collection.");
 
@@ -230,7 +229,7 @@ export class CollectionsService {
     deleteCollection(collectionId: number, actor: Actor) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(collectionId);
-            if (!collection) throw notFound();
+            if (!collection) throw new NotFoundError();
 
             this._assertAction(collection, actor, "delete", "Unauthorized to delete this collection.");
 
@@ -241,7 +240,7 @@ export class CollectionsService {
     toggleLike(collectionId: number, actor: Actor) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(collectionId);
-            if (!collection) throw notFound();
+            if (!collection) throw new NotFoundError();
             if (actor.kind === "anonymous") throw new FormattedError("Unauthorized to like this collection.");
 
             const decision = this.authorizationService.decideCollection(actor, "like", collection);
@@ -272,7 +271,7 @@ export class CollectionsService {
     copyCollection(collectionId: number, actor: Actor) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(collectionId);
-            if (!collection) throw notFound();
+            if (!collection) throw new NotFoundError();
             if (actor.kind === "anonymous") throw new FormattedError("Unauthorized to copy this collection.");
 
             const decision = this.authorizationService.decideCollection(actor, "copy", collection);
@@ -354,7 +353,7 @@ export class CollectionsService {
 
     private _getAuthorizedCollection(collectionId: number, mode: "read" | "edit", actor: Actor) {
         const collection = this.repository.getCollectionById(collectionId);
-        if (!collection) throw notFound();
+        if (!collection) throw new NotFoundError();
 
         const decision = this.authorizationService.decideCollection(actor, mode, collection);
         if (!decision.allowed) {

@@ -7,7 +7,7 @@ import {buttonVariants} from "@/client/components/ui/button";
 import {ContinueCard} from "@/client/components/continue/ContinueCard";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {useContinueOrder} from "@/client/components/continue/continue-items";
-import type {ContinueItem} from "@/client/react-query/query-options/continue.options";
+import type {ContinueItem} from "@/client/rpc/queries/continue.options";
 
 
 export const ContinuePreview = ({ items, isCurrent }: { items: ContinueItem[]; isCurrent: boolean }) => {

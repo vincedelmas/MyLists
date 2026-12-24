@@ -10,7 +10,7 @@ import {InlineErrorContainer} from "@/client/components/general/InlineErrorConta
 import {ImportJobIssuesTable} from "@/client/components/imports/ImportJobIssuesTable";
 import {formatImportProcessingTime} from "@/shared/utils/imports";
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from "@/client/components/ui/sheet";
-import {adminImportIssuesOptions, type AdminImportJob} from "@/client/react-query/query-options/admin.options";
+import {adminImportIssuesOptions, type AdminImportJob} from "@/client/rpc/queries/admin.options";
 
 
 interface ImportDetailsSheetProps {

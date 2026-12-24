@@ -1,6 +1,5 @@
 import {pick} from "@/shared/utils/arrays-objects";
-import {notFound} from "@tanstack/react-router";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError, NotFoundError} from "@/server/core/errors";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
@@ -34,7 +33,7 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         const { editableFields } = servicePolicy;
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         return {
             editableFields,
@@ -56,7 +55,7 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const { imageCover, ...fields } = payload;
         const mediaData: Partial<TvType> & Pick<TvType, "apiId"> = { ...fields, apiId: media.apiId };

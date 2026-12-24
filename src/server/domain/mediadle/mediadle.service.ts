@@ -1,4 +1,4 @@
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {withTransaction} from "@/server/database/async-storage";
 import {pixelateImage} from "@/server/domain/mediadle/image-pixelation";
 import {MoviesService} from "@/server/domain/media/movies/movies.service";

@@ -17,7 +17,7 @@ import {MediaTypeIcon} from "@/client/components/media/base/MediaTypeIndicator";
 import {getSearchProviderItems} from "@/client/components/navbar/navbar-search";
 import {triggerClientAchievement} from "@/client/utils/achievement-toasts";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/client/components/ui/tooltip";
-import {commandPaletteOptions, continueOptions} from "@/client/react-query/query-options";
+import {commandPaletteOptions, continueOptions} from "@/client/rpc/queries";
 import {ArrowUpRight, Command as CommandIcon, Heart, ListFilter, ListOrdered} from "lucide-react";
 import {getCommandPaletteNavItems, matchesPaletteTokens, type PaletteNavItem} from "@/client/components/navbar/command-palette-items";
 import {Command, CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator} from "@/client/components/ui/command";

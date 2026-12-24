@@ -1,5 +1,5 @@
 import {MalApi} from "@/server/api-providers/api";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {MangaRepository} from "@/server/domain/media/manga";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";

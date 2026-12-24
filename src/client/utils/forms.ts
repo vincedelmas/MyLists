@@ -1,5 +1,5 @@
 import {UseFormReturn} from "react-hook-form";
-import {ValidationError} from "@/shared/utils/error-classes";
+import {isRpcError} from "@/client/rpc/errors";
 import {usernameSchema} from "@/shared/schemas/common.schema";
 import {passwordSettingsSchema} from "@/shared/schemas/user-settings.schema";
 import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
@@ -29,12 +29,12 @@ export const USERNAME_FIELD_RULES = {
 
 
 export const handleServerFormErrors = (form: UseFormReturn<any>, error: Error) => {
-    if (error instanceof ValidationError) {
-        form.setError(error.field, { message: error.message });
+    if (isRpcError(error, "VALIDATION_ERROR")) {
+        form.setError(error.data.field, { message: error.message });
         return;
     }
 
-    if ("isNotFound" in error && error.isNotFound) {
+    if (isRpcError(error, "NOT_FOUND")) {
         form.setError("root", { message: DEFAULT_NOT_FOUND_MESSAGE });
         return;
     }

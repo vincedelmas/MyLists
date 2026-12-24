@@ -1,6 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
 import {mediaConfig} from "@/client/components/media/media-config";
-import {ExtractMediaDetailsByType} from "@/client/react-query/query.options.types";
+import {ExtractMediaDetailsByType} from "@/client/rpc/types";
 
 
 interface MediaComponentProps<T extends MediaType> {

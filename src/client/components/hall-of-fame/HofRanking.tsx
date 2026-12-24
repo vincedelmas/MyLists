@@ -3,7 +3,7 @@ import {Ban, TrendingUp} from "lucide-react";
 import {getThemeColor} from "@/client/utils/theme";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {Badge} from "@/client/components/ui/badge";
-import {HofUserRank} from "@/client/react-query/query.options.types";
+import {HofUserRank} from "@/client/rpc/types";
 import {formatPercent} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {Progress} from "@/client/components/ui/progress";

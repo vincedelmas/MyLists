@@ -6,9 +6,9 @@ import {toDateInputValue} from "@/shared/utils/formatting/date";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
 import {FormTextField} from "@/client/components/forms/FormTextField";
-import type {ExtractUserMediaByType} from "@/client/react-query/query.options.types";
+import type {ExtractUserMediaByType} from "@/client/rpc/types";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
-import {useUpdateUserBookDetailsMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserBookDetailsMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
 
 
@@ -35,7 +35,7 @@ export function BookCustomDetailsForm({ userMedia, disabled = false }: BookCusto
     const isPending = disabled || mutation.isPending;
 
     const onSubmit = form.handleSubmit((data) => {
-        mutation.mutate({ data }, {
+        mutation.mutate(data, {
             onError: (error) => handleServerFormErrors(form, error),
         });
     });

@@ -4,7 +4,7 @@ import {TvMediaType} from "@/shared/utils/enums";
 import {Button} from "@/client/components/ui/button";
 import {TvSeasonEditor} from "@/client/components/media/tv/TvSeasonEditor";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface UpdateTvRedoProps {

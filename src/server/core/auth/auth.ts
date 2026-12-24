@@ -8,12 +8,10 @@ import {betterAuth} from "better-auth/minimal";
 import {logger} from "@/server/core/logger";
 import * as schema from "@/server/database/schema";
 import {sendEmail} from "@/server/core/mail/mail-sender";
-import {createServerOnlyFn} from "@tanstack/react-start";
 import {PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
 import {drizzleAdapter} from "better-auth/adapters/drizzle";
-import {clearAdminCookie} from "@/server/core/auth/admin-auth";
+import {ADMIN_COOKIE_NAME} from "@/server/core/auth/admin-auth";
 import {getDbClient} from "@/server/database/async-storage";
-import {tanstackStartCookies} from "better-auth/tanstack-start";
 import {hashPassword, verifyPassword} from "better-auth/crypto";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {MCP_RESOURCE, MCP_SCOPES} from "@/server/mcp/config";
@@ -40,7 +38,7 @@ const deliverAuthEmail = (message: Parameters<typeof sendEmail>[0]) => {
 };
 
 
-const getAuthConfig = createServerOnlyFn(() => betterAuth({
+export const auth = betterAuth({
     appName: "MyLists",
     baseURL: serverEnv.VITE_BASE_URL,
     secret: serverEnv.BETTER_AUTH_SECRET,
@@ -81,7 +79,13 @@ const getAuthConfig = createServerOnlyFn(() => betterAuth({
         }),
         after: createAuthMiddleware(async (ctx) => {
             if (ctx.path === "/sign-out") {
-                clearAdminCookie();
+                ctx.setCookie(ADMIN_COOKIE_NAME, "", {
+                    path: "/",
+                    maxAge: 0,
+                    httpOnly: true,
+                    sameSite: "lax",
+                    secure: process.env.NODE_ENV === "production",
+                });
             }
         }),
     },
@@ -357,9 +361,5 @@ const getAuthConfig = createServerOnlyFn(() => betterAuth({
             clientPrivileges: () => false,
             customAccessTokenClaims: () => ({ mylistsIssuedAt: Date.now() }),
         }),
-        tanstackStartCookies(),
-    ]
-}));
-
-
-export const auth = getAuthConfig();
+    ],
+});

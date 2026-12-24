@@ -2,7 +2,7 @@ import {formatDate} from "@/shared/utils/formatting/date";
 import {AlertTriangle, BarChart3, Calendar, Clock, Radio} from "lucide-react";
 import {formatMs, formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
-import type {AdminApiRequestsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminApiRequestsData} from "@/client/rpc/queries/admin.options";
 
 
 export function ApiRequestOverview({ summary }: { summary: AdminApiRequestsData["summary"] }) {

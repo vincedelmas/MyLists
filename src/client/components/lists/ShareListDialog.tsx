@@ -20,8 +20,8 @@ import type {SharedLinkTarget, SharedLinkTargetKind} from "@/shared/schemas/shar
 import {Field, FieldContent, FieldDescription, FieldLabel} from "@/client/components/ui/field";
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from "@/client/components/ui/input-group";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {findMatchingSharedLink, ownSharedLinksOptions} from "@/client/react-query/query-options/shared-links.options";
-import {useEnableSharedLinkMutation, useRevokeSharedLinkMutation} from "@/client/react-query/query-mutations/shared-links.mutations";
+import {findMatchingSharedLink, ownSharedLinksOptions} from "@/client/rpc/queries/shared-links.options";
+import {useEnableSharedLinkMutation, useRevokeSharedLinkMutation} from "@/client/rpc/mutations/shared-links.mutations";
 
 
 export const buildShareUrl = (token: string) => new URL(`/share/${token}`, clientEnv.VITE_BASE_URL).href;

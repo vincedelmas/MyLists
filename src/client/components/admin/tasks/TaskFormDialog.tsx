@@ -6,7 +6,7 @@ import {Checkbox} from "@/client/components/ui/checkbox";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import type {TaskInputProperty, TaskMetadata} from "@/shared/types/tasks.types";
 import {formatTaskLabel} from "@/client/components/admin/tasks/task-form.utils";
-import {useAdminTriggerTaskMutation} from "@/client/react-query/query-mutations/admin.mutations";
+import {useAdminTriggerTaskMutation} from "@/client/rpc/mutations/admin.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 import {Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/client/components/ui/field";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/client/components/ui/dialog";
@@ -82,7 +82,7 @@ export function TaskFormDialog({ task }: { task: TaskMetadata }) {
 
     const handleSubmit = () => {
         triggerTaskMutation.mutate(
-            { data: { taskName: task.name, input: buildPayload(values, properties) } },
+            { taskName: task.name, input: buildPayload(values, properties) },
             { onSuccess: () => setOpen(false) },
         );
     };

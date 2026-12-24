@@ -1,6 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
 import {WCF_MAX_ROUNDS, type WcfMediaType} from "@/shared/schemas/mini-games.schema";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
 import {and, desc, eq, gt, inArray, isNull, or, sql} from "drizzle-orm";

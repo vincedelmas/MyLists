@@ -1,5 +1,5 @@
 import type {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getDbClient} from "@/server/database/async-storage";
 import {isActivityFilterActive} from "@/shared/utils/media/activity";
 import type {SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";

@@ -1,14 +1,14 @@
 import * as z from "zod";
 import {and, eq} from "drizzle-orm";
+import {createRouterClient, ORPCError} from "@orpc/server";
 import {logger} from "@/server/core/logger";
-import {isNotFound} from "@tanstack/react-router";
-import {AsyncLocalStorage} from "node:async_hooks";
 import type {MediaType, RoleType} from "@/shared/utils/enums";
 import {userMediaSettings} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
-import {FormattedError, UnauthorizedError} from "@/shared/utils/error-classes";
+import {FormattedError, NotFoundError, UnauthorizedError} from "@/server/core/errors";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import {appRouter} from "@/server/rpc/router";
 import type {ToolAnnotations, CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 
 
@@ -31,12 +31,18 @@ type RegisterOptions<T extends z.ZodObject = typeof emptyObjectSchema> = {
 };
 
 
-export const mcpRequestContext = new AsyncLocalStorage<McpAccess>();
-
-
 const toolErrorMessage = (error: unknown) => {
     if (error instanceof z.ZodError) {
         return error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+    }
+
+    if (error instanceof ORPCError) {
+        if (error.code === "NOT_FOUND") return "Media not found.";
+        if (error.code === "PROFILE_ACCESS_DENIED") return "You do not have access to this media.";
+        if (error.code === "BAD_REQUEST" || error.code === "AUTH_REQUIRED" || error.code === "INACTIVE_MEDIA_TYPE") {
+            return error.message;
+        }
+        return undefined;
     }
 
     if (error instanceof FormattedError) {
@@ -47,14 +53,19 @@ const toolErrorMessage = (error: unknown) => {
         return "You do not have access to this media.";
     }
 
-    if (isNotFound(error)) {
+    if (error instanceof NotFoundError) {
         return "Media not found.";
     }
 };
 
 
 export const createToolContext = (server: McpServer, access: McpAccess) => {
+    const rpc = createRouterClient(appRouter, {
+        context: { mcpAccess: access },
+    });
+
     return {
+        rpc,
         role: access.role,
         userId: access.userId,
         scopes: access.scopes,
@@ -118,7 +129,7 @@ export const createToolContext = (server: McpServer, access: McpAccess) => {
             }, callTool);
         },
     };
-}
+};
 
 
 export type ToolContext = ReturnType<typeof createToolContext>;

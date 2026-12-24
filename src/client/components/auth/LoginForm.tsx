@@ -10,7 +10,7 @@ import {FieldGroup, FieldSet} from "@/client/components/ui/field";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
-import {useEmailLoginMutation, useResendVerificationEmailMutation} from "@/client/react-query/query-mutations/auth.mutations";
+import {useEmailLoginMutation, useResendVerificationEmailMutation} from "@/client/rpc/mutations/auth.mutations";
 
 
 interface LoginFormProps {

@@ -12,7 +12,7 @@ import {supportsAdvancedSearch} from "@/shared/schemas/search.schema";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {SearchInput} from "@/client/components/general/SearchInput";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
-import {navSearchOptions} from "@/client/react-query/query-options";
+import {navSearchOptions} from "@/client/rpc/queries";
 import {Button, buttonVariants} from "@/client/components/ui/button";
 import {ApiProviderType, MediaType, PrivacyType} from "@/shared/utils/enums";
 import {useSearchAnalytics} from "@/client/hooks/use-search-analytics";

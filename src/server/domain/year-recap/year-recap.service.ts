@@ -1,6 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
 import {zeroPad} from "@/shared/utils/formatting/number";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {getYearRecapReleaseStatus} from "@/server/domain/year-recap/release-status";
 import {MediaMonthlyActivityRegistry} from "@/server/domain/media/media.registries";

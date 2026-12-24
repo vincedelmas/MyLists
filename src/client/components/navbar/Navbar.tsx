@@ -13,7 +13,7 @@ import {useOnClickOutside} from "@/client/hooks/use-clicked-outside";
 import {Button, buttonVariants} from "@/client/components/ui/button";
 import {Notifications} from "@/client/components/navbar/Notifications";
 import {CommandPalette} from "@/client/components/navbar/CommandPalette";
-import {useFeatureFlagMutation} from "@/client/react-query/query-mutations/user.mutations";
+import {useFeatureFlagMutation} from "@/client/rpc/mutations/user.mutations";
 import {
     DropdownMenu,
     DropdownMenuContent,

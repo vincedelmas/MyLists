@@ -2,7 +2,7 @@ import {useState} from "react";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {formatRating} from "@/client/utils/ratings";
 import {canShowProgress} from "@/shared/utils/media/status";
-import type {ExtractListByType} from "@/client/react-query/query.options.types";
+import type {ExtractListByType} from "@/client/rpc/types";
 import {mediaConfig} from "@/client/components/media/media-config";
 import {QuickAddMedia} from "@/client/components/media/base/QuickAddMedia";
 import {DisplayRating} from "@/client/components/media/base/DisplayRating";

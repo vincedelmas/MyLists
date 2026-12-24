@@ -16,6 +16,11 @@ if (await seed.exited !== 0) {
 }
 
 
+const { closeServerResources, createApiServer } = await import("@/server/http");
+const apiServer = createApiServer({ hostname: "127.0.0.1", port: 0 });
+process.env.VITE_API_TARGET = `http://127.0.0.1:${apiServer.port}`;
+
+
 const serverUrl = new URL(process.env.VITE_BASE_URL!);
 const server = await createServer({
     logLevel: "error",
@@ -38,5 +43,7 @@ process.send?.("ready");
 
 process.on("SIGTERM", async () => {
     await server.close();
+    await apiServer.stop();
+    await closeServerResources();
     process.exit(0);
 });

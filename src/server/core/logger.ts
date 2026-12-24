@@ -1,6 +1,5 @@
 import pino from "pino";
 import path from "node:path";
-import "@tanstack/react-start/server-only";
 import {createStream} from "rotating-file-stream";
 import {getDisabledOptionalIntegrations, serverEnv} from "@/server/env";
 

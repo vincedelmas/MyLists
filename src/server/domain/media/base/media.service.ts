@@ -1,9 +1,8 @@
-import {notFound} from "@tanstack/react-router";
+import {FormattedError, NotFoundError} from "@/server/core/errors";
 import {Actor} from "@/server/authorization";
 import type {InferSelectModel} from "drizzle-orm";
 import {DeltaStats} from "@/shared/types/stats.types";
 import {Status, UpdateType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
 import type {AddedMediaDetails} from "@/shared/types/media-common.types";
 import type {MediaQueries} from "@/server/domain/media/base/media.queries";
 import type {MediaCoverUpdate, SimpleSearch} from "@/shared/schemas/common.schema";
@@ -54,14 +53,14 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     async function getMediaCommunityActivity(actor: Actor, mediaId: number, search: SimpleSearch) {
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         return communityQueries.getMediaCommunityActivity(actor, mediaId, search);
     }
 
     function addMediaToUserList(userId: number, mediaId: number, status: Status = Status.PLANNED) {
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const oldState = repository.findUserMedia(userId, mediaId);
         if (oldState) throw new FormattedError("Media already in your list");
@@ -81,7 +80,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     function updateUserMediaDetails(userId: number, mediaId: number, payload: UpdateUserMedia["payload"]): UpdateUserMediaDetails<any, any> {
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const oldState = repository.findUserMedia(userId, mediaId);
         if (!oldState) throw new FormattedError("Media not in your list");
@@ -110,7 +109,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     async function updateUserCustomCover(userId: number, payload: MediaCoverUpdate) {
         const media = repository.findById(payload.mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const userMedia = repository.findUserMedia(userId, payload.mediaId);
         if (!userMedia) throw new FormattedError("Media not in your list");
@@ -136,7 +135,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     function removeMediaFromUserList(userId: number, mediaId: number) {
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const oldState = repository.findUserMedia(userId, mediaId);
         if (!oldState) throw new FormattedError("Media not in your list");
@@ -149,7 +148,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     async function getMediaAndUserDetails(userId: number | undefined, mediaId: number) {
         const mediaWithDetails = await repository.findAllAssociatedDetails(mediaId);
-        if (!mediaWithDetails) throw notFound();
+        if (!mediaWithDetails) throw new NotFoundError();
 
         const userMedia = repository.findUserMedia(userId, mediaId);
         const similarMedia = await repository.findSimilarMedia(mediaId);

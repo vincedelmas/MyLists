@@ -3,7 +3,7 @@ import {cn} from "@/client/utils/classnames";
 import {UpdateType} from "@/shared/utils/enums";
 import {Button} from "@/client/components/ui/button";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface UpdateFavoriteProps {

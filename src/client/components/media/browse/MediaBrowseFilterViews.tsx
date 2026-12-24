@@ -14,7 +14,7 @@ import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group"
 import type {MediaFilterSearchSource} from "@/shared/types/media-list.types";
 import type {MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
 import {searchMediaFilterOptions} from "@/client/components/media/browse/filter-search";
-import {mediaFilterSearchOptions} from "@/client/react-query/query-options/media.options";
+import {mediaFilterSearchOptions} from "@/client/rpc/queries/media.options";
 import {getAvailableMediaStatuses, PERSONAL_FLAG_FILTERS, ROLLING_DATE_FILTERS} from "@/client/components/media/browse/media-browse.config";
 import {
     DYNAMIC_LIST_MAX_RELATIVE_MONTHS,

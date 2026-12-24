@@ -5,10 +5,9 @@ import {DYNAMIC_LIST_PRESETS} from "@/shared/utils/dynamic-lists-presets";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {mediaBrowseFiltersBaseSchema} from "@/shared/schemas/media-filters.schema";
 import {dynamicListPreviewSchema, dynamicListSpecSchema} from "@/shared/schemas/dynamic-lists.schema";
-import {getDynamicLists, getDynamicListEditorFilters, postCreateDynamicList, previewDynamicList} from "@/server/functions/dynamic-lists";
 
 
-export const registerDynamicListTools = ({ register }: ToolContext) => {
+export const registerDynamicListTools = ({ register, rpc }: ToolContext) => {
     register("dynamic_list_schema", {
         description: "Read the JSON specification for saved dynamic lists and examples. Call before designing a dynamic list.",
     }, () => ({
@@ -27,17 +26,17 @@ export const registerDynamicListTools = ({ register }: ToolContext) => {
     register("dynamic_list_filter_options", {
         inputSchema: dynamicListSpecSchema.pick({ mediaTypes: true }),
         description: "Read your available per-media filters, including your tag names. Call before using tags in a dynamic list.",
-    }, (data) => getDynamicListEditorFilters({ data }));
+    }, (data) => rpc.dynamicLists.getEditorFilters(data));
 
     register("preview_dynamic_list", {
         inputSchema: dynamicListPreviewSchema,
         description: "Validate and preview a dynamic list before saving: current matches, total count and paginated results. Does not save anything.",
-    }, (data) => previewDynamicList({ data }));
+    }, (data) => rpc.dynamicLists.preview(data));
 
     register("list_dynamic_lists", {
         description: "List your saved dynamic lists and specifications. Check for existing dynamic lists before creating a duplicate.",
     }, async () => {
-        return (await getDynamicLists()).map(list => ({
+        return (await rpc.dynamicLists.getAll()).map(list => ({
             ...list,
             url: new URL(`/lists/dynamic/${list.id}`, serverEnv.VITE_BASE_URL).href,
         }));
@@ -49,7 +48,7 @@ export const registerDynamicListTools = ({ register }: ToolContext) => {
         inputSchema: z.strictObject({ spec: dynamicListSpecSchema }),
         description: "Save a validated dynamic list for the connected user and return its page URL. Preview first. Saving does not modify media entries.",
     }, async ({ spec }) => {
-        const { id } = await postCreateDynamicList({ data: spec });
+        const { id } = await rpc.dynamicLists.create(spec);
         return { id, url: new URL(`/lists/dynamic/${id}`, serverEnv.VITE_BASE_URL).href };
     });
 };

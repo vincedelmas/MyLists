@@ -31,7 +31,7 @@ import {MonthlyActivityStatusIcons} from "@/client/components/activity/MonthlyAc
 import {YearlyActivityOccurrencesDialog} from "@/client/components/activity/YearlyActivityOccurrencesDialog";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {ACTIVITY_KIND_OPTIONS, createToolbarMediaTypeSelect} from "@/client/components/media/browse/media-browse.config";
-import {monthlyActivityFilterOptionsQuery, monthlyActivityOptions, monthlyActivityStatsOptions} from "@/client/react-query/query-options";
+import {monthlyActivityFilterOptionsQuery, monthlyActivityOptions, monthlyActivityStatsOptions} from "@/client/rpc/queries";
 import {
     EMPTY_ADVANCED_FILTERS,
     pickAdvancedBrowseFilters,

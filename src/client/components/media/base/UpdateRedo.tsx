@@ -4,7 +4,7 @@ import {toast} from "@/client/components/ui/toast";
 import {Input} from "@/client/components/ui/input";
 import {useNumericEdit} from "@/client/hooks/use-numeric-edit";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface RedoInputProps {

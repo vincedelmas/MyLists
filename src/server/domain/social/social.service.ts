@@ -1,4 +1,4 @@
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {SocialNotifType, SocialState} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
 import {SocialRepository} from "@/server/domain/social/social.repository";

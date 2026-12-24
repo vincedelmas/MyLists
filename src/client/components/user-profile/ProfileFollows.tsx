@@ -1,6 +1,6 @@
 import {UserRoundX} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import {UserFollowsType} from "@/client/react-query/query.options.types";
+import {UserFollowsType} from "@/client/rpc/types";
 import {buttonVariants} from "@/client/components/ui/button";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";

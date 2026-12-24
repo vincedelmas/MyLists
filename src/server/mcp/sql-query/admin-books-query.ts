@@ -1,4 +1,4 @@
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
 import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {booksDefinition} from "@/shared/media-definitions/books.definition";

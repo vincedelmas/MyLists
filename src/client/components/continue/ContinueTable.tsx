@@ -9,7 +9,7 @@ import {getMediaConfig} from "@/client/components/media/media-config";
 import {ContinueAction} from "@/client/components/continue/ContinueAction";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {mediaTableFeatures} from "@/client/components/media/media-table-features";
-import type {ContinueItem} from "@/client/react-query/query-options/continue.options";
+import type {ContinueItem} from "@/client/rpc/queries/continue.options";
 import {MediaTypeIcon, MediaTypeText} from "@/client/components/media/base/MediaTypeIndicator";
 
 

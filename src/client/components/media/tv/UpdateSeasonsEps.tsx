@@ -1,6 +1,6 @@
 import {UpdateType} from "@/shared/utils/enums";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
 

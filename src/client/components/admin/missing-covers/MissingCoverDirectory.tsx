@@ -15,7 +15,7 @@ import {createMediaSelectItems} from "@/client/components/general/media-type-opt
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {MissingCoverQueue} from "@/client/components/admin/missing-covers/MissingCoverQueue";
 import {MissingCoverEditor} from "@/client/components/admin/missing-covers/MissingCoverEditor";
-import {adminMissingCoversOptions, type AdminMissingCoversData} from "@/client/react-query/query-options/admin.options";
+import {adminMissingCoversOptions, type AdminMissingCoversData} from "@/client/rpc/queries/admin.options";
 
 
 interface MissingCoverDirectoryProps {

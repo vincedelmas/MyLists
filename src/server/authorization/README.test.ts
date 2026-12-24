@@ -149,21 +149,21 @@ describe("authorization README contract", () => {
         }
     });
 
-    it("keeps every documented list function behind its activation middleware", () => {
-        const source = readFileSync(new URL("../functions/media-lists.ts", import.meta.url), "utf8");
+    it("keeps every documented list procedure behind its activation middleware", () => {
+        const source = readFileSync(new URL("../rpc/routers/lists.router.ts", import.meta.url), "utf8");
 
         for (const row of parseContractTable("active-list-endpoints")) {
-            const declaration = `export const ${row["server function"]}`;
+            const declaration = `    ${row["rpc procedure"]}: `;
             const declarationIndex = source.indexOf(declaration);
             expect(declarationIndex, declaration).toBeGreaterThanOrEqual(0);
 
-            const nextDeclarationIndex = source.indexOf("export const ", declarationIndex + declaration.length);
+            const nextDeclarationIndex = source.indexOf("\n\n    ", declarationIndex + declaration.length);
             const functionBlock = source.slice(
                 declarationIndex,
                 nextDeclarationIndex === -1 ? source.length : nextDeclarationIndex,
             );
 
-            expect(functionBlock).toContain(`.middleware([${row["required middleware"]}])`);
+            expect(functionBlock).toContain(`.use(${row["required middleware"]})`);
         }
     });
 

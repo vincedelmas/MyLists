@@ -11,7 +11,7 @@ import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {TablePagination} from "@/client/components/general/TablePagination";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
-import type {AdminInactiveAccountsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminInactiveAccountsData} from "@/client/rpc/queries/admin.options";
 
 
 type InactiveAccount = AdminInactiveAccountsData["items"][number];

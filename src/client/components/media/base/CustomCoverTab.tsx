@@ -6,13 +6,13 @@ import {FormProvider, useForm} from "react-hook-form";
 import {handleServerFormErrors} from "@/client/utils/forms";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
-import {UserMedia, UserMediaItem} from "@/client/react-query/query.options.types";
+import {UserMedia, UserMediaItem} from "@/client/rpc/types";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {mediaCoverUpdateSchema} from "@/shared/schemas/common.schema";
 import {CoverSourceFields} from "@/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/client/components/media/base/GoogleCoverSearch";
-import {useUpdateCustomCoverMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateCustomCoverMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface CustomCoverTabProps {
@@ -52,14 +52,12 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
     };
 
     const handleSubmit = form.handleSubmit((data) => {
-        const formData = new FormData();
-        formData.append("mediaType", data.mediaType);
-        formData.append("mediaId", String(data.mediaId));
-
-        if (data.imageUrl) formData.append("imageUrl", data.imageUrl);
-        if (data.imageFile) formData.append("imageFile", data.imageFile);
-
-        onUpdateMutation.mutate({ data: formData }, {
+        onUpdateMutation.mutate({
+            mediaType: data.mediaType,
+            mediaId: data.mediaId,
+            imageUrl: data.imageUrl,
+            imageFile: data.imageFile,
+        }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
             },
@@ -68,12 +66,11 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
     });
 
     const handleRemove = () => {
-        const formData = new FormData();
-        formData.append("mediaType", mediaType);
-        formData.append("remove", "true");
-        formData.append("mediaId", userMedia.mediaId.toString());
-
-        onUpdateMutation.mutate({ data: formData }, {
+        onUpdateMutation.mutate({
+            mediaType,
+            remove: true,
+            mediaId: userMedia.mediaId,
+        }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
             },
@@ -91,9 +88,7 @@ export const CustomCoverTabContent = (props: CustomCoverTabProps) => {
     };
 
     const isFormDisabled = disabled || onUpdateMutation.isPending;
-    const removingCover = onUpdateMutation.isPending
-        && onUpdateMutation.variables?.data instanceof FormData
-        && onUpdateMutation.variables.data.get("remove") === "true";
+    const removingCover = onUpdateMutation.isPending && onUpdateMutation.variables?.remove === true;
 
     return (
         <div className="space-y-4 px-4 mt-1">

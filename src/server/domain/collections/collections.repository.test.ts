@@ -6,7 +6,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
 import {AuthorizationService, toActor} from "@/server/authorization";
 import type {SocialService} from "@/server/domain/social/social.service";

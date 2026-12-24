@@ -6,7 +6,7 @@ import {Button} from "@/client/components/ui/button";
 import {Spinner} from "@/client/components/ui/spinner";
 import {FieldError} from "@/client/components/ui/field";
 import {RatingSystemType, TvMediaType} from "@/shared/utils/enums";
-import {tvSeasonsOptions} from "@/client/react-query/query-options/tv-seasons.options";
+import {tvSeasonsOptions} from "@/client/rpc/queries/tv-seasons.options";
 import {Popover, PopoverContent, PopoverTitle, PopoverTrigger} from "@/client/components/ui/popover";
 
 

@@ -1,4 +1,4 @@
-import {setCookie} from "@tanstack/react-start/server";
+import {setCookie} from "@orpc/server/helpers";
 
 
 const algorithm = { name: "HMAC", hash: "SHA-256" };
@@ -15,10 +15,10 @@ export const signCookieValue = async (value: string, secret: string) => {
 };
 
 
-export const setSignedCookie = async (name: string, value: string, secret: string, maxAge?: number) => {
+export const setSignedCookie = async (resHeaders: Headers | undefined, name: string, value: string, secret: string, maxAge?: number) => {
     const sig = await signCookieValue(value, secret);
 
-    setCookie(name, `${encodeURIComponent(value)}.${sig}`, {
+    setCookie(resHeaders, name, `${encodeURIComponent(value)}.${sig}`, {
         maxAge,
         path: "/",
         httpOnly: true,

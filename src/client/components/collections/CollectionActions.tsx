@@ -6,10 +6,10 @@ import {useConfirm} from "@/client/hooks/use-confirm";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {ShareMenuItem} from "@/client/components/lists/ShareListDialog";
-import type {CollectionSummaryData} from "@/client/react-query/query-options";
+import type {CollectionSummaryData} from "@/client/rpc/queries";
 import {ProfilePinMenuItem} from "@/client/components/lists/ProfilePinMenuItem";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
-import {useDeleteCollectionMutation} from "@/client/react-query/query-mutations/collections.mutations";
+import {useDeleteCollectionMutation} from "@/client/rpc/mutations/collections.mutations";
 
 
 interface CollectionActionsProps {
@@ -78,7 +78,7 @@ export const CollectionActions = ({ collection, capabilities, fromCommunity, isS
                             confirmLabel: "Delete collection",
                             description: "This collection will be permanently deleted.",
                             onConfirm: () => {
-                                return deleteMutation.mutateAsync({ data: { id: collection.id } });
+                                return deleteMutation.mutateAsync({ id: collection.id });
                             },
                         })) {
                             return;

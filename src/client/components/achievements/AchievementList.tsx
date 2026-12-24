@@ -3,7 +3,7 @@ import {AchievementCategory} from "@/shared/utils/enums";
 import {Badge} from "@/client/components/ui/badge";
 import {Button} from "@/client/components/ui/button";
 import {Progress} from "@/client/components/ui/progress";
-import type {AchPageData} from "@/client/react-query/query.options.types";
+import type {AchPageData} from "@/client/rpc/types";
 import {ACHIEVEMENT_CATEGORY_LABELS} from "@/shared/utils/achievements";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {Award, ChevronDown, ChevronRight, Lock, Trophy} from "lucide-react";

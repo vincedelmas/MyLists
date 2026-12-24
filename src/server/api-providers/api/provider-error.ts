@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 
 
 export type ProviderErrorDetails = {

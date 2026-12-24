@@ -11,7 +11,7 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {VirtualLogViewer} from "@/client/components/admin/runtime-logs/VirtualLogViewer";
-import {adminLogFileOptions, type AdminLogFilesData} from "@/client/react-query/query-options/admin.options";
+import {adminLogFileOptions, type AdminLogFilesData} from "@/client/rpc/queries/admin.options";
 import {formatLogLines, logLevels, type LogLevel} from "@/client/components/admin/runtime-logs/log-formatting";
 
 

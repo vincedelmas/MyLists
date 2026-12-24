@@ -6,7 +6,7 @@ import {Badge} from "@/client/components/ui/badge";
 import {canShowProgress} from "@/shared/utils/media/status";
 import {mediaConfig} from "@/client/components/media/media-config";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
-import type {ExtractFollowByType} from "@/client/react-query/query.options.types";
+import type {ExtractFollowByType} from "@/client/rpc/types";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {DisplayRating} from "@/client/components/media/base/DisplayRating";
 import {DisplayComment} from "@/client/components/media/base/DisplayComment";

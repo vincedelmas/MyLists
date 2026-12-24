@@ -10,8 +10,8 @@ import {getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import {RatingSelect} from "@/client/components/media/base/RatingSelect";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {tvSeasonsOptions} from "@/client/react-query/query-options/tv-seasons.options";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {tvSeasonsOptions} from "@/client/rpc/queries/tv-seasons.options";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
 

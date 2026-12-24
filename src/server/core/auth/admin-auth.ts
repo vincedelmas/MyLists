@@ -1,10 +1,10 @@
 import crypto from "node:crypto";
 import {serverEnv} from "@/server/env";
 import {signCookieValue} from "@/server/core/auth/signed-cookies";
-import {deleteCookie, getCookie, setCookie} from "@tanstack/react-start/server";
+import {deleteCookie, getCookie, setCookie} from "@orpc/server/helpers";
 
 
-const ADMIN_COOKIE_NAME = "myListsAdminToken";
+export const ADMIN_COOKIE_NAME = "myListsAdminToken";
 
 
 const verifyAdminToken = async (token: string, currentUserId: number) => {
@@ -39,12 +39,12 @@ export const verifyAdminPassword = async (password: string) => {
 };
 
 
-export const setAdminCookie = async (userId: number) => {
+export const setAdminCookie = async (resHeaders: Headers | undefined, userId: number) => {
     const exp = Date.now() + serverEnv.ADMIN_TTL_COOKIE_MIN * 60 * 1000;
     const payload = `${userId}:${exp}`;
     const sig = await signCookieValue(payload, serverEnv.ADMIN_TOKEN_SECRET);
 
-    setCookie(ADMIN_COOKIE_NAME, `${payload}.${sig}`, {
+    setCookie(resHeaders, ADMIN_COOKIE_NAME, `${payload}.${sig}`, {
         path: "/",
         httpOnly: true,
         sameSite: "lax",
@@ -54,15 +54,17 @@ export const setAdminCookie = async (userId: number) => {
 };
 
 
-export const clearAdminCookie = () => {
-    deleteCookie(ADMIN_COOKIE_NAME, {
+export const clearAdminCookie = (resHeaders: Headers | undefined) => {
+    deleteCookie(resHeaders, ADMIN_COOKIE_NAME, {
         path: "/",
+        httpOnly: true,
+        sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
     });
 };
 
 
-export const isAdminAuthenticated = async (currentUserId: number) => {
-    const token = getCookie(ADMIN_COOKIE_NAME);
+export const isAdminAuthenticated = async (reqHeaders: Headers | undefined, currentUserId: number) => {
+    const token = getCookie(reqHeaders, ADMIN_COOKIE_NAME);
     return token ? await verifyAdminToken(token, currentUserId) : false;
 };

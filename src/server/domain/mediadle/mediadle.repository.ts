@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {toDateInputValue} from "@/shared/utils/formatting/date";
 import {getDbClient} from "@/server/database/async-storage";
 import {and, asc, count, desc, eq, gt, gte, isNotNull, lt, notInArray, or, sql} from "drizzle-orm";

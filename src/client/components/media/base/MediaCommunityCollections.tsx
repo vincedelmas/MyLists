@@ -1,7 +1,7 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {CollectionCard} from "@/client/components/collections/CollectionCard";
 import {MediaSectionTitle} from "@/client/components/media/base/MediaDetailsComps";
-import {mediaCommunityCollectionsOptions} from "@/client/react-query/query-options";
+import {mediaCommunityCollectionsOptions} from "@/client/rpc/queries";
 
 
 interface MediaCommunityCollectionsProps {

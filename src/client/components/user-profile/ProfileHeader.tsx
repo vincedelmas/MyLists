@@ -8,7 +8,7 @@ import {PrivacyIcon} from "@/client/components/general/MainIcons";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {ArrowRight, CalendarDays, InfoIcon, Users, X} from "lucide-react";
 import {FollowButton} from "@/client/components/user-profile/FollowButton";
-import {ProfileHeaderOptionsType, UserDataType} from "@/client/react-query/query.options.types";
+import {ProfileHeaderOptionsType, UserDataType} from "@/client/rpc/types";
 import {Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger} from "@/client/components/ui/popover";
 
 

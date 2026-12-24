@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {MediaDetails} from "@/client/react-query/query.options.types";
+import {MediaDetails} from "@/client/rpc/types";
 import {MediaComponent} from "@/client/components/media/base/MediaComponent";
 
 

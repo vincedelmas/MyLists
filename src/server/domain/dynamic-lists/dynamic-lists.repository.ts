@@ -1,5 +1,5 @@
 import {and, asc, desc, eq, isNotNull} from "drizzle-orm";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {dynamicLists, user, userMediaSettings} from "@/server/database/schema";

@@ -11,7 +11,7 @@ import {EmptyState} from "@/client/components/general/EmptyState";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {FollowButton} from "@/client/components/user-profile/FollowButton";
-import {useRemoveFollowerMutation} from "@/client/react-query/query-mutations/user.mutations";
+import {useRemoveFollowerMutation} from "@/client/rpc/mutations/user.mutations";
 
 
 interface SocialConnectionUser {
@@ -103,7 +103,7 @@ function SocialUserCard({ socialUser, currentUserName, profileOwner, isViewingOw
             description: <span><b>{socialUser.username}</b> will no longer follow you.</span>,
         })) return;
 
-        removeMutation.mutate({ data: { id: socialUser.id } }, {
+        removeMutation.mutate({ id: socialUser.id }, {
             onSuccess: () => toast.add({ title: "Follower removed!", type: "success" }),
         });
     };

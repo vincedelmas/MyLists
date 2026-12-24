@@ -1,0 +1,201 @@
+import {beforeEach, describe, expect, it, vi} from "vitest";
+import {call} from "@orpc/server";
+import {mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
+import {DenialReason, MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
+import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+
+
+const mocks = vi.hoisted(() => ({
+    getContainer: vi.fn(),
+    getSession: vi.fn(),
+    updateUserLastSeen: vi.fn(),
+}));
+
+
+vi.mock("@/server/core/container", () => ({
+    getContainer: mocks.getContainer,
+}));
+vi.mock("@/server/core/auth/auth", () => ({
+    auth: { api: { getSession: mocks.getSession } },
+}));
+vi.mock("@/server/core/logger", () => ({
+    logger: { warn: vi.fn(), error: vi.fn() },
+}));
+
+
+const {
+    activeMediaListAuthMiddleware,
+    activeMediaListPreviewMiddleware,
+    mediaPublicProcedure,
+    mediaWriteProcedure,
+    profileAuthMiddleware,
+    profilePreviewMiddleware,
+} = await import("@/server/rpc/procedures");
+
+
+describe("media authentication across transports", () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        mocks.updateUserLastSeen.mockResolvedValue(undefined);
+        mocks.getSession.mockResolvedValue(null);
+        mocks.getContainer.mockResolvedValue({
+            cacheManager: {},
+            services: {
+                account: { updateUserLastSeen: mocks.updateUserLastSeen },
+            },
+        });
+    });
+
+    const readProcedure = mediaPublicProcedure.handler(({ context: { currentUser } }) => currentUser ?? null);
+    const writeProcedure = mediaWriteProcedure.handler(({ context: { currentUser } }) => currentUser);
+
+    it("preserves browser identity from session cookies", async () => {
+        mocks.getSession.mockResolvedValue({
+            user: { id: "2", name: "admin", role: RoleType.ADMIN, ratingSystem: "score" },
+        });
+        const reqHeaders = new Headers({ cookie: "session=abc" });
+
+        await expect(call(readProcedure, undefined, { context: { reqHeaders } })).resolves.toMatchObject({
+            id: 2,
+            role: RoleType.ADMIN,
+        });
+        await expect(call(writeProcedure, undefined, { context: { reqHeaders } })).resolves.toMatchObject({
+            id: 2,
+            role: RoleType.ADMIN,
+        });
+    });
+
+    it("uses the verified MCP identity instead of a browser cookie and normalizes role to user", async () => {
+        mocks.getSession.mockResolvedValue({
+            user: { id: "2", name: "admin", role: RoleType.ADMIN, ratingSystem: "score" },
+        });
+        const reqHeaders = new Headers({ cookie: "session=abc" });
+        const mcpAccess = { userId: 1, role: RoleType.ADMIN, username: "owner", scopes: new Set([MCP_READ_SCOPE]) };
+
+        await expect(call(readProcedure, undefined, { context: { reqHeaders, mcpAccess } })).resolves.toEqual({
+            id: 1,
+            role: RoleType.USER,
+        });
+        expect(mocks.getSession).not.toHaveBeenCalled();
+    });
+
+    it("enforces MCP read and write scopes inside procedures", async () => {
+        const noScope = { userId: 1, role: RoleType.USER, username: "owner", scopes: new Set<string>() };
+        const readOnly = { userId: 1, role: RoleType.USER, username: "owner", scopes: new Set([MCP_READ_SCOPE]) };
+        const readWrite = { userId: 1, role: RoleType.USER, username: "owner", scopes: new Set([MCP_READ_SCOPE, MCP_WRITE_SCOPE]) };
+
+        await expect(call(readProcedure, undefined, { context: { mcpAccess: noScope } })).rejects.toThrow("permission to read");
+        await expect(call(writeProcedure, undefined, { context: { mcpAccess: readOnly } })).rejects.toThrow("permission to modify");
+        await expect(call(writeProcedure, undefined, { context: { mcpAccess: readWrite } })).resolves.toEqual({
+            id: 1,
+            role: RoleType.USER,
+        });
+    });
+
+    it("isolates concurrent MCP calls via explicit context", async () => {
+        const results = await Promise.all([1, 2].map((userId) =>
+            call(readProcedure, undefined, {
+                context: { mcpAccess: { userId, role: RoleType.USER, username: "owner", scopes: new Set([MCP_READ_SCOPE]) } },
+            }),
+        ));
+
+        expect(results).toEqual([
+            { id: 1, role: RoleType.USER },
+            { id: 2, role: RoleType.USER },
+        ]);
+    });
+});
+
+
+describe("profile and activated media-list authorization boundaries", () => {
+    const decideProfile = vi.fn();
+    const getUserByUsername = vi.fn();
+    const targetUser = {
+        id: 10,
+        name: "list-owner",
+        privacy: PrivacyType.PRIVATE,
+        userMediaSettings: [
+            { mediaType: MediaType.MOVIES, active: true },
+            { mediaType: MediaType.ANIME, active: false },
+        ],
+    };
+
+    const previewProcedure = mediaPublicProcedure
+        .input(usernameParamSchema)
+        .use(profilePreviewMiddleware)
+        .handler(({ context }) => ({ targetId: context.targetUser.id, viewerId: context.currentUser?.id }));
+
+    const profileContentProcedure = mediaPublicProcedure
+        .input(usernameParamSchema)
+        .use(profileAuthMiddleware)
+        .handler(({ context }) => ({ userId: context.user.id, viewerId: context.currentUser?.id }));
+
+    const activePreviewProcedure = mediaPublicProcedure
+        .input(mediaTypeSchema.extend(usernameParamSchema.shape))
+        .use(activeMediaListPreviewMiddleware)
+        .handler(() => "visible");
+
+    const activeContentProcedure = mediaPublicProcedure
+        .input(mediaTypeSchema.extend(usernameParamSchema.shape))
+        .use(activeMediaListAuthMiddleware)
+        .handler(() => "visible");
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        mocks.updateUserLastSeen.mockResolvedValue(undefined);
+        mocks.getSession.mockResolvedValue(null);
+        getUserByUsername.mockResolvedValue(targetUser);
+        decideProfile.mockResolvedValue({ allowed: true });
+        mocks.getContainer.mockResolvedValue({
+            cacheManager: {},
+            services: {
+                account: { getUserByUsername, updateUserLastSeen: mocks.updateUserLastSeen },
+                authorization: { decideProfile },
+            },
+        });
+    });
+
+    it("resolves private users for public header previews without authorizing profile content", async () => {
+        mocks.getSession.mockResolvedValue({
+            user: { id: "20", name: "viewer", role: RoleType.USER, ratingSystem: "score" },
+        });
+
+        await expect(call(previewProcedure, { username: targetUser.name }, { context: { reqHeaders: new Headers() } }))
+            .resolves.toEqual({ targetId: 10, viewerId: 20 });
+
+        expect(getUserByUsername).toHaveBeenCalledWith(targetUser.name);
+        expect(decideProfile).not.toHaveBeenCalled();
+    });
+
+    it("blocks restricted profile content with typed PROFILE_ACCESS_DENIED error", async () => {
+        decideProfile.mockResolvedValue({ allowed: false, reason: DenialReason.PROFILE_RESTRICTED });
+
+        await expect(call(profileContentProcedure, { username: targetUser.name }, { context: {} }))
+            .rejects.toMatchObject({ code: "PROFILE_ACCESS_DENIED", data: { visibility: "restricted" } });
+    });
+
+    it("passes authorized profile content under the protected user context", async () => {
+        mocks.getSession.mockResolvedValue({
+            user: { id: "20", name: "viewer", role: RoleType.USER, ratingSystem: "score" },
+        });
+
+        await expect(call(profileContentProcedure, { username: targetUser.name }, { context: { reqHeaders: new Headers() } }))
+            .resolves.toEqual({ userId: 10, viewerId: 20 });
+    });
+
+    it.each([
+        ["public preview", activePreviewProcedure],
+        ["authorized content", activeContentProcedure],
+    ])("rejects inactive lists before running the %s handler", async (_label, procedure) => {
+        await expect(call(procedure, { username: targetUser.name, mediaType: MediaType.ANIME }, { context: {} }))
+            .rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it.each([
+        ["public preview", activePreviewProcedure],
+        ["authorized content", activeContentProcedure],
+    ])("passes active lists through the %s boundary", async (_label, procedure) => {
+        await expect(call(procedure, { username: targetUser.name, mediaType: MediaType.MOVIES }, { context: {} }))
+            .resolves.toBe("visible");
+    });
+});

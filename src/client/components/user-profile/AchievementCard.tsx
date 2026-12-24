@@ -4,7 +4,7 @@ import {Badge} from "@/client/components/ui/badge";
 import {Award, Gem, Pin, Star, Trophy} from "lucide-react";
 import {Progress} from "@/client/components/ui/progress";
 import {buttonVariants} from "@/client/components/ui/button";
-import {AchievementsType} from "@/client/react-query/query.options.types";
+import {AchievementsType} from "@/client/rpc/types";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {AchievementBadge} from "@/client/components/achievements/AchievementBadge";

@@ -1,9 +1,9 @@
 import {useLocation} from "@tanstack/react-router";
 import {AchievementCategory} from "@/shared/utils/enums";
-import {AchCard, AchPageData} from "@/client/react-query/query.options.types";
+import {AchCard, AchPageData} from "@/client/rpc/types";
 import {type RefObject, useEffect, useEffectEvent, useRef, useState} from "react";
 import {ACHIEVEMENT_CATEGORY_LABELS, getRaritySortValue, isRareAchievement, NON_MEDIA_ACHIEVEMENT_CATEGORIES} from "@/shared/utils/achievements";
-import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation} from "@/client/react-query/query-mutations/user.mutations";
+import {useReorderPinnedAchievementsMutation, useTogglePinnedAchievementMutation} from "@/client/rpc/mutations/user.mutations";
 
 
 export type AchievementStatusFilter = "all" | "unlocked" | "locked" | "rare";

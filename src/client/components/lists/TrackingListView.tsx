@@ -9,7 +9,7 @@ import {Pagination} from "@/client/components/general/Pagination";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
 import {MediaListResults} from "@/client/components/media/base/MediaListResults";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import type {ListPagination, UserMediaItem} from "@/client/react-query/query.options.types";
+import type {ListPagination, UserMediaItem} from "@/client/rpc/types";
 import {useQuery, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
 import {BrowseAppliedFilters} from "@/client/components/media/browse/AppliedFilters";
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/shared/types/media-list.types";

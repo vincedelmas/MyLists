@@ -1,21 +1,24 @@
 import {DenialReason, type MediaType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
 import {getContainer} from "@/server/core/container";
-import {UnauthorizedError} from "@/shared/utils/error-classes";
-import {mcpRequestContext} from "@/server/mcp/tool-context";
+import {UnauthorizedError} from "@/server/core/errors";
+import type {McpAccess} from "@/server/mcp/tool-context";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
 
 
-export const resolveDynamicListAccess = async (id: number, currentUser?: Parameters<typeof toActor>[0]) => {
-    const access = mcpRequestContext.getStore();
-    if (access) {
+export const resolveDynamicListAccess = async (
+    id: number,
+    currentUser?: Parameters<typeof toActor>[0],
+    mcpAccess?: McpAccess,
+) => {
+    if (mcpAccess) {
         return {
             isOwner: true,
-            ownerId: access.userId,
-            viewerId: access.userId,
+            ownerId: mcpAccess.userId,
+            viewerId: mcpAccess.userId,
             activeMediaTypes: [] as MediaType[],
-            owner: { username: access.username },
-            view: dynamicListsRepository.get(access.userId, id),
+            owner: { username: mcpAccess.username },
+            view: dynamicListsRepository.get(mcpAccess.userId, id),
         };
     }
 

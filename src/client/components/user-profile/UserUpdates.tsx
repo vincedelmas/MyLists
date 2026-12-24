@@ -2,12 +2,12 @@ import {Activity} from "lucide-react";
 import {cn} from "@/client/utils/classnames";
 import {Link} from "@tanstack/react-router";
 import {useAuth} from "@/client/hooks/use-auth";
-import {UserUpdateType} from "@/client/react-query/query.options.types";
+import {UserUpdateType} from "@/client/rpc/types";
 import {buttonVariants} from "@/client/components/ui/button";
 import {UserUpdate} from "@/client/components/general/UserUpdate";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {Card, CardContent, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {useDeleteProfileUpdateMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useDeleteProfileUpdateMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface UserUpdatesProps {
@@ -21,11 +21,11 @@ export const UserUpdates = ({ username, updates }: UserUpdatesProps) => {
     const deleteUpdatesMutation = useDeleteProfileUpdateMutation(username);
 
     const deletingUpdateId = deleteUpdatesMutation.isPending
-        ? deleteUpdatesMutation.variables.data.updateIds[0]
+        ? deleteUpdatesMutation.variables.updateIds[0]
         : undefined;
 
     const deleteUpdate = (updateId: number) => {
-        deleteUpdatesMutation.mutate({ data: { updateIds: [updateId], returnData: true } });
+        deleteUpdatesMutation.mutate({ updateIds: [updateId], returnData: true });
     };
 
     return (

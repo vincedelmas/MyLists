@@ -12,7 +12,7 @@ import {toActivityDisplayValue, toActivityStoredValue} from "@/shared/utils/medi
 import {MonthlyActivityFormFields} from "@/client/components/activity/MonthlyActivityFormFields";
 import {MonthlyActivityFields, monthlyActivityFieldsSchema} from "@/shared/schemas/activity.schema";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {useRemoveMonthlyActivityMutation, useUpdateMonthlyActivityMutation} from "@/client/react-query/query-mutations/activity.mutations";
+import {useRemoveMonthlyActivityMutation, useUpdateMonthlyActivityMutation} from "@/client/rpc/mutations/activity.mutations";
 
 
 interface MonthlyActivityEditDialogProps {
@@ -39,15 +39,13 @@ export const MonthlyActivityEditDialog = ({ open, activity, onOpenChange }: Mont
 
     const handleOnSave = (data: MonthlyActivityFields) => {
         updateMutation.mutate({
-            data: {
-                activityId: activity.id,
-                payload: {
-                    hidden: data.hidden,
-                    redoGained: data.redoGained,
-                    hadCompletion: data.hadCompletion,
-                    lastActivityAt: `${data.lastActivityAt}T12:00:00.000Z`,
-                    progressGained: toActivityStoredValue(activity.mediaType, data.progressGained),
-                },
+            activityId: activity.id,
+            payload: {
+                hidden: data.hidden,
+                redoGained: data.redoGained,
+                hadCompletion: data.hadCompletion,
+                lastActivityAt: `${data.lastActivityAt}T12:00:00.000Z`,
+                progressGained: toActivityStoredValue(activity.mediaType, data.progressGained),
             },
         }, {
             onError: (error) => handleServerFormErrors(form, error),
@@ -63,7 +61,7 @@ export const MonthlyActivityEditDialog = ({ open, activity, onOpenChange }: Mont
             description: "Its progress, completion, and redo contributions for this month will be permanently removed.",
         })) return;
 
-        removeMutation.mutate({ data: { id: activity.id } }, {
+        removeMutation.mutate({ id: activity.id }, {
             onError: (error) => handleServerFormErrors(form, error),
             onSuccess: () => onOpenChange(false),
         });

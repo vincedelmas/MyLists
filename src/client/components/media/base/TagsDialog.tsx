@@ -9,7 +9,7 @@ import {Button} from "@/client/components/ui/button";
 import {DialogRootChangeEventDetails} from "@base-ui/react";
 import {useConfirm} from "@/client/hooks/use-confirm";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/shared/utils/constants";
-import {tagNamesOptions} from "@/client/react-query/query-options";
+import {tagNamesOptions} from "@/client/rpc/queries";
 import {Dialog, DialogTrigger} from "@/client/components/ui/dialog";
 import {ActionsMenu} from "@/client/components/general/ActionsMenu";
 import type {ScopedMediaFilters} from "@/shared/schemas/media-filters.schema";
@@ -19,7 +19,7 @@ import {searchMediaFilterOptions} from "@/client/components/media/browse/filter-
 import {SaveFeedbackIndicator} from "@/client/components/general/SaveFeedbackIndicator";
 import {MembershipSearchInput} from "@/client/components/media/base/MembershipSearchInput";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
-import {useEditTagMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useEditTagMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {MembershipDialogContent} from "@/client/components/media/base/MembershipDialogContent";
 import {mergeScopedMediaFilter} from "@/client/components/media/browse/media-filter.utils";
 

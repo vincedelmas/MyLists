@@ -4,7 +4,7 @@ import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {useNumericEdit} from "@/client/hooks/use-numeric-edit";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
 import {toActivityDisplayValue, toActivityStoredValue} from "@/shared/utils/media/activity";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface UpdatePlaytimeProps {

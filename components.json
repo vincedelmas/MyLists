@@ -6,7 +6,7 @@
     "iconLibrary": "lucide",
     "tailwind": {
         "config": "",
-        "css": "src/styles.css",
+        "css": "src/client/styles.css",
         "baseColor": "neutral",
         "cssVariables": true,
         "prefix": ""

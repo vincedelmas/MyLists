@@ -1,5 +1,5 @@
 import {fileURLToPath} from "node:url";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 
 

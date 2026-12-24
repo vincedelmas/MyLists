@@ -4,7 +4,7 @@ import {Gem, Star, Trophy} from "lucide-react";
 import {useAuth} from "@/client/hooks/use-auth";
 import {Badge} from "@/client/components/ui/badge";
 import {formatNumber} from "@/shared/utils/formatting/number";
-import {HofUserData} from "@/client/react-query/query.options.types";
+import {HofUserData} from "@/client/rpc/types";
 import {calculateMediaLevel} from "@/shared/utils/media/level";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";

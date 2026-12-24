@@ -4,7 +4,7 @@ import {Button} from "@/client/components/ui/button";
 import type {AdminUpdatePayload} from "@/shared/schemas/admin.schema";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
 import {MoreHorizontal, Trash2, UserCheck, UserPen, UserX} from "lucide-react";
-import type {AdminUser} from "@/client/react-query/query-options/admin.options";
+import type {AdminUser} from "@/client/rpc/queries/admin.options";
 import {
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
     DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,

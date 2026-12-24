@@ -23,8 +23,8 @@ import {ViewModeToggle} from "@/client/components/media/browse/MediaBrowseToolba
 import {DynamicListPreview} from "@/client/components/dynamic-lists/DynamicListPreview";
 import {dynamicListSpecSchema, type DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {DYNAMIC_LIST_SORT_OPTIONS} from "@/client/components/dynamic-lists/dynamic-list.config";
-import {useSaveDynamicListMutation} from "@/client/react-query/query-mutations/dynamic-lists.mutations";
-import {dynamicListEditorFiltersOptions} from "@/client/react-query/query-options/dynamic-lists.options";
+import {useSaveDynamicListMutation} from "@/client/rpc/mutations/dynamic-lists.mutations";
+import {dynamicListEditorFiltersOptions} from "@/client/rpc/queries/dynamic-lists.options";
 import {Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet} from "@/client/components/ui/field";
 import {MediaBrowseFilterMenu, type FilterMenuView} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {pruneFiltersForMediaTypes} from "@/client/components/media/browse/media-filter.utils";

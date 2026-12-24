@@ -1,7 +1,7 @@
 import type {ComponentProps} from "react";
 import type {UpdatePayload} from "@/shared/types/user-media.types";
 import {AutoSaveFeedback} from "@/client/components/general/AutoSaveFeedback";
-import type {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import type {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 type PayloadKey<T> = T extends unknown ? keyof T : never;

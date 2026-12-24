@@ -4,11 +4,12 @@
         "-lintignore"
     ],
     "entry": [
-        "server.ts",
-        "src/styles.css",
-        "src/routeTree.gen.ts",
-        "src/routes/**/[^-]*.{ts,tsx}",
-        "src/routes/_main/_private/oauth/-fixtures.ts"
+        "src/server/http.ts",
+        "src/client/main.tsx",
+        "src/client/styles.css",
+        "src/client/routeTree.gen.ts",
+        "src/client/routes/**/[^-]*.{ts,tsx}",
+        "src/client/routes/_main/_private/oauth/-fixtures.ts"
     ],
     "project": [
         "src/**/*.{ts,tsx,css}"

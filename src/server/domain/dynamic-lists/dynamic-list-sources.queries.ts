@@ -1,5 +1,5 @@
 import {eq, notInArray, sql} from "drizzle-orm";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getDbClient} from "@/server/database/async-storage";
 import {userMediaSettings} from "@/server/database/schema";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";

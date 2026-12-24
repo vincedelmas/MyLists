@@ -1,4 +1,4 @@
-import {notFound} from "@tanstack/react-router";
+import {NotFoundError} from "@/server/core/errors";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
@@ -28,7 +28,7 @@ export function createMoviesService(repository: MoviesRepository, definition: Mo
         const { editableFields } = servicePolicy;
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         return {
             editableFields,
@@ -41,7 +41,7 @@ export function createMoviesService(repository: MoviesRepository, definition: Mo
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const { imageCover, ...fields } = payload;
         const mediaData: Partial<Movie> & Pick<Movie, "apiId"> = { ...fields, apiId: media.apiId };

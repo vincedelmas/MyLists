@@ -14,9 +14,9 @@ import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {FieldGroup, FieldLegend, FieldSet} from "@/client/components/ui/field";
 import {CoverSourceFields} from "@/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/client/components/media/base/GoogleCoverSearch";
-import {useRefreshMediaMutation} from "@/client/react-query/query-mutations/media.mutations";
+import {useRefreshMediaMutation} from "@/client/rpc/mutations/media.mutations";
 import {mediaCoverUpdateSchema} from "@/shared/schemas/common.schema";
-import {useAdminUpdateMediaCoverMutation} from "@/client/react-query/query-mutations/admin.mutations";
+import {useAdminUpdateMediaCoverMutation} from "@/client/rpc/mutations/admin.mutations";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 
 
@@ -43,15 +43,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
     const imageUrl = useWatch({ control: form.control, name: "imageUrl" });
 
     const onSubmit = form.handleSubmit((data) => {
-        const formData = new FormData();
-
-        formData.append("mediaType", data.mediaType);
-        formData.append("mediaId", String(data.mediaId));
-
-        if (data.imageUrl) formData.append("imageUrl", data.imageUrl);
-        if (data.imageFile) formData.append("imageFile", data.imageFile);
-
-        mutation.mutate({ data: formData }, {
+        mutation.mutate(data, {
             onError: error => handleServerFormErrors(form, error),
         });
     });
@@ -88,7 +80,7 @@ export function MissingCoverEditor({ media, onUpdated }: MissingCoverEditorProps
                             className="justify-start"
                             isLoading={refreshMutation.isPending}
                             icon={<RefreshCw data-icon="inline-start"/>}
-                            onClick={() => refreshMutation.mutate({ data: { mediaType: media.mediaType, mediaId: media.mediaId } })}
+                            onClick={() => refreshMutation.mutate({ mediaType: media.mediaType, mediaId: media.mediaId })}
                         >
                             Refresh metadata
                         </LoadingButton>

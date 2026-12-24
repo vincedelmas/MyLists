@@ -1,7 +1,7 @@
 import type {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {toItemKey} from "@/shared/utils/media/item-key";
-import type {UserMediaItem} from "@/client/react-query/query.options.types";
+import type {UserMediaItem} from "@/client/rpc/types";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
 import {MediaListItem} from "@/client/components/media/base/MediaListItem";

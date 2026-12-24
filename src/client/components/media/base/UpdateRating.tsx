@@ -1,7 +1,7 @@
 import {UpdateType} from "@/shared/utils/enums";
 import {RatingSelect} from "@/client/components/media/base/RatingSelect";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 interface RatingComponentProps {
     disabled?: boolean;

@@ -3,7 +3,7 @@ import {Link} from "@tanstack/react-router";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
-import type {AdminUserOverview} from "@/client/react-query/query-options/admin.options";
+import type {AdminUserOverview} from "@/client/rpc/queries/admin.options";
 
 
 export function RecentUsers({ users }: { users: AdminUserOverview }) {

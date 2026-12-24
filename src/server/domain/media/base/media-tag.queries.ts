@@ -2,7 +2,7 @@ import {and, asc, eq} from "drizzle-orm";
 import {MediaType, TagAction} from "@/shared/utils/enums";
 import {mediaTags} from "@/server/database/schema";
 import type {Tag} from "@/shared/types/media-common.types";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import {syncDynamicListTagName} from "@/server/domain/dynamic-lists/dynamic-list-tags.queries";

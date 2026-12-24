@@ -8,7 +8,7 @@ import type {
     MediaGlobalSummaryType,
     PerMediaSummaryType,
     UserUpdateType
-} from "@/client/react-query/query.options.types";
+} from "@/client/rpc/types";
 
 
 const ONBOARDING_MOVIE_ID = -101;

@@ -2,7 +2,7 @@ import {cn} from "@/client/utils/classnames";
 import {SocialState} from "@/shared/utils/enums";
 import {Clock, UserCheck, UserPlus, UserX} from "lucide-react";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {useFollowMutation, useUnfollowMutation} from "@/client/react-query/query-mutations/user.mutations";
+import {useFollowMutation, useUnfollowMutation} from "@/client/rpc/mutations/user.mutations";
 
 
 type FollowAction = "follow" | "unfollow";
@@ -62,7 +62,7 @@ export const FollowButton = ({ targetUserId, followStatus, profileUsername, foll
 
     const handleClick = () => {
         const mutation = (config.action === "follow") ? followMutation : unfollowMutation;
-        mutation.mutate({ data: { id: targetUserId } });
+        mutation.mutate({ id: targetUserId });
     };
 
     return (

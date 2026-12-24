@@ -5,7 +5,7 @@ import {useQuery} from "@tanstack/react-query";
 import {Card} from "@/client/components/ui/card";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
 import {CollectionsDialog} from "@/client/components/media/base/CollectionsDialog";
-import {userCollectionMembershipsOptions} from "@/client/react-query/query-options";
+import {userCollectionMembershipsOptions} from "@/client/rpc/queries";
 
 
 interface CollectionsListsProps {

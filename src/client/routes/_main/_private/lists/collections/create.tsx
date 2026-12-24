@@ -1,0 +1,30 @@
+import {useAuth} from "@/client/hooks/use-auth";
+import {createFileRoute} from "@tanstack/react-router";
+import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
+import {CollectionEditor} from "@/client/components/collections/CollectionEditor";
+import {useCreateCollectionMutation} from "@/client/rpc/mutations/collections.mutations";
+
+
+export const Route = createFileRoute("/_main/_private/lists/collections/create")({
+    component: CollectionCreatePage,
+    head: () => ({ meta: [{ title: "Create a collection - MyLists" }] }),
+});
+
+
+function CollectionCreatePage() {
+    const navigate = Route.useNavigate();
+    const { currentUser } = useAuth();
+    const createMutation = useCreateCollectionMutation({ noErrorToast: true });
+
+    return (
+        <CollectionEditor
+            title="Create a collection"
+            submitLabel="Create collection"
+            eyebrow={<ListsBackLink username={currentUser!.name}/>}
+            onSubmit={payload => createMutation.mutateAsync(payload)}
+            onCancel={() => void navigate({ to: "/lists/$username", params: { username: currentUser!.name } })}
+            description="Bring your favorites together, from a movie marathon to a universe spanning books, games and more."
+            onAfterSubmit={newCollection => navigate({ to: "/lists/collections/$collectionId", params: { collectionId: newCollection.id } })}
+        />
+    );
+}

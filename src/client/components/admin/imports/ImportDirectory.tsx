@@ -8,7 +8,7 @@ import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {Field, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
-import type {AdminImportsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminImportsData} from "@/client/rpc/queries/admin.options";
 import {ImportDetailsSheet} from "@/client/components/admin/imports/ImportDetailsSheet";
 import {ImportHistoryTable} from "@/client/components/admin/imports/ImportHistoryTable";
 

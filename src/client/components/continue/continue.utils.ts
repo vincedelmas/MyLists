@@ -1,6 +1,6 @@
 import type {MediaType} from "@/shared/utils/enums";
 import type {UpdatePayload} from "@/shared/types/user-media.types";
-import type {ContinueItem} from "@/client/react-query/query-options/continue.options";
+import type {ContinueItem} from "@/client/rpc/queries/continue.options";
 
 
 export type ContinueItemFor<T extends MediaType> = ContinueItemsByType[T];

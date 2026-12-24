@@ -1,4 +1,4 @@
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {MAX_QUERY_SQL_LENGTH} from "@/server/mcp/sql-query/query-limits";
 import {parseStmt, traverse, type ParseStmtResult} from "sqlite3-parser";
 

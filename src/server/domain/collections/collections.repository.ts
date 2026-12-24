@@ -1,5 +1,5 @@
 import {alias} from "drizzle-orm/sqlite-core";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {MediaType, PrivacyType} from "@/shared/utils/enums";
 import {paginate} from "@/server/database/pagination";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";

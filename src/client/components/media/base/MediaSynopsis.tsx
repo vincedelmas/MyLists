@@ -1,7 +1,7 @@
 import {Link} from "@tanstack/react-router";
 import type {MediaType} from "@/shared/utils/enums";
 import {Badge} from "@/client/components/ui/badge";
-import {MediaDetails} from "@/client/react-query/query.options.types";
+import {MediaDetails} from "@/client/rpc/types";
 import {MediaSectionTitle} from "@/client/components/media/base/MediaDetailsComps";
 
 

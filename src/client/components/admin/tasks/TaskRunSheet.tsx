@@ -8,7 +8,7 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {AlertTriangle, CheckCircle, ChevronDown, Trash, XCircle} from "lucide-react";
 import type {TaskLog, TaskResult, TaskStatus, TaskStep} from "@/shared/types/tasks.types";
 import {formatTaskLabel} from "@/client/components/admin/tasks/task-form.utils";
-import {useAdminDeleteTaskMutation} from "@/client/react-query/query-mutations/admin.mutations";
+import {useAdminDeleteTaskMutation} from "@/client/rpc/mutations/admin.mutations";
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from "@/client/components/ui/sheet";
 
 
@@ -154,7 +154,7 @@ export function TaskRunSheet({ run, onClose }: { run: TaskResult; onClose: () =>
                             className="text-destructive"
                             isLoading={deleteTaskMutation.isPending}
                             icon={<Trash data-icon="inline-start"/>}
-                            onClick={() => deleteTaskMutation.mutate({ data: { taskId: run.taskId } }, { onSuccess: onClose })}
+                            onClick={() => deleteTaskMutation.mutate({ taskId: run.taskId }, { onSuccess: onClose })}
                         >
                             Delete run
                         </LoadingButton>

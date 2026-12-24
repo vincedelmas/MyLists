@@ -8,7 +8,7 @@ import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {mediaRefreshRangeOptions} from "@/client/components/admin/monitoring-options";
-import type {AdminMediaRefreshData} from "@/client/react-query/query-options/admin.options";
+import type {AdminMediaRefreshData} from "@/client/rpc/queries/admin.options";
 
 
 interface MediaRefreshChartsProps {

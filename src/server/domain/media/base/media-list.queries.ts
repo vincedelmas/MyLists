@@ -1,6 +1,6 @@
 import {user} from "@/server/database/schema";
 import type {InferSelectModel} from "drizzle-orm";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getDbClient} from "@/server/database/async-storage";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
 import {and, asc, count, eq, inArray, notInArray, sql} from "drizzle-orm";

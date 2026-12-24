@@ -16,7 +16,7 @@ import {SectionHeader} from "@/client/components/general/SectionHeader";
 import type {ColumnDef, OnChangeFn, SortingState} from "@tanstack/react-table";
 import {TablePagination} from "@/client/components/general/TablePagination";
 import {UserActionsMenu} from "@/client/components/admin/users/UserActionsMenu";
-import type {AdminUser, AdminUsersData} from "@/client/react-query/query-options/admin.options";
+import type {AdminUser, AdminUsersData} from "@/client/rpc/queries/admin.options";
 import {rowSortingFeature, tableFeatures, useTable} from "@tanstack/react-table";
 
 

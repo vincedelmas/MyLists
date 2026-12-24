@@ -7,7 +7,7 @@ import {FieldGroup, FieldSet} from "@/client/components/ui/field";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {ClockAlert, MailCheck, RefreshCw, ShieldAlert} from "lucide-react";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {useResendVerificationEmailMutation} from "@/client/react-query/query-mutations/auth.mutations";
+import {useResendVerificationEmailMutation} from "@/client/rpc/mutations/auth.mutations";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 
 

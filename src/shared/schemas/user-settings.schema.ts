@@ -11,7 +11,6 @@ import {mediaCoverUpdateSchema, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, userna
 
 export type GeneralSettings = z.infer<typeof generalSettingsSchema>;
 export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
-export type PasswordSettingsForm = z.infer<typeof passwordSettingsSchema>;
 export type ProfileCustomizationSettings = z.infer<typeof profileCustomizationSettingsSchema>;
 export type HighlightedMediaSettings = Pick<ProfileCustomizationSettings, HighlightedMediaTab>;
 export type HighlightedMediaTabConfig = HighlightedMediaSettings["overview"];

@@ -1,6 +1,6 @@
 import Database from "bun:sqlite";
 import {serverEnv} from "@/server/env";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {validateQuerySql} from "@/server/mcp/sql-query/query-validation";
 import {buildQuerySnapshot} from "@/server/mcp/sql-query/query-snapshot";

@@ -1,6 +1,6 @@
 import {cn} from "@/client/utils/classnames";
 import {Award, Gem, Star, Trophy} from "lucide-react";
-import {AchSummary} from "@/client/react-query/query.options.types";
+import {AchSummary} from "@/client/rpc/types";
 import {Progress} from "@/client/components/ui/progress";
 import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {AchievementBadge} from "@/client/components/achievements/AchievementBadge";

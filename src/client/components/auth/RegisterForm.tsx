@@ -4,7 +4,7 @@ import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {useEmailRegistrationMutation} from "@/client/react-query/query-mutations/auth.mutations";
+import {useEmailRegistrationMutation} from "@/client/rpc/mutations/auth.mutations";
 
 
 interface RegisterFormProps {

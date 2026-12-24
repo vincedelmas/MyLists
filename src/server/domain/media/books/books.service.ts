@@ -1,10 +1,9 @@
-import {notFound} from "@tanstack/react-router";
+import {FormattedError, NotFoundError, ValidationError} from "@/server/core/errors";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {pick, uniqueBy} from "@/shared/utils/arrays-objects";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
-import {FormattedError, ValidationError} from "@/shared/utils/error-classes";
 import {Book, BooksList} from "@/server/domain/media/books/books.types";
 import {createMediaService} from "@/server/domain/media/base/media.service";
 import {BooksRepository} from "@/server/domain/media/books/books.repository";
@@ -55,7 +54,7 @@ export function createBooksService(repository: BooksRepository, definition: Book
         const { editableFields } = servicePolicy;
         const formFields = editableFields.filter(field => field !== "imageCover");
         const media = await repository.findAllAssociatedDetails(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const values = {
             ...media,
@@ -70,7 +69,7 @@ export function createBooksService(repository: BooksRepository, definition: Book
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const { imageCover, authors, ...fields } = payload;
         const mediaData: Partial<Book> & Pick<Book, "apiId"> = { ...fields, apiId: media.apiId };
@@ -82,12 +81,12 @@ export function createBooksService(repository: BooksRepository, definition: Book
         const authorsData = authors === undefined ? undefined : toAuthorsData(authors);
 
         const updated = withTransaction(() => repository.updateMediaWithDetails({ mediaData, authorsData }));
-        if (!updated) throw notFound();
+        if (!updated) throw new NotFoundError();
     }
 
     function updateUserCustomDetails(userId: number, payload: UpdateUserBookDetailsPayload) {
         const media = repository.findById(payload.mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const oldState = repository.findUserMedia(userId, payload.mediaId);
         if (!oldState) throw new FormattedError("Media not in your list");

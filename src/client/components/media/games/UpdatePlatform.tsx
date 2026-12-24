@@ -2,9 +2,9 @@ import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {GamesPlatformsEnum, UpdateType} from "@/shared/utils/enums";
-import {gameCompatiblePlatformsOptions} from "@/client/react-query/query-options";
+import {gameCompatiblePlatformsOptions} from "@/client/rpc/queries";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
 

@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {cn} from "@/client/utils/classnames";
 import {Badge} from "@/client/components/ui/badge";
-import {AchCard} from "@/client/react-query/query.options.types";
+import {AchCard} from "@/client/rpc/types";
 import {Button} from "@/client/components/ui/button";
 import {Progress} from "@/client/components/ui/progress";
 import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";

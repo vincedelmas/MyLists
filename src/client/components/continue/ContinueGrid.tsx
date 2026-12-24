@@ -1,7 +1,7 @@
 import {toItemKey} from "@/shared/utils/media/item-key";
 import {ContinueCard} from "@/client/components/continue/ContinueCard";
 import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
-import type {ContinueItem} from "@/client/react-query/query-options/continue.options";
+import type {ContinueItem} from "@/client/rpc/queries/continue.options";
 
 
 export const ContinueGrid = ({ items, readOnly = false }: { items: ContinueItem[]; readOnly?: boolean }) => (

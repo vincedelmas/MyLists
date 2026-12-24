@@ -3,7 +3,7 @@ import {getThemeColor} from "@/client/utils/theme";
 import {RatingSystemType, Status} from "@/shared/utils/enums";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {getFeelingIcon} from "@/client/utils/ratings";
-import {PerMediaSummaryType} from "@/client/react-query/query.options.types";
+import {PerMediaSummaryType} from "@/client/rpc/types";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {BarChart3, ChartNoAxesColumn, Check, Clock, LibraryBig, Star} from "lucide-react";
 import {ResolvedHighlightedMediaTabConfig} from "@/shared/types/profile-custom.types";

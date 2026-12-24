@@ -16,8 +16,8 @@ import {Bell, MessageCircleOff, MoveRight, Play, Users, X} from "lucide-react";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
 import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
 import {formatCalendarRelativeDate, formatDate, formatRelativeTime} from "@/shared/utils/formatting/date";
-import {notificationsCountOptions, notificationsOptions} from "@/client/react-query/query-options";
-import {useDeleteSocialNotif, useMarkAllNotifAsRead, useRespondFollowRequest} from "@/client/react-query/query-mutations/user.mutations";
+import {notificationsCountOptions, notificationsOptions} from "@/client/rpc/queries";
+import {useDeleteSocialNotif, useMarkAllNotifAsRead, useRespondFollowRequest} from "@/client/rpc/mutations/user.mutations";
 
 
 type MediaNotif = Exclude<NotificationUnion[number], { actor: any }>;
@@ -46,7 +46,7 @@ export const Notifications = () => {
     const handleMarkAsRead = async (type: NotifTab) => {
         const unreadCount = (type === "social") ? counts?.social : counts?.media;
         if (unreadCount && unreadCount > 0) {
-            mutation.mutate({ data: { type } });
+            mutation.mutate({ type });
         }
     };
 
@@ -192,11 +192,11 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
     const isFollowRequest = notification.type === SocialNotifType.FOLLOW_REQUESTED;
 
     const respond = async (action: "accept" | "decline") => {
-        respondMutation.mutate({ data: { followerId: notification.actor.id, action } });
+        respondMutation.mutate({ followerId: notification.actor.id, action });
     };
 
     const deleteNotif = async () => {
-        deleteMutation.mutate({ data: { id: notification.id } });
+        deleteMutation.mutate({ id: notification.id });
     };
 
     return (
@@ -240,10 +240,10 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
                     className="opacity-70 hover:opacity-100"
                     aria-label={isFollowRequest ? "Decline follow request" : "Dismiss notification"}
                     onClick={isFollowRequest ? () => respond("decline") : deleteNotif}
-                    disabled={respondMutation.isPending && respondMutation.variables?.data.action === "accept"}
+                    disabled={respondMutation.isPending && respondMutation.variables?.action === "accept"}
                     isLoading={
                         deleteMutation.isPending ||
-                        (respondMutation.isPending && respondMutation.variables?.data.action === "decline")
+                        (respondMutation.isPending && respondMutation.variables?.action === "decline")
                     }
                 />
             </div>
@@ -254,10 +254,10 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
                         size="xs"
                         variant="default"
                         onClick={() => respond("accept")}
-                        isLoading={respondMutation.isPending && respondMutation.variables?.data.action === "accept"}
+                        isLoading={respondMutation.isPending && respondMutation.variables?.action === "accept"}
                         disabled={
                             deleteMutation.isPending ||
-                            (respondMutation.isPending && respondMutation.variables?.data.action !== "accept")
+                            (respondMutation.isPending && respondMutation.variables?.action !== "accept")
                         }
                     >
                         Accept
@@ -266,10 +266,10 @@ const SocialNotificationItem = ({ notification }: { notification: SocialNotif })
                         size="xs"
                         variant="outline"
                         onClick={() => respond("decline")}
-                        isLoading={respondMutation.isPending && respondMutation.variables?.data.action === "decline"}
+                        isLoading={respondMutation.isPending && respondMutation.variables?.action === "decline"}
                         disabled={
                             deleteMutation.isPending ||
-                            (respondMutation.isPending && respondMutation.variables?.data.action !== "decline")
+                            (respondMutation.isPending && respondMutation.variables?.action !== "decline")
                         }
                     >
                         Decline

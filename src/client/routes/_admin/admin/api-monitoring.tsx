@@ -1,0 +1,74 @@
+import {Radio} from "lucide-react";
+import {createFileRoute} from "@tanstack/react-router";
+import {useSuspenseQuery} from "@tanstack/react-query";
+import {adminStatsRangeSchema, type AdminStatsRange} from "@/shared/schemas/admin.schema";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {adminApiMonitoringOptions} from "@/client/rpc/queries/admin.options";
+import {ApiRequestTraffic} from "@/client/components/admin/api-requests/ApiRequestTraffic";
+import {ApiRequestOverview} from "@/client/components/admin/api-requests/ApiRequestOverview";
+import {ApiRequestProviders} from "@/client/components/admin/api-requests/ApiRequestProviders";
+
+
+export const Route = createFileRoute("/_admin/admin/api-monitoring")({
+    validateSearch: adminStatsRangeSchema,
+    loaderDeps: ({ search }) => ({ search }),
+    context: ({ deps: { search } }) => ({
+        apiMonitoringQueryOptions: adminApiMonitoringOptions(search),
+    }),
+    loader: ({ context }) => {
+        return context.queryClient.query({ ...context.apiMonitoringQueryOptions, staleTime: "static" });
+    },
+    component: ApiMonitoringPage,
+});
+
+
+const providerColors = [
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+    "var(--games)",
+    "var(--movies)",
+    "var(--books)",
+];
+
+
+function ApiMonitoringPage() {
+    const navigate = Route.useNavigate();
+    const { apiMonitoringQueryOptions } = Route.useRouteContext();
+    const data = useSuspenseQuery(apiMonitoringQueryOptions).data;
+
+    const colors = new Map(data.providers.map((provider, index) => [
+        provider,
+        providerColors[index % providerColors.length],
+    ]));
+
+    const updateFilters = (params: AdminStatsRange) => {
+        void navigate({ search: prev => ({ ...prev, ...params }), resetScroll: false });
+    };
+
+    return (
+        <>
+            <PageHeader
+                eyebrowIcon={Radio}
+                title="API requests"
+                eyebrow="Administration"
+                description="Monitor outbound provider requests, latency, and failures."
+            />
+            <ApiRequestOverview
+                summary={data.summary}
+            />
+            <ApiRequestTraffic
+                data={data}
+                colors={colors}
+                onRangeChange={dailyRange => updateFilters({ dailyRange })}
+            />
+            <ApiRequestProviders
+                data={data}
+                colors={colors}
+                onRangeChange={range => updateFilters({ range })}
+            />
+        </>
+    );
+}

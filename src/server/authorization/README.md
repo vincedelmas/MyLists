@@ -30,12 +30,12 @@ profile/list and derived public features. Normal list endpoints do not give admi
 
 <!-- contract:active-list-endpoints -->
 
-| server function           | required middleware                    |
-|---------------------------|----------------------------------------|
-| getUserListHeaderSF       | activeMediaListPreviewMiddleware       |
-| getMediaListSF            | activeMediaListAuthorizationMiddleware |
-| getMediaListFilters       | activeMediaListAuthorizationMiddleware |
-| getMediaListSearchFilters | activeMediaListAuthorizationMiddleware |
+| rpc procedure | required middleware              |
+|---------------|----------------------------------|
+| getHeader     | activeMediaListPreviewMiddleware |
+| getMediaList  | activeMediaListAuthMiddleware    |
+| getFilters    | activeMediaListAuthMiddleware    |
+| searchFilters | activeMediaListAuthMiddleware    |
 
 Consequences of `active = false`:
 

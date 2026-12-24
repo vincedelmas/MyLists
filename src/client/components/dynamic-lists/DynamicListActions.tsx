@@ -7,8 +7,8 @@ import {ShareMenuItem} from "@/client/components/lists/ShareListDialog";
 import type {DynamicListSearch} from "@/shared/schemas/dynamic-lists.schema";
 import {ProfilePinMenuItem} from "@/client/components/lists/ProfilePinMenuItem";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
-import type {DynamicListRecord} from "@/client/react-query/query-options/dynamic-lists.options";
-import {useDeleteDynamicListMutation} from "@/client/react-query/query-mutations/dynamic-lists.mutations";
+import type {DynamicListRecord} from "@/client/rpc/queries/dynamic-lists.options";
+import {useDeleteDynamicListMutation} from "@/client/rpc/mutations/dynamic-lists.mutations";
 
 
 interface DynamicListActionsProps {

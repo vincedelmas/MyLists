@@ -12,7 +12,7 @@ import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
 import {MediaOfYearCard} from "@/client/components/media-of-year/MediaOfYearCard";
 import {EditMediaOfYearDialog} from "@/client/components/media-of-year/EditMediaOfYearDialog";
 import {ShareMediaOfYearDialog} from "@/client/components/media-of-year/ShareMediaOfYearDialog";
-import {useGenerateMediaOfYearImageMutation} from "@/client/react-query/query-mutations/media-of-year.mutations";
+import {useGenerateMediaOfYearImageMutation} from "@/client/rpc/mutations/media-of-year.mutations";
 import {isMediaOfYearEditable, MEDIA_OF_YEAR_MAX_ITEMS, type MediaOfYearGroup, type UserMediaOfYearData} from "@/shared/types/media-of-year.types";
 
 
@@ -51,7 +51,7 @@ export const MediaOfYearTimeline = ({ data, isCurrent, initialEditYear }: MediaO
     const openShare = (year: number) => {
         setShareYear(year);
         shareImageMutation.reset();
-        shareImageMutation.mutate({ data: { year } });
+        shareImageMutation.mutate({ year });
     };
 
     const ownerCreateButtons = isCurrent && (
@@ -176,7 +176,7 @@ export const MediaOfYearTimeline = ({ data, isCurrent, initialEditYear }: MediaO
                         image={shareImageMutation.data ?? null}
                         isPending={shareImageMutation.isPending}
                         onRetry={() => {
-                            if (shareYear !== null) shareImageMutation.mutate({ data: { year: shareYear } });
+                            if (shareYear !== null) shareImageMutation.mutate({ year: shareYear });
                         }}
                         onOpenChange={(open) => {
                             if (!open) {

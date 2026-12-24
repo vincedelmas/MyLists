@@ -1,6 +1,6 @@
 import {Activity} from "lucide-react";
 import {MediaType} from "@/shared/utils/enums";
-import {MediaFollowsDetails} from "@/client/react-query/query.options.types";
+import {MediaFollowsDetails} from "@/client/rpc/types";
 import {MediaFollowCard} from "@/client/components/media/base/MediaFollowCard";
 import {Card, CardContent, CardHeader, CardTitle} from "@/client/components/ui/card";
 

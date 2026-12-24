@@ -1,7 +1,7 @@
 import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {Activity, CheckCircle2, MailWarning, RefreshCw, Trash2, UsersRound} from "lucide-react";
-import type {AdminInactiveAccountsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminInactiveAccountsData} from "@/client/rpc/queries/admin.options";
 
 
 export function InactiveAccountStats({ stats }: { stats: AdminInactiveAccountsData["stats"] }) {

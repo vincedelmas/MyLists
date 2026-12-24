@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from "vitest";
 import {createToolContext} from "./tool-context";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "./config";
 import {RoleType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 

@@ -1,4 +1,4 @@
-import {notFound} from "@tanstack/react-router";
+import {NotFoundError} from "@/server/core/errors";
 import {pick} from "@/shared/utils/arrays-objects";
 import {ApiProviderType} from "@/shared/utils/enums";
 import {GamesRepository} from "@/server/domain/media/games";
@@ -97,7 +97,7 @@ export const createGamesIngestionService = (hltbClient: HltbApi, repository: Gam
 
         async checkMissingHltb(mediaId: number): Promise<GameHltbData> {
             const game = repository.findById(mediaId);
-            if (!game) throw notFound();
+            if (!game) throw new NotFoundError();
 
             const current = pick(game, ["hltbMainTime", "hltbMainAndExtraTime", "hltbTotalCompleteTime", "hltbLastCheckedAt"]);
             if (!shouldCheckGameHltb(current)) return current;

@@ -10,7 +10,7 @@ import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {TablePagination} from "@/client/components/general/TablePagination";
-import type {AdminUpdateHistoryData} from "@/client/react-query/query-options/admin.options";
+import type {AdminUpdateHistoryData} from "@/client/rpc/queries/admin.options";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 
 

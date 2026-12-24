@@ -7,7 +7,7 @@ import {capitalize} from "@/shared/utils/formatting/text";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {SharedLinkIcon} from "@/client/components/lists/ShareListDialog";
-import {ownSharedLinksOptions} from "@/client/react-query/query-options/shared-links.options";
+import {ownSharedLinksOptions} from "@/client/rpc/queries/shared-links.options";
 import {NavigationArrow, navigationCardClassName} from "@/client/components/general/NavigationArrow";
 import {Card, CardAction, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 

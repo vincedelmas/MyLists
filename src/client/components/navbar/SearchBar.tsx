@@ -10,7 +10,7 @@ import {Search, SearchX, SlidersHorizontal} from "lucide-react";
 import {displayContainerError} from "@/client/utils/error-display";
 import {supportsAdvancedSearch} from "@/shared/schemas/search.schema";
 import {EmptyState} from "@/client/components/general/EmptyState";
-import {navSearchOptions} from "@/client/react-query/query-options";
+import {navSearchOptions} from "@/client/rpc/queries";
 import {useOnClickOutside} from "@/client/hooks/use-clicked-outside";
 import {useSearchAnalytics} from "@/client/hooks/use-search-analytics";
 import {getSearchProviderItems} from "@/client/components/navbar/navbar-search";

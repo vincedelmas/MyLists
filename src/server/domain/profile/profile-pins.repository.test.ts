@@ -4,7 +4,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {PrivacyType, RoleType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {MAX_PROFILE_PINS, profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as schema from "@/server/database/schema";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";

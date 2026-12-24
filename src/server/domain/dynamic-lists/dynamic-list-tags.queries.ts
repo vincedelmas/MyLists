@@ -1,6 +1,6 @@
 import {and, eq, inArray} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getDbClient} from "@/server/database/async-storage";
 import {dynamicLists, mediaTags} from "@/server/database/schema";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";

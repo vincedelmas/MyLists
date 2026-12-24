@@ -12,7 +12,7 @@ import type {AdminAuthorMergeSuggestion, AdminAuthorVariant} from "@/shared/type
 import {
     useAdminDismissBookCurationSuggestionMutation,
     useAdminMergeAuthorsMutation,
-} from "@/client/react-query/query-mutations/admin.mutations";
+} from "@/client/rpc/mutations/admin.mutations";
 import {
     CurationEmptyState,
     getMergeRowClassName,
@@ -113,7 +113,7 @@ export function AuthorCurationView(props: AuthorCurationViewProps) {
 
         if (!approved) return;
 
-        mergeMutation.mutate({ data: { targetName: trimmedTarget, sourceNames } });
+        mergeMutation.mutate({ targetName: trimmedTarget, sourceNames });
     };
 
     const renderVariantRow = (variant: AdminAuthorVariant, isSuggested = false) => {
@@ -183,7 +183,7 @@ export function AuthorCurationView(props: AuthorCurationViewProps) {
                         />
                     :
                     items.map(suggestion => {
-                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.data.id === suggestion.id;
+                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.id === suggestion.id;
                         const isStaged = trimmedTarget === suggestion.targetName
                             && sourceNames.length === suggestion.sources.length
                             && suggestion.sources.every(source => sourceNames.includes(source.name));
@@ -204,7 +204,7 @@ export function AuthorCurationView(props: AuthorCurationViewProps) {
                                 onStage={() => handleStageSuggestion(suggestion)}
                                 disabled={mergeMutation.isPending || dismissMutation.isPending}
                                 badge={suggestion.targetBookCount === 0 ? "New canonical name" : undefined}
-                                onDismiss={() => dismissMutation.mutate({ data: { id: suggestion.id } })}
+                                onDismiss={() => dismissMutation.mutate({ id: suggestion.id })}
                                 subtitle={`${formatNumber(variants.length)} ${variants.length === 1 ? "variant" : "variants"} · ${formatNumber(totalBooks)} ${totalBooks === 1 ? "book" : "books"}`}
                             >
                                 <ul className="divide-y" aria-label={`Author variants for ${suggestion.targetName}`}>

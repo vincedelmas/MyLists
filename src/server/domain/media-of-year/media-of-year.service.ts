@@ -1,5 +1,5 @@
 import {toItemKey} from "@/shared/utils/media/item-key";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {withTransaction} from "@/server/database/async-storage";
 import type {MediaOfYearPick} from "@/shared/schemas/media-of-year.schema";
 import {ProfileRepository} from "@/server/domain/profile/profile.repository";

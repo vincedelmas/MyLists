@@ -1,17 +1,26 @@
 import React from "react";
 import {Skull} from "lucide-react";
-import {UnauthorizedError} from "@/shared/utils/error-classes";
+import {isAuthRedirectError, isRpcError} from "@/client/rpc/errors";
 import {type ErrorComponentProps} from "@tanstack/react-router";
+import {NotFound} from "@/client/components/general/NotFound";
 import {ErrorComponent} from "@/client/components/general/ErrorComponent";
 import {UnauthorizedComponent} from "@/client/components/general/UnauthorizedComponent";
 
 
 export function ErrorCatchBoundary({ error }: Readonly<ErrorComponentProps>) {
-    if (error instanceof UnauthorizedError) {
+    if (isAuthRedirectError(error)) {
+        return null;
+    }
+
+    if (isRpcError(error, "NOT_FOUND")) {
+        return <NotFound/>;
+    }
+
+    if (isRpcError(error, "PROFILE_ACCESS_DENIED")) {
         return (
             <div className="py-20">
                 <UnauthorizedComponent
-                    type={error.type}
+                    type={error.data.visibility}
                 />
             </div>
         );
@@ -19,7 +28,7 @@ export function ErrorCatchBoundary({ error }: Readonly<ErrorComponentProps>) {
 
     const message = getErrorMessage(error);
     const statusCode = getStatusCode(error);
-    const upstreamFailure = isUpstreamFailure(message, statusCode);
+    const upstreamFailure = isRpcError(error, "UPSTREAM_ERROR") || isUpstreamFailure(message, statusCode);
 
     if (!message) {
         return (

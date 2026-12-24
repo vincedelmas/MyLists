@@ -1,5 +1,5 @@
 import {and, eq, isNotNull} from "drizzle-orm";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {collections, dynamicLists} from "@/server/database/schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/shared/schemas/media-lists.schema";

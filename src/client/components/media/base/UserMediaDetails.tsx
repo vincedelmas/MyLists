@@ -10,9 +10,9 @@ import {useConfirm} from "@/client/hooks/use-confirm";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {Separator} from "@/client/components/ui/separator";
-import type {UserMedia} from "@/client/react-query/query.options.types";
+import type {UserMedia} from "@/client/rpc/types";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {historyOptions} from "@/client/react-query/query-options";
+import {historyOptions} from "@/client/rpc/queries";
 import {TagsLists} from "@/client/components/media/base/TagsLists";
 import {UpdateComment} from "@/client/components/media/base/UpdateComment";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
@@ -32,7 +32,7 @@ import {
     useUpdateCustomCoverMutation,
     useUpdateUserMediaMutation,
     useUpdateUserMediaNotificationsMutation
-} from "@/client/react-query/query-mutations/user-media.mutations";
+} from "@/client/rpc/mutations/user-media.mutations";
 
 
 const addedDateFormatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -78,7 +78,7 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
             description: `This ${mediaType} will be removed from your list.`,
         })) return;
 
-        removeMediaFromListMutation.mutate({ data: { mediaType, mediaId: userMedia.mediaId } }, {
+        removeMediaFromListMutation.mutate({ mediaType, mediaId: userMedia.mediaId }, {
             onSuccess: () => {
                 queryClient.removeQueries({ queryKey: historyOptions(mediaType, userMedia.mediaId).queryKey });
             },
@@ -197,7 +197,9 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                                         disabled={saveDisabled}
                                         checked={userMedia.releaseNotificationsEnabled}
                                         onCheckedChange={(releaseNotificationsEnabled) => notificationsMutation.mutate({
-                                            data: { mediaType, mediaId: userMedia.mediaId, releaseNotificationsEnabled },
+                                            mediaType,
+                                            mediaId: userMedia.mediaId,
+                                            releaseNotificationsEnabled,
                                         })}
                                     />
                                 )}

@@ -5,7 +5,7 @@ import {DEFAULT_DASH_FALLBACK, PROGRESS_MAX} from "@/shared/utils/constants";
 import {type FocusEvent, type KeyboardEvent, useRef, useState} from "react";
 import {getGameAchievementPercent} from "@/shared/utils/media/game-achievements";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface UpdateAchievementsProps {

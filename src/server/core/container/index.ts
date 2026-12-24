@@ -40,7 +40,7 @@ import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activi
 import {type ApiClientModule, type ProviderModule, setupApiClientsModule, setupProviderModule} from "@/server/core/container/provider.module";
 
 
-interface AppContainer {
+export interface AppContainer {
     cacheManager: CacheManager;
     apiClients: ApiClientModule;
     registries: MediaModule["registries"] & ImportModule["registries"] & ProviderModule["registries"];

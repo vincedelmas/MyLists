@@ -10,7 +10,7 @@ import {Controller, FormProvider, useForm} from "react-hook-form";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {booksDefinition} from "@/shared/media-definitions/books.definition";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
-import {useCreateBookMutation} from "@/client/react-query/query-mutations/media.mutations";
+import {useCreateBookMutation} from "@/client/rpc/mutations/media.mutations";
 import {createBookSchema} from "@/shared/schemas/books.schema";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
@@ -37,7 +37,7 @@ export function BooksManualEntryForm({ initialTitle = "" }: { initialTitle?: str
     });
 
     const onSubmit = form.handleSubmit((data) => {
-        mutation.mutate({ data }, {
+        mutation.mutate(data, {
             onError: (error) => handleServerFormErrors(form, error),
             onSuccess: ({ mediaId }) => {
                 void navigate({ to: "/details/$mediaType/$mediaId", params: { mediaType: MediaType.BOOKS, mediaId } });

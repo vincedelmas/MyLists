@@ -1,6 +1,5 @@
 import {pick, uniqueBy} from "@/shared/utils/arrays-objects";
-import {notFound} from "@tanstack/react-router";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError, NotFoundError} from "@/server/core/errors";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
@@ -26,7 +25,7 @@ export function createMangaService(repository: MangaRepository, definition: Mang
         const { editableFields } = servicePolicy;
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         return {
             editableFields,
@@ -39,7 +38,7 @@ export function createMangaService(repository: MangaRepository, definition: Mang
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw notFound();
+        if (!media) throw new NotFoundError();
 
         const { imageCover, genres, ...fields } = payload;
         const mediaData: Partial<Manga> & Pick<Manga, "apiId"> = { ...fields, apiId: media.apiId };

@@ -2,7 +2,7 @@ import {useAuth} from "@/client/hooks/use-auth";
 import {useEffect, useSyncExternalStore} from "react";
 import {useQueryClient, type QueryClient} from "@tanstack/react-query";
 import type {ClientEventAchievementCode, UnlockedAchievementToast} from "@/shared/types/achievements.types";
-import {getRecentUnlockedAchievements, postUnlockClientAchievement} from "@/server/functions/user-achievements";
+import {rpc} from "@/client/rpc/client";
 
 
 type Listener = (items: UnlockedAchievementToast[], overflowCount: number) => void;
@@ -377,11 +377,11 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
             ? [...new Set([...toastedThisSession, ...readPersistedToastedCodes(userId)])].slice(-200)
             : [];
 
-        const { serverNow, items, totalNew, seenCodes } = await getRecentUnlockedAchievements({
-            data: since
+        const { serverNow, items, totalNew, seenCodes } = await rpc.achievements.getRecentUnlocked(
+            since
                 ? { since, excludeCodes: excludeCodes.length > 0 ? excludeCodes : undefined }
                 : {},
-        });
+        );
 
         if (generation !== sessionGeneration || activeSessionUserId !== userId) return;
 
@@ -435,7 +435,7 @@ export const triggerClientAchievement = async (codeName: ClientEventAchievementC
     inFlightRequests.add(sessionKey);
 
     try {
-        const { unlocked, recorded } = await postUnlockClientAchievement({ data: { codeName } });
+        const { unlocked, recorded } = await rpc.achievements.unlockClient({ codeName });
         if (generation !== sessionGeneration || activeSessionUserId !== userId) return;
 
         if (recorded) {

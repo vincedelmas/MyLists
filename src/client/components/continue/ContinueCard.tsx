@@ -3,7 +3,7 @@ import {MediaType, UpdateType} from "@/shared/utils/enums";
 import {getMediaConfig} from "@/client/components/media/media-config";
 import {ContinueAction} from "@/client/components/continue/ContinueAction";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import type {ContinueItem} from "@/client/react-query/query-options/continue.options";
+import type {ContinueItem} from "@/client/rpc/queries/continue.options";
 import {MediaCard, MediaCardFooter, MediaCardRightCorner, MediaCardStatus, MediaCardTitle, MediaCardType} from "@/client/components/media/base/MediaCard";
 
 

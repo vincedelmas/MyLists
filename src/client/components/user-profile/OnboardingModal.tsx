@@ -3,7 +3,7 @@ import {useNavigate} from "@tanstack/react-router";
 import {Button} from "@/client/components/ui/button";
 import {ArrowRight, LayoutDashboard, Search, Settings2} from "lucide-react";
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {useUpdateOnboardingMutation} from "@/client/react-query/query-mutations/user.mutations";
+import {useUpdateOnboardingMutation} from "@/client/rpc/mutations/user.mutations";
 
 
 export const OnboardingModal = () => {
@@ -12,13 +12,13 @@ export const OnboardingModal = () => {
     const [open, setOpen] = useState(true);
 
     const handleStartTour = async () => {
-        mutation.mutate({});
+        mutation.mutate(undefined);
         setOpen(false);
         await navigate({ to: "/walkthrough/search-media" });
     };
 
     const handleNoThanks = async () => {
-        mutation.mutate({});
+        mutation.mutate(undefined);
         setOpen(false);
     };
 

@@ -1,7 +1,6 @@
 import {serverEnv} from "@/server/env";
 import type {Transporter} from "nodemailer";
 import type {Options} from "nodemailer/lib/mailer";
-import {createServerOnlyFn} from "@tanstack/react-start";
 
 
 let transporterPromise: Promise<Transporter> | undefined;
@@ -42,7 +41,7 @@ type EmailOptions = BaseEmailOptions & (
     );
 
 
-export const sendEmail = createServerOnlyFn(() => async (options: EmailOptions) => {
+export const sendEmail = async (options: EmailOptions) => {
     if (!serverEnv.ADMIN_MAIL_USERNAME || !serverEnv.ADMIN_MAIL_PASSWORD) {
         throw new Error("Email delivery is unavailable because admin mail credentials are not configured.");
     }
@@ -79,4 +78,4 @@ export const sendEmail = createServerOnlyFn(() => async (options: EmailOptions) 
     };
 
     await transporter.sendMail(mailOptions);
-})();
+};

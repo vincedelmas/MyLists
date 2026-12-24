@@ -12,7 +12,7 @@ import {navigationCardClassName} from "@/client/components/general/NavigationArr
 import {DynamicListBadges} from "@/client/components/dynamic-lists/DynamicListBadges";
 import {DynamicListActions} from "@/client/components/dynamic-lists/DynamicListActions";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {dynamicListSummaryOptions, type DynamicListRecord, type DynamicListSummary} from "@/client/react-query/query-options/dynamic-lists.options";
+import {dynamicListSummaryOptions, type DynamicListRecord, type DynamicListSummary} from "@/client/rpc/queries/dynamic-lists.options";
 
 
 type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonly MediaType[] }

@@ -9,7 +9,7 @@ import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {TablePagination} from "@/client/components/general/TablePagination";
 import {ImportStatusBadge} from "@/client/components/imports/ImportStatusBadge";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
-import type {AdminImportJob, AdminImportsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminImportJob, AdminImportsData} from "@/client/rpc/queries/admin.options";
 import {formatImportProcessingTime, formatImportSource} from "@/shared/utils/imports";
 
 

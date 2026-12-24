@@ -5,8 +5,8 @@ import {Button} from "@/client/components/ui/button";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {UserMediaDetails} from "@/client/components/media/base/UserMediaDetails";
-import {historyOptions, mediaDetailsOptions} from "@/client/react-query/query-options";
-import {createUserMediaCache} from "@/client/react-query/query-mutations/user-media-cache";
+import {historyOptions, mediaDetailsOptions} from "@/client/rpc/queries";
+import {createUserMediaCache} from "@/client/rpc/mutations/user-media-cache";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
 
 

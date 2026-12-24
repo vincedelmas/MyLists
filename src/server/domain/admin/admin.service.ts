@@ -10,7 +10,7 @@ import type {
 } from "@/shared/schemas/admin.schema";
 import type {MediaCoverUpdate, SimpleSearch} from "@/shared/schemas/common.schema";
 import {logger} from "@/server/core/logger";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
 import {withTransaction} from "@/server/database/async-storage";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";

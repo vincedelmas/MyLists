@@ -8,7 +8,7 @@ import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
-import type {AdminMediaRefreshData} from "@/client/react-query/query-options/admin.options";
+import type {AdminMediaRefreshData} from "@/client/rpc/queries/admin.options";
 
 
 type RefreshHistory = AdminMediaRefreshData["recentRefreshes"];

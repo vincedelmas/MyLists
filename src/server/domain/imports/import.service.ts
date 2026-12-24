@@ -1,6 +1,5 @@
-import {notFound} from "@tanstack/react-router";
+import {FormattedError, NotFoundError} from "@/server/core/errors";
 import {logger} from "@/server/core/logger";
-import {FormattedError} from "@/shared/utils/error-classes";
 import {withTransaction} from "@/server/database/async-storage";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
 import {ImportRepository} from "@/server/domain/imports/import.repository";
@@ -116,7 +115,7 @@ export class ImportService {
 
     async getImportJob(userId: number, jobId: number) {
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw notFound();
+        if (!job) throw new NotFoundError();
 
         return this.withQueuePosition(job);
     }
@@ -132,17 +131,17 @@ export class ImportService {
         options: { page?: number; perPage?: number; filter?: ImportItemsFilter; search?: string } = {},
     ) {
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw notFound();
+        if (!job) throw new NotFoundError();
 
         return this.repository.getJobItems(job.id, options);
     }
 
     async getUnresolvedItem(userId: number, jobId: number, itemId: number) {
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw notFound();
+        if (!job) throw new NotFoundError();
 
         const item = await this.repository.findItemForJob(job.id, itemId);
-        if (!item) throw notFound();
+        if (!item) throw new NotFoundError();
 
         if (item.status !== ImportItemStatus.SKIPPED && item.status !== ImportItemStatus.FAILED) {
             throw new FormattedError("This item has already been resolved.");
@@ -176,7 +175,7 @@ export class ImportService {
         if (deletedJob) return deletedJob;
 
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw notFound();
+        if (!job) throw new NotFoundError();
 
         if (job.status === ImportJobStatus.PROCESSING) {
             throw new FormattedError("This import has already started processing and cannot be deleted. Please wait for it to finish.");

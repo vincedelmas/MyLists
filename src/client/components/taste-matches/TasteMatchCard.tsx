@@ -5,7 +5,7 @@ import {MediaType} from "@/shared/utils/enums";
 import {Card} from "@/client/components/ui/card";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {TasteMatch} from "@/client/react-query/query.options.types";
+import {TasteMatch} from "@/client/rpc/types";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {Progress} from "@/client/components/ui/progress";
 import {buttonVariants} from "@/client/components/ui/button";

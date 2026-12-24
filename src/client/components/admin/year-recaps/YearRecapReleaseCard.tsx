@@ -6,7 +6,7 @@ import {RadioGroup} from "@/client/components/ui/radio-group";
 import {RadioOptionCard} from "@/client/components/forms/RadioOptionCard";
 import {SaveFeedbackIndicator} from "@/client/components/general/SaveFeedbackIndicator";
 import type {YearRecapReleaseMode, YearRecapReleaseStatus} from "@/shared/types/year-recap.types";
-import {useAdminUpdateYearRecapReleaseMutation} from "@/client/react-query/query-mutations/admin.mutations";
+import {useAdminUpdateYearRecapReleaseMutation} from "@/client/rpc/mutations/admin.mutations";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 import {FieldError, FieldLegend, FieldSet} from "@/client/components/ui/field";
 
@@ -34,7 +34,7 @@ export function YearRecapReleaseCard({ release }: { release: YearRecapReleaseSta
     const fieldId = useId();
     const mutation = useAdminUpdateYearRecapReleaseMutation();
     const feedback = useMutationFeedback(mutation, true);
-    const selectedMode = mutation.isPending ? mutation.variables.data.mode : release.mode;
+    const selectedMode = mutation.isPending ? mutation.variables.mode : release.mode;
 
     return (
         <Card role="region" aria-label={`${release.year} recap release`}>
@@ -66,7 +66,7 @@ export function YearRecapReleaseCard({ release }: { release: YearRecapReleaseSta
                         aria-labelledby={`${fieldId}-mode`}
                         className="grid gap-3 sm:grid-cols-3"
                         aria-describedby={`${fieldId}-save-status`}
-                        onValueChange={mode => mutation.mutate({ data: { year: release.year, mode: mode as YearRecapReleaseMode } })}
+                        onValueChange={mode => mutation.mutate({ year: release.year, mode: mode as YearRecapReleaseMode })}
                     >
                         {releaseModes.map((mode) => (
                             <RadioOptionCard

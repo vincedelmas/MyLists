@@ -8,12 +8,12 @@ import type {DraftItem} from "@/shared/types/collections.types";
 import {ApiProviderType, MediaType} from "@/shared/utils/enums";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import type {ProviderSearchResult} from "@/shared/types/provider.types";
-import {navSearchOptions} from "@/client/react-query/query-options";
+import {navSearchOptions} from "@/client/rpc/queries";
 import {SearchSelect} from "@/client/components/general/SearchSelect";
 import {MediaSearchResult} from "@/client/components/media/base/MediaSearchResult";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {useResolveExternalMediaMutation} from "@/client/react-query/query-mutations/media.mutations";
+import {useResolveExternalMediaMutation} from "@/client/rpc/mutations/media.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
 
@@ -54,7 +54,7 @@ export const CollectionSearch = ({ initialMediaType = MediaType.MOVIES, onAdd, d
     };
 
     const handleAdd = async (item: ProviderSearchResult) => {
-        const { mediaId } = await mutation.mutateAsync({ data: { mediaType, apiId: item.id } });
+        const { mediaId } = await mutation.mutateAsync({ mediaType, apiId: item.id });
         onAdd({ mediaId, mediaType, mediaName: item.name, mediaCover: item.image });
     };
 
@@ -100,7 +100,7 @@ export const CollectionSearch = ({ initialMediaType = MediaType.MOVIES, onAdd, d
                 renderItem={item =>
                     <MediaSearchResult
                         item={item}
-                        isPending={mutation.isPending && mutation.variables.data.apiId === item.id}
+                        isPending={mutation.isPending && mutation.variables.apiId === item.id}
                     />
                 }
                 footer={searchResults && hasResults &&

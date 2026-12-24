@@ -9,6 +9,7 @@ import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
+import {NotFoundError} from "@/server/core/errors";
 import {SharedLinksService} from "@/server/domain/shared-links/shared-links.service";
 
 
@@ -177,7 +178,7 @@ describe("shared links service & persistence", () => {
             mediaType: MediaType.MOVIES,
             field: "directors",
             query: "nolan",
-        })).rejects.toMatchObject({ isNotFound: true });
+        })).rejects.toBeInstanceOf(NotFoundError);
 
         // Deactivating a previously shared tracking list immediately hides it (publication boundary)
         dbContext.db.update(schema.userMediaSettings)
@@ -186,11 +187,11 @@ describe("shared links service & persistence", () => {
             .run();
 
         expect(service.getOwnLinks(1).find(link => link.id === trackingLink.id)?.isTargetActive).toBe(false);
-        await expect(service.getSharedList(trackingLink.token, {})).rejects.toMatchObject({ isNotFound: true });
-        await expect(service.getSharedListFilters(trackingLink.token)).rejects.toMatchObject({ isNotFound: true });
+        await expect(service.getSharedList(trackingLink.token, {})).rejects.toBeInstanceOf(NotFoundError);
+        await expect(service.getSharedListFilters(trackingLink.token)).rejects.toBeInstanceOf(NotFoundError);
 
         // Unknown tokens return notFound
-        await expect(service.getSharedList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toMatchObject({ isNotFound: true });
+        await expect(service.getSharedList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("cascades deletion when target collection, dynamic list, or user is deleted", () => {

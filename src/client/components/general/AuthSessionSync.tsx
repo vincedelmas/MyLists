@@ -2,7 +2,7 @@ import {useRouter} from "@tanstack/react-router";
 import {useAuth} from "@/client/hooks/use-auth";
 import {useQueryClient} from "@tanstack/react-query";
 import {useEffect, useEffectEvent, useRef} from "react";
-import {authOptions} from "@/client/react-query/query-options";
+import {authOptions} from "@/client/rpc/queries";
 
 
 const AUTH_SYNC_STORAGE_KEY = "mylists:auth-sync";

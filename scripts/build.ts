@@ -12,11 +12,8 @@ else if (process.argv[2] === "cli") {
     await import("../src/server/cli/index");
 }
 else {
-    const [{ startServer }, { default: handler }] = await Promise.all([
-        import("../server"),
-        import("./server/server.js"),
-    ]);
-    await startServer(handler);
+    const { startServer } = await import("../src/server/index");
+    await startServer();
 }
 `.trimStart();
 
@@ -35,14 +32,8 @@ const run = async (cmd: string[], env: Record<string, string | undefined> = proc
 };
 
 
-// 1. Build client SPA and server bundle.
-await run(["bun", "--bun", "vite", "build"], {
-    ...process.env,
-    LOG_LEVEL: "silent",
-    DATABASE_URL: ":memory:",
-    SKIP_ENV_VALIDATION: "1",
-    BETTER_AUTH_SECRET: "build-time-prerender-placeholder-secret",
-});
+// 1. Build client SPA bundle into dist/client.
+await run(["bun", "--bun", "vite", "build"]);
 
 
 // 2. Copy @fontsource* font packages from package.json next to compiled binary for takumi-js.

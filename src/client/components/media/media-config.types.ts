@@ -6,8 +6,8 @@ import type {MediaFilterKeyFor} from "@/shared/media-definitions/definition.regi
 import type {ContinueConfig} from "@/client/components/continue/continue.utils";
 import type {AdvancedSearchFilterDefinition} from "@/shared/types/advanced-search.types";
 import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/shared/utils/enums";
-import type {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
-import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/client/react-query/query.options.types";
+import type {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
+import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/client/rpc/types";
 
 
 export interface MediaDetailsProps<T extends MediaType> {

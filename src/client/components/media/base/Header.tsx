@@ -1,7 +1,7 @@
 import {MediaType, Status} from "@/shared/utils/enums";
 import {ChangeEventHandler, ReactNode} from "react";
 import {getMediaSortLabel} from "@/shared/utils/media/sorting";
-import type {ListPagination} from "@/client/react-query/query.options.types";
+import type {ListPagination} from "@/client/rpc/types";
 import type {MediaSortKey} from "@/shared/media-definitions/base/media-sorting";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";

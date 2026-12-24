@@ -15,7 +15,7 @@ import {useEffect, useEffectEvent, useId, useRef, useState} from "react";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {Alert, AlertDescription, AlertTitle} from "@/client/components/ui/alert";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
-import {useCreateImportJobMutation} from "@/client/react-query/query-mutations/imports.mutations";
+import {useCreateImportJobMutation} from "@/client/rpc/mutations/imports.mutations";
 import {formatImportMediaType, formatImportSource, IMPORT_MEDIA_TYPES, isImportJobActive} from "@/shared/utils/imports";
 import {IMPORT_CONVERTER_URL, MAX_IMPORT_FILE_SIZE, MAX_IMPORT_ROWS, MYLISTS_IMPORT_VERSION} from "@/shared/utils/constants";
 
@@ -209,10 +209,7 @@ export function ImportUploadForm() {
         if (!selection?.preview || isSubmitting) return;
 
         try {
-            const formData = new FormData();
-            formData.set("file", selection.file);
-
-            const result = await createMutation.mutateAsync({ data: formData });
+            const result = await createMutation.mutateAsync({ file: selection.file });
             captureEvent("import_submitted", { source: result.source });
 
             if (isImportJobActive(result.status)) {

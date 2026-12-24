@@ -4,7 +4,7 @@ import {useAuth} from "@/client/hooks/use-auth";
 import {ArrowRight, CalendarRange, X} from "lucide-react";
 import {Button, buttonVariants} from "@/client/components/ui/button";
 import {useDismissedNotice} from "@/client/hooks/use-dismissed-notice";
-import {yearRecapReleasesOptions} from "@/client/react-query/query-options";
+import {yearRecapReleasesOptions} from "@/client/rpc/queries";
 
 
 export function YearRecapReleaseRibbon() {

@@ -1,4 +1,4 @@
-import {notFound} from "@tanstack/react-router";
+import {NotFoundError} from "@/server/core/errors";
 import {ExportMediaList} from "@/shared/types/media-list.types";
 import {UpComingMedia} from "@/shared/types/notifications.types";
 import type {MediaInfo} from "@/shared/types/media-common.types";
@@ -375,7 +375,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
         const { tables: { mediaTable, listTable }, categories } = repoDefinition;
 
         const categoryDefinition = categories[category];
-        if (!categoryDefinition) throw notFound();
+        if (!categoryDefinition) throw new NotFoundError();
 
         const { sourceTable, nameColumn, mediaIdColumn } = categoryDefinition;
 

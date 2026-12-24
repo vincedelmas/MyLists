@@ -15,9 +15,9 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {formatImportedPayloadSummary, formatImportMediaType} from "@/shared/utils/imports";
 import {MediaListIndicator} from "@/client/components/media/base/MediaListIndicator";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
-import {useResolveImportItemMutation} from "@/client/react-query/query-mutations/imports.mutations";
+import {useResolveImportItemMutation} from "@/client/rpc/mutations/imports.mutations";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {importCandidateSearchOptions, type ImportJobItem} from "@/client/react-query/query-options/imports.options";
+import {importCandidateSearchOptions, type ImportJobItem} from "@/client/rpc/queries/imports.options";
 
 
 interface ImportMatchDialogProps {
@@ -36,7 +36,7 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
 
     const payloadSummary = formatImportedPayloadSummary(item.payload);
     const resolvingKey = resolveMutation.isPending
-        ? `${resolveMutation.variables.data.resolvedMediaType}:${resolveMutation.variables.data.externalApiId}`
+        ? `${resolveMutation.variables.resolvedMediaType}:${resolveMutation.variables.externalApiId}`
         : null;
 
     const handleSearchSubmit = () => {
@@ -53,12 +53,10 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
 
     const handleSelectCandidate = (candidate: NonNullable<typeof searchQuery.data>[number]) => {
         resolveMutation.mutate({
-            data: {
-                jobId,
-                itemId: item.id,
-                externalApiId: candidate.id,
-                resolvedMediaType: candidate.mediaType,
-            },
+            jobId,
+            itemId: item.id,
+            externalApiId: candidate.id,
+            resolvedMediaType: candidate.mediaType,
         }, {
             onSuccess: (result) => {
                 toast.add({

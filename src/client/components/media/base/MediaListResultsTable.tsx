@@ -8,7 +8,7 @@ import {Button} from "@/client/components/ui/button";
 import {canShowProgress} from "@/shared/utils/media/status";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {useTable, type ColumnDef} from "@tanstack/react-table";
-import type {UserMediaItem} from "@/client/react-query/query.options.types";
+import type {UserMediaItem} from "@/client/rpc/types";
 import {DataTable} from "@/client/components/general/DataTable";
 import {mediaConfig} from "@/client/components/media/media-config";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";

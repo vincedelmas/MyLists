@@ -2,6 +2,7 @@ import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
 import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
+import {NotFoundError} from "@/server/core/errors";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
@@ -105,7 +106,7 @@ describe("collection and category media browsing", () => {
         await expect(movies.getMediaCategoryDetails(MediaCategory.CREATOR, "Test director", { library: "in" }))
             .rejects.toThrow("Sign in");
         await expect(movies.getMediaCategoryDetails(MediaCategory.ENGINE, "Unity", {}))
-            .rejects.toMatchObject({ isNotFound: true });
+            .rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("browses catalogue genres independently of the viewer and matches the full genre name", async () => {
@@ -148,9 +149,9 @@ describe("collection and category media browsing", () => {
 
         const books = createMediaQueries(getServerMediaDefinition(MediaType.BOOKS));
         await expect(books.getMediaCategoryDetails(MediaCategory.LANGUAGE, "fr", {}))
-            .rejects.toMatchObject({ isNotFound: true });
+            .rejects.toBeInstanceOf(NotFoundError);
         await expect(books.getMediaCategoryDetails(MediaCategory.PUBLISHER, "Publisher", {}))
-            .rejects.toMatchObject({ isNotFound: true });
+            .rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("resolves a platform from profile stats against catalogue aliases", async () => {

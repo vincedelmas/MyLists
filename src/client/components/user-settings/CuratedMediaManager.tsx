@@ -7,7 +7,7 @@ import {useFieldArray, useFormContext} from "react-hook-form";
 import {Dispatch, SetStateAction, useId, useState} from "react";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import {SearchSelect} from "@/client/components/general/SearchSelect";
-import {profileCustomSearchOptions} from "@/client/react-query/query-options";
+import {profileCustomSearchOptions} from "@/client/rpc/queries";
 import {Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/client/components/ui/field";
 import {HighlightedMediaRef, HighlightedMediaResolvedItem, HighlightedMediaSettings, HighlightedMediaTab, PROFILE_MAX_HIGHLIGHTED_MEDIA} from "@/shared/types/profile-custom.types";
 

@@ -3,7 +3,7 @@ import {MoveRight} from "lucide-react";
 import {Link} from "@tanstack/react-router";
 import {zeroPad} from "@/shared/utils/formatting/number";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
-import {UserUpdateType} from "@/client/react-query/query.options.types";
+import {UserUpdateType} from "@/client/rpc/types";
 import {toActivityDisplayValue} from "@/shared/utils/media/activity";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 

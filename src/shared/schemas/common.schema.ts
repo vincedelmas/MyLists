@@ -65,6 +65,7 @@ export const usernameSchema = z.string()
     .regex(/^[a-zA-Z0-9_-]+$/, "Use only letters, numbers, underscores, and hyphens.");
 
 
+export const usernameParamSchema = z.object({ username: z.string() });
 export const mediaTypeSchema = z.object({ mediaType: z.enum(MediaType) });
 export const tokenSchema = z.object({ token: z.string().min(1) });
 export const coercedPositiveIntFieldSchema = z.coerce.number().int().positive();

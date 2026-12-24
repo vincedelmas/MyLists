@@ -12,7 +12,7 @@ import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {formatTaskLabel} from "@/client/components/admin/tasks/task-form.utils";
 import {TaskRunSheet, taskStatusConfig} from "@/client/components/admin/tasks/TaskRunSheet";
-import {useAdminDeleteTaskMutation} from "@/client/react-query/query-mutations/admin.mutations";
+import {useAdminDeleteTaskMutation} from "@/client/rpc/mutations/admin.mutations";
 import {dateFromUTCInput, formatDateTime, formatRelativeTime, toDateTimeAttribute} from "@/shared/utils/formatting/date";
 
 
@@ -41,7 +41,7 @@ export function TaskArchive({ tasks }: { tasks: TaskResult[] }) {
     });
 
     const selectedRun = selectedTaskId ? tasks.find(r => r.taskId === selectedTaskId) : undefined;
-    const isClearingAll = deleteTaskMutation.isPending && !deleteTaskMutation.variables.data.taskId;
+    const isClearingAll = deleteTaskMutation.isPending && !deleteTaskMutation.variables.taskId;
 
     return (
         <section className="my-6 flex min-w-0 flex-col gap-4" aria-label="Archived task runs">
@@ -76,7 +76,7 @@ export function TaskArchive({ tasks }: { tasks: TaskResult[] }) {
                             isLoading={isClearingAll}
                             disabled={deleteTaskMutation.isPending}
                             icon={<Trash data-icon="inline-start"/>}
-                            onClick={() => deleteTaskMutation.mutate({ data: {} })}
+                            onClick={() => deleteTaskMutation.mutate({})}
                         >
                             Clear all
                         </LoadingButton>
@@ -98,7 +98,7 @@ export function TaskArchive({ tasks }: { tasks: TaskResult[] }) {
                         const StatusIcon = config.icon;
                         const TriggerIcon = run.triggeredBy === "cron/cli" ? Clock : Play;
                         const isSelected = run.taskId === selectedTaskId;
-                        const isDeleting = deleteTaskMutation.isPending && deleteTaskMutation.variables.data.taskId === run.taskId;
+                        const isDeleting = deleteTaskMutation.isPending && deleteTaskMutation.variables.taskId === run.taskId;
 
                         const completedSteps = run.steps.filter(s => s.status === "completed").length;
                         const errors = run.logs.filter(l => l.level === "error").length;
@@ -184,7 +184,7 @@ export function TaskArchive({ tasks }: { tasks: TaskResult[] }) {
                                             variant="destructiveGhost"
                                             disabled={deleteTaskMutation.isPending}
                                             aria-label={`Delete ${formatTaskLabel(run.taskName)} run`}
-                                            onClick={() => deleteTaskMutation.mutate({ data: { taskId: run.taskId } })}
+                                            onClick={() => deleteTaskMutation.mutate({ taskId: run.taskId })}
                                         />
                                     </div>
                                 </div>

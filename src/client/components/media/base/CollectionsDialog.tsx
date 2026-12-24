@@ -12,11 +12,11 @@ import {Field, FieldLabel} from "@/client/components/ui/field";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
 import {Dialog, DialogTrigger} from "@/client/components/ui/dialog";
 import {useMutationFeedback} from "@/client/hooks/use-mutation-feedback";
-import {userCollectionMembershipsOptions} from "@/client/react-query/query-options";
+import {userCollectionMembershipsOptions} from "@/client/rpc/queries";
 import {SaveFeedbackIndicator} from "@/client/components/general/SaveFeedbackIndicator";
 import {MembershipSearchInput} from "@/client/components/media/base/MembershipSearchInput";
 import {MembershipDialogContent} from "@/client/components/media/base/MembershipDialogContent";
-import {useAddMediaToCollectionMutation, useCreateCollectionMutation, useRemoveMediaFromCollectionMutation} from "@/client/react-query/query-mutations/collections.mutations";
+import {useAddMediaToCollectionMutation, useCreateCollectionMutation, useRemoveMediaFromCollectionMutation} from "@/client/rpc/mutations/collections.mutations";
 
 
 interface CollectionsDialogProps {
@@ -50,13 +50,11 @@ export const CollectionsDialog = ({ mediaType, mediaId }: CollectionsDialogProps
 
     const handleCreate = () => {
         createMutation.mutate({
-            data: {
-                ordered: false,
-                description: "",
-                title: searchQuery.trim(),
-                privacy: PrivacyType.PRIVATE,
-                items: [{ mediaId, mediaType }],
-            }
+            ordered: false,
+            description: "",
+            title: searchQuery.trim(),
+            privacy: PrivacyType.PRIVATE,
+            items: [{ mediaId, mediaType }],
         }, {
             onSuccess: () => {
                 setSearchQuery("");
@@ -66,7 +64,7 @@ export const CollectionsDialog = ({ mediaType, mediaId }: CollectionsDialogProps
 
     const handleToggle = (collection: NonNullable<typeof collections>[number]) => {
         const selectedMutation = collection.hasMedia ? removeMutation : addMutation;
-        selectedMutation.mutate({ data: { mediaId, mediaType, collectionId: collection.id } });
+        selectedMutation.mutate({ mediaId, mediaType, collectionId: collection.id });
     };
 
     const onOpenChange = (open: boolean, ev: DialogRootChangeEventDetails) => {

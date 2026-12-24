@@ -12,11 +12,11 @@ import {useDebounce} from "@/client/hooks/use-debounce";
 import {ArrowDown, ArrowUp, Crown, Trash2} from "lucide-react";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import {SearchSelect} from "@/client/components/general/SearchSelect";
-import {profileCustomSearchOptions} from "@/client/react-query/query-options";
+import {profileCustomSearchOptions} from "@/client/rpc/queries";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 import {MediaTypeIcon, MediaTypeText} from "@/client/components/media/base/MediaTypeIndicator";
 import type {HighlightedMediaResolvedItem, HighlightedMediaTab} from "@/shared/types/profile-custom.types";
-import {useSaveMediaOfYearMutation} from "@/client/react-query/query-mutations/media-of-year.mutations";
+import {useSaveMediaOfYearMutation} from "@/client/rpc/mutations/media-of-year.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
 import {
@@ -146,12 +146,10 @@ export const EditMediaOfYearDialog = (props: EditMediaOfYearDialogProps) => {
         if (!yearIsValid) return;
 
         saveMutation.mutate({
-            data: {
-                year: selectedYear,
-                items: picks.map(({ mediaId, mediaType, isOverall, blurb }) => ({
-                    mediaId, mediaType, isOverall, blurb: blurb.trim() || null,
-                })),
-            },
+            year: selectedYear,
+            items: picks.map(({ mediaId, mediaType, isOverall, blurb }) => ({
+                mediaId, mediaType, isOverall, blurb: blurb.trim() || null,
+            })),
         }, {
             onSuccess: () => {
                 toast.add({ type: "success", title: picks.length > 0 ? `Saved ${selectedYear} MOTY` : `Cleared ${selectedYear} MOTY` });

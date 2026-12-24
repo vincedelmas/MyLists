@@ -1,6 +1,6 @@
 import {user} from "@/server/database/schema";
 import type {GeneralSettings} from "@/shared/schemas/user-settings.schema";
-import {ValidationError} from "@/shared/utils/error-classes";
+import {ValidationError} from "@/server/core/errors";
 import {CacheManager} from "@/server/core/cache/cache-manager";
 import {withTransaction} from "@/server/database/async-storage";
 import {AccountRepository} from "@/server/domain/account/account.repository";

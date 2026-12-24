@@ -2,7 +2,7 @@ import {UpdateType} from "@/shared/utils/enums";
 import {useNumericEdit} from "@/client/hooks/use-numeric-edit";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
 import {InputGroup, InputGroupAddon, InputGroupInput} from "@/client/components/ui/input-group";
-import {useUpdateUserMediaMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface UpdateInputProps {

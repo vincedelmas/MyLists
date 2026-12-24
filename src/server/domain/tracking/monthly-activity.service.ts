@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {withTransaction} from "@/server/database/async-storage";
 import {MediaMonthlyActivityRegistry} from "@/server/domain/media/media.registries";
 import {fillMonthlyActivityTimeline} from "@/server/domain/tracking/activity-timeline";

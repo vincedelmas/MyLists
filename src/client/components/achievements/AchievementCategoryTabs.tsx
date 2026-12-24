@@ -1,7 +1,7 @@
 import {cn} from "@/client/utils/classnames";
 import {AchievementCategory} from "@/shared/utils/enums";
 import {formatNumber} from "@/shared/utils/formatting/number";
-import type {AchPageData} from "@/client/react-query/query.options.types";
+import type {AchPageData} from "@/client/rpc/types";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
 import {Check, Compass, Gamepad2, LayoutGrid, Lock, Pin, Users} from "lucide-react";

@@ -5,7 +5,7 @@ import {formatNumber} from "@/shared/utils/formatting/number";
 import {buttonVariants} from "@/client/components/ui/button";
 import {ArrowUpRight, Layers3, LibraryBig, Pin} from "lucide-react";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
-import type {ProfilePinsData} from "@/client/react-query/query-options/profile-pins.options";
+import type {ProfilePinsData} from "@/client/rpc/queries/profile-pins.options";
 import {NavigationArrow, navigationCardClassName} from "@/client/components/general/NavigationArrow";
 
 

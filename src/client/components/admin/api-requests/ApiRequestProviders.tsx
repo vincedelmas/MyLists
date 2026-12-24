@@ -9,7 +9,7 @@ import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 import {formatMs, formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {apiRequestRangeOptions} from "@/client/components/admin/monitoring-options";
-import type {AdminApiRequestsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminApiRequestsData} from "@/client/rpc/queries/admin.options";
 
 
 interface ApiRequestProvidersProps {

@@ -13,7 +13,7 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
-import {useAdminDeleteFeatureMutation, useAdminUpdateFeatureMutation} from "@/client/react-query/query-mutations/feature-votes.mutations";
+import {useAdminDeleteFeatureMutation, useAdminUpdateFeatureMutation} from "@/client/rpc/mutations/feature-votes.mutations";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/client/components/ui/dialog";
 
 
@@ -60,7 +60,7 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
     };
 
     const handleOnSubmit = form.handleSubmit((submitted) => {
-        updateStatusMutation.mutate({ data: submitted }, {
+        updateStatusMutation.mutate(submitted, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
             },
@@ -76,7 +76,7 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
             description: "The request and all of its votes will be permanently deleted.",
         })) return;
 
-        deleteFeatureMutation.mutate({ data: { id: featureId } }, {
+        deleteFeatureMutation.mutate({ id: featureId }, {
             onError: (error) => {
                 handleServerFormErrors(form, error);
             },

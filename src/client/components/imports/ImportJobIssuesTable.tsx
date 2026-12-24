@@ -5,7 +5,7 @@ import {Spinner} from "@/client/components/ui/spinner";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {Pagination} from "@/client/components/general/Pagination";
-import type {getImportJobItems} from "@/server/functions/imports";
+import type {ImportJobItemsData} from "@/client/rpc/queries/imports.options";
 import {ImportItemStatusBadge} from "@/client/components/imports/ImportStatusBadge";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/client/components/ui/table";
@@ -13,7 +13,7 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/c
 
 interface ImportJobIssuesTableProps {
     onPageChange: (page: number) => void;
-    issueQuery: Pick<UseQueryResult<Awaited<ReturnType<typeof getImportJobItems>>>, "data" | "isLoading" | "isError">;
+    issueQuery: Pick<UseQueryResult<ImportJobItemsData>, "data" | "isLoading" | "isError">;
 }
 
 

@@ -1,7 +1,7 @@
 import {FaGithub, FaGoogle} from "react-icons/fa";
 import {Separator} from "@/client/components/ui/separator";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {SocialProvider, useSocialSignInMutation} from "@/client/react-query/query-mutations/auth.mutations";
+import {SocialProvider, useSocialSignInMutation} from "@/client/rpc/mutations/auth.mutations";
 
 
 interface SocialAuthButtonsProps {

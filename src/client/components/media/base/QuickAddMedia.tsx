@@ -6,7 +6,7 @@ import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
 import {DisabledMediaListNotice} from "@/client/components/media/base/DisabledMediaListNotice";
-import {useAddMediaToListMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+import {useAddMediaToListMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
 interface QuickAddMediaProps {
@@ -26,7 +26,7 @@ export const QuickAddMedia = ({ mediaType, mediaId, isMediaTypeActive, allStatus
     const pending = addToListMutation.isPending || loading;
 
     const addMediaToUser = (status: Status) => {
-        addToListMutation.mutate({ data: { mediaType, status, mediaId } }, { onSuccess: onAdded });
+        addToListMutation.mutate({ mediaType, status, mediaId }, { onSuccess: onAdded });
     };
 
     return (
@@ -71,8 +71,8 @@ export const QuickAddMedia = ({ mediaType, mediaId, isMediaTypeActive, allStatus
                                 variant="hover"
                                 className="w-full justify-start font-normal"
                                 onClick={() => addMediaToUser(status)}
-                                disabled={pending && addToListMutation.variables?.data.status !== status}
-                                isLoading={addToListMutation.isPending && addToListMutation.variables?.data.status === status}
+                                disabled={pending && addToListMutation.variables?.status !== status}
+                                isLoading={addToListMutation.isPending && addToListMutation.variables?.status === status}
                             >
                                 {status}
                             </LoadingButton>

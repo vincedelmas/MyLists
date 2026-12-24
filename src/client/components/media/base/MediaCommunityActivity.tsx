@@ -5,7 +5,7 @@ import {getThemeColor} from "@/client/utils/theme";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {useBreakpoint} from "@/client/hooks/use-breakpoint";
 import {buttonVariants} from "@/client/components/ui/button";
-import {ExtractFollowByType} from "@/client/react-query/query.options.types";
+import {ExtractFollowByType} from "@/client/rpc/types";
 import {mediaConfig} from "@/client/components/media/media-config";
 import {InfoPopover} from "@/client/components/general/InfoPopover";
 import {MediaCommunityActivityStats} from "@/shared/types/user-media.types";
@@ -13,7 +13,7 @@ import {formatMinutes, formatNumber} from "@/shared/utils/formatting/number";
 import {ArrowUpRight, Clock, Eye, Heart, RotateCcw, Star} from "lucide-react";
 import {AggregateRating} from "@/client/components/media/base/AggregateRating";
 import {MediaFollowCard} from "@/client/components/media/base/MediaFollowCard";
-import {mediaCommunityActivityOptions} from "@/client/react-query/query-options";
+import {mediaCommunityActivityOptions} from "@/client/rpc/queries";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {MediaSectionTitle} from "@/client/components/media/base/MediaDetailsComps";
 

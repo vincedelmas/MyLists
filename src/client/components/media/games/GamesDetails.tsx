@@ -8,7 +8,7 @@ import {shouldCheckGameHltb} from "@/shared/utils/media/hltb";
 import {formatMinutes} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {extractYear, formatDate} from "@/shared/utils/formatting/date";
-import {gameHltbOptions} from "@/client/react-query/query-options";
+import {gameHltbOptions} from "@/client/rpc/queries";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import type {MediaDetailsProps} from "@/client/components/media/media-config.types";
 import {MediaUnderItem, MediaUnderRating, MediaInfoGridItem, UpComingAlert} from "@/client/components/media/base/MediaDetailsComps";

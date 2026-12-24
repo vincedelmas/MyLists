@@ -21,12 +21,12 @@ import {InlineErrorContainer} from "@/client/components/general/InlineErrorConta
 import {DirectEditsView} from "@/client/components/admin/book-curation/DirectEditsView";
 import {AuthorCurationView} from "@/client/components/admin/book-curation/AuthorCurationView";
 import {AlertTriangle, BookOpen, GitMerge, History, Pencil, RefreshCw, SearchX, Users} from "lucide-react";
-import {adminBookMergePreviewOptions, type AdminBookCurationData} from "@/client/react-query/query-options/admin.options";
+import {adminBookMergePreviewOptions, type AdminBookCurationData} from "@/client/rpc/queries/admin.options";
 import {CurationEmptyState, MergePlanCard, MergePlanSourceActions, MergeSuggestionCard} from "@/client/components/admin/book-curation/MergePrimitives";
 import {
     useAdminDismissBookCurationSuggestionMutation,
     useAdminMergeBooksMutation,
-} from "@/client/react-query/query-mutations/admin.mutations";
+} from "@/client/rpc/mutations/admin.mutations";
 
 
 const searchFields = {
@@ -113,7 +113,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
 
         if (!approved) return;
 
-        mergeMutation.mutate({ data: { sourceBookIds, targetBookId: targetBook.id } });
+        mergeMutation.mutate({ sourceBookIds, targetBookId: targetBook.id });
     };
 
     const listProps = {
@@ -245,7 +245,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                                 : data.kind === "book-merges" ?
                                     data.items.map(suggestion => {
                                         const [suggested, ...duplicates] = suggestion.books;
-                                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.data.id === suggestion.id;
+                                        const isDismissing = dismissMutation.isPending && dismissMutation.variables?.id === suggestion.id;
 
                                         const isStaged = suggestion.books.some(book => book.id === targetBook?.id)
                                             && sourceBooks.length === duplicates.length
@@ -260,7 +260,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
                                                 isDismissing={isDismissing}
                                                 hasMergePlan={hasMergePlan}
                                                 disabled={mergeMutation.isPending || dismissMutation.isPending}
-                                                onDismiss={() => dismissMutation.mutate({ data: { id: suggestion.id } })}
+                                                onDismiss={() => dismissMutation.mutate({ id: suggestion.id })}
                                                 onStage={() => {
                                                     setTargetBook(suggested);
                                                     setSourceBooks(duplicates);

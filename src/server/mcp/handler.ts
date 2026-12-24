@@ -6,7 +6,7 @@ import {getMcpAccess} from "@/server/mcp/mcp.repository";
 import {registerMediaTools} from "@/server/mcp/tools/media-tools";
 import {registerQueryTools} from "@/server/mcp/tools/query-tools";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_SCOPES} from "@/server/mcp/config";
-import {createToolContext, mcpRequestContext} from "@/server/mcp/tool-context";
+import {createToolContext} from "@/server/mcp/tool-context";
 import {registerDynamicListTools} from "@/server/mcp/tools/dynamic-list-tools";
 import {registerAdminBookCurationTools} from "@/server/mcp/tools/admin-book-curation-tools";
 import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -61,7 +61,7 @@ export const handleMcpRequest = requireMcpAuth(auth, async (request, accessToken
 
     try {
         await server.connect(transport);
-        return await mcpRequestContext.run(access, () => transport.handleRequest(request));
+        return await transport.handleRequest(request);
     }
     finally {
         await server.close();

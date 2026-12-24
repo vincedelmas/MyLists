@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "vitest";
 import {AuthorizationService, toActor} from "@/server/authorization";
-import {FormattedError, UnauthorizedError} from "@/shared/utils/error-classes";
+import {FormattedError, UnauthorizedError} from "@/server/core/errors";
 import {DenialReason, MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
 import type {MediaServiceRegistry} from "@/server/domain/media/media.registries";
 import {CollectionsService} from "@/server/domain/collections/collections.service";

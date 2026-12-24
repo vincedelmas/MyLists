@@ -1,4 +1,4 @@
-import {isNotFound} from "@tanstack/react-router";
+import {NotFoundError} from "@/server/core/errors";
 import {withTransaction} from "@/server/database/async-storage";
 import type {MediaQueries} from "@/server/domain/media/base/media.queries";
 import {
@@ -91,7 +91,7 @@ export const createMediaIngestionService = <TDetails>(params: {
                     yield { apiId, state: "fulfilled" as const, reason: undefined };
                 }
                 catch (reason) {
-                    if (isNotFound(reason)) {
+                    if (reason instanceof NotFoundError) {
                         repository.lockByApiId(apiId);
                         continue;
                     }
@@ -132,7 +132,7 @@ export const createMediaIngestionService = <TDetails>(params: {
                         ready.push({ apiId, state: "fulfilled", reason: undefined });
                     }
                     catch (reason) {
-                        if (isNotFound(reason)) {
+                        if (reason instanceof NotFoundError) {
                             repository.lockByApiId(apiId);
                             continue;
                         }

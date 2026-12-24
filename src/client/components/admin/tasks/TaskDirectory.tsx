@@ -12,7 +12,7 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 import {TaskFormDialog} from "@/client/components/admin/tasks/TaskFormDialog";
 import {formatTaskLabel} from "@/client/components/admin/tasks/task-form.utils";
-import {useAdminTriggerTaskMutation} from "@/client/react-query/query-mutations/admin.mutations";
+import {useAdminTriggerTaskMutation} from "@/client/rpc/mutations/admin.mutations";
 
 
 const features = tableFeatures({});
@@ -47,7 +47,7 @@ export function TaskDirectory({ tasks }: { tasks: TaskMetadata[] }) {
             header: "Run",
             cell: ({ row: { original } }) => {
                 const isRunning = triggerTaskMutation.isPending
-                    && triggerTaskMutation.variables.data.taskName === original.name;
+                    && triggerTaskMutation.variables.taskName === original.name;
 
                 return (
                     Object.keys(original.inputSchema.properties).length > 0 ?
@@ -62,7 +62,7 @@ export function TaskDirectory({ tasks }: { tasks: TaskMetadata[] }) {
                             icon={<Play data-icon="inline-start"/>}
                             disabled={triggerTaskMutation.isPending}
                             aria-label={`Run ${formatTaskLabel(original.name)}`}
-                            onClick={() => triggerTaskMutation.mutate({ data: { taskName: original.name, input: {} } })}
+                            onClick={() => triggerTaskMutation.mutate({ taskName: original.name, input: {} })}
                         >
                             {isRunning ? "Running…" : "Run task"}
                         </LoadingButton>

@@ -9,7 +9,7 @@ import {get as httpsGet} from "node:https";
 import type {LookupAddress} from "node:dns";
 import {MAX_IMAGE_BYTES} from "@/shared/utils/constants";
 import {CoverType} from "@/shared/types/media-common.types";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {get as httpGet, type IncomingMessage} from "node:http";
 
 

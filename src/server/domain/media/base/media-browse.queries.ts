@@ -1,5 +1,5 @@
 import type {Status} from "@/shared/utils/enums";
-import {FormattedError} from "@/shared/utils/error-classes";
+import {FormattedError} from "@/server/core/errors";
 import {getImageUrl} from "@/server/core/images/image-url";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";

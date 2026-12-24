@@ -5,7 +5,7 @@ import {ChartCard} from "@/client/components/media-stats/ChartCard";
 import {DataBarChart} from "@/client/components/charts/DataBarChart";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {apiRequestRangeOptions} from "@/client/components/admin/monitoring-options";
-import type {AdminApiRequestsData} from "@/client/react-query/query-options/admin.options";
+import type {AdminApiRequestsData} from "@/client/rpc/queries/admin.options";
 
 
 interface ApiRequestTrafficProps {

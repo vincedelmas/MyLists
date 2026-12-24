@@ -1,12 +1,20 @@
 import * as z from "zod";
 import {and, eq} from "drizzle-orm";
-import {createRouterClient, ORPCError} from "@orpc/server";
+import {createRouterClient} from "@orpc/server";
 import {logger} from "@/server/core/logger";
 import type {MediaType, RoleType} from "@/shared/utils/enums";
 import {userMediaSettings} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {FormattedError, NotFoundError, UnauthorizedError} from "@/server/core/errors";
+import {
+    AuthRequiredError,
+    BadRequestError,
+    InactiveMediaTypeRpcError,
+    InputValidationError,
+    ProfileAccessDeniedError,
+    RpcNotFoundError,
+} from "@/shared/schemas/rpc-errors.schema";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import {appRouter} from "@/server/rpc/router";
 import type {ToolAnnotations, CallToolResult} from "@modelcontextprotocol/sdk/types.js";
@@ -36,25 +44,22 @@ const toolErrorMessage = (error: unknown) => {
         return error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ");
     }
 
-    if (error instanceof ORPCError) {
-        if (error.code === "NOT_FOUND") return "Media not found.";
-        if (error.code === "PROFILE_ACCESS_DENIED") return "You do not have access to this media.";
-        if (error.code === "BAD_REQUEST" || error.code === "AUTH_REQUIRED" || error.code === "INACTIVE_MEDIA_TYPE") {
-            return error.message;
-        }
-        return undefined;
+    if (error instanceof RpcNotFoundError || error instanceof NotFoundError) {
+        return "Media not found.";
     }
 
-    if (error instanceof FormattedError) {
-        return error.message;
-    }
-
-    if (error instanceof UnauthorizedError) {
+    if (error instanceof ProfileAccessDeniedError || error instanceof UnauthorizedError) {
         return "You do not have access to this media.";
     }
 
-    if (error instanceof NotFoundError) {
-        return "Media not found.";
+    if (
+        error instanceof BadRequestError
+        || error instanceof AuthRequiredError
+        || error instanceof InactiveMediaTypeRpcError
+        || error instanceof InputValidationError
+        || error instanceof FormattedError
+    ) {
+        return error.message;
     }
 };
 

@@ -18,40 +18,29 @@ export const getStaticCacheControl = (pathname: string) => {
 };
 
 
-const logCsrfFailure = (request: Request) => {
-    const requestUrl = new URL(request.url);
-
-    logger.warn(
-        {
-            method: request.method,
-            pathname: requestUrl.pathname,
-            requestOrigin: requestUrl.origin,
-            host: request.headers.get("Host"),
-            origin: request.headers.get("Origin"),
-            referer: request.headers.get("Referer"),
-            userAgent: request.headers.get("User-Agent"),
-            secFetchSite: request.headers.get("Sec-Fetch-Site"),
-            forwardedHost: request.headers.get("X-Forwarded-Host"),
-            forwardedProto: request.headers.get("X-Forwarded-Proto"),
-        },
-        "CSRF validation failed",
-    );
-};
-
-
 const allowedOrigin = new URL(serverEnv.VITE_BASE_URL).origin;
 
 
 const checkRpcOrigin = (request: Request) => {
     const origin = request.headers.get("origin");
-    if (origin && origin !== allowedOrigin) {
-        logCsrfFailure(request);
-        return false;
-    }
-
     const secFetchSite = request.headers.get("sec-fetch-site");
-    if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
-        logCsrfFailure(request);
+    const invalidOrigin = Boolean(origin && origin !== allowedOrigin);
+    const invalidFetchSite = Boolean(secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none");
+
+    if (invalidOrigin || invalidFetchSite) {
+        logger.warn(
+            {
+                method: request.method,
+                pathname: new URL(request.url).pathname,
+                host: request.headers.get("Host"),
+                origin,
+                referer: request.headers.get("Referer"),
+                secFetchSite,
+                forwardedHost: request.headers.get("X-Forwarded-Host"),
+                forwardedProto: request.headers.get("X-Forwarded-Proto"),
+            },
+            "CSRF validation failed",
+        );
         return false;
     }
 
@@ -59,7 +48,7 @@ const checkRpcOrigin = (request: Request) => {
 };
 
 
-export const createUploadsHandler = () => {
+const createUploadsHandler = () => {
     const uploadsDirName = serverEnv.UPLOADS_DIR_NAME;
     const baseUploadsLocation = serverEnv.BASE_UPLOADS_LOCATION;
     const uploadsRoot = path.resolve(baseUploadsLocation);
@@ -95,58 +84,43 @@ export const createUploadsHandler = () => {
 };
 
 
-export const createApiRoutes = (options?: { isShuttingDown?: () => boolean }) => {
-    const isShuttingDown = options?.isShuttingDown ?? (() => false);
+export const createApiRoutes = () => {
     const uploadsRoute = `/${serverEnv.UPLOADS_DIR_NAME}/*`;
-    const uploadsHandler = createUploadsHandler();
-
-    const guardShutdown = (handler: (req: Request) => Response | Promise<Response>) => (req: Request) => {
-        if (isShuttingDown()) {
-            return new Response("Service Unavailable", { status: 503, headers: { "Retry-After": "5" } });
-        }
-        return handler(req);
-    };
-
-    const handleRpc = guardShutdown(async (req: Request) => {
-        if (!checkRpcOrigin(req)) {
-            return new Response("Forbidden", { status: 403 });
-        }
-
-        const { matched, response } = await rpcHandler.handle(req, {
-            prefix: "/api/rpc",
-            context: { mcpAccess: undefined },
-        });
-
-        if (matched && response) {
-            return response;
-        }
-
-        return new Response("Not Found", { status: 404 });
-    });
-
-    const handleAuth = guardShutdown((req: Request) => auth.handler(req));
-
-    const handleMcp = guardShutdown((req: Request) => {
-        if (req.method !== "GET" && req.method !== "POST" && req.method !== "DELETE") {
-            return new Response("Method Not Allowed", { status: 405 });
-        }
-        return handleMcpRequest(req);
-    });
-
-    const handleWellKnown = guardShutdown((req: Request) => {
-        if (req.method !== "GET" && req.method !== "HEAD") {
-            return new Response("Method Not Allowed", { status: 405 });
-        }
-        return auth.handler(req);
-    });
 
     return {
-        "/api/rpc/*": handleRpc,
-        "/api/auth/*": handleAuth,
-        "/api/mcp": handleMcp,
-        "/.well-known/*": handleWellKnown,
-        [uploadsRoute]: uploadsHandler,
+        "/api/rpc/*": async (req: Request) => {
+            if (!checkRpcOrigin(req)) {
+                return new Response("Forbidden", { status: 403 });
+            }
+
+            const { matched, response } = await rpcHandler.handle(req, {
+                prefix: "/api/rpc",
+                context: { mcpAccess: undefined },
+            });
+
+            return matched && response ? response : new Response("Not Found", { status: 404 });
+        },
+        "/api/auth/*": (req: Request) => auth.handler(req),
+        "/api/mcp": (req: Request) => {
+            if (req.method !== "GET" && req.method !== "POST" && req.method !== "DELETE") {
+                return new Response("Method Not Allowed", { status: 405 });
+            }
+            return handleMcpRequest(req);
+        },
+        "/.well-known/*": (req: Request) => {
+            if (req.method !== "GET" && req.method !== "HEAD") {
+                return new Response("Method Not Allowed", { status: 405 });
+            }
+            return auth.handler(req);
+        },
+        [uploadsRoute]: createUploadsHandler(),
     } as Record<string, (req: Request) => Response | Promise<Response>>;
+};
+
+
+export const handleServerError = (err: Error) => {
+    logger.error({ err }, "Unhandled HTTP server error");
+    return new Response("Internal Server Error", { status: 500 });
 };
 
 
@@ -160,6 +134,30 @@ export const closeServerResources = async () => {
 };
 
 
+export const registerShutdown = (server: Bun.Server<undefined>) => {
+    let shuttingDown = false;
+
+    const shutdown = async (signal: string) => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        logger.info({ signal }, "Shutting down server");
+
+        const timeout = setTimeout(() => {
+            logger.error("Graceful shutdown timed out after 30s, forcing exit");
+            process.exit(1);
+        }, 30_000);
+
+        await server.stop();
+        await closeServerResources();
+        clearTimeout(timeout);
+        process.exit(0);
+    };
+
+    process.on("SIGINT", () => void shutdown("SIGINT"));
+    process.on("SIGTERM", () => void shutdown("SIGTERM"));
+};
+
+
 export const createApiServer = (options?: { port?: number; hostname?: string }) => {
     installProcessErrorHandlers();
 
@@ -170,10 +168,7 @@ export const createApiServer = (options?: { port?: number; hostname?: string }) 
             ...createApiRoutes(),
             "/*": () => new Response("Not Found", { status: 404 }),
         },
-        error(err) {
-            logger.error({ err }, "Bun API server error");
-            return new Response("Internal Server Error", { status: 500 });
-        },
+        error: handleServerError,
     });
 
     logger.info({ port: server.port, hostname: server.hostname }, "API server running");
@@ -182,12 +177,5 @@ export const createApiServer = (options?: { port?: number; hostname?: string }) 
 
 
 if (import.meta.main) {
-    const server = createApiServer();
-    const shutdown = async () => {
-        await server.stop();
-        await closeServerResources();
-        process.exit(0);
-    };
-    process.on("SIGINT", shutdown);
-    process.on("SIGTERM", shutdown);
+    registerShutdown(createApiServer());
 }

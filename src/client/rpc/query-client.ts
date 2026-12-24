@@ -1,7 +1,7 @@
 import {captureEvent} from "@/client/utils/analytics";
 import type {ApiProviderType} from "@/shared/utils/enums";
 import {toast} from "@/client/components/ui/toast";
-import {isAuthRedirectError, isRpcError} from "@/client/rpc/errors";
+import {AuthRequiredError, isAuthRedirectError, RpcNotFoundError, RpcValidationError} from "@/shared/schemas/rpc-errors.schema";
 import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import {authOptions} from "@/client/rpc/queries/auth.options";
 import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
@@ -53,7 +53,7 @@ export const createAppQueryClient = (overrides?: QueryClientConfig["defaultOptio
         queryCache: new QueryCache({
             onError: (error, query) => {
                 // QueryCache fires once per failed request, even with multiple search observers.
-                if (query.meta?.searchAnalytics && !isRpcError(error, "AUTH_REQUIRED")) {
+                if (query.meta?.searchAnalytics && !(error instanceof AuthRequiredError)) {
                     captureEvent("search_failed", query.meta.searchAnalytics);
                 }
 
@@ -64,11 +64,11 @@ export const createAppQueryClient = (overrides?: QueryClientConfig["defaultOptio
         }),
         mutationCache: new MutationCache({
             onError: (error, _variables, _context, mutation) => {
-                if (mutation.meta?.noErrorToast || isRpcError(error, "VALIDATION_ERROR") || isAuthRedirectError(error)) {
+                if (mutation.meta?.noErrorToast || error instanceof RpcValidationError || isAuthRedirectError(error)) {
                     return;
                 }
 
-                if (isRpcError(error, "NOT_FOUND")) {
+                if (error instanceof RpcNotFoundError) {
                     toast.add({ title: DEFAULT_NOT_FOUND_MESSAGE, type: "error", priority: "high" });
                     return;
                 }

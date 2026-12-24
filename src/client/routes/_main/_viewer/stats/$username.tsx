@@ -3,7 +3,7 @@ import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {formatHours} from "@/shared/utils/formatting/number";
-import {isRpcError} from "@/client/rpc/errors";
+import {InactiveMediaTypeRpcError} from "@/shared/schemas/rpc-errors.schema";
 import {StatsActiveTab, statsActiveTabSchema} from "@/shared/schemas/stats.schema";
 import {YearRecapReleaseStatus} from "@/shared/types/year-recap.types";
 import {PageHeader} from "@/client/components/general/PageHeader";
@@ -60,7 +60,7 @@ export const Route = createFileRoute("/_main/_viewer/stats/$username")({
             await context.queryClient.query({ ...context.userStatsQueryOptions!, staleTime: "static" });
         }
         catch (error) {
-            if (search.activeTab !== "overview" && isRpcError(error, "INACTIVE_MEDIA_TYPE")) {
+            if (search.activeTab !== "overview" && error instanceof InactiveMediaTypeRpcError) {
                 throw redirect({
                     params: { username },
                     to: "/stats/$username",

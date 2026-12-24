@@ -13,6 +13,7 @@ import {
     dynamicListSpecSchema,
     dynamicListUpdateSchema,
 } from "@/shared/schemas/dynamic-lists.schema";
+import {profileAccessErrorMap} from "@/shared/schemas/rpc-errors.schema";
 import {
     authedProcedure,
     mediaPublicProcedure,
@@ -39,6 +40,7 @@ export const dynamicListsRouter = {
         }),
 
     get: mediaPublicProcedure
+        .errors(profileAccessErrorMap)
         .input(dynamicListDetailsSchema)
         .handler(async ({ input: { id, page, filters }, context: { currentUser, mcpAccess } }) => {
             const { isOwner, ownerId, viewerId, owner, activeMediaTypes, view } = await resolveDynamicListAccess(id, currentUser, mcpAccess);
@@ -53,6 +55,7 @@ export const dynamicListsRouter = {
         }),
 
     getFilters: mediaPublicProcedure
+        .errors(profileAccessErrorMap)
         .input(strictIdSchema)
         .handler(async ({ input: { id }, context: { currentUser, mcpAccess } }) => {
             const { ownerId, view } = await resolveDynamicListAccess(id, currentUser, mcpAccess);

@@ -1,8 +1,8 @@
 import type {McpAccess} from "@/server/mcp/tool-context";
-import type {RequestHeadersPluginContext, ResponseHeadersPluginContext} from "@orpc/server/plugins";
+import type {RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext} from "@orpc/server/plugins";
 
 
-export interface RpcContext extends RequestHeadersPluginContext, ResponseHeadersPluginContext {
+export interface RpcContext extends RequestHeadersHandlerPluginContext, ResponseHeadersHandlerPluginContext {
     mcpAccess?: McpAccess;
 }
 

@@ -1,9 +1,5 @@
-import type {MediaType} from "@/shared/utils/enums";
-
-
 type FormattedErrorArgs = {
     statusCode: number;
-    code?: "authentication_required";
 };
 
 
@@ -30,19 +26,6 @@ export class FormattedError extends Error {
 
         if (Error.captureStackTrace) {
             Error.captureStackTrace(this, FormattedError);
-        }
-    }
-}
-
-
-export class InactiveMediaTypeError extends Error {
-    constructor(public readonly mediaType: MediaType) {
-        super(`The ${mediaType} list is not activated`);
-
-        this.name = "InactiveMediaTypeError";
-
-        if (Error.captureStackTrace) {
-            Error.captureStackTrace(this, InactiveMediaTypeError);
         }
     }
 }

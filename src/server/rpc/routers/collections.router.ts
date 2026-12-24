@@ -7,6 +7,7 @@ import {
     createCollectionSchema,
     updateCollectionSchema,
 } from "@/shared/schemas/collections.schema";
+import {profileAccessErrorMap} from "@/shared/schemas/rpc-errors.schema";
 import {authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
 
 
@@ -24,18 +25,21 @@ export const collectionsRouter = {
         }),
 
     getDetails: publicAuthProcedure
+        .errors(profileAccessErrorMap)
         .input(collectionDetailsReadSchema)
         .handler(({ input: { collectionId, ...filters }, context: { container, currentUser } }) => {
             return container.services.collections.getCollectionDetails(collectionId, "read", toActor(currentUser), filters);
         }),
 
     getFilters: publicAuthProcedure
+        .errors(profileAccessErrorMap)
         .input(collectionDetailsReadSchema)
         .handler(({ input: { collectionId, library }, context: { container, currentUser } }) => {
             return container.services.collections.getCollectionFilterOptions(collectionId, toActor(currentUser), library);
         }),
 
     recordView: publicAuthProcedure
+        .errors(profileAccessErrorMap)
         .input(strictIdSchema)
         .handler(({ input: { id }, context: { container, currentUser } }) => {
             return container.services.collections.recordCollectionView(id, toActor(currentUser));
@@ -48,6 +52,7 @@ export const collectionsRouter = {
         }),
 
     getEditDetails: authedProcedure
+        .errors(profileAccessErrorMap)
         .input(strictIdSchema)
         .handler(({ input: { id }, context: { container, currentUser } }) => {
             return container.services.collections.getCollectionDetails(id, "edit", toActor(currentUser));
@@ -95,6 +100,7 @@ export const collectionsRouter = {
         }),
 
     toggleLike: authedProcedure
+        .errors(profileAccessErrorMap)
         .input(strictIdSchema)
         .handler(async ({ input: { id }, context: { container, currentUser } }) => {
             const { ownerId, ...result } = container.services.collections.toggleLike(id, toActor(currentUser));
@@ -109,6 +115,7 @@ export const collectionsRouter = {
         }),
 
     copy: authedProcedure
+        .errors(profileAccessErrorMap)
         .input(strictIdSchema)
         .handler(async ({ input: { id }, context: { container, currentUser } }) => {
             const result = container.services.collections.copyCollection(id, toActor(currentUser));

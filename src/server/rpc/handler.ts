@@ -1,18 +1,13 @@
 import {RPCHandler} from "@orpc/server/fetch";
-import {
-    RequestHeadersPlugin,
-    ResponseHeadersPlugin,
-    SimpleCsrfProtectionHandlerPlugin,
-    StrictGetMethodPlugin,
-} from "@orpc/server/plugins";
+import {RequestHeadersHandlerPlugin, ResponseHeadersHandlerPlugin} from "@orpc/server/plugins";
+import {RPC_ERROR_STATUSES} from "@/shared/schemas/rpc-errors.schema";
 import {appRouter} from "@/server/rpc/router";
 
 
 export const rpcHandler = new RPCHandler(appRouter, {
+    errorStatuses: RPC_ERROR_STATUSES,
     plugins: [
-        new RequestHeadersPlugin(),
-        new ResponseHeadersPlugin(),
-        new SimpleCsrfProtectionHandlerPlugin(),
-        new StrictGetMethodPlugin(),
+        new RequestHeadersHandlerPlugin(),
+        new ResponseHeadersHandlerPlugin(),
     ],
 });

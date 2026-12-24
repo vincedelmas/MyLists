@@ -12,6 +12,7 @@ import {
     ONE_DAY_CACHE_TTL_MS,
     ONE_HOUR_CACHE_TTL_MS,
 } from "@/server/core/cache/cache-keys";
+import {InactiveMediaTypeRpcError} from "@/shared/schemas/rpc-errors.schema";
 import {
     authedProcedure,
     mediaPublicProcedure,
@@ -23,6 +24,7 @@ import {
 
 export const statsRouter = {
     getUserStats: mediaPublicProcedure
+        .errors({ INACTIVE_MEDIA_TYPE: InactiveMediaTypeRpcError })
         .input(statsActiveTabSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(async ({ input: { activeTab }, context: { container, user }, errors }) => {

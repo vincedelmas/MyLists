@@ -6,6 +6,7 @@ import {querySchema} from "@/shared/schemas/common.schema";
 import {navbarSearchSchema} from "@/shared/schemas/search.schema";
 import {IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY, ONE_DAY_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/server/domain/search/media-search";
+import {AuthRequiredError} from "@/shared/schemas/rpc-errors.schema";
 import {authedProcedure, mediaPublicProcedure} from "@/server/rpc/procedures";
 
 
@@ -33,6 +34,7 @@ export const searchRouter = {
     }),
 
     query: mediaPublicProcedure
+        .errors({ AUTH_REQUIRED: AuthRequiredError })
         .input(navbarSearchSchema)
         .handler(async ({ input: { query, page, apiProvider, advancedFilters }, context: { container, currentUser }, errors }) => {
             if (query === "" && !advancedFilters) {

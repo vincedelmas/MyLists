@@ -9,6 +9,7 @@ import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-li
 import {getDynamicListSummaries, searchDynamicListFilters} from "@/server/domain/dynamic-lists/dynamic-lists.queries";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
 import {getContinueItems} from "@/server/domain/continue/continue.repository";
+import {profileAccessErrorMap} from "@/shared/schemas/rpc-errors.schema";
 import {
     activeMediaListAuthMiddleware,
     activeMediaListPreviewMiddleware,
@@ -61,6 +62,7 @@ export const listsRouter = {
         }),
 
     searchScopedFilters: mediaPublicProcedure
+        .errors(profileAccessErrorMap)
         .input(mediaFilterSearchSchema)
         .handler(async ({ input: { mediaType, field, query, source }, context: { container, currentUser, mcpAccess, resHeaders }, errors }) => {
             if (source.type === "shared") {

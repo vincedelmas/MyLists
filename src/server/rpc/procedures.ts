@@ -1,5 +1,4 @@
 import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
-import type {SchemaIssue} from "@orpc/contract";
 import {logger} from "@/server/core/logger";
 import {auth} from "@/server/core/auth/auth";
 import {type AppContainer, getContainer} from "@/server/core/container";
@@ -16,35 +15,11 @@ import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context";
 
 
-const getRequestLogPayload = (reqHeaders: Headers | undefined, issues?: readonly SchemaIssue[]) => ({
+const getRequestLogPayload = (reqHeaders: Headers | undefined, issues?: readonly unknown[]) => ({
     referer: reqHeaders?.get("referer") ?? null,
     userAgent: reqHeaders?.get("user-agent") ?? null,
     ...(issues ? { issues } : {}),
 });
-
-
-const formatValidationIssues = (issues: readonly SchemaIssue[]) => {
-    const formErrors: string[] = [];
-    const fieldErrors: Record<string, string[]> = {};
-
-    for (const issue of issues) {
-        const firstSegment = issue.path?.[0];
-        const field = typeof firstSegment === "object" && firstSegment !== null && "key" in firstSegment
-            ? String(firstSegment.key)
-            : firstSegment !== undefined
-                ? String(firstSegment)
-                : undefined;
-
-        if (field) {
-            (fieldErrors[field] ??= []).push(issue.message);
-        }
-        else {
-            formErrors.push(issue.message);
-        }
-    }
-
-    return { formErrors, fieldErrors };
-};
 
 
 const base = os
@@ -60,12 +35,7 @@ const errorMappingMiddleware = base.middleware(async ({ next, context }) => {
         if (err instanceof ORPCError) {
             if (err.cause instanceof OrpcValidationError) {
                 logger.warn({ err, request: getRequestLogPayload(context.reqHeaders, err.cause.issues) }, "RPC input validation error");
-                const { formErrors, fieldErrors } = formatValidationIssues(err.cause.issues);
-                throw rpcErrors.INPUT_VALIDATION_FAILED({
-                    cause: err.cause,
-                    data: { formErrors, fieldErrors },
-                    message: err.cause.issues[0]?.message ?? "Invalid input",
-                });
+                throw rpcErrors.BAD_REQUEST({ message: err.cause.issues[0]?.message ?? "Invalid input" });
             }
             throw err;
         }

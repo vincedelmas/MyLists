@@ -10,7 +10,6 @@ import {
     AuthRequiredError,
     BadRequestError,
     InactiveMediaTypeRpcError,
-    InputValidationError,
     ProfileAccessDeniedError,
     rpcErrors,
     RpcNotFoundError,
@@ -56,7 +55,6 @@ const toolErrorMessage = (error: unknown) => {
         error instanceof BadRequestError
         || error instanceof AuthRequiredError
         || error instanceof InactiveMediaTypeRpcError
-        || error instanceof InputValidationError
     ) {
         return error.message;
     }

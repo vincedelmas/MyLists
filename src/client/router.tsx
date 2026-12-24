@@ -35,22 +35,31 @@ export function getRouter() {
         },
     });
 
+    let redirectingToLogin = false;
+    let redirectingToAdmin = false;
+
     setRpcAuthHandlers({
         onSessionExpired: () => {
             queryClient.setQueryData(authOptions.queryKey, null);
             const { pathname, href } = router.state.location;
-            if (pathname !== "/login") {
+            if (pathname !== "/login" && !redirectingToLogin) {
+                redirectingToLogin = true;
                 void router.navigate({
                     to: "/login",
                     replace: true,
                     search: { authExpired: true, redirect: href },
+                }).finally(() => {
+                    redirectingToLogin = false;
                 });
             }
         },
         onAdminAuthRequired: () => {
             queryClient.removeQueries({ queryKey: ["admin"], exact: false });
-            if (router.state.location.pathname !== "/admin") {
-                void router.navigate({ to: "/admin", replace: true });
+            if (router.state.location.pathname !== "/admin" && !redirectingToAdmin) {
+                redirectingToAdmin = true;
+                void router.navigate({ to: "/admin", replace: true }).finally(() => {
+                    redirectingToAdmin = false;
+                });
             }
         },
     });

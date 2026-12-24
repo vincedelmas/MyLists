@@ -1,11 +1,10 @@
-import React from "react";
 import {Skull} from "lucide-react";
 import {MalformedResponseError} from "@orpc/client";
-import {isAuthRedirectError, ProfileAccessDeniedError, RpcNotFoundError, UpstreamError} from "@/shared/schemas/rpc-errors.schema";
 import {type ErrorComponentProps} from "@tanstack/react-router";
 import {NotFound} from "@/client/components/general/NotFound";
 import {ErrorComponent} from "@/client/components/general/ErrorComponent";
 import {UnauthorizedComponent} from "@/client/components/general/UnauthorizedComponent";
+import {isAuthRedirectError, ProfileAccessDeniedError, RpcNotFoundError, UpstreamError} from "@/shared/schemas/rpc-errors.schema";
 
 
 export function ErrorCatchBoundary({ error }: Readonly<ErrorComponentProps>) {
@@ -27,13 +26,12 @@ export function ErrorCatchBoundary({ error }: Readonly<ErrorComponentProps>) {
         );
     }
 
-    const message = getErrorMessage(error);
-    const statusCode = getStatusCode(error);
+    const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
     const upstreamFailure = error instanceof UpstreamError
         || error instanceof MalformedResponseError
-        || isUpstreamFailure(message, statusCode);
+        || /failed to fetch|fetch failed|networkerror/i.test(message);
 
-    if (!message) {
+    if (!message && !upstreamFailure) {
         return (
             <ErrorComponent
                 icon={<Skull/>}
@@ -54,49 +52,5 @@ export function ErrorCatchBoundary({ error }: Readonly<ErrorComponentProps>) {
                 : message
             }
         />
-    );
-}
-
-
-function getErrorMessage(error: unknown) {
-    if (error instanceof Error) {
-        return error.message;
-    }
-
-    if (typeof error === "string") {
-        return error;
-    }
-
-    if (error && typeof error === "object" && "message" in error) {
-        const message = error.message;
-        if (typeof message === "string") {
-            return message;
-        }
-    }
-
-    return "";
-}
-
-
-function getStatusCode(error: unknown) {
-    if (!error || typeof error !== "object") return undefined;
-
-    const err = error as Record<string, unknown>;
-    const cause = err.cause && typeof err.cause === "object" ? err.cause as Record<string, unknown> : undefined;
-    const candidates = [err.status, err.statusCode, cause?.status, cause?.statusCode];
-
-    return candidates.find((value): value is number => typeof value === "number");
-}
-
-
-function isUpstreamFailure(message: string, statusCode?: number) {
-    if ([502, 503, 504].includes(statusCode ?? 0)) {
-        return true;
-    }
-
-    return (
-        /<(?:!doctype|html|head|body|title|div|p|style)\b/i.test(message) ||
-        /(?:502|503|504)\s+(?:bad gateway|service unavailable|gateway time-?out)/i.test(message) ||
-        /bad gateway|service unavailable|gateway time-?out|upstream|nginx|failed to fetch|fetch failed|networkerror/i.test(message)
     );
 }

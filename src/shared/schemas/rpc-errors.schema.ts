@@ -32,13 +32,6 @@ export const RpcValidationError = error("VALIDATION_ERROR", {
     }),
 });
 
-export const InputValidationError = error("INPUT_VALIDATION_FAILED", {
-    data: z.object({
-        formErrors: z.array(z.string()),
-        fieldErrors: z.record(z.string(), z.array(z.string()).optional()),
-    }),
-});
-
 export const InactiveMediaTypeRpcError = error("INACTIVE_MEDIA_TYPE", {
     data: z.object({
         mediaType: z.enum(MediaType),
@@ -57,7 +50,6 @@ export const rpcErrorMap = {
     PROFILE_ACCESS_DENIED: ProfileAccessDeniedError,
     NOT_FOUND: RpcNotFoundError,
     VALIDATION_ERROR: RpcValidationError,
-    INPUT_VALIDATION_FAILED: InputValidationError,
     INACTIVE_MEDIA_TYPE: InactiveMediaTypeRpcError,
     BAD_REQUEST: BadRequestError,
     UPSTREAM_ERROR: UpstreamError,
@@ -74,7 +66,6 @@ export const RPC_ERROR_STATUSES = {
     ADMIN_AUTH_REQUIRED: 401,
     PROFILE_ACCESS_DENIED: 403,
     VALIDATION_ERROR: 422,
-    INPUT_VALIDATION_FAILED: 422,
     INACTIVE_MEDIA_TYPE: 409,
     UPSTREAM_ERROR: 502,
 } as const;

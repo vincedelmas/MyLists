@@ -1,6 +1,6 @@
 import {user} from "@/server/database/schema";
 import type {InferSelectModel} from "drizzle-orm";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
 import {and, asc, count, eq, inArray, notInArray, sql} from "drizzle-orm";
@@ -98,7 +98,7 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
             const sortKeyName = resolveSorting(args.sorting, availableSorting, defaultSort);
 
             if (args.hideCommon && currentUserId === undefined) {
-                throw new FormattedError("Sign in to hide media in your own list.");
+                throw rpcErrors.BAD_REQUEST({ message: "Sign in to hide media in your own list." });
             }
 
             const conditions = [

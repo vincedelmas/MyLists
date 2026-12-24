@@ -1,5 +1,5 @@
 import {pick, uniqueBy} from "@/shared/utils/arrays-objects";
-import {FormattedError, NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
@@ -25,7 +25,7 @@ export function createMangaService(repository: MangaRepository, definition: Mang
         const { editableFields } = servicePolicy;
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         return {
             editableFields,
@@ -38,7 +38,7 @@ export function createMangaService(repository: MangaRepository, definition: Mang
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const { imageCover, genres, ...fields } = payload;
         const mediaData: Partial<Manga> & Pick<Manga, "apiId"> = { ...fields, apiId: media.apiId };
@@ -56,7 +56,7 @@ export function createMangaService(repository: MangaRepository, definition: Mang
 
     function updateRedoHandler(currentState: MangaList, payload: RedoPayload, media: Manga): [MangaList, LogPayload] {
         if (!media.chapters) {
-            throw new FormattedError("Cannot redo a manga without chapters");
+            throw rpcErrors.BAD_REQUEST({ message: "Cannot redo a manga without chapters" });
         }
 
         const newState = { ...currentState, redo: payload.redo };
@@ -88,7 +88,7 @@ export function createMangaService(repository: MangaRepository, definition: Mang
 
     function updateChapterHandler(currentState: MangaList, payload: ChapterPayload, media: Manga): [MangaList, LogPayload] {
         if (media.chapters && payload.currentChapter > media.chapters) {
-            throw new FormattedError("Invalid chapter");
+            throw rpcErrors.BAD_REQUEST({ message: "Invalid chapter" });
         }
 
         const newState = {

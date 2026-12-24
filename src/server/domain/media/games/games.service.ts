@@ -1,5 +1,5 @@
 import {pick} from "@/shared/utils/arrays-objects";
-import {NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
@@ -27,7 +27,7 @@ export function createGamesService(repository: GamesRepository, definition: Game
         const { editableFields } = servicePolicy;
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         return {
             editableFields,
@@ -37,7 +37,7 @@ export function createGamesService(repository: GamesRepository, definition: Game
 
     async function getCompatiblePlatforms(mediaId: number) {
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         return repository.getCompatiblePlatforms(mediaId);
     }
@@ -47,7 +47,7 @@ export function createGamesService(repository: GamesRepository, definition: Game
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const { imageCover, ...fields } = payload;
         const mediaData: Partial<Game> & Pick<Game, "apiId"> = { ...fields, apiId: media.apiId };

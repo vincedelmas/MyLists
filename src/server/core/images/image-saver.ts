@@ -9,7 +9,7 @@ import {get as httpsGet} from "node:https";
 import type {LookupAddress} from "node:dns";
 import {MAX_IMAGE_BYTES} from "@/shared/utils/constants";
 import {CoverType} from "@/shared/types/media-common.types";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {get as httpGet, type IncomingMessage} from "node:http";
 
 
@@ -139,7 +139,7 @@ interface SaveUploadedImageOptions {
 
 export const saveUploadedImage = async ({ file, dirSaveName, resize }: SaveUploadedImageOptions) => {
     if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-        throw new FormattedError("Choose a non-empty image of 10MB or smaller.");
+        throw rpcErrors.BAD_REQUEST({ message: "Choose a non-empty image of 10MB or smaller." });
     }
 
     if (!resize) {
@@ -151,7 +151,7 @@ export const saveUploadedImage = async ({ file, dirSaveName, resize }: SaveUploa
         return processAndSaveImage({ buffer, dirSaveName, resize });
     }
     catch {
-        throw new FormattedError("This image could not be processed");
+        throw rpcErrors.BAD_REQUEST({ message: "This image could not be processed" });
     }
 };
 
@@ -188,7 +188,7 @@ const processAndSaveImage = async ({ buffer, dirSaveName, resize }: ProcessAndSa
         await image.webp({ quality: 85 }).write(filePath);
     }
     catch {
-        throw new FormattedError("This image could not be processed");
+        throw rpcErrors.BAD_REQUEST({ message: "This image could not be processed" });
     }
 
     return fileName;

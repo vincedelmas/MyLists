@@ -1,5 +1,5 @@
 import {alias} from "drizzle-orm/sqlite-core";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {MediaType, PrivacyType} from "@/shared/utils/enums";
 import {paginate} from "@/server/database/pagination";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
@@ -23,7 +23,7 @@ const communityCollectionOrder = [desc(collections.likeCount), desc(collections.
 
 const getCollectionFilterMediaIds = (collectionId: number, mediaType: MediaType, viewerId: number | undefined, library?: MediaBrowseFilters["library"]) => {
     if (library && viewerId === undefined) {
-        throw new FormattedError("Sign in to filter by your own list.");
+        throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
     }
 
     const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
@@ -166,7 +166,7 @@ export class CollectionsRepository {
         const sort = sortKey ? MEDIA_SORT_DEFINITIONS[sortKey] : undefined;
 
         if (sortKey && !getMediaSortOptions(selectedTypes, true).some(option => option.value === sortKey)) {
-            throw new FormattedError("This sorting is not available for these media types.");
+            throw rpcErrors.BAD_REQUEST({ message: "This sorting is not available for these media types." });
         }
 
         const db = getDbClient();
@@ -475,7 +475,7 @@ export class CollectionsRepository {
             .get()!;
 
         if (result.count !== mediaIds.length) {
-            throw new FormattedError("One or more selected media items could not be found.");
+            throw rpcErrors.BAD_REQUEST({ message: "One or more selected media items could not be found." });
         }
     }
 }

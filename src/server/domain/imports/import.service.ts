@@ -1,4 +1,4 @@
-import {FormattedError, NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {logger} from "@/server/core/logger";
 import {withTransaction} from "@/server/database/async-storage";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
@@ -115,7 +115,7 @@ export class ImportService {
 
     async getImportJob(userId: number, jobId: number) {
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw new NotFoundError();
+        if (!job) throw rpcErrors.NOT_FOUND();
 
         return this.withQueuePosition(job);
     }
@@ -131,20 +131,20 @@ export class ImportService {
         options: { page?: number; perPage?: number; filter?: ImportItemsFilter; search?: string } = {},
     ) {
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw new NotFoundError();
+        if (!job) throw rpcErrors.NOT_FOUND();
 
         return this.repository.getJobItems(job.id, options);
     }
 
     async getUnresolvedItem(userId: number, jobId: number, itemId: number) {
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw new NotFoundError();
+        if (!job) throw rpcErrors.NOT_FOUND();
 
         const item = await this.repository.findItemForJob(job.id, itemId);
-        if (!item) throw new NotFoundError();
+        if (!item) throw rpcErrors.NOT_FOUND();
 
         if (item.status !== ImportItemStatus.SKIPPED && item.status !== ImportItemStatus.FAILED) {
-            throw new FormattedError("This item has already been resolved.");
+            throw rpcErrors.BAD_REQUEST({ message: "This item has already been resolved." });
         }
 
         return { job, item };
@@ -175,18 +175,18 @@ export class ImportService {
         if (deletedJob) return deletedJob;
 
         const job = await this.repository.findJobForUser(jobId, userId);
-        if (!job) throw new NotFoundError();
+        if (!job) throw rpcErrors.NOT_FOUND();
 
         if (job.status === ImportJobStatus.PROCESSING) {
-            throw new FormattedError("This import has already started processing and cannot be deleted. Please wait for it to finish.");
+            throw rpcErrors.BAD_REQUEST({ message: "This import has already started processing and cannot be deleted. Please wait for it to finish." });
         }
 
-        throw new FormattedError("Only queued or finished import jobs can be deleted.");
+        throw rpcErrors.BAD_REQUEST({ message: "Only queued or finished import jobs can be deleted." });
     }
 
     async createImportJob(userId: number, contents: string) {
         const activeJob = await this.repository.findActiveJobForUser(userId);
-        if (activeJob) throw new FormattedError(ACTIVE_IMPORT_ERROR);
+        if (activeJob) throw rpcErrors.BAD_REQUEST({ message: ACTIVE_IMPORT_ERROR });
 
         let parsed: ParsedImport | string;
         try {
@@ -229,11 +229,11 @@ export class ImportService {
         catch (error) {
             const message = String(error instanceof Error ? error.cause ?? error : error);
             if (message.includes("ux_import_jobs_user_active") || message.includes("import_jobs.user_id")) {
-                throw new FormattedError(ACTIVE_IMPORT_ERROR);
+                throw rpcErrors.BAD_REQUEST({ message: ACTIVE_IMPORT_ERROR });
             }
 
             logger.error({ err: error, userId }, "Could not save import job");
-            throw new FormattedError("The import could not be saved. Please try again.");
+            throw rpcErrors.BAD_REQUEST({ message: "The import could not be saved. Please try again." });
         }
     }
 }

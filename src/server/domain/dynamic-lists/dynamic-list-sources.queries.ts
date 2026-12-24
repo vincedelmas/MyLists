@@ -1,5 +1,5 @@
 import {eq, notInArray, sql} from "drizzle-orm";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
 import {userMediaSettings} from "@/server/database/schema";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
@@ -15,7 +15,7 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
     const mediaTypes = spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes;
 
     if (browseFilters.hideCommon && viewerId === undefined) {
-        throw new FormattedError("Sign in to hide media in your own list.");
+        throw rpcErrors.BAD_REQUEST({ message: "Sign in to hide media in your own list." });
     }
 
     return mediaTypes.map(mediaType => {

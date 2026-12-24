@@ -1,4 +1,4 @@
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
 import {querySnapshotTables} from "@/server/mcp/sql-query/query-schema";
@@ -194,7 +194,7 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
             }
             rowCount += changes;
             if (rowCount > limits.maxRows) {
-                throw new FormattedError(`Query snapshot exceeds the ${limits.maxRows} row limit.`);
+                throw rpcErrors.BAD_REQUEST({ message: `Query snapshot exceeds the ${limits.maxRows} row limit.` });
             }
         };
 
@@ -234,7 +234,7 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
             try {
                 const rows = select.values(bindings);
                 if (rowCount + rows.length > limits.maxRows) {
-                    throw new FormattedError(`Query snapshot exceeds the ${limits.maxRows} row limit.`);
+                    throw rpcErrors.BAD_REQUEST({ message: `Query snapshot exceeds the ${limits.maxRows} row limit.` });
                 }
                 rowCount += rows.length;
 
@@ -347,7 +347,7 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
         const data = snapshot.serialize();
 
         if (data.byteLength > limits.maxBytes) {
-            throw new FormattedError(`Query snapshot exceeds the ${limits.maxBytes} byte limit.`);
+            throw rpcErrors.BAD_REQUEST({ message: `Query snapshot exceeds the ${limits.maxBytes} byte limit.` });
         }
 
         return {
@@ -359,7 +359,7 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
     }
     catch (error) {
         if (error instanceof SQLiteError && error.code === "SQLITE_FULL") {
-            throw new FormattedError(`Query snapshot exceeds the ${limits.maxBytes} byte limit.`);
+            throw rpcErrors.BAD_REQUEST({ message: `Query snapshot exceeds the ${limits.maxBytes} byte limit.` });
         }
 
         throw error;

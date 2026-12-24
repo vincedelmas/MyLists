@@ -1,6 +1,6 @@
 import {createHash} from "node:crypto";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import {MediaMonthlyActivityRegistry} from "@/server/domain/media/media.registries";
 import {fillMonthlyActivityTimeline} from "@/server/domain/tracking/activity-timeline";
@@ -53,7 +53,7 @@ export class MonthlyActivityService {
         const redoRemoved = updateType === UpdateType.REDO ? Math.max(0, -(delta.totalRedo ?? 0)) : 0;
 
         if (progressRemoved === 0 && redoRemoved === 0) {
-            if (choice) throw new FormattedError("Your progress changed while reviewing this correction. Please reload and try again.");
+            if (choice) throw rpcErrors.BAD_REQUEST({ message: "Your progress changed while reviewing this correction. Please reload and try again." });
             return null;
         }
 
@@ -73,7 +73,7 @@ export class MonthlyActivityService {
         }
 
         if (choice?.startMonth && !months.some(month => month.monthBucket === choice.startMonth)) {
-            throw new FormattedError("The selected activity month is no longer available.");
+            throw rpcErrors.BAD_REQUEST({ message: "The selected activity month is no longer available." });
         }
 
         if (choice?.keepHistory) {
@@ -122,7 +122,7 @@ export class MonthlyActivityService {
 
     async getMonthlyActivity(userId: number, filters: MonthlyActivityFilters, canViewHidden = false) {
         if (filters.hiddenOnly && !canViewHidden) {
-            throw new FormattedError("Hidden activity is only available to the profile owner");
+            throw rpcErrors.BAD_REQUEST({ message: "Hidden activity is only available to the profile owner" });
         }
 
         const { year, month, view, activeTab, ...filterFields } = filters;
@@ -187,7 +187,7 @@ export class MonthlyActivityService {
 
     async getMonthlyActivityFilterOptions(userId: number, filters: MonthlyActivityFilterOptions, canViewHidden = false) {
         if (filters.hiddenOnly && !canViewHidden) {
-            throw new FormattedError("Hidden activity is only available to the profile owner");
+            throw rpcErrors.BAD_REQUEST({ message: "Hidden activity is only available to the profile owner" });
         }
 
         const range = getActivityMonthRange(filters.year, filters.month, filters.view);
@@ -201,7 +201,7 @@ export class MonthlyActivityService {
 
     searchMonthlyActivityFilters(userId: number, filters: MonthlyActivityFilterSearch, canViewHidden = false) {
         if (filters.hiddenOnly && !canViewHidden) {
-            throw new FormattedError("Hidden activity is only available to the profile owner");
+            throw rpcErrors.BAD_REQUEST({ message: "Hidden activity is only available to the profile owner" });
         }
 
         const range = getActivityMonthRange(filters.year, filters.month, filters.view);
@@ -219,8 +219,8 @@ export class MonthlyActivityService {
             const monthlyActivity = this.mediaMonthlyActivityRegistry.get(payload.mediaType);
             const { mediaExists, inUserList } = monthlyActivity.hasUserMedia(userId, payload.mediaId);
 
-            if (!mediaExists) throw new FormattedError("Media not found");
-            if (!inUserList) throw new FormattedError("Media not in your list");
+            if (!mediaExists) throw rpcErrors.BAD_REQUEST({ message: "Media not found" });
+            if (!inUserList) throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
 
             const { lastActivityAt, ...contribution } = payload;
             this.repository.addContribution({ ...contribution, userId, activityDate: lastActivityAt });
@@ -242,7 +242,7 @@ export class MonthlyActivityService {
     bulkHideMonthlyActivity(userId: number, filters: { startDate: string, endDate: string, mediaType?: MediaType }) {
         return withTransaction(() => {
             const range = calendarDateRangeToISOString(filters.startDate, filters.endDate);
-            if (!range) throw new FormattedError("Invalid activity cleanup date range");
+            if (!range) throw rpcErrors.BAD_REQUEST({ message: "Invalid activity cleanup date range" });
 
             return this.repository.bulkHideMonthlyActivity(userId, {
                 endDate: range.endDate,

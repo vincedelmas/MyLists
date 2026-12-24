@@ -1,4 +1,4 @@
-import {FormattedError, NotFoundError, UnauthorizedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import type {MediaInfo} from "@/shared/types/media-common.types";
@@ -131,7 +131,7 @@ export class CollectionsService {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(params.collectionId);
             if (!collection) {
-                throw new FormattedError("Unauthorized to update this collection.");
+                throw rpcErrors.BAD_REQUEST({ message: "Unauthorized to update this collection." });
             }
 
             this._assertAction(collection, params.actor, "addItem", "Unauthorized to update this collection.");
@@ -153,13 +153,13 @@ export class CollectionsService {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(params.collectionId);
             if (!collection) {
-                throw new FormattedError("Unauthorized to update this collection.");
+                throw rpcErrors.BAD_REQUEST({ message: "Unauthorized to update this collection." });
             }
 
             this._assertAction(collection, params.actor, "removeItem", "Unauthorized to update this collection.");
 
             if (collection.itemsCount <= 1) {
-                throw new FormattedError("A collection must contain at least one item.");
+                throw rpcErrors.BAD_REQUEST({ message: "A collection must contain at least one item." });
             }
 
             this.repository.deleteCollectionItem(params.collectionId, params.mediaId, params.mediaType);
@@ -202,7 +202,7 @@ export class CollectionsService {
     }) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(params.collectionId);
-            if (!collection) throw new NotFoundError();
+            if (!collection) throw rpcErrors.NOT_FOUND();
 
             this._assertAction(collection, params.actor, "edit", "Unauthorized to update this collection.");
 
@@ -229,7 +229,7 @@ export class CollectionsService {
     deleteCollection(collectionId: number, actor: Actor) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(collectionId);
-            if (!collection) throw new NotFoundError();
+            if (!collection) throw rpcErrors.NOT_FOUND();
 
             this._assertAction(collection, actor, "delete", "Unauthorized to delete this collection.");
 
@@ -240,11 +240,11 @@ export class CollectionsService {
     toggleLike(collectionId: number, actor: Actor) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(collectionId);
-            if (!collection) throw new NotFoundError();
-            if (actor.kind === "anonymous") throw new FormattedError("Unauthorized to like this collection.");
+            if (!collection) throw rpcErrors.NOT_FOUND();
+            if (actor.kind === "anonymous") throw rpcErrors.BAD_REQUEST({ message: "Unauthorized to like this collection." });
 
             const decision = this.authorizationService.decideCollection(actor, "like", collection);
-            if (!decision.allowed) throw new UnauthorizedError("private");
+            if (!decision.allowed) throw rpcErrors.PROFILE_ACCESS_DENIED({ data: { visibility: "private" } });
 
             const existingLike = this.repository.findLikedCollection(actor.id, collectionId);
 
@@ -271,11 +271,11 @@ export class CollectionsService {
     copyCollection(collectionId: number, actor: Actor) {
         return withTransaction(() => {
             const collection = this.repository.getCollectionById(collectionId);
-            if (!collection) throw new NotFoundError();
-            if (actor.kind === "anonymous") throw new FormattedError("Unauthorized to copy this collection.");
+            if (!collection) throw rpcErrors.NOT_FOUND();
+            if (actor.kind === "anonymous") throw rpcErrors.BAD_REQUEST({ message: "Unauthorized to copy this collection." });
 
             const decision = this.authorizationService.decideCollection(actor, "copy", collection);
-            if (!decision.allowed) throw new UnauthorizedError("private");
+            if (!decision.allowed) throw rpcErrors.PROFILE_ACCESS_DENIED({ data: { visibility: "private" } });
 
             const items = this.repository.getCollectionItems(collectionId);
             const createdId = this.repository.createCollection({
@@ -353,11 +353,13 @@ export class CollectionsService {
 
     private _getAuthorizedCollection(collectionId: number, mode: "read" | "edit", actor: Actor) {
         const collection = this.repository.getCollectionById(collectionId);
-        if (!collection) throw new NotFoundError();
+        if (!collection) throw rpcErrors.NOT_FOUND();
 
         const decision = this.authorizationService.decideCollection(actor, mode, collection);
         if (!decision.allowed) {
-            throw new UnauthorizedError(decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private");
+            throw rpcErrors.PROFILE_ACCESS_DENIED({
+                data: { visibility: decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private" },
+            });
         }
 
         return collection;
@@ -365,7 +367,7 @@ export class CollectionsService {
 
     private _assertAction(collection: Parameters<typeof collectionPolicy.decide>[2], actor: Actor, action: CollectionAction, message: string) {
         if (!collectionPolicy.decide(actor, action, collection).allowed) {
-            throw new FormattedError(message);
+            throw rpcErrors.BAD_REQUEST({ message });
         }
     }
 }

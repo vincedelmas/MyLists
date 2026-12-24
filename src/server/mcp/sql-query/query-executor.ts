@@ -1,5 +1,5 @@
 import {fileURLToPath} from "node:url";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 
 
@@ -25,7 +25,7 @@ export type QueryResult = {
 export const executeSnapshotQuery = async (snapshot: Uint8Array, input: SnapshotInput, timeoutMs: number = QUERY_LIMITS.timeoutMs): Promise<QueryResult> => {
     const parameters = input.parameters ?? {};
     if (Buffer.byteLength(JSON.stringify(parameters)) > QUERY_LIMITS.maxParameterBytes) {
-        throw new FormattedError("Query parameters exceed 64 KiB. Use smaller parameter values.");
+        throw rpcErrors.BAD_REQUEST({ message: "Query parameters exceed 64 KiB. Use smaller parameter values." });
     }
 
     const request = JSON.stringify({
@@ -57,16 +57,16 @@ export const executeSnapshotQuery = async (snapshot: Uint8Array, input: Snapshot
         const [output, exitCode] = await Promise.all([new Response(child.stdout).text(), child.exited]);
 
         if (timedOut) {
-            throw new FormattedError("The insight query exceeded its execution time limit. Simplify the query and try again.");
+            throw rpcErrors.BAD_REQUEST({ message: "The insight query exceeded its execution time limit. Simplify the query and try again." });
         }
 
         if (exitCode !== 0 || !output) {
-            throw new FormattedError("The insight query could not complete within its resource limits. Simplify the query and try again.");
+            throw rpcErrors.BAD_REQUEST({ message: "The insight query could not complete within its resource limits. Simplify the query and try again." });
         }
 
         const result: QueryResult | { error: string } = JSON.parse(output);
         if ("error" in result) {
-            throw new FormattedError(`Query could not run: ${result.error}`);
+            throw rpcErrors.BAD_REQUEST({ message: `Query could not run: ${result.error}` });
         }
 
         return result;

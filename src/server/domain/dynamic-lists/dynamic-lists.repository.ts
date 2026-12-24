@@ -1,5 +1,5 @@
 import {and, asc, desc, eq, isNotNull} from "drizzle-orm";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {dynamicLists, user, userMediaSettings} from "@/server/database/schema";
@@ -29,7 +29,7 @@ export const dynamicListsRepository = {
             .get();
 
         if (!owner) {
-            throw new FormattedError("Dynamic list not found.");
+            throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
         }
 
         return {
@@ -59,7 +59,7 @@ export const dynamicListsRepository = {
             .get();
 
         if (!view) {
-            throw new FormattedError("Dynamic list not found.");
+            throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
         }
 
         return view;
@@ -90,7 +90,7 @@ export const dynamicListsRepository = {
                 .get();
 
             if (!result) {
-                throw new FormattedError("Dynamic list not found.");
+                throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
             }
 
             return result;
@@ -105,7 +105,7 @@ export const dynamicListsRepository = {
             .get();
 
         if (!result) {
-            throw new FormattedError("Dynamic list not found.");
+            throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
         }
     },
 

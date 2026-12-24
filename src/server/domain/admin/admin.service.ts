@@ -10,7 +10,7 @@ import type {
 } from "@/shared/schemas/admin.schema";
 import type {MediaCoverUpdate, SimpleSearch} from "@/shared/schemas/common.schema";
 import {logger} from "@/server/core/logger";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
 import {withTransaction} from "@/server/database/async-storage";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
@@ -98,7 +98,7 @@ export class AdminService {
     dismissBookCurationSuggestion(suggestionId: number) {
         const dismissed = AdminBookCurationRepository.dismissSuggestion(suggestionId);
         if (!dismissed) {
-            throw new FormattedError("This suggestion is no longer pending. Refresh the list to continue.");
+            throw rpcErrors.BAD_REQUEST({ message: "This suggestion is no longer pending. Refresh the list to continue." });
         }
     }
 
@@ -107,12 +107,12 @@ export class AdminService {
         const existingIds = new Set(existing.map(book => book.id));
 
         if (!existingIds.has(targetBookId)) {
-            throw new FormattedError("Target book no longer exists.");
+            throw rpcErrors.BAD_REQUEST({ message: "Target book no longer exists." });
         }
 
         if (sourceBookIds.some(id => !existingIds.has(id))) {
             const suffix = refreshHint ? " Refresh the list and try again." : "";
-            throw new FormattedError(`One or more selected source books no longer exist.${suffix}`);
+            throw rpcErrors.BAD_REQUEST({ message: `One or more selected source books no longer exist.${suffix}` });
         }
     }
 
@@ -139,7 +139,7 @@ export class AdminService {
     mergeAuthors({ targetName, sourceNames }: AdminMergeAuthors) {
         const result = AdminBookCurationRepository.mergeAuthors(targetName, sourceNames);
         if (result.updatedBooksCount === 0) {
-            throw new FormattedError("Selected author variants no longer exist. Refresh the list to continue.");
+            throw rpcErrors.BAD_REQUEST({ message: "Selected author variants no longer exist. Refresh the list to continue." });
         }
         return result;
     }
@@ -148,7 +148,7 @@ export class AdminService {
         const { coverDirectory: dirSaveName } = getServerMediaDefinition(mediaType).identity;
 
         if (!AdminCoversRepository.hasMissingCover(mediaType, mediaId)) {
-            throw new FormattedError("This media no longer needs a cover. Refresh the queue to continue.");
+            throw rpcErrors.BAD_REQUEST({ message: "This media no longer needs a cover. Refresh the queue to continue." });
         }
 
         const imageCover = imageFile
@@ -156,11 +156,11 @@ export class AdminService {
             : await saveImageFromUrl({ imageUrl, dirSaveName });
 
         if (imageCover === "default.jpg") {
-            throw new FormattedError("Could not save this cover. Please choose another image.");
+            throw rpcErrors.BAD_REQUEST({ message: "Could not save this cover. Please choose another image." });
         }
 
         if (!AdminCoversRepository.updateMissingCover(mediaType, mediaId, imageCover)) {
-            throw new FormattedError("A cover has already been added to this media. Refresh the queue to continue.");
+            throw rpcErrors.BAD_REQUEST({ message: "A cover has already been added to this media. Refresh the queue to continue." });
         }
     }
 

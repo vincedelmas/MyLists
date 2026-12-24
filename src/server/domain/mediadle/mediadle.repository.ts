@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {toDateInputValue} from "@/shared/utils/formatting/date";
 import {getDbClient} from "@/server/database/async-storage";
 import {and, asc, count, desc, eq, gt, gte, isNotNull, lt, notInArray, or, sql} from "drizzle-orm";
@@ -127,7 +127,7 @@ export class MediadleRepository {
             .get();
 
         if (!selectedMovie) {
-            throw new FormattedError("No movies found to create a daily mediadle.");
+            throw rpcErrors.BAD_REQUEST({ message: "No movies found to create a daily mediadle." });
         }
 
         const [newMoviedle] = getDbClient()

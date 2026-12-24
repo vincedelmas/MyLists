@@ -2,7 +2,7 @@ import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
 import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {NotFoundError} from "@/server/core/errors";
+import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
@@ -106,7 +106,7 @@ describe("collection and category media browsing", () => {
         await expect(movies.getMediaCategoryDetails(MediaCategory.CREATOR, "Test director", { library: "in" }))
             .rejects.toThrow("Sign in");
         await expect(movies.getMediaCategoryDetails(MediaCategory.ENGINE, "Unity", {}))
-            .rejects.toBeInstanceOf(NotFoundError);
+            .rejects.toBeInstanceOf(RpcNotFoundError);
     });
 
     it("browses catalogue genres independently of the viewer and matches the full genre name", async () => {
@@ -149,9 +149,9 @@ describe("collection and category media browsing", () => {
 
         const books = createMediaQueries(getServerMediaDefinition(MediaType.BOOKS));
         await expect(books.getMediaCategoryDetails(MediaCategory.LANGUAGE, "fr", {}))
-            .rejects.toBeInstanceOf(NotFoundError);
+            .rejects.toBeInstanceOf(RpcNotFoundError);
         await expect(books.getMediaCategoryDetails(MediaCategory.PUBLISHER, "Publisher", {}))
-            .rejects.toBeInstanceOf(NotFoundError);
+            .rejects.toBeInstanceOf(RpcNotFoundError);
     });
 
     it("resolves a platform from profile stats against catalogue aliases", async () => {
@@ -252,7 +252,7 @@ it("filters stored viewer comments without reading the collection owner's commen
         dbContext.db.update(schema.collections).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.collections.id, collectionId)).run();
         const before = CollectionsRepository.getCollectionById(collectionId)!.viewCount;
         await expect(collections.getCollectionDetails(collectionId, "read", viewer, { search: "original sentinel" }))
-            .rejects.toMatchObject({ name: "UnauthorizedError", type: "private" });
+            .rejects.toMatchObject({ code: "PROFILE_ACCESS_DENIED", data: { visibility: "private" } });
         expect(CollectionsRepository.getCollectionById(collectionId)!.viewCount).toBe(before);
     });
 

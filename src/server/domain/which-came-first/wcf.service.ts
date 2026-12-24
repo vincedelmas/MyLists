@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES, type WcfMediaType} from "@/shared/schemas/mini-games.schema";
 import {MediaServiceRegistry} from "@/server/domain/media/media.registries";
@@ -36,7 +36,7 @@ export class WcfService {
         }
 
         if (countPoolMedia(poolCounts) < 2) {
-            throw new FormattedError("Not enough media found to create a Which Came First game.");
+            throw rpcErrors.BAD_REQUEST({ message: "Not enough media found to create a Which Came First game." });
         }
 
         const activeRun = this.repository.getActiveRun(userId);
@@ -79,7 +79,7 @@ export class WcfService {
         withTransaction(() => {
             const poolCounts = this.repository.countPool(mediaTypes);
             if (countPoolMedia(poolCounts) < 2) {
-                throw new FormattedError("There are not enough media in the selected categories.");
+                throw rpcErrors.BAD_REQUEST({ message: "There are not enough media in the selected categories." });
             }
 
             const newRun = this.repository.createRun(userId, mediaTypes);
@@ -128,7 +128,7 @@ export class WcfService {
     resetStats(userId: number) {
         return withTransaction(() => {
             if (this.repository.getActiveRun(userId)) {
-                throw new FormattedError("Finish or abandon your active run before resetting statistics.");
+                throw rpcErrors.BAD_REQUEST({ message: "Finish or abandon your active run before resetting statistics." });
             }
 
             this.repository.deleteUserRuns(userId);
@@ -155,7 +155,7 @@ export class WcfService {
         }
 
         if (!leftMedia || !rightMedia) {
-            throw new FormattedError("Unable to create a playable round.");
+            throw rpcErrors.BAD_REQUEST({ message: "Unable to create a playable round." });
         }
 
         return {
@@ -190,7 +190,7 @@ export class WcfService {
         if (round) return round;
 
         const difficulty = getGameDifficulty(activeRun.score + 1);
-        throw new FormattedError(`No media pair available for the ${difficulty.label} difficulty.`);
+        throw rpcErrors.BAD_REQUEST({ message: `No media pair available for the ${difficulty.label} difficulty.` });
     }
 
     private _tryCreateNextRound(activeRun: ActiveRun) {

@@ -1,5 +1,5 @@
 import {toItemKey} from "@/shared/utils/media/item-key";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import type {MediaOfYearPick} from "@/shared/schemas/media-of-year.schema";
 import {ProfileRepository} from "@/server/domain/profile/profile.repository";
@@ -56,11 +56,11 @@ export class MediaOfYearService {
     async saveYearPicks(userId: number, year: number, items: MediaOfYearPick[], now = new Date()) {
         const currentYear = now.getUTCFullYear();
         if (year < MEDIA_OF_YEAR_MIN_YEAR || year > currentYear) {
-            throw new FormattedError(`Year must be between ${MEDIA_OF_YEAR_MIN_YEAR} and ${currentYear}.`);
+            throw rpcErrors.BAD_REQUEST({ message: `Year must be between ${MEDIA_OF_YEAR_MIN_YEAR} and ${currentYear}.` });
         }
 
         if (year === currentYear && !(await this.yearRecapService.getReleaseStatus(year, now)).isAvailable) {
-            throw new FormattedError(`Media of ${year} unlocks alongside the ${year} Year Recap.`);
+            throw rpcErrors.BAD_REQUEST({ message: `Media of ${year} unlocks alongside the ${year} Year Recap.` });
         }
 
         const activeMediaTypes = new Set(await this.profileRepository.getActiveMediaTypes(userId));
@@ -68,11 +68,11 @@ export class MediaOfYearService {
 
         for (const item of items) {
             if (!existingKeys.has(toItemKey(item)) && !activeMediaTypes.has(item.mediaType)) {
-                throw new FormattedError(`You can only add picks from your active media types (${item.mediaType} is inactive).`);
+                throw rpcErrors.BAD_REQUEST({ message: `You can only add picks from your active media types (${item.mediaType} is inactive).` });
             }
 
             if (!this.mediaServiceRegistry.get(item.mediaType).findUserMedia(userId, item.mediaId)) {
-                throw new FormattedError("Every picked item must be in your library.");
+                throw rpcErrors.BAD_REQUEST({ message: "Every picked item must be in your library." });
             }
         }
 

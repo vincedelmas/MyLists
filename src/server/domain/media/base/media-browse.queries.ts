@@ -1,5 +1,5 @@
 import type {Status} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getImageUrl} from "@/server/core/images/image-url";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
@@ -20,11 +20,11 @@ export const createMediaBrowseQueryParts = (definition: AnyServerMediaDefinition
     const personalSorting = sortKey !== undefined && MEDIA_SORT_DEFINITIONS[sortKey].personal;
 
     if (viewerId === undefined && (filters.library !== undefined || personalSorting)) {
-        throw new FormattedError("Sign in to filter or sort by your own list.");
+        throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter or sort by your own list." });
     }
 
     if (sortKey && !getMediaDefinition(definition.identity.mediaType).sorting.options.includes(sortKey)) {
-        throw new FormattedError("This sorting is not available for this media type.");
+        throw rpcErrors.BAD_REQUEST({ message: "This sorting is not available for this media type." });
     }
 
     const conditions: SQL[] = [

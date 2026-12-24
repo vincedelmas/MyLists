@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {error} from "@orpc/contract";
+import {createORPCErrorConstructorMap, error} from "@orpc/contract";
 import {COMMON_ERROR_STATUSES} from "@orpc/client";
 import {MediaType} from "@/shared/utils/enums";
 
@@ -50,18 +50,21 @@ export const BadRequestError = error("BAD_REQUEST");
 export const UpstreamError = error("UPSTREAM_ERROR");
 
 
-export const publicErrorMap = {
+export const rpcErrorMap = {
+    SESSION_EXPIRED: SessionExpiredError,
+    AUTH_REQUIRED: AuthRequiredError,
+    ADMIN_AUTH_REQUIRED: AdminAuthRequiredError,
+    PROFILE_ACCESS_DENIED: ProfileAccessDeniedError,
     NOT_FOUND: RpcNotFoundError,
-    BAD_REQUEST: BadRequestError,
-    UPSTREAM_ERROR: UpstreamError,
     VALIDATION_ERROR: RpcValidationError,
     INPUT_VALIDATION_FAILED: InputValidationError,
+    INACTIVE_MEDIA_TYPE: InactiveMediaTypeRpcError,
+    BAD_REQUEST: BadRequestError,
+    UPSTREAM_ERROR: UpstreamError,
 } as const;
 
 
-export const profileAccessErrorMap = {
-    PROFILE_ACCESS_DENIED: ProfileAccessDeniedError,
-} as const;
+export const rpcErrors = createORPCErrorConstructorMap(rpcErrorMap);
 
 
 export const RPC_ERROR_STATUSES = {

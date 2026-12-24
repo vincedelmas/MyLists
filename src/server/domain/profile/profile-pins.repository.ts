@@ -1,5 +1,5 @@
 import {and, eq, isNotNull} from "drizzle-orm";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {collections, dynamicLists} from "@/server/database/schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/shared/schemas/media-lists.schema";
@@ -40,7 +40,7 @@ export const profilePinsRepository = {
                 .get();
 
             if (!owned) {
-                throw new FormattedError("No no, you don't own that ;).");
+                throw rpcErrors.BAD_REQUEST({ message: "No no, you don't own that ;)." });
             }
 
             if ((owned.position !== null) === pinned) {
@@ -49,7 +49,7 @@ export const profilePinsRepository = {
 
             const pins = profilePinsRepository.getOwn(userId);
             if (pinned && pins.length >= MAX_PROFILE_PINS) {
-                throw new FormattedError(`You can pin up to ${MAX_PROFILE_PINS} lists & collections to your profile.`);
+                throw rpcErrors.BAD_REQUEST({ message: `You can pin up to ${MAX_PROFILE_PINS} lists & collections to your profile.` });
             }
 
             const next = pinned

@@ -1,5 +1,4 @@
 import * as z from "zod";
-import {FormattedError} from "@/server/core/errors";
 
 
 export type ProviderErrorDetails = {
@@ -12,9 +11,9 @@ export type ProviderErrorDetails = {
 };
 
 
-export class ProviderRequestError extends FormattedError {
+export class ProviderRequestError extends Error {
     constructor(message: string, public readonly details: ProviderErrorDetails) {
-        super(message, { statusCode: details.statusCode });
+        super(message);
         this.name = "ProviderRequestError";
     }
 }

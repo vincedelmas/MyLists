@@ -1,5 +1,5 @@
 import type {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
 import {isActivityFilterActive} from "@/shared/utils/media/activity";
 import type {SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
@@ -349,7 +349,7 @@ export const getMediaCommonFilterConditions = (
         if (!filter.isActive(args)) continue;
 
         if (filter.personal && userId === undefined) {
-            throw new FormattedError("Sign in to filter by your own list.");
+            throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
         }
 
         conditions.push(filter.getCondition(args));
@@ -375,7 +375,7 @@ export const getMediaScopedFilterConditions = (
         if (!values?.length) continue;
 
         if (filter.personal && userId === undefined) {
-            throw new FormattedError("Sign in to filter by your own list.");
+            throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
         }
 
         conditions.push(filter.getCondition(values, filters.match?.[key as MediaMetadataFilterKey]));
@@ -386,7 +386,7 @@ export const getMediaScopedFilterConditions = (
     }
 
     if (userId === undefined) {
-        throw new FormattedError("Sign in to filter by your own list.");
+        throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
     }
 
     const { tagTable, listTable } = definition.tables;
@@ -445,11 +445,11 @@ export const searchMediaMetadataFilterOptions = (
     const filter = definition.filters.metadata[field];
 
     if (!filter?.searchable) {
-        throw new FormattedError("This search filter is not available for this media type.");
+        throw rpcErrors.BAD_REQUEST({ message: "This search filter is not available for this media type." });
     }
 
     if (filter.personal && scope.userId === undefined) {
-        throw new FormattedError("Sign in to filter by your own list.");
+        throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
     }
 
     return filter.getOptions({ ...scope, query });

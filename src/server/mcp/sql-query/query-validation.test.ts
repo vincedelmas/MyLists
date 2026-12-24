@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {FormattedError} from "@/server/core/errors";
+import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {validateQuerySql} from "@/server/mcp/sql-query/query-validation";
 import {MAX_QUERY_SQL_LENGTH} from "@/server/mcp/sql-query/query-limits";
 
@@ -55,7 +55,7 @@ describe("query SQL validation", () => {
         "SELECT @rating",
         "SELECT $namespace::rating(value)",
     ])("rejects unsafe or unsupported SQL: %s", sql => {
-        expect(() => validateQuerySql(sql)).toThrow(FormattedError);
+        expect(() => validateQuerySql(sql)).toThrow(BadRequestError);
     });
 
     it("bounds SQL size before parsing", () => {

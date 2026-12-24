@@ -1,4 +1,4 @@
-import {NotFoundError} from "@/server/core/errors";
+import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import type {MediaQueries} from "@/server/domain/media/base/media.queries";
 import {
@@ -91,7 +91,7 @@ export const createMediaIngestionService = <TDetails>(params: {
                     yield { apiId, state: "fulfilled" as const, reason: undefined };
                 }
                 catch (reason) {
-                    if (reason instanceof NotFoundError) {
+                    if (reason instanceof RpcNotFoundError) {
                         repository.lockByApiId(apiId);
                         continue;
                     }
@@ -132,7 +132,7 @@ export const createMediaIngestionService = <TDetails>(params: {
                         ready.push({ apiId, state: "fulfilled", reason: undefined });
                     }
                     catch (reason) {
-                        if (reason instanceof NotFoundError) {
+                        if (reason instanceof RpcNotFoundError) {
                             repository.lockByApiId(apiId);
                             continue;
                         }

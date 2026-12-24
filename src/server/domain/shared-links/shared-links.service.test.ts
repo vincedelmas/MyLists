@@ -9,7 +9,7 @@ import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
-import {NotFoundError} from "@/server/core/errors";
+import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {SharedLinksService} from "@/server/domain/shared-links/shared-links.service";
 
 
@@ -178,7 +178,7 @@ describe("shared links service & persistence", () => {
             mediaType: MediaType.MOVIES,
             field: "directors",
             query: "nolan",
-        })).rejects.toBeInstanceOf(NotFoundError);
+        })).rejects.toBeInstanceOf(RpcNotFoundError);
 
         // Deactivating a previously shared tracking list immediately hides it (publication boundary)
         dbContext.db.update(schema.userMediaSettings)
@@ -187,11 +187,11 @@ describe("shared links service & persistence", () => {
             .run();
 
         expect(service.getOwnLinks(1).find(link => link.id === trackingLink.id)?.isTargetActive).toBe(false);
-        await expect(service.getSharedList(trackingLink.token, {})).rejects.toBeInstanceOf(NotFoundError);
-        await expect(service.getSharedListFilters(trackingLink.token)).rejects.toBeInstanceOf(NotFoundError);
+        await expect(service.getSharedList(trackingLink.token, {})).rejects.toBeInstanceOf(RpcNotFoundError);
+        await expect(service.getSharedListFilters(trackingLink.token)).rejects.toBeInstanceOf(RpcNotFoundError);
 
         // Unknown tokens return notFound
-        await expect(service.getSharedList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(NotFoundError);
+        await expect(service.getSharedList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(RpcNotFoundError);
     });
 
     it("cascades deletion when target collection, dynamic list, or user is deleted", () => {

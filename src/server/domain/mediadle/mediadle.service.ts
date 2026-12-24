@@ -1,4 +1,4 @@
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import {pixelateImage} from "@/server/domain/mediadle/image-pixelation";
 import {MoviesService} from "@/server/domain/media/movies/movies.service";
@@ -77,12 +77,12 @@ export class MediadleService {
         return withTransaction(() => {
             const dailyMediadle = this.repository.getTodayMoviedle();
             if (!dailyMediadle) {
-                throw new FormattedError("Today's mediadle not found");
+                throw rpcErrors.BAD_REQUEST({ message: "Today's mediadle not found" });
             }
 
             const progress = this.repository.getUserProgress(userId, dailyMediadle.id);
-            if (!progress) throw new FormattedError("Progress not found");
-            if (progress.completed) throw new FormattedError("Mediadle already completed");
+            if (!progress) throw rpcErrors.BAD_REQUEST({ message: "Progress not found" });
+            if (progress.completed) throw rpcErrors.BAD_REQUEST({ message: "Mediadle already completed" });
 
             const selectedMovie = movieService.findById(dailyMediadle.mediaId);
             if (!selectedMovie) throw new Error("mediaId for mediadle not found");

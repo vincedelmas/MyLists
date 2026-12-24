@@ -1,7 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {and, desc, eq} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
-import {FormattedError, NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
@@ -139,7 +139,7 @@ export class SharedLinksService {
             .get();
 
         if (!deleted) {
-            throw new FormattedError("Shared link not found.");
+            throw rpcErrors.BAD_REQUEST({ message: "Shared link not found." });
         }
     }
 
@@ -243,7 +243,7 @@ export class SharedLinksService {
         const resolved = this._resolveLink(params.token);
 
         if (resolved.kind === "tracking") {
-            if (params.mediaType !== resolved.mediaType) throw new NotFoundError();
+            if (params.mediaType !== resolved.mediaType) throw rpcErrors.NOT_FOUND();
             return this.mediaRegistry.get(resolved.mediaType).getSearchListFilters(resolved.owner.id, params.query, params.field);
         }
 
@@ -268,7 +268,7 @@ export class SharedLinksService {
     private _assertOwnerTarget(userId: number, target: SharedLinkTarget) {
         if (target.targetKind === "tracking") {
             if (!resolveMediaTypeActive(getOwnerMediaSettings(userId), target.mediaType)) {
-                throw new FormattedError("Activate this media list before sharing it.");
+                throw rpcErrors.BAD_REQUEST({ message: "Activate this media list before sharing it." });
             }
             return;
         }
@@ -280,7 +280,7 @@ export class SharedLinksService {
 
         const collection = this.collectionsRepository.getCollectionById(target.collectionId);
         if (!collection || collection.ownerId !== userId) {
-            throw new FormattedError("Collection not found.");
+            throw rpcErrors.BAD_REQUEST({ message: "Collection not found." });
         }
     }
 
@@ -292,11 +292,11 @@ export class SharedLinksService {
             .where(eq(sharedLinks.token, token))
             .get();
 
-        if (!link) throw new NotFoundError();
+        if (!link) throw rpcErrors.NOT_FOUND();
 
         if (link.targetKind === "tracking") {
             const mediaType = link.mediaType!;
-            if (!resolveMediaTypeActive(getOwnerMediaSettings(link.userId), mediaType)) throw new NotFoundError();
+            if (!resolveMediaTypeActive(getOwnerMediaSettings(link.userId), mediaType)) throw rpcErrors.NOT_FOUND();
 
             return {
                 mediaType,
@@ -315,7 +315,7 @@ export class SharedLinksService {
         }
 
         const collection = this.collectionsRepository.getCollectionById(link.collectionId!);
-        if (!collection) throw new NotFoundError();
+        if (!collection) throw rpcErrors.NOT_FOUND();
 
         return {
             kind: "collection" as const,

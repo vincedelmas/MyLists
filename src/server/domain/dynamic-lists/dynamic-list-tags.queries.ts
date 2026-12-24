@@ -1,6 +1,6 @@
 import {and, eq, inArray} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
 import {dynamicLists, mediaTags} from "@/server/database/schema";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
@@ -24,7 +24,7 @@ export const assertDynamicListTagsOwned = (userId: number, specs: readonly Dynam
     const ownedSet = new Set(owned.map(tag => `${tag.mediaType}\0${tag.name}`));
 
     if (references.some(ref => !ownedSet.has(`${ref.mediaType}\0${ref.name}`))) {
-        throw new FormattedError("Choose tags from your own tracking list for this media type.");
+        throw rpcErrors.BAD_REQUEST({ message: "Choose tags from your own tracking list for this media type." });
     }
 };
 

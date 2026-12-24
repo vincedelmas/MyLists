@@ -1,5 +1,5 @@
 import {logger} from "@/server/core/logger";
-import {NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {RateLimiterQueue} from "rate-limiter-flexible";
 import {createRateLimiter} from "@/server/core/cache/rate-limiter";
 import {recordProviderCall} from "@/server/core/api-monitoring";
@@ -107,7 +107,7 @@ export const createApiHttpClient = async (config: ApiClientConfig): Promise<ApiH
                 if (response.ok) return response;
                 if (response.status === 404) {
                     await response.body?.cancel();
-                    throw new NotFoundError();
+                    throw rpcErrors.NOT_FOUND();
                 }
 
                 const retryAfterSeconds = getRetryAfterSeconds(response);

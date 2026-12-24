@@ -1,4 +1,4 @@
-import {FormattedError, NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {Actor} from "@/server/authorization";
 import type {InferSelectModel} from "drizzle-orm";
 import {DeltaStats} from "@/shared/types/stats.types";
@@ -53,17 +53,17 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     async function getMediaCommunityActivity(actor: Actor, mediaId: number, search: SimpleSearch) {
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         return communityQueries.getMediaCommunityActivity(actor, mediaId, search);
     }
 
     function addMediaToUserList(userId: number, mediaId: number, status: Status = Status.PLANNED) {
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const oldState = repository.findUserMedia(userId, mediaId);
-        if (oldState) throw new FormattedError("Media already in your list");
+        if (oldState) throw rpcErrors.BAD_REQUEST({ message: "Media already in your list" });
 
         const newState = repository.addMediaToUserList(userId, media, status);
         const delta = calculateDeltaStats(null, newState, media);
@@ -80,10 +80,10 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     function updateUserMediaDetails(userId: number, mediaId: number, payload: UpdateUserMedia["payload"]): UpdateUserMediaDetails<any, any> {
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const oldState = repository.findUserMedia(userId, mediaId);
-        if (!oldState) throw new FormattedError("Media not in your list");
+        if (!oldState) throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
 
         const updateHandler = updateHandlers[payload.type];
         if (!updateHandler) throw new Error(`No handler found for command type: ${payload.type}`);
@@ -101,7 +101,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     function updateUserMediaNotifications(userId: number, mediaId: number, releaseNotificationsEnabled: boolean) {
         if (!repository.findUserMedia(userId, mediaId)) {
-            throw new FormattedError("Media not in your list");
+            throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
         }
 
         return repository.updateUserMediaDetails(userId, mediaId, { releaseNotificationsEnabled });
@@ -109,10 +109,10 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     async function updateUserCustomCover(userId: number, payload: MediaCoverUpdate) {
         const media = repository.findById(payload.mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const userMedia = repository.findUserMedia(userId, payload.mediaId);
-        if (!userMedia) throw new FormattedError("Media not in your list");
+        if (!userMedia) throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
 
         let imageName: string | null = null;
         if (!payload.remove) {
@@ -126,7 +126,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
             }
 
             if (!imageName || imageName === "default.jpg") {
-                throw new FormattedError("Could not update the custom cover. Please choose another one.");
+                throw rpcErrors.BAD_REQUEST({ message: "Could not update the custom cover. Please choose another one." });
             }
         }
 
@@ -135,10 +135,10 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     function removeMediaFromUserList(userId: number, mediaId: number) {
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const oldState = repository.findUserMedia(userId, mediaId);
-        if (!oldState) throw new FormattedError("Media not in your list");
+        if (!oldState) throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
 
         repository.removeMediaFromUserList(userId, mediaId);
         const delta = calculateDeltaStats(oldState, null, media);
@@ -148,7 +148,7 @@ export function createMediaService<TDef extends AnyServerMediaDefinition>(
 
     async function getMediaAndUserDetails(userId: number | undefined, mediaId: number) {
         const mediaWithDetails = await repository.findAllAssociatedDetails(mediaId);
-        if (!mediaWithDetails) throw new NotFoundError();
+        if (!mediaWithDetails) throw rpcErrors.NOT_FOUND();
 
         const userMedia = repository.findUserMedia(userId, mediaId);
         const similarMedia = await repository.findSimilarMedia(mediaId);

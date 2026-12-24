@@ -6,7 +6,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 
-import {FormattedError} from "@/server/core/errors";
+import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
 import {AuthorizationService, toActor} from "@/server/authorization";
 import type {SocialService} from "@/server/domain/social/social.service";
@@ -82,7 +82,7 @@ describe("collection media references", () => {
         }).run();
         const before = snapshot();
 
-        expect(() => service.copyCollection(collectionId, toActor({ id: 2, role: RoleType.USER }))).toThrow(FormattedError);
+        expect(() => service.copyCollection(collectionId, toActor({ id: 2, role: RoleType.USER }))).toThrow(BadRequestError);
 
         expect(snapshot()).toEqual(before);
     });
@@ -136,12 +136,12 @@ describe("collection media references", () => {
         });
         const before = snapshot();
         const items = [{ mediaType: MediaType.MOVIES, mediaId: 2 }, { mediaType: MediaType.BOOKS, mediaId: 77 }];
-        expect(() => service.createCollection({ ...collectionData, items })).toThrow(FormattedError);
+        expect(() => service.createCollection({ ...collectionData, items })).toThrow(BadRequestError);
         expect(snapshot()).toEqual(before);
         expect(() => service.updateCollection({
             actor, collectionId, title: "Do not save", description: "Do not save", ordered: false,
             privacy: PrivacyType.PRIVATE, items,
-        })).toThrow(FormattedError);
+        })).toThrow(BadRequestError);
         expect(snapshot()).toEqual(before);
     });
 

@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "vitest";
 import {AuthorizationService, toActor} from "@/server/authorization";
-import {FormattedError, UnauthorizedError} from "@/server/core/errors";
+import {BadRequestError, ProfileAccessDeniedError} from "@/shared/schemas/rpc-errors.schema";
 import {DenialReason, MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
 import type {MediaServiceRegistry} from "@/server/domain/media/media.registries";
 import {CollectionsService} from "@/server/domain/collections/collections.service";
@@ -119,14 +119,14 @@ describe("CollectionsService authorization", () => {
 
         await expect(service.getCollectionDetails(7, "read", actor))
             .rejects.toMatchObject({
-                name: "UnauthorizedError",
-                type: "restricted",
+                code: "PROFILE_ACCESS_DENIED",
+                data: { visibility: "restricted" },
             });
 
-        expect(() => service.recordCollectionView(7, actor)).toThrow(UnauthorizedError);
+        expect(() => service.recordCollectionView(7, actor)).toThrow(ProfileAccessDeniedError);
         expect(() => service.searchCollectionFilters({
             collectionId: 7, mediaType: MediaType.MOVIES, field: "actors", query: "Actor",
-        }, actor)).toThrow(UnauthorizedError);
+        }, actor)).toThrow(ProfileAccessDeniedError);
 
         expect(repository.getCollectionItems).not.toHaveBeenCalled();
         expect(repository.getPaginatedCollectionItems).not.toHaveBeenCalled();
@@ -187,7 +187,7 @@ describe("CollectionsService authorization", () => {
             ordered: false,
             privacy: PrivacyType.PUBLIC,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }],
-        })).toThrow(FormattedError);
+        })).toThrow(BadRequestError);
 
         expect(repository.updateCollection).not.toHaveBeenCalled();
         expect(repository.replaceCollectionItems).not.toHaveBeenCalled();
@@ -203,8 +203,8 @@ describe("CollectionsService authorization", () => {
             collectionId: 7,
         };
 
-        await expect(() => service.addMediaToCollection(params)).toThrow(FormattedError);
-        await expect(() => service.removeMediaFromCollection(params)).toThrow(FormattedError);
+        await expect(() => service.addMediaToCollection(params)).toThrow(BadRequestError);
+        await expect(() => service.removeMediaFromCollection(params)).toThrow(BadRequestError);
 
         expect(repository.getMaxCollectionItemOrder).not.toHaveBeenCalled();
         expect(repository.insertCollectionItem).not.toHaveBeenCalled();
@@ -223,8 +223,8 @@ describe("CollectionsService authorization", () => {
             ordered: false,
             privacy: PrivacyType.PRIVATE,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }],
-        })).toThrow(FormattedError);
-        await expect(() => service.deleteCollection(7, actor)).toThrow(FormattedError);
+        })).toThrow(BadRequestError);
+        await expect(() => service.deleteCollection(7, actor)).toThrow(BadRequestError);
 
         expect(repository.updateCollection).not.toHaveBeenCalled();
         expect(repository.replaceCollectionItems).not.toHaveBeenCalled();
@@ -260,7 +260,7 @@ describe("CollectionsService authorization", () => {
             reason: DenialReason.RESOURCE_PRIVATE,
         });
 
-        await expect(() => service.toggleLike(7, actor)).toThrow(UnauthorizedError);
+        await expect(() => service.toggleLike(7, actor)).toThrow(ProfileAccessDeniedError);
 
         expect(repository.findLikedCollection).not.toHaveBeenCalled();
         expect(repository.insertLike).not.toHaveBeenCalled();
@@ -276,7 +276,7 @@ describe("CollectionsService authorization", () => {
             reason: DenialReason.RESOURCE_PRIVATE,
         });
 
-        await expect(() => service.copyCollection(7, actor)).toThrow(UnauthorizedError);
+        await expect(() => service.copyCollection(7, actor)).toThrow(ProfileAccessDeniedError);
 
         expect(repository.getCollectionItems).not.toHaveBeenCalled();
         expect(repository.createCollection).not.toHaveBeenCalled();

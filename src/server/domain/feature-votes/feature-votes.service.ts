@@ -1,4 +1,4 @@
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {FeatureStatus, SocialNotifType} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
 import {NotificationsService} from "@/server/domain/notifications/notifications.service";
@@ -52,7 +52,7 @@ export class FeatureVotesService {
             });
 
             if (duplicate) {
-                throw new FormattedError("That feature request already exists. Please vote for it instead.");
+                throw rpcErrors.BAD_REQUEST({ message: "That feature request already exists. Please vote for it instead." });
             }
 
             const admins = this.repository.getAdminUserIds();
@@ -70,10 +70,10 @@ export class FeatureVotesService {
     toggleFeatureVote(featureId: number, userId: number) {
         return withTransaction(() => {
             const { feature, existingVote } = this.repository.findFeatureWithUserVote(featureId, userId);
-            if (!feature) throw new FormattedError("Feature not found.");
+            if (!feature) throw rpcErrors.BAD_REQUEST({ message: "Feature not found." });
 
             const isLocked = feature.status === FeatureStatus.REJECTED || feature.status === FeatureStatus.COMPLETED;
-            if (isLocked) throw new FormattedError("Voting is closed for this feature.");
+            if (isLocked) throw rpcErrors.BAD_REQUEST({ message: "Voting is closed for this feature." });
 
             if (existingVote) {
                 this.repository.deleteVoteById(existingVote.id);
@@ -88,7 +88,7 @@ export class FeatureVotesService {
     updateFeatureStatus(params: { featureId: number; status: FeatureStatus; adminComment?: string | null }, adminUserId: number) {
         return withTransaction(() => {
             const feature = this.repository.getFeatureRequest(params.featureId);
-            if (!feature) throw new FormattedError("Feature not found.");
+            if (!feature) throw rpcErrors.BAD_REQUEST({ message: "Feature not found." });
 
             const nextAdminComment = params.adminComment || null;
             const statusChanged = feature.status !== params.status;

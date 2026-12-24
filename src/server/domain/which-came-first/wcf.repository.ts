@@ -1,6 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
 import {WCF_MAX_ROUNDS, type WcfMediaType} from "@/shared/schemas/mini-games.schema";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
 import {and, desc, eq, gt, inArray, isNull, or, sql} from "drizzle-orm";
@@ -210,7 +210,7 @@ export class WcfRepository {
                 eq(whichCameFirstRuns.status, "active"),
             ))
             .get();
-        if (!run) throw new FormattedError("Active game not found.");
+        if (!run) throw rpcErrors.BAD_REQUEST({ message: "Active game not found." });
 
         const round = getDbClient()
             .select()
@@ -221,7 +221,7 @@ export class WcfRepository {
                 isNull(whichCameFirstRounds.answeredAt),
             ))
             .get();
-        if (!round) throw new FormattedError("This round has already been answered.");
+        if (!round) throw rpcErrors.BAD_REQUEST({ message: "This round has already been answered." });
 
         const correctSide = round.leftReleaseDate < round.rightReleaseDate ? "left" : "right";
         const correct = selectedSide === correctSide;
@@ -230,7 +230,7 @@ export class WcfRepository {
             .set({ selectedSide, correct, answeredAt: sql`CURRENT_TIMESTAMP` })
             .where(and(eq(whichCameFirstRounds.id, roundId), isNull(whichCameFirstRounds.answeredAt)))
             .returning().all();
-        if (!updatedRound) throw new FormattedError("This round has already been answered.");
+        if (!updatedRound) throw rpcErrors.BAD_REQUEST({ message: "This round has already been answered." });
 
         const [updatedRun] = getDbClient()
             .update(whichCameFirstRuns)

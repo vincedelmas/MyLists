@@ -1,6 +1,6 @@
 import Database from "bun:sqlite";
 import {afterEach, beforeEach, describe, expect, it} from "vitest";
-import {FormattedError} from "@/server/core/errors";
+import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {createQueryTestSource} from "@/server/mcp/sql-query/query-snapshot.fixture";
 import {QUERY_SCHEMA} from "@/server/mcp/sql-query/query-schema";
 import {buildQuerySnapshot} from "@/server/mcp/sql-query/query-snapshot";
@@ -181,11 +181,11 @@ describe("MCP query snapshots", () => {
 
     it("rejects oversized datasets instead of exporting partial rows and leaves the source transaction usable", () => {
         expect(() => buildQuerySnapshot(source, 1, { ...QUERY_SNAPSHOT_LIMITS, maxRows: 2 })).toThrow("row limit");
-        expect(() => buildQuerySnapshot(source, 1, { ...QUERY_SNAPSHOT_LIMITS, maxRows: 2 })).toThrow(FormattedError);
+        expect(() => buildQuerySnapshot(source, 1, { ...QUERY_SNAPSHOT_LIMITS, maxRows: 2 })).toThrow(BadRequestError);
         expect(source.inTransaction).toBe(false);
         expect(source.query("SELECT COUNT(*) AS count FROM movies_list").get()).toEqual({ count: 6 });
         expect(() => buildQuerySnapshot(source, 1, { ...QUERY_SNAPSHOT_LIMITS, maxBytes: 4096 })).toThrow("byte limit");
-        expect(() => buildQuerySnapshot(source, 1, { ...QUERY_SNAPSHOT_LIMITS, maxBytes: 4096 })).toThrow(FormattedError);
+        expect(() => buildQuerySnapshot(source, 1, { ...QUERY_SNAPSHOT_LIMITS, maxBytes: 4096 })).toThrow(BadRequestError);
         expect(openSnapshot().snapshot.query("SELECT COUNT(*) AS count FROM my_entries").get()).toEqual({ count: 6 });
     });
 });

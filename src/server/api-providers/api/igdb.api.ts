@@ -1,6 +1,6 @@
 import {eq} from "drizzle-orm";
 import {serverEnv} from "@/server/env";
-import {NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {ApiProviderType} from "@/shared/utils/enums";
 import {apiTokens} from "@/server/database/schema";
 import {coercedPositiveIntFieldSchema} from "@/shared/schemas/common.schema";
@@ -261,7 +261,7 @@ export const createIgdbApi = async () => {
         async getGameDetails(apiId: number | string): Promise<IgdbGameDetails> {
             const gameId = coercedPositiveIntFieldSchema.parse(apiId);
             const [game] = await getGamesDetails([gameId]);
-            if (!game) throw new NotFoundError();
+            if (!game) throw rpcErrors.NOT_FOUND();
 
             return game;
         },

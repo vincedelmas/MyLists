@@ -1,6 +1,5 @@
 import {user} from "@/server/database/schema";
-import type {GeneralSettings} from "@/shared/schemas/user-settings.schema";
-import {ValidationError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {CacheManager} from "@/server/core/cache/cache-manager";
 import {withTransaction} from "@/server/database/async-storage";
 import {AccountRepository} from "@/server/domain/account/account.repository";
@@ -78,7 +77,10 @@ export class AccountService {
     findUserByName(name: string) {
         const isUsernameTaken = this.repository.findUserByName(name);
         if (isUsernameTaken) {
-            throw new ValidationError<GeneralSettings>("username", "Invalid username. Please select another one.");
+            throw rpcErrors.VALIDATION_ERROR({
+                data: { field: "username" },
+                message: "Invalid username. Please select another one.",
+            });
         }
     }
 

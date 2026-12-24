@@ -1,5 +1,5 @@
 import {pick} from "@/shared/utils/arrays-objects";
-import {FormattedError, NotFoundError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
@@ -33,7 +33,7 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         const { editableFields } = servicePolicy;
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         return {
             editableFields,
@@ -55,7 +55,7 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const { imageCover, ...fields } = payload;
         const mediaData: Partial<TvType> & Pick<TvType, "apiId"> = { ...fields, apiId: media.apiId };
@@ -80,10 +80,10 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
 
         for (const change of requested) {
             const season = nextSeasons.get(change.season);
-            if (!season) throw new FormattedError("Invalid season number");
+            if (!season) throw rpcErrors.BAD_REQUEST({ message: "Invalid season number" });
 
             if (season.episodes === null && change.rating !== null) {
-                throw new FormattedError("This season is no longer available. You can clear its rating.");
+                throw rpcErrors.BAD_REQUEST({ message: "This season is no longer available. You can clear its rating." });
             }
 
             if (season.rating !== change.rating) {
@@ -107,10 +107,10 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
 
         for (const change of payload.seasonRedos) {
             const season = nextSeasons.get(change.season);
-            if (!season) throw new FormattedError("Invalid season number");
+            if (!season) throw rpcErrors.BAD_REQUEST({ message: "Invalid season number" });
 
             if (season.episodes === null && change.redo !== 0) {
-                throw new FormattedError("This season is no longer available. You can clear its rewatches.");
+                throw rpcErrors.BAD_REQUEST({ message: "This season is no longer available. You can clear its rewatches." });
             }
 
             if (season.redo !== change.redo) {
@@ -167,10 +167,10 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         const seasonNumber = payload.currentSeason ?? currentState.currentSeason;
 
         const season = seasons.find(season => season.season === seasonNumber);
-        if (!season) throw new FormattedError("Invalid season number");
+        if (!season) throw rpcErrors.BAD_REQUEST({ message: "Invalid season number" });
 
         const episode = payload.currentEpisode ?? 1;
-        if (episode > season.episodes) throw new FormattedError("Invalid episode");
+        if (episode > season.episodes) throw rpcErrors.BAD_REQUEST({ message: "Invalid episode" });
 
         const watched = seasons
             .filter(season => season.season < seasonNumber)

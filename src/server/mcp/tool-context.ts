@@ -6,13 +6,13 @@ import type {MediaType, RoleType} from "@/shared/utils/enums";
 import {userMediaSettings} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
-import {FormattedError, NotFoundError, UnauthorizedError} from "@/server/core/errors";
 import {
     AuthRequiredError,
     BadRequestError,
     InactiveMediaTypeRpcError,
     InputValidationError,
     ProfileAccessDeniedError,
+    rpcErrors,
     RpcNotFoundError,
 } from "@/shared/schemas/rpc-errors.schema";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
@@ -44,11 +44,11 @@ const toolErrorMessage = (error: unknown) => {
         return error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ");
     }
 
-    if (error instanceof RpcNotFoundError || error instanceof NotFoundError) {
+    if (error instanceof RpcNotFoundError) {
         return "Media not found.";
     }
 
-    if (error instanceof ProfileAccessDeniedError || error instanceof UnauthorizedError) {
+    if (error instanceof ProfileAccessDeniedError) {
         return "You do not have access to this media.";
     }
 
@@ -57,7 +57,6 @@ const toolErrorMessage = (error: unknown) => {
         || error instanceof AuthRequiredError
         || error instanceof InactiveMediaTypeRpcError
         || error instanceof InputValidationError
-        || error instanceof FormattedError
     ) {
         return error.message;
     }
@@ -95,7 +94,7 @@ export const createToolContext = (server: McpServer, access: McpAccess) => {
                             )).get();
 
                         if (!settings?.active) {
-                            throw new FormattedError("Enable this media list in MyLists settings first.");
+                            throw rpcErrors.BAD_REQUEST({ message: "Enable this media list in MyLists settings first." });
                         }
                     }
 

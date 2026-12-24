@@ -1,4 +1,4 @@
-import {FormattedError, NotFoundError, ValidationError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {LogPayload} from "@/shared/types/user-updates.types";
 import {pick, uniqueBy} from "@/shared/utils/arrays-objects";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
@@ -35,7 +35,10 @@ export function createBooksService(repository: BooksRepository, definition: Book
         const imageCover = await saveImageFromUrl({ dirSaveName: identity.coverDirectory, imageUrl });
 
         if (imageCover === "default.jpg") {
-            throw new ValidationError("imageCover", "Could not download this cover. Choose another image.");
+            throw rpcErrors.VALIDATION_ERROR({
+                data: { field: "imageCover" },
+                message: "Could not download this cover. Choose another image.",
+            });
         }
 
         return () => repository.storeMediaWithDetails({
@@ -54,7 +57,7 @@ export function createBooksService(repository: BooksRepository, definition: Book
         const { editableFields } = servicePolicy;
         const formFields = editableFields.filter(field => field !== "imageCover");
         const media = await repository.findAllAssociatedDetails(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const values = {
             ...media,
@@ -69,7 +72,7 @@ export function createBooksService(repository: BooksRepository, definition: Book
         payload = editPayloadSchema.parse(payload);
 
         const media = repository.findById(mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const { imageCover, authors, ...fields } = payload;
         const mediaData: Partial<Book> & Pick<Book, "apiId"> = { ...fields, apiId: media.apiId };
@@ -81,15 +84,15 @@ export function createBooksService(repository: BooksRepository, definition: Book
         const authorsData = authors === undefined ? undefined : toAuthorsData(authors);
 
         const updated = withTransaction(() => repository.updateMediaWithDetails({ mediaData, authorsData }));
-        if (!updated) throw new NotFoundError();
+        if (!updated) throw rpcErrors.NOT_FOUND();
     }
 
     function updateUserCustomDetails(userId: number, payload: UpdateUserBookDetailsPayload) {
         const media = repository.findById(payload.mediaId);
-        if (!media) throw new NotFoundError();
+        if (!media) throw rpcErrors.NOT_FOUND();
 
         const oldState = repository.findUserMedia(userId, payload.mediaId);
-        if (!oldState) throw new FormattedError("Media not in your list");
+        if (!oldState) throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
 
         let total = oldState.total;
         let actualPage = oldState.actualPage;
@@ -97,7 +100,10 @@ export function createBooksService(repository: BooksRepository, definition: Book
         if (payload.customPages !== oldState.customPages) {
             const currentPage = oldState.actualPage ?? 0;
             if (oldState.status !== Status.COMPLETED && oldState.status !== Status.PLANNED && currentPage > payload.customPages) {
-                throw new ValidationError("customPages", `Total pages cannot be less than your current page (${currentPage}).`);
+                throw rpcErrors.VALIDATION_ERROR({
+                    data: { field: "customPages" },
+                    message: `Total pages cannot be less than your current page (${currentPage}).`,
+                });
             }
 
             if (oldState.status === Status.COMPLETED) {
@@ -156,7 +162,7 @@ export function createBooksService(repository: BooksRepository, definition: Book
 
     function updatePageHandler(currentState: BooksList, payload: PagePayload, _media: Book): [BooksList, LogPayload] {
         if (payload.actualPage > currentState.customPages) {
-            throw new FormattedError("Invalid page");
+            throw rpcErrors.BAD_REQUEST({ message: "Invalid page" });
         }
 
         const newState = {

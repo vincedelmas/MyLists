@@ -1,6 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
 import {zeroPad} from "@/shared/utils/formatting/number";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {getYearRecapReleaseStatus} from "@/server/domain/year-recap/release-status";
 import {MediaMonthlyActivityRegistry} from "@/server/domain/media/media.registries";
@@ -45,7 +45,7 @@ export class YearRecapService {
     async updateReleaseMode(year: number, mode: YearRecapReleaseMode) {
         const currentYear = new Date().getUTCFullYear();
         if (year < YEAR_RECAP_FIRST_YEAR || year > currentYear) {
-            throw new FormattedError("This recap year cannot be configured");
+            throw rpcErrors.BAD_REQUEST({ message: "This recap year cannot be configured" });
         }
 
         await this.releaseRepository.updateReleaseMode(year, mode);
@@ -54,7 +54,7 @@ export class YearRecapService {
 
     async getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions) {
         if (year < YEAR_RECAP_FIRST_YEAR || !isAvailable) {
-            throw new FormattedError(`${year} recap is not available yet`);
+            throw rpcErrors.BAD_REQUEST({ message: `${year} recap is not available yet` });
         }
 
         const [activities, availableMediaTypes] = await Promise.all([

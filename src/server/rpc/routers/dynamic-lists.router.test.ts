@@ -5,7 +5,7 @@ import type {SocialService} from "@/server/domain/social/social.service";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import {PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 
 
@@ -65,7 +65,7 @@ beforeEach(() => {
     );
     mocks.getOwner.mockImplementation(() => mocks.owner);
     mocks.getView.mockImplementation((userId: number) => {
-        if (userId !== mocks.owner.id) throw new FormattedError("Dynamic list not found.");
+        if (userId !== mocks.owner.id) throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
         return view;
     });
     mocks.getResults.mockReturnValue({ items: [], total: 0, page: 1, pages: 0, perPage: 24 });

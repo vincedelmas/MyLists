@@ -1,5 +1,5 @@
 import {MalApi} from "@/server/api-providers/api";
-import {FormattedError} from "@/server/core/errors";
+import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {MangaRepository} from "@/server/domain/media/manga";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";
@@ -39,9 +39,9 @@ export const createMangaIngestionService = (repository: MangaRepository, provide
         },
         refreshPolicy: {
             shouldAbortBulkRefresh: (reason) => {
-                if (!(reason instanceof FormattedError)) return false;
+                if (!(reason instanceof ProviderRequestError)) return false;
 
-                const statusCode = reason?.args?.statusCode ?? 200;
+                const { statusCode } = reason.details;
                 return statusCode === 401 || statusCode === 403 || statusCode === 429 || (statusCode >= 500 && statusCode < 600);
             },
         },

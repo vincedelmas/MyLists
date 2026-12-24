@@ -1,4 +1,4 @@
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {SocialNotifType, SocialState} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
 import {SocialRepository} from "@/server/domain/social/social.repository";
@@ -52,7 +52,7 @@ export class SocialService {
                 ? this.repository.acceptFollowRequest(followerId, followedId)
                 : this.repository.declineFollowRequest(followerId, followedId);
 
-            if (result.length === 0) throw new FormattedError("This follow request was canceled.");
+            if (result.length === 0) throw rpcErrors.BAD_REQUEST({ message: "This follow request was canceled." });
 
             this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [SocialNotifType.FOLLOW_REQUESTED]);
             this.notifications.createSocialNotification({

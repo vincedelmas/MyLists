@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from "vitest";
 import {createToolContext} from "./tool-context";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "./config";
 import {RoleType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 
@@ -46,7 +46,7 @@ describe("MCP tool results", () => {
     it("returns actionable errors instead of reporting a successful update", async () => {
         const { context, registerTool } = createRegistry();
         context.register("update_media", { ...toolOptions, write: true }, () => {
-            throw new FormattedError("This movie is not in your list.");
+            throw rpcErrors.BAD_REQUEST({ message: "This movie is not in your list." });
         });
 
         expect(await registerTool.mock.results[0].value({})).toEqual({

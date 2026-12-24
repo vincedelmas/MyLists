@@ -1,4 +1,4 @@
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
 import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {booksDefinition} from "@/shared/media-definitions/books.definition";
@@ -95,7 +95,7 @@ function buildAdminBooksSnapshot(source: Database) {
                     try {
                         for (const row of select.iterate()) {
                             if (++rowCount > QUERY_SNAPSHOT_LIMITS.maxRows) {
-                                throw new FormattedError(`Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxRows} row limit.`);
+                                throw rpcErrors.BAD_REQUEST({ message: `Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxRows} row limit.` });
                             }
                             insert.run(...colNames.map(col => row[col]));
                         }
@@ -110,7 +110,7 @@ function buildAdminBooksSnapshot(source: Database) {
 
         const data = snapshot.serialize();
         if (data.byteLength > QUERY_SNAPSHOT_LIMITS.maxBytes) {
-            throw new FormattedError(`Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.`);
+            throw rpcErrors.BAD_REQUEST({ message: `Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.` });
         }
 
         return {
@@ -122,7 +122,7 @@ function buildAdminBooksSnapshot(source: Database) {
     }
     catch (error) {
         if (error instanceof SQLiteError && error.code === "SQLITE_FULL") {
-            throw new FormattedError(`Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.`);
+            throw rpcErrors.BAD_REQUEST({ message: `Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.` });
         }
         throw error;
     }

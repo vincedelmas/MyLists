@@ -1,7 +1,7 @@
 import {DenialReason, type MediaType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
 import {getContainer} from "@/server/core/container";
-import {UnauthorizedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
 
@@ -30,7 +30,9 @@ export const resolveDynamicListAccess = async (
         const decision = await container.services.authorization.decideProfile(toActor(currentUser), owner);
 
         if (!decision.allowed) {
-            throw new UnauthorizedError(decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private");
+            throw rpcErrors.PROFILE_ACCESS_DENIED({
+                data: { visibility: decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private" },
+            });
         }
     }
 

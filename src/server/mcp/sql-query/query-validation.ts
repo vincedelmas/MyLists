@@ -1,4 +1,4 @@
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {MAX_QUERY_SQL_LENGTH} from "@/server/mcp/sql-query/query-limits";
 import {parseStmt, traverse, type ParseStmtResult} from "sqlite3-parser";
 
@@ -8,17 +8,17 @@ const blockedFunctions = new Set(["load_extension", "readfile", "writefile"]);
 
 const rejectFileAccess = (name: string) => {
     if (blockedFunctions.has(name.toLowerCase())) {
-        throw new FormattedError(`Function ${name} is unavailable in analytics queries.`);
+        throw rpcErrors.BAD_REQUEST({ message: `Function ${name} is unavailable in analytics queries.` });
     }
 };
 
 
 export function validateQuerySql(sql: string): string {
     if (sql.length > MAX_QUERY_SQL_LENGTH) {
-        throw new FormattedError(`SQL must contain at most ${MAX_QUERY_SQL_LENGTH} characters.`);
+        throw rpcErrors.BAD_REQUEST({ message: `SQL must contain at most ${MAX_QUERY_SQL_LENGTH} characters.` });
     }
     if (sql.includes("\0")) {
-        throw new FormattedError("SQL cannot contain null characters.");
+        throw rpcErrors.BAD_REQUEST({ message: "SQL cannot contain null characters." });
     }
 
     let result: ParseStmtResult;
@@ -26,15 +26,15 @@ export function validateQuerySql(sql: string): string {
         result = parseStmt(sql);
     }
     catch {
-        throw new FormattedError("SQL could not be parsed. Use a single SQLite SELECT statement.");
+        throw rpcErrors.BAD_REQUEST({ message: "SQL could not be parsed. Use a single SQLite SELECT statement." });
     }
 
     if (result.status === "error") {
-        throw new FormattedError(`Invalid SQLite query: ${result.errors[0].message}`);
+        throw rpcErrors.BAD_REQUEST({ message: `Invalid SQLite query: ${result.errors[0].message}` });
     }
 
     if (result.root.type !== "SelectStmt" || result.root.body.select.type !== "SelectFrom") {
-        throw new FormattedError("Only a single SELECT statement is allowed.");
+        throw rpcErrors.BAD_REQUEST({ message: "Only a single SELECT statement is allowed." });
     }
 
     // Snapshot enforces ownership. Let SQLite resolve tables and CTEs;
@@ -49,7 +49,7 @@ export function validateQuerySql(sql: string): string {
             },
             VariableExpr(node) {
                 if (!/^\$[A-Za-z_][A-Za-z0-9_]*$/.test(node.name)) {
-                    throw new FormattedError("Use named SQL parameters such as $rating; supply their values in parameters.");
+                    throw rpcErrors.BAD_REQUEST({ message: "Use named SQL parameters such as $rating; supply their values in parameters." });
                 }
             },
         },

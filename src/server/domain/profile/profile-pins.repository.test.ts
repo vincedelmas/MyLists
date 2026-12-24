@@ -4,7 +4,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {PrivacyType, RoleType} from "@/shared/utils/enums";
-import {FormattedError} from "@/server/core/errors";
+import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MAX_PROFILE_PINS, profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as schema from "@/server/database/schema";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
@@ -55,7 +55,7 @@ describe("shared profile pins", () => {
         profilePinsRepository.set(1, { kind: "dynamic", id: 1 }, true);
         for (const kind of ["dynamic", "collection"] as const) {
             for (const id of [10, 999]) {
-                for (const pinned of [true, false]) expect(() => profilePinsRepository.set(1, { kind, id }, pinned)).toThrow(FormattedError);
+                for (const pinned of [true, false]) expect(() => profilePinsRepository.set(1, { kind, id }, pinned)).toThrow(BadRequestError);
             }
         }
         expect(profilePinsRepository.getOwn(1)).toEqual([{ kind: "dynamic", id: 1, position: 1 }]);

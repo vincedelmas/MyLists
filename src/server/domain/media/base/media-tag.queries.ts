@@ -2,7 +2,7 @@ import {and, asc, eq} from "drizzle-orm";
 import {MediaType, TagAction} from "@/shared/utils/enums";
 import {mediaTags} from "@/server/database/schema";
 import type {Tag} from "@/shared/types/media-common.types";
-import {FormattedError} from "@/server/core/errors";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import {syncDynamicListTagName} from "@/server/domain/dynamic-lists/dynamic-list-tags.queries";
@@ -39,7 +39,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         .get();
 
                 if (mediaId !== undefined && !listEntry) {
-                    throw new FormattedError("Media not in your list");
+                    throw rpcErrors.BAD_REQUEST({ message: "Media not in your list" });
                 }
 
                 if (action === TagAction.ADD) {
@@ -73,7 +73,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         .get();
 
                     if (existing) {
-                        throw new FormattedError("A tag with this name already exists.");
+                        throw rpcErrors.BAD_REQUEST({ message: "A tag with this name already exists." });
                     }
 
                     const renamed = db

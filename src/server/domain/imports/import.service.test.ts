@@ -1,6 +1,6 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import {NotFoundError} from "@/server/core/errors";
+import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {ParsedImport} from "@/shared/types/imports.types";
 import {ImportItemStatus, ImportJobStatus, MediaType} from "@/shared/utils/enums";
 
@@ -104,7 +104,7 @@ it("does not expose another user's job after deletion is refused", async () => {
         repository.deleteQueuedOrTerminalJob.mockResolvedValue(null);
         repository.findJobForUser.mockResolvedValue(undefined);
 
-        await expect(service.deleteImportJob(999, 10)).rejects.toBeInstanceOf(NotFoundError);
+        await expect(service.deleteImportJob(999, 10)).rejects.toBeInstanceOf(RpcNotFoundError);
     });
 });
 

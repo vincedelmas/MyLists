@@ -1,15 +1,15 @@
-import {cn} from "@/lib/utils/classnames";
-import {MediaType} from "@/lib/utils/enums";
-import {addSeo, addSeoLinks} from "@/lib/client/seo";
-import {Badge} from "@/lib/client/components/ui/badge";
+import {cn} from "@/client/utils/classnames";
+import {MediaType} from "@/shared/utils/enums";
+import {addSeo, addSeoLinks} from "@/client/utils/seo";
+import {Badge} from "@/client/components/ui/badge";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
+import {IMPORT_CONVERTER_URL} from "@/shared/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {Separator} from "@/lib/client/components/ui/separator";
-import {buttonVariants} from "@/lib/client/components/ui/button";
-import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {randomPublicProfile} from "@/lib/client/react-query/query-options";
-import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {Separator} from "@/client/components/ui/separator";
+import {buttonVariants} from "@/client/components/ui/button";
+import {MainThemeIcon} from "@/client/components/general/MainIcons";
+import {randomPublicProfile} from "@/client/react-query/query-options";
+import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
 import {ArrowRight, ArrowUpRight, Check, ChevronDown, CircleDollarSign, Code, Download, Import, LayoutGrid, ListPlus, Popcorn, Shield, Trophy, UserRoundPlus, Users} from "lucide-react";
 
 

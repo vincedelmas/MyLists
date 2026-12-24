@@ -1,12 +1,12 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {BookCheck, FileText, Image, Tag} from "lucide-react";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {adminSearchSchema} from "@/lib/schemas/admin.schema";
-import {formatNumber, formatPercent} from "@/lib/utils/formatting/number";
-import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {adminBookCurationOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {BookCurationDirectory} from "@/lib/client/components/admin/book-curation/BookCurationDirectory";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {adminSearchSchema} from "@/shared/schemas/admin.schema";
+import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
+import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
+import {adminBookCurationOptions} from "@/client/react-query/query-options/admin.options";
+import {BookCurationDirectory} from "@/client/components/admin/book-curation/BookCurationDirectory";
 
 
 export const Route = createFileRoute("/_admin/admin/book-curation")({

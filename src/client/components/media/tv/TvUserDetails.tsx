@@ -1,0 +1,90 @@
+import {useState} from "react";
+import {Pencil} from "lucide-react";
+import {Button} from "@/client/components/ui/button";
+import {Status, TvMediaType, UpdateType} from "@/shared/utils/enums";
+import {ButtonGroup} from "@/client/components/ui/button-group";
+import {UpdateTvRedo} from "@/client/components/media/tv/UpdateTvRedo";
+import {UpdateStatus} from "@/client/components/media/base/UpdateStatus";
+import {RatingSelect} from "@/client/components/media/base/RatingSelect";
+import {TvSeasonEditor} from "@/client/components/media/tv/TvSeasonEditor";
+import {UpdateSeasonsEps} from "@/client/components/media/tv/UpdateSeasonsEps";
+import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
+import type {MediaUserDetailsProps} from "@/client/components/media/media-config.types";
+
+
+export const TvUserDetails = ({ userMedia, mediaType, media, backlogMode, updateUserMediaMutation }: MediaUserDetailsProps<TvMediaType>) => {
+    const [ratingsOpen, setRatingsOpen] = useState(false);
+
+    return (
+        <>
+            <UpdateStatus
+                mediaType={mediaType}
+                status={userMedia.status}
+                updateStatus={updateUserMediaMutation}
+            />
+
+            {(userMedia.status !== Status.PLANNED && userMedia.status !== Status.RANDOM) &&
+                <UpdateSeasonsEps
+                    epsPerSeason={media.epsPerSeason!}
+                    currentSeason={userMedia.currentSeason}
+                    currentEpisode={userMedia.currentEpisode}
+                    onUpdateMutation={updateUserMediaMutation}
+                />
+            }
+
+            {userMedia.status !== Status.PLANNED &&
+                <div className="flex justify-between items-center">
+                    <div>Rating</div>
+
+                    <MediaSaveFeedback
+                        disabled={backlogMode}
+                        mutation={updateUserMediaMutation}
+                        field={["rating", "seasonRating"]}
+                    >
+                        {saveDisabled =>
+                            <ButtonGroup className="w-34">
+                                <RatingSelect
+                                    bulk={true}
+                                    disabled={saveDisabled}
+                                    rating={userMedia.rating}
+                                    onChange={rating => updateUserMediaMutation.mutate({ payload: { type: UpdateType.RATING, rating } })}
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="bg-input/30"
+                                    disabled={saveDisabled}
+                                    onClick={() => setRatingsOpen(true)}
+                                >
+                                    <Pencil/>
+                                </Button>
+                            </ButtonGroup>
+                        }
+                    </MediaSaveFeedback>
+
+                    <TvSeasonEditor
+                        mode="rating"
+                        open={ratingsOpen}
+                        mediaType={mediaType}
+                        userId={userMedia.userId}
+                        mediaId={userMedia.mediaId}
+                        onOpenChange={setRatingsOpen}
+                        mutation={updateUserMediaMutation}
+                    />
+                </div>
+            }
+            {!(userMedia.status === Status.PLANNED || userMedia.status === Status.RANDOM) &&
+                <div className="flex justify-between items-center">
+                    <div>Re-watched</div>
+                    <UpdateTvRedo
+                        redo={userMedia.redo}
+                        mediaType={mediaType}
+                        userId={userMedia.userId}
+                        mediaId={userMedia.mediaId}
+                        onUpdateMutation={updateUserMediaMutation}
+                    />
+                </div>
+            }
+        </>
+    );
+};

@@ -1,22 +1,22 @@
-import {getThemeIcon} from "@/lib/client/theme";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {getThemeIcon} from "@/client/utils/theme";
+import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {getMediaSortOptions} from "@/lib/utils/media/sorting";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {getMediaConfig} from "@/lib/client/components/media/media-config";
-import {capitalize, formatMediaCategoryName} from "@/lib/utils/formatting/text";
-import type {MediaCatalogBrowseFilters} from "@/lib/schemas/media-filters.schema";
-import {mediaCategoryDetailsOptions} from "@/lib/client/react-query/query-options";
-import {BrowseAppliedFilters} from "@/lib/client/components/media/browse/AppliedFilters";
-import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {MediaBrowseResults} from "@/lib/client/components/media/browse/MediaBrowseResults";
-import {MEDIA_BROWSE_LIBRARY_OPTIONS} from "@/lib/client/components/media/browse/media-browse.config";
-import {parseMediaCategoryParams, validateMediaCatalogBrowseSearch} from "@/lib/schemas/media-details.schema";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {getMediaSortOptions} from "@/shared/utils/media/sorting";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {Pagination} from "@/client/components/general/Pagination";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {getMediaConfig} from "@/client/components/media/media-config";
+import {capitalize, formatMediaCategoryName} from "@/shared/utils/formatting/text";
+import type {MediaCatalogBrowseFilters} from "@/shared/schemas/media-filters.schema";
+import {mediaCategoryDetailsOptions} from "@/client/react-query/query-options";
+import {BrowseAppliedFilters} from "@/client/components/media/browse/AppliedFilters";
+import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";
+import {MediaBrowseResults} from "@/client/components/media/browse/MediaBrowseResults";
+import {MEDIA_BROWSE_LIBRARY_OPTIONS} from "@/client/components/media/browse/media-browse.config";
+import {parseMediaCategoryParams, validateMediaCatalogBrowseSearch} from "@/shared/schemas/media-details.schema";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$category/$name")({

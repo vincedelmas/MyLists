@@ -1,9 +1,9 @@
-import {Badge} from "@/lib/client/components/ui/badge";
-import {Button} from "@/lib/client/components/ui/button";
-import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
+import {Badge} from "@/client/components/ui/badge";
+import {Button} from "@/client/components/ui/button";
+import {IMPORT_CONVERTER_URL} from "@/shared/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {ArrowRight, ArrowRightLeft, ExternalLink, FileJson, Import, Search, TriangleAlert, Upload} from "lucide-react";
-import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/lib/client/components/onboarding/OnBoardingShared";
+import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/client/components/onboarding/OnBoardingShared";
 
 
 const SUPPORTED_SOURCES = [

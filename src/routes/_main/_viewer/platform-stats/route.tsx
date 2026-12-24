@@ -1,15 +1,15 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {capitalize} from "@/lib/utils/formatting/text";
-import {formatHours} from "@/lib/utils/formatting/number";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {capitalize} from "@/shared/utils/formatting/text";
+import {formatHours} from "@/shared/utils/formatting/number";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {ChartNoAxesColumnIncreasing, Clock3} from "lucide-react";
-import {StatsActiveTab, statsActiveTabSchema} from "@/lib/schemas/stats.schema";
-import {TabNav} from "@/lib/client/components/general/TabNav";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {platformStatsOptions} from "@/lib/client/react-query/query-options";
-import {DashboardContent} from "@/lib/client/components/media-stats/DashboardContent";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
+import {StatsActiveTab, statsActiveTabSchema} from "@/shared/schemas/stats.schema";
+import {TabNav} from "@/client/components/general/TabNav";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {platformStatsOptions} from "@/client/react-query/query-options";
+import {DashboardContent} from "@/client/components/media-stats/DashboardContent";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/platform-stats")({

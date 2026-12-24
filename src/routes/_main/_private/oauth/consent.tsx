@@ -1,13 +1,13 @@
 import {useState} from "react";
-import {Checkbox} from "@/lib/client/components/ui/checkbox";
+import {Checkbox} from "@/client/components/ui/checkbox";
 import {Link, createFileRoute} from "@tanstack/react-router";
 import {BookOpen, Pencil, Plug, ShieldCheck} from "lucide-react";
-import {Field, FieldLabel} from "@/lib/client/components/ui/field";
-import {Alert, AlertDescription} from "@/lib/client/components/ui/alert";
-import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {mcpConsentRequestOptions} from "@/lib/client/react-query/query-options/auth.options";
-import {useMcpConsentMutation} from "@/lib/client/react-query/query-mutations/auth.mutations";
-import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {Field, FieldLabel} from "@/client/components/ui/field";
+import {Alert, AlertDescription} from "@/client/components/ui/alert";
+import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {mcpConsentRequestOptions} from "@/client/react-query/query-options/auth.options";
+import {useMcpConsentMutation} from "@/client/react-query/query-mutations/auth.mutations";
+import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
 
 
 export const Route = createFileRoute("/_main/_private/oauth/consent")({

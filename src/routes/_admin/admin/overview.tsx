@@ -1,21 +1,21 @@
-import {capitalize} from "@/lib/utils/formatting/text";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Badge} from "@/lib/client/components/ui/badge";
-import {formatNumber} from "@/lib/utils/formatting/number";
+import {Badge} from "@/client/components/ui/badge";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {RecentUsers} from "@/lib/client/components/admin/RecentUsers";
-import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
-import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
-import {ChartCard} from "@/lib/client/components/media-stats/ChartCard";
-import {DataBarChart} from "@/lib/client/components/charts/DataBarChart";
-import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/lib/client/components/ui/tabs";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {RecentUsers} from "@/client/components/admin/RecentUsers";
+import {PrivacyIcon} from "@/client/components/general/MainIcons";
+import {ProfileIcon} from "@/client/components/general/ProfileIcon";
+import {ChartCard} from "@/client/components/media-stats/ChartCard";
+import {DataBarChart} from "@/client/components/charts/DataBarChart";
+import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
+import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
 import {CalendarRange, Plug, Smile, Star, UserCheck, UserPlus, Users} from "lucide-react";
-import {YearRecapReleaseCard} from "@/lib/client/components/admin/year-recaps/YearRecapReleaseCard";
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
-import {adminOverviewOptions, adminYearRecapReleasesOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {YearRecapReleaseCard} from "@/client/components/admin/year-recaps/YearRecapReleaseCard";
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
+import {adminOverviewOptions, adminYearRecapReleasesOptions} from "@/client/react-query/query-options/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/overview")({

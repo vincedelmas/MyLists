@@ -1,7 +1,7 @@
 import {createFileRoute} from "@tanstack/react-router";
-import {MyMediaMenu} from "@/lib/client/components/navbar/MyMediaMenu";
+import {MyMediaMenu} from "@/client/components/navbar/MyMediaMenu";
 import {Bell, Calendar, CalendarDays, Clock, Gamepad2, MousePointer2} from "lucide-react";
-import {ONBOARDING_PROFILE_NAME, onboardingProfileFixture} from "@/lib/client/components/onboarding/onboarding-fixtures";
+import {ONBOARDING_PROFILE_NAME, onboardingProfileFixture} from "@/client/components/onboarding/onboarding-fixtures";
 import {
     OnboardingContainer,
     OnboardingDemoBox,
@@ -10,7 +10,7 @@ import {
     OnboardingNote,
     OnboardingSection,
     OnboardingSubSection
-} from "@/lib/client/components/onboarding/OnBoardingShared";
+} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/release-calendar")({

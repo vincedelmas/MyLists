@@ -1,11 +1,11 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
-import {searchValidator} from "@/lib/schemas/common.schema";
-import {DYNAMIC_LIST_PRESETS} from "@/lib/utils/dynamic-lists/presets";
-import type {DynamicListSpec} from "@/lib/schemas/dynamic-lists.schema";
-import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
-import {DynamicListEditor} from "@/lib/client/components/dynamic-lists/DynamicListEditor";
-import {DYNAMIC_LIST_PRESET_ICONS} from "@/lib/client/components/dynamic-lists/dynamic-list.config";
+import {searchValidator} from "@/shared/schemas/common.schema";
+import {DYNAMIC_LIST_PRESETS} from "@/shared/utils/dynamic-lists-presets";
+import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
+import {FilterSelect} from "@/client/components/general/FilterSelect";
+import {DynamicListEditor} from "@/client/components/dynamic-lists/DynamicListEditor";
+import {DYNAMIC_LIST_PRESET_ICONS} from "@/client/components/dynamic-lists/dynamic-list.config";
 
 
 export const Route = createFileRoute("/_main/_private/lists/dynamic/create")({

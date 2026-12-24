@@ -1,0 +1,52 @@
+import {MediaType} from "@/shared/utils/enums";
+import {createServerFn} from "@tanstack/react-start";
+import {getContainer} from "@/server/core/container";
+import {querySchema} from "@/shared/schemas/common.schema";
+import {publicAuthMiddleware, requiredAuthMiddleware} from "@/server/middlewares/authentication";
+
+
+export const getDailyMediadle = createServerFn({ method: "GET" })
+    .middleware([publicAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const container = await getContainer();
+        const mediadleService = container.services.mediadle;
+        const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
+
+        return mediadleService.getDailyMediadleData(moviesService, currentUser?.id);
+    });
+
+
+export const getMediadleLeaderboard = createServerFn({ method: "GET" })
+    .middleware([publicAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const mediadleService = await getContainer().then((container) => container.services.mediadle);
+        return mediadleService.getLeaderboard(currentUser?.id);
+    });
+
+
+export const getMediadleSuggestions = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .validator(querySchema)
+    .handler(async ({ data: { query } }) => {
+        const container = await getContainer();
+        const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
+        return moviesService.searchMediadleSuggestion(query);
+    });
+
+
+export const postAddMediadleGuess = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .validator(querySchema)
+    .handler(async ({ data: { query: guess }, context: { currentUser } }) => {
+        const container = await getContainer();
+        const mediadleService = container.services.mediadle;
+        
+        const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
+        const result = mediadleService.addMediadleGuess(currentUser.id, guess, moviesService);
+
+        const unlockedAchievements = result.completed && result.correct
+            ? await container.services.achievements.evaluateTriggers(currentUser.id, "moviedle")
+            : [];
+
+        return { ...result, unlockedAchievements };
+    });

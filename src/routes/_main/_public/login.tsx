@@ -1,11 +1,11 @@
 import {LogIn, ShieldCheck} from "lucide-react";
-import {getOAuthErrorMessage} from "@/lib/utils/auth";
+import {getOAuthErrorMessage} from "@/shared/utils/auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {LoginForm} from "@/lib/client/components/auth/LoginForm";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {SocialAuthButtons} from "@/lib/client/components/auth/SocialAuthButtons";
+import {LoginForm} from "@/client/components/auth/LoginForm";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
 import {createFileRoute, Link, useRouteContext, useSearch} from "@tanstack/react-router";
-import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
+import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 
 
 export const Route = createFileRoute("/_main/_public/login")({

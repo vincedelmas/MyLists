@@ -1,22 +1,22 @@
-import {cn} from "@/lib/utils/classnames";
-import {MediaType} from "@/lib/utils/enums";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {cn} from "@/client/utils/classnames";
+import {MediaType} from "@/shared/utils/enums";
+import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {simpleSearchSchema} from "@/lib/schemas/common.schema";
-import {buttonVariants} from "@/lib/client/components/ui/button";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {Pagination} from "@/lib/client/components/general/Pagination";
+import {simpleSearchSchema} from "@/shared/schemas/common.schema";
+import {buttonVariants} from "@/client/components/ui/button";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {Pagination} from "@/client/components/general/Pagination";
 import {LibraryBig, ListOrdered, Plus, UsersRound} from "lucide-react";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {CollectionCard} from "@/lib/client/components/collections/CollectionCard";
-import {communityCollectionsOptions} from "@/lib/client/react-query/query-options";
-import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {FilterSelect} from "@/client/components/general/FilterSelect";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {CollectionCard} from "@/client/components/collections/CollectionCard";
+import {communityCollectionsOptions} from "@/client/react-query/query-options";
+import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/collections/discover")({

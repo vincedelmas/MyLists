@@ -1,12 +1,12 @@
 import {Radio} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {adminStatsRangeSchema, type AdminStatsRange} from "@/lib/schemas/admin.schema";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {adminApiMonitoringOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {ApiRequestTraffic} from "@/lib/client/components/admin/api-requests/ApiRequestTraffic";
-import {ApiRequestOverview} from "@/lib/client/components/admin/api-requests/ApiRequestOverview";
-import {ApiRequestProviders} from "@/lib/client/components/admin/api-requests/ApiRequestProviders";
+import {adminStatsRangeSchema, type AdminStatsRange} from "@/shared/schemas/admin.schema";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {adminApiMonitoringOptions} from "@/client/react-query/query-options/admin.options";
+import {ApiRequestTraffic} from "@/client/components/admin/api-requests/ApiRequestTraffic";
+import {ApiRequestOverview} from "@/client/components/admin/api-requests/ApiRequestOverview";
+import {ApiRequestProviders} from "@/client/components/admin/api-requests/ApiRequestProviders";
 
 
 export const Route = createFileRoute("/_admin/admin/api-monitoring")({

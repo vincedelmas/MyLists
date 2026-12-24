@@ -1,12 +1,12 @@
 import {History} from "lucide-react";
-import {adminSearchSchema} from "@/lib/schemas/admin.schema";
+import {adminSearchSchema} from "@/shared/schemas/admin.schema";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {InactiveAccountStats} from "@/lib/client/components/admin/inactive-accounts/InactiveAccountStats";
-import {inactiveAccountDeletionsAdminOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {InactiveAccountsTable} from "@/lib/client/components/admin/inactive-accounts/InactiveAccountsTable";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {InactiveAccountStats} from "@/client/components/admin/inactive-accounts/InactiveAccountStats";
+import {inactiveAccountDeletionsAdminOptions} from "@/client/react-query/query-options/admin.options";
+import {InactiveAccountsTable} from "@/client/components/admin/inactive-accounts/InactiveAccountsTable";
 
 
 export const Route = createFileRoute("/_admin/admin/inactive-accounts")({

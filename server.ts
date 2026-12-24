@@ -5,9 +5,9 @@
 
 import path from "node:path";
 import type {Logger} from "pino";
-import {serverEnv} from "@/env/server";
-import {getStaticCacheControl} from "@/lib/server/core/static-cache-control";
-import {SHARED_LINK_RESPONSE_HEADERS} from "@/lib/schemas/shared-links.schema";
+import {serverEnv} from "@/server/env";
+import {getStaticCacheControl} from "@/server/core/static-cache-control";
+import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
 
 
 export interface StartHandler {

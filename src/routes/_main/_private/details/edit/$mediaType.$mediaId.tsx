@@ -1,32 +1,32 @@
 import {useId} from "react";
 import type {core as zodCore} from "zod";
-import {cn} from "@/lib/utils/classnames";
-import {getThemeIcon} from "@/lib/client/theme";
+import {cn} from "@/client/utils/classnames";
+import {getThemeIcon} from "@/client/utils/theme";
 import {zodResolver} from "@hookform/resolvers/zod";
-import {toast} from "@/lib/client/components/ui/toast";
-import {Input} from "@/lib/client/components/ui/input";
-import {capitalize} from "@/lib/utils/formatting/text";
+import {toast} from "@/client/components/ui/toast";
+import {Input} from "@/client/components/ui/input";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Button} from "@/lib/client/components/ui/button";
+import {Button} from "@/client/components/ui/button";
 import {ArrowLeft, PencilLine, Save} from "lucide-react";
-import {handleServerFormErrors} from "@/lib/client/forms";
-import {Textarea} from "@/lib/client/components/ui/textarea";
-import {FormError} from "@/lib/client/components/forms/FormError";
+import {handleServerFormErrors} from "@/client/utils/forms";
+import {Textarea} from "@/client/components/ui/textarea";
+import {FormError} from "@/client/components/forms/FormError";
 import {createFileRoute, useRouter} from "@tanstack/react-router";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {editMediaDetailsOptions} from "@/lib/client/react-query/query-options";
-import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {mediaTypeMediaIdSchema, parseRouteParams} from "@/lib/schemas/common.schema";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {editMediaDetailsOptions} from "@/client/react-query/query-options";
+import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
+import {mediaTypeMediaIdSchema, parseRouteParams} from "@/shared/schemas/common.schema";
 import {
     createMediaEditPayloadSchema,
     EditMediaDetailsInput,
     EditMediaDetailsPayload,
     editMediaDetailsSchema,
-} from "@/lib/schemas/media-details.schema";
+} from "@/shared/schemas/media-details.schema";
 import {Controller, type FieldPath, FormProvider, useForm} from "react-hook-form";
-import {GoogleCoverSearch} from "@/lib/client/components/media/base/GoogleCoverSearch";
-import {useEditMediaMutation} from "@/lib/client/react-query/query-mutations/media.mutations";
-import {Field, FieldDescription, FieldError, FieldLabel, FieldSet} from "@/lib/client/components/ui/field";
+import {GoogleCoverSearch} from "@/client/components/media/base/GoogleCoverSearch";
+import {useEditMediaMutation} from "@/client/react-query/query-mutations/media.mutations";
+import {Field, FieldDescription, FieldError, FieldLabel, FieldSet} from "@/client/components/ui/field";
 
 
 export const Route = createFileRoute("/_main/_private/details/edit/$mediaType/$mediaId")({

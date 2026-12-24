@@ -1,16 +1,16 @@
-import authClient from "@/lib/client/auth-client";
+import authClient from "@/client/utils/auth-client";
 import {KeyRound, ShieldCheck} from "lucide-react";
 import {FormProvider, useForm} from "react-hook-form";
-import {toast} from "@/lib/client/components/ui/toast";
-import {Button} from "@/lib/client/components/ui/button";
-import {handleServerFormErrors, PASSWORD_FIELD_RULES} from "@/lib/client/forms";
-import {FormError} from "@/lib/client/components/forms/FormError";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
-import {FormTextField} from "@/lib/client/components/forms/FormTextField";
-import {tokenSchema} from "@/lib/schemas/common.schema";
+import {toast} from "@/client/components/ui/toast";
+import {Button} from "@/client/components/ui/button";
+import {handleServerFormErrors, PASSWORD_FIELD_RULES} from "@/client/utils/forms";
+import {FormError} from "@/client/components/forms/FormError";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {FieldGroup, FieldSet} from "@/client/components/ui/field";
+import {FormTextField} from "@/client/components/forms/FormTextField";
+import {tokenSchema} from "@/shared/schemas/common.schema";
 import {createFileRoute, Link, SearchParamError} from "@tanstack/react-router";
-import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
+import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 
 
 export const Route = createFileRoute("/_main/_public/reset-password")({

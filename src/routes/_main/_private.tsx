@@ -1,6 +1,6 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {authOptions} from "@/lib/client/react-query/query-options";
-import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
+import {useAuth} from "@/client/hooks/use-auth";
+import {authOptions} from "@/client/react-query/query-options";
+import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/shared/utils/auth";
 import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";
 
 

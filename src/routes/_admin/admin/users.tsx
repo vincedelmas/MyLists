@@ -1,15 +1,15 @@
 import {Users} from "lucide-react";
-import {adminSearchSchema, type AdminUpdatePayload} from "@/lib/schemas/admin.schema";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {adminSearchSchema, type AdminUpdatePayload} from "@/shared/schemas/admin.schema";
+import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {useConfirm} from "@/lib/client/hooks/use-confirm";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {UserPrompts} from "@/lib/client/components/admin/users/UserPrompts";
-import {UserDirectory} from "@/lib/client/components/admin/users/UserDirectory";
-import {userAdminOptions, type AdminUser} from "@/lib/client/react-query/query-options/admin.options";
-import {useAdminImpersonateUserMutation, useAdminUpdateUserMutation} from "@/lib/client/react-query/query-mutations/admin.mutations";
+import {useConfirm} from "@/client/hooks/use-confirm";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {UserPrompts} from "@/client/components/admin/users/UserPrompts";
+import {UserDirectory} from "@/client/components/admin/users/UserDirectory";
+import {userAdminOptions, type AdminUser} from "@/client/react-query/query-options/admin.options";
+import {useAdminImpersonateUserMutation, useAdminUpdateUserMutation} from "@/client/react-query/query-mutations/admin.mutations";
 
 
 export const Route = createFileRoute("/_admin/admin/users")({

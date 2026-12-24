@@ -1,8 +1,8 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {LoginForm} from "@/lib/client/components/auth/LoginForm";
+import {LoginForm} from "@/client/components/auth/LoginForm";
 import {createFileRoute, useRouteContext} from "@tanstack/react-router";
-import {SocialAuthButtons} from "@/lib/client/components/auth/SocialAuthButtons";
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 
 
 export const Route = createFileRoute("/_main/_universal/oauth/login")({

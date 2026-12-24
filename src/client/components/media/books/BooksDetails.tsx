@@ -1,0 +1,81 @@
+import {MediaType} from "@/shared/utils/enums";
+import {Link} from "@tanstack/react-router";
+import {BookOpen, Calendar} from "lucide-react";
+import {Badge} from "@/client/components/ui/badge";
+import {extractYear} from "@/shared/utils/formatting/date";
+import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
+import {formatMinutes} from "@/shared/utils/formatting/number";
+import {capitalize, formatLocaleName} from "@/shared/utils/formatting/text";
+import {booksDefinition} from "@/shared/media-definitions/books.definition";
+import type {MediaDetailsProps} from "@/client/components/media/media-config.types";
+import {MediaUnderItem, MediaInfoGridItem} from "@/client/components/media/base/MediaDetailsComps";
+
+
+type BooksDetailsProps = MediaDetailsProps<typeof MediaType.BOOKS>;
+
+
+export const BooksOverTitle = ({ mediaType, media }: BooksDetailsProps) => {
+    return (
+        <>
+            {media.authors?.slice(0, 3).map((author) =>
+                <Badge key={author.id} variant="overlay">
+                    <Link to="/details/$mediaType/$category/$name" params={{ mediaType, category: "creator", name: author.name }}>
+                        {author.name}
+                    </Link>
+                </Badge>
+            )}
+        </>
+    );
+};
+
+
+export const BooksUnderTitle = ({ media }: BooksDetailsProps) => {
+    const pageUnit = booksDefinition.progress.unit;
+
+    return (
+        <>
+            <MediaUnderItem icon={Calendar}>
+                {extractYear(media.releaseDate)}
+            </MediaUnderItem>
+            <MediaUnderItem icon={BookOpen}>
+                {media.pages} {pageUnit.plural}
+            </MediaUnderItem>
+        </>
+    );
+};
+
+
+export const BooksInfoGrid = ({ mediaType, media }: BooksDetailsProps) => {
+    const booksProgressUnit = booksDefinition.progress.unit;
+    const booksProgressTiming = booksDefinition.progress.timing;
+
+    return (
+        <>
+            <MediaInfoGridItem label="Authored By">
+                {media.authors && media.authors.length > 0 ?
+                    media.authors.slice(0, 3).map((author) =>
+                        <Link key={author.name} to="/details/$mediaType/$category/$name" params={{ mediaType, category: "creator", name: author.name }}>
+                            <div>{author.name}</div>
+                        </Link>
+                    )
+                    : DEFAULT_DASH_FALLBACK
+                }
+            </MediaInfoGridItem>
+            <MediaInfoGridItem label="Published By">
+                {media.publishers || DEFAULT_DASH_FALLBACK}
+            </MediaInfoGridItem>
+            <MediaInfoGridItem label="Release Date">
+                {extractYear(media.releaseDate)}
+            </MediaInfoGridItem>
+            <MediaInfoGridItem label="Language">
+                {media.language ? formatLocaleName(media.language, "language") : DEFAULT_DASH_FALLBACK}
+            </MediaInfoGridItem>
+            <MediaInfoGridItem label={`Total ${capitalize(booksProgressUnit.plural)}`}>
+                {media.pages} {booksProgressUnit.short}
+            </MediaInfoGridItem>
+            <MediaInfoGridItem label="Completion">
+                {formatMinutes(media.pages * booksProgressTiming.minutesPerUnit)}
+            </MediaInfoGridItem>
+        </>
+    );
+};

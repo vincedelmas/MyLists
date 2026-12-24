@@ -1,8 +1,8 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
-import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {CollectionEditor} from "@/lib/client/components/collections/CollectionEditor";
-import {useCreateCollectionMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
+import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
+import {CollectionEditor} from "@/client/components/collections/CollectionEditor";
+import {useCreateCollectionMutation} from "@/client/react-query/query-mutations/collections.mutations";
 
 
 export const Route = createFileRoute("/_main/_private/lists/collections/create")({

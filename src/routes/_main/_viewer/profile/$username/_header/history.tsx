@@ -1,19 +1,19 @@
 import {useState} from "react";
-import {simpleSearchSchema} from "@/lib/schemas/common.schema";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {simpleSearchSchema} from "@/shared/schemas/common.schema";
+import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Checkbox} from "@/lib/client/components/ui/checkbox";
+import {Checkbox} from "@/client/components/ui/checkbox";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {Payload} from "@/lib/client/components/general/Payload";
-import {DataTable} from "@/lib/client/components/general/DataTable";
-import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {allUpdatesOptions} from "@/lib/client/react-query/query-options";
-import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {TablePagination} from "@/lib/client/components/general/TablePagination";
-import {useDeleteAllUpdatesMutation} from "@/lib/client/react-query/query-mutations/user-media.mutations";
+import {Payload} from "@/client/components/general/Payload";
+import {DataTable} from "@/client/components/general/DataTable";
+import {MainThemeIcon} from "@/client/components/general/MainIcons";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {allUpdatesOptions} from "@/client/react-query/query-options";
+import {RelativeTime} from "@/client/components/general/RelativeTime";
+import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {TablePagination} from "@/client/components/general/TablePagination";
+import {useDeleteAllUpdatesMutation} from "@/client/react-query/query-mutations/user-media.mutations";
 import {ColumnDef, rowSelectionFeature, RowSelectionState, tableFeatures, useTable} from "@tanstack/react-table";
 
 

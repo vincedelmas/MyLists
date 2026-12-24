@@ -1,13 +1,13 @@
 import {useState} from "react";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {MailCheck, ShieldCheck, UserPlus} from "lucide-react";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {RegisterForm} from "@/lib/client/components/auth/RegisterForm";
-import {SocialAuthButtons} from "@/lib/client/components/auth/SocialAuthButtons";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {RegisterForm} from "@/client/components/auth/RegisterForm";
+import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
 import {createFileRoute, Link, useRouteContext, useSearch} from "@tanstack/react-router";
-import {InlineErrorContainer} from "@/lib/client/components/general/InlineErrorContainer";
-import {AuthState, getAuthState, getOAuthErrorMessage, isVerificationError} from "@/lib/utils/auth";
-import {EmailVerificationPanel, VerificationStatus} from "@/lib/client/components/auth/EmailVerificationPanel";
+import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
+import {AuthState, getAuthState, getOAuthErrorMessage, isVerificationError} from "@/shared/utils/auth";
+import {EmailVerificationPanel, VerificationStatus} from "@/client/components/auth/EmailVerificationPanel";
 
 
 export const Route = createFileRoute("/_main/_public/register")({

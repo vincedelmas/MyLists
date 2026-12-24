@@ -1,0 +1,17 @@
+import {getContainer} from "@/server/core/container";
+import {defineTask} from "@/server/tasks/define-task";
+import {IMPORT_RETENTION_DAYS} from "@/shared/utils/constants";
+
+
+export const deleteOldImportsTask = defineTask({
+    name: "delete-old-imports" as const,
+    description: `Delete finished import jobs older than ${IMPORT_RETENTION_DAYS} days`,
+    handler: async (ctx) => {
+        const container = await getContainer();
+        const importRepository = container.repositories.imports;
+
+        const deletedCount = await importRepository.deleteExpiredFinishedJobs();
+        ctx.metric("imports.deleted", deletedCount);
+        ctx.info(`Cleaned up ${deletedCount} expired import job${deletedCount === 1 ? "" : "s"}.`);
+    },
+});

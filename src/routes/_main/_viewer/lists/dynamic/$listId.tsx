@@ -1,19 +1,19 @@
 import {useState} from "react";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {Layers3, PencilLine, Pin} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {parseIntParam} from "@/lib/schemas/common.schema";
-import {formatNumber} from "@/lib/utils/formatting/number";
+import {parseIntParam} from "@/shared/schemas/common.schema";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {buttonVariants} from "@/lib/client/components/ui/button";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {validateDynamicListSearch} from "@/lib/schemas/dynamic-lists.schema";
-import {DynamicListView} from "@/lib/client/components/dynamic-lists/DynamicListView";
-import {DynamicListActions} from "@/lib/client/components/dynamic-lists/DynamicListActions";
-import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
-import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
+import {buttonVariants} from "@/client/components/ui/button";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
+import {validateDynamicListSearch} from "@/shared/schemas/dynamic-lists.schema";
+import {DynamicListView} from "@/client/components/dynamic-lists/DynamicListView";
+import {DynamicListActions} from "@/client/components/dynamic-lists/DynamicListActions";
+import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/client/components/lists/ShareListDialog";
+import {dynamicListFilterOptionsQuery, dynamicListOptions} from "@/client/react-query/query-options/dynamic-lists.options";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/dynamic/$listId")({

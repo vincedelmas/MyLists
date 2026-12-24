@@ -1,0 +1,113 @@
+import * as z from "zod";
+import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
+import {
+    HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
+    HIGHLIGHTED_MEDIA_TABS,
+    type HighlightedMediaTab,
+    PROFILE_MAX_HIGHLIGHTED_MEDIA,
+} from "@/shared/types/profile-custom.types";
+import {mediaCoverUpdateSchema, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
+
+
+export type GeneralSettings = z.infer<typeof generalSettingsSchema>;
+export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
+export type PasswordSettingsForm = z.infer<typeof passwordSettingsSchema>;
+export type ProfileCustomizationSettings = z.infer<typeof profileCustomizationSettingsSchema>;
+export type HighlightedMediaSettings = Pick<ProfileCustomizationSettings, HighlightedMediaTab>;
+export type HighlightedMediaTabConfig = HighlightedMediaSettings["overview"];
+export type HighlightedMediaRef = HighlightedMediaTabConfig["items"][number];
+
+
+const highlightedTabFieldSchema = z.object({
+    mode: z.enum(["random", "curated", "disabled"]),
+    items: z.array(z.object({
+        mediaId: z.number().int().positive(),
+        mediaType: z.enum(MediaType),
+    })).max(PROFILE_MAX_HIGHLIGHTED_MEDIA).default([]),
+    title: z.string().trim().max(50)
+        .transform((value) => value || HIGHLIGHTED_MEDIA_DEFAULT_TITLE)
+        .default(HIGHLIGHTED_MEDIA_DEFAULT_TITLE),
+}).default(() => ({
+    items: [],
+    mode: "random" as const,
+    title: HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
+}));
+
+export const profileCustomizationSettingsSchema = z.object({
+    overview: highlightedTabFieldSchema,
+    [MediaType.SERIES]: highlightedTabFieldSchema,
+    [MediaType.ANIME]: highlightedTabFieldSchema,
+    [MediaType.MOVIES]: highlightedTabFieldSchema,
+    [MediaType.BOOKS]: highlightedTabFieldSchema,
+    [MediaType.GAMES]: highlightedTabFieldSchema,
+    [MediaType.MANGA]: highlightedTabFieldSchema,
+    showContinue: z.boolean(),
+    showMediaOfYear: z.boolean(),
+}).superRefine((settings, ctx) => {
+    for (const tab of HIGHLIGHTED_MEDIA_TABS) {
+        const tabConfig = settings[tab];
+
+        if (tabConfig.mode === "curated" && tabConfig.items.length === 0) {
+            ctx.addIssue({
+                code: "custom",
+                path: [tab, "items"],
+                message: "Add at least 1 item or switch this tab back to Random or Disabled.",
+            });
+        }
+
+        if (tab !== "overview") {
+            tabConfig.items.forEach((item, index) => {
+                if (item.mediaType !== tab) {
+                    ctx.addIssue({
+                        code: "custom",
+                        path: [tab, "items", index, "mediaType"],
+                        message: "Items must match the media type of this tab.",
+                    });
+                }
+            });
+        }
+    }
+});
+
+export const generalSettingsSchema = z.object({
+    privacy: z.enum(PrivacyType),
+    profileImage: mediaCoverUpdateSchema.shape.imageFile,
+    backgroundImage: mediaCoverUpdateSchema.shape.imageFile,
+    username: usernameSchema,
+});
+
+export const mediaListSettingsSchema = z.object({
+    anime: z.boolean(),
+    games: z.boolean(),
+    manga: z.boolean(),
+    books: z.boolean(),
+    gridListView: z.boolean(),
+    hideAggregateRatings: z.boolean(),
+    ratingSystem: z.enum(RatingSystemType),
+    searchSelector: z.enum(ApiProviderType),
+    autoMoveCompletedTvToOnHold: z.boolean(),
+    releaseNotificationsEnabled: z.record(z.enum(MediaType), z.boolean()),
+});
+
+export const highlightedMediaSearchSchema = z.object({
+    activeOnly: z.boolean().optional(),
+    tab: z.enum(HIGHLIGHTED_MEDIA_TABS),
+    query: z.string().trim().min(2).max(100),
+});
+
+export const passwordSettingsSchema = z.object({
+    currentPassword: z.string().min(1, "Current password is required."),
+    newPassword: z.string()
+        .min(1, "Password is required.")
+        .min(PASSWORD_MIN_LENGTH, `The password is too short (${PASSWORD_MIN_LENGTH} min).`)
+        .max(PASSWORD_MAX_LENGTH, `The password is too long (${PASSWORD_MAX_LENGTH} max).`),
+    confirmNewPassword: z.string().min(1, "Please confirm your password."),
+}).refine((data) => data.newPassword === data.confirmNewPassword, {
+    error: "Passwords do not match.",
+    path: ["confirmNewPassword"],
+});
+
+export const deleteAccountSchema = z.object({
+    currentPassword: z.string().min(1, "Current password is required.").optional(),
+    confirmation: z.string().optional(),
+});

@@ -1,34 +1,34 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {captureEvent} from "@/lib/client/analytics";
-import {formatDate} from "@/lib/utils/formatting/date";
+import {useAuth} from "@/client/hooks/use-auth";
+import {captureEvent} from "@/client/utils/analytics";
+import {formatDate} from "@/shared/utils/formatting/date";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Button} from "@/lib/client/components/ui/button";
+import {Button} from "@/client/components/ui/button";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {ApiProviderType, MediaType} from "@/lib/utils/enums";
-import {ProviderSearchResult} from "@/lib/types/provider.types";
-import {Field, FieldError} from "@/lib/client/components/ui/field";
-import {ButtonGroup} from "@/lib/client/components/ui/button-group";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {navSearchOptions} from "@/lib/client/react-query/query-options";
+import {ApiProviderType, MediaType} from "@/shared/utils/enums";
+import {ProviderSearchResult} from "@/shared/types/provider.types";
+import {Field, FieldError} from "@/client/components/ui/field";
+import {ButtonGroup} from "@/client/components/ui/button-group";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {navSearchOptions} from "@/client/react-query/query-options";
 import {
     type AdvancedSearchFilters,
     cleanAdvancedSearchFilters,
     validateAdvancedSearch,
     validateGlobalSearch,
-} from "@/lib/schemas/search.schema";
-import {FormError} from "@/lib/client/components/forms/FormError";
-import {useSearchAnalytics} from "@/lib/client/hooks/use-search-analytics";
+} from "@/shared/schemas/search.schema";
+import {FormError} from "@/client/components/forms/FormError";
+import {useSearchAnalytics} from "@/client/hooks/use-search-analytics";
 import {Controller, FormProvider, useForm, useWatch} from "react-hook-form";
-import {MediaListGrid} from "@/lib/client/components/media/base/MediaListGrid";
-import {getSearchProviderItems} from "@/lib/client/components/navbar/navbar-search";
-import {getAdvancedSearchConfig} from "@/lib/client/components/media/media-config";
-import {MediaListIndicator} from "@/lib/client/components/media/base/MediaListIndicator";
-import {countAdvancedSearchFilters, hasSearchCriteria} from "@/lib/utils/media/advanced-search";
+import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
+import {getSearchProviderItems} from "@/client/components/navbar/navbar-search";
+import {getAdvancedSearchConfig} from "@/client/components/media/media-config";
+import {MediaListIndicator} from "@/client/components/media/base/MediaListIndicator";
+import {countAdvancedSearchFilters, hasSearchCriteria} from "@/shared/utils/media/advanced-search";
 import {ChevronLeft, ChevronRight, Database, PencilLine, ScanSearch, Search, SearchX} from "lucide-react";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
-import {MediaCard, MediaCardDetails, MediaCardFooter, MediaCardMeta, MediaCardTitle, MediaCardType} from "@/lib/client/components/media/base/MediaCard";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
+import {MediaCard, MediaCardDetails, MediaCardFooter, MediaCardMeta, MediaCardTitle, MediaCardType} from "@/client/components/media/base/MediaCard";
 
 
 export const Route = createFileRoute("/_main/_private/search")({

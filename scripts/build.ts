@@ -5,11 +5,11 @@ import {cp, mkdir, rm} from "node:fs/promises";
 
 const BINARY_ENTRY_SOURCE = `
 if (process.argv[2] === "--internal-sql-worker") {
-    await import("../src/lib/server/domain/mcp/sql-query/query-process.js");
+    await import("../src/server/mcp/sql-query/query-process.js");
 }
 else if (process.argv[2] === "cli") {
     process.argv.splice(2, 1);
-    await import("../src/cli/index");
+    await import("../src/server/cli/index");
 }
 else {
     const [{ startServer }, { default: handler }] = await Promise.all([

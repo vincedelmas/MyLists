@@ -1,16 +1,16 @@
-import {clientEnv} from "@/env/client";
+import {clientEnv} from "@/client/env";
 import {Copy, Plug, Unplug} from "lucide-react";
-import {Badge} from "@/lib/client/components/ui/badge";
-import {toast} from "@/lib/client/components/ui/toast";
+import {Badge} from "@/client/components/ui/badge";
+import {toast} from "@/client/components/ui/toast";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Button} from "@/lib/client/components/ui/button";
-import {Separator} from "@/lib/client/components/ui/separator";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
-import {connectedAppsOptions} from "@/lib/client/react-query/query-options/auth.options";
-import {useDisconnectAppMutation} from "@/lib/client/react-query/query-mutations/auth.mutations";
+import {Button} from "@/client/components/ui/button";
+import {Separator} from "@/client/components/ui/separator";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {SectionHeader} from "@/client/components/general/SectionHeader";
+import {connectedAppsOptions} from "@/client/react-query/query-options/auth.options";
+import {useDisconnectAppMutation} from "@/client/react-query/query-mutations/auth.mutations";
 
 
 const endpoint = new URL("/api/mcp", clientEnv.VITE_BASE_URL).href;

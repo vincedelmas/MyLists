@@ -1,10 +1,10 @@
 import {Archive} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {TaskArchive} from "@/lib/client/components/admin/tasks/TaskArchive";
-import {adminArchivedTasksOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {TaskArchive} from "@/client/components/admin/tasks/TaskArchive";
+import {adminArchivedTasksOptions} from "@/client/react-query/query-options/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/archived-tasks")({

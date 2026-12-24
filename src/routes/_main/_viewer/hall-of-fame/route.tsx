@@ -1,23 +1,23 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {HALL_OF_FAME_SORT_KEYS, hallOfFameSearchSchema} from "@/lib/schemas/stats.schema";
-import {capitalize} from "@/lib/utils/formatting/text";
+import {useAuth} from "@/client/hooks/use-auth";
+import {HALL_OF_FAME_SORT_KEYS, hallOfFameSearchSchema} from "@/shared/schemas/stats.schema";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {getThemeColor, getThemeIcon} from "@/lib/client/theme";
-import {HofCard} from "@/lib/client/components/hall-of-fame/HofCard";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {hallOfFameOptions} from "@/lib/client/react-query/query-options";
-import {HofRanking} from "@/lib/client/components/hall-of-fame/HofRanking";
-import {LockedContent} from "@/lib/client/components/general/LockedContent";
-import type {MediaType} from "@/lib/utils/enums";
-import {Field, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {getThemeColor, getThemeIcon} from "@/client/utils/theme";
+import {HofCard} from "@/client/components/hall-of-fame/HofCard";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {Pagination} from "@/client/components/general/Pagination";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {hallOfFameOptions} from "@/client/react-query/query-options";
+import {HofRanking} from "@/client/components/hall-of-fame/HofRanking";
+import {LockedContent} from "@/client/components/general/LockedContent";
+import type {MediaType} from "@/shared/utils/enums";
+import {Field, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {ChartNoAxesCombined, Gem, Star, Trophy, UserRound, UsersRound, UserX} from "lucide-react";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_viewer/hall-of-fame")({

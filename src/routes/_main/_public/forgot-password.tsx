@@ -1,15 +1,15 @@
 import {useState} from "react";
-import authClient from "@/lib/client/auth-client";
+import authClient from "@/client/utils/auth-client";
 import {FormProvider, useForm} from "react-hook-form";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {EMAIL_FIELD_RULES, handleServerFormErrors} from "@/lib/client/forms";
+import {EMAIL_FIELD_RULES, handleServerFormErrors} from "@/client/utils/forms";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {buttonVariants} from "@/lib/client/components/ui/button";
-import {FormError} from "@/lib/client/components/forms/FormError";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
-import {FormTextField} from "@/lib/client/components/forms/FormTextField";
-import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
+import {buttonVariants} from "@/client/components/ui/button";
+import {FormError} from "@/client/components/forms/FormError";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {FieldGroup, FieldSet} from "@/client/components/ui/field";
+import {FormTextField} from "@/client/components/forms/FormTextField";
+import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {ArrowLeft, KeyRound, Mail, MailCheck, ShieldCheck, TriangleAlert} from "lucide-react";
 
 

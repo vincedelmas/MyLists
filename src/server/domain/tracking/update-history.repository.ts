@@ -1,0 +1,312 @@
+import type {SimpleSearch} from "@/shared/schemas/common.schema";
+import {isDeepStrictEqual} from "node:util";
+import {alias} from "drizzle-orm/sqlite-core";
+import {paginate} from "@/server/database/pagination";
+import {dateFromUTCInput} from "@/shared/utils/formatting/date";
+import {LogUpdateParams} from "@/shared/types/user-updates.types";
+import {getDbClient} from "@/server/database/async-storage";
+import {MediaType, SocialState, UpdateType} from "@/shared/utils/enums";
+import {Actor, followFeedProfileVisibilityCondition} from "@/server/authorization";
+import {followers, user, userMediaSettings, userMediaUpdate} from "@/server/database/schema";
+import {and, count, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, SQL, sql} from "drizzle-orm";
+
+
+const BULK_IMPORT_GRACE_MONTHS = 2;
+const BULK_IMPORT_UPDATE_THRESHOLD = 200;
+
+const activeMediaSettingsJoin = and(
+    eq(userMediaSettings.userId, userMediaUpdate.userId),
+    eq(userMediaSettings.mediaType, userMediaUpdate.mediaType),
+    eq(userMediaSettings.active, true),
+);
+
+const selectUserUpdatesQuery = (userId: number, limit: number) => getDbClient()
+    .select({ ...getTableColumns(userMediaUpdate) })
+    .from(userMediaUpdate)
+    .innerJoin(userMediaSettings, activeMediaSettingsJoin)
+    .where(eq(userMediaUpdate.userId, userId))
+    .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
+    .limit(limit);
+
+
+export class UpdateHistoryRepository {
+    static readonly updateThresholdSec = 300;
+
+    static async getUserUpdates(userId: number, limit = 8) {
+        return selectUserUpdatesQuery(userId, limit);
+    }
+
+    static async getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
+        const search = filters.search ?? "";
+
+        const baseConditions: SQL[] = [];
+        if (userId !== undefined) {
+            baseConditions.push(
+                eq(userMediaUpdate.userId, userId),
+                inArray(
+                    userMediaUpdate.mediaType,
+                    getDbClient()
+                        .select({ mediaType: userMediaSettings.mediaType })
+                        .from(userMediaSettings)
+                        .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+                ),
+            );
+        }
+        if (search) baseConditions.push(like(userMediaUpdate.mediaName, `%${search}%`));
+
+        const queryItems = getDbClient()
+            .select({
+                ...(userId === undefined ? { username: user.name } : {}),
+                ...getTableColumns(userMediaUpdate),
+            })
+            .from(userMediaUpdate);
+
+        if (userId === undefined) {
+            queryItems.innerJoin(user, eq(userMediaUpdate.userId, user.id));
+        }
+
+        const { items, total } = await paginate({
+            page: filters.page,
+            perPage: filters.perPage,
+            getTotal: async () => {
+                return getDbClient()
+                    .select({ count: sql<number>`count()` })
+                    .from(userMediaUpdate)
+                    .where(baseConditions.length > 0 ? and(...baseConditions) : undefined)
+                    .get()?.count ?? 0;
+            },
+            getItems: ({ limit, offset }) => {
+                return queryItems
+                    .where(baseConditions.length > 0 ? and(...baseConditions) : undefined)
+                    .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
+                    .offset(offset)
+                    .limit(limit);
+            },
+        });
+
+        return { total, items };
+    }
+
+    static getUserMediaHistory(userId: number, mediaType: MediaType, mediaId: number) {
+        return getDbClient()
+            .select()
+            .from(userMediaUpdate)
+            .where(and(
+                eq(userMediaUpdate.userId, userId),
+                eq(userMediaUpdate.mediaType, mediaType),
+                eq(userMediaUpdate.mediaId, mediaId),
+            ))
+            .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id)).all();
+    }
+
+    static async getFollowsUpdates(profileOwnerId: number, actor: Actor, limit = 10) {
+        // Subquery: People that Profile Owner (User B) follows
+        const followedByB = getDbClient()
+            .select({ id: followers.followedId })
+            .from(followers)
+            .where(and(eq(followers.followerId, profileOwnerId), eq(followers.status, SocialState.ACCEPTED)));
+
+        return getDbClient()
+            .select({
+                username: user.name,
+                ...getTableColumns(userMediaUpdate),
+            })
+            .from(userMediaUpdate)
+            .innerJoin(user, eq(userMediaUpdate.userId, user.id))
+            .innerJoin(userMediaSettings, activeMediaSettingsJoin)
+            .where(and(
+                // Limit updates to people User B follows
+                inArray(userMediaUpdate.userId, followedByB),
+                followFeedProfileVisibilityCondition(actor),
+            ))
+            .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
+            .limit(limit);
+    }
+
+    static async mediaUpdateFingerprint({ mediaType, userId, excludeBulkImports }: { userId?: number, mediaType?: MediaType, excludeBulkImports?: boolean }) {
+        const conditions: SQL[] = [];
+        if (userId) conditions.push(eq(userMediaUpdate.userId, userId));
+        if (mediaType) conditions.push(eq(userMediaUpdate.mediaType, mediaType));
+
+        const likelyBulkMonths = excludeBulkImports ? this._likelyBulkImportUserMonths() : null;
+        if (likelyBulkMonths) conditions.push(isNull(likelyBulkMonths.userId));
+
+        const updatesQuery = getDbClient()
+            .select({
+                mediaId: userMediaUpdate.mediaId,
+                timestamp: userMediaUpdate.timestamp,
+                mediaName: userMediaUpdate.mediaName,
+                mediaType: userMediaUpdate.mediaType,
+                updateType: userMediaUpdate.updateType,
+            })
+            .from(userMediaUpdate)
+            .innerJoin(userMediaSettings, activeMediaSettingsJoin).$dynamic();
+
+        if (likelyBulkMonths) {
+            updatesQuery.leftJoin(likelyBulkMonths, and(
+                eq(userMediaUpdate.userId, likelyBulkMonths.userId),
+                eq(sql<string>`strftime('%Y-%m', ${userMediaUpdate.timestamp})`, likelyBulkMonths.monthBucket),
+            ));
+        }
+
+        const [result] = getDbClient().all<{
+            activeDays: number;
+            updateTypes: string;
+            mostTouched: string | null;
+            firstUpdateAt: string | null;
+        }>(sql`
+            WITH fingerprint_updates AS MATERIALIZED (
+                ${updatesQuery.where(and(...conditions)).getSQL()}
+            )
+            SELECT
+                MIN(timestamp) AS firstUpdateAt,
+                COUNT(DISTINCT date(timestamp)) AS activeDays,
+                (
+                    SELECT json_group_array(json_object('value', value, 'updateType', update_type))
+                    FROM (
+                        SELECT update_type, COUNT(*) AS value
+                        FROM fingerprint_updates
+                        GROUP BY update_type
+                        ORDER BY value DESC
+                    )
+                ) AS updateTypes,
+                (
+                    SELECT json_object('updates', COUNT(*), 'mediaId', media_id, 'mediaName', media_name, 'mediaType', media_type)
+                    FROM fingerprint_updates
+                    GROUP BY media_type, media_id, media_name
+                    ORDER BY COUNT(*) DESC
+                    LIMIT 1
+                ) AS mostTouched
+            FROM fingerprint_updates
+        `);
+
+        return {
+            activeDays: result.activeDays,
+            firstUpdateAt: result.firstUpdateAt,
+            updateTypes: JSON.parse(result.updateTypes) as { value: number; updateType: UpdateType }[],
+            mostTouched: result.mostTouched === null ? null : JSON.parse(result.mostTouched) as {
+                updates: number;
+                mediaId: number;
+                mediaName: string;
+                mediaType: MediaType;
+            },
+        };
+    }
+
+    static deleteUserUpdates(userId: number, updateIds: number[], returnData: boolean) {
+        getDbClient()
+            .delete(userMediaUpdate)
+            .where(and(eq(userMediaUpdate.userId, userId), inArray(userMediaUpdate.id, updateIds)))
+            .run();
+
+        if (returnData) {
+            return selectUserUpdatesQuery(userId, 6).all().at(-1) ?? null;
+        }
+    }
+
+    static deleteMediaUpdates(mediaType: MediaType, mediaIds: number[]) {
+        getDbClient()
+            .delete(userMediaUpdate)
+            .where(and(eq(userMediaUpdate.mediaType, mediaType), inArray(userMediaUpdate.mediaId, mediaIds))).run();
+    }
+
+    static deleteMediaUpdatesForUser(userId: number, mediaType: MediaType, mediaId: number) {
+        getDbClient()
+            .delete(userMediaUpdate)
+            .where(and(
+                eq(userMediaUpdate.userId, userId),
+                eq(userMediaUpdate.mediaType, mediaType),
+                eq(userMediaUpdate.mediaId, mediaId),
+            )).run();
+    }
+
+    static deleteRecentInitialAdd(userId: number, mediaType: MediaType, mediaId: number) {
+        const previousUpdate = getDbClient()
+            .select()
+            .from(userMediaUpdate)
+            .where(and(
+                eq(userMediaUpdate.userId, userId),
+                eq(userMediaUpdate.mediaId, mediaId),
+                eq(userMediaUpdate.mediaType, mediaType),
+                eq(userMediaUpdate.updateType, UpdateType.STATUS),
+            ))
+            .orderBy(desc(userMediaUpdate.timestamp))
+            .get();
+
+        if (!previousUpdate || previousUpdate.payload?.old_value !== null) return;
+
+        const elapsedSec = (Date.now() - dateFromUTCInput(previousUpdate.timestamp).getTime()) / 1000;
+        if (elapsedSec > this.updateThresholdSec) return;
+
+        getDbClient()
+            .delete(userMediaUpdate)
+            .where(eq(userMediaUpdate.id, previousUpdate.id)).run();
+    }
+
+    static logUpdate({ userId, mediaType, media, updateType, payload, timestamp }: LogUpdateParams) {
+        if (isDeepStrictEqual(payload.old_value, payload.new_value)) return;
+
+        const newUpdate = {
+            userId,
+            payload,
+            mediaType,
+            updateType,
+            mediaId: media.id,
+            mediaName: media.name,
+            ...(timestamp ? { timestamp } : {}),
+        };
+
+        const previousUpdate = getDbClient()
+            .select()
+            .from(userMediaUpdate).where(and(
+                eq(userMediaUpdate.userId, userId),
+                eq(userMediaUpdate.mediaId, media.id),
+                eq(userMediaUpdate.mediaType, mediaType),
+            ))
+            .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
+            .get();
+
+        if (previousUpdate?.updateType === updateType && !timestamp) {
+            const elapsedSec = (Date.now() - dateFromUTCInput(previousUpdate.timestamp).getTime()) / 1000;
+
+            const isProgress = [UpdateType.TV, UpdateType.PAGE, UpdateType.CHAPTER, UpdateType.PLAYTIME, UpdateType.REDO]
+                .some(type => type === updateType);
+
+            const continuous = previousUpdate.payload && isDeepStrictEqual(previousUpdate.payload.new_value, payload.old_value);
+
+            if (elapsedSec >= 0 && elapsedSec <= this.updateThresholdSec && (!isProgress || continuous)) {
+                if (isProgress) {
+                    newUpdate.payload = { ...payload, old_value: previousUpdate.payload!.old_value };
+                }
+                getDbClient()
+                    .delete(userMediaUpdate)
+                    .where(eq(userMediaUpdate.id, previousUpdate.id)).run();
+            }
+        }
+
+        if (!isDeepStrictEqual(newUpdate.payload.old_value, newUpdate.payload.new_value)) {
+            getDbClient()
+                .insert(userMediaUpdate)
+                .values(newUpdate).run();
+        }
+    }
+
+    private static _likelyBulkImportUserMonths() {
+        const bulkUpdate = alias(userMediaUpdate, "bulk_update");
+
+        return getDbClient()
+            .select({
+                userId: bulkUpdate.userId,
+                monthBucket: sql<string>`strftime('%Y-%m', ${bulkUpdate.timestamp})`.as("month_bucket"),
+            })
+            .from(bulkUpdate)
+            .innerJoin(user, eq(user.id, bulkUpdate.userId))
+            .where(and(
+                gte(bulkUpdate.timestamp, sql<string>`date(${user.createdAt}, 'start of month')`),
+                sql`${bulkUpdate.timestamp} < date(${user.createdAt}, 'start of month', '+' || ${BULK_IMPORT_GRACE_MONTHS} || ' months')`,
+            ))
+            .groupBy(bulkUpdate.userId, sql`strftime('%Y-%m', ${bulkUpdate.timestamp})`)
+            .having(gt(count(), BULK_IMPORT_UPDATE_THRESHOLD))
+            .as("likely_bulk_update_months");
+    }
+}

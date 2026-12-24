@@ -1,16 +1,16 @@
-import {formatDate} from "@/lib/utils/formatting/date";
-import {capitalize} from "@/lib/utils/formatting/text";
+import {formatDate} from "@/shared/utils/formatting/date";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {adminStatsRangeSchema, type AdminStatsRange} from "@/lib/schemas/admin.schema";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {adminStatsRangeSchema, type AdminStatsRange} from "@/shared/schemas/admin.schema";
 import {BarChart3, Flame, RefreshCw, Users} from "lucide-react";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {adminMediaRefreshOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {MediaRefreshUsers} from "@/lib/client/components/admin/media-refresh/MediaRefreshUsers";
-import {MediaRefreshCharts} from "@/lib/client/components/admin/media-refresh/MediaRefreshCharts";
-import {MediaRefreshHistory} from "@/lib/client/components/admin/media-refresh/MediaRefreshHistory";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
+import {adminMediaRefreshOptions} from "@/client/react-query/query-options/admin.options";
+import {MediaRefreshUsers} from "@/client/components/admin/media-refresh/MediaRefreshUsers";
+import {MediaRefreshCharts} from "@/client/components/admin/media-refresh/MediaRefreshCharts";
+import {MediaRefreshHistory} from "@/client/components/admin/media-refresh/MediaRefreshHistory";
 
 
 export const Route = createFileRoute("/_admin/admin/media-refresh")({

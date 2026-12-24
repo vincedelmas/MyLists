@@ -1,8 +1,8 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {searchValidator} from "@/lib/schemas/common.schema";
+import {searchValidator} from "@/shared/schemas/common.schema";
 import {createFileRoute, Outlet} from "@tanstack/react-router";
-import {profileHeaderOptions} from "@/lib/client/react-query/query-options";
-import {ProfileHeader} from "@/lib/client/components/user-profile/ProfileHeader";
+import {profileHeaderOptions} from "@/client/react-query/query-options";
+import {ProfileHeader} from "@/client/components/user-profile/ProfileHeader";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header")({

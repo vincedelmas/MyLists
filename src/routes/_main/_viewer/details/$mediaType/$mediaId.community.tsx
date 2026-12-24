@@ -1,14 +1,14 @@
 import {Activity} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {mediaTypeMediaIdSchema, parseRouteParams, simpleSearchSchema} from "@/lib/schemas/common.schema";
-import {mediaCommunityActivityOptions} from "@/lib/client/react-query/query-options";
-import {CommunityActivityList, CommunityActivityStats} from "@/lib/client/components/media/base/MediaCommunityActivity";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {Pagination} from "@/client/components/general/Pagination";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {mediaTypeMediaIdSchema, parseRouteParams, simpleSearchSchema} from "@/shared/schemas/common.schema";
+import {mediaCommunityActivityOptions} from "@/client/react-query/query-options";
+import {CommunityActivityList, CommunityActivityStats} from "@/client/components/media/base/MediaCommunityActivity";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$mediaId/community")({

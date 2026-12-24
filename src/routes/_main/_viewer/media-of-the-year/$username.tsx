@@ -1,10 +1,10 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {searchValidator} from "@/lib/schemas/common.schema";
-import {yearRecapInputSchema} from "@/lib/schemas/stats.schema";
-import {userMediaOfYearOptions} from "@/lib/client/react-query/query-options";
-import {MediaOfYearTimeline} from "@/lib/client/components/media-of-year/MediaOfYearTimeline";
+import {searchValidator} from "@/shared/schemas/common.schema";
+import {yearRecapInputSchema} from "@/shared/schemas/stats.schema";
+import {userMediaOfYearOptions} from "@/client/react-query/query-options";
+import {MediaOfYearTimeline} from "@/client/components/media-of-year/MediaOfYearTimeline";
 
 
 export const Route = createFileRoute("/_main/_viewer/media-of-the-year/$username")({

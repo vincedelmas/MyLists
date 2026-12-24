@@ -1,18 +1,18 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {Badge} from "@/lib/client/components/ui/badge";
+import {useAuth} from "@/client/hooks/use-auth";
+import {Badge} from "@/client/components/ui/badge";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {useConfirm} from "@/lib/client/hooks/use-confirm";
+import {useConfirm} from "@/client/hooks/use-confirm";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {Button, buttonVariants} from "@/lib/client/components/ui/button";
-import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
+import {MainThemeIcon} from "@/client/components/general/MainIcons";
+import {Button, buttonVariants} from "@/client/components/ui/button";
+import {RelativeTime} from "@/client/components/general/RelativeTime";
+import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {Copy, ExternalLink, Layers3, Link2, ListOrdered, Trash2} from "lucide-react";
-import {useRevokeSharedLinkMutation} from "@/lib/client/react-query/query-mutations/shared-links.mutations";
-import {buildShareUrl, copyUrlToClipboard, isSharedTargetPublic} from "@/lib/client/components/lists/ShareListDialog";
-import {ownSharedLinksOptions, type OwnSharedLinkItem} from "@/lib/client/react-query/query-options/shared-links.options";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
+import {useRevokeSharedLinkMutation} from "@/client/react-query/query-mutations/shared-links.mutations";
+import {buildShareUrl, copyUrlToClipboard, isSharedTargetPublic} from "@/client/components/lists/ShareListDialog";
+import {ownSharedLinksOptions, type OwnSharedLinkItem} from "@/client/react-query/query-options/shared-links.options";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/shared-links")({

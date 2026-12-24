@@ -1,8 +1,8 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {ArrowRight, List, MousePointer2, Settings} from "lucide-react";
-import {ProfileIcon} from "@/lib/client/components/general/ProfileIcon";
-import {ONBOARDING_PROFILE_NAME} from "@/lib/client/components/onboarding/onboarding-fixtures";
-import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/lib/client/components/onboarding/OnBoardingShared";
+import {ProfileIcon} from "@/client/components/general/ProfileIcon";
+import {ONBOARDING_PROFILE_NAME} from "@/client/components/onboarding/onboarding-fixtures";
+import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/activate-lists")({

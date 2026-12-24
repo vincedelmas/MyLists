@@ -1,9 +1,9 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {parseIntParam} from "@/lib/schemas/common.schema";
-import {validateDynamicListSearch} from "@/lib/schemas/dynamic-lists.schema";
-import {DynamicListEditor} from "@/lib/client/components/dynamic-lists/DynamicListEditor";
-import {dynamicListEditorOptions} from "@/lib/client/react-query/query-options/dynamic-lists.options";
+import {parseIntParam} from "@/shared/schemas/common.schema";
+import {validateDynamicListSearch} from "@/shared/schemas/dynamic-lists.schema";
+import {DynamicListEditor} from "@/client/components/dynamic-lists/DynamicListEditor";
+import {dynamicListEditorOptions} from "@/client/react-query/query-options/dynamic-lists.options";
 
 
 export const Route = createFileRoute("/_main/_private/lists/dynamic/$listId/edit")({

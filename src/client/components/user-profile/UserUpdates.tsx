@@ -1,0 +1,99 @@
+import {Activity} from "lucide-react";
+import {cn} from "@/client/utils/classnames";
+import {Link} from "@tanstack/react-router";
+import {useAuth} from "@/client/hooks/use-auth";
+import {UserUpdateType} from "@/client/react-query/query.options.types";
+import {buttonVariants} from "@/client/components/ui/button";
+import {UserUpdate} from "@/client/components/general/UserUpdate";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {Card, CardContent, CardHeader, CardTitle} from "@/client/components/ui/card";
+import {useDeleteProfileUpdateMutation} from "@/client/react-query/query-mutations/user-media.mutations";
+
+
+interface UserUpdatesProps {
+    username: string;
+    updates: (UserUpdateType & { username?: string | null })[];
+}
+
+
+export const UserUpdates = ({ username, updates }: UserUpdatesProps) => {
+    const { currentUser } = useAuth();
+    const deleteUpdatesMutation = useDeleteProfileUpdateMutation(username);
+
+    const deletingUpdateId = deleteUpdatesMutation.isPending
+        ? deleteUpdatesMutation.variables.data.updateIds[0]
+        : undefined;
+
+    const deleteUpdate = (updateId: number) => {
+        deleteUpdatesMutation.mutate({ data: { updateIds: [updateId], returnData: true } });
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Recent Feed</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                {updates.length === 0 ?
+                    <EmptyState
+                        icon={Activity}
+                        className="py-4"
+                        message="No recent feed found."
+                    />
+                    :
+                    <div className="flex flex-col gap-1">
+                        {updates.map((update) =>
+                            <UserUpdate
+                                key={update.id}
+                                update={update}
+                                onDelete={deleteUpdate}
+                                mediaIdBeingDeleted={deletingUpdateId}
+                                isPending={deleteUpdatesMutation.isPending}
+                                canDelete={(currentUser?.id === update.userId)}
+                            />
+                        )}
+                    </div>
+                }
+                {updates.length !== 0 &&
+                    <Link params={{ username }} to="/profile/$username/history" className={buttonVariants({ variant: "dashed" })}>
+                        View all Feed
+                    </Link>
+                }
+            </CardContent>
+        </Card>
+    );
+};
+
+
+export const FollowsUpdates = ({ updates }: Pick<UserUpdatesProps, "updates">) => {
+    return (
+        <Card className={cn("h-120", updates.length === 0 && "h-fit")}>
+            <CardHeader>
+                <CardTitle>
+                    Follows Recent Feed
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="overflow-y-auto scrollbar-thin">
+                <div className="pr-2">
+                    {updates.length === 0 ?
+                        <EmptyState
+                            icon={Activity}
+                            message="No follows feed found."
+                        />
+                        :
+                        <div className="flex flex-col gap-1 ">
+                            {updates.map((update) =>
+                                <UserUpdate
+                                    key={update.id}
+                                    update={update}
+                                    canDelete={false}
+                                    username={update.username}
+                                />
+                            )}
+                        </div>
+                    }
+                </div>
+            </CardContent>
+        </Card>
+    );
+};

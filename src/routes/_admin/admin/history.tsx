@@ -1,11 +1,11 @@
 import {History} from "lucide-react";
-import {adminSearchSchema} from "@/lib/schemas/admin.schema";
+import {adminSearchSchema} from "@/shared/schemas/admin.schema";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {adminAllUpdatesOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {UpdateHistoryTable} from "@/lib/client/components/admin/update-history/UpdateHistoryTable";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {adminAllUpdatesOptions} from "@/client/react-query/query-options/admin.options";
+import {UpdateHistoryTable} from "@/client/components/admin/update-history/UpdateHistoryTable";
 
 
 export const Route = createFileRoute("/_admin/admin/history")({

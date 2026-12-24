@@ -1,13 +1,13 @@
 import {useMutation} from "@tanstack/react-query";
 import {FormProvider, useForm} from "react-hook-form";
-import {handleServerFormErrors} from "@/lib/client/forms";
+import {handleServerFormErrors} from "@/client/utils/forms";
 import {createFileRoute, redirect} from "@tanstack/react-router";
-import {FormError} from "@/lib/client/components/forms/FormError";
-import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
-import {adminAuth, checkAdminAuth} from "@/lib/server/functions/admin";
-import {FormTextField} from "@/lib/client/components/forms/FormTextField";
-import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {FormError} from "@/client/components/forms/FormError";
+import {FieldGroup, FieldSet} from "@/client/components/ui/field";
+import {adminAuth, checkAdminAuth} from "@/server/functions/admin";
+import {FormTextField} from "@/client/components/forms/FormTextField";
+import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
+import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
 
 
 export const Route = createFileRoute("/_admin/admin/")({

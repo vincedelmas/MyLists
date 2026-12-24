@@ -1,0 +1,119 @@
+import * as z from "zod";
+import {createEnv} from "@t3-oss/env-core";
+
+
+const optionalNonEmptyString = z.string().trim().min(1).optional();
+
+
+export const serverEnv = createEnv({
+    server: {
+        // Application
+        VITE_BASE_URL: z.url().default(import.meta.env?.VITE_BASE_URL || "http://localhost:3000"),
+
+        // Database
+        DATABASE_URL: z.string().default("./instance/site.db"),
+
+        // Image/Cover Managements
+        UPLOADS_DIR_NAME: z.string().default("static"),
+        BASE_UPLOADS_LOCATION: z.string().default("./public/static/"),
+
+        // Admin Secrets
+        ADMIN_MAIL_USERNAME: z.email().optional(),
+        ADMIN_PASSWORD: z.string().min(8),
+        ADMIN_TOKEN_SECRET: z.string().min(20),
+        ADMIN_MAIL_PASSWORD: z.string().min(8).optional(),
+        ADMIN_TTL_COOKIE_MIN: z.coerce.number().int().positive().default(10),
+
+        // Redis
+        CACHE_TTL_MIN: z.coerce.number().int().positive().default(5),
+        REDIS_URL: z.url().default("redis://localhost:6379"),
+        REDIS_ENABLED: z.stringbool().default(false),
+
+        // Better-Auth
+        BETTER_AUTH_SECRET: z.string().min(20),
+
+        // OAuth2 Providers
+        GITHUB_CLIENT_ID: optionalNonEmptyString,
+        GITHUB_CLIENT_SECRET: optionalNonEmptyString,
+        GOOGLE_CLIENT_ID: optionalNonEmptyString,
+        GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
+
+        // ApiKeys
+        THEMOVIEDB_API_KEY: optionalNonEmptyString,
+        GOOGLE_BOOKS_API_KEY: optionalNonEmptyString,
+        MAL_CLIENT_ID: optionalNonEmptyString,
+        IGDB_CLIENT_ID: optionalNonEmptyString,
+        IGDB_CLIENT_SECRET: optionalNonEmptyString,
+    },
+    runtimeEnv: process.env,
+    emptyStringAsUndefined: true,
+    skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+});
+
+
+const optionalCredentialPairs = [
+    ["ADMIN_MAIL_USERNAME", "ADMIN_MAIL_PASSWORD"],
+    ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
+    ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    ["IGDB_CLIENT_ID", "IGDB_CLIENT_SECRET"],
+] as const;
+
+
+for (const [first, second] of optionalCredentialPairs) {
+    if (serverEnv[first] && !serverEnv[second]) {
+        throw new Error(`Invalid env config: ${second} is required when ${first} is set.`);
+    }
+    if (serverEnv[second] && !serverEnv[first]) {
+        throw new Error(`Invalid env config: ${first} is required when ${second} is set.`);
+    }
+}
+
+
+const optionalIntegrations = [
+    {
+        feature: "Email registration, password reset, and mail delivery",
+        envVars: ["ADMIN_MAIL_USERNAME", "ADMIN_MAIL_PASSWORD"],
+    },
+    {
+        feature: "GitHub sign-in",
+        envVars: ["GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET"],
+    },
+    {
+        feature: "Google sign-in",
+        envVars: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    },
+    {
+        feature: "Movie, Series, and Anime provider (TMDB)",
+        envVars: ["THEMOVIEDB_API_KEY"],
+    },
+    {
+        feature: "Game provider (IGDB)",
+        envVars: ["IGDB_CLIENT_ID", "IGDB_CLIENT_SECRET"],
+    },
+    {
+        feature: "Manga provider and anime genre enrichment (MyAnimeList)",
+        envVars: ["MAL_CLIENT_ID"],
+    },
+    {
+        feature: "Book provider (Google Books)",
+        envVars: ["GOOGLE_BOOKS_API_KEY"],
+    },
+] as const satisfies ReadonlyArray<{
+    feature: string;
+    envVars: ReadonlyArray<keyof typeof serverEnv>;
+}>;
+
+
+type OptionalIntegrationEnvVar = typeof optionalIntegrations[number]["envVars"][number];
+type OptionalIntegrationEnv = Partial<Pick<typeof serverEnv, OptionalIntegrationEnvVar>>;
+
+
+export const getDisabledOptionalIntegrations = (env: OptionalIntegrationEnv) => {
+    return optionalIntegrations.flatMap(({ feature, envVars }) => {
+        const missingEnvVars = envVars.filter((envVar) => !env[envVar]);
+
+        return missingEnvVars.length > 0
+            ? [{ feature, missingEnvVars }]
+            : [];
+    });
+};

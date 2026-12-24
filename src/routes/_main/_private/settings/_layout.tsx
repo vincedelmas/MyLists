@@ -1,9 +1,9 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {buttonVariants} from "@/lib/client/components/ui/button";
+import {useAuth} from "@/client/hooks/use-auth";
+import {buttonVariants} from "@/client/components/ui/button";
 import {createFileRoute, Link, Outlet} from "@tanstack/react-router";
 import {ArrowUpRight, BookOpenCheck, Settings2} from "lucide-react";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {SETTINGS_NAV_GROUPS} from "@/lib/client/components/user-settings/settings-nav";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {SETTINGS_NAV_GROUPS} from "@/client/components/user-settings/settings-nav";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout")({

@@ -1,9 +1,9 @@
-import {clientEnv} from "@/env/client";
+import {clientEnv} from "@/client/env";
 import {FaGithub} from "react-icons/fa";
-import {addSeo, addSeoLinks} from "@/lib/client/seo";
+import {addSeo, addSeoLinks} from "@/client/utils/seo";
 import {createFileRoute} from "@tanstack/react-router";
-import {buttonVariants} from "@/lib/client/components/ui/button";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
+import {buttonVariants} from "@/client/components/ui/button";
+import {PageHeader} from "@/client/components/general/PageHeader";
 import {CircleUserRound, Code2, Database, ExternalLink, Info, Mail, Palette} from "lucide-react";
 
 

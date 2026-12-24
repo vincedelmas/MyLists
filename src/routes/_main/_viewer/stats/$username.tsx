@@ -1,22 +1,22 @@
-import {MediaType} from "@/lib/utils/enums";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {MediaType} from "@/shared/utils/enums";
+import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {capitalize} from "@/lib/utils/formatting/text";
-import {formatHours} from "@/lib/utils/formatting/number";
-import {InactiveMediaTypeError} from "@/lib/utils/error-classes";
-import {StatsActiveTab, statsActiveTabSchema} from "@/lib/schemas/stats.schema";
-import {YearRecapReleaseStatus} from "@/lib/types/year-recap.types";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
+import {capitalize} from "@/shared/utils/formatting/text";
+import {formatHours} from "@/shared/utils/formatting/number";
+import {InactiveMediaTypeError} from "@/shared/utils/error-classes";
+import {StatsActiveTab, statsActiveTabSchema} from "@/shared/schemas/stats.schema";
+import {YearRecapReleaseStatus} from "@/shared/types/year-recap.types";
+import {PageHeader} from "@/client/components/general/PageHeader";
 import {createFileRoute, Link, redirect} from "@tanstack/react-router";
-import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {TabNav, TabItem} from "@/lib/client/components/general/TabNav";
+import {InfoPopover} from "@/client/components/general/InfoPopover";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {TabNav, TabItem} from "@/client/components/general/TabNav";
 import {CalendarRange, ChartNoAxesColumnIncreasing, Clock3} from "lucide-react";
-import {DashboardContent} from "@/lib/client/components/media-stats/DashboardContent";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
-import {YearRecapDashboard} from "@/lib/client/components/year-recap/YearRecapDashboard";
-import {userStatsOptions, yearRecapOptions, yearRecapReleasesOptions} from "@/lib/client/react-query/query-options";
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/lib/client/components/ui/select";
+import {DashboardContent} from "@/client/components/media-stats/DashboardContent";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
+import {YearRecapDashboard} from "@/client/components/year-recap/YearRecapDashboard";
+import {userStatsOptions, yearRecapOptions, yearRecapReleasesOptions} from "@/client/react-query/query-options";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_viewer/stats/$username")({

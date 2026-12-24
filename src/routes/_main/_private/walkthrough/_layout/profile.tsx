@@ -1,17 +1,17 @@
 import {useState} from "react";
-import {MediaType} from "@/lib/utils/enums";
+import {MediaType} from "@/shared/utils/enums";
 import {createFileRoute} from "@tanstack/react-router";
-import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {Activity, ArrowUp10, Award, LayoutGrid, User} from "lucide-react";
-import {OverviewTab} from "@/lib/client/components/user-profile/OverviewTab";
-import {MediaLevels} from "@/lib/client/components/user-profile/MediaLevels";
-import {MediaStatsTab} from "@/lib/client/components/user-profile/MediaStatsTab";
-import {AchievementsCard} from "@/lib/client/components/user-profile/AchievementCard";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
-import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/lib/client/components/ui/tabs";
-import {FollowsUpdates, UserUpdates} from "@/lib/client/components/user-profile/UserUpdates";
-import {ONBOARDING_PROFILE_NAME, onboardingProfileFixture} from "@/lib/client/components/onboarding/onboarding-fixtures";
-import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/lib/client/components/onboarding/OnBoardingShared";
+import {OverviewTab} from "@/client/components/user-profile/OverviewTab";
+import {MediaLevels} from "@/client/components/user-profile/MediaLevels";
+import {MediaStatsTab} from "@/client/components/user-profile/MediaStatsTab";
+import {AchievementsCard} from "@/client/components/user-profile/AchievementCard";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
+import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
+import {FollowsUpdates, UserUpdates} from "@/client/components/user-profile/UserUpdates";
+import {ONBOARDING_PROFILE_NAME, onboardingProfileFixture} from "@/client/components/onboarding/onboarding-fixtures";
+import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/profile")({

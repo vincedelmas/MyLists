@@ -1,8 +1,8 @@
 import {FileText, ShieldCheck} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
-import {addSeo, addSeoLinks} from "@/lib/client/seo";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {useClientAchievement} from "@/lib/client/achievements/achievement-toasts";
+import {addSeo, addSeoLinks} from "@/client/utils/seo";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {useClientAchievement} from "@/client/utils/achievement-toasts";
 
 
 export const Route = createFileRoute("/_main/_universal/privacy-policy")({

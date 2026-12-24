@@ -1,11 +1,11 @@
 import {Upload} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {adminSearchSchema} from "@/lib/schemas/admin.schema";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {ImportDirectory} from "@/lib/client/components/admin/imports/ImportDirectory";
-import {adminImportsOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {adminSearchSchema} from "@/shared/schemas/admin.schema";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {ImportDirectory} from "@/client/components/admin/imports/ImportDirectory";
+import {adminImportsOptions} from "@/client/react-query/query-options/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/imports")({

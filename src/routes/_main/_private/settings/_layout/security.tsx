@@ -1,25 +1,25 @@
 import {useState} from "react";
 import {Trash2} from "lucide-react";
-import authClient from "@/lib/client/auth-client";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import authClient from "@/client/utils/auth-client";
+import {useAuth} from "@/client/hooks/use-auth";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
-import {Badge} from "@/lib/client/components/ui/badge";
+import {Badge} from "@/client/components/ui/badge";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Button} from "@/lib/client/components/ui/button";
-import {handleServerFormErrors} from "@/lib/client/forms";
-import {Separator} from "@/lib/client/components/ui/separator";
-import {FormError} from "@/lib/client/components/forms/FormError";
-import {FieldGroup, FieldSet} from "@/lib/client/components/ui/field";
-import {FormTextField} from "@/lib/client/components/forms/FormTextField";
-import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
-import {accountSecurityOptions} from "@/lib/client/react-query/query-options";
-import {FormSubmitButton} from "@/lib/client/components/forms/FormSubmitButton";
-import {DeleteAccountForm, passwordSettingsSchema} from "@/lib/schemas/user-settings.schema";
-import {Card, CardDescription, CardFooter, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
-import {useDeleteAccountMutation, usePasswordSettingsMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/lib/client/components/ui/dialog";
+import {Button} from "@/client/components/ui/button";
+import {handleServerFormErrors} from "@/client/utils/forms";
+import {Separator} from "@/client/components/ui/separator";
+import {FormError} from "@/client/components/forms/FormError";
+import {FieldGroup, FieldSet} from "@/client/components/ui/field";
+import {FormTextField} from "@/client/components/forms/FormTextField";
+import {SectionHeader} from "@/client/components/general/SectionHeader";
+import {accountSecurityOptions} from "@/client/react-query/query-options";
+import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
+import {DeleteAccountForm, passwordSettingsSchema} from "@/shared/schemas/user-settings.schema";
+import {Card, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
+import {useDeleteAccountMutation, usePasswordSettingsMutation} from "@/client/react-query/query-mutations/user.mutations";
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/security")({

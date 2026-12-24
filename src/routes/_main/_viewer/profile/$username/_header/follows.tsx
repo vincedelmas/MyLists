@@ -1,8 +1,8 @@
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {simpleSearchSchema} from "@/lib/schemas/common.schema";
-import {followsOptions} from "@/lib/client/react-query/query-options";
-import {SocialConnectionsList} from "@/lib/client/components/user-profile/SocialConnectionsList";
+import {simpleSearchSchema} from "@/shared/schemas/common.schema";
+import {followsOptions} from "@/client/react-query/query-options";
+import {SocialConnectionsList} from "@/client/components/user-profile/SocialConnectionsList";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/follows")({

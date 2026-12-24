@@ -1,9 +1,9 @@
 # Repository Guidelines
 
-- Generic and shared helpers live in `/src/lib/utils`, grouped by concern where useful (for example `formatting`, `media`, and `stats`).
-- Server infrastructure lives in `/src/lib/server/core`; frontend presentation and browser
-  integrations live in `/src/lib/client`.
-- Shared media definitions own media characteristics and allowed statuses; server definitions own persistence, ingestion, and editable-field
+- Generic and shared helpers live in `/src/shared/utils`, grouped by concern where useful (for example `formatting`, `media`, and `stats`).
+- Server infrastructure lives in `/src/server/core`; frontend presentation and browser
+  integrations live in `/src/client`.
+- Shared media definitions live in `/src/shared/media-definitions` and own media characteristics and allowed statuses; server definitions live in `/src/server/media-definitions` and own persistence, ingestion, and editable-field
   policy.
 - Keep tests beside their modules and use direct imports when moving code; do not leave forwarding modules at the old paths.
 - Do not build the project unless explicitly asked.

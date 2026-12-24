@@ -1,22 +1,22 @@
-import {clientEnv} from "@/env/client";
-import {ImportJobStatus} from "@/lib/utils/enums";
+import {clientEnv} from "@/client/env";
+import {ImportJobStatus} from "@/shared/utils/enums";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Button} from "@/lib/client/components/ui/button";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {formatDateTime} from "@/lib/utils/formatting/date";
+import {Button} from "@/client/components/ui/button";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {formatDateTime} from "@/shared/utils/formatting/date";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {Separator} from "@/lib/client/components/ui/separator";
+import {Separator} from "@/client/components/ui/separator";
 import {ArrowRight, ExternalLink, Trash2} from "lucide-react";
-import {RelativeTime} from "@/lib/client/components/general/RelativeTime";
-import {formatImportSource, isImportJobActive} from "@/lib/utils/imports";
-import {Progress, ProgressLabel} from "@/lib/client/components/ui/progress";
-import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
-import {ImportUploadForm} from "@/lib/client/components/imports/ImportUploadForm";
-import {ImportStatusBadge} from "@/lib/client/components/imports/ImportStatusBadge";
-import {allUserJobsOptions} from "@/lib/client/react-query/query-options/imports.options";
-import {useConfirmDeleteImportJob} from "@/lib/client/react-query/query-mutations/imports.mutations";
-import {IMPORT_CONVERTER_ISSUES_URL, IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/lib/utils/constants";
-import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/lib/client/components/ui/card";
+import {RelativeTime} from "@/client/components/general/RelativeTime";
+import {formatImportSource, isImportJobActive} from "@/shared/utils/imports";
+import {Progress, ProgressLabel} from "@/client/components/ui/progress";
+import {SectionHeader} from "@/client/components/general/SectionHeader";
+import {ImportUploadForm} from "@/client/components/imports/ImportUploadForm";
+import {ImportStatusBadge} from "@/client/components/imports/ImportStatusBadge";
+import {allUserJobsOptions} from "@/client/react-query/query-options/imports.options";
+import {useConfirmDeleteImportJob} from "@/client/react-query/query-mutations/imports.mutations";
+import {IMPORT_CONVERTER_ISSUES_URL, IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/shared/utils/constants";
+import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports/")({

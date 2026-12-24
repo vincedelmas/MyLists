@@ -1,10 +1,10 @@
 import {PanelLeftIcon} from "lucide-react";
-import {Button} from "@/lib/client/components/ui/button";
+import {Button} from "@/client/components/ui/button";
 import {useEffect, useEffectEvent, useState} from "react";
-import {useBreakpoint} from "@/lib/client/hooks/use-breakpoint";
-import {AdminSidebar} from "@/lib/client/components/admin/AdminSidebar";
+import {useBreakpoint} from "@/client/hooks/use-breakpoint";
+import {AdminSidebar} from "@/client/components/admin/AdminSidebar";
 import {createFileRoute, notFound, Outlet} from "@tanstack/react-router";
-import {AuthSessionSync} from "@/lib/client/components/general/AuthSessionSync";
+import {AuthSessionSync} from "@/client/components/general/AuthSessionSync";
 
 
 export const Route = createFileRoute("/_admin")({

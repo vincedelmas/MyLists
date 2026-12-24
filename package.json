@@ -16,13 +16,13 @@
         "test": "bun run --bun vitest run",
         "preview": "bun --bun vite preview",
         "dev": "bun --bun vite dev --port 3000",
-        "cli": "bun --env-file=.env src/cli/index.ts",
+        "cli": "bun --env-file=.env src/server/cli/index.ts",
         "test:e2e": "bun --no-env-file scripts/e2e/run.ts",
-        "email": "email dev -d src/lib/client/components/emails",
+        "email": "email dev -d src/server/core/mail/templates",
         "routes:generate": "bun --no-env-file scripts/generate-routes.ts",
         "new:db": "mkdir -p instance && bun run cli -- migrate && bun run cli -- seed-achievements",
         "dev:user": "bun run cli -- create-user --email browser@example.invalid --password BrowserDevPassword! --username browserdev --role user",
-        "auth:generate": "bunx --bun auth@1.7.30 generate --yes --config src/lib/server/core/auth.ts --output src/lib/server/database/schema/auth.schema.ts"
+        "auth:generate": "bunx --bun auth@1.7.30 generate --yes --config src/server/core/auth/auth.ts --output src/server/database/schema/auth.schema.ts"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",

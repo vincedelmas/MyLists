@@ -1,9 +1,9 @@
 import {Terminal} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {adminLogFilesOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {RuntimeLogBrowser} from "@/lib/client/components/admin/runtime-logs/RuntimeLogBrowser";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {adminLogFilesOptions} from "@/client/react-query/query-options/admin.options";
+import {RuntimeLogBrowser} from "@/client/components/admin/runtime-logs/RuntimeLogBrowser";
 
 
 export const Route = createFileRoute("/_admin/admin/error-logs")({

@@ -1,23 +1,23 @@
-import {MediaType} from "@/lib/utils/enums";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {listsSearchSchema} from "@/lib/schemas/media-lists.schema";
+import {MediaType} from "@/shared/utils/enums";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {listsSearchSchema} from "@/shared/schemas/media-lists.schema";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {buttonVariants} from "@/lib/client/components/ui/button";
+import {buttonVariants} from "@/client/components/ui/button";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {Pagination} from "@/client/components/general/Pagination";
+import {InfoPopover} from "@/client/components/general/InfoPopover";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {Layers3, LibraryBig, ListOrdered, LockKeyhole, Plus} from "lucide-react";
-import {CollectionCard} from "@/lib/client/components/collections/CollectionCard";
-import {DynamicListCard} from "@/lib/client/components/dynamic-lists/DynamicListCard";
-import {TrackingListsSection} from "@/lib/client/components/lists/TrackingListsSection";
-import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
-import {listsCollectionsOptions, userListViewsOptions} from "@/lib/client/react-query/query-options/lists.options";
+import {CollectionCard} from "@/client/components/collections/CollectionCard";
+import {DynamicListCard} from "@/client/components/dynamic-lists/DynamicListCard";
+import {TrackingListsSection} from "@/client/components/lists/TrackingListsSection";
+import {createMediaSelectItems} from "@/client/components/general/media-type-options";
+import {Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
+import {listsCollectionsOptions, userListViewsOptions} from "@/client/react-query/query-options/lists.options";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/$username")({

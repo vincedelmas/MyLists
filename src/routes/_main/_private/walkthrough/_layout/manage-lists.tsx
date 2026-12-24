@@ -1,9 +1,9 @@
-import {MediaType} from "@/lib/utils/enums";
+import {MediaType} from "@/shared/utils/enums";
 import {createFileRoute} from "@tanstack/react-router";
-import {Button} from "@/lib/client/components/ui/button";
-import {Header} from "@/lib/client/components/media/base/Header";
-import {MediaListItem} from "@/lib/client/components/media/base/MediaListItem";
-import {onboardingListPagination, onboardingMovieFixture} from "@/lib/client/components/onboarding/onboarding-fixtures";
+import {Button} from "@/client/components/ui/button";
+import {Header} from "@/client/components/media/base/Header";
+import {MediaListItem} from "@/client/components/media/base/MediaListItem";
+import {onboardingListPagination, onboardingMovieFixture} from "@/client/components/onboarding/onboarding-fixtures";
 import {AlertTriangle, Bookmark, Grid2X2, ListFilter, Play, Plus, PlusCircle, Search, Settings2, Star, Users} from "lucide-react";
 import {
     OnboardingContainer,
@@ -13,7 +13,7 @@ import {
     OnboardingNote,
     OnboardingSection,
     OnboardingSubSection
-} from "@/lib/client/components/onboarding/OnBoardingShared";
+} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/manage-lists")({

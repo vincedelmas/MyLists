@@ -1,17 +1,17 @@
-import {MediaType} from "@/lib/utils/enums";
+import {MediaType} from "@/shared/utils/enums";
 import {Flame, TrendingUp} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {compareDateInputs} from "@/lib/utils/formatting/date";
-import {TrendGrid} from "@/lib/client/components/trends/TrendGrid";
-import {TrendHero} from "@/lib/client/components/trends/TrendHero";
-import {TabNav} from "@/lib/client/components/general/TabNav";
-import {trendsOptions} from "@/lib/client/react-query/query-options";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {activeTabSearch} from "@/lib/schemas/common.schema";
-import {TREND_MEDIA_TYPES} from "@/lib/schemas/search.schema";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
+import {compareDateInputs} from "@/shared/utils/formatting/date";
+import {TrendGrid} from "@/client/components/trends/TrendGrid";
+import {TrendHero} from "@/client/components/trends/TrendHero";
+import {TabNav} from "@/client/components/general/TabNav";
+import {trendsOptions} from "@/client/react-query/query-options";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {activeTabSearch} from "@/shared/schemas/common.schema";
+import {TREND_MEDIA_TYPES} from "@/shared/schemas/search.schema";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/trends")({

@@ -1,0 +1,104 @@
+import {MediaType} from "@/shared/utils/enums";
+import {paginate} from "@/server/database/pagination";
+import {booksAuthors} from "@/server/database/schema";
+import {getDbClient} from "@/server/database/async-storage";
+import {and, asc, count, eq, inArray, like, sql} from "drizzle-orm";
+import type {SimpleSearch} from "@/shared/schemas/common.schema";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+
+
+export class AdminCoversRepository {
+    static async getMissingCovers({ mediaType, search, ...pagination }: SimpleSearch) {
+        const db = getDbClient();
+        const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;
+
+        const queries = mediaTypes.map(mt => {
+            const { mediaTable } = getServerMediaDefinition(mt).repository.tables;
+
+            return db
+                .select({
+                    name: mediaTable.name,
+                    mediaId: mediaTable.id,
+                    releaseDate: mediaTable.releaseDate,
+                    mediaType: sql<MediaType>`${mt}`.as("media_type"),
+                }).from(mediaTable)
+                .where(and(
+                    eq(mediaTable.imageCover, "default.jpg"),
+                    search ? like(mediaTable.name, `%${search}%`) : undefined,
+                )).$dynamic();
+        });
+
+        const [firstQuery, ...otherQueries] = queries;
+
+        for (const query of otherQueries) {
+            void firstQuery.unionAll(query);
+        }
+
+        const missing = firstQuery.as("missing_covers");
+
+        return paginate({
+            ...pagination,
+            getTotal: () => db
+                .select({ total: count() })
+                .from(missing)
+                .get()!.total,
+            getItems: async ({ limit, offset }) => {
+                const items = db
+                    .select()
+                    .from(missing)
+                    .orderBy(sql`${missing.name} collate nocase`, asc(missing.mediaType), asc(missing.mediaId))
+                    .limit(limit)
+                    .offset(offset)
+                    .all();
+
+                const authorsByBookId = new Map<number, string | null>();
+                const bookIds = items.filter((item) => item.mediaType === MediaType.BOOKS).map((item) => item.mediaId);
+
+                if (bookIds.length > 0) {
+                    const authorRows = db
+                        .select({
+                            mediaId: booksAuthors.mediaId,
+                            names: sql<string | null>`group_concat(${booksAuthors.name}, ', ')`,
+                        }).from(booksAuthors)
+                        .where(inArray(booksAuthors.mediaId, bookIds))
+                        .groupBy(booksAuthors.mediaId)
+                        .all();
+
+                    for (const row of authorRows) {
+                        authorsByBookId.set(row.mediaId, row.names);
+                    }
+                }
+
+                return items.map((item) => ({
+                    name: item.name,
+                    mediaId: item.mediaId,
+                    mediaType: item.mediaType,
+                    releaseDate: item.releaseDate,
+                    authors: item.mediaType === MediaType.BOOKS ? (authorsByBookId.get(item.mediaId) ?? null) : null,
+                }));
+            },
+        });
+    }
+
+    static hasMissingCover(mediaType: MediaType, mediaId: number) {
+        const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+
+        return !!getDbClient()
+            .select({ id: mediaTable.id })
+            .from(mediaTable)
+            .where(and(eq(mediaTable.id, mediaId), eq(mediaTable.imageCover, "default.jpg")))
+            .get();
+    }
+
+    static updateMissingCover(mediaType: MediaType, mediaId: number, imageCover: string) {
+        const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+
+        return getDbClient()
+            .update(mediaTable)
+            .set({ imageCover })
+            .where(and(eq(mediaTable.id, mediaId), eq(mediaTable.imageCover, "default.jpg")))
+            .returning({ id: mediaTable.id })
+            .get();
+    }
+}

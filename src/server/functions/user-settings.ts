@@ -1,0 +1,231 @@
+import {APIError} from "better-auth/api";
+import {auth} from "@/server/core/auth/auth";
+import {MediaType} from "@/shared/utils/enums";
+import {user} from "@/server/database/schema";
+import {createServerFn} from "@tanstack/react-start";
+import {getRequest} from "@tanstack/react-start/server";
+import {getContainer} from "@/server/core/container";
+import {ValidationError} from "@/shared/utils/error-classes";
+import {clearAdminCookie} from "@/server/core/auth/admin-auth";
+import {getUserStatsCacheKey} from "@/server/core/cache/cache-keys";
+import {withTransaction} from "@/server/database/async-storage";
+import {saveUploadedImage} from "@/server/core/images/image-saver";
+import {requiredAuthMiddleware} from "@/server/middlewares/authentication";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {formatMyListsJsonExport} from "@/server/domain/imports/mylists-format";
+import {mediaTypeSchema} from "@/shared/schemas/common.schema";
+import {
+    deleteAccountSchema,
+    DeleteAccountForm,
+    generalSettingsSchema,
+    highlightedMediaSearchSchema,
+    mediaListSettingsSchema,
+    PasswordSettingsForm,
+    passwordSettingsSchema,
+    profileCustomizationSettingsSchema,
+} from "@/shared/schemas/user-settings.schema";
+
+
+export const postGeneralSettings = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .validator((data) => generalSettingsSchema.parse(data instanceof FormData ? Object.fromEntries(data.entries()) : data))
+    .handler(async ({ data, context: { currentUser } }) => {
+        const accountService = await getContainer().then((c) => c.services.account);
+        const updatesToApply: Partial<typeof user.$inferInsert> = { privacy: data.privacy };
+
+        if (data.username !== currentUser.name.trim()) {
+            accountService.findUserByName(data.username);
+            updatesToApply.name = data.username;
+        }
+
+        if (data.profileImage) {
+            const profileImageName = await saveUploadedImage({
+                file: data.profileImage,
+                dirSaveName: "profile-covers",
+                resize: { width: 300, height: 300 },
+            });
+            updatesToApply.image = profileImageName;
+        }
+
+        if (data.backgroundImage) {
+            const backgroundImageName = await saveUploadedImage({
+                file: data.backgroundImage,
+                dirSaveName: "profile-back-covers",
+                resize: { height: 256 },
+            });
+            updatesToApply.backgroundImage = backgroundImageName;
+        }
+
+        accountService.updateUserSettings(currentUser.id, updatesToApply);
+    });
+
+
+export const postMediaListSettings = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .validator(mediaListSettingsSchema)
+    .handler(async ({ data, context: { currentUser } }) => {
+        const container = await getContainer();
+        const accountService = container.services.account;
+        const statsService = container.services.stats;
+
+        const toUpdateInUserStats: Partial<Record<MediaType, boolean>> = {
+            anime: data.anime,
+            games: data.games,
+            books: data.books,
+            manga: data.manga,
+        }
+
+        const toUpdateInUser = {
+            ratingSystem: data.ratingSystem,
+            gridListView: data.gridListView,
+            searchSelector: data.searchSelector,
+            hideAggregateRatings: data.hideAggregateRatings,
+            autoMoveCompletedTvToOnHold: data.autoMoveCompletedTvToOnHold,
+        }
+
+        const { enabledMediaTypes, disabledMediaTypes } = withTransaction(() => {
+            accountService.updateUserSettings(currentUser.id, toUpdateInUser);
+            return statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, data.releaseNotificationsEnabled);
+        });
+
+        // Re compute user's overview stats
+        await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"));
+
+        const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+            enabledMediaTypes,
+            disabledMediaTypes,
+            type: "media-settings-changed",
+        });
+
+        return { unlockedAchievements };
+    });
+
+
+export const getProfileCustomSettings = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const profileService = await getContainer().then((c) => c.services.profile);
+
+        const [previews, settings, showContinue, showMediaOfYear] = await Promise.all([
+            profileService.resolveHighlightedMedia(currentUser.id),
+            profileService.getHighlightedMediaSettings(currentUser.id),
+            profileService.getContinueVisibility(currentUser.id),
+            profileService.getMediaOfYearVisibility(currentUser.id),
+        ]);
+
+        return { previews, settings: { ...settings, showContinue, showMediaOfYear } };
+    });
+
+
+export const getProfileCustomSearch = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .validator(highlightedMediaSearchSchema)
+    .handler(async ({ data, context: { currentUser } }) => {
+        const profileService = await getContainer().then((c) => c.services.profile);
+        return profileService.searchHighlightedMedia(currentUser.id, data.tab, data.query, data.activeOnly);
+    });
+
+
+export const postProfileCustomSettings = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .validator(profileCustomizationSettingsSchema)
+    .handler(async ({ data, context: { currentUser } }) => {
+        const profileService = await getContainer().then((c) => c.services.profile);
+        return profileService.saveProfileCustomSettings(currentUser.id, data);
+    });
+
+
+export const getDownloadListAsCSV = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .validator(mediaTypeSchema)
+    .handler(async ({ data: { mediaType }, context: { currentUser } }) => {
+        const container = await getContainer();
+        const mediaService = container.registries.mediaService.get(mediaType);
+        return mediaService.exportMediaList(currentUser.id);
+    });
+
+
+export const getExportAllListsAsJson = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const container = await getContainer();
+        const lists = await Promise.all(
+            ALL_MEDIA_TYPES.map((mediaType) => container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id)),
+        );
+
+        return formatMyListsJsonExport(lists.flat());
+    });
+
+
+export const postPasswordSettings = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .validator(passwordSettingsSchema)
+    .handler(async ({ data: { newPassword, currentPassword } }) => {
+        try {
+            await auth.api.changePassword({
+                headers: getRequest().headers,
+                body: { newPassword, currentPassword, revokeOtherSessions: true },
+            });
+        }
+        catch (error) {
+            if (!(error instanceof APIError) || error.body?.code !== "INVALID_PASSWORD") {
+                throw error;
+            }
+
+            throw new ValidationError<PasswordSettingsForm>("currentPassword", "Current password incorrect");
+        }
+    });
+
+
+export const getAccountSecurity = createServerFn({ method: "GET" })
+    .middleware([requiredAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const accountService = await getContainer().then((c) => c.services.account);
+        return accountService.getAccountSecurity(currentUser.id);
+    });
+
+
+export const postDeleteUserAccount = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .validator(deleteAccountSchema)
+    .handler(async ({ data: { currentPassword, confirmation }, context: { currentUser } }) => {
+        const accountService = await getContainer().then((c) => c.services.account);
+        const { hasPassword, providers } = accountService.getAccountSecurity(currentUser.id);
+
+        if (hasPassword || providers.length === 0) {
+            if (!currentPassword) {
+                throw new ValidationError<Pick<PasswordSettingsForm, "currentPassword">>("currentPassword", "Current password is required");
+            }
+            try {
+                await auth.api.verifyPassword({
+                    headers: getRequest().headers,
+                    body: { password: currentPassword },
+                });
+            }
+            catch (error) {
+                if (!(error instanceof APIError) || error.body?.code !== "INVALID_PASSWORD") {
+                    throw error;
+                }
+
+                throw new ValidationError<Pick<PasswordSettingsForm, "currentPassword">>("currentPassword", "Current password incorrect");
+            }
+        }
+
+        if (!hasPassword && providers.length > 0 && confirmation !== "DELETE") {
+            throw new ValidationError<DeleteAccountForm>("confirmation", 'Type DELETE to confirm account deletion.');
+        }
+
+        const result = accountService.deleteUserAccount({ userId: currentUser.id, type: "manual" });
+
+        clearAdminCookie();
+
+        return result;
+    });
+
+
+export const postUpdateFeatureFlag = createServerFn({ method: "POST" })
+    .middleware([requiredAuthMiddleware])
+    .handler(async ({ context: { currentUser } }) => {
+        const accountService = await getContainer().then((c) => c.services.account);
+        return accountService.updateFeatureFlag(currentUser.id);
+    });

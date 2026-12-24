@@ -1,11 +1,11 @@
 import {ImageOff} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {simpleSearchSchema} from "@/lib/schemas/common.schema";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {adminMissingCoversOptions} from "@/lib/client/react-query/query-options/admin.options";
-import {MissingCoverDirectory} from "@/lib/client/components/admin/missing-covers/MissingCoverDirectory";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {simpleSearchSchema} from "@/shared/schemas/common.schema";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {adminMissingCoversOptions} from "@/client/react-query/query-options/admin.options";
+import {MissingCoverDirectory} from "@/client/components/admin/missing-covers/MissingCoverDirectory";
 
 
 export const Route = createFileRoute("/_admin/admin/missing-covers")({

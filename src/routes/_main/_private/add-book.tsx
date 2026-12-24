@@ -1,12 +1,12 @@
-import {MediaType} from "@/lib/utils/enums";
+import {MediaType} from "@/shared/utils/enums";
 import {Library, PencilLine} from "lucide-react";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
-import {searchValidator} from "@/lib/schemas/common.schema";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {resolveMediaTypeActive} from "@/lib/utils/media/list-activation";
-import {BooksManualEntryForm} from "@/lib/client/components/media/books/BooksManualEntryForm";
-import {DisabledMediaListNotice} from "@/lib/client/components/media/base/DisabledMediaListNotice";
+import {searchValidator} from "@/shared/schemas/common.schema";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
+import {BooksManualEntryForm} from "@/client/components/media/books/BooksManualEntryForm";
+import {DisabledMediaListNotice} from "@/client/components/media/base/DisabledMediaListNotice";
 
 
 export const Route = createFileRoute("/_main/_private/add-book")({

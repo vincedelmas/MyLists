@@ -1,6 +1,6 @@
-import {mediaTypeApiIdSchema, parseRouteParams} from "@/lib/schemas/common.schema";
+import {mediaTypeApiIdSchema, parseRouteParams} from "@/shared/schemas/common.schema";
 import {createFileRoute, redirect} from "@tanstack/react-router";
-import {mediaExternalOptions} from "@/lib/client/react-query/query-options";
+import {mediaExternalOptions} from "@/client/react-query/query-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/external/$apiId")({

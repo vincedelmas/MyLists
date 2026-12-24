@@ -2,11 +2,11 @@ import {join} from "node:path";
 import Database from "bun:sqlite";
 import {movies, password, users} from "./data";
 import {hashPassword} from "better-auth/crypto";
-import {MediaType, Status} from "@/lib/utils/enums";
-import * as schema from "@/lib/server/database/schema";
-import {getMediaDefinition} from "@/lib/media-definitions/definition.registry";
-import {createDrizzleClient, migrateDatabase} from "@/lib/server/database/sqlite";
-import {getServerMediaDefinition} from "@/lib/media-definitions/definition.registry.server";
+import {MediaType, Status} from "@/shared/utils/enums";
+import * as schema from "@/server/database/schema";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
+import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 
 
 // This script can reset data only in test runner temp dir

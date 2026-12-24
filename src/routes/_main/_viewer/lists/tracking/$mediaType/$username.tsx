@@ -1,21 +1,21 @@
 import {Tag} from "lucide-react";
 import {useEffect, useState} from "react";
-import {isMediaType} from "@/lib/schemas/common.schema";
-import {getThemeColor} from "@/lib/client/theme";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {isMediaType} from "@/shared/schemas/common.schema";
+import {getThemeColor} from "@/client/utils/theme";
+import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {capitalize} from "@/lib/utils/formatting/text";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
-import {calculateMediaLevel} from "@/lib/utils/media/level";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {TagsDialog} from "@/lib/client/components/media/base/TagsDialog";
-import {validateMediaListSearch} from "@/lib/schemas/media-lists.schema";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {TrackingListView} from "@/lib/client/components/lists/TrackingListView";
-import {DropdownMenuGroup, DropdownMenuItem} from "@/lib/client/components/ui/dropdown-menu";
-import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/lib/client/react-query/query-options";
-import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
+import {calculateMediaLevel} from "@/shared/utils/media/level";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {TagsDialog} from "@/client/components/media/base/TagsDialog";
+import {validateMediaListSearch} from "@/shared/schemas/media-lists.schema";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
+import {TrackingListView} from "@/client/components/lists/TrackingListView";
+import {DropdownMenuGroup, DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
+import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/client/react-query/query-options";
+import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/client/components/lists/ShareListDialog";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$username")({

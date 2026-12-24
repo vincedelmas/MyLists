@@ -1,6 +1,6 @@
 import {createFileRoute} from "@tanstack/react-router";
 import {Award, LayoutGrid, Popcorn, TrendingUp, Trophy} from "lucide-react";
-import {OnboardingContainer, OnboardingFeatureCard, OnboardingGrid, OnboardingNote, OnboardingSection} from "@/lib/client/components/onboarding/OnBoardingShared";
+import {OnboardingContainer, OnboardingFeatureCard, OnboardingGrid, OnboardingNote, OnboardingSection} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/and-more")({

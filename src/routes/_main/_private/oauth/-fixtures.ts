@@ -1,7 +1,7 @@
 import {eq} from "drizzle-orm";
-import {db} from "@/lib/server/database/db";
+import {db} from "@/server/database/db";
 import {movies, users} from "../../../../../scripts/e2e/data";
-import {moviesList, followers, user} from "@/lib/server/database/schema";
+import {moviesList, followers, user} from "@/server/database/schema";
 
 
 if (!process.env.MYLISTS_E2E_DIR) throw new Error("Use bun run test:e2e.");

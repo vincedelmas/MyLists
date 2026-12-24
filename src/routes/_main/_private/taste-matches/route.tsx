@@ -1,23 +1,23 @@
-import {cn} from "@/lib/utils/classnames";
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {Label} from "@/lib/client/components/ui/label";
+import {cn} from "@/client/utils/classnames";
+import {useAuth} from "@/client/hooks/use-auth";
+import {Label} from "@/client/components/ui/label";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {tasteMatchesSearchSchema} from "@/lib/schemas/social.schema";
+import {tasteMatchesSearchSchema} from "@/shared/schemas/social.schema";
 import {HeartHandshake, UsersRound} from "lucide-react";
-import {Switch} from "@/lib/client/components/ui/switch";
-import {formatNumber} from "@/lib/utils/formatting/number";
+import {Switch} from "@/client/components/ui/switch";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {TabNav} from "@/lib/client/components/general/TabNav";
-import {EmptyState} from "@/lib/client/components/general/EmptyState";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
-import {SearchInput} from "@/lib/client/components/general/SearchInput";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
-import {tasteMatchesOptions} from "@/lib/client/react-query/query-options";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
-import {FeaturedTasteMatch, TasteMatchCard} from "@/lib/client/components/taste-matches/TasteMatchCard";
+import {TabNav} from "@/client/components/general/TabNav";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {Pagination} from "@/client/components/general/Pagination";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import {SearchInput} from "@/client/components/general/SearchInput";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {FilterSelect} from "@/client/components/general/FilterSelect";
+import {tasteMatchesOptions} from "@/client/react-query/query-options";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
+import {FeaturedTasteMatch, TasteMatchCard} from "@/client/components/taste-matches/TasteMatchCard";
 
 
 export const Route = createFileRoute("/_main/_private/taste-matches")({

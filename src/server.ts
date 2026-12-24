@@ -1,7 +1,7 @@
-import {db} from "@/lib/server/database/db";
-import {logger} from "@/lib/server/core/logger";
-import {closeRedisConnection} from "@/lib/server/core/redis-client";
-import {installProcessErrorHandlers} from "@/lib/server/core/process-errors";
+import {db} from "@/server/database/db";
+import {logger} from "@/server/core/logger";
+import {closeRedisConnection} from "@/server/core/cache/redis-client";
+import {installProcessErrorHandlers} from "@/server/core/process-errors";
 import {createServerEntry, createStartHandler, defaultStreamHandler} from "@tanstack/react-start/server";
 
 

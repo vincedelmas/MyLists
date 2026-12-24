@@ -1,30 +1,30 @@
 import {useEffect, useRef, useState} from "react";
-import {useAuth} from "@/lib/client/hooks/use-auth";
-import {Badge} from "@/lib/client/components/ui/badge";
-import {formatNumber} from "@/lib/utils/formatting/number";
+import {useAuth} from "@/client/hooks/use-auth";
+import {Badge} from "@/client/components/ui/badge";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {ArrowLeft, Copy, Heart, Layers3, Pin} from "lucide-react";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {PrivacyIcon} from "@/lib/client/components/general/MainIcons";
-import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
-import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {LoadingButton} from "@/lib/client/components/general/LoadingButton";
-import {postRecordCollectionView} from "@/lib/server/functions/collections";
-import {CollectionView} from "@/lib/client/components/collections/CollectionView";
-import {CollectionStats} from "@/lib/client/components/collections/CollectionStats";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {PrivacyIcon} from "@/client/components/general/MainIcons";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {postRecordCollectionView} from "@/server/functions/collections";
+import {CollectionView} from "@/client/components/collections/CollectionView";
+import {CollectionStats} from "@/client/components/collections/CollectionStats";
 import {useMutation, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
-import {CollectionActions} from "@/lib/client/components/collections/CollectionActions";
-import {validateCollectionBrowseSearch} from "@/lib/schemas/collections.schema";
-import {parseIntParam} from "@/lib/schemas/common.schema";
-import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/lib/client/components/lists/ShareListDialog";
-import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
+import {CollectionActions} from "@/client/components/collections/CollectionActions";
+import {validateCollectionBrowseSearch} from "@/shared/schemas/collections.schema";
+import {parseIntParam} from "@/shared/schemas/common.schema";
+import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/client/components/lists/ShareListDialog";
+import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/client/react-query/query-mutations/collections.mutations";
 import {
     collectionDetailsReadOptions,
     collectionDetailsReadQueryKey,
     collectionFilterOptionsQuery,
     collectionFilterOptionsQueryKey,
-} from "@/lib/client/react-query/query-options";
+} from "@/client/react-query/query-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/collections/$collectionId")({

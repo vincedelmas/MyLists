@@ -1,34 +1,34 @@
 import {useState} from "react";
-import {cn} from "@/lib/utils/classnames";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {cn} from "@/client/utils/classnames";
+import {useAuth} from "@/client/hooks/use-auth";
 import {zodResolver} from "@hookform/resolvers/zod";
-import {toItemKey} from "@/lib/utils/media/item-key";
-import {toast} from "@/lib/client/components/ui/toast";
-import {Badge} from "@/lib/client/components/ui/badge";
+import {toItemKey} from "@/shared/utils/media/item-key";
+import {toast} from "@/client/components/ui/toast";
+import {Badge} from "@/client/components/ui/badge";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {handleServerFormErrors} from "@/lib/client/forms";
-import {FieldSet} from "@/lib/client/components/ui/field";
-import {TabNav} from "@/lib/client/components/general/TabNav";
-import {Separator} from "@/lib/client/components/ui/separator";
-import {profileCustomizationSettingsSchema} from "@/lib/schemas/user-settings.schema";
-import {FormError} from "@/lib/client/components/forms/FormError";
-import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
-import {SectionHeader} from "@/lib/client/components/general/SectionHeader";
-import {profileCustomOptions} from "@/lib/client/react-query/query-options";
-import {FormSwitchField} from "@/lib/client/components/forms/FormSwitchField";
+import {handleServerFormErrors} from "@/client/utils/forms";
+import {FieldSet} from "@/client/components/ui/field";
+import {TabNav} from "@/client/components/general/TabNav";
+import {Separator} from "@/client/components/ui/separator";
+import {profileCustomizationSettingsSchema} from "@/shared/schemas/user-settings.schema";
+import {FormError} from "@/client/components/forms/FormError";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import {SectionHeader} from "@/client/components/general/SectionHeader";
+import {profileCustomOptions} from "@/client/react-query/query-options";
+import {FormSwitchField} from "@/client/components/forms/FormSwitchField";
 import {type FieldErrors, FormProvider, useForm, useWatch} from "react-hook-form";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
-import {TabCustomContent} from "@/lib/client/components/user-settings/TabCustomContent";
-import {SettingsUnsavedBar} from "@/lib/client/components/user-settings/SettingsUnsavedBar";
-import {useProfileCustomMutation} from "@/lib/client/react-query/query-mutations/user.mutations";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
+import {TabCustomContent} from "@/client/components/user-settings/TabCustomContent";
+import {SettingsUnsavedBar} from "@/client/components/user-settings/SettingsUnsavedBar";
+import {useProfileCustomMutation} from "@/client/react-query/query-mutations/user.mutations";
 import {
     HIGHLIGHTED_MEDIA_TABS,
     HighlightedMediaResolvedItem,
     HighlightedMediaTab,
     PROFILE_MAX_HIGHLIGHTED_MEDIA,
     ProfileCustomizationSettings,
-} from "@/lib/types/profile-custom.types";
+} from "@/shared/types/profile-custom.types";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/showcase")({

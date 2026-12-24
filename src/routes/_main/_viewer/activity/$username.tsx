@@ -1,8 +1,8 @@
 import {createFileRoute} from "@tanstack/react-router";
-import {formatMonth} from "@/lib/utils/formatting/date";
-import {validateMonthlyActivitySearch} from "@/lib/schemas/activity.schema";
-import {MonthlyActivityContent} from "@/lib/client/components/activity/MonthlyActivityContent";
-import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/lib/client/react-query/query-options";
+import {formatMonth} from "@/shared/utils/formatting/date";
+import {validateMonthlyActivitySearch} from "@/shared/schemas/activity.schema";
+import {MonthlyActivityContent} from "@/client/components/activity/MonthlyActivityContent";
+import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/client/react-query/query-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/activity/$username")({

@@ -1,7 +1,7 @@
 import {createFileRoute} from "@tanstack/react-router";
-import {SearchBar} from "@/lib/client/components/navbar/SearchBar";
+import {SearchBar} from "@/client/components/navbar/SearchBar";
 import {ArrowDown, Search, TriangleAlert} from "lucide-react";
-import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/lib/client/components/onboarding/OnBoardingShared";
+import {OnboardingContainer, OnboardingDemoBox, OnboardingNote, OnboardingSection, OnboardingSubSection} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/search-media")({

@@ -1,10 +1,10 @@
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {Card, CardContent} from "@/lib/client/components/ui/card";
-import {MediaType, RatingSystemType, Status} from "@/lib/utils/enums";
-import {Button, buttonVariants} from "@/lib/client/components/ui/button";
-import {UserMediaDetails} from "@/lib/client/components/media/base/UserMediaDetails";
+import {Card, CardContent} from "@/client/components/ui/card";
+import {MediaType, RatingSystemType, Status} from "@/shared/utils/enums";
+import {Button, buttonVariants} from "@/client/components/ui/button";
+import {UserMediaDetails} from "@/client/components/media/base/UserMediaDetails";
 import {ExternalLink, Heart, List, MessageCircle, Plus, RotateCcw, Star, Tags} from "lucide-react";
-import {onboardingAddMediaFixture} from "@/lib/client/components/onboarding/onboarding-fixtures";
+import {onboardingAddMediaFixture} from "@/client/components/onboarding/onboarding-fixtures";
 import {
     OnboardingContainer,
     OnboardingDemoBox,
@@ -13,7 +13,7 @@ import {
     OnboardingNote,
     OnboardingSection,
     OnboardingSubSection
-} from "@/lib/client/components/onboarding/OnBoardingShared";
+} from "@/client/components/onboarding/OnBoardingShared";
 
 
 export const Route = createFileRoute("/_main/_private/walkthrough/_layout/add-media")({

@@ -1,20 +1,20 @@
 import {useRef} from "react";
 import {Award} from "lucide-react";
-import {AchievementCategory} from "@/lib/utils/enums";
+import {AchievementCategory} from "@/shared/utils/enums";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {activeTabSearch} from "@/lib/schemas/common.schema";
-import type {AchPageData} from "@/lib/types/query.options.types";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {achievementOptions} from "@/lib/client/react-query/query-options";
-import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/lib/types/profile-custom.types";
-import {AchievementList} from "@/lib/client/components/achievements/AchievementList";
-import {AchievementSummary} from "@/lib/client/components/achievements/AchievementSummary";
-import {AchievementToolbar} from "@/lib/client/components/achievements/AchievementToolbar";
-import {AchievementCategoryTabs} from "@/lib/client/components/achievements/AchievementCategoryTabs";
-import {type AchievementCategoryFilter, useAchievementsPage} from "@/lib/client/components/achievements/use-achievements-page";
+import {activeTabSearch} from "@/shared/schemas/common.schema";
+import type {AchPageData} from "@/client/react-query/query.options.types";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {Pagination} from "@/client/components/general/Pagination";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {achievementOptions} from "@/client/react-query/query-options";
+import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
+import {AchievementList} from "@/client/components/achievements/AchievementList";
+import {AchievementSummary} from "@/client/components/achievements/AchievementSummary";
+import {AchievementToolbar} from "@/client/components/achievements/AchievementToolbar";
+import {AchievementCategoryTabs} from "@/client/components/achievements/AchievementCategoryTabs";
+import {type AchievementCategoryFilter, useAchievementsPage} from "@/client/components/achievements/use-achievements-page";
 
 
 export const Route = createFileRoute("/_main/_viewer/achievements/$username")({

@@ -2,16 +2,16 @@
 import React from "react";
 import appCSS from "@/styles.css?url";
 import {QueryClient} from "@tanstack/react-query";
-import {addSeo, addSeoLinks} from "@/lib/client/seo";
-import {Toaster} from "@/lib/client/components/ui/toast";
-import {Navbar} from "@/lib/client/components/navbar/Navbar";
-import {useNProgress} from "@/lib/client/hooks/use-nprogress";
-import {NotFound} from "@/lib/client/components/general/NotFound";
+import {addSeo, addSeoLinks} from "@/client/utils/seo";
+import {Toaster} from "@/client/components/ui/toast";
+import {Navbar} from "@/client/components/navbar/Navbar";
+import {useNProgress} from "@/client/hooks/use-nprogress";
+import {NotFound} from "@/client/components/general/NotFound";
 import {ReactQueryDevtools} from "@tanstack/react-query-devtools";
-import {MobileNavigation} from "@/lib/client/components/navbar/MobileNavigation";
-import {AppShellSkeleton} from "@/lib/client/components/general/AppShellSkeleton";
-import {ConfirmDialogHost} from "@/lib/client/components/confirm/ConfirmDialogHost";
-import {authMethodsOptions, authOptions} from "@/lib/client/react-query/query-options";
+import {MobileNavigation} from "@/client/components/navbar/MobileNavigation";
+import {AppShellSkeleton} from "@/client/components/general/AppShellSkeleton";
+import {ConfirmDialogHost} from "@/client/components/general/ConfirmDialogHost";
+import {authMethodsOptions, authOptions} from "@/client/react-query/query-options";
 import {ClientOnly, createRootRouteWithContext, HeadContent, Outlet, Scripts} from "@tanstack/react-router";
 
 

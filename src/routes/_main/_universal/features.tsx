@@ -1,12 +1,12 @@
 import {JSX} from "react";
-import {ApiProviderType} from "@/lib/utils/enums";
-import {addSeo, addSeoLinks} from "@/lib/client/seo";
-import {Button} from "@/lib/client/components/ui/button";
-import {IMPORT_CONVERTER_URL} from "@/lib/utils/constants";
+import {ApiProviderType} from "@/shared/utils/enums";
+import {addSeo, addSeoLinks} from "@/client/utils/seo";
+import {Button} from "@/client/components/ui/button";
+import {IMPORT_CONVERTER_URL} from "@/shared/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {MEDIA_OF_YEAR_MAX_ITEMS} from "@/lib/types/media-of-year.types";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
+import {MEDIA_OF_YEAR_MAX_ITEMS} from "@/shared/types/media-of-year.types";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
 import {
     Activity,
     BadgePlus,

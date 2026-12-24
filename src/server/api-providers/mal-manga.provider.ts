@@ -1,0 +1,49 @@
+import {MalApi} from "@/server/api-providers/api";
+import {FormattedError} from "@/shared/utils/error-classes";
+import {MangaRepository} from "@/server/domain/media/manga";
+import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
+import {UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";
+import {malTransformer} from "@/server/api-providers/transformers/mal.transformer";
+import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
+
+
+export const createMalMangaProvider = (mal: MalApi): ExternalMediaProvider<UpsertMangaWithDetails> => {
+    const transformOptions = {
+        ...mangaServerDefinition.identity,
+        maxAuthors: mangaServerDefinition.ingestion.limits.authors,
+    };
+
+    return {
+        async search(query, page = 1) {
+            const raw = await mal.searchManga(query, page);
+            return malTransformer.transformSearchResults(raw, transformOptions);
+        },
+        
+        async getDetails(apiId) {
+            const raw = await mal.getMangaDetails(Number(apiId));
+            return malTransformer.transformDetailsResults(raw, transformOptions);
+        },
+    };
+};
+
+
+export const createMangaIngestionService = (repository: MangaRepository, provider: ExternalMediaProvider<UpsertMangaWithDetails>) => {
+    return createMediaIngestionService({
+        provider,
+        repository,
+        refreshCandidates: {
+            getCandidateApiIds: () => {
+                return repository.getMediaIdsToBeRefreshed();
+            },
+        },
+        refreshPolicy: {
+            shouldAbortBulkRefresh: (reason) => {
+                if (!(reason instanceof FormattedError)) return false;
+
+                const statusCode = reason?.args?.statusCode ?? 200;
+                return statusCode === 401 || statusCode === 403 || statusCode === 429 || (statusCode >= 500 && statusCode < 600);
+            },
+        },
+    });
+};

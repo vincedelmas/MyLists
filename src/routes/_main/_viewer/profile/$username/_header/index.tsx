@@ -1,22 +1,22 @@
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
-import {activeTabSearch} from "@/lib/schemas/common.schema";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {activeTabSearch} from "@/shared/schemas/common.schema";
+import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {TabNav} from "@/lib/client/components/general/TabNav";
-import {getActiveMediaTypes} from "@/lib/utils/media/list-activation";
-import {MediaLevels} from "@/lib/client/components/user-profile/MediaLevels";
-import {OverviewTab} from "@/lib/client/components/user-profile/OverviewTab";
-import {MediaStatsTab} from "@/lib/client/components/user-profile/MediaStatsTab";
-import {ProfileFollows} from "@/lib/client/components/user-profile/ProfileFollows";
-import {OnboardingModal} from "@/lib/client/components/user-profile/OnboardingModal";
-import {AchievementsCard} from "@/lib/client/components/user-profile/AchievementCard";
-import {createMediaTabItems} from "@/lib/client/components/general/media-type-options";
-import {continueOptions} from "@/lib/client/react-query/query-options/continue.options";
-import {ProfilePortalGrid} from "@/lib/client/components/user-profile/ProfilePortalGrid";
-import {FollowsUpdates, UserUpdates} from "@/lib/client/components/user-profile/UserUpdates";
-import {profilePinsOptions} from "@/lib/client/react-query/query-options/profile-pins.options";
-import {profileOptions, profileRecentFeedOptions, profileSummaryOptions} from "@/lib/client/react-query/query-options";
+import {TabNav} from "@/client/components/general/TabNav";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import {MediaLevels} from "@/client/components/user-profile/MediaLevels";
+import {OverviewTab} from "@/client/components/user-profile/OverviewTab";
+import {MediaStatsTab} from "@/client/components/user-profile/MediaStatsTab";
+import {ProfileFollows} from "@/client/components/user-profile/ProfileFollows";
+import {OnboardingModal} from "@/client/components/user-profile/OnboardingModal";
+import {AchievementsCard} from "@/client/components/user-profile/AchievementCard";
+import {createMediaTabItems} from "@/client/components/general/media-type-options";
+import {continueOptions} from "@/client/react-query/query-options/continue.options";
+import {ProfilePortalGrid} from "@/client/components/user-profile/ProfilePortalGrid";
+import {FollowsUpdates, UserUpdates} from "@/client/components/user-profile/UserUpdates";
+import {profilePinsOptions} from "@/client/react-query/query-options/profile-pins.options";
+import {profileOptions, profileRecentFeedOptions, profileSummaryOptions} from "@/client/react-query/query-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/")({

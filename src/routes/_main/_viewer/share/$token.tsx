@@ -1,15 +1,15 @@
 import {Layers3, Link2} from "lucide-react";
-import {capitalize} from "@/lib/utils/formatting/text";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {createMiddleware} from "@tanstack/react-start";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {TrackingListView} from "@/lib/client/components/lists/TrackingListView";
-import {CollectionView} from "@/lib/client/components/collections/CollectionView";
-import {DynamicListView} from "@/lib/client/components/dynamic-lists/DynamicListView";
-import {parseSharedLinkTokenParam, SHARED_LINK_RESPONSE_HEADERS, validateSharedListSearch} from "@/lib/schemas/shared-links.schema";
-import {sharedListFiltersOptions, sharedListOptions, type SharedListData} from "@/lib/client/react-query/query-options/shared-links.options";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {TrackingListView} from "@/client/components/lists/TrackingListView";
+import {CollectionView} from "@/client/components/collections/CollectionView";
+import {DynamicListView} from "@/client/components/dynamic-lists/DynamicListView";
+import {parseSharedLinkTokenParam, SHARED_LINK_RESPONSE_HEADERS, validateSharedListSearch} from "@/shared/schemas/shared-links.schema";
+import {sharedListFiltersOptions, sharedListOptions, type SharedListData} from "@/client/react-query/query-options/shared-links.options";
 
 
 const sharedLinkHeadersMiddleware = createMiddleware({ type: "request" }).server(async ({ next }) => {

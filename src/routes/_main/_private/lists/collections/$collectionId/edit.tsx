@@ -1,11 +1,11 @@
 import {ArrowLeft} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link, useRouter} from "@tanstack/react-router";
-import {collectionDetailsEditOptions} from "@/lib/client/react-query/query-options";
-import {CollectionEditor} from "@/lib/client/components/collections/CollectionEditor";
-import {validateCollectionNavigation} from "@/lib/schemas/collections.schema";
-import {parseIntParam} from "@/lib/schemas/common.schema";
-import {useUpdateCollectionMutation} from "@/lib/client/react-query/query-mutations/collections.mutations";
+import {collectionDetailsEditOptions} from "@/client/react-query/query-options";
+import {CollectionEditor} from "@/client/components/collections/CollectionEditor";
+import {validateCollectionNavigation} from "@/shared/schemas/collections.schema";
+import {parseIntParam} from "@/shared/schemas/common.schema";
+import {useUpdateCollectionMutation} from "@/client/react-query/query-mutations/collections.mutations";
 
 
 export const Route = createFileRoute("/_main/_private/lists/collections/$collectionId/edit")({

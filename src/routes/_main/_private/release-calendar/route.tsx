@@ -1,23 +1,23 @@
 import {useState} from "react";
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Input} from "@/lib/client/components/ui/input";
-import {Button} from "@/lib/client/components/ui/button";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {InfoPopover} from "@/lib/client/components/general/InfoPopover";
-import {FilterSelect} from "@/lib/client/components/general/FilterSelect";
-import {Field, FieldGroup, FieldLabel} from "@/lib/client/components/ui/field";
-import {authOptions} from "@/lib/client/react-query/query-options/auth.options";
+import {Input} from "@/client/components/ui/input";
+import {Button} from "@/client/components/ui/button";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {InfoPopover} from "@/client/components/general/InfoPopover";
+import {FilterSelect} from "@/client/components/general/FilterSelect";
+import {Field, FieldGroup, FieldLabel} from "@/client/components/ui/field";
+import {authOptions} from "@/client/react-query/query-options/auth.options";
 import {CalendarClock, CalendarDays, ChevronLeft, ChevronRight} from "lucide-react";
-import {ToggleGroup, ToggleGroupItem} from "@/lib/client/components/ui/toggle-group";
-import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {Popover, PopoverContent, PopoverTrigger} from "@/lib/client/components/ui/popover";
-import {releaseCalendarOptions} from "@/lib/client/react-query/query-options/media.options";
-import {ReleaseCalendarGrid} from "@/lib/client/components/release-calendar/ReleaseCalendarGrid";
-import {getReleaseCalendarPeriod} from "@/lib/client/components/release-calendar/release-calendar.utils";
-import {ReleaseCalendarSearch, releaseCalendarSearchSchema} from "@/lib/schemas/release-calendar.schema";
-import {dateFromUTCInput, formatMonthYear, shiftDateInputValue, toDateInputValue} from "@/lib/utils/formatting/date";
+import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
+import {createMediaSelectItems} from "@/client/components/general/media-type-options";
+import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
+import {releaseCalendarOptions} from "@/client/react-query/query-options/media.options";
+import {ReleaseCalendarGrid} from "@/client/components/release-calendar/ReleaseCalendarGrid";
+import {getReleaseCalendarPeriod} from "@/client/components/release-calendar/release-calendar.utils";
+import {ReleaseCalendarSearch, releaseCalendarSearchSchema} from "@/shared/schemas/release-calendar.schema";
+import {dateFromUTCInput, formatMonthYear, shiftDateInputValue, toDateInputValue} from "@/shared/utils/formatting/date";
 
 
 export const Route = createFileRoute("/_main/_private/release-calendar")({

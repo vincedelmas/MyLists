@@ -1,8 +1,8 @@
-import {tokenSchema} from "@/lib/schemas/common.schema";
-import {buttonVariants} from "@/lib/client/components/ui/button";
+import {tokenSchema} from "@/shared/schemas/common.schema";
+import {buttonVariants} from "@/client/components/ui/button";
 import {createFileRoute, Link, SearchParamError} from "@tanstack/react-router";
-import {getReactivateInactiveAccount} from "@/lib/server/functions/account-lifecycle";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
+import {getReactivateInactiveAccount} from "@/server/functions/account-lifecycle";
+import {PageHeader} from "@/client/components/general/PageHeader";
 import {RefreshCcw, ShieldCheck} from "lucide-react";
 
 

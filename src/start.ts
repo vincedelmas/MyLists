@@ -1,7 +1,7 @@
 import {createStart} from "@tanstack/react-start";
-import {csrfMiddleware} from "@/lib/server/middlewares/csrf";
-import {funcErrorMiddleware, reqErrorMiddleware} from "@/lib/server/middlewares/global-error";
-import {formattedErrorAdapter, inactiveMediaTypeErrorAdapter, unauthorizedErrorAdapter, validationErrorAdapter} from "@/lib/utils/error-classes";
+import {csrfMiddleware} from "@/server/middlewares/csrf";
+import {funcErrorMiddleware, reqErrorMiddleware} from "@/server/middlewares/global-error";
+import {formattedErrorAdapter, inactiveMediaTypeErrorAdapter, unauthorizedErrorAdapter, validationErrorAdapter} from "@/shared/utils/error-classes";
 
 
 export const startInstance = createStart(() => {

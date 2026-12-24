@@ -1,10 +1,10 @@
 import * as z from "zod";
 import {useEffect} from "react";
-import {toast} from "@/lib/client/components/ui/toast";
-import {getSafeRedirectPath} from "@/lib/utils/redirects";
-import {authOptions} from "@/lib/client/react-query/query-options";
+import {toast} from "@/client/components/ui/toast";
+import {getSafeRedirectPath} from "@/shared/utils/redirects";
+import {authOptions} from "@/client/react-query/query-options";
 import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";
-import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/lib/utils/auth";
+import {AUTH_REQUIRED_MESSAGE, getAuthState, isAuthenticatedAuthState} from "@/shared/utils/auth";
 
 
 const publicSearchSchema = z.object({

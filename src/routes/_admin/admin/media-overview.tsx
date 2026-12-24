@@ -1,19 +1,19 @@
 import {useState} from "react";
-import {cn} from "@/lib/utils/classnames";
-import {MediaType} from "@/lib/utils/enums";
-import {getThemeColor} from "@/lib/client/theme";
-import {capitalize} from "@/lib/utils/formatting/text";
+import {cn} from "@/client/utils/classnames";
+import {MediaType} from "@/shared/utils/enums";
+import {getThemeColor} from "@/client/utils/theme";
+import {capitalize} from "@/shared/utils/formatting/text";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {formatNumber} from "@/lib/utils/formatting/number";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {MainThemeIcon} from "@/lib/client/components/general/MainIcons";
-import {ChartCard} from "@/lib/client/components/media-stats/ChartCard";
-import {DataBarChart} from "@/lib/client/components/charts/DataBarChart";
-import {ALL_MEDIA_TYPES} from "@/lib/media-definitions/definition.registry";
+import {formatNumber} from "@/shared/utils/formatting/number";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {MainThemeIcon} from "@/client/components/general/MainIcons";
+import {ChartCard} from "@/client/components/media-stats/ChartCard";
+import {DataBarChart} from "@/client/components/charts/DataBarChart";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {BadgePlus, BarChart3, LibraryBig, ListChecks, Users} from "lucide-react";
-import {CompactStatsGrid} from "@/lib/client/components/media-stats/CompactStatsGrid";
-import {adminMediaOverviewOptions} from "@/lib/client/react-query/query-options/admin.options";
+import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
+import {adminMediaOverviewOptions} from "@/client/react-query/query-options/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/media-overview")({

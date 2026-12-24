@@ -1,22 +1,22 @@
-import {useAuth} from "@/lib/client/hooks/use-auth";
+import {useAuth} from "@/client/hooks/use-auth";
 import {LibraryBig, Play, Search} from "lucide-react";
 import {hashKey, useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {buttonVariants} from "@/lib/client/components/ui/button";
-import {Pagination} from "@/lib/client/components/general/Pagination";
-import {PageHeader} from "@/lib/client/components/general/PageHeader";
-import {useSearchNavigate} from "@/lib/client/hooks/use-search-navigate";
-import {QuickActions} from "@/lib/client/components/general/QuickActions";
-import {ListsBackLink} from "@/lib/client/components/lists/ListsBackLink";
-import {ContinueGrid} from "@/lib/client/components/continue/ContinueGrid";
-import {ContinueTable} from "@/lib/client/components/continue/ContinueTable";
-import {useContinueOrder} from "@/lib/client/components/continue/continue-items";
-import {MEDIA_SORT_DEFINITIONS} from "@/lib/media-definitions/base/media-sorting";
-import {continueOptions} from "@/lib/client/react-query/query-options/continue.options";
-import {createMediaSelectItems} from "@/lib/client/components/general/media-type-options";
-import {MediaBrowseToolbar} from "@/lib/client/components/media/browse/MediaBrowseToolbar";
-import {CONTINUE_SORT_KEYS, continueSearchSchema, type ContinueSearch} from "@/lib/schemas/media-lists.schema";
-import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/lib/client/components/ui/empty";
+import {buttonVariants} from "@/client/components/ui/button";
+import {Pagination} from "@/client/components/general/Pagination";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {QuickActions} from "@/client/components/general/QuickActions";
+import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
+import {ContinueGrid} from "@/client/components/continue/ContinueGrid";
+import {ContinueTable} from "@/client/components/continue/ContinueTable";
+import {useContinueOrder} from "@/client/components/continue/continue-items";
+import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
+import {continueOptions} from "@/client/react-query/query-options/continue.options";
+import {createMediaSelectItems} from "@/client/components/general/media-type-options";
+import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";
+import {CONTINUE_SORT_KEYS, continueSearchSchema, type ContinueSearch} from "@/shared/schemas/media-lists.schema";
+import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/continue/$username")({

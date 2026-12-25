@@ -56,7 +56,7 @@ const queryKey = continueOptions("alice").queryKey;
 
 beforeEach(() => {
     vi.clearAllMocks();
-    queryClient = createAppQueryClient({ queries: { staleTime: Infinity, retry: false } });
+    queryClient = createAppQueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     queryClient.setQueryData(queryKey, initial);
     queryClient.setQueryData(["profile", "alice"], { expensive: true });
     queryClient.setQueryData(["currentUser"], { id: 1, name: "alice" });

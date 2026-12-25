@@ -1,7 +1,13 @@
 import {captureEvent} from "@/client/utils/analytics";
 import type {ApiProviderType} from "@/shared/utils/enums";
 import {toast} from "@/client/components/ui/toast";
-import {AuthRequiredError, isAuthRedirectError, RpcNotFoundError, RpcValidationError} from "@/shared/schemas/rpc-errors.schema";
+import {
+    AdminAuthRequiredError,
+    AuthRequiredError,
+    RpcNotFoundError,
+    RpcValidationError,
+    SessionExpiredError,
+} from "@/shared/schemas/rpc-errors.schema";
 import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import {authOptions} from "@/client/rpc/queries/auth.options";
 import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
@@ -10,6 +16,13 @@ import {enqueueAchievementToasts, invalidateAchievementQueries} from "@/client/u
 
 
 type MutationInvalidationMode = "active" | "background" | "none";
+type AuthRedirectError = InstanceType<typeof SessionExpiredError> | InstanceType<typeof AdminAuthRequiredError>;
+
+
+interface AppQueryClientOptions {
+    defaultOptions?: QueryClientConfig["defaultOptions"];
+    onAuthError?: (error: AuthRedirectError) => void;
+}
 
 
 const DEFAULT_STALE_TIME_MS = 2 * 60 * 1000;
@@ -48,23 +61,33 @@ export const invalidateAppQueries = (queryClient: QueryClient, options?: { refet
 };
 
 
-export const createAppQueryClient = (overrides?: QueryClientConfig["defaultOptions"]) => {
+export const createAppQueryClient = (options?: AppQueryClientOptions) => {
+    const handleAuthError = (error: unknown) => {
+        if (error instanceof SessionExpiredError || error instanceof AdminAuthRequiredError) {
+            options?.onAuthError?.(error);
+            return true;
+        }
+        return false;
+    };
+
     const queryClient = new QueryClient({
         queryCache: new QueryCache({
             onError: (error, query) => {
+                if (handleAuthError(error)) return;
+
                 // QueryCache fires once per failed request, even with multiple search observers.
                 if (query.meta?.searchAnalytics && !(error instanceof AuthRequiredError)) {
                     captureEvent("search_failed", query.meta.searchAnalytics);
                 }
 
-                if (query.meta?.errorToastMessage && !isAuthRedirectError(error)) {
+                if (query.meta?.errorToastMessage) {
                     toast.add({ title: query.meta.errorToastMessage, type: "error", priority: "high" });
                 }
             },
         }),
         mutationCache: new MutationCache({
             onError: (error, _variables, _context, mutation) => {
-                if (mutation.meta?.noErrorToast || error instanceof RpcValidationError || isAuthRedirectError(error)) {
+                if (handleAuthError(error) || mutation.meta?.noErrorToast || error instanceof RpcValidationError) {
                     return;
                 }
 
@@ -102,12 +125,12 @@ export const createAppQueryClient = (overrides?: QueryClientConfig["defaultOptio
             },
         }),
         defaultOptions: {
-            mutations: overrides?.mutations,
+            mutations: options?.defaultOptions?.mutations,
             queries: {
                 retry: false,
                 refetchOnWindowFocus: false,
                 staleTime: DEFAULT_STALE_TIME_MS,
-                ...overrides?.queries,
+                ...options?.defaultOptions?.queries,
             },
         },
     });

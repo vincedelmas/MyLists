@@ -1,16 +1,45 @@
 import {routeTree} from "@/client/routeTree.gen";
 import {createRouter} from "@tanstack/react-router";
 import {QueryClientProvider} from "@tanstack/react-query";
-import {setRpcAuthHandlers} from "@/client/rpc/client";
 import {authOptions} from "@/client/rpc/queries/auth.options";
 import {NavLoader} from "@/client/components/general/NavLoader";
 import {TooltipProvider} from "@/client/components/ui/tooltip";
 import {createAppQueryClient} from "@/client/rpc/query-client";
+import {SessionExpiredError} from "@/shared/schemas/rpc-errors.schema";
 import {ErrorCatchBoundary} from "@/client/components/general/ErrorCatchBoundary";
 
 
 export function getRouter() {
-    const queryClient = createAppQueryClient();
+    let redirectingToLogin = false;
+    let redirectingToAdmin = false;
+
+    const queryClient = createAppQueryClient({
+        onAuthError: (error) => {
+            if (error instanceof SessionExpiredError) {
+                queryClient.setQueryData(authOptions.queryKey, null);
+                const { pathname, href } = router.state.location;
+                if (pathname !== "/login" && !redirectingToLogin) {
+                    redirectingToLogin = true;
+                    void router.navigate({
+                        to: "/login",
+                        replace: true,
+                        search: { authExpired: true, redirect: href },
+                    }).finally(() => {
+                        redirectingToLogin = false;
+                    });
+                }
+                return;
+            }
+
+            queryClient.removeQueries({ queryKey: ["admin"], exact: false });
+            if (router.state.location.pathname !== "/admin" && !redirectingToAdmin) {
+                redirectingToAdmin = true;
+                void router.navigate({ to: "/admin", replace: true }).finally(() => {
+                    redirectingToAdmin = false;
+                });
+            }
+        },
+    });
 
     const router = createRouter({
         routeTree,
@@ -32,35 +61,6 @@ export function getRouter() {
                     </TooltipProvider>
                 </QueryClientProvider>
             );
-        },
-    });
-
-    let redirectingToLogin = false;
-    let redirectingToAdmin = false;
-
-    setRpcAuthHandlers({
-        onSessionExpired: () => {
-            queryClient.setQueryData(authOptions.queryKey, null);
-            const { pathname, href } = router.state.location;
-            if (pathname !== "/login" && !redirectingToLogin) {
-                redirectingToLogin = true;
-                void router.navigate({
-                    to: "/login",
-                    replace: true,
-                    search: { authExpired: true, redirect: href },
-                }).finally(() => {
-                    redirectingToLogin = false;
-                });
-            }
-        },
-        onAdminAuthRequired: () => {
-            queryClient.removeQueries({ queryKey: ["admin"], exact: false });
-            if (router.state.location.pathname !== "/admin" && !redirectingToAdmin) {
-                redirectingToAdmin = true;
-                void router.navigate({ to: "/admin", replace: true }).finally(() => {
-                    redirectingToAdmin = false;
-                });
-            }
         },
     });
 

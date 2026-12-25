@@ -116,7 +116,7 @@ const closeDialog = async (onEdited?: () => Promise<void>) => {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    queryClient = createAppQueryClient({ queries: { staleTime: Infinity, retry: false } });
+    queryClient = createAppQueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     editing = createUserMediaCache(queryClient, "alice", MediaType.SERIES, 1).startEditing();
     queryClient.setQueryData(queryKey, initialList);
     fetchList = vi.fn().mockResolvedValue(refreshedList);

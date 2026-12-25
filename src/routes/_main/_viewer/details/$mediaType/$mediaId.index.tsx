@@ -85,14 +85,14 @@ function MediaDetailsPage() {
 
                     <MediaComponent
                         media={media}
-                        key={mediaKey}
+                        key={`extraSections-${mediaKey}`}
                         name="extraSections"
                         mediaType={mediaType}
                     />
 
                     <MediaCardShelf
                         step={5}
-                        key={mediaKey}
+                        key={`similarMedia-${mediaKey}`}
                         items={similarMedia}
                         mediaType={mediaType}
                         title={`Similar ${capitalize(mediaType)}`}
@@ -117,7 +117,7 @@ function MediaDetailsPage() {
                         <div className="space-y-6 max-lg:mb-0">
                             {!isAnonymous &&
                                 <RefreshAndEdit
-                                    key={mediaKey}
+                                    key={`refreshAndEdit-${mediaKey}`}
                                     mediaId={media.id}
                                     mediaType={mediaType}
                                     isManual={!media.providerData}
@@ -149,7 +149,7 @@ function MediaDetailsPage() {
                             {userMedia && isMediaTypeActive ?
                                 <UserMediaDetails
                                     media={media}
-                                    key={mediaKey}
+                                    key={`userMedia-${mediaKey}`}
                                     mediaType={mediaType}
                                     userMedia={userMedia}
                                 />

@@ -11,7 +11,7 @@ import {installProcessErrorHandlers} from "@/server/core/process-errors";
 
 export const getStaticCacheControl = (pathname: string) => {
     // Vite fingerprints built assets; image-saver gives each saved image a new random filename.
-    const isVersioned = /^\/assets\/[^/]+-[\w-]{8}\.[^/]+$/.test(pathname)
+    const isVersioned = /^\/assets\/[^/]+-[\w-]{8,}\.[^/]+$/.test(pathname)
         || /(?:^|\/)[a-f0-9]{32}\.(?:jpg|webp)$/.test(pathname);
 
     return isVersioned ? "public, max-age=31536000, immutable" : "no-cache";
@@ -164,6 +164,7 @@ export const createApiServer = (options?: { port?: number; hostname?: string }) 
     const server = Bun.serve<undefined, string>({
         hostname: options?.hostname ?? "127.0.0.1",
         port: options?.port ?? Number(process.env.API_PORT ?? 3001),
+        idleTimeout: 120,
         routes: {
             ...createApiRoutes(),
             "/*": () => new Response("Not Found", { status: 404 }),

@@ -8,6 +8,7 @@ import {
     canShareYearRecapImage,
     downloadYearRecapImage,
     shareYearRecapImage,
+    useObjectUrl,
 } from "@/client/components/year-recap/share-image";
 
 
@@ -26,6 +27,7 @@ export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
 
     const generating = imageQuery.isFetching;
     const generatedImage = imageQuery.data ?? null;
+    const previewUrl = useObjectUrl(generatedImage);
     const canShareImage = generatedImage !== null && canShareYearRecapImage();
 
     const generate = async () => {
@@ -42,10 +44,10 @@ export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
     return (
         <div className="grid gap-7 lg:grid-cols-[minmax(0,0.65fr)_minmax(300px,0.35fr)] lg:items-start">
             <div className="overflow-hidden rounded-lg">
-                {generatedImage ?
+                {previewUrl ?
                     <img
                         className={`h-auto w-full transition-opacity ${generating ? "opacity-60" : ""}`}
-                        src={generatedImage.dataUrl}
+                        src={previewUrl}
                         alt={`${recap.year} recap`}
                     />
                     :

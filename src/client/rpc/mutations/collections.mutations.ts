@@ -11,7 +11,7 @@ const COLLECTION_DIALOG_QUERY_KEYS = [
 
 
 export const useCreateCollectionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.collections.create>[0]) => rpc.collections.create(input),
+    rpc.collections.create,
     {
         successToastMessage: "New collection created!",
         invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
@@ -20,7 +20,7 @@ export const useCreateCollectionMutation = createMutationHook(
 
 
 export const useUpdateCollectionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.collections.update>[0]) => rpc.collections.update(input),
+    rpc.collections.update,
     {
         successToastMessage: "Collection updated successfully!",
     },
@@ -28,7 +28,7 @@ export const useUpdateCollectionMutation = createMutationHook(
 
 
 export const useDeleteCollectionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.collections.delete>[0]) => rpc.collections.delete(input),
+    rpc.collections.delete,
     {
         successToastMessage: "Collection deleted successfully!",
         invalidateKeys: [["collections", "user"], ["collections", "community"], ["profile-pins"]],
@@ -37,7 +37,7 @@ export const useDeleteCollectionMutation = createMutationHook(
 
 
 export const useCopyCollectionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.collections.copy>[0]) => rpc.collections.copy(input),
+    rpc.collections.copy,
     {
         successToastMessage: "Collection copied successfully!",
     },
@@ -45,7 +45,7 @@ export const useCopyCollectionMutation = createMutationHook(
 
 
 export const useAddMediaToCollectionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.collections.addMedia>[0]) => rpc.collections.addMedia(input),
+    rpc.collections.addMedia,
     {
         invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
     },
@@ -53,7 +53,7 @@ export const useAddMediaToCollectionMutation = createMutationHook(
 
 
 export const useRemoveMediaFromCollectionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.collections.removeMedia>[0]) => rpc.collections.removeMedia(input),
+    rpc.collections.removeMedia,
     {
         invalidateKeys: COLLECTION_DIALOG_QUERY_KEYS,
     },

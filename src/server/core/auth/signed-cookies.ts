@@ -23,6 +23,7 @@ export const setSignedCookie = async (resHeaders: Headers | undefined, name: str
         path: "/",
         httpOnly: true,
         sameSite: "lax",
+        encode: (v) => v,
         secure: process.env.NODE_ENV === "production",
     });
 };

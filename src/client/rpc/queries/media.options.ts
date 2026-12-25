@@ -58,7 +58,7 @@ export const gameHltbOptions = (mediaId: number, lastCheckedAt: string | null, e
         return data;
     },
     staleTime: Infinity,
-    enabled: typeof window !== "undefined" && enabled,
+    enabled,
 });
 
 

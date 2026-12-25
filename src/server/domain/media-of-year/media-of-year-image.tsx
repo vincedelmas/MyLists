@@ -231,8 +231,5 @@ export const renderMediaOfYearImage = async ({ username, year, items }: {
         },
     );
 
-    return {
-        filename: `${username}-${year}-moty.png`,
-        dataUrl: `data:image/png;base64,${Buffer.from(rendered).toString("base64")}`,
-    };
+    return new File([new Uint8Array(rendered)], `${username}-${year}-moty.png`, { type: "image/png" });
 };

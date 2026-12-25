@@ -3,12 +3,12 @@ import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
 export const useSaveMediaOfYearMutation = createMutationHook(
-    (input: Parameters<typeof rpc.stats.saveMediaOfYear>[0]) => rpc.stats.saveMediaOfYear(input),
+    rpc.stats.saveMediaOfYear,
     { invalidation: "active" },
 );
 
 export const useGenerateMediaOfYearImageMutation = createMutationHook(
-    (input: Parameters<typeof rpc.stats.generateMediaOfYearImage>[0]) => rpc.stats.generateMediaOfYearImage(input),
+    rpc.stats.generateMediaOfYearImage,
     {
         invalidation: "none",
         noErrorToast: true,

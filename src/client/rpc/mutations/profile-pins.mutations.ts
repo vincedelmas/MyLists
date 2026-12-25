@@ -1,10 +1,9 @@
-import type {ProfilePinItem} from "@/shared/schemas/media-lists.schema";
 import {rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
 export const useSetProfilePinMutation = createMutationHook(
-    (data: ProfilePinItem & { pinned: boolean }) => rpc.profile.setPin(data),
+    rpc.profile.setPin,
     {
         mutationKey: ["profile-pins"],
         invalidation: "active",

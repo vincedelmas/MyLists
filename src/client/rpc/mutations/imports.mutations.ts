@@ -7,7 +7,7 @@ import {importJobItemsQueryKey, importJobQueryKey, importJobsQueryKey, UserImpor
 
 
 export const useCreateImportJobMutation = createMutationHook(
-    (input: Parameters<typeof rpc.imports.create>[0]) => rpc.imports.create(input),
+    rpc.imports.create,
     {
         invalidation: "none",
         mutationKey: ["imports", "create"],

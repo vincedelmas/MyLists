@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {and, eq} from "drizzle-orm";
-import {createRouterClient} from "@orpc/server";
+import {createRouterClient, ORPCError} from "@orpc/server";
 import {logger} from "@/server/core/logger";
 import type {MediaType, RoleType} from "@/shared/utils/enums";
 import {userMediaSettings} from "@/server/database/schema";
@@ -13,6 +13,7 @@ import {
     ProfileAccessDeniedError,
     rpcErrors,
     RpcNotFoundError,
+    UpstreamError,
 } from "@/shared/schemas/rpc-errors.schema";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import {appRouter} from "@/server/rpc/router";
@@ -55,6 +56,7 @@ const toolErrorMessage = (error: unknown) => {
         error instanceof BadRequestError
         || error instanceof AuthRequiredError
         || error instanceof InactiveMediaTypeRpcError
+        || error instanceof UpstreamError
     ) {
         return error.message;
     }
@@ -107,7 +109,8 @@ export const createToolContext = (server: McpServer, access: McpAccess) => {
                 }
                 catch (error) {
                     const message = toolErrorMessage(error);
-                    if (!message) {
+                    const alreadyLoggedByRpc = error instanceof ORPCError && error.code === "INTERNAL_SERVER_ERROR";
+                    if (!message && !alreadyLoggedByRpc) {
                         logger.error({ err: error, userId: access.userId, tool: name }, "MCP tool failed");
                     }
 

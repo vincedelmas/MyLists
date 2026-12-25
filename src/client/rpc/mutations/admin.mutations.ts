@@ -7,19 +7,19 @@ import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/client
 
 
 export const useAdminImpersonateUserMutation = createMutationHook(
-    (input: Parameters<typeof rpc.admin.impersonateUser>[0]) => rpc.admin.impersonateUser(input),
+    rpc.admin.impersonateUser,
     { invalidation: "none" },
 );
 
 
 export const useAdminDeleteTaskMutation = createMutationHook(
-    (input: Parameters<typeof rpc.admin.deleteArchivedTask>[0]) => rpc.admin.deleteArchivedTask(input),
+    rpc.admin.deleteArchivedTask,
     { invalidation: "active" },
 );
 
 
 export const useAdminUpdateYearRecapReleaseMutation = createMutationHook(
-    (input: Parameters<typeof rpc.admin.updateYearRecapRelease>[0]) => rpc.admin.updateYearRecapRelease(input),
+    rpc.admin.updateYearRecapRelease,
     {
         successToastMessage: "Year recap release updated.",
         invalidateKeys: [adminYearRecapReleasesOptions.queryKey],
@@ -28,7 +28,7 @@ export const useAdminUpdateYearRecapReleaseMutation = createMutationHook(
 
 
 export const useAdminDismissBookCurationSuggestionMutation = createMutationHook(
-    (input: Parameters<typeof rpc.admin.dismissBookCurationSuggestion>[0]) => rpc.admin.dismissBookCurationSuggestion(input),
+    rpc.admin.dismissBookCurationSuggestion,
     {
         successToastMessage: "Suggestion dismissed.",
         invalidateKeys: [["admin", "book-curation"]],

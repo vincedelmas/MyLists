@@ -1,20 +1,27 @@
-export type GeneratedYearRecapImage = {
-    filename: string;
-    dataUrl: string;
+import {useEffect, useState} from "react";
+import {saveAsFile} from "@/client/utils/file-download";
+
+
+export const useObjectUrl = (file: Blob | null) => {
+    const [entry, setEntry] = useState<{ file: Blob; url: string } | null>(null);
+
+    useEffect(() => {
+        if (!file) return;
+
+        const url = URL.createObjectURL(file);
+        setEntry({ file, url });
+
+        return () => {
+            URL.revokeObjectURL(url);
+        };
+    }, [file]);
+
+    return file && entry?.file === file ? entry.url : null;
 };
 
 
-const getImageFile = async ({ dataUrl, filename }: GeneratedYearRecapImage) => {
-    const blob = await fetch(dataUrl).then((response) => response.blob());
-    return new File([blob], filename, { type: "image/png" });
-};
-
-
-export const downloadYearRecapImage = ({ dataUrl, filename }: GeneratedYearRecapImage) => {
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = filename;
-    link.click();
+export const downloadYearRecapImage = (file: File) => {
+    saveAsFile(file, file.name, file.type || "image/png");
 };
 
 
@@ -27,9 +34,8 @@ export const canShareYearRecapImage = () => {
 };
 
 
-export const shareYearRecapImage = async (image: GeneratedYearRecapImage, title = "MyLists year recap") => {
+export const shareYearRecapImage = async (file: File, title = "MyLists year recap") => {
     if (!canShareYearRecapImage()) return "unsupported" as const;
-    const file = await getImageFile(image);
 
     try {
         await navigator.share({ files: [file], title });

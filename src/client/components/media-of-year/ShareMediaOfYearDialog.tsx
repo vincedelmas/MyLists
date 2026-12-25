@@ -3,7 +3,7 @@ import {Button} from "@/client/components/ui/button";
 import {Download, RefreshCw, Share2} from "lucide-react";
 import {Spinner} from "@/client/components/ui/spinner";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {canShareYearRecapImage, downloadYearRecapImage, GeneratedYearRecapImage, shareYearRecapImage} from "@/client/components/year-recap/share-image";
+import {canShareYearRecapImage, downloadYearRecapImage, shareYearRecapImage, useObjectUrl} from "@/client/components/year-recap/share-image";
 
 
 interface ShareMediaOfYearDialogProps {
@@ -11,13 +11,14 @@ interface ShareMediaOfYearDialogProps {
     year: number | null;
     error: Error | null;
     onRetry: () => void;
-    image: GeneratedYearRecapImage | null;
+    image: File | null;
     onOpenChange: (open: boolean) => void;
 }
 
 
 export const ShareMediaOfYearDialog = (props: ShareMediaOfYearDialogProps) => {
     const { year, image, error, isPending, onRetry, onOpenChange } = props;
+    const previewUrl = useObjectUrl(image);
     const canShare = image !== null && canShareYearRecapImage();
 
     return (
@@ -43,9 +44,9 @@ export const ShareMediaOfYearDialog = (props: ShareMediaOfYearDialogProps) => {
                                     </p>
                                 </div>
                             </div>
-                            : image ?
+                            : previewUrl ?
                                 <img
-                                    src={image.dataUrl}
+                                    src={previewUrl}
                                     alt={`Media of The Year ${year} showcase`}
                                     className="mx-auto max-h-[70vh] w-full object-contain"
                                 />

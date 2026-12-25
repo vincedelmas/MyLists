@@ -55,6 +55,10 @@ export async function startServer() {
         }
 
         const pathname = new URL(req.url).pathname;
+        if (pathname.startsWith("/assets/") || pathname.startsWith("/api/")) {
+            return new Response("Not Found", { status: 404 });
+        }
+
         const headers: Record<string, string> = {
             "Cache-Control": "no-cache",
             "Content-Type": "text/html; charset=utf-8",
@@ -69,6 +73,7 @@ export async function startServer() {
     const server = Bun.serve<undefined, string>({
         port,
         routes,
+        idleTimeout: 120,
         error: handleServerError,
     });
 

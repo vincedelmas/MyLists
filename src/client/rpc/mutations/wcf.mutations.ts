@@ -3,19 +3,19 @@ import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
 export const useStartWCFRunMutation = createMutationHook(
-    (input: Parameters<typeof rpc.miniGames.whichCameFirst.startRun>[0]) => rpc.miniGames.whichCameFirst.startRun(input),
+    rpc.miniGames.whichCameFirst.startRun,
     { invalidation: "active" },
 );
 
 
 export const useAnswerWCFRoundMutation = createMutationHook(
-    (input: Parameters<typeof rpc.miniGames.whichCameFirst.answerRound>[0]) => rpc.miniGames.whichCameFirst.answerRound(input),
+    rpc.miniGames.whichCameFirst.answerRound,
     { invalidation: "none" },
 );
 
 
 export const useAbandonWCFRunMutation = createMutationHook(
-    (input: Parameters<typeof rpc.miniGames.whichCameFirst.abandonRun>[0]) => rpc.miniGames.whichCameFirst.abandonRun(input),
+    rpc.miniGames.whichCameFirst.abandonRun,
     { invalidation: "active" },
 );
 

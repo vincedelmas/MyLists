@@ -563,8 +563,6 @@ export const renderYearRecapImage = async (recap: YearRecap, options?: { leadBac
         ? await new Bun.Image(rendered).resize(WIDTH, HEIGHT, { filter: "box" }).png().bytes()
         : rendered;
 
-    return {
-        dataUrl: `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
-        filename: `${recap.user.name}-${recap.year}-${scope === "all" ? "all-media" : scope}-recap.png`,
-    };
+    const filename = `${recap.user.name}-${recap.year}-${scope === "all" ? "all-media" : scope}-recap.png`;
+    return new File([new Uint8Array(png)], filename, { type: "image/png" });
 };

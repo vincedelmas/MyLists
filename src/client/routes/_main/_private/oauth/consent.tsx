@@ -11,7 +11,6 @@ import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} f
 
 
 export const Route = createFileRoute("/_main/_private/oauth/consent")({
-    ssr: false,
     beforeLoad: () => ({
         oauthQuery: window.location.search.slice(1),
     }),

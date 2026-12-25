@@ -61,7 +61,7 @@ export const useUnfollowMutation = (profileUsername: string) => {
 
 
 export const useRespondFollowRequest = createMutationHook(
-    (input: Parameters<typeof rpc.social.respondToFollowRequest>[0]) => rpc.social.respondToFollowRequest(input),
+    rpc.social.respondToFollowRequest,
     {
         invalidateKeys: [notificationsCountOptions.queryKey, notificationsOptions(false, "social").queryKey],
     },
@@ -69,7 +69,7 @@ export const useRespondFollowRequest = createMutationHook(
 
 
 export const useDeleteSocialNotif = createMutationHook(
-    (input: Parameters<typeof rpc.social.deleteSocialNotification>[0]) => rpc.social.deleteSocialNotification(input),
+    rpc.social.deleteSocialNotification,
     {
         invalidation: "none",
         invalidateKeys: [notificationsOptions(false, "social").queryKey],
@@ -78,7 +78,7 @@ export const useDeleteSocialNotif = createMutationHook(
 
 
 export const useMarkAllNotifAsRead = createMutationHook(
-    (input: Parameters<typeof rpc.social.markNotificationsRead>[0]) => rpc.social.markNotificationsRead(input),
+    rpc.social.markNotificationsRead,
     {
         invalidation: "none",
         invalidateKeys: [notificationsCountOptions.queryKey],
@@ -97,25 +97,25 @@ export const useRemoveFollowerMutation = (profileUsername: string) => {
 
 
 export const useGeneralSettingsMutation = createMutationHook(
-    (input: Parameters<typeof rpc.settings.updateGeneral>[0]) => rpc.settings.updateGeneral(input),
+    rpc.settings.updateGeneral,
     { successToastMessage: "Your settings have been updated." },
 );
 
 
 export const useListSettingsMutation = createMutationHook(
-    (input: Parameters<typeof rpc.settings.updateMediaLists>[0]) => rpc.settings.updateMediaLists(input),
+    rpc.settings.updateMediaLists,
     { successToastMessage: "Your list settings have been updated." },
 );
 
 
 export const useProfileCustomMutation = createMutationHook(
-    (input: Parameters<typeof rpc.settings.updateProfileCustom>[0]) => rpc.settings.updateProfileCustom(input),
+    rpc.settings.updateProfileCustom,
     { invalidation: "active" },
 );
 
 
 export const useDownloadListAsCSVMutation = createMutationHook(
-    (input: Parameters<typeof rpc.settings.exportListCsv>[0]) => rpc.settings.exportListCsv(input),
+    rpc.settings.exportListCsv,
     { invalidation: "none" },
 );
 
@@ -127,7 +127,7 @@ export const useExportAllListsAsJsonMutation = createMutationHook(
 
 
 export const usePasswordSettingsMutation = createMutationHook(
-    (input: Parameters<typeof rpc.settings.changePassword>[0]) => rpc.settings.changePassword(input),
+    rpc.settings.changePassword,
     {
         invalidation: "none",
         successToastMessage: "Your password has been updated.",
@@ -136,7 +136,7 @@ export const usePasswordSettingsMutation = createMutationHook(
 
 
 export const useDeleteAccountMutation = createMutationHook(
-    (input: Parameters<typeof rpc.settings.deleteAccount>[0]) => rpc.settings.deleteAccount(input),
+    rpc.settings.deleteAccount,
     {
         invalidation: "none",
         successToastMessage: "Your account has been deleted.",

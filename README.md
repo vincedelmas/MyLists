@@ -3,7 +3,8 @@
 [![Bun](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.packageManager&label=Bun&color=white&style=flat&logo=bun&logoColor=%23fbf0df)](https://bun.sh)
 [![React](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.dependencies.react&label=React&color=%2361DAFB&style=flat&logo=react&logoColor=black)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.devDependencies.typescript&label=TypeScript&color=%233178C6&style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![TanStack](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.dependencies%5B%22%40tanstack%2Freact-start%22%5D&label=TanStack&color=%2306B6D4&style=flat&logo=tanstack&logoColor=white)](https://tanstack.com/)
+[![TanStack](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.dependencies%5B%22%40tanstack%2Freact-router%22%5D&label=TanStack&color=%2306B6D4&style=flat&logo=tanstack&logoColor=white)](https://tanstack.com/)
+[![oRPC](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.dependencies%5B%22%40orpc%2Fserver%22%5D&label=oRPC&color=%2318181B&style=flat)](https://orpc.dev/)
 [![Drizzle](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.dependencies%5B%22drizzle-orm%22%5D&label=Drizzle&color=%23C5F74F&style=flat&logoColor=black)](https://orm.drizzle.team/)
 [![Tailwind CSS](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvincedelmas%2FMyLists%2FHEAD%2Fpackage.json&query=%24.devDependencies.tailwindcss&label=Tailwind%20CSS&color=%2338BDF8&style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 
@@ -221,7 +222,7 @@ to ChatGPT as an OAuth MCP server.
 The integration supports all the mylists media types.
 Assistants cannot change account settings, delete entries, access collections, or inherit admin privileges.
 
-Media tools call existing website server functions and return their results:
+Media tools call existing website RPC procedures and return their results:
 
 - `search_catalog` — search external catalogs using the website's provider and advanced filters
 - `game_search_options` — get game genre/platform options for catalog searches

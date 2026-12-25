@@ -12,7 +12,14 @@ import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} f
 
 export const Route = createFileRoute("/_admin/admin/")({
     beforeLoad: async ({ context: { queryClient } }) => {
-        if (await rpc.admin.checkAuth()) {
+        const isAuthenticated = await queryClient.query({
+            queryKey: ["admin", "check-auth"],
+            queryFn: () => rpc.admin.checkAuth(),
+            staleTime: 0,
+            gcTime: 0,
+        });
+
+        if (isAuthenticated) {
             throw redirect({ to: "/admin/overview" });
         }
         else {

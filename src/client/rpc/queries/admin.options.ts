@@ -25,7 +25,7 @@ export type AdminInactiveAccountsData = Awaited<ReturnType<typeof rpc.admin.getI
 
 
 export const adminAllUpdatesOptions = (filters: SearchType) => queryOptions({
-    queryKey: ["adminAllUpdates", filters],
+    queryKey: ["admin", "all-updates", filters],
     queryFn: () => rpc.admin.getAllUpdatesHistory(filters),
 });
 

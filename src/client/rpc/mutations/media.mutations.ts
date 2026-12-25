@@ -5,13 +5,11 @@ import {rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
-export const useEditMediaMutation = createMutationHook(
-    (input: Parameters<typeof rpc.media.updateEditableDetails>[0]) => rpc.media.updateEditableDetails(input),
-);
+export const useEditMediaMutation = createMutationHook(rpc.media.updateEditableDetails);
 
 
 export const useResolveExternalMediaMutation = createMutationHook(
-    (input: Parameters<typeof rpc.media.resolveExternal>[0]) => rpc.media.resolveExternal(input),
+    rpc.media.resolveExternal,
     { invalidation: "none" },
 );
 

@@ -1,11 +1,10 @@
-import type {SharedLinkTarget} from "@/shared/schemas/shared-links.schema";
 import {rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 import {ownSharedLinksQueryKey} from "@/client/rpc/queries/shared-links.options";
 
 
 export const useEnableSharedLinkMutation = createMutationHook(
-    (data: SharedLinkTarget) => rpc.sharedLinks.enable(data), {
+    rpc.sharedLinks.enable, {
         invalidation: "none",
         mutationKey: ["shared-links", "enable"],
         invalidateKeys: [ownSharedLinksQueryKey],

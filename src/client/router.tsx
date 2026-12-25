@@ -10,33 +10,20 @@ import {ErrorCatchBoundary} from "@/client/components/general/ErrorCatchBoundary
 
 
 export function getRouter() {
-    let redirectingToLogin = false;
-    let redirectingToAdmin = false;
-
     const queryClient = createAppQueryClient({
         onAuthError: (error) => {
             if (error instanceof SessionExpiredError) {
                 queryClient.setQueryData(authOptions.queryKey, null);
                 const { pathname, href } = router.state.location;
-                if (pathname !== "/login" && !redirectingToLogin) {
-                    redirectingToLogin = true;
-                    void router.navigate({
-                        to: "/login",
-                        replace: true,
-                        search: { authExpired: true, redirect: href },
-                    }).finally(() => {
-                        redirectingToLogin = false;
-                    });
+                if (pathname !== "/login") {
+                    void router.navigate({ to: "/login", replace: true, search: { authExpired: true, redirect: href } });
                 }
                 return;
             }
 
             queryClient.removeQueries({ queryKey: ["admin"], exact: false });
-            if (router.state.location.pathname !== "/admin" && !redirectingToAdmin) {
-                redirectingToAdmin = true;
-                void router.navigate({ to: "/admin", replace: true }).finally(() => {
-                    redirectingToAdmin = false;
-                });
+            if (router.state.location.pathname !== "/admin") {
+                void router.navigate({ to: "/admin", replace: true });
             }
         },
     });

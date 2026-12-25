@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.15.2](https://github.com/vincedelmas/MyLists/compare/v4.15.1...v4.15.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **details:** prevent duplicate sections when switching titles ([#116](https://github.com/vincedelmas/MyLists/issues/116)) ([bc6d2e7](https://github.com/vincedelmas/MyLists/commit/bc6d2e7f80af701d1db26474ce35c959512f5491))
+
+
+### Code Refactoring
+
+* **filters:** unify browse and dynamic list filters end-to-end with docked editor ([12d46f8](https://github.com/vincedelmas/MyLists/commit/12d46f8a031c65d1b0435c096d01a3b3847ab807))
+
 ## [4.15.1](https://github.com/vincedelmas/MyLists/compare/v4.15.0...v4.15.1) (2026-12-17)
 
 

@@ -32,12 +32,8 @@ const checkRpcOrigin = (request: Request) => {
             {
                 method: request.method,
                 pathname: new URL(request.url).pathname,
-                host: request.headers.get("Host"),
                 origin,
-                referer: request.headers.get("Referer"),
                 secFetchSite,
-                forwardedHost: request.headers.get("X-Forwarded-Host"),
-                forwardedProto: request.headers.get("X-Forwarded-Proto"),
             },
             "CSRF validation failed",
         );

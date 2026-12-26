@@ -24,23 +24,8 @@ const allowedOrigin = new URL(serverEnv.VITE_BASE_URL).origin;
 const checkRpcOrigin = (request: Request) => {
     const origin = request.headers.get("origin");
     const secFetchSite = request.headers.get("sec-fetch-site");
-    const invalidOrigin = Boolean(origin && origin !== allowedOrigin);
-    const invalidFetchSite = Boolean(secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none");
-
-    if (invalidOrigin || invalidFetchSite) {
-        logger.warn(
-            {
-                method: request.method,
-                pathname: new URL(request.url).pathname,
-                origin,
-                secFetchSite,
-            },
-            "CSRF validation failed",
-        );
-        return false;
-    }
-
-    return true;
+    return (!origin || origin === allowedOrigin)
+        && (!secFetchSite || secFetchSite === "same-origin" || secFetchSite === "none");
 };
 
 

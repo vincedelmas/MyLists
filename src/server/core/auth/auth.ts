@@ -1,36 +1,28 @@
-import crypto from "crypto";
 import {eq} from "drizzle-orm";
 import {mcp} from "@better-auth/mcp";
 import {serverEnv} from "@/server/env";
 import {jwt} from "better-auth/plugins";
 import {db} from "@/server/database/db";
+import {randomBytes} from "node:crypto";
 import {logger} from "@/server/core/logger";
 import {betterAuth} from "better-auth/minimal";
+import {verifyPassword} from "better-auth/crypto";
 import * as schema from "@/server/database/schema";
 import {sendEmail} from "@/server/core/mail/mail-sender";
-import {drizzleAdapter} from "better-auth/adapters/drizzle";
 import {getDbClient} from "@/server/database/async-storage";
+import {drizzleAdapter} from "better-auth/adapters/drizzle";
 import {MCP_RESOURCE, MCP_SCOPES} from "@/server/mcp/config";
-import {hashPassword, verifyPassword} from "better-auth/crypto";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {addUsernameSuffix, checkOAuthUsername} from "@/shared/utils/auth";
 import {user as userTable, userMediaSettings} from "@/server/database/schema";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {APIError, createAuthMiddleware, getSessionFromCtx} from "better-auth/api";
 import {ADMIN_COOKIE_NAME, ADMIN_COOKIE_OPTIONS} from "@/server/core/auth/admin-auth";
+import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
 
 
 const mailEnabled = !!(serverEnv.ADMIN_MAIL_USERNAME && serverEnv.ADMIN_MAIL_PASSWORD);
-
-const githubOAuthConfig = serverEnv.GITHUB_CLIENT_ID && serverEnv.GITHUB_CLIENT_SECRET
-    ? { clientId: serverEnv.GITHUB_CLIENT_ID, clientSecret: serverEnv.GITHUB_CLIENT_SECRET }
-    : null;
-
-const googleOAuthConfig = serverEnv.GOOGLE_CLIENT_ID && serverEnv.GOOGLE_CLIENT_SECRET
-    ? { clientId: serverEnv.GOOGLE_CLIENT_ID, clientSecret: serverEnv.GOOGLE_CLIENT_SECRET }
-    : null;
 
 
 const deliverAuthEmail = (message: Parameters<typeof sendEmail>[0]) => {
@@ -39,14 +31,33 @@ const deliverAuthEmail = (message: Parameters<typeof sendEmail>[0]) => {
 };
 
 
+const parseUsername = (name: unknown) => {
+    const parsed = usernameSchema.safeParse(name);
+    if (!parsed.success) {
+        throw new APIError("BAD_REQUEST", {
+            code: "INVALID_USERNAME",
+            message: parsed.error.issues[0].message,
+        });
+    }
+    return parsed.data;
+};
+
+
+const isUsernameTaken = (name: string) => Boolean(
+    getDbClient()
+        .select({ id: userTable.id })
+        .from(userTable)
+        .where(eq(userTable.name, name))
+        .get(),
+);
+
+
 export const auth = betterAuth({
     appName: "MyLists",
     baseURL: serverEnv.VITE_BASE_URL,
     secret: serverEnv.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, { schema, provider: "sqlite" }),
-    telemetry: {
-        enabled: false,
-    },
+    telemetry: { enabled: false },
     onAPIError: {
         errorURL: new URL("/login", serverEnv.VITE_BASE_URL).toString(),
     },
@@ -100,21 +111,10 @@ export const auth = betterAuth({
                     if (context?.path.startsWith("/callback/")) {
                         const baseUsername = checkOAuthUsername(user.name);
                         let username = baseUsername
-                            ?? addUsernameSuffix("user", crypto.randomBytes(3).toString("hex"));
+                            ?? addUsernameSuffix("user", randomBytes(3).toString("hex"));
 
-                        let usernameExists = getDbClient()
-                            .select({ id: userTable.id })
-                            .from(userTable)
-                            .where(eq(userTable.name, username))
-                            .get();
-
-                        while (usernameExists) {
-                            username = addUsernameSuffix(baseUsername ?? "user", crypto.randomBytes(3).toString("hex"));
-                            usernameExists = getDbClient()
-                                .select({ id: userTable.id })
-                                .from(userTable)
-                                .where(eq(userTable.name, username))
-                                .get();
+                        while (isUsernameTaken(username)) {
+                            username = addUsernameSuffix(baseUsername ?? "user", randomBytes(3).toString("hex"));
                         }
 
                         return {
@@ -122,52 +122,32 @@ export const auth = betterAuth({
                                 ...user,
                                 name: username,
                                 image: await saveImageFromUrl({
-                                    imageUrl: user.image ?? undefined,
-                                    dirSaveName: "profile-covers",
-                                    resize: { width: 300, height: 300 },
                                     defaultName: "",
+                                    dirSaveName: "profile-covers",
+                                    imageUrl: user.image ?? undefined,
+                                    resize: { width: 300, height: 300 },
                                 }) || null,
                             },
                         };
                     }
 
-                    const parsedUsername = usernameSchema.safeParse(user.name);
-                    if (!parsedUsername.success) {
-                        throw new APIError("BAD_REQUEST", {
-                            code: "INVALID_USERNAME",
-                            message: parsedUsername.error.issues[0].message,
-                        });
-                    }
-
-                    const usernameExist = getDbClient()
-                        .select()
-                        .from(userTable)
-                        .where(eq(userTable.name, parsedUsername.data))
-                        .get();
-
-                    if (usernameExist) {
+                    const username = parseUsername(user.name);
+                    if (isUsernameTaken(username)) {
                         throw new APIError("BAD_REQUEST", {
                             code: "USERNAME_TAKEN",
                             message: "This username is already taken. Please choose another one.",
                         });
                     }
 
-                    return {
-                        data: {
-                            ...user,
-                            name: parsedUsername.data,
-                        },
-                    };
+                    return { data: { ...user, name: username } };
                 },
                 after: async (user) => {
-                    const mediaTypes = Object.values(MediaType);
-
-                    const userMediaSettingsData = mediaTypes.map((mt) => ({
+                    const userMediaSettingsData = ALL_MEDIA_TYPES.map((mt) => ({
                         mediaType: mt,
                         userId: Number(user.id),
-                        active: (mt === MediaType.MOVIES || mt === MediaType.SERIES),
+                        active: mt === MediaType.MOVIES || mt === MediaType.SERIES,
                         statusCounts: Object.fromEntries(
-                            getMediaDefinition(mt).statuses.map((status) => [status, 0])
+                            getMediaDefinition(mt).statuses.map((status) => [status, 0]),
                         ) as Record<Status, number>,
                     }));
 
@@ -180,88 +160,23 @@ export const auth = betterAuth({
             update: {
                 before: async (user) => {
                     if (user.name === undefined) return;
-
-                    const parsedUsername = usernameSchema.safeParse(user.name);
-                    if (!parsedUsername.success) {
-                        throw new APIError("BAD_REQUEST", {
-                            code: "INVALID_USERNAME",
-                            message: parsedUsername.error.issues[0].message,
-                        });
-                    }
-
-                    return { data: { ...user, name: parsedUsername.data } };
+                    return { data: { ...user, name: parseUsername(user.name) } };
                 },
             },
         },
     },
     user: {
         additionalFields: {
-            profileViews: {
-                input: false,
-                type: "number",
-                returned: true,
-                defaultValue: 0,
-            },
-            backgroundImage: {
-                input: false,
-                type: "string",
-                returned: true,
-                defaultValue: "default.jpg",
-            },
-            role: {
-                input: false,
-                type: "string",
-                returned: true,
-                defaultValue: RoleType.USER,
-            },
-            showUpdateModal: {
-                input: false,
-                returned: true,
-                type: "boolean",
-                defaultValue: true,
-            },
-            hideAggregateRatings: {
-                input: false,
-                returned: true,
-                type: "boolean",
-                defaultValue: false,
-            },
-            gridListView: {
-                input: false,
-                returned: true,
-                type: "boolean",
-                defaultValue: true,
-            },
-            autoMoveCompletedTvToOnHold: {
-                input: false,
-                returned: true,
-                type: "boolean",
-                defaultValue: true,
-            },
-            privacy: {
-                input: false,
-                type: "string",
-                returned: true,
-                defaultValue: PrivacyType.RESTRICTED,
-            },
-            searchSelector: {
-                input: false,
-                type: "string",
-                returned: true,
-                defaultValue: ApiProviderType.TMDB,
-            },
-            ratingSystem: {
-                input: false,
-                type: "string",
-                returned: true,
-                defaultValue: RatingSystemType.SCORE,
-            },
-            showOnboarding: {
-                input: false,
-                returned: true,
-                type: "boolean",
-                defaultValue: true,
-            },
+            role: { type: "string", input: false, defaultValue: RoleType.USER },
+            privacy: { type: "string", input: false, defaultValue: PrivacyType.RESTRICTED },
+            gridListView: { type: "boolean", input: false, defaultValue: true },
+            showOnboarding: { type: "boolean", input: false, defaultValue: true },
+            backgroundImage: { type: "string", input: false, defaultValue: "default.jpg" },
+            showUpdateModal: { type: "boolean", input: false, defaultValue: true },
+            ratingSystem: { type: "string", input: false, defaultValue: RatingSystemType.SCORE },
+            searchSelector: { type: "string", input: false, defaultValue: ApiProviderType.TMDB },
+            hideAggregateRatings: { type: "boolean", input: false, defaultValue: false },
+            autoMoveCompletedTvToOnHold: { type: "boolean", input: false, defaultValue: true },
         },
         changeEmail: {
             enabled: mailEnabled,
@@ -277,27 +192,31 @@ export const auth = betterAuth({
             },
         },
     },
-    session: {
-        cookieCache: {
-            enabled: false,
-        },
-    },
     account: {
         encryptOAuthTokens: true,
     },
     socialProviders: {
-        ...(githubOAuthConfig ? { github: githubOAuthConfig } : {}),
-        ...(googleOAuthConfig ? { google: googleOAuthConfig } : {}),
+        ...(serverEnv.GITHUB_CLIENT_ID && serverEnv.GITHUB_CLIENT_SECRET ? {
+            github: {
+                clientId: serverEnv.GITHUB_CLIENT_ID,
+                clientSecret: serverEnv.GITHUB_CLIENT_SECRET,
+            },
+        } : {}),
+        ...(serverEnv.GOOGLE_CLIENT_ID && serverEnv.GOOGLE_CLIENT_SECRET ? {
+            google: {
+                clientId: serverEnv.GOOGLE_CLIENT_ID,
+                clientSecret: serverEnv.GOOGLE_CLIENT_SECRET,
+            },
+        } : {}),
     },
     emailAndPassword: {
         enabled: true,
         autoSignIn: false,
-        minPasswordLength: PASSWORD_MIN_LENGTH,
-        maxPasswordLength: PASSWORD_MAX_LENGTH,
         disableSignUp: !mailEnabled,
-        resetPasswordTokenExpiresIn: 3600,
         revokeSessionsOnPasswordReset: true,
         requireEmailVerification: mailEnabled,
+        minPasswordLength: PASSWORD_MIN_LENGTH,
+        maxPasswordLength: PASSWORD_MAX_LENGTH,
         ...(mailEnabled ? {
             sendResetPassword: async ({ user, url }: { user: { email: string; name: string }; url: string }) => {
                 deliverAuthEmail({
@@ -310,7 +229,6 @@ export const auth = betterAuth({
             },
         } : {}),
         password: {
-            hash: hashPassword,
             verify: ({ hash, password }) => {
                 if (!hash.startsWith("$2")) return verifyPassword({ hash, password });
                 const bytes = new TextEncoder().encode(password);
@@ -320,9 +238,7 @@ export const auth = betterAuth({
     },
     ...(mailEnabled ? {
         emailVerification: {
-            expiresIn: 3600,
             sendOnSignUp: true,
-            sendOnSignIn: false,
             autoSignInAfterVerification: true,
             sendVerificationEmail: async ({ user, url }: { user: { email: string; name: string }; url: string }) => {
                 deliverAuthEmail({
@@ -337,9 +253,7 @@ export const auth = betterAuth({
     } : {}),
     advanced: {
         cookiePrefix: "mylists",
-        database: {
-            generateId: false,
-        },
+        database: { generateId: false },
     },
     plugins: [
         jwt({ disableSettingJwtHeader: true }),

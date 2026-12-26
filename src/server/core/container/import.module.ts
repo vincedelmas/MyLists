@@ -1,15 +1,15 @@
-import {type ImportMediaType, MediaType} from "@/shared/utils/enums";
 import {MediaModule} from "@/server/core/container/media.module";
 import {createTvMatcher} from "@/server/domain/media/tv/tv.matcher";
 import {ImportService} from "@/server/domain/imports/import.service";
+import {type ImportMediaType, MediaType} from "@/shared/utils/enums";
 import {ProviderModule} from "@/server/core/container/provider.module";
+import type {MediaMatcher} from "@/server/domain/imports/media.matcher";
 import {ImportRepository} from "@/server/domain/imports/import.repository";
 import {createGamesMatcher} from "@/server/domain/media/games/games.matcher";
 import {createBooksMatcher} from "@/server/domain/media/books/books.matcher";
 import {createMangaMatcher} from "@/server/domain/media/manga/manga.matcher";
 import {createMoviesMatcher} from "@/server/domain/media/movies/movies.matcher";
 import {ImportJobProcessor} from "@/server/domain/imports/import-job.processor";
-import type {MediaMatcher} from "@/server/domain/imports/media.matcher";
 
 
 export function setupImportModule(mediaModule: MediaModule, providerModule: ProviderModule) {

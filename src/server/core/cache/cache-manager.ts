@@ -4,9 +4,9 @@ import {logger} from "@/server/core/logger";
 import {getRedisConnection} from "@/server/core/cache/redis-client";
 
 
-export type CacheManager = Awaited<ReturnType<typeof setupCacheManager>>;
-
 const MEMORY_CACHE_MAX_ENTRIES = 1_000;
+
+export type CacheManager = Awaited<ReturnType<typeof setupCacheManager>>;
 
 
 abstract class CacheStore {
@@ -84,7 +84,7 @@ class MemoryCacheStore extends CacheStore {
 
     constructor(private defaultTtl: number) {
         super();
-        
+
         setInterval(() => {
             const now = Date.now();
 

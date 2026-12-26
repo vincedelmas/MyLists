@@ -24,9 +24,9 @@ describe("admin step-up cookies", () => {
 
     afterEach(() => { vi.useRealTimers(); });
 
-    it("requires the separate admin password", async () => {
-        expect(await verifyAdminPassword("test-admin-password")).toBe(true);
-        expect(await verifyAdminPassword("wrong-password")).toBe(false);
+    it("requires the separate admin password", () => {
+        expect(verifyAdminPassword("test-admin-password")).toBe(true);
+        expect(verifyAdminPassword("wrong-password")).toBe(false);
     });
 
     it("issues an HttpOnly cookie that authenticates only its user", async () => {

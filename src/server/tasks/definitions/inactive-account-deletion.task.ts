@@ -1,11 +1,11 @@
 import * as z from "zod";
 import {serverEnv} from "@/server/env";
 import {randomBytes} from "node:crypto";
-import {sendEmail} from "@/server/core/mail/mail-sender";
-import {formatDate} from "@/shared/utils/formatting/date";
+import {makeSignature} from "better-auth/crypto";
 import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
-import {signCookieValue} from "@/server/core/auth/signed-cookies";
+import {sendEmail} from "@/server/core/mail/mail-sender";
+import {formatDate} from "@/shared/utils/formatting/date";
 
 
 export const inactiveAccountDeletionTask = defineTask({
@@ -36,7 +36,7 @@ export const inactiveAccountDeletionTask = defineTask({
 
             for (const target of targets) {
                 const token = randomBytes(32).toString("hex");
-                const warningTokenHash = await signCookieValue(token, serverEnv.BETTER_AUTH_SECRET);
+                const warningTokenHash = await makeSignature(token, serverEnv.BETTER_AUTH_SECRET);
 
                 try {
                     await sendEmail({

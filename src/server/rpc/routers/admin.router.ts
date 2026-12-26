@@ -1,19 +1,17 @@
 import * as z from "zod";
-import {deleteCookie} from "@orpc/server/helpers";
 import {auth} from "@/server/core/auth/auth";
-import {RateLimiterRes} from "rate-limiter-flexible";
+import {makeSignature} from "better-auth/crypto";
 import {runTask} from "@/server/tasks/task-runner";
-import {setSignedCookie} from "@/server/core/auth/signed-cookies";
+import {RateLimiterRes} from "rate-limiter-flexible";
+import {deleteCookie, setCookie} from "@orpc/server/helpers";
 import {createRateLimiter} from "@/server/core/cache/rate-limiter";
+import {importJobItemsSchema} from "@/shared/schemas/imports.schema";
 import {getAllTasksMetadata, getTask} from "@/server/tasks/registry";
+import {adminProcedure, adminTokenProcedure} from "@/server/rpc/procedures";
 import {TaskHistoryRepository} from "@/server/tasks/task-history.repository";
 import {listAdminLogFiles, readAdminLogFile} from "@/server/domain/admin/admin-logs-reader";
-import {
-    clearAdminCookie,
-    isAdminAuthenticated,
-    setAdminCookie,
-    verifyAdminPassword,
-} from "@/server/core/auth/admin-auth";
+import {mediaCoverUpdateSchema, simpleSearchSchema, strictIdSchema} from "@/shared/schemas/common.schema";
+import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/server/core/auth/admin-auth";
 import {
     adminDeleteArchivedTaskSchema,
     adminMergeAuthorsSchema,
@@ -24,9 +22,6 @@ import {
     adminTriggerTaskSchema,
     adminUpdateYearRecapReleaseSchema,
 } from "@/shared/schemas/admin.schema";
-import {mediaCoverUpdateSchema, simpleSearchSchema, strictIdSchema} from "@/shared/schemas/common.schema";
-import {importJobItemsSchema} from "@/shared/schemas/imports.schema";
-import {adminProcedure, adminTokenProcedure} from "@/server/rpc/procedures";
 
 
 let adminAuthRateLimiter: ReturnType<typeof createRateLimiter> | undefined;
@@ -53,8 +48,7 @@ export const adminRouter = {
                 };
             }
 
-            const isValidPassword = await verifyAdminPassword(password);
-            if (!isValidPassword) {
+            if (!verifyAdminPassword(password)) {
                 return {
                     success: false,
                     message: "Invalid Password",
@@ -122,7 +116,15 @@ export const adminRouter = {
                 domain: sessionData.attributes.domain,
             });
 
-            await setSignedCookie(resHeaders, sessionToken.name, newSession.token, ctx.secret, 10 * 60);
+            const signature = await makeSignature(newSession.token, ctx.secret);
+            setCookie(resHeaders, sessionToken.name, `${newSession.token}.${signature}`, {
+                path: "/",
+                httpOnly: true,
+                sameSite: "lax",
+                maxAge: 10 * 60,
+                encode: encodeURIComponent,
+                secure: process.env.NODE_ENV === "production",
+            });
         }),
 
     getInactiveAccountDeletions: adminTokenProcedure

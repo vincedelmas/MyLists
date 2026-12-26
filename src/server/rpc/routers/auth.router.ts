@@ -1,11 +1,11 @@
 import * as z from "zod";
 import {serverEnv} from "@/server/env";
 import {auth} from "@/server/core/auth/auth";
+import {makeSignature} from "better-auth/crypto";
 import {tokenSchema} from "@/shared/schemas/common.schema";
 import {getGlobalCapabilities, toActor} from "@/server/authorization";
-import {signCookieValue} from "@/server/core/auth/signed-cookies";
-import {getMcpConnections, revokeMcpConnection} from "@/server/mcp/mcp.repository";
 import {authedProcedure, publicProcedure} from "@/server/rpc/procedures";
+import {getMcpConnections, revokeMcpConnection} from "@/server/mcp/mcp.repository";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
 
 
@@ -85,11 +85,13 @@ export const authRouter = {
     reactivateAccount: publicProcedure
         .input(tokenSchema)
         .handler(async ({ input: { token }, context: { container } }) => {
-            const warningTokenHash = await signCookieValue(token, serverEnv.BETTER_AUTH_SECRET);
+            const warningTokenHash = await makeSignature(token, serverEnv.BETTER_AUTH_SECRET);
+
             const userId = await container.services.inactiveAccount.findUserIdByTokenHash(warningTokenHash);
             if (!userId) return { success: false };
 
             await container.services.account.updateUserLastSeen(container.cacheManager, userId);
+
             return { success: true };
         }),
 

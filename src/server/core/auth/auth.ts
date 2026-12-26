@@ -4,25 +4,26 @@ import {mcp} from "@better-auth/mcp";
 import {serverEnv} from "@/server/env";
 import {jwt} from "better-auth/plugins";
 import {db} from "@/server/database/db";
-import {betterAuth} from "better-auth/minimal";
 import {logger} from "@/server/core/logger";
+import {betterAuth} from "better-auth/minimal";
 import * as schema from "@/server/database/schema";
 import {sendEmail} from "@/server/core/mail/mail-sender";
-import {PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
 import {drizzleAdapter} from "better-auth/adapters/drizzle";
-import {ADMIN_COOKIE_NAME} from "@/server/core/auth/admin-auth";
 import {getDbClient} from "@/server/database/async-storage";
+import {MCP_RESOURCE, MCP_SCOPES} from "@/server/mcp/config";
 import {hashPassword, verifyPassword} from "better-auth/crypto";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
-import {MCP_RESOURCE, MCP_SCOPES} from "@/server/mcp/config";
 import {addUsernameSuffix, checkOAuthUsername} from "@/shared/utils/auth";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {user as userTable, userMediaSettings} from "@/server/database/schema";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {APIError, createAuthMiddleware, getSessionFromCtx} from "better-auth/api";
+import {ADMIN_COOKIE_NAME, ADMIN_COOKIE_OPTIONS} from "@/server/core/auth/admin-auth";
+import {PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
 
 
 const mailEnabled = !!(serverEnv.ADMIN_MAIL_USERNAME && serverEnv.ADMIN_MAIL_PASSWORD);
+
 const githubOAuthConfig = serverEnv.GITHUB_CLIENT_ID && serverEnv.GITHUB_CLIENT_SECRET
     ? { clientId: serverEnv.GITHUB_CLIENT_ID, clientSecret: serverEnv.GITHUB_CLIENT_SECRET }
     : null;
@@ -79,13 +80,7 @@ export const auth = betterAuth({
         }),
         after: createAuthMiddleware(async (ctx) => {
             if (ctx.path === "/sign-out") {
-                ctx.setCookie(ADMIN_COOKIE_NAME, "", {
-                    path: "/",
-                    maxAge: 0,
-                    httpOnly: true,
-                    sameSite: "lax",
-                    secure: process.env.NODE_ENV === "production",
-                });
+                ctx.setCookie(ADMIN_COOKIE_NAME, "", { ...ADMIN_COOKIE_OPTIONS, maxAge: 0 });
             }
         }),
     },

@@ -1,70 +1,44 @@
-import crypto from "node:crypto";
 import {serverEnv} from "@/server/env";
-import {signCookieValue} from "@/server/core/auth/signed-cookies";
-import {deleteCookie, getCookie, setCookie} from "@orpc/server/helpers";
+import {createHash, timingSafeEqual} from "node:crypto";
+import {deleteCookie, getCookie, setCookie, sign, unsign} from "@orpc/server/helpers";
 
 
 export const ADMIN_COOKIE_NAME = "myListsAdminToken";
 
 
-const verifyAdminToken = async (token: string, currentUserId: number) => {
-    const dotIdx = token.lastIndexOf(".");
-    if (dotIdx < 1) return false;
-
-    const payload = token.slice(0, dotIdx);
-    const sig = token.slice(dotIdx + 1);
-    const expected = await signCookieValue(payload, serverEnv.ADMIN_TOKEN_SECRET);
-
-    const submittedSignature = Buffer.from(sig);
-    const expectedSignature = Buffer.from(expected);
-    if (submittedSignature.length !== expectedSignature.length
-        || !crypto.timingSafeEqual(submittedSignature, expectedSignature)) return false;
-
-    const [userId, exp] = payload.split(":");
-    if (!userId || !exp) return false;
-
-    // Check userId matches current user
-    if (userId !== String(currentUserId)) return false;
-
-    // Check not expired
-    return Date.now() < parseInt(exp, 10);
-};
+export const ADMIN_COOKIE_OPTIONS = {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+} as const;
 
 
-export const verifyAdminPassword = async (password: string) => {
-    const submittedPassword = crypto.createHash("sha256").update(password).digest();
-    const configPassword = crypto.createHash("sha256").update(serverEnv.ADMIN_PASSWORD).digest();
+export const verifyAdminPassword = (password: string) => {
+    const submitted = createHash("sha256").update(password).digest();
+    const expected = createHash("sha256").update(serverEnv.ADMIN_PASSWORD).digest();
 
-    return crypto.timingSafeEqual(submittedPassword, configPassword);
+    return timingSafeEqual(submitted, expected);
 };
 
 
 export const setAdminCookie = async (resHeaders: Headers | undefined, userId: number) => {
-    const exp = Date.now() + serverEnv.ADMIN_TTL_COOKIE_MIN * 60 * 1000;
-    const payload = `${userId}:${exp}`;
-    const sig = await signCookieValue(payload, serverEnv.ADMIN_TOKEN_SECRET);
+    const ttlSeconds = serverEnv.ADMIN_TTL_COOKIE_MIN * 60;
+    const token = await sign(`${userId}:${Date.now() + ttlSeconds * 1000}`, serverEnv.ADMIN_TOKEN_SECRET);
 
-    setCookie(resHeaders, ADMIN_COOKIE_NAME, `${payload}.${sig}`, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: serverEnv.ADMIN_TTL_COOKIE_MIN * 60,
-        secure: process.env.NODE_ENV === "production",
-    });
+    setCookie(resHeaders, ADMIN_COOKIE_NAME, token, { ...ADMIN_COOKIE_OPTIONS, maxAge: ttlSeconds });
 };
 
 
 export const clearAdminCookie = (resHeaders: Headers | undefined) => {
-    deleteCookie(resHeaders, ADMIN_COOKIE_NAME, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-    });
+    deleteCookie(resHeaders, ADMIN_COOKIE_NAME, ADMIN_COOKIE_OPTIONS);
 };
 
 
 export const isAdminAuthenticated = async (reqHeaders: Headers | undefined, currentUserId: number) => {
-    const token = getCookie(reqHeaders, ADMIN_COOKIE_NAME);
-    return token ? await verifyAdminToken(token, currentUserId) : false;
+    const payload = await unsign(getCookie(reqHeaders, ADMIN_COOKIE_NAME), serverEnv.ADMIN_TOKEN_SECRET);
+    if (!payload) return false;
+
+    const [userId, exp] = payload.split(":");
+    return userId === String(currentUserId) && Date.now() < Number(exp);
 };

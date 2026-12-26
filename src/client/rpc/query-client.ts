@@ -1,6 +1,11 @@
+import {toast} from "@/client/components/ui/toast";
 import {captureEvent} from "@/client/utils/analytics";
 import type {ApiProviderType} from "@/shared/utils/enums";
-import {toast} from "@/client/components/ui/toast";
+import {authOptions} from "@/client/rpc/queries/auth.options";
+import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
+import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
+import {MutationCache, QueryCache, QueryClient, type QueryClientConfig} from "@tanstack/react-query";
+import {enqueueAchievementToasts, invalidateAchievementQueries} from "@/client/utils/achievement-toasts";
 import {
     AdminAuthRequiredError,
     AuthRequiredError,
@@ -8,11 +13,6 @@ import {
     RpcValidationError,
     SessionExpiredError,
 } from "@/shared/schemas/rpc-errors.schema";
-import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
-import {authOptions} from "@/client/rpc/queries/auth.options";
-import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
-import {MutationCache, QueryCache, QueryClient, type QueryClientConfig} from "@tanstack/react-query";
-import {enqueueAchievementToasts, invalidateAchievementQueries} from "@/client/utils/achievement-toasts";
 
 
 type MutationInvalidationMode = "active" | "background" | "none";
@@ -20,12 +20,13 @@ type AuthRedirectError = InstanceType<typeof SessionExpiredError> | InstanceType
 
 
 interface AppQueryClientOptions {
-    defaultOptions?: QueryClientConfig["defaultOptions"];
     onAuthError?: (error: AuthRedirectError) => void;
+    defaultOptions?: QueryClientConfig["defaultOptions"];
 }
 
 
 const DEFAULT_STALE_TIME_MS = 2 * 60 * 1000;
+
 
 const EXCLUDED_INVALIDATION_ROOTS = new Set([
     "currentUser",
@@ -75,7 +76,7 @@ export const createAppQueryClient = (options?: AppQueryClientOptions) => {
             onError: (error, query) => {
                 if (handleAuthError(error)) return;
 
-                // QueryCache fires once per failed request, even with multiple search observers.
+                // QueryCache fires once per failed request, even with multiple search observers
                 if (query.meta?.searchAnalytics && !(error instanceof AuthRequiredError)) {
                     captureEvent("search_failed", query.meta.searchAnalytics);
                 }

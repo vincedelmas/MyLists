@@ -2,7 +2,7 @@ const apiPort = process.env.API_PORT ?? "3001";
 const webPort = process.env.PORT ?? "3000";
 const apiTarget = `http://127.0.0.1:${apiPort}`;
 
-const api = Bun.spawn([process.execPath, "--watch", "src/server/http.ts"], {
+const api = Bun.spawn([process.execPath, "--watch", "src/server/index.ts", "--api-only"], {
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",

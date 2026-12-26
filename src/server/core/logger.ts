@@ -9,8 +9,8 @@ export const loggingConfig = {
     filePrefix: "mylists-",
     maxFileBytes: 2 * 1024 * 1024,
     level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === "test" ? "silent" : "info"),
-    writeFiles: process.env.NODE_ENV === "production" && process.env.LOG_LEVEL !== "silent",
     directory: process.env.NODE_ENV === "production" ? "/data/logs" : path.resolve("logs"),
+    writeFiles: process.env.NODE_ENV === "production" && process.env.LOG_LEVEL !== "silent",
 };
 
 

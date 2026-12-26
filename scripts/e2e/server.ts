@@ -16,7 +16,7 @@ if (await seed.exited !== 0) {
 }
 
 
-const { closeServerResources, createApiServer } = await import("@/server/http");
+const { closeServerResources, createApiServer } = await import("@/server/index");
 const apiServer = createApiServer({ hostname: "127.0.0.1", port: 0 });
 process.env.VITE_API_TARGET = `http://127.0.0.1:${apiServer.port}`;
 

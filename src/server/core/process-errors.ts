@@ -1,9 +1,6 @@
 import {logger} from "@/server/core/logger";
 
 
-let installed = false;
-
-
 const toErrorPayload = (err: unknown) => {
     if (err instanceof Error) return { err };
     return { err: { message: String(err), value: err } };
@@ -11,9 +8,6 @@ const toErrorPayload = (err: unknown) => {
 
 
 export const installProcessErrorHandlers = () => {
-    if (installed) return;
-    installed = true;
-
     process.on("unhandledRejection", (reason) => {
         logger.fatal(toErrorPayload(reason), "Unhandled promise rejection");
     });

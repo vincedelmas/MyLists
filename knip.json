@@ -4,7 +4,6 @@
         "-lintignore"
     ],
     "entry": [
-        "src/server/http.ts",
         "src/client/main.tsx",
         "src/client/styles.css",
         "src/client/routeTree.gen.ts",

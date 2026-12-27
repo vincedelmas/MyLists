@@ -1,21 +1,18 @@
 import {MediaType} from "@/shared/utils/enums";
-import {and, eq, inArray, sql, type SQL} from "drizzle-orm";
-import {getMediaSortOptions} from "@/shared/utils/media/sorting";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
+import {and, eq, inArray, sql, type SQL} from "drizzle-orm";
+import {getMediaSortOptions} from "@/shared/utils/media/sorting";
+import {user, userMediaSettings} from "@/server/database/schema";
 import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
 import {createDynamicListSources} from "./dynamic-list-sources.queries";
-import {user, userMediaSettings} from "@/server/database/schema";
-import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
-import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
 import {getMediaListSelection} from "@/server/domain/media/base/media-list.queries";
+import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import {
-    collectStaticMediaFilterOptions,
-    searchMediaMetadataFilterOptions,
-} from "@/server/domain/media/base/media-filters.queries";
+import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
+import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.queries";
 
 
 type DynamicListListItem = MediaListDataByType[MediaType]["items"][number];

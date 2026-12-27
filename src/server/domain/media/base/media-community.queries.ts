@@ -32,7 +32,7 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
                 search.search ? like(user.name, `%${search.search}%`) : undefined,
             );
 
-            const statsQuery = getDbClient()
+            const stats = getDbClient()
                 .select({
                     totalRedo,
                     totalPlaytime,
@@ -50,7 +50,7 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
                 .where(conditions)
                 .get();
 
-            const itemsQuery = getDbClient()
+            const items = await getDbClient()
                 .select({
                     id: user.id,
                     name: user.name,
@@ -73,7 +73,6 @@ export const createMediaCommunityQueries = <TDef extends AnyServerMediaDefinitio
                 .limit(limit)
                 .offset(offset);
 
-            const [stats, items] = await Promise.all([statsQuery, itemsQuery]);
             const total = stats?.total ?? 0;
 
             return {

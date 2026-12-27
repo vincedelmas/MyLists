@@ -41,7 +41,7 @@ describe("MoviesStatistics", () => {
     });
 
 it("computes the pre-computed totals owned by the statistics component", async () => {
-        const stats = (await createMoviesStatistics().computeAllUsersStats())
+        const stats = createMoviesStatistics().computeAllUsersStats()
             .find(({ userId }) => userId === 1);
 
         expect(stats).toMatchObject({

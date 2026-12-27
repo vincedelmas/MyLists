@@ -143,10 +143,10 @@ export class StatsService {
 
     private async getAdvancedSummaryStats(userId?: number) {
         const activityScope = userId === undefined ? { excludeBulkImports: true } : { userId };
-        const [preComputedStats, activityByMonth, achievementStats, updateFingerprint] = await Promise.all([
+        const achievementStats = this.achievementsRepository.countUnlockedAndRareAchievements(userId);
+        const [preComputedStats, activityByMonth, updateFingerprint] = await Promise.all([
             this.getComputedStatsSummary({ userId }),
             this.activityService.getActivityStatsByMonth(activityScope),
-            this.achievementsRepository.countUnlockedAndRareAchievements(userId),
             this.updateHistoryRepository.mediaUpdateFingerprint(activityScope),
         ]);
 

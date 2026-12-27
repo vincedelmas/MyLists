@@ -156,10 +156,10 @@ describe("CollectionsService authorization", () => {
         expect(repository.incrementViewCount).toHaveBeenCalledExactlyOnceWith(7);
     });
 
-    it("loads lazy facet options after authorization without counting another page view", async () => {
+    it("loads lazy facet options after authorization without counting another page view", () => {
         const { repository, authorizationService, collection, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
-        await service.getCollectionFilterOptions(7, actor);
+        service.getCollectionFilterOptions(7, actor);
         expect(authorizationService.decideCollection).toHaveBeenCalledWith(actor, "read", collection);
         expect(repository.getCollectionFilterOptions).toHaveBeenCalledWith(7, [MediaType.MOVIES], 20, undefined);
         expect(repository.incrementViewCount).not.toHaveBeenCalled();
@@ -176,11 +176,11 @@ describe("CollectionsService authorization", () => {
         expect(repository.incrementViewCount).not.toHaveBeenCalled();
     });
 
-    it("rejects collection updates before any write for unauthorized viewers", async () => {
+    it("rejects collection updates before any write for unauthorized viewers", () => {
         const { repository, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
 
-        await expect(() => service.updateCollection({
+        expect(() => service.updateCollection({
             actor,
             collectionId: 7,
             title: "Changed",
@@ -193,7 +193,7 @@ describe("CollectionsService authorization", () => {
         expect(repository.replaceCollectionItems).not.toHaveBeenCalled();
     });
 
-    it("rejects owner-only item mutations before any write", async () => {
+    it("rejects owner-only item mutations before any write", () => {
         const { repository, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.MANAGER });
         const params = {
@@ -203,20 +203,20 @@ describe("CollectionsService authorization", () => {
             collectionId: 7,
         };
 
-        await expect(() => service.addMediaToCollection(params)).toThrow(BadRequestError);
-        await expect(() => service.removeMediaFromCollection(params)).toThrow(BadRequestError);
+        expect(() => service.addMediaToCollection(params)).toThrow(BadRequestError);
+        expect(() => service.removeMediaFromCollection(params)).toThrow(BadRequestError);
 
         expect(repository.getMaxCollectionItemOrder).not.toHaveBeenCalled();
         expect(repository.insertCollectionItem).not.toHaveBeenCalled();
         expect(repository.deleteCollectionItem).not.toHaveBeenCalled();
     });
 
-    it("rejects manager updates and deletes for private collections before writing", async () => {
+    it("rejects manager updates and deletes for private collections before writing", () => {
         const { collection, repository, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.MANAGER });
         collection.privacy = PrivacyType.PRIVATE;
 
-        await expect(() => service.updateCollection({
+        expect(() => service.updateCollection({
             actor,
             collectionId: 7,
             title: "Changed",
@@ -224,19 +224,19 @@ describe("CollectionsService authorization", () => {
             privacy: PrivacyType.PRIVATE,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }],
         })).toThrow(BadRequestError);
-        await expect(() => service.deleteCollection(7, actor)).toThrow(BadRequestError);
+        expect(() => service.deleteCollection(7, actor)).toThrow(BadRequestError);
 
         expect(repository.updateCollection).not.toHaveBeenCalled();
         expect(repository.replaceCollectionItems).not.toHaveBeenCalled();
         expect(repository.deleteCollection).not.toHaveBeenCalled();
     });
 
-    it("allows admin updates and deletes for private collections", async () => {
+    it("allows admin updates and deletes for private collections", () => {
         const { collection, repository, service } = createService();
         const actor = toActor({ id: 30, role: RoleType.ADMIN });
         collection.privacy = PrivacyType.PRIVATE;
 
-        await service.updateCollection({
+        service.updateCollection({
             actor,
             collectionId: 7,
             title: "Moderated",
@@ -244,14 +244,14 @@ describe("CollectionsService authorization", () => {
             privacy: PrivacyType.PRIVATE,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }],
         });
-        await service.deleteCollection(7, actor);
+        service.deleteCollection(7, actor);
 
         expect(repository.updateCollection).toHaveBeenCalledOnce();
         expect(repository.replaceCollectionItems).toHaveBeenCalledOnce();
         expect(repository.deleteCollection).toHaveBeenCalledWith(7);
     });
 
-    it("does not alter likes when the interaction policy denies access", async () => {
+    it("does not alter likes when the interaction policy denies access", () => {
         const { authorizationService, repository, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
 
@@ -260,14 +260,14 @@ describe("CollectionsService authorization", () => {
             reason: DenialReason.RESOURCE_PRIVATE,
         });
 
-        await expect(() => service.toggleLike(7, actor)).toThrow(ProfileAccessDeniedError);
+        expect(() => service.toggleLike(7, actor)).toThrow(ProfileAccessDeniedError);
 
         expect(repository.findLikedCollection).not.toHaveBeenCalled();
         expect(repository.insertLike).not.toHaveBeenCalled();
         expect(repository.deleteLike).not.toHaveBeenCalled();
     });
 
-    it("does not copy collection data when the interaction policy denies access", async () => {
+    it("does not copy collection data when the interaction policy denies access", () => {
         const { authorizationService, repository, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
 
@@ -276,7 +276,7 @@ describe("CollectionsService authorization", () => {
             reason: DenialReason.RESOURCE_PRIVATE,
         });
 
-        await expect(() => service.copyCollection(7, actor)).toThrow(ProfileAccessDeniedError);
+        expect(() => service.copyCollection(7, actor)).toThrow(ProfileAccessDeniedError);
 
         expect(repository.getCollectionItems).not.toHaveBeenCalled();
         expect(repository.createCollection).not.toHaveBeenCalled();

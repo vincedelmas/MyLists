@@ -206,7 +206,7 @@ describe("collection and category media browsing", () => {
         expect(ordinary.items.map(item => item.mediaId)).toEqual([55]);
 
         const before = CollectionsRepository.getCollectionById(collectionId)!.viewCount;
-        const options = await collections.getCollectionFilterOptions(collectionId, toActor());
+        const options = collections.getCollectionFilterOptions(collectionId, toActor());
         expect(options).not.toHaveProperty("mediaFilters.movies.actors");
         const search = { collectionId, mediaType: MediaType.MOVIES, field: "actors" as const, query: "actor" };
         expect(collections.searchCollectionFilters(search, toActor())).toEqual([

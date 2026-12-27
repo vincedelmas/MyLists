@@ -230,7 +230,7 @@ describe("collection media references", () => {
         const books = await service.getCollectionDetails(collectionId, "read", toActor(), { mediaType: MediaType.BOOKS, sorting: "title_asc" });
         expect(books.total).toBe(16);
         expect(books.items.every(item => item.mediaType === MediaType.BOOKS)).toBe(true);
-        expect((await service.getCollectionFilterOptions(collectionId, toActor())).mediaTypes)
+        expect(service.getCollectionFilterOptions(collectionId, toActor()).mediaTypes)
             .toEqual(expect.arrayContaining([MediaType.MOVIES, MediaType.BOOKS]));
         const absent = await service.getCollectionDetails(collectionId, "read", toActor(), { mediaType: MediaType.MANGA });
         expect(absent).toMatchObject({ total: 0, items: [], pages: 0 });
@@ -330,7 +330,7 @@ describe("collection media references", () => {
             mediaFilters: { movies: { tags: ["Watch again"], genres: ["Drama"] } },
         });
         expect(filtered).toMatchObject({ total: 1, items: [{ mediaType: MediaType.MOVIES }] });
-        const trackedOptions = await service.getCollectionFilterOptions(collectionId, viewer, "in");
+        const trackedOptions = service.getCollectionFilterOptions(collectionId, viewer, "in");
         expect(trackedOptions).toMatchObject({
             mediaFilters: {
                 movies: { genres: ["Drama"], tags: ["Watch again"] },
@@ -345,7 +345,7 @@ describe("collection media references", () => {
             page: 1, mediaFilters: { movies: { genres: ["Missing"], tags: ["Watch again"] } },
         });
         expect(scoped.items.map(item => item.mediaType).sort()).toEqual([MediaType.BOOKS, MediaType.GAMES]);
-        const allOptions = await service.getCollectionFilterOptions(collectionId, viewer);
+        const allOptions = service.getCollectionFilterOptions(collectionId, viewer);
         expect(allOptions).toMatchObject({
             mediaFilters: {
                 movies: { genres: ["Drama"], tags: ["Watch again"] },

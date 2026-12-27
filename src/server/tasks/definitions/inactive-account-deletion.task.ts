@@ -86,7 +86,7 @@ export const inactiveAccountDeletionTask = defineTask({
             ctx.metric("accounts.deletion.targets", targets.length);
 
             for (const target of targets) {
-                const deleted = await accountService.deleteUserAccount({
+                const deleted = accountService.deleteUserAccount({
                     type: "inactive",
                     userId: target.userId,
                     username: target.username,

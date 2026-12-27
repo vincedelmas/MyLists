@@ -52,7 +52,7 @@ export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: Cont
             // Keep current page in place while clicking, nav reloads its stale ordering
             void Promise.all([
                 queryClient.invalidateQueries({ queryKey, refetchType: completed ? "active" : "none" }),
-                ...(readyToComplete ? [void queryClient.invalidateQueries({ queryKey: [...queryKey, { preview: true }] })] : []),
+                ...(readyToComplete ? [queryClient.invalidateQueries({ queryKey: [...queryKey, { preview: true }] })] : []),
                 queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(currentUser!.name).queryKey }),
             ]);
 

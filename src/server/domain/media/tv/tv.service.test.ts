@@ -123,9 +123,9 @@ describe("TvService", () => {
                     .reduce((sum, s) => sum + s.episodes, 0) + currentEpisode);
             });
 
-            it("updateRedoHandler: should update total when a season is rewatched", async () => {
+            it("updateRedoHandler: should update total when a season is rewatched", () => {
                 const current = makeState({ status: Status.COMPLETED, total: totalEpisodesMock, redo: 0 });
-                const [next, log] = await tvService.updateRedoHandler(current, { seasonRedos: [{ season: 1, redo: 1 }] });
+                const [next, log] = tvService.updateRedoHandler(current, { seasonRedos: [{ season: 1, redo: 1 }] });
 
                 expect(next.redo).toBe(1);
                 expect(next.total).toBe(totalEpisodesMock + epsPerSeasonMock[0].episodes);

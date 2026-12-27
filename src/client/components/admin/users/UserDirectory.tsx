@@ -40,7 +40,7 @@ export function UserDirectory({ apiData, filters, isPending, onUpdateUser, onImp
 
     const onSortingChange: OnChangeFn<SortingState> = updater => {
         const sorting = typeof updater === "function" ? updater(sortingState) : updater;
-        updateFilters({ sorting: sorting[0]?.id ?? DEFAULT.sorting, sortDesc: sorting[0]?.desc ?? true, page: 1 });
+        void updateFilters({ sorting: sorting[0]?.id ?? DEFAULT.sorting, sortDesc: sorting[0]?.desc ?? true, page: 1 });
     };
 
     const columns: ColumnDef<typeof features, AdminUser>[] = [

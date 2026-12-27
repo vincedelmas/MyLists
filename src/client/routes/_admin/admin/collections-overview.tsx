@@ -63,9 +63,9 @@ function AdminListsActivityPage() {
         { month: row.month, listType: "Dynamic lists", count: row.dynamicLists },
     ]);
 
-    const onSortingChange: OnChangeFn<SortingState> = async (updaterOrValue) => {
+    const onSortingChange: OnChangeFn<SortingState> = updaterOrValue => {
         const newSorting = typeof updaterOrValue === "function" ? updaterOrValue(sortingState) : updaterOrValue;
-        updateFilters({ page: 1, sortDesc: newSorting[0]?.desc ?? true, sorting: newSorting[0]?.id ?? DEFAULT.sorting });
+        void updateFilters({ page: 1, sortDesc: newSorting[0]?.desc ?? true, sorting: newSorting[0]?.id ?? DEFAULT.sorting });
     };
 
     const columns: ColumnDef<typeof features, typeof apiData.items[number]>[] = [

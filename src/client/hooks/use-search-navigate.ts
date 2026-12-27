@@ -52,13 +52,13 @@ export const useSearchNavigate = <T extends BaseSearchParams>(filters: T, { rese
         setLocalSearch(value);
 
         if (value === "") {
-            updateFilters({ ...resetFilters, search: undefined, page: 1 } as Partial<T>);
+            void updateFilters({ ...resetFilters, search: undefined, page: 1 } as Partial<T>);
         }
     };
 
     useDebounceCallback(localSearch, 400, () => {
         if (localSearch !== input.navigatedSearch && localSearch !== search && localSearch !== "") {
-            updateFilters({ ...resetFilters, search: localSearch, page: 1 } as Partial<T>);
+            void updateFilters({ ...resetFilters, search: localSearch, page: 1 } as Partial<T>);
         }
     });
 

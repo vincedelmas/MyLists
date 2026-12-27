@@ -28,10 +28,10 @@ const createService = () => {
 
 
 describe("AccountService.deleteUserAccount", () => {
-    it("deletes manual accounts after removing inactive account lifecycle rows", async () => {
+    it("deletes manual accounts after removing inactive account lifecycle rows", () => {
         const { service, accountRepository, inactiveAccountService } = createService();
 
-        await expect(service.deleteUserAccount({ type: "manual", userId: 42 })).toBe(true);
+        expect(service.deleteUserAccount({ type: "manual", userId: 42 })).toBe(true);
 
         expect(accountRepository.deleteUserAccount).toHaveBeenCalledOnce();
         expect(accountRepository.deleteUserAccount).toHaveBeenCalledWith(42);
@@ -40,10 +40,10 @@ describe("AccountService.deleteUserAccount", () => {
         expect(inactiveAccountService.deleteRowsForUser).toHaveBeenCalledWith(42);
     });
 
-    it("deletes inactive accounts only after the lifecycle row is marked as deleted", async () => {
+    it("deletes inactive accounts only after the lifecycle row is marked as deleted", () => {
         const { service, accountRepository, inactiveAccountService } = createService();
 
-        await expect(service.deleteUserAccount({
+        expect(service.deleteUserAccount({
             userId: 42,
             lifecycleId: 7,
             type: "inactive",
@@ -57,11 +57,11 @@ describe("AccountService.deleteUserAccount", () => {
         expect(inactiveAccountService.markAsDeleted).toHaveBeenCalledWith(7, 42, "inactive-user");
     });
 
-    it("does not delete inactive accounts when the lifecycle row cannot be marked as deleted", async () => {
+    it("does not delete inactive accounts when the lifecycle row cannot be marked as deleted", () => {
         const { service, accountRepository, inactiveAccountService } = createService();
         vi.mocked(inactiveAccountService.markAsDeleted).mockReturnValue(false);
 
-        await expect(service.deleteUserAccount({
+        expect(service.deleteUserAccount({
             userId: 42,
             lifecycleId: 7,
             type: "inactive",

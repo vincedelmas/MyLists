@@ -11,7 +11,7 @@ export class AuthorizationService {
 
     async decideProfile(actor: Actor, profile: ProfileSubject): Promise<AccessDecision> {
         if (actor.kind === "user" && actor.id !== profile.id && profile.privacy === PrivacyType.PRIVATE) {
-            const followStatus = await this.socialService.getFollowingStatus(actor.id, profile.id);
+            const followStatus = this.socialService.getFollowingStatus(actor.id, profile.id);
             return profilePolicy.decide(actor, profile, { acceptedFollower: followStatus?.status === SocialState.ACCEPTED });
         }
 
@@ -47,7 +47,7 @@ export class AuthorizationService {
             return collectionPolicy.capabilities(actor, collection);
         }
 
-        const followStatus = await this.socialService.getFollowingStatus(actor.id, collection.ownerId);
+        const followStatus = this.socialService.getFollowingStatus(actor.id, collection.ownerId);
 
         return collectionPolicy.capabilities(actor, collection, { acceptedFollower: followStatus?.status === SocialState.ACCEPTED });
     }

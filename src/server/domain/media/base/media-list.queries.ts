@@ -136,7 +136,8 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(whereClause);
 
-            const [results, totalResult] = await Promise.all([finalQuery.execute(), countQueryBuilder.get()]);
+            const results = await finalQuery.execute();
+            const totalResult = countQueryBuilder.get();
 
             const totalItems = totalResult?.count ?? 0;
             const totalPages = Math.ceil(totalItems / perPage);

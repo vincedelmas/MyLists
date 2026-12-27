@@ -7,7 +7,7 @@ export const curateWCFTask = defineTask({
     description: "Refresh the popular media pool used by Which Came First",
     handler: async (ctx) => {
         const whichCameFirstService = getContainer().services.whichCameFirst;
-        const counts = await whichCameFirstService.curatePool();
+        const counts = whichCameFirstService.curatePool();
 
         for (const row of counts) {
             ctx.metric(`${row.mediaType}.active`, row.count);

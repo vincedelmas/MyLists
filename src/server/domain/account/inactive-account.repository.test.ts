@@ -95,7 +95,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = await InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "renamed-user");
+        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "renamed-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(true);
@@ -115,7 +115,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = await InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "active-user");
+        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "active-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -132,7 +132,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2999-01-01 00:00:00",
         });
 
-        const marked = await InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "future-user");
+        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "future-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -151,7 +151,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = await InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "unwarned-user");
+        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "unwarned-user");
         const deletionTargets = await InactiveAccountRepository.getDeletionTargets(3);
         const lifecycle = await getLifecycle(lifecycleId);
 
@@ -171,7 +171,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = await InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "resurrected-user");
+        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "resurrected-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -189,7 +189,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = await InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "deleted-user");
+        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "deleted-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -219,14 +219,14 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        await expect(service.deleteUserAccount({
+        expect(service.deleteUserAccount({
             type: "inactive",
             userId: inactiveUserId,
             username: "inactive-user",
             lifecycleId: inactiveLifecycleId,
         })).toBe(true);
 
-        await expect(service.deleteUserAccount({
+        expect(service.deleteUserAccount({
             type: "inactive",
             userId: activeAgainUserId,
             username: "active-again-user",

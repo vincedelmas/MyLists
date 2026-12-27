@@ -47,7 +47,7 @@ export function MissingCoverDirectory({ data, filters, isRefreshing, isRefreshEr
         const lastPage = Math.max(updated.pages, 1);
 
         if (updated.page > lastPage) {
-            updateFilters({ page: lastPage });
+            void updateFilters({ page: lastPage });
         }
     };
 

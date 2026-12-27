@@ -58,7 +58,7 @@ describe("AuthorizationService", () => {
         expect(getFollowingStatus).not.toHaveBeenCalled();
     });
 
-    it("resolves follower-aware access for restricted collections on private profiles", async () => {
+    it("resolves follower-aware access for restricted collections on private profiles", () => {
         const { getFollowingStatus, service } = createService(SocialState.ACCEPTED);
         const actor = toActor({ id: 20, role: RoleType.USER });
         const collection = {
@@ -68,14 +68,14 @@ describe("AuthorizationService", () => {
         };
 
         for (const action of ["read", "like", "copy"] as const) {
-            await expect(service.decideCollection(actor, action, collection)).toEqual({ allowed: true });
+            expect(service.decideCollection(actor, action, collection)).toEqual({ allowed: true });
         }
 
         expect(getFollowingStatus).toHaveBeenCalledTimes(3);
         expect(getFollowingStatus).toHaveBeenNthCalledWith(1, 20, 10);
     });
 
-    it("denies non-followers follower-aware collection actions", async () => {
+    it("denies non-followers follower-aware collection actions", () => {
         const { service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
         const collection = {
@@ -85,7 +85,7 @@ describe("AuthorizationService", () => {
         };
 
         for (const action of ["read", "like", "copy"] as const) {
-            const decision = await service.decideCollection(actor, action, collection);
+            const decision = service.decideCollection(actor, action, collection);
             expect(decision).toEqual({ allowed: false, reason: DenialReason.PROFILE_PRIVATE });
         }
     });
@@ -111,7 +111,7 @@ describe("AuthorizationService", () => {
         expect(getFollowingStatus).toHaveBeenCalledWith(20, 10);
     });
 
-    it("does not query relationships for collection actions that do not need them", async () => {
+    it("does not query relationships for collection actions that do not need them", () => {
         const { getFollowingStatus, service } = createService();
         const actor = toActor({ id: 20, role: RoleType.USER });
         const collection = {
@@ -120,7 +120,7 @@ describe("AuthorizationService", () => {
             ownerPrivacy: PrivacyType.PRIVATE,
         };
 
-        await expect(service.decideCollection(actor, "read", collection)).toEqual({ allowed: true });
+        expect(service.decideCollection(actor, "read", collection)).toEqual({ allowed: true });
 
         expect(getFollowingStatus).not.toHaveBeenCalled();
     });

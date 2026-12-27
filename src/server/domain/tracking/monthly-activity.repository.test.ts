@@ -60,19 +60,19 @@ describe("MonthlyActivityRepository", () => {
             activityDate: "2026-06-10T12:00:00.000Z",
         };
 
-        await MonthlyActivityRepository.addContribution({
+        MonthlyActivityRepository.addContribution({
             ...base,
             progressGained: 50,
             hadCompletion: true,
             redoGained: 0,
         });
-        await MonthlyActivityRepository.addContribution({
+        MonthlyActivityRepository.addContribution({
             ...base,
             progressGained: 0,
             hadCompletion: false,
             redoGained: 2,
         });
-        await MonthlyActivityRepository.addContribution({
+        MonthlyActivityRepository.addContribution({
             ...base,
             activityDate: "2026-06-05T12:00:00.000Z",
             progressGained: 25,
@@ -170,7 +170,7 @@ describe("MonthlyActivityRepository", () => {
             redoGained: 2,
         });
 
-        await MonthlyActivityRepository.updateMonthlyActivity(1, june.id, {
+        MonthlyActivityRepository.updateMonthlyActivity(1, june.id, {
             lastActivityAt: "2026-07-20T12:00:00.000Z",
         });
 

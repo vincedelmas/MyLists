@@ -397,27 +397,25 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
         const browse = createMediaBrowseQueryParts(baseDefinition, filters, viewerId);
         const { page, perPage, limit, offset } = resolvePagination({ page: filters.page, defaultPerPage: 24, maxPerPage: 24 });
 
-        const [total, items] = await Promise.all([
-            db.select({ value: count() })
-                .from(mediaTable)
-                .leftJoin(listTable, browse.viewerJoin)
-                .where(and(sourceCondition, ...browse.conditions))
-                .get()?.value ?? 0,
+        const total = db.select({ value: count() })
+            .from(mediaTable)
+            .leftJoin(listTable, browse.viewerJoin)
+            .where(and(sourceCondition, ...browse.conditions))
+            .get()?.value ?? 0;
 
-            db.select({
-                mediaId: mediaTable.id,
-                mediaName: mediaTable.name,
-                releaseDate: mediaTable.releaseDate,
-                inUserList: isNotNull(listTable.userId).mapWith(Boolean),
-                imageCover: sql<string>`${mediaTable.imageCover}`.mapWith(value => getImageUrl(identity.coverDirectory, value)),
-            })
-                .from(mediaTable)
-                .leftJoin(listTable, browse.viewerJoin)
-                .where(and(sourceCondition, ...browse.conditions))
-                .orderBy(...browse.orderBy([sql`JULIANDAY(${mediaTable.releaseDate}) ASC NULLS LAST`]))
-                .limit(limit)
-                .offset(offset),
-        ]);
+        const items = await db.select({
+            mediaId: mediaTable.id,
+            mediaName: mediaTable.name,
+            releaseDate: mediaTable.releaseDate,
+            inUserList: isNotNull(listTable.userId).mapWith(Boolean),
+            imageCover: sql<string>`${mediaTable.imageCover}`.mapWith(value => getImageUrl(identity.coverDirectory, value)),
+        })
+            .from(mediaTable)
+            .leftJoin(listTable, browse.viewerJoin)
+            .where(and(sourceCondition, ...browse.conditions))
+            .orderBy(...browse.orderBy([sql`JULIANDAY(${mediaTable.releaseDate}) ASC NULLS LAST`]))
+            .limit(limit)
+            .offset(offset);
 
         return {
             page,

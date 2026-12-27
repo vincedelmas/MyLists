@@ -195,7 +195,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
 
             // A fresh processor must respect the persisted pause, including during crash recovery.
             const resumedProcessor = new ImportJobProcessor(new ImportService(ImportRepository), importModule.registries.importMatcher);
-            await resumedProcessor.requeueInterruptedJobs();
+            resumedProcessor.requeueInterruptedJobs();
             await expect(resumedProcessor.processNextJob()).resolves.toBeNull();
             context.db.update(schema.importJobs).set({ nextAttemptAt: "2000-01-01 00:00:00" }).where(eq(schema.importJobs.id, paused.id)).run();
             externalCall.mockResolvedValue(100);

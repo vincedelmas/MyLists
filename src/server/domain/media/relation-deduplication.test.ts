@@ -148,8 +148,8 @@ describe("media relation deduplication", () => {
             genresData: [{ name: "Puzzle" }, { name: "Puzzle" }],
         };
 
-        await repository.updateMediaWithDetails(details);
-        await repository.storeMediaWithDetails(details);
+        repository.updateMediaWithDetails(details);
+        repository.storeMediaWithDetails(details);
 
         await expect(db.select().from(gamesCompanies).where(eq(gamesCompanies.mediaId, 6651)))
             .resolves.toHaveLength(1);
@@ -184,8 +184,8 @@ describe("media relation deduplication", () => {
             ],
         };
 
-        await repository.updateMediaWithDetails(details);
-        await repository.storeMediaWithDetails(details);
+        repository.updateMediaWithDetails(details);
+        repository.storeMediaWithDetails(details);
 
         await expect(db.select().from(seriesActors).where(eq(seriesActors.mediaId, 6358)))
             .resolves.toHaveLength(1);

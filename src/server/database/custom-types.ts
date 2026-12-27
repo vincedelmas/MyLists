@@ -31,23 +31,9 @@ export const imageUrl = (name: string, coverType: CoverType) => customType<{ dat
 })(name);
 
 
-export const nullableImageUrl = (name: string, coverType: CoverType) => customType<{ data: string | null; driverData: string | null }>({
-    dataType() {
-        return "text";
-    },
-    toDriver(value: string | null) {
-        return value ? getImageFilename(value) : null;
-    },
-    fromDriver(value: string | null) {
-        if (!value) return null;
-        return getImageUrl(coverType, value);
-    },
-})(name);
-
-
 /**
- * Converts better-auth's Date objects (for user `createdAt`/`updatedAt`) to UTC ISO strings in SQLite text format.
- * Handles Date-to-string conversion (replacing 'T' with space, 'Z' with '.000') and string-to-string passthrough.
+ * Converts better-auth's Date objects (for user `createdAt`/`updatedAt`) to UTC strings in SQLite text format
+ * (replacing 'T' with space and 'Z' with '000' for 6-digit microseconds) and passes strings through unchanged.
  */
 export const dateAsString = (name: string) => customType<{ data: string; driverData: string }>({
     dataType() {
@@ -57,9 +43,6 @@ export const dateAsString = (name: string) => customType<{ data: string; driverD
         if (value instanceof Date) {
             return value.toISOString().replace("T", " ").replace("Z", "000");
         }
-        return value;
-    },
-    fromDriver(value: string) {
         return value;
     },
 })(name);

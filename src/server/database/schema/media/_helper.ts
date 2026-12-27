@@ -1,8 +1,8 @@
 import {sql} from "drizzle-orm";
 import {MediaType, Status} from "@/shared/utils/enums";
+import {imageUrl} from "@/server/database/custom-types";
 import {user} from "@/server/database/schema/auth.schema";
 import {mediaTags} from "@/server/database/schema/media-tags.schema";
-import {imageUrl, nullableImageUrl} from "@/server/database/custom-types";
 import {check, index, integer, primaryKey, real, snakeCase, SQLiteColumn, text, uniqueIndex} from "drizzle-orm/sqlite-core";
 
 
@@ -35,7 +35,7 @@ export const commonMediaListCols = (modelMediaId: SQLiteColumn, mediaTypeName: M
         favorite: integer("favorite", { mode: "boolean" }).default(false).notNull(),
         comment: text("comment"),
         rating: real("rating"),
-        customCover: nullableImageUrl("custom_cover", `${mediaTypeName}-covers`),
+        customCover: imageUrl("custom_cover", `${mediaTypeName}-covers`),
         addedAt: text("added_at").default(sql`(CURRENT_TIMESTAMP)`),
         lastUpdated: text("last_updated"),
     };

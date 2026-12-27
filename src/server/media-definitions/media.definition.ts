@@ -1,11 +1,11 @@
 import type * as z from "zod";
 import type {CoverType} from "@/shared/types/media-common.types";
-import {sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
 import type {MediaEditFieldByType} from "@/shared/schemas/media-details.schema";
-import type {MediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import type {MyListsImportItemBase} from "@/server/domain/imports/mylists-format";
-import type {MediaSortColumns} from "@/server/domain/media/base/media-sorting.queries";
+import {sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
+import type {MediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import type {MediaSortFieldFor} from "@/shared/media-definitions/definition.registry";
+import type {MediaSortColumns} from "@/server/domain/media/base/media-sorting.queries";
 import type {MediaFilterDefinitions} from "@/server/domain/media/base/media-filters.queries";
 import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/shared/utils/enums";
 import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat, SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
@@ -54,8 +54,8 @@ type ListTableColumns = {
     favorite: NotNullColumn<boolean>;
     lastUpdated: NullableColumn<string>;
     customTitle?: NotNullColumn<string>;
+    customCover: NullableColumn<string>;
     customReleaseDate?: NullableColumn<string>;
-    customCover: NullableColumn<string | null>;
     releaseNotificationsEnabled: NotNullColumn<boolean>;
 };
 

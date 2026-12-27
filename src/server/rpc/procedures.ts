@@ -7,12 +7,11 @@ import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import {DenialReason, MediaType, RoleType} from "@/shared/utils/enums";
 import {type AppContainer, getContainer} from "@/server/core/container";
 import {rpcErrorMap, rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {getAuthState, isAuthenticatedAuthState} from "@/shared/utils/auth";
-import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
 import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context";
 import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
+import {type MediaListActivationSetting, resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 
 
 const getRequestLogPayload = (reqHeaders: Headers | undefined, issues?: readonly unknown[]) => ({
@@ -91,26 +90,24 @@ const resolveSessionUser = async (
 };
 
 
-export const publicAuthProcedure = publicProcedure.use(async ({ next, context }) => {
+export const publicAuthProcedure = publicProcedure.use(async ({ next, context, errors }) => {
+    if (context.mcpAccess) {
+        throw errors.BAD_REQUEST({ message: "This operation is only available on the website." });
+    }
+
     const currentUser = await resolveSessionUser(context.reqHeaders, context.container);
 
-    return next({
-        context: {
-            currentUser,
-            authState: getAuthState(currentUser),
-        },
-    });
+    return next({ context: { currentUser } });
 });
 
 
 export const authedProcedure = publicAuthProcedure.use(({ next, context, errors }) => {
-    if (!context.currentUser || !isAuthenticatedAuthState(context.authState)) {
+    if (!context.currentUser) {
         throw errors.SESSION_EXPIRED();
     }
 
     return next({
         context: {
-            authState: context.authState,
             currentUser: context.currentUser,
         },
     });
@@ -185,15 +182,15 @@ export const mediaWriteProcedure = mediaReadProcedure.use(({ next, context, erro
 });
 
 
-interface MediaPublicContext extends RpcContext {
+interface ProfileAuthContext extends RpcContext {
     container: AppContainer;
     currentUser: MediaActorUser | undefined;
 }
 
 
-// Standalone base with no attached middlewares so .use() never duplicates mediaPublicProcedure
+// Standalone base with no attached middlewares so .use() never duplicates auth middlewares
 const profileMiddlewareBase = os
-    .$context<MediaPublicContext>()
+    .$context<ProfileAuthContext>()
     .errors(rpcErrorMap);
 
 
@@ -240,32 +237,19 @@ export const profileAuthMiddleware = profilePreviewMiddleware.use(
 
 
 /**
- * Resolves a public list-header preview only when owner has published requested media list.
+ * Enforces the activated-list publication boundary for the resolved target user
+ * before any list-derived data is loaded.
  */
-export const activeMediaListPreviewMiddleware = profilePreviewMiddleware.use(
-    ({ next, context, errors }, input: { username: string; mediaType: MediaType }) => {
+export const activeMediaListMiddleware = os
+    .$context<{ targetUser: { userMediaSettings: readonly MediaListActivationSetting[] } }>()
+    .errors(rpcErrorMap)
+    .middleware(({ next, context, errors }, input: { mediaType: MediaType }) => {
         if (!resolveMediaTypeActive(context.targetUser.userMediaSettings, input.mediaType)) {
             throw errors.NOT_FOUND();
         }
 
         return next();
-    },
-);
-
-
-/**
- * Applies profile authorization and activated-list publication boundary
- * before any list-derived data is loaded.
- */
-export const activeMediaListAuthMiddleware = profileAuthMiddleware.use(
-    ({ next, context, errors }, input: { username: string; mediaType: MediaType }) => {
-        if (!resolveMediaTypeActive(context.user.userMediaSettings, input.mediaType)) {
-            throw errors.NOT_FOUND();
-        }
-
-        return next();
-    },
-);
+    });
 
 
 export const applySharedLinkHeaders = (resHeaders: Headers | undefined) => {

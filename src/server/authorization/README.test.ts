@@ -163,7 +163,8 @@ describe("authorization README contract", () => {
                 nextDeclarationIndex === -1 ? source.length : nextDeclarationIndex,
             );
 
-            expect(functionBlock).toContain(`.use(${row["required middleware"]})`);
+            expect(functionBlock).toContain(`.use(${row["profile middleware"]})`);
+            expect(functionBlock).toContain(`.use(${row["activation middleware"]})`);
         }
     });
 

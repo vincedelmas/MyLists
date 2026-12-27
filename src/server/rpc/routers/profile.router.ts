@@ -1,16 +1,16 @@
 import {toActor} from "@/server/authorization";
-import {simpleSearchSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
+import type {AppContainer} from "@/server/core/container";
 import {profilePinSchema} from "@/shared/schemas/media-lists.schema";
-import {getActiveMediaTypes, getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
 import {profilePinsRepository} from "@/server/domain/profile/profile-pins.repository";
+import {simpleSearchSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import {getDynamicListSummaries} from "@/server/domain/dynamic-lists/dynamic-lists.queries";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
-import type {AppContainer} from "@/server/core/container";
+import {getActiveMediaTypes, getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
 import {
     authedProcedure,
-    mediaPublicProcedure,
     profileAuthMiddleware,
     profilePreviewMiddleware,
+    publicAuthProcedure,
     publicProcedure,
 } from "@/server/rpc/procedures";
 
@@ -43,7 +43,7 @@ const getPaginatedSocialList = (
 
 
 export const profileRouter = {
-    getHeader: mediaPublicProcedure
+    getHeader: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profilePreviewMiddleware)
         .handler(({ context: { container, currentUser, targetUser } }) => {
@@ -79,7 +79,7 @@ export const profileRouter = {
         return container.services.profile.getRandomPublicProfile();
     }),
 
-    get: mediaPublicProcedure
+    get: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(async ({ context: { container, currentUser, user } }) => {
@@ -127,14 +127,14 @@ export const profileRouter = {
             };
         }),
 
-    getRecentFeed: mediaPublicProcedure
+    getRecentFeed: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(({ context: { container, user } }) => {
             return container.services.updateHistory.getUserUpdates(user.id);
         }),
 
-    getSummary: mediaPublicProcedure
+    getSummary: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(({ context: { container, user } }) => {
@@ -153,21 +153,21 @@ export const profileRouter = {
             };
         }),
 
-    getFollows: mediaPublicProcedure
+    getFollows: publicAuthProcedure
         .input(simpleSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(({ input, context: { container, user, currentUser } }) => {
             return getPaginatedSocialList(container, "follows", currentUser?.id, user.id, input.page);
         }),
 
-    getFollowers: mediaPublicProcedure
+    getFollowers: publicAuthProcedure
         .input(simpleSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(({ input, context: { container, user, currentUser } }) => {
             return getPaginatedSocialList(container, "followers", currentUser?.id, user.id, input.page);
         }),
 
-    getAllUpdates: mediaPublicProcedure
+    getAllUpdates: publicAuthProcedure
         .input(simpleSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(({ input: { username: _username, ...filters }, context: { container, user } }) => {
@@ -188,14 +188,10 @@ export const profileRouter = {
             profilePinsRepository.set(currentUser.id, item, pinned);
         }),
 
-    getPins: mediaPublicProcedure
+    getPins: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(({ context: { container, user, currentUser, mcpAccess }, errors }) => {
-            if (mcpAccess) {
-                throw errors.BAD_REQUEST({ message: "Profile pins are available on the website." });
-            }
-
+        .handler(({ context: { container, user, currentUser } }) => {
             const collections = container.services.collections.getUserCollections(user.id, toActor(currentUser), undefined, true);
 
             const views = dynamicListsRepository.getPinned(user.id);

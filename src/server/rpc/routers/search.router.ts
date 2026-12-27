@@ -1,12 +1,12 @@
-import {ApiProviderType, MediaType} from "@/shared/utils/enums";
-import type {ProviderSearchResults} from "@/shared/types/provider.types";
-import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import {searchCommandPalette} from "@/server/domain/search/command-palette.repository";
 import {querySchema} from "@/shared/schemas/common.schema";
+import {ApiProviderType, MediaType} from "@/shared/utils/enums";
 import {navbarSearchSchema} from "@/shared/schemas/search.schema";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import type {ProviderSearchResults} from "@/shared/types/provider.types";
+import {searchCommandPalette} from "@/server/domain/search/command-palette.repository";
+import {authedProcedure, mediaPublicProcedure, publicProcedure} from "@/server/rpc/procedures";
 import {IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY, ONE_DAY_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/server/domain/search/media-search";
-import {authedProcedure, mediaPublicProcedure} from "@/server/rpc/procedures";
 
 
 export const searchRouter = {
@@ -22,7 +22,7 @@ export const searchRouter = {
             return searchCommandPalette(currentUser.id, activeMediaTypes, query);
         }),
 
-    gameAdvancedOptions: mediaPublicProcedure.handler(({ context: { container } }) => {
+    gameAdvancedOptions: publicProcedure.handler(({ context: { container } }) => {
         const gameProvider = container.registries.externalProviders.get(MediaType.GAMES);
 
         return container.cacheManager.wrap(

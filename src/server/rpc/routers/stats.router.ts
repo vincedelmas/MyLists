@@ -6,18 +6,12 @@ import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
 import type {UserMediaOfYearData} from "@/shared/types/media-of-year.types";
 import {getPlatformStatsData} from "@/server/domain/stats/platform-stats-data";
 import {hallOfFameSearchSchema, statsActiveTabSchema, yearRecapInputSchema} from "@/shared/schemas/stats.schema";
+import {authedProcedure, profileAuthMiddleware, publicAuthProcedure, publicProcedure} from "@/server/rpc/procedures";
 import {getPlatformStatsCacheKey, getUserStatsCacheKey, ONE_DAY_CACHE_TTL_MS, ONE_HOUR_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
-import {
-    authedProcedure,
-    mediaPublicProcedure,
-    profileAuthMiddleware,
-    publicAuthProcedure,
-    publicProcedure,
-} from "@/server/rpc/procedures";
 
 
 export const statsRouter = {
-    getUserStats: mediaPublicProcedure
+    getUserStats: publicAuthProcedure
         .input(statsActiveTabSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(async ({ input: { activeTab }, context: { container, user }, errors }) => {
@@ -64,7 +58,7 @@ export const statsRouter = {
             } as AdvancedMediaStats;
         }),
 
-    getPlatformStats: publicAuthProcedure
+    getPlatformStats: publicProcedure
         .input(statsActiveTabSchema)
         .handler(({ input: { activeTab }, context: { container } }) => {
             return container.cacheManager.wrap(
@@ -80,7 +74,7 @@ export const statsRouter = {
             return container.services.stats.userHallOfFameData(input, currentUser?.id);
         }),
 
-    getYearRecap: mediaPublicProcedure
+    getYearRecap: publicAuthProcedure
         .input(yearRecapInputSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(({ input: { year, mediaType }, context: { container, user } }) => {
@@ -129,7 +123,7 @@ export const statsRouter = {
             }, { leadBackdropUrl });
         }),
 
-    getMediaOfYear: mediaPublicProcedure
+    getMediaOfYear: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(({ context: { container, user } }): UserMediaOfYearData => {

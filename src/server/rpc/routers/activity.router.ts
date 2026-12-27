@@ -7,28 +7,28 @@ import {
     monthlyActivitySchema,
     updateMonthlyActivitySchema,
 } from "@/shared/schemas/activity.schema";
-import {authedProcedure, mediaPublicProcedure, profileAuthMiddleware} from "@/server/rpc/procedures";
+import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
 
 
 const userMonthlyActivitySchema = z.intersection(usernameParamSchema, monthlyActivitySchema);
 
 
 export const activityRouter = {
-    getStats: mediaPublicProcedure
+    getStats: publicAuthProcedure
         .input(userMonthlyActivitySchema)
         .use(profileAuthMiddleware)
         .handler(({ input: { username: _username, ...data }, context: { container, user } }) => {
             return container.services.activity.getMonthlyActivityStats(user.id, data);
         }),
 
-    get: mediaPublicProcedure
+    get: publicAuthProcedure
         .input(userMonthlyActivitySchema)
         .use(profileAuthMiddleware)
         .handler(({ input: { username: _username, ...data }, context: { container, user, currentUser } }) => {
             return container.services.activity.getMonthlyActivity(user.id, data, currentUser?.id === user.id);
         }),
 
-    getFilters: mediaPublicProcedure
+    getFilters: publicAuthProcedure
         .input(userMonthlyActivitySchema)
         .use(profileAuthMiddleware)
         .handler(({ input: { username: _username, ...data }, context: { container, user, currentUser } }) => {

@@ -1,20 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {addUsernameSuffix, AuthState, checkOAuthUsername, getAuthState, getOAuthErrorMessage, isAuthenticatedAuthState, isVerificationError} from "@/shared/utils/auth";
-
-
-describe("auth state", () => {
-    it("models each user-facing authentication state", () => {
-        expect(getAuthState(null)).toBe(AuthState.ANONYMOUS);
-        expect(getAuthState(null, true)).toBe(AuthState.AWAITING_EMAIL_VERIFICATION);
-        expect(getAuthState({})).toBe(AuthState.AUTHENTICATED);
-    });
-
-    it("only treats the authenticated state as signed in", () => {
-        expect(isAuthenticatedAuthState(AuthState.ANONYMOUS)).toBe(false);
-        expect(isAuthenticatedAuthState(AuthState.AWAITING_EMAIL_VERIFICATION)).toBe(false);
-        expect(isAuthenticatedAuthState(AuthState.AUTHENTICATED)).toBe(true);
-    });
-});
+import {addUsernameSuffix, checkOAuthUsername, getOAuthErrorMessage, isVerificationError} from "@/shared/utils/auth";
 
 
 describe("OAuth usernames", () => {

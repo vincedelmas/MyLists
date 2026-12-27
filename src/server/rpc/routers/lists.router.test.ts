@@ -248,7 +248,7 @@ describe("lists hub privacy", () => {
     ])("keeps website hub %s unavailable through MCP context", async (_name, invoke) => {
         const mcpAccess: McpAccess = { userId: 20, role: RoleType.USER, username: "assistant-owner", scopes: new Set([MCP_READ_SCOPE]) };
 
-        await expect(invoke({ mcpAccess })).rejects.toThrow("available on the web app");
+        await expect(invoke({ mcpAccess })).rejects.toThrow("available on the website");
         expect(mocks.getAllViews).not.toHaveBeenCalled();
         expect(mocks.getSummary).not.toHaveBeenCalled();
         expect(mocks.getCollections).not.toHaveBeenCalled();

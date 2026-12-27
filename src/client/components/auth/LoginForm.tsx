@@ -3,12 +3,11 @@ import {RefreshCw} from "lucide-react";
 import {Link} from "@tanstack/react-router";
 import {useAuth} from "@/client/hooks/use-auth";
 import {FormProvider, useForm} from "react-hook-form";
-import {AuthState, getAuthState} from "@/shared/utils/auth";
-import {EMAIL_FIELD_RULES, handleServerFormErrors} from "@/client/utils/forms";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {EMAIL_FIELD_RULES, handleServerFormErrors} from "@/client/utils/forms";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {useEmailLoginMutation, useResendVerificationEmailMutation} from "@/client/rpc/mutations/auth.mutations";
 
@@ -23,7 +22,6 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
     const { completeSignIn } = useAuth();
     const loginMutation = useEmailLoginMutation();
     const [unverifiedEmail, setUnverifiedEmail] = useState<string>();
-    const isAwaitingVerification = getAuthState(null, !!unverifiedEmail) === AuthState.AWAITING_EMAIL_VERIFICATION;
     const resendMutation = useResendVerificationEmailMutation(`/register?${new URLSearchParams({ redirect: redirectTarget })}`);
 
     const form = useForm({
@@ -92,7 +90,7 @@ export const LoginForm = ({ redirectTarget, passwordResetEnabled }: LoginFormPro
                     </FieldGroup>
                 </FieldSet>
 
-                {isAwaitingVerification && unverifiedEmail &&
+                {unverifiedEmail &&
                     <InlineErrorContainer onDismiss={() => setUnverifiedEmail(undefined)}>
                         <div className="flex flex-col items-start gap-2">
                             <p>Your email isn’t verified yet. Request a new verification email to continue.</p>

@@ -4,9 +4,9 @@ import {MailCheck, ShieldCheck, UserPlus} from "lucide-react";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {RegisterForm} from "@/client/components/auth/RegisterForm";
 import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
-import {createFileRoute, Link, useRouteContext, useSearch} from "@tanstack/react-router";
+import {getOAuthErrorMessage, isVerificationError} from "@/shared/utils/auth";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
-import {AuthState, getAuthState, getOAuthErrorMessage, isVerificationError} from "@/shared/utils/auth";
+import {createFileRoute, Link, useRouteContext, useSearch} from "@tanstack/react-router";
 import {EmailVerificationPanel, VerificationStatus} from "@/client/components/auth/EmailVerificationPanel";
 
 
@@ -37,9 +37,10 @@ function RegisterPage() {
                 : null;
 
     const redirectTarget = redirect || "/";
+    const isAwaitingVerification = verificationStatus !== null;
+
     const hasSocialProvider = authMethods.google || authMethods.github;
     const verificationCallbackURL = `/register?${new URLSearchParams({ redirect: redirectTarget })}`;
-    const isAwaitingVerification = getAuthState(null, verificationStatus !== null) === AuthState.AWAITING_EMAIL_VERIFICATION;
 
     const showVerification = async (email?: string) => {
         if (email) setVerificationEmail(email);
@@ -64,7 +65,7 @@ function RegisterPage() {
             />
 
             <section className="mt-10 w-full max-w-md self-center rounded-xl border p-5 shadow-xs sm:p-6">
-                {isAwaitingVerification && verificationStatus ?
+                {verificationStatus ?
                     <EmailVerificationPanel
                         redirect={redirect}
                         status={verificationStatus}

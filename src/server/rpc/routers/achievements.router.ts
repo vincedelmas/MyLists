@@ -2,11 +2,11 @@ import * as z from "zod";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
 import {CLIENT_EVENT_ACHIEVEMENT_CODES} from "@/shared/types/achievements.types";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
-import {authedProcedure, mediaPublicProcedure, profileAuthMiddleware} from "@/server/rpc/procedures";
+import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
 
 
 export const achievementsRouter = {
-    getUserPage: mediaPublicProcedure
+    getUserPage: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(({ context: { container, user, currentUser } }) => {

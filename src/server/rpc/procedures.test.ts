@@ -24,12 +24,12 @@ vi.mock("@/server/core/logger", () => ({
 
 
 const {
-    activeMediaListAuthMiddleware,
-    activeMediaListPreviewMiddleware,
+    activeMediaListMiddleware,
     mediaPublicProcedure,
     mediaWriteProcedure,
     profileAuthMiddleware,
     profilePreviewMiddleware,
+    publicAuthProcedure,
 } = await import("@/server/rpc/procedures");
 
 
@@ -104,6 +104,15 @@ describe("media authentication across transports", () => {
             { id: 2, role: RoleType.USER },
         ]);
     });
+
+    it("rejects MCP context on web-only publicAuthProcedure without checking browser sessions", async () => {
+        const webOnlyProcedure = publicAuthProcedure.handler(({ context: { currentUser } }) => currentUser ?? null);
+        const mcpAccess = { userId: 1, role: RoleType.USER, username: "owner", scopes: new Set([MCP_READ_SCOPE]) };
+
+        await expect(call(webOnlyProcedure, undefined, { context: { reqHeaders: new Headers(), mcpAccess } }))
+            .rejects.toThrow("available on the website");
+        expect(mocks.getSession).not.toHaveBeenCalled();
+    });
 });
 
 
@@ -132,12 +141,14 @@ describe("profile and activated media-list authorization boundaries", () => {
 
     const activePreviewProcedure = mediaPublicProcedure
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
-        .use(activeMediaListPreviewMiddleware)
+        .use(profilePreviewMiddleware)
+        .use(activeMediaListMiddleware)
         .handler(() => "visible");
 
     const activeContentProcedure = mediaPublicProcedure
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
-        .use(activeMediaListAuthMiddleware)
+        .use(profileAuthMiddleware)
+        .use(activeMediaListMiddleware)
         .handler(() => "visible");
 
     beforeEach(() => {

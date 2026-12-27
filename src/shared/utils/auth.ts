@@ -4,25 +4,6 @@ import {USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH} from "@/shared/schemas/common.
 export const AUTH_REQUIRED_MESSAGE = "You need to sign in to access this content.";
 
 
-export const AuthState = {
-    ANONYMOUS: "anonymous",
-    AUTHENTICATED: "authenticated",
-    AWAITING_EMAIL_VERIFICATION: "awaiting-email-verification",
-} as const;
-export type AuthState = typeof AuthState[keyof typeof AuthState];
-
-
-export const getAuthState = (currentUser: object | null | undefined, awaitingEmailVerification = false) => {
-    if (currentUser) return AuthState.AUTHENTICATED;
-    return awaitingEmailVerification ? AuthState.AWAITING_EMAIL_VERIFICATION : AuthState.ANONYMOUS;
-};
-
-
-export const isAuthenticatedAuthState = (state: AuthState) => {
-    return state === AuthState.AUTHENTICATED;
-};
-
-
 export const checkOAuthUsername = (profileName: string) => {
     const username = profileName
         .normalize("NFKD")

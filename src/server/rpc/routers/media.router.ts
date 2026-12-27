@@ -1,13 +1,13 @@
 import {logger} from "@/server/core/logger";
 import {MediaType, RoleType} from "@/shared/utils/enums";
 import {mediaRefreshLog} from "@/server/database/schema";
-import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {getDbClient} from "@/server/database/async-storage";
+import {createBookSchema} from "@/shared/schemas/books.schema";
+import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {hasRequiredRole, toActor} from "@/server/authorization";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {isManualBookId} from "@/server/media-definitions/books.definition";
 import {ONE_DAY_CACHE_TTL_MS, TRENDS_CACHE_KEY} from "@/server/core/cache/cache-keys";
-import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import {createBookSchema} from "@/shared/schemas/books.schema";
 import {mediaTypeApiIdSchema, mediaTypeMediaIdSchema} from "@/shared/schemas/common.schema";
 import {RELEASE_CALENDAR_MEDIA_TYPES, releaseCalendarRangeSchema} from "@/shared/schemas/release-calendar.schema";
 import {
@@ -22,6 +22,7 @@ import {
     mediaReadProcedure,
     mediaWriteProcedure,
     publicAuthProcedure,
+    publicProcedure,
 } from "@/server/rpc/procedures";
 
 
@@ -96,7 +97,7 @@ export const mediaRouter = {
             }
         }),
 
-    checkGameHltb: publicAuthProcedure
+    checkGameHltb: publicProcedure
         .input(mediaTypeMediaIdSchema)
         .handler(({ input: { mediaType, mediaId }, context: { container }, errors }) => {
             if (mediaType !== MediaType.GAMES) {
@@ -143,7 +144,7 @@ export const mediaRouter = {
             return { mediaId, unlockedAchievements };
         }),
 
-    getTrends: publicAuthProcedure.handler(({ context: { container } }) => {
+    getTrends: publicProcedure.handler(({ context: { container } }) => {
         return container.cacheManager.wrap(
             TRENDS_CACHE_KEY,
             async () => {

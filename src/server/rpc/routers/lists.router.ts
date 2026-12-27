@@ -1,29 +1,30 @@
-import {DenialReason, MediaType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
+import {DenialReason, MediaType} from "@/shared/utils/enums";
+import {MediaListDataByType} from "@/server/domain/media/media-list.types";
+import {getContinueItems} from "@/server/domain/continue/continue.repository";
+import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
+import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
+import {getActiveMediaSettings, getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {mediaTypeMediaIdSchema, mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import {continueSearchSchema, listsSearchSchema, mediaListSchema} from "@/shared/schemas/media-lists.schema";
 import {mediaFilterAutocompleteSchema, mediaFilterSearchSchema} from "@/shared/schemas/media-filters.schema";
-import {MediaListDataByType} from "@/server/domain/media/media-list.types";
-import {getActiveMediaSettings, getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import {getDynamicListSummaries, searchDynamicListFilters} from "@/server/domain/dynamic-lists/dynamic-lists.queries";
-import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
-import {getContinueItems} from "@/server/domain/continue/continue.repository";
 import {
-    activeMediaListAuthMiddleware,
-    activeMediaListPreviewMiddleware,
+    activeMediaListMiddleware,
     applySharedLinkHeaders,
     authedProcedure,
     mediaPublicProcedure,
     profileAuthMiddleware,
     profilePreviewMiddleware,
+    publicAuthProcedure,
 } from "@/server/rpc/procedures";
 
 
 export const listsRouter = {
-    getHeader: mediaPublicProcedure
+    getHeader: publicAuthProcedure
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
-        .use(activeMediaListPreviewMiddleware)
+        .use(profilePreviewMiddleware)
+        .use(activeMediaListMiddleware)
         .handler(async ({ input: { mediaType }, context: { container, currentUser, targetUser } }) => {
             if (currentUser && currentUser.id !== targetUser.id) {
                 await container.services.profile.incrementMediaTypeView(container.cacheManager, currentUser.id, targetUser.id, mediaType);
@@ -34,7 +35,8 @@ export const listsRouter = {
 
     getMediaList: mediaPublicProcedure
         .input(mediaListSchema.extend(usernameParamSchema.shape))
-        .use(activeMediaListAuthMiddleware)
+        .use(profileAuthMiddleware)
+        .use(activeMediaListMiddleware)
         .handler(async ({ input: { mediaType, args }, context: { container, currentUser, user } }) => {
             const mediaService = container.registries.mediaService.get(mediaType);
             const results = await mediaService.getMediaList(currentUser?.id, user.id, args) as MediaListDataByType[typeof mediaType];
@@ -48,28 +50,30 @@ export const listsRouter = {
 
     getFilters: mediaPublicProcedure
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
-        .use(activeMediaListAuthMiddleware)
+        .use(profileAuthMiddleware)
+        .use(activeMediaListMiddleware)
         .handler(({ input: { mediaType }, context: { container, user } }) => {
             return container.registries.mediaService.get(mediaType).getListFilters(user.id);
         }),
 
     searchFilters: mediaPublicProcedure
         .input(mediaFilterAutocompleteSchema.extend(usernameParamSchema.shape))
-        .use(activeMediaListAuthMiddleware)
+        .use(profileAuthMiddleware)
+        .use(activeMediaListMiddleware)
         .handler(({ input: { mediaType, query, field }, context: { container, user } }) => {
             return container.registries.mediaService.get(mediaType).getSearchListFilters(user.id, query, field);
         }),
 
-    searchScopedFilters: mediaPublicProcedure
+    searchScopedFilters: publicAuthProcedure
         .input(mediaFilterSearchSchema)
-        .handler(async ({ input: { mediaType, field, query, source }, context: { container, currentUser, mcpAccess, resHeaders }, errors }) => {
+        .handler(async ({ input: { mediaType, field, query, source }, context: { container, currentUser, resHeaders }, errors }) => {
             if (source.type === "shared") {
                 applySharedLinkHeaders(resHeaders);
                 return container.services.sharedLinks.searchSharedListFilters({ token: source.token, mediaType, field, query });
             }
 
             if (source.type === "dynamicList") {
-                const { ownerId, view } = resolveDynamicListAccess(source.listId, currentUser, mcpAccess);
+                const { ownerId, view } = resolveDynamicListAccess(source.listId, currentUser);
                 return searchDynamicListFilters(ownerId, view.spec, { mediaType, field, query });
             }
 
@@ -99,14 +103,10 @@ export const listsRouter = {
             );
         }),
 
-    getViews: mediaPublicProcedure
+    getViews: publicAuthProcedure
         .input(listsSearchSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
-        .handler(({ input: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { container, targetUser, currentUser, mcpAccess }, errors }) => {
-            if (mcpAccess) {
-                throw errors.BAD_REQUEST({ message: "Lists are only available on the web app." });
-            }
-
+        .handler(({ input: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { container, targetUser, currentUser } }) => {
             const query = search?.trim().toLocaleLowerCase() ?? "";
             const activeSettings = getActiveMediaSettings(targetUser.userMediaSettings);
             const decision = container.services.authorization.decideProfile(toActor(currentUser), targetUser);
@@ -150,14 +150,10 @@ export const listsRouter = {
             };
         }),
 
-    getCollections: mediaPublicProcedure
+    getCollections: publicAuthProcedure
         .input(listsSearchSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
-        .handler(({ input: { page, perPage, search, mediaType, pinnedOnly }, context: { container, targetUser, currentUser, mcpAccess }, errors }) => {
-            if (mcpAccess) {
-                throw errors.BAD_REQUEST({ message: "Collections are only available on the web app." });
-            }
-
+        .handler(({ input: { page, perPage, search, mediaType, pinnedOnly }, context: { container, targetUser, currentUser } }) => {
             const actor = toActor(currentUser);
             const decision = container.services.authorization.decideProfile(actor, targetUser);
 
@@ -169,7 +165,7 @@ export const listsRouter = {
             );
         }),
 
-    getContinue: mediaPublicProcedure
+    getContinue: publicAuthProcedure
         .input(continueSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(({ input: { username: _username, ...data }, context: { user } }) => {

@@ -1,10 +1,10 @@
 import * as z from "zod";
 import {serverEnv} from "@/server/env";
 import {RoleType} from "@/shared/utils/enums";
-import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import type {ToolContext} from "@/server/mcp/tool-context";
-import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {AdminBookCurationRepository} from "@/server/domain/admin/admin-book-curation.repository";
 import {ADMIN_BOOKS_QUERY_SCHEMA, runAdminBooksQuery} from "@/server/mcp/sql-query/admin-books-query";
 import {adminProposeBookCurationInputSchema, adminUpdateBooksInputSchema, myListsQueryInputSchema} from "@/server/mcp/tools/tool-schemas";

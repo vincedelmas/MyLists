@@ -1,5 +1,7 @@
+import type {ToolContext} from "@/server/mcp/tool-context";
+import { mediaFilterAutocompleteSchema } from "@/shared/schemas/media-filters.schema";
+import {addMediaToListSchema, updateUserMediaSchema} from "@/shared/schemas/user-media.schema";
 import {mediaTypeApiIdSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/shared/schemas/common.schema";
-import {mediaFilterAutocompleteSchema} from "@/shared/schemas/media-filters.schema";
 import {
     editMediaTagInputSchema,
     gamePlatformsInputSchema,
@@ -7,8 +9,6 @@ import {
     mediaSearchInputSchema,
     tvSeasonsInputSchema,
 } from "@/server/mcp/tools/tool-schemas";
-import {addMediaToListSchema, updateUserMediaSchema} from "@/shared/schemas/user-media.schema";
-import type {ToolContext} from "@/server/mcp/tool-context";
 
 
 export const registerMediaTools = ({ register, rpc, userId, username }: ToolContext) => {

@@ -1,7 +1,7 @@
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
-import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
 import {querySnapshotTables} from "@/server/mcp/sql-query/query-schema";
+import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
+import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
 
 
 type EntryColumn = keyof typeof querySnapshotTables.entries.columns;

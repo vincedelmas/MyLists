@@ -1,8 +1,8 @@
-import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
-import {myListsQueryInputSchema} from "@/server/mcp/tools/tool-schemas";
 import type {ToolContext} from "@/server/mcp/tool-context";
+import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {QUERY_SCHEMA} from "@/server/mcp/sql-query/query-schema";
 import {runMyListsQuery} from "@/server/mcp/sql-query/query.service";
+import {myListsQueryInputSchema} from "@/server/mcp/tools/tool-schemas";
 
 
 export const registerQueryTools = ({ register, userId }: ToolContext) => {

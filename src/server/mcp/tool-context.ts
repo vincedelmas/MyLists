@@ -1,11 +1,14 @@
 import * as z from "zod";
 import {and, eq} from "drizzle-orm";
-import {createRouterClient, ORPCError} from "@orpc/server";
 import {logger} from "@/server/core/logger";
-import type {MediaType, RoleType} from "@/shared/utils/enums";
+import {appRouter} from "@/server/rpc/router";
+import {createRouterClient, ORPCError} from "@orpc/server";
 import {userMediaSettings} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
+import type {MediaType, RoleType} from "@/shared/utils/enums";
+import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+import type {ToolAnnotations, CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 import {
     AuthRequiredError,
     BadRequestError,
@@ -15,9 +18,6 @@ import {
     RpcNotFoundError,
     UpstreamError,
 } from "@/shared/schemas/rpc-errors.schema";
-import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
-import {appRouter} from "@/server/rpc/router";
-import type {ToolAnnotations, CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 
 
 export type McpAccess = {

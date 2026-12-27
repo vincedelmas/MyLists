@@ -183,13 +183,15 @@ export async function startServer() {
     const indexHtml = await indexFile.bytes();
 
     const glob = new Bun.Glob("**/*");
+    const uploadsPrefix = `${serverEnv.UPLOADS_DIR_NAME}/`;
     const routes: Record<string, (req: Request) => Response | Promise<Response>> = {};
 
     for await (const relativePath of glob.scan({ cwd: clientDir })) {
-        if (relativePath === "index.html") continue;
+        const normalizedPath = relativePath.split(path.sep).join(path.posix.sep);
+        if (normalizedPath === "index.html" || normalizedPath.startsWith(uploadsPrefix)) continue;
 
         const filepath = path.join(clientDir, relativePath);
-        const route = `/${relativePath.split(path.sep).join(path.posix.sep)}`;
+        const route = `/${normalizedPath}`;
 
         routes[route] = () => {
             const file = Bun.file(filepath);

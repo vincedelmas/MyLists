@@ -1,6 +1,7 @@
 import path from "node:path";
-import {loggingConfig as config} from "@/server/core/logger";
 import {readdir, readFile, stat} from "node:fs/promises";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {loggingConfig as config} from "@/server/core/logger";
 
 
 const parseLogLine = (rawLine: string, lineNumber: number) => {
@@ -64,11 +65,12 @@ export const readAdminLogFile = async (fileName: string) => {
 
     const selectedFile = availableFiles.find((file) => file.fileName === fileName);
     if (!selectedFile) {
-        throw new Error("Log file not found");
+        throw rpcErrors.NOT_FOUND({ message: "Log file not found" });
     }
 
+    const maxMb = Math.ceil(config.maxFileBytes / (1024 * 1024));
     if (!selectedFile.canRead) {
-        throw new Error(`Log file exceeds the ${Math.ceil(config.maxFileBytes / (1024 * 1024))}MB dashboard limit`);
+        throw rpcErrors.BAD_REQUEST({ message: `Log file exceeds the ${maxMb}MB dashboard limit` });
     }
 
     const filePath = path.join(config.directory, selectedFile.fileName);
@@ -76,7 +78,7 @@ export const readAdminLogFile = async (fileName: string) => {
 
     if (buffer.byteLength > config.maxFileBytes) {
         // Active file may have grown since stat() called
-        throw new Error(`Log file exceeds the ${Math.ceil(config.maxFileBytes / (1024 * 1024))} dashboard limit`);
+        throw rpcErrors.BAD_REQUEST({ message: `Log file exceeds the ${maxMb}MB dashboard limit` });
     }
 
     const text = buffer.toString("utf8");

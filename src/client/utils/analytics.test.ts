@@ -38,9 +38,8 @@ describe("analytics", () => {
         expect(sdk.capture).toHaveBeenCalledWith("media_added", { media_type: MediaType.BOOKS, source: "quick_add" });
     });
 
-    it.each(["development", "server", "password reset"])("does not load analytics during %s", async context => {
+    it.each(["development", "password reset"])("does not load analytics during %s", async context => {
         if (context === "development") vi.stubEnv("PROD", false);
-        if (context === "server") vi.stubGlobal("window", undefined);
         if (context === "password reset") vi.stubGlobal("window", { location: { pathname: "/reset-password" } });
         const { loadAnalytics } = await import("./analytics");
         expect(await loadAnalytics()).toBeNull();

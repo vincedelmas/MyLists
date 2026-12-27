@@ -1,8 +1,8 @@
+import {rpc} from "@/client/rpc/client";
 import {useAuth} from "@/client/hooks/use-auth";
 import {useEffect, useSyncExternalStore} from "react";
 import {useQueryClient, type QueryClient} from "@tanstack/react-query";
 import type {ClientEventAchievementCode, UnlockedAchievementToast} from "@/shared/types/achievements.types";
-import {rpc} from "@/client/rpc/client";
 
 
 type Listener = (items: UnlockedAchievementToast[], overflowCount: number) => void;
@@ -14,14 +14,16 @@ const SOUND_MUTED_STORAGE_KEY = "mylists:achievement-sound-muted";
 const LAST_SEEN_STORAGE_PREFIX = "mylists:achievements-last-seen:";
 const TOASTED_CODES_STORAGE_PREFIX = "mylists:achievements-toasted:";
 
+
 const listeners = new Set<Listener>();
 const inFlightRequests = new Set<string>();
 const soundListeners = new Set<() => void>();
 const toastedThisSession = new Set<string>();
 
-let activeSessionUserId: number | null = null;
+
 let lastSyncAt = 0;
 let sessionGeneration = 0;
+let activeSessionUserId: number | null = null;
 let syncInFlightGeneration: number | null = null;
 let sharedAudioContext: AudioContext | null = null;
 
@@ -54,7 +56,6 @@ export const invalidateAchievementQueries = (queryClient: QueryClient) => {
 
 
 const readPersistedToastedCodes = (userId: number): Set<string> => {
-    if (typeof window === "undefined") return new Set();
     try {
         const raw = window.localStorage.getItem(`${TOASTED_CODES_STORAGE_PREFIX}${userId}`);
         if (!raw) return new Set();
@@ -68,7 +69,6 @@ const readPersistedToastedCodes = (userId: number): Set<string> => {
 
 
 const writePersistedToastedCodes = (userId: number, codes: Set<string>) => {
-    if (typeof window === "undefined") return;
     try {
         const key = `${TOASTED_CODES_STORAGE_PREFIX}${userId}`;
         if (codes.size === 0) {
@@ -85,7 +85,6 @@ const writePersistedToastedCodes = (userId: number, codes: Set<string>) => {
 
 
 const readCompletedClientCodes = (userId: number): Set<string> => {
-    if (typeof window === "undefined") return new Set();
     try {
         const raw = window.localStorage.getItem(`${CLIENT_ACH_STORAGE_PREFIX}${userId}`);
         if (!raw) return new Set();
@@ -99,7 +98,6 @@ const readCompletedClientCodes = (userId: number): Set<string> => {
 
 
 const markCompletedClientCode = (userId: number, codeName: string) => {
-    if (typeof window === "undefined") return;
     try {
         const existing = readCompletedClientCodes(userId);
         existing.add(codeName);
@@ -112,7 +110,6 @@ const markCompletedClientCode = (userId: number, codeName: string) => {
 
 
 const readLastSeenAt = (userId: number): string | null => {
-    if (typeof window === "undefined") return null;
     try {
         return window.localStorage.getItem(`${LAST_SEEN_STORAGE_PREFIX}${userId}`);
     }
@@ -123,7 +120,6 @@ const readLastSeenAt = (userId: number): string | null => {
 
 
 const writeLastSeenAt = (userId: number, timestamp: string) => {
-    if (typeof window === "undefined") return;
     try {
         window.localStorage.setItem(`${LAST_SEEN_STORAGE_PREFIX}${userId}`, timestamp);
     }
@@ -134,7 +130,6 @@ const writeLastSeenAt = (userId: number, timestamp: string) => {
 
 
 const isAchievementSoundMuted = () => {
-    if (typeof window === "undefined") return true;
     try {
         return window.localStorage.getItem(SOUND_MUTED_STORAGE_KEY) !== "0";
     }
@@ -173,7 +168,7 @@ export const useAchievementSoundMuted = () => {
 
 
 export const playAchievementUnlockSound = (isSpecial: boolean) => {
-    if (typeof window === "undefined" || isAchievementSoundMuted()) return;
+    if (isAchievementSoundMuted()) return;
     if ("userActivation" in navigator && !navigator.userActivation.hasBeenActive) return;
 
     try {
@@ -359,7 +354,6 @@ export const enqueueAchievementToasts = (
 
 
 export const syncRecentAchievements = async (userId: number, queryClient: QueryClient, force = false) => {
-    if (typeof window === "undefined") return;
     ensureSessionUser(userId);
     const generation = sessionGeneration;
     if (syncInFlightGeneration === generation) return;
@@ -412,7 +406,7 @@ export const syncRecentAchievements = async (userId: number, queryClient: QueryC
 
 
 export const maybeTriggerNightOwl = (queryClient: QueryClient, userId?: number) => {
-    if (!userId || typeof window === "undefined") return;
+    if (!userId) return;
     const hour = new Date().getHours();
 
     if (hour >= 2 && hour < 5) {

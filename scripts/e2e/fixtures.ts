@@ -23,7 +23,6 @@ export const test = base.extend<{ resetDatabase: void }, { e2eServer: string }>(
         Object.assign(process.env, {
             VITE_BASE_URL: baseURL,
             MYLISTS_E2E_DIR: directory,
-            ADMIN_LOG_DIR: join(directory, "logs"),
             DATABASE_URL: join(directory, "site.db"),
             BASE_UPLOADS_LOCATION: join(directory, "uploads"),
         });

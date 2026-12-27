@@ -8,10 +8,10 @@ import {canShareYearRecapImage, downloadYearRecapImage, shareYearRecapImage, use
 
 interface ShareMediaOfYearDialogProps {
     isPending: boolean;
+    image: File | null;
     year: number | null;
     error: Error | null;
     onRetry: () => void;
-    image: File | null;
     onOpenChange: (open: boolean) => void;
 }
 
@@ -19,7 +19,9 @@ interface ShareMediaOfYearDialogProps {
 export const ShareMediaOfYearDialog = (props: ShareMediaOfYearDialogProps) => {
     const { year, image, error, isPending, onRetry, onOpenChange } = props;
     const previewUrl = useObjectUrl(image);
+
     const canShare = image !== null && canShareYearRecapImage();
+    const isLoading = isPending || (image !== null && !previewUrl);
 
     return (
         <Dialog open={year !== null} onOpenChange={onOpenChange}>
@@ -35,7 +37,7 @@ export const ShareMediaOfYearDialog = (props: ShareMediaOfYearDialogProps) => {
 
                 <div className="space-y-4">
                     <div className="overflow-hidden rounded-lg border bg-card">
-                        {isPending ?
+                        {isLoading ?
                             <div className="grid aspect-4/5 place-items-center p-6 text-center">
                                 <div className="flex flex-col items-center gap-3">
                                     <Spinner className="size-6 text-gold"/>

@@ -20,7 +20,6 @@ const env = {
     XAUTHORITY: process.env.XAUTHORITY,
     ADMIN_PASSWORD: "E2eAdminPassword!",
     VITE_BASE_URL: "http://127.0.0.1:4173",
-    ADMIN_LOG_DIR: join(directory, "logs"),
     DATABASE_URL: join(directory, "site.db"),
     XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR,
     BASE_UPLOADS_LOCATION: join(directory, "uploads"),

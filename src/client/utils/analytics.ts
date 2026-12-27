@@ -55,12 +55,7 @@ export const isSensitiveAnalyticsPath = (pathname: string) => {
 
 export const loadAnalytics = async () => {
     const key = clientEnv.VITE_PUBLIC_POSTHOG_KEY;
-    if (
-        typeof window === "undefined"
-        || isSensitiveAnalyticsPath(window.location.pathname)
-        || !import.meta.env.PROD
-        || !key
-    ) {
+    if (isSensitiveAnalyticsPath(window.location.pathname) || !import.meta.env.PROD || !key) {
         return null;
     }
 

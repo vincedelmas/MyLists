@@ -26,7 +26,7 @@ export const downloadYearRecapImage = (file: File) => {
 
 
 export const canShareYearRecapImage = () => {
-    if (typeof window === "undefined" || !window.isSecureContext || !navigator.share || !navigator.canShare) return false;
+    if (!window.isSecureContext || !navigator.share || !navigator.canShare) return false;
 
     return navigator.canShare({
         files: [new File([new Uint8Array()], "mylists-recap.png", { type: "image/png" })],

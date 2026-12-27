@@ -117,13 +117,18 @@ export const adminRouter = {
             });
 
             const signature = await makeSignature(newSession.token, ctx.secret);
+            const sameSite = typeof sessionToken.attributes.sameSite === "string"
+                ? sessionToken.attributes.sameSite.toLowerCase() as "lax" | "strict" | "none"
+                : sessionToken.attributes.sameSite;
+
             setCookie(resHeaders, sessionToken.name, `${newSession.token}.${signature}`, {
-                path: "/",
-                httpOnly: true,
-                sameSite: "lax",
+                path: sessionToken.attributes.path ?? "/",
+                domain: sessionToken.attributes.domain,
+                secure: sessionToken.attributes.secure,
+                httpOnly: sessionToken.attributes.httpOnly ?? true,
+                sameSite: sameSite ?? "lax",
                 maxAge: 10 * 60,
                 encode: encodeURIComponent,
-                secure: process.env.NODE_ENV === "production",
             });
         }),
 

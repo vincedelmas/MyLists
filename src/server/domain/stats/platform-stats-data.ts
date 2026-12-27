@@ -4,11 +4,11 @@ import type {StatsActiveTab} from "@/shared/schemas/stats.schema";
 import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
 
 
-export const getPlatformStatsData = async (activeTab: StatsActiveTab) => {
+export const getPlatformStatsData = (activeTab: StatsActiveTab) => {
     const statsService = getContainer().services.stats;
 
     if (activeTab === "overview") {
-        const platformStats = await statsService.platformAdvancedStatsSummary();
+        const platformStats = statsService.platformAdvancedStatsSummary();
         return {
             ...platformStats,
             mediaType: null,
@@ -19,7 +19,7 @@ export const getPlatformStatsData = async (activeTab: StatsActiveTab) => {
         };
     }
 
-    const mediaStats = await statsService.platformMediaAdvancedStats(activeTab);
+    const mediaStats = statsService.platformMediaAdvancedStats(activeTab);
     return {
         ...mediaStats,
         mediaType: activeTab,

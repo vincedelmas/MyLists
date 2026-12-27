@@ -7,11 +7,11 @@ import {and, asc, count, eq, exists, gt, gte, inArray, isNotNull, isNull, like, 
 
 
 export class InactiveAccountRepository {
-    static async getWarningTargets(limit: number, maxRetries: number) {
+    static getWarningTargets(limit: number, maxRetries: number) {
         const db = getDbClient();
         const warningDueAt = sql<string>`datetime('now', '-2 years', '+30 days')`;
 
-        const retryTargets = await db
+        const retryTargets = db
             .select({
                 userId: user.id,
                 email: user.email,
@@ -31,9 +31,10 @@ export class InactiveAccountRepository {
                 lt(inactiveAccountDeletion.emailRetryCount, maxRetries),
             ))
             .orderBy(asc(user.updatedAt))
-            .limit(limit);
+            .limit(limit)
+            .all();
 
-        const newTargets = await db
+        const newTargets = db
             .select({
                 userId: user.id,
                 email: user.email,
@@ -64,14 +65,15 @@ export class InactiveAccountRepository {
                     ))),
             ))
             .orderBy(asc(user.updatedAt))
-            .limit(limit);
+            .limit(limit)
+            .all();
 
         return [...retryTargets, ...newTargets]
             .sort((a, b) => a.lastSeenAt.localeCompare(b.lastSeenAt))
             .slice(0, limit);
     }
 
-    static async warningSent(payload: WarningSentPayload) {
+    static warningSent(payload: WarningSentPayload) {
         const values = {
             lastEmailError: null,
             status: "warned" as const,
@@ -83,14 +85,15 @@ export class InactiveAccountRepository {
         };
 
         if (payload.lifecycleId) {
-            await getDbClient()
+            getDbClient()
                 .update(inactiveAccountDeletion)
                 .set(values)
-                .where(eq(inactiveAccountDeletion.id, payload.lifecycleId));
+                .where(eq(inactiveAccountDeletion.id, payload.lifecycleId))
+                .run();
             return;
         }
 
-        await getDbClient()
+        getDbClient()
             .insert(inactiveAccountDeletion)
             .values({
                 ...values,
@@ -98,14 +101,15 @@ export class InactiveAccountRepository {
                 userId: payload.userId,
                 username: payload.username,
                 lastSeenAt: payload.lastSeenAt,
-            });
+            })
+            .run();
     }
 
-    static async warningFailed(payload: WarningFailedPayload) {
+    static warningFailed(payload: WarningFailedPayload) {
         const safeMessage = payload.errorMessage.slice(0, 500);
 
         if (payload.lifecycleId) {
-            await getDbClient()
+            getDbClient()
                 .update(inactiveAccountDeletion)
                 .set({
                     status: "mail_failed",
@@ -114,11 +118,12 @@ export class InactiveAccountRepository {
                     lastEmailAttemptAt: sql`datetime('now')`,
                     emailRetryCount: sql`${inactiveAccountDeletion.emailRetryCount} + 1`,
                 })
-                .where(eq(inactiveAccountDeletion.id, payload.lifecycleId));
+                .where(eq(inactiveAccountDeletion.id, payload.lifecycleId))
+                .run();
             return;
         }
 
-        await getDbClient()
+        getDbClient()
             .insert(inactiveAccountDeletion)
             .values({
                 emailRetryCount: 1,
@@ -129,13 +134,14 @@ export class InactiveAccountRepository {
                 lastSeenAt: payload.lastSeenAt,
                 lastEmailAttemptAt: sql`datetime('now')`,
                 deletionScheduledAt: payload.deletionScheduledAt,
-            });
+            })
+            .run();
     }
 
-    static async markResurrectedUsers() {
+    static markResurrectedUsers() {
         const db = getDbClient();
 
-        const rows = await db
+        const rows = db
             .update(inactiveAccountDeletion)
             .set({
                 status: "resurrected",
@@ -154,12 +160,13 @@ export class InactiveAccountRepository {
                         eq(user.id, inactiveAccountDeletion.userId),
                         gt(user.updatedAt, inactiveAccountDeletion.lastSeenAt),
                     ))),
-            )).returning({ id: inactiveAccountDeletion.id });
+            )).returning({ id: inactiveAccountDeletion.id })
+            .all();
 
         return rows.length;
     }
 
-    static async findUserIdByTokenHash(warningTokenHash: string) {
+    static findUserIdByTokenHash(warningTokenHash: string) {
         return getDbClient()
             .select({ userId: inactiveAccountDeletion.userId })
             .from(inactiveAccountDeletion)
@@ -169,7 +176,7 @@ export class InactiveAccountRepository {
             )).get();
     }
 
-    static async getDeletionTargets(maxRetries: number) {
+    static getDeletionTargets(maxRetries: number) {
         return getDbClient()
             .select({
                 userId: user.id,
@@ -189,7 +196,8 @@ export class InactiveAccountRepository {
                 lte(user.updatedAt, inactiveAccountDeletion.lastSeenAt),
                 lte(inactiveAccountDeletion.deletionScheduledAt, sql<string>`datetime('now')`),
             ))
-            .orderBy(asc(inactiveAccountDeletion.deletionScheduledAt));
+            .orderBy(asc(inactiveAccountDeletion.deletionScheduledAt))
+            .all();
     }
 
     static markAsDeleted(lifecycleId: number, userId: number, username: string) {
@@ -232,7 +240,7 @@ export class InactiveAccountRepository {
             .where(eq(inactiveAccountDeletion.userId, userId)).run();
     }
 
-    static async getAdminOverview(data: SearchType) {
+    static getAdminOverview(data: SearchType) {
         const search = data.search ?? "";
         const searchCondition = search ? like(inactiveAccountDeletion.username, `%${search}%`) : undefined;
 
@@ -247,17 +255,17 @@ export class InactiveAccountRepository {
             .from(inactiveAccountDeletion)
             .get();
 
-        const { items, total } = await paginate({
+        const { items, total } = paginate({
             page: data.page,
             perPage: data.perPage,
-            getTotal: async () => {
+            getTotal: () => {
                 return getDbClient()
                     .select({ count: count() })
                     .from(inactiveAccountDeletion)
                     .where(searchCondition)
                     .get()?.count ?? 0;
             },
-            getItems: async ({ limit, offset }) => {
+            getItems: ({ limit, offset }) => {
                 return getDbClient()
                     .select({
                         status: inactiveAccountDeletion.status,
@@ -286,7 +294,8 @@ export class InactiveAccountRepository {
                         asc(inactiveAccountDeletion.deletionScheduledAt),
                     )
                     .limit(limit)
-                    .offset(offset);
+                    .offset(offset)
+                    .all();
             },
         });
 

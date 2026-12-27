@@ -34,7 +34,7 @@ export const setupCacheManager = () => {
         await redis.set(key, serialized, "PX", ttl ?? defaultTtlMs);
     };
 
-    const wrap = async <T>(key: string, fn: () => Promise<T>, options?: { ttl?: number }): Promise<T> => {
+    const wrap = async <T>(key: string, fn: () => T | Promise<T>, options?: { ttl?: number }): Promise<T> => {
         const existing = pending.get(key);
         if (existing) return existing as Promise<T>;
 

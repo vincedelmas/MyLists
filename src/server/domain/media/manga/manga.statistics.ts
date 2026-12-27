@@ -10,16 +10,14 @@ export const createMangaStatistics = (definition: MangaServerDefinition = mangaS
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, userId }) => {
-            const [avgDuration, durationDistrib] = await Promise.all([
-                queries.computeAverage(sql`${mediaTable.chapters}`, filters, { userId }),
-                queries.computeFixedBucketDistribution({
-                    userId,
-                    binWidth: 50,
-                    extraFilters: filters,
-                    bucketExpr: sql<number>`floor(${mediaTable.chapters} / 50.0) * 50`,
-                }),
-            ]);
+        calculateSpecific: ({ queries, userId }) => {
+            const avgDuration = queries.computeAverage(sql`${mediaTable.chapters}`, filters, { userId });
+            const durationDistrib = queries.computeFixedBucketDistribution({
+                userId,
+                binWidth: 50,
+                extraFilters: filters,
+                bucketExpr: sql<number>`floor(${mediaTable.chapters} / 50.0) * 50`,
+            });
 
             return { avgDuration, durationDistrib };
         },

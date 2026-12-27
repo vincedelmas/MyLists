@@ -41,7 +41,7 @@ export const createTvMatcher = (
         return outcomes;
     };
 
-    const matchLocally = async (items: ImportItemsSelect[]) => {
+    const matchLocally = (items: ImportItemsSelect[]) => {
         const matched: TypedMatch[] = [];
         let unresolved = items;
 
@@ -49,12 +49,10 @@ export const createTvMatcher = (
         const apiIdCandidates = unresolved.filter(item => item.externalApiSource === ApiProviderType.TMDB && item.externalApiId);
         if (apiIdCandidates.length > 0) {
             const uniqueIds = [...new Set(apiIdCandidates.map(item => item.externalApiId!))];
-            const rowsByType = await Promise.all(
-                targetTypes.map(async mediaType => [
-                    mediaType,
-                    new Map((await services[mediaType].findByApiIds(uniqueIds)).map(row => [String(row.apiId), row.id])),
-                ] as const),
-            );
+            const rowsByType = targetTypes.map(mediaType => [
+                mediaType,
+                new Map(services[mediaType].findByApiIds(uniqueIds).map(row => [String(row.apiId), row.id])),
+            ] as const);
 
             const next: ImportItemsSelect[] = [];
             for (const item of unresolved) {
@@ -77,14 +75,14 @@ export const createTvMatcher = (
             const uniqueNames = [...new Set(nameCandidates.map(item => item.name!.trim().toLowerCase()))];
             const byName = new Map<string, { id: number; releaseDate: string | null; mediaType: TvMediaType }[]>();
 
-            await Promise.all(targetTypes.map(async (mediaType) => {
-                for (const row of await services[mediaType].findByNames(uniqueNames)) {
+            for (const mediaType of targetTypes) {
+                for (const row of services[mediaType].findByNames(uniqueNames)) {
                     const key = row.name.trim().toLowerCase();
                     const list = byName.get(key) ?? [];
                     list.push({ id: row.id, releaseDate: row.releaseDate, mediaType });
                     byName.set(key, list);
                 }
-            }));
+            }
 
             const next: ImportItemsSelect[] = [];
             for (const item of unresolved) {
@@ -150,7 +148,7 @@ export const createTvMatcher = (
         async* match(context, items) {
             if (items.length === 0) return;
 
-            const { matched, unresolved } = await matchLocally(items);
+            const { matched, unresolved } = matchLocally(items);
             const internalOutcomes = await writeTypedMatches(context.userId, matched);
             if (internalOutcomes.length > 0) yield internalOutcomes;
 

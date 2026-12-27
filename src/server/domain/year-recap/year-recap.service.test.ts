@@ -45,7 +45,7 @@ describe("YearRecapService", () => {
             progressToMinutes: (progress: number, duration?: number | null) => {
                 return mediaType === MediaType.BOOKS ? progress * 1.7 : progress * (duration ?? 100);
             },
-            getMediaByIds: async (ids: number[]) => ids.map((id) => ({
+            getMediaByIds: (ids: number[]) => ids.map((id) => ({
                 id,
                 duration: mediaType === MediaType.MOVIES ? 120 : null,
                 name: mediaType === MediaType.BOOKS ? "The Book" : "The Movie",
@@ -56,8 +56,8 @@ describe("YearRecapService", () => {
 
     const service = new YearRecapService(repository as any, registry as any, {} as any);
 
-    it("aggregates mixed media using time while preserving native progress", async () => {
-        const recap = await service.getYearRecap(1, year, { isAvailable: true });
+    it("aggregates mixed media using time while preserving native progress", () => {
+        const recap = service.getYearRecap(1, year, { isAvailable: true });
 
         expect(recap.scope).toBe("all");
         expect(recap.totals).toMatchObject({

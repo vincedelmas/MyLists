@@ -22,7 +22,7 @@ export const createMediaNotificationsTask = defineTask({
                     return;
                 }
 
-                await notificationsService.createMediaNotifications(mediaType, allMediaToNotify);
+                notificationsService.createMediaNotifications(mediaType, allMediaToNotify);
             })
         }
     },

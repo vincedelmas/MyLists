@@ -10,17 +10,15 @@ export const createBooksStatistics = (definition: BookServerDefinition = booksSe
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, userId }) => {
-            const [avgDuration, durationDistrib] = await Promise.all([
-                queries.computeAverage(sql`${listTable.customPages}`, filters, { joinMedia: false, userId }),
-                queries.computeFixedBucketDistribution({
-                    userId,
-                    binWidth: 100,
-                    joinMedia: false,
-                    extraFilters: filters,
-                    bucketExpr: sql<number>`floor(${listTable.customPages} / 100.0) * 100`,
-                }),
-            ]);
+        calculateSpecific: ({ queries, userId }) => {
+            const avgDuration = queries.computeAverage(sql`${listTable.customPages}`, filters, { joinMedia: false, userId });
+            const durationDistrib = queries.computeFixedBucketDistribution({
+                userId,
+                binWidth: 100,
+                joinMedia: false,
+                extraFilters: filters,
+                bucketExpr: sql<number>`floor(${listTable.customPages} / 100.0) * 100`,
+            });
 
             return { avgDuration, durationDistrib };
         },

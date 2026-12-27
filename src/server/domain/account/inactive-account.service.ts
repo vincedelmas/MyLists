@@ -7,32 +7,31 @@ export class InactiveAccountService {
     constructor(private repository: typeof InactiveAccountRepository) {
     }
 
-    async getAdminOverview(data: SearchType) {
+    getAdminOverview(data: SearchType) {
         return this.repository.getAdminOverview(data);
     }
 
-    async getWarningTargets(limit: number, maxRetries: number) {
+    getWarningTargets(limit: number, maxRetries: number) {
         return this.repository.getWarningTargets(limit, maxRetries);
     }
 
-    async warningSent(payload: WarningSentPayload) {
-        return this.repository.warningSent(payload);
+    warningSent(payload: WarningSentPayload) {
+        this.repository.warningSent(payload);
     }
 
-    async warningFailed(payload: WarningFailedPayload) {
-        return this.repository.warningFailed(payload);
+    warningFailed(payload: WarningFailedPayload) {
+        this.repository.warningFailed(payload);
     }
 
-    async markResurrectedUsers() {
+    markResurrectedUsers() {
         return this.repository.markResurrectedUsers();
     }
 
-    async findUserIdByTokenHash(warningTokenHash: string) {
-        const row = await this.repository.findUserIdByTokenHash(warningTokenHash);
-        return row?.userId;
+    findUserIdByTokenHash(warningTokenHash: string) {
+        return this.repository.findUserIdByTokenHash(warningTokenHash)?.userId;
     }
 
-    async getDeletionTargets(maxRetries: number) {
+    getDeletionTargets(maxRetries: number) {
         return this.repository.getDeletionTargets(maxRetries);
     }
 
@@ -41,6 +40,6 @@ export class InactiveAccountService {
     }
 
     deleteRowsForUser(userId: number) {
-        return this.repository.deleteRowsForUser(userId);
+        this.repository.deleteRowsForUser(userId);
     }
 }

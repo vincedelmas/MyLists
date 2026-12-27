@@ -23,17 +23,15 @@ export class CollectionsService {
     ) {
     }
 
-    async getCollectionDetails(collectionId: number, mode: "read" | "edit", actor: Actor, filters: MediaBrowseFilters = { page: 1 }) {
+    getCollectionDetails(collectionId: number, mode: "read" | "edit", actor: Actor, filters: MediaBrowseFilters = { page: 1 }) {
         const collection = this._getAuthorizedCollection(collectionId, mode, actor);
 
         const viewerId = actor.kind === "user" ? actor.id : undefined;
-        const [isLiked, capabilities] = await Promise.all([
-            actor.kind === "user" ? this.repository.findLikedCollection(actor.id, collectionId) : Promise.resolve(null),
-            this.authorizationService.getCollectionCapabilities(actor, collection),
-        ]);
+        const isLiked = actor.kind === "user" ? this.repository.findLikedCollection(actor.id, collectionId) : null;
+        const capabilities = this.authorizationService.getCollectionCapabilities(actor, collection);
 
         if (mode === "read") {
-            const results = await this.repository.getPaginatedCollectionItems(collectionId, collection.mediaTypes, filters, viewerId);
+            const results = this.repository.getPaginatedCollectionItems(collectionId, collection.mediaTypes, filters, viewerId);
 
             return {
                 ...results,
@@ -44,7 +42,7 @@ export class CollectionsService {
         }
 
         const items = this.repository.getCollectionItems(collectionId);
-        const mediaMap = await this._getMediaLookup(items, viewerId);
+        const mediaMap = this._getMediaLookup(items, viewerId);
 
         const detailedItems = items.map((item) => {
             const media = mediaMap.get(toItemKey(item))!;
@@ -93,14 +91,14 @@ export class CollectionsService {
         return this.repository.searchCollectionFilters(search, actor.kind === "user" ? actor.id : undefined);
     }
 
-    async getUserCollections(targetUserId: number, actor: Actor, mediaType?: MediaType, pinnedOnly = false) {
-        const collections = await this.repository.getUserCollections(targetUserId, actor, mediaType, pinnedOnly);
+    getUserCollections(targetUserId: number, actor: Actor, mediaType?: MediaType, pinnedOnly = false) {
+        const collections = this.repository.getUserCollections(targetUserId, actor, mediaType, pinnedOnly);
         return this._enrichWithPreviews(collections, actor);
     }
 
-    async getPaginatedUserCollections(targetUserId: number, params: Pick<UserListViewsSearch, "page" | "perPage" | "search" | "mediaType" | "pinnedOnly">, actor: Actor, publicOnly = false) {
-        const paginatedCollections = await this.repository.getPaginatedUserCollections(targetUserId, actor, params, publicOnly);
-        const results = await this._enrichWithPreviews(paginatedCollections.items, actor);
+    getPaginatedUserCollections(targetUserId: number, params: Pick<UserListViewsSearch, "page" | "perPage" | "search" | "mediaType" | "pinnedOnly">, actor: Actor, publicOnly = false) {
+        const paginatedCollections = this.repository.getPaginatedUserCollections(targetUserId, actor, params, publicOnly);
+        const results = this._enrichWithPreviews(paginatedCollections.items, actor);
 
         return {
             ...paginatedCollections,
@@ -108,9 +106,9 @@ export class CollectionsService {
         };
     }
 
-    async getPublicCollections(params: CommunitySearch, actor: Actor) {
-        const paginatedCollections = await this.repository.getPublicCollections(params);
-        const results = await this._enrichWithPreviews(paginatedCollections.items, actor);
+    getPublicCollections(params: CommunitySearch, actor: Actor) {
+        const paginatedCollections = this.repository.getPublicCollections(params);
+        const results = this._enrichWithPreviews(paginatedCollections.items, actor);
 
         return {
             ...paginatedCollections,
@@ -118,12 +116,12 @@ export class CollectionsService {
         };
     }
 
-    async getMediaCommunityCollections(mediaId: number, mediaType: MediaType, actor: Actor) {
-        const collections = await this.repository.getMediaCommunityCollections(mediaId, mediaType);
+    getMediaCommunityCollections(mediaId: number, mediaType: MediaType, actor: Actor) {
+        const collections = this.repository.getMediaCommunityCollections(mediaId, mediaType);
         return this._enrichWithPreviews(collections, actor);
     }
 
-    async getUserCollectionMemberships(ownerId: number, mediaId: number, mediaType: MediaType) {
+    getUserCollectionMemberships(ownerId: number, mediaId: number, mediaType: MediaType) {
         return this.repository.getUserCollectionMemberships(ownerId, mediaId, mediaType);
     }
 
@@ -302,7 +300,7 @@ export class CollectionsService {
         });
     }
 
-    private async _getMediaLookup(items: CollectionItemInput[], viewerId?: number) {
+    private _getMediaLookup(items: CollectionItemInput[], viewerId?: number) {
         const idsByType = new Map<MediaType, Set<number>>();
         for (const item of items) {
             const ids = idsByType.get(item.mediaType) ?? new Set<number>();
@@ -311,20 +309,20 @@ export class CollectionsService {
         }
 
         const mediaLookup = new Map<string, MediaInfo>();
-        await Promise.all([...idsByType.entries()].map(async ([mediaType, ids]) => {
-            const mediaDetails = await this.mediaRegistry.get(mediaType).getMediaDetailsByIds([...ids], viewerId);
+        for (const [mediaType, ids] of idsByType) {
+            const mediaDetails = this.mediaRegistry.get(mediaType).getMediaDetailsByIds([...ids], viewerId);
             for (const media of mediaDetails) {
                 mediaLookup.set(toItemKey({ mediaType, mediaId: media.id }), media);
             }
-        }));
+        }
 
         return mediaLookup;
     }
 
-    private async _enrichWithPreviews(collections: Awaited<ReturnType<typeof CollectionsRepository.getUserCollections>>, actor: Actor) {
+    private _enrichWithPreviews(collections: ReturnType<typeof CollectionsRepository.getUserCollections>, actor: Actor) {
         if (collections.length === 0) return [];
 
-        const mediaLookup = await this._getMediaLookup(collections.flatMap(collection => collection.previewItems));
+        const mediaLookup = this._getMediaLookup(collections.flatMap(collection => collection.previewItems));
 
         return collections.map(({ previewItems, ...collection }) => {
             const policyCapabilities = collectionPolicy.capabilities(actor, collection);

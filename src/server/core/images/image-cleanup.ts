@@ -7,7 +7,7 @@ import type {TaskContext} from "@/server/tasks/task-context";
 const IMAGE_CLEANUP_GRACE_MS = 24 * 60 * 60 * 1000;
 
 
-export const getUnusedImageFiles = async (dirPath: string, getDbFilenames: () => Promise<string[]>) => {
+export const getUnusedImageFiles = async (dirPath: string, getDbFilenames: () => string[] | Promise<string[]>) => {
     // Uploads use fresh filenames and write file before saving database ref
 
     const modifiedBefore = Date.now() - IMAGE_CLEANUP_GRACE_MS;
@@ -56,7 +56,7 @@ export const runImageCleanupStep = async ({
     ctx: TaskContext;
     dryRun?: boolean;
     baseUploadsLocation: string;
-    getDbFilenames: () => Promise<string[]>;
+    getDbFilenames: () => string[] | Promise<string[]>;
 }) => {
     await ctx.step(`cleanup-${label}`, async () => {
         const dirPath = path.resolve(baseUploadsLocation, dirName);

@@ -89,7 +89,7 @@ describe("collection likes after account deletion", () => {
             { id: 12, cached: 1, actual: 1 },
             { id: 14, cached: 0, actual: 0 },
         ]);
-        const ranked = await CollectionsRepository.getPublicCollections({});
+        const ranked = CollectionsRepository.getPublicCollections({});
         expect(ranked.items.slice(0, 2).map(collection => collection.id)).toEqual([10, 12]);
 
         const before = snapshot();

@@ -5,7 +5,7 @@ import {apiCallRollup, mediaRefreshLog, user} from "@/server/database/schema";
 
 
 export class AdminMonitoringRepository {
-    static async getMediaRefreshDailyCountsByType(days?: number | null) {
+    static getMediaRefreshDailyCountsByType(days?: number | null) {
         const dateFilter = this._buildMediaRefreshDateFilter(days);
         const dayExpr = sql<string>`substr(${mediaRefreshLog.refreshedAt}, 1, 10)`;
 
@@ -17,10 +17,11 @@ export class AdminMonitoringRepository {
             }).from(mediaRefreshLog)
             .where(dateFilter)
             .groupBy(dayExpr, mediaRefreshLog.mediaType)
-            .orderBy(dayExpr);
+            .orderBy(dayExpr)
+            .all();
     }
 
-    static async getMediaRefreshTopUsers(days: number | null) {
+    static getMediaRefreshTopUsers(days: number | null) {
         const dateFilter = this._buildMediaRefreshDateFilter(days);
 
         return getDbClient()
@@ -34,10 +35,11 @@ export class AdminMonitoringRepository {
             .where(dateFilter)
             .groupBy(mediaRefreshLog.userId, user.name, user.role)
             .orderBy(desc(count(mediaRefreshLog.id).as("count")))
-            .limit(8);
+            .limit(8)
+            .all();
     }
 
-    static async getMediaRefreshTotalsByRole() {
+    static getMediaRefreshTotalsByRole() {
         return getDbClient()
             .select({
                 role: user.role,
@@ -46,20 +48,22 @@ export class AdminMonitoringRepository {
             }).from(mediaRefreshLog)
             .innerJoin(user, eq(user.id, mediaRefreshLog.userId))
             .groupBy(user.role)
-            .orderBy(desc(sql`count(${mediaRefreshLog.id})`));
+            .orderBy(desc(sql`count(${mediaRefreshLog.id})`))
+            .all();
     }
 
-    static async getMediaRefreshTotalsByType() {
+    static getMediaRefreshTotalsByType() {
         return getDbClient()
             .select({
                 mediaType: mediaRefreshLog.mediaType,
                 count: count(mediaRefreshLog.id).as("count"),
             }).from(mediaRefreshLog)
             .groupBy(mediaRefreshLog.mediaType)
-            .orderBy(desc(count(mediaRefreshLog.id)));
+            .orderBy(desc(count(mediaRefreshLog.id)))
+            .all();
     }
 
-    static async getMediaRefreshSummary() {
+    static getMediaRefreshSummary() {
         const db = getDbClient();
         const dayExpr = sql<string>`substr(${mediaRefreshLog.refreshedAt}, 1, 10)`;
         const dailyRows = db
@@ -102,12 +106,12 @@ export class AdminMonitoringRepository {
         };
     }
 
-    static async getRecentMediaRefreshes(page: number) {
+    static getRecentMediaRefreshes(page: number) {
         return paginate({
             page,
             maxPerPage: 30,
             defaultPerPage: 12,
-            getTotal: async () => {
+            getTotal: () => {
                 return getDbClient()
                     .select({ count: count() })
                     .from(mediaRefreshLog)
@@ -127,22 +131,24 @@ export class AdminMonitoringRepository {
                     .innerJoin(user, eq(user.id, mediaRefreshLog.userId))
                     .orderBy(desc(mediaRefreshLog.refreshedAt))
                     .offset(offset)
-                    .limit(limit);
+                    .limit(limit)
+                    .all();
             },
         });
     }
 
-    static async getApiCallProviders() {
-        const rows = await getDbClient()
+    static getApiCallProviders() {
+        const rows = getDbClient()
             .select({ provider: apiCallRollup.provider })
             .from(apiCallRollup)
             .groupBy(apiCallRollup.provider)
-            .orderBy(apiCallRollup.provider);
+            .orderBy(apiCallRollup.provider)
+            .all();
 
         return rows.map((row) => row.provider);
     }
 
-    static async getApiCallDailyCountsByProvider(days?: number | null) {
+    static getApiCallDailyCountsByProvider(days?: number | null) {
         const dayExpr = sql<string>`substr(${apiCallRollup.bucketStart}, 1, 10)`;
         const dateFilter = days
             ? gte(apiCallRollup.bucketStart, sql`date('now', ${`-${Math.max(days - 1, 0)} day`})`)
@@ -156,10 +162,11 @@ export class AdminMonitoringRepository {
             }).from(apiCallRollup)
             .where(dateFilter)
             .groupBy(dayExpr, apiCallRollup.provider)
-            .orderBy(dayExpr);
+            .orderBy(dayExpr)
+            .all();
     }
 
-    static async getApiCallTotalsByProvider(days?: number | null) {
+    static getApiCallTotalsByProvider(days?: number | null) {
         const dateFilter = this._buildApiCallMsFilter(days);
 
         return getDbClient()
@@ -171,10 +178,11 @@ export class AdminMonitoringRepository {
             }).from(apiCallRollup)
             .where(dateFilter)
             .groupBy(apiCallRollup.provider)
-            .orderBy(desc(sql`sum(${apiCallRollup.total})`));
+            .orderBy(desc(sql`sum(${apiCallRollup.total})`))
+            .all();
     }
 
-    static async getApiCallSummary() {
+    static getApiCallSummary() {
         const dayExpr = sql<string>`substr(${apiCallRollup.bucketStart}, 1, 10)`;
         const dailyRows = getDbClient()
             .select({

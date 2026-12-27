@@ -9,7 +9,7 @@ import {getServerMediaDefinition} from "@/server/media-definitions/definition.re
 
 
 export class AdminCoversRepository {
-    static async getMissingCovers({ mediaType, search, ...pagination }: SimpleSearch) {
+    static getMissingCovers({ mediaType, search, ...pagination }: SimpleSearch) {
         const db = getDbClient();
         const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;
 
@@ -43,7 +43,7 @@ export class AdminCoversRepository {
                 .select({ total: count() })
                 .from(missing)
                 .get()!.total,
-            getItems: async ({ limit, offset }) => {
+            getItems: ({ limit, offset }) => {
                 const items = db
                     .select()
                     .from(missing)

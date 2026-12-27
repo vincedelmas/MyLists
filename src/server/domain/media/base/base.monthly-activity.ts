@@ -38,18 +38,18 @@ type MonthlyActivityMedia = {
 };
 
 
-export const resolveMonthlyActivityMedia = async (activities: MonthlyActivityMediaRef[], registry: Registry, userId?: number) => {
+export const resolveMonthlyActivityMedia = (activities: MonthlyActivityMediaRef[], registry: Registry, userId?: number) => {
     const mediaTypes = [...new Set(activities.map((a) => a.mediaType))];
     const mediaDetailsByType = new Map<MediaType, Map<number, MonthlyActivityMedia>>();
 
-    await Promise.all(mediaTypes.map(async (mediaType) => {
+    for (const mediaType of mediaTypes) {
         const mediaIds = activities
             .filter((activity) => activity.mediaType === mediaType)
             .map((activity) => activity.mediaId);
 
-        const mediaDetails = await registry.get(mediaType).getMediaByIds(mediaIds, userId);
+        const mediaDetails = registry.get(mediaType).getMediaByIds(mediaIds, userId);
         mediaDetailsByType.set(mediaType, new Map(mediaDetails.map((media) => [media.id, media])));
-    }));
+    }
 
     return mediaDetailsByType;
 };
@@ -87,7 +87,7 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
 
         progressFromDelta,
 
-        async getMediaByIds(mediaIds: number[], userId?: number): Promise<MonthlyActivityMedia[]> {
+        getMediaByIds(mediaIds: number[], userId?: number): MonthlyActivityMedia[] {
             const { listTable, mediaTable } = definition.repository.tables;
 
             const uniqueMediaIds = [...new Set(mediaIds)];
@@ -102,10 +102,11 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
             };
 
             if (!userId) {
-                const media = await getDbClient()
+                const media = getDbClient()
                     .select(selection)
                     .from(mediaTable)
-                    .where(inArray(mediaTable.id, uniqueMediaIds));
+                    .where(inArray(mediaTable.id, uniqueMediaIds))
+                    .all();
 
                 return media.map((item) => ({ ...item, rating: null, favorite: null }));
             }
@@ -115,7 +116,7 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
                 customCover: string | null;
                 customTitle: string | null;
                 customReleaseDate: string | null;
-            }> = await getDbClient()
+            }> = getDbClient()
                 .select({
                     ...selection,
                     rating: listTable.rating,
@@ -127,7 +128,8 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
                 })
                 .from(mediaTable)
                 .leftJoin(listTable, and(eq(listTable.mediaId, mediaTable.id), eq(listTable.userId, userId)))
-                .where(inArray(mediaTable.id, uniqueMediaIds));
+                .where(inArray(mediaTable.id, uniqueMediaIds))
+                .all();
 
             return media.map(({ customCover, customTitle, customReleaseDate, hasListEntry, ...item }) => ({
                 ...item,

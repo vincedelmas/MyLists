@@ -39,7 +39,7 @@ import {
 
 
 export class AdminBookCurationRepository {
-    static async getBookCurationInbox({ view = "book-merges", search, ...pagination }: AdminBookCurationSearch) {
+    static getBookCurationInbox({ view = "book-merges", search, ...pagination }: AdminBookCurationSearch) {
         const db = getDbClient();
         const trimmed = search?.trim();
         const numericId = trimmed && /^#?\d+$/.test(trimmed)
@@ -138,7 +138,7 @@ export class AdminBookCurationRepository {
             maxPerPage: 50,
             defaultPerPage,
             getTotal: () => items.length,
-            getItems: async ({ limit, offset }) => items.slice(offset, offset + limit),
+            getItems: ({ limit, offset }) => items.slice(offset, offset + limit),
         });
 
         const matchesAuthor = (term: string) => exists(db
@@ -194,7 +194,7 @@ export class AdminBookCurationRepository {
             return {
                 ...counts,
                 kind: "book-merges" as const,
-                ...await paginateArray(items, 5),
+                ...paginateArray(items, 5),
             };
         }
 
@@ -270,7 +270,7 @@ export class AdminBookCurationRepository {
                 ...counts,
                 matchingAuthors,
                 kind: "author-merges" as const,
-                ...await paginateArray(items, 10),
+                ...paginateArray(items, 10),
             };
         }
 
@@ -288,7 +288,7 @@ export class AdminBookCurationRepository {
             return {
                 ...counts,
                 kind: "edits" as const,
-                ...await paginate({
+                ...paginate({
                     ...pagination,
                     maxPerPage: 50,
                     defaultPerPage: 15,
@@ -298,7 +298,7 @@ export class AdminBookCurationRepository {
                         .innerJoin(books, eq(books.id, bookCurationEdit.bookId))
                         .where(editsWhere)
                         .get()!.total,
-                    getItems: async ({ limit, offset }) => db
+                    getItems: ({ limit, offset }) => db
                         .select({
                             id: bookCurationEdit.id,
                             createdAt: bookCurationEdit.createdAt,
@@ -332,12 +332,12 @@ export class AdminBookCurationRepository {
         return {
             ...counts,
             kind: "catalog" as const,
-            ...await paginate({
+            ...paginate({
                 ...pagination,
                 maxPerPage: 50,
                 defaultPerPage: 12,
                 getTotal: () => db.select({ total: count() }).from(books).where(where).get()!.total,
-                getItems: async ({ limit, offset }) => db
+                getItems: ({ limit, offset }) => db
                     .select(bookSelection)
                     .from(books)
                     .where(where)

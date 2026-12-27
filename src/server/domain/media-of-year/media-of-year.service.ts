@@ -20,14 +20,12 @@ export class MediaOfYearService {
     ) {
     }
 
-    async getUserYears(userId: number, now = new Date()) {
+    getUserYears(userId: number, now = new Date()) {
         const currentYear = now.getUTCFullYear();
         const rows = this.repository.getUserPicks(userId);
-        const [activeMediaTypes, release, years] = await Promise.all([
-            this.profileRepository.getActiveMediaTypes(userId),
-            this.yearRecapService.getReleaseStatus(currentYear, now),
-            this._resolveRowsGroupedByYear(userId, rows),
-        ]);
+        const activeMediaTypes = this.profileRepository.getActiveMediaTypes(userId);
+        const release = this.yearRecapService.getReleaseStatus(currentYear, now);
+        const years = this._resolveRowsGroupedByYear(userId, rows);
 
         return {
             years,
@@ -38,32 +36,32 @@ export class MediaOfYearService {
         };
     }
 
-    async getLatestYearForProfile(userId: number): Promise<MediaOfYearGroup | null> {
+    getLatestYearForProfile(userId: number): MediaOfYearGroup | null {
         const rows = this.repository.getLatestYearPicks(userId);
         if (rows.length === 0) return null;
 
-        const [group] = await this._resolveRowsGroupedByYear(userId, rows);
+        const [group] = this._resolveRowsGroupedByYear(userId, rows);
         return group ?? null;
     }
 
-    async getYearPicks(userId: number, year: number): Promise<MediaOfYearItem[]> {
+    getYearPicks(userId: number, year: number): MediaOfYearItem[] {
         const rows = this.repository.getUserPicks(userId, year);
         if (rows.length === 0) return [];
-        const [group] = await this._resolveRowsGroupedByYear(userId, rows);
+        const [group] = this._resolveRowsGroupedByYear(userId, rows);
         return group?.items ?? [];
     }
 
-    async saveYearPicks(userId: number, year: number, items: MediaOfYearPick[], now = new Date()) {
+    saveYearPicks(userId: number, year: number, items: MediaOfYearPick[], now = new Date()) {
         const currentYear = now.getUTCFullYear();
         if (year < MEDIA_OF_YEAR_MIN_YEAR || year > currentYear) {
             throw rpcErrors.BAD_REQUEST({ message: `Year must be between ${MEDIA_OF_YEAR_MIN_YEAR} and ${currentYear}.` });
         }
 
-        if (year === currentYear && !(await this.yearRecapService.getReleaseStatus(year, now)).isAvailable) {
+        if (year === currentYear && !this.yearRecapService.getReleaseStatus(year, now).isAvailable) {
             throw rpcErrors.BAD_REQUEST({ message: `Media of ${year} unlocks alongside the ${year} Year Recap.` });
         }
 
-        const activeMediaTypes = new Set(await this.profileRepository.getActiveMediaTypes(userId));
+        const activeMediaTypes = new Set(this.profileRepository.getActiveMediaTypes(userId));
         const existingKeys = new Set(this.repository.getUserPicks(userId, year).map(toItemKey));
 
         for (const item of items) {
@@ -97,10 +95,10 @@ export class MediaOfYearService {
         return { year, count: normalizedRows.length };
     }
 
-    private async _resolveRowsGroupedByYear(userId: number, rows: MediaOfYearRow[]): Promise<MediaOfYearGroup[]> {
+    private _resolveRowsGroupedByYear(userId: number, rows: MediaOfYearRow[]): MediaOfYearGroup[] {
         if (rows.length === 0) return [];
 
-        const mediaDetailsByType = await resolveMonthlyActivityMedia(
+        const mediaDetailsByType = resolveMonthlyActivityMedia(
             rows.map(({ mediaId, mediaType }) => ({ mediaId, mediaType })),
             this.mediaMonthlyActivityRegistry,
             userId,

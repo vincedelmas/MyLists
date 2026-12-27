@@ -155,12 +155,12 @@ export async function* resolveExternalBatches<TMatch extends { mediaId: number }
 }
 
 
-export const matchInternalByApiId = async (items: ImportItemsSelect[], apiProviderType: ApiProviderType, mediaService: Pick<MediaQueries, "findByApiIds">) => {
+export const matchInternalByApiId = (items: ImportItemsSelect[], apiProviderType: ApiProviderType, mediaService: Pick<MediaQueries, "findByApiIds">) => {
     const candidates = items.filter(item => item.externalApiSource === apiProviderType && item.externalApiId);
     if (candidates.length === 0) return { matched: [] as MatchedImportItem[], unresolved: items };
 
     const uniqueApiIds = [...new Set(candidates.map(item => item.externalApiId!))];
-    const mediaRows = await mediaService.findByApiIds(uniqueApiIds);
+    const mediaRows = mediaService.findByApiIds(uniqueApiIds);
     const mediaIdByApiId = new Map(mediaRows.map(media => [String(media.apiId), media.id]));
 
     const matched: MatchedImportItem[] = [];
@@ -179,12 +179,12 @@ export const matchInternalByApiId = async (items: ImportItemsSelect[], apiProvid
 };
 
 
-export const matchInternalByNameDate = async (items: ImportItemsSelect[], mediaService: Pick<MediaQueries, "findByNames">, apiProviderType?: ApiProviderType) => {
+export const matchInternalByNameDate = (items: ImportItemsSelect[], mediaService: Pick<MediaQueries, "findByNames">, apiProviderType?: ApiProviderType) => {
     const candidates = items.filter(item => canMatchLocallyByName(item, apiProviderType));
     if (candidates.length === 0) return { matched: [] as MatchedImportItem[], unresolved: items };
 
     const uniqueNames = [...new Set(candidates.map(item => item.name!.trim().toLowerCase()))];
-    const mediaRows = await mediaService.findByNames(uniqueNames);
+    const mediaRows = mediaService.findByNames(uniqueNames);
     const mediaByName = new Map<string, typeof mediaRows>();
 
     for (const media of mediaRows) {
@@ -244,8 +244,8 @@ export const createMediaMatcher = <TRow>(params: MediaMatcherParams<TRow>): Medi
         async* match(context, items) {
             if (items.length === 0) return;
 
-            const byId = await matchInternalByApiId(items, apiProvider, mediaService);
-            const byName = await matchInternalByNameDate(byId.unresolved, mediaService, apiProvider);
+            const byId = matchInternalByApiId(items, apiProvider, mediaService);
+            const byName = matchInternalByNameDate(byId.unresolved, mediaService, apiProvider);
             const internalOutcomes = await writeMatchedItems(context.userId, [...byId.matched, ...byName.matched], toRow, mediaService.bulkInsertUserMedia);
 
             if (internalOutcomes.length > 0) yield internalOutcomes;

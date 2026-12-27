@@ -198,7 +198,7 @@ export const createMediaIngestionService = <TDetails>(params: {
             if (uniqueApiIds.length === 0) return mediaIdByApiId;
 
             if (checkInternalFirst) {
-                const existingMedia = await repository.findByApiIds(uniqueApiIds);
+                const existingMedia = repository.findByApiIds(uniqueApiIds);
                 for (const media of existingMedia) {
                     mediaIdByApiId.set(String(media.apiId), media.id);
                 }

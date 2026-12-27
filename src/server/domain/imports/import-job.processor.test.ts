@@ -18,10 +18,10 @@ describe("ImportJobProcessor", () => {
         };
         const matcherRegistry = createMatcherRegistryStub();
 
-        importService.claimNextQueuedJob.mockResolvedValue({ id: 10, userId: 42 });
-        importService.getQueuedItemsByMediaType.mockResolvedValue(new Map([[MediaType.MOVIES, [movieItem, skippedMovieItem]]]));
-        importService.markItemsProcessing.mockResolvedValue([{ id: movieItem.id }]);
-        importService.finalizeProcessingJob.mockResolvedValue(finalJob);
+        importService.claimNextQueuedJob.mockReturnValue({ id: 10, userId: 42 });
+        importService.getQueuedItemsByMediaType.mockReturnValue(new Map([[MediaType.MOVIES, [movieItem, skippedMovieItem]]]));
+        importService.markItemsProcessing.mockReturnValue([{ id: movieItem.id }]);
+        importService.finalizeProcessingJob.mockReturnValue(finalJob);
         matcherRegistry.get.mockReturnValue(matcher);
 
         const processor = new ImportJobProcessor(importService as any, matcherRegistry as any);
@@ -42,9 +42,9 @@ describe("ImportJobProcessor", () => {
         const importService = createImportServiceStub();
         const matcherRegistry = createMatcherRegistryStub();
 
-        importService.claimNextQueuedJob.mockResolvedValue({ id: 10, userId: 42 });
-        importService.getQueuedItemsByMediaType.mockResolvedValue(new Map([[MediaType.MOVIES, [movieItem]]]));
-        importService.markItemsProcessing.mockResolvedValue([{ id: movieItem.id }]);
+        importService.claimNextQueuedJob.mockReturnValue({ id: 10, userId: 42 });
+        importService.getQueuedItemsByMediaType.mockReturnValue(new Map([[MediaType.MOVIES, [movieItem]]]));
+        importService.markItemsProcessing.mockReturnValue([{ id: movieItem.id }]);
         matcherRegistry.get.mockImplementation(() => {
             throw error;
         });
@@ -58,9 +58,9 @@ describe("ImportJobProcessor", () => {
     it("propagates an error if a failed job cannot be persisted", async () => {
         const importService = createImportServiceStub();
         const error = new Error("Database unavailable");
-        importService.claimNextQueuedJob.mockResolvedValue({ id: 10, userId: 42 });
-        importService.getQueuedItemsByMediaType.mockRejectedValue(error);
-        importService.markProcessingJobFailed.mockRejectedValue(error);
+        importService.claimNextQueuedJob.mockReturnValue({ id: 10, userId: 42 });
+        importService.getQueuedItemsByMediaType.mockImplementation(() => { throw error; });
+        importService.markProcessingJobFailed.mockImplementation(() => { throw error; });
         const processor = new ImportJobProcessor(importService as any, createMatcherRegistryStub() as any);
         await expect(processor.processNextJob()).rejects.toBe(error);
     });
@@ -71,7 +71,7 @@ const createImportServiceStub = () => ({
     applyItemOutcomes: vi.fn(),
     claimNextQueuedJob: vi.fn(),
     requeueInterruptedJobs: vi.fn(),
-    markProcessingJobFailed: vi.fn().mockResolvedValue({ id: 10, status: ImportJobStatus.FAILED }),
+    markProcessingJobFailed: vi.fn().mockReturnValue({ id: 10, status: ImportJobStatus.FAILED }),
     markItemsProcessing: vi.fn(),
     finalizeProcessingJob: vi.fn(),
     getQueuedItemsByMediaType: vi.fn(),

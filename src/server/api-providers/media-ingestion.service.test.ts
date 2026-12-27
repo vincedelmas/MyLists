@@ -98,7 +98,7 @@ describe("createMediaIngestionService", () => {
             ])),
         };
         const repository = {
-            findByApiIds: vi.fn().mockResolvedValue([{ id: 10, apiId: 1 }]),
+            findByApiIds: vi.fn().mockReturnValue([{ id: 10, apiId: 1 }]),
             storeMediaWithDetails: vi.fn().mockReturnValue(20),
         };
         const enricher = vi.fn().mockImplementation(async (details) => ({ ...details, enriched: true }));

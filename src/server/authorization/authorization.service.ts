@@ -1,4 +1,4 @@
-import {PrivacyType, SocialState} from "@/shared/utils/enums";
+import {PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
 import {AccessDecision, Actor} from "@/server/authorization/utils";
 import {SocialService} from "@/server/domain/social/social.service";
 import {profilePolicy, ProfileSubject} from "@/server/authorization/policies/profile.policy";
@@ -9,8 +9,8 @@ export class AuthorizationService {
     constructor(private socialService: SocialService) {
     }
 
-    async decideProfile(actor: Actor, profile: ProfileSubject): Promise<AccessDecision> {
-        if (actor.kind === "user" && actor.id !== profile.id && profile.privacy === PrivacyType.PRIVATE) {
+    decideProfile(actor: Actor, profile: ProfileSubject): AccessDecision {
+        if (actor.kind === "user" && actor.id !== profile.id && actor.role !== RoleType.ADMIN && profile.privacy === PrivacyType.PRIVATE) {
             const followStatus = this.socialService.getFollowingStatus(actor.id, profile.id);
             return profilePolicy.decide(actor, profile, { acceptedFollower: followStatus?.status === SocialState.ACCEPTED });
         }
@@ -19,15 +19,10 @@ export class AuthorizationService {
     }
 
     decideCollection(actor: Actor, action: CollectionAction, collection: CollectionSubject): AccessDecision {
-        const needsFollowerRelationship = (
-            actor.kind === "user"
-            && actor.id !== collection.ownerId
-            && collection.privacy === PrivacyType.RESTRICTED
-            && collection.ownerPrivacy === PrivacyType.PRIVATE
+        if (
+            this._needsCollectionFollowerRelationship(actor, collection)
             && (action === "read" || action === "like" || action === "copy")
-        );
-
-        if (needsFollowerRelationship) {
+        ) {
             const followStatus = this.socialService.getFollowingStatus(actor.id, collection.ownerId);
             return collectionPolicy.decide(actor, action, collection, { acceptedFollower: followStatus?.status === SocialState.ACCEPTED });
         }
@@ -35,20 +30,22 @@ export class AuthorizationService {
         return collectionPolicy.decide(actor, action, collection);
     }
 
-    async getCollectionCapabilities(actor: Actor, collection: CollectionSubject) {
-        const needsFollowerRelationship = (
-            actor.kind === "user"
-            && actor.id !== collection.ownerId
-            && collection.privacy === PrivacyType.RESTRICTED
-            && collection.ownerPrivacy === PrivacyType.PRIVATE
-        );
-
-        if (!needsFollowerRelationship) {
+    getCollectionCapabilities(actor: Actor, collection: CollectionSubject) {
+        if (!this._needsCollectionFollowerRelationship(actor, collection)) {
             return collectionPolicy.capabilities(actor, collection);
         }
 
         const followStatus = this.socialService.getFollowingStatus(actor.id, collection.ownerId);
 
         return collectionPolicy.capabilities(actor, collection, { acceptedFollower: followStatus?.status === SocialState.ACCEPTED });
+    }
+
+    private _needsCollectionFollowerRelationship(actor: Actor, collection: CollectionSubject): actor is Extract<Actor, { kind: "user" }> {
+        return (
+            actor.kind === "user"
+            && actor.id !== collection.ownerId
+            && collection.privacy === PrivacyType.RESTRICTED
+            && collection.ownerPrivacy === PrivacyType.PRIVATE
+        );
     }
 }

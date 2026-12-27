@@ -17,15 +17,15 @@ export class ImportJobProcessor {
     }
 
     async processNextJob() {
-        const job = await this.importService.claimNextQueuedJob();
+        const job = this.importService.claimNextQueuedJob();
         if (!job) return null;
 
         try {
             const context = { jobId: job.id, userId: job.userId };
-            const groups = await this.importService.getQueuedItemsByMediaType(job.id);
+            const groups = this.importService.getQueuedItemsByMediaType(job.id);
 
             for (const [mediaType, queuedItems] of groups) {
-                const markedItems = await this.importService.markItemsProcessing(job.id, queuedItems.map(item => item.id));
+                const markedItems = this.importService.markItemsProcessing(job.id, queuedItems.map(item => item.id));
                 const markedIds = new Set(markedItems.map(item => item.id));
 
                 const processingItems = queuedItems.filter(item => markedIds.has(item.id));
@@ -33,11 +33,11 @@ export class ImportJobProcessor {
 
                 const matcher = this.matcherRegistry.get(mediaType);
                 for await (const outcomes of matcher.match(context, processingItems)) {
-                    await this.importService.applyItemOutcomes(job.id, outcomes);
+                    this.importService.applyItemOutcomes(job.id, outcomes);
                 }
             }
 
-            const finalizedJob = await this.importService.finalizeProcessingJob(job.id);
+            const finalizedJob = this.importService.finalizeProcessingJob(job.id);
             if (!finalizedJob) {
                 throw new Error(`Import job ${job.id} could not be finalized because it still has unfinished items`);
             }
@@ -49,7 +49,7 @@ export class ImportJobProcessor {
                 logger.warn({ jobId: job.id, ...error.details }, "Import stopped for provider error");
 
                 const stoppedJob = error.details.kind === "access"
-                    ? await this.importService.markProcessingJobFailed(job.id, error.message)
+                    ? this.importService.markProcessingJobFailed(job.id, error.message)
                     : this.importService.pauseProcessingJob(job.id, error.message, error.details.retryAt!);
 
                 if (!stoppedJob) throw error;
@@ -58,7 +58,7 @@ export class ImportJobProcessor {
             }
             logger.error({ err: error, jobId: job.id }, "Import processing failed");
 
-            const failedJob = await this.importService.markProcessingJobFailed(job.id,
+            const failedJob = this.importService.markProcessingJobFailed(job.id,
                 "The import stopped unexpectedly. Entries already imported were kept. Please try importing the file again.");
 
             if (!failedJob) throw error;

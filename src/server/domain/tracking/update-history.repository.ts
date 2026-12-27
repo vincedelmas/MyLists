@@ -32,11 +32,11 @@ const selectUserUpdatesQuery = (userId: number, limit: number) => getDbClient()
 export class UpdateHistoryRepository {
     static readonly updateThresholdSec = 300;
 
-    static async getUserUpdates(userId: number, limit = 8) {
-        return selectUserUpdatesQuery(userId, limit);
+    static getUserUpdates(userId: number, limit = 8) {
+        return selectUserUpdatesQuery(userId, limit).all();
     }
 
-    static async getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
+    static getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
         const search = filters.search ?? "";
 
         const baseConditions: SQL[] = [];
@@ -65,10 +65,10 @@ export class UpdateHistoryRepository {
             queryItems.innerJoin(user, eq(userMediaUpdate.userId, user.id));
         }
 
-        const { items, total } = await paginate({
+        const { items, total } = paginate({
             page: filters.page,
             perPage: filters.perPage,
-            getTotal: async () => {
+            getTotal: () => {
                 return getDbClient()
                     .select({ count: sql<number>`count()` })
                     .from(userMediaUpdate)
@@ -80,7 +80,8 @@ export class UpdateHistoryRepository {
                     .where(baseConditions.length > 0 ? and(...baseConditions) : undefined)
                     .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
                     .offset(offset)
-                    .limit(limit);
+                    .limit(limit)
+                    .all();
             },
         });
 
@@ -99,7 +100,7 @@ export class UpdateHistoryRepository {
             .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id)).all();
     }
 
-    static async getFollowsUpdates(profileOwnerId: number, actor: Actor, limit = 10) {
+    static getFollowsUpdates(profileOwnerId: number, actor: Actor, limit = 10) {
         // Subquery: People that Profile Owner (User B) follows
         const followedByB = getDbClient()
             .select({ id: followers.followedId })
@@ -120,10 +121,11 @@ export class UpdateHistoryRepository {
                 followFeedProfileVisibilityCondition(actor),
             ))
             .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
-            .limit(limit);
+            .limit(limit)
+            .all();
     }
 
-    static async mediaUpdateFingerprint({ mediaType, userId, excludeBulkImports }: { userId?: number, mediaType?: MediaType, excludeBulkImports?: boolean }) {
+    static mediaUpdateFingerprint({ mediaType, userId, excludeBulkImports }: { userId?: number, mediaType?: MediaType, excludeBulkImports?: boolean }) {
         const conditions: SQL[] = [];
         if (userId) conditions.push(eq(userMediaUpdate.userId, userId));
         if (mediaType) conditions.push(eq(userMediaUpdate.mediaType, mediaType));

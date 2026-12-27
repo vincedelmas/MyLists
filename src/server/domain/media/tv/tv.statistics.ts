@@ -12,7 +12,7 @@ export const createTvStatistics = (definition: TvDefinition) => {
     const { mediaTable, listTable } = definition.repository.tables;
     const durationFilters = [notInArray(listTable.status, [Status.RANDOM, Status.PLANNED])];
 
-    const computeTotalSeasons = async (userId?: number) => {
+    const computeTotalSeasons = (userId?: number) => {
         const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
 
         const result = getDbClient()
@@ -28,19 +28,17 @@ export const createTvStatistics = (definition: TvDefinition) => {
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, userId }) => {
+        calculateSpecific: ({ queries, userId }) => {
             const durationBucket = sql<number>`floor((${mediaTable.duration} * ${mediaTable.totalEpisodes}) / 600.0) * 600`;
-            const [totalSeasons, avgDuration, durationDistrib] = await Promise.all([
-                computeTotalSeasons(userId),
-                queries.computeAverage(sql`${mediaTable.duration} * ${listTable.total}`, durationFilters, { userId }),
-                queries.computeFixedBucketDistribution({
-                    userId,
-                    binWidth: 10,
-                    bucketExpr: durationBucket,
-                    extraFilters: durationFilters,
-                    labelExpr: sql`(${durationBucket}) / 60`,
-                }),
-            ]);
+            const totalSeasons = computeTotalSeasons(userId);
+            const avgDuration = queries.computeAverage(sql`${mediaTable.duration} * ${listTable.total}`, durationFilters, { userId });
+            const durationDistrib = queries.computeFixedBucketDistribution({
+                userId,
+                binWidth: 10,
+                bucketExpr: durationBucket,
+                extraFilters: durationFilters,
+                labelExpr: sql`(${durationBucket}) / 60`,
+            });
 
             return { totalSeasons, avgDuration, durationDistrib };
         },

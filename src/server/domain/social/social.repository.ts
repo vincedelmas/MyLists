@@ -38,7 +38,8 @@ const querySocialUsers = (
         .where(and(eq(filterColumn, userId), eq(followers.status, SocialState.ACCEPTED)))
         .orderBy(asc(user.name))
         .limit(limit)
-        .offset(offset);
+        .offset(offset)
+        .all();
 };
 
 
@@ -81,15 +82,15 @@ export class SocialRepository {
             .all();
     }
 
-    static async getUserFollowers(currentUserId: number | undefined, userId: number, limit = 8, offset = 0) {
-        return { followers: await querySocialUsers("followers", currentUserId, userId, limit, offset) };
+    static getUserFollowers(currentUserId: number | undefined, userId: number, limit = 8, offset = 0) {
+        return { followers: querySocialUsers("followers", currentUserId, userId, limit, offset) };
     }
 
-    static async getUserFollows(currentUserId: number | undefined, userId: number, limit = 8, offset = 0) {
-        return { follows: await querySocialUsers("follows", currentUserId, userId, limit, offset) };
+    static getUserFollows(currentUserId: number | undefined, userId: number, limit = 8, offset = 0) {
+        return { follows: querySocialUsers("follows", currentUserId, userId, limit, offset) };
     }
 
-    static async getFollowCount(userId: number) {
+    static getFollowCount(userId: number) {
         const followsCount = getDbClient()
             .select({ value: sql<number>`count()` })
             .from(followers)

@@ -14,7 +14,7 @@ const INSERT_BATCH_SIZE = 300;
 
 
 export class ImportRepository {
-    static async getJobsForAdmin({ page, perPage, search, status }: AdminImportsSearch) {
+    static getJobsForAdmin({ page, perPage, search, status }: AdminImportsSearch) {
         const db = getDbClient();
         const condition = and(
             status ? eq(importJobs.status, status) : undefined,
@@ -45,6 +45,7 @@ export class ImportRepository {
                     .where(condition)
                     .orderBy(desc(importJobs.createdAt), desc(importJobs.id))
                     .limit(limit).offset(offset)
+                    .all();
             },
         });
     }
@@ -151,7 +152,7 @@ export class ImportRepository {
         return job ?? null;
     }
 
-    static async finalizeProcessingJob(jobId: number) {
+    static finalizeProcessingJob(jobId: number) {
         const db = getDbClient();
 
         const unfinishedItems = db
@@ -162,7 +163,7 @@ export class ImportRepository {
                 inArray(importItems.status, [ImportItemStatus.QUEUED, ImportItemStatus.PROCESSING]),
             ));
 
-        const [job] = await db
+        const [job] = db
             .update(importJobs)
             .set({
                 updatedAt: sql`datetime('now')`,
@@ -185,12 +186,13 @@ export class ImportRepository {
                     ${importJobs.completedCount} + ${importJobs.existingCount} + ${importJobs.failedCount} + ${importJobs.skippedCount}
                 `,
             ))
-            .returning();
+            .returning()
+            .all();
 
         return job ?? null;
     }
 
-    static async markItemsProcessing(jobId: number, itemIds: number[]) {
+    static markItemsProcessing(jobId: number, itemIds: number[]) {
         if (itemIds.length === 0) return [];
 
         const db = getDbClient();
@@ -210,7 +212,8 @@ export class ImportRepository {
                 eq(importItems.jobId, jobId),
                 inArray(importItems.id, itemIds),
                 eq(importItems.status, ImportItemStatus.QUEUED),
-            )).returning({ id: importItems.id });
+            )).returning({ id: importItems.id })
+            .all();
     }
 
     static settleProcessingItems(jobId: number, outcomes: ImportItemOutcome[]) {
@@ -266,7 +269,7 @@ export class ImportRepository {
         return job ?? null;
     }
 
-    static async claimNextQueuedJob() {
+    static claimNextQueuedJob() {
         const db = getDbClient();
 
         const nextQueuedJob = db
@@ -284,7 +287,7 @@ export class ImportRepository {
             .from(importJobs)
             .where(eq(importJobs.status, ImportJobStatus.PROCESSING));
 
-        const [claimedJob] = await db
+        const [claimedJob] = db
             .update(importJobs)
             .set({
                 startedAt: sql`datetime('now')`,
@@ -298,7 +301,8 @@ export class ImportRepository {
                 eq(importJobs.id, nextQueuedJob),
                 eq(importJobs.status, ImportJobStatus.QUEUED),
             ))
-            .returning();
+            .returning()
+            .all();
 
         return claimedJob ?? null;
     }
@@ -316,7 +320,7 @@ export class ImportRepository {
         return job;
     }
 
-    static async findActiveJobForUser(userId: number) {
+    static findActiveJobForUser(userId: number) {
         return getDbClient()
             .select({
                 id: importJobs.id,
@@ -335,34 +339,36 @@ export class ImportRepository {
             .get();
     }
 
-    static async deleteQueuedOrTerminalJob(jobId: number, userId: number) {
+    static deleteQueuedOrTerminalJob(jobId: number, userId: number) {
         // Check status in the DELETE itself so a processor claiming the job wins safely.
-        const [deletedJob] = await getDbClient()
+        const [deletedJob] = getDbClient()
             .delete(importJobs)
             .where(and(
                 eq(importJobs.id, jobId),
                 eq(importJobs.userId, userId),
                 inArray(importJobs.status, [ImportJobStatus.QUEUED, ...TERMINAL_IMPORT_JOB_STATUSES]),
             ))
-            .returning({ id: importJobs.id });
+            .returning({ id: importJobs.id })
+            .all();
 
         return deletedJob ?? null;
     }
 
-    static async deleteExpiredFinishedJobs(retentionDays = IMPORT_RETENTION_DAYS) {
+    static deleteExpiredFinishedJobs(retentionDays = IMPORT_RETENTION_DAYS) {
         const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
-        const deletedJobs = await getDbClient()
+        const deletedJobs = getDbClient()
             .delete(importJobs)
             .where(and(
                 inArray(importJobs.status, TERMINAL_IMPORT_JOB_STATUSES),
                 sql`coalesce(${importJobs.finishedAt}, ${importJobs.updatedAt}) < datetime(${cutoff})`,
             ))
-            .returning({ id: importJobs.id });
+            .returning({ id: importJobs.id })
+            .all();
 
         return deletedJobs.length;
     }
 
-    static async getQueuedItemsForProcessingJob(jobId: number) {
+    static getQueuedItemsForProcessingJob(jobId: number) {
         return getDbClient()
             .select({ ...getTableColumns(importItems) })
             .from(importItems)
@@ -372,10 +378,11 @@ export class ImportRepository {
                 eq(importItems.status, ImportItemStatus.QUEUED),
                 eq(importJobs.status, ImportJobStatus.PROCESSING),
             ))
-            .orderBy(asc(importItems.mediaType), asc(importItems.rowNumber));
+            .orderBy(asc(importItems.mediaType), asc(importItems.rowNumber))
+            .all();
     }
 
-    static async findJobForUser(jobId: number, userId: number) {
+    static findJobForUser(jobId: number, userId: number) {
         return getDbClient()
             .select()
             .from(importJobs)
@@ -383,15 +390,16 @@ export class ImportRepository {
             .get();
     }
 
-    static async getAllUserJobs(userId: number) {
+    static getAllUserJobs(userId: number) {
         return getDbClient()
             .select()
             .from(importJobs)
             .where(eq(importJobs.userId, userId))
-            .orderBy(desc(importJobs.createdAt), desc(importJobs.id));
+            .orderBy(desc(importJobs.createdAt), desc(importJobs.id))
+            .all();
     }
 
-    static async findItemForJob(jobId: number, itemId: number) {
+    static findItemForJob(jobId: number, itemId: number) {
         return getDbClient()
             .select()
             .from(importItems)
@@ -458,7 +466,7 @@ export class ImportRepository {
             .get() ?? null;
     }
 
-    static async countJobsAhead(job: typeof importJobs.$inferSelect) {
+    static countJobsAhead(job: typeof importJobs.$inferSelect) {
         const result = getDbClient()
             .select({ count: count() })
             .from(importJobs)
@@ -477,7 +485,7 @@ export class ImportRepository {
         return result?.count ?? 0;
     }
 
-    static async getJobItems(
+    static getJobItems(
         jobId: number,
         options: { page?: number; perPage?: number; filter?: ImportItemsFilter; search?: string } = {},
     ) {
@@ -522,7 +530,8 @@ export class ImportRepository {
                     .where(condition)
                     .orderBy(asc(importItems.rowNumber))
                     .limit(limit)
-                    .offset(offset);
+                    .offset(offset)
+                    .all();
             },
         });
     }

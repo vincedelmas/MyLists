@@ -49,10 +49,10 @@ describe("disabled media visibility", () => {
     it("hides disabled media everywhere without deleting it", async () => {
         const animeService = createTvService(createTvRepository(animeServerDefinition), animeServerDefinition);
 
-        const disabledStats = await StatsRepository.getPreComputedStatsSummary({ userId: 42 });
-        const disabledUpdates = await UpdateHistoryRepository.getUserUpdates(42, 10);
-        const disabledHistory = await UpdateHistoryRepository.getUserUpdatesPaginated({}, 42);
-        const disabledActivity = await MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
+        const disabledStats = StatsRepository.getPreComputedStatsSummary({ userId: 42 });
+        const disabledUpdates = UpdateHistoryRepository.getUserUpdates(42, 10);
+        const disabledHistory = UpdateHistoryRepository.getUserUpdatesPaginated({}, 42);
+        const disabledActivity = MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
             page: 1,
             perPage: 48,
             startMonth: "2026-04",
@@ -86,9 +86,9 @@ describe("disabled media visibility", () => {
                 eq(userMediaSettings.mediaType, MediaType.ANIME),
             ));
 
-        const enabledStats = await StatsRepository.getPreComputedStatsSummary({ userId: 42 });
-        const enabledUpdates = await UpdateHistoryRepository.getUserUpdates(42, 10);
-        const enabledActivity = await MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
+        const enabledStats = StatsRepository.getPreComputedStatsSummary({ userId: 42 });
+        const enabledUpdates = UpdateHistoryRepository.getUserUpdates(42, 10);
+        const enabledActivity = MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
             page: 1,
             perPage: 48,
             startMonth: "2026-04",
@@ -128,7 +128,7 @@ describe("disabled media visibility", () => {
             .set({ privacy: "private" })
             .where(eq(user.id, 42));
 
-        const hallOfFame = await StatsRepository.userHallOfFameData({});
+        const hallOfFame = StatsRepository.userHallOfFameData({});
         const privateUser = hallOfFame.rankedUsers.find(({ id }) => id === 42);
         const settings = hallOfFame.userSettingsMap.get(42);
 

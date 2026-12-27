@@ -204,7 +204,7 @@ export class SharedLinksService {
             : undefined;
 
         const { display: _display, ...collectionFilters } = filters;
-        const results = await this.collectionsRepository.getPaginatedCollectionItems(
+        const results = this.collectionsRepository.getPaginatedCollectionItems(
             resolved.collection.id,
             resolved.collection.mediaTypes,
             {

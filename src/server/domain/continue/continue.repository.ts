@@ -23,7 +23,7 @@ interface ContinueItemsProps {
 }
 
 
-export const getContinueItems = async ({ userId, mediaTypes, data }: ContinueItemsProps) => {
+export const getContinueItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
     const { search, progress, activeTab, preview = false, page: requestedPage = 1, sorting = "modified_newest" } = data;
 
     const perPage = preview ? 5 : 12;
@@ -103,7 +103,7 @@ export const getContinueItems = async ({ userId, mediaTypes, data }: ContinueIte
         title: sql`${combined.name} COLLATE NOCASE`,
     };
 
-    const refs = await getDbClient()
+    const refs = getDbClient()
         .select()
         .from(combined)
         .where(selectedType ? eq(combined.mediaType, selectedType) : undefined)
@@ -112,26 +112,28 @@ export const getContinueItems = async ({ userId, mediaTypes, data }: ContinueIte
             asc(combined.name), asc(combined.mediaType), asc(combined.mediaId),
         )
         .limit(perPage)
-        .offset((page - 1) * perPage);
+        .offset((page - 1) * perPage)
+        .all();
 
-    const groups = await Promise.all(mediaTypes.map(async mediaType => {
+    const groups = mediaTypes.map(mediaType => {
         const mediaIds = refs.filter(ref => ref.mediaType === mediaType).map(ref => ref.mediaId);
         if (mediaIds.length === 0) return [];
 
         const { repository: { listQuery, tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
 
-        const items = await getDbClient()
+        const items = getDbClient()
             .select(listQuery.selection)
             .from(listTable)
             .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(and(eq(listTable.userId, userId), inArray(listTable.mediaId, mediaIds)));
+            .where(and(eq(listTable.userId, userId), inArray(listTable.mediaId, mediaIds)))
+            .all();
 
         return items.map(item => ({
             ...item,
             mediaType,
             imageCover: item.customCover ?? item.imageCover,
         })) as ContinueItem[];
-    }));
+    });
 
     const byKey = new Map(groups.flat().map(item => [toItemKey(item), item]));
 

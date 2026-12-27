@@ -24,16 +24,16 @@ export class YearRecapService {
     ) {
     }
 
-    async getReleaseStatus(year: number, now = new Date()) {
-        const mode = await this.releaseRepository.getReleaseMode(year);
+    getReleaseStatus(year: number, now = new Date()) {
+        const mode = this.releaseRepository.getReleaseMode(year);
         return getYearRecapReleaseStatus(year, mode, now);
     }
 
-    async getReleases(now = new Date()) {
+    getReleases(now = new Date()) {
         const currentYear = now.getUTCFullYear();
         if (currentYear < YEAR_RECAP_FIRST_YEAR) return [];
 
-        const overrides = await this.releaseRepository.getReleaseModes(YEAR_RECAP_FIRST_YEAR, currentYear);
+        const overrides = this.releaseRepository.getReleaseModes(YEAR_RECAP_FIRST_YEAR, currentYear);
         const modes = new Map(overrides.map(({ year, mode }) => [year, mode]));
 
         return Array.from({ length: currentYear - YEAR_RECAP_FIRST_YEAR + 1 }, (_, index) => {
@@ -42,27 +42,24 @@ export class YearRecapService {
         });
     }
 
-    async updateReleaseMode(year: number, mode: YearRecapReleaseMode) {
+    updateReleaseMode(year: number, mode: YearRecapReleaseMode) {
         const currentYear = new Date().getUTCFullYear();
         if (year < YEAR_RECAP_FIRST_YEAR || year > currentYear) {
             throw rpcErrors.BAD_REQUEST({ message: "This recap year cannot be configured" });
         }
 
-        await this.releaseRepository.updateReleaseMode(year, mode);
+        this.releaseRepository.updateReleaseMode(year, mode);
         return this.getReleaseStatus(year);
     }
 
-    async getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions) {
+    getYearRecap(userId: number, year: number, { mediaType, isAvailable }: YearRecapOptions) {
         if (year < YEAR_RECAP_FIRST_YEAR || !isAvailable) {
             throw rpcErrors.BAD_REQUEST({ message: `${year} recap is not available yet` });
         }
 
-        const [activities, availableMediaTypes] = await Promise.all([
-            this.repository.getYearRecapActivities(userId, year, mediaType),
-            this.repository.getYearRecapMediaTypes(userId, year),
-        ]);
-
-        const mediaDetailsByType = await resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry, userId);
+        const activities = this.repository.getYearRecapActivities(userId, year, mediaType);
+        const availableMediaTypes = this.repository.getYearRecapMediaTypes(userId, year);
+        const mediaDetailsByType = resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry, userId);
         const monthRecords = new Map(Array.from({ length: 12 }, (_, index): [string, { hours: number; titleCount: number; month: string; titleIds: Set<string> }] => {
             const monthBucket = `${year}-${zeroPad(index + 1)}`;
             return [monthBucket, { hours: 0, titleCount: 0, month: monthBucket, titleIds: new Set<string>() }];

@@ -84,7 +84,7 @@ export const createGamesMatcher = (
             if (items.length === 0) return;
 
             // 1. Local matching: IGDB ID -> Steam App ID -> Name + Date
-            const byApiId = await matchInternalByApiId(items, ApiProviderType.IGDB, gamesService);
+            const byApiId = matchInternalByApiId(items, ApiProviderType.IGDB, gamesService);
 
             const steamMatched: MatchedImportItem[] = [];
             let afterSteam = byApiId.unresolved;
@@ -93,7 +93,7 @@ export const createGamesMatcher = (
             if (steamCandidates.length > 0) {
                 const uniqueSteamIds = [...new Set(steamCandidates.map(item => item.payload.steamAppId as string))];
                 const bySteamId = new Map<string, number[]>();
-                for (const row of await gamesService.findBySteamApiIds(uniqueSteamIds)) {
+                for (const row of gamesService.findBySteamApiIds(uniqueSteamIds)) {
                     if (!row.steamApiId) continue;
                     const ids = bySteamId.get(row.steamApiId) ?? [];
                     ids.push(row.id);
@@ -109,7 +109,7 @@ export const createGamesMatcher = (
                 afterSteam = next;
             }
 
-            const byName = await matchInternalByNameDate(afterSteam, gamesService, ApiProviderType.IGDB);
+            const byName = matchInternalByNameDate(afterSteam, gamesService, ApiProviderType.IGDB);
             const internalOutcomes = await writeMatches(context.userId, [...byApiId.matched, ...steamMatched, ...byName.matched]);
             if (internalOutcomes.length > 0) yield internalOutcomes;
 

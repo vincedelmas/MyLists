@@ -9,8 +9,8 @@ export const achievementsRouter = {
     getUserPage: mediaPublicProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(async ({ context: { container, user, currentUser } }) => {
-            const pinnedCodeNames = await container.services.profile.getPinnedAchievements(user.id);
+        .handler(({ context: { container, user, currentUser } }) => {
+            const pinnedCodeNames = container.services.profile.getPinnedAchievements(user.id);
             const pageData = container.services.achievements.getUserAchievementsPageData(user.id, currentUser?.id, pinnedCodeNames);
 
             return {
@@ -22,9 +22,9 @@ export const achievementsRouter = {
 
     togglePin: authedProcedure
         .input(z.object({ codeName: z.string().min(1) }))
-        .handler(async ({ input: { codeName }, context: { container, currentUser }, errors }) => {
+        .handler(({ input: { codeName }, context: { container, currentUser }, errors }) => {
             const { active: activeUnlocked, all: allUnlocked } = container.repositories.achievements.getUserUnlockedCodeNames(currentUser.id);
-            const savedPinned = await container.services.profile.getPinnedAchievements(currentUser.id);
+            const savedPinned = container.services.profile.getPinnedAchievements(currentUser.id);
 
             const visiblePinned = savedPinned
                 .filter((code) => activeUnlocked.has(code))
@@ -51,9 +51,9 @@ export const achievementsRouter = {
 
     reorderPins: authedProcedure
         .input(z.object({ codeNames: z.array(z.string().min(1)).max(PROFILE_MAX_PINNED_ACHIEVEMENTS) }))
-        .handler(async ({ input: { codeNames }, context: { container, currentUser } }) => {
+        .handler(({ input: { codeNames }, context: { container, currentUser } }) => {
             const { active: activeUnlocked, all: allUnlocked } = container.repositories.achievements.getUserUnlockedCodeNames(currentUser.id);
-            const savedPinned = await container.services.profile.getPinnedAchievements(currentUser.id);
+            const savedPinned = container.services.profile.getPinnedAchievements(currentUser.id);
 
             const validOrdered = [...new Set(codeNames)]
                 .filter((code) => activeUnlocked.has(code))

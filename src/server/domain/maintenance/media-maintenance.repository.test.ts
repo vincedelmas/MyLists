@@ -163,7 +163,7 @@ describe("MediaMaintenanceRepository", () => {
 
         withTransaction(() => MediaMaintenanceRepository.removeMediaByIds(MediaType.BOOKS, [2]));
 
-        const queue = await AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
+        const queue = AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
         expect(queue).toMatchObject({
             kind: "book-merges",
             total: 1,

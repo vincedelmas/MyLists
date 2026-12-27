@@ -79,7 +79,7 @@ it("filters next calendar episodes by range, owner and eligible status", async (
             status: mediaId === 6 ? Status.DROPPED : mediaId === 7 ? Status.RANDOM : Status.COMPLETED,
         }))).run();
 
-        const items = await repository.getReleaseCalendarMedia(1, { startDate: yesterday, endDate });
+        const items = repository.getReleaseCalendarMedia(1, { startDate: yesterday, endDate });
         expect(items.map(item => item.mediaId)).toEqual([1, 2]);
         expect(items.every(item => item.mediaType === definition.identity.mediaType)).toBe(true);
         expect(items[0]).toMatchObject({ date: today, seasonToAir: 1, episodeToAir: 2 });

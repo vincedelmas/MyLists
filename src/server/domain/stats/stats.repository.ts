@@ -13,11 +13,12 @@ import {achievement, user, userAchievement, userMediaSettings, userMediaStatsHis
 
 
 export class StatsRepository {
-    static async userActiveMediaSettings(userId: number) {
+    static userActiveMediaSettings(userId: number) {
         return getDbClient()
             .select()
             .from(userMediaSettings)
-            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)));
+            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+            .all();
     }
 
     static updateUserMediaListSettings(userId: number, payload: Partial<Record<MediaType, boolean>>, notifications: Record<MediaType, boolean>) {
@@ -124,7 +125,7 @@ export class StatsRepository {
         }
     }
 
-    static async userHallOfFameData(filters: HallOfFameSearch, userId?: number) {
+    static userHallOfFameData(filters: HallOfFameSearch, userId?: number) {
         const search = (filters.search ?? "").toLowerCase();
         const mediaTypes = Object.values(MediaType);
 
@@ -447,7 +448,7 @@ export class StatsRepository {
         }
     }
 
-    static async getAggregatedMediaStats({ userId, mediaType }: { userId?: number, mediaType: MediaType }) {
+    static getAggregatedMediaStats({ userId, mediaType }: { userId?: number, mediaType: MediaType }) {
         const conditions = [eq(userMediaSettings.active, true), eq(userMediaSettings.mediaType, mediaType)];
         if (userId) conditions.push(eq(userMediaSettings.userId, userId));
 
@@ -507,12 +508,12 @@ export class StatsRepository {
         };
     }
 
-    static async getPreComputedStatsSummary({ userId }: { userId?: number }) {
+    static getPreComputedStatsSummary({ userId }: { userId?: number }) {
         const conditions: SQL[] = [eq(userMediaSettings.active, true)];
         if (userId) conditions.push(eq(userMediaSettings.userId, userId));
         const activeSettings = and(...conditions);
 
-        const mediaBreakdown = await getDbClient()
+        const mediaBreakdown = getDbClient()
             .select({
                 mediaType: userMediaSettings.mediaType,
                 totalRedo: sum(userMediaSettings.totalRedo).mapWith(Number),
@@ -528,7 +529,8 @@ export class StatsRepository {
             })
             .from(userMediaSettings)
             .where(activeSettings)
-            .groupBy(userMediaSettings.mediaType);
+            .groupBy(userMediaSettings.mediaType)
+            .all();
 
         let totalRedo = 0;
         let totalRated = 0;

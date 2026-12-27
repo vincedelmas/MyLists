@@ -32,7 +32,7 @@ export const searchBooksWithLocalFallback = async (
 };
 
 
-export const enrichSearchResultsWithMembership = async (registry: SearchRegistries["mediaService"], userId: number, items: ProviderSearchResult[]) => {
+export const enrichSearchResultsWithMembership = (registry: SearchRegistries["mediaService"], userId: number, items: ProviderSearchResult[]) => {
     const itemsByMediaType = new Map<MediaType, ProviderSearchResult[]>();
     for (const item of items) {
         const mediaType = item.itemType as MediaType;
@@ -44,10 +44,10 @@ export const enrichSearchResultsWithMembership = async (registry: SearchRegistri
 
     const membershipByItem = new Map<string, { mediaId: number; inCurrentUserList: boolean }>();
 
-    await Promise.all([...itemsByMediaType.entries()].map(async ([mediaType, mediaItems]) => {
+    for (const [mediaType, mediaItems] of itemsByMediaType) {
         const mediaService = registry.get(mediaType);
-        const storedMedia = await mediaService.findByApiIds(mediaItems.map(({ id }) => id));
-        const userMediaIds = new Set(await mediaService.findUserMediaIds(userId, storedMedia.map(({ id }) => id)));
+        const storedMedia = mediaService.findByApiIds(mediaItems.map(({ id }) => id));
+        const userMediaIds = new Set(mediaService.findUserMediaIds(userId, storedMedia.map(({ id }) => id)));
 
         for (const { id, apiId } of storedMedia) {
             membershipByItem.set(`${mediaType}:${apiId}`, {
@@ -55,7 +55,7 @@ export const enrichSearchResultsWithMembership = async (registry: SearchRegistri
                 inCurrentUserList: userMediaIds.has(id),
             });
         }
-    }));
+    }
 
     return items.map((item) => ({
         ...item,

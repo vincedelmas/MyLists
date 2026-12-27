@@ -48,7 +48,7 @@ export const importsRouter = {
     create: authedProcedure
         .input(importUploadSchema)
         .handler(async ({ input, context: { container, currentUser } }) => {
-            const job = await container.services.imports.createImportJob(currentUser.id, await input.file.text());
+            const job = container.services.imports.createImportJob(currentUser.id, await input.file.text());
 
             return {
                 jobId: job.id,
@@ -70,15 +70,15 @@ export const importsRouter = {
             return container.services.imports.deleteImportJob(currentUser.id, id);
         }),
 
-    getAll: authedProcedure.handler(async ({ context: { container, currentUser } }) => {
-        const jobs = await container.services.imports.getAllUserJobs(currentUser.id);
+    getAll: authedProcedure.handler(({ context: { container, currentUser } }) => {
+        const jobs = container.services.imports.getAllUserJobs(currentUser.id);
         return jobs.map(({ job, jobsAhead }) => serializeJob(job, jobsAhead));
     }),
 
     getJob: authedProcedure
         .input(strictIdSchema)
-        .handler(async ({ input: { id }, context: { container, currentUser } }) => {
-            const { job, jobsAhead } = await container.services.imports.getImportJob(currentUser.id, id);
+        .handler(({ input: { id }, context: { container, currentUser } }) => {
+            const { job, jobsAhead } = container.services.imports.getImportJob(currentUser.id, id);
             return serializeJob(job, jobsAhead);
         }),
 
@@ -91,7 +91,7 @@ export const importsRouter = {
     searchCandidates: authedProcedure
         .input(searchImportCandidatesSchema)
         .handler(async ({ input: { jobId, itemId, query }, context: { container, currentUser }, errors }) => {
-            const { item } = await container.services.imports.getUnresolvedItem(currentUser.id, jobId, itemId);
+            const { item } = container.services.imports.getUnresolvedItem(currentUser.id, jobId, itemId);
 
             if (!item.mediaType) {
                 throw errors.BAD_REQUEST({ message: "This item has an invalid media type and cannot be searched." });
@@ -121,7 +121,7 @@ export const importsRouter = {
             }
 
             const candidates = rawResults.filter(c => allowedTypes.includes(c.itemType as MediaType)).slice(0, 12);
-            const enriched = await enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, candidates);
+            const enriched = enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, candidates);
 
             return enriched.map((candidate) => ({
                 name: candidate.name,
@@ -136,7 +136,7 @@ export const importsRouter = {
     resolveItem: authedProcedure
         .input(resolveImportItemSchema)
         .handler(async ({ input: { jobId, itemId, externalApiId, resolvedMediaType }, context: { container, currentUser }, errors }) => {
-            const { job, item } = await container.services.imports.getUnresolvedItem(currentUser.id, jobId, itemId);
+            const { job, item } = container.services.imports.getUnresolvedItem(currentUser.id, jobId, itemId);
 
             if (isImportJobActive(job.status)) {
                 throw errors.BAD_REQUEST({ message: "Wait for this import to finish before matching items manually." });

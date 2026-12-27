@@ -45,12 +45,13 @@ export const resolveSorting = <T extends string>(value: string | undefined, allo
 };
 
 
-export const paginate = async <T>(options: PaginationOptions & {
-    getTotal: () => Promise<number> | number;
-    getItems: (params: PaginationParams) => Promise<T[]>;
-}): Promise<PaginatedResult<T>> => {
+export const paginate = <T>(options: PaginationOptions & {
+    getTotal: () => number;
+    getItems: (params: PaginationParams) => T[];
+}): PaginatedResult<T> => {
     const pagination = resolvePagination(options);
-    const [total, items] = await Promise.all([Promise.resolve(options.getTotal()), options.getItems(pagination)]);
+    const total = options.getTotal();
+    const items = options.getItems(pagination);
 
     return {
         items,

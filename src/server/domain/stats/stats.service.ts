@@ -31,7 +31,7 @@ export class StatsService {
         this.repository.updateAllUsersPreComputedStats(mediaType, userStats);
     }
 
-    async userHallOfFameData(filters: HallOfFameSearch, userId?: number) {
+    userHallOfFameData(filters: HallOfFameSearch, userId?: number) {
         const {
             mediaTypes,
             currentUserRankData,
@@ -41,7 +41,7 @@ export class StatsService {
             userSettingsMap,
             rankSelectionColName,
             page, pages, total,
-        } = await this.repository.userHallOfFameData(filters, userId);
+        } = this.repository.userHallOfFameData(filters, userId);
 
         // Calculate Current User's Percentile Ranks
         const userRanks = [];
@@ -89,13 +89,13 @@ export class StatsService {
 
     // --- User Profile Summary Stats --------------------------------------------
 
-    async userPreComputedStatsSummary(userId: number) {
-        const { mediaBreakdown: _mediaBreakdown, ...summary } = await this.getComputedStatsSummary({ userId });
+    userPreComputedStatsSummary(userId: number) {
+        const { mediaBreakdown: _mediaBreakdown, ...summary } = this.getComputedStatsSummary({ userId });
         return summary;
     }
 
-    async userPerMediaSummaryStats(userId: number) {
-        const activeSettings = await this.repository.userActiveMediaSettings(userId);
+    userPerMediaSummaryStats(userId: number) {
+        const activeSettings = this.repository.userActiveMediaSettings(userId);
 
         const data = [];
         for (const setting of activeSettings) {
@@ -141,18 +141,15 @@ export class StatsService {
         return this.getAdvancedMediaStats(mediaType);
     }
 
-    private async getAdvancedSummaryStats(userId?: number) {
+    private getAdvancedSummaryStats(userId?: number) {
         const activityScope = userId === undefined ? { excludeBulkImports: true } : { userId };
         const achievementStats = this.achievementsRepository.countUnlockedAndRareAchievements(userId);
-        const [preComputedStats, activityByMonth, updateFingerprint] = await Promise.all([
-            this.getComputedStatsSummary({ userId }),
-            this.activityService.getActivityStatsByMonth(activityScope),
-            this.updateHistoryRepository.mediaUpdateFingerprint(activityScope),
-        ]);
-
-        const tagCounts = await Promise.all(preComputedStats.mediaTypes.map(mediaType =>
+        const preComputedStats = this.getComputedStatsSummary({ userId });
+        const activityByMonth = this.activityService.getActivityStatsByMonth(activityScope);
+        const updateFingerprint = this.updateHistoryRepository.mediaUpdateFingerprint(activityScope);
+        const tagCounts = preComputedStats.mediaTypes.map(mediaType =>
             this.mediaStatsRegistry.get(mediaType).computeTotalTags(userId)
-        ));
+        );
 
         return {
             ...preComputedStats,
@@ -164,20 +161,17 @@ export class StatsService {
         };
     }
 
-    private async getAdvancedMediaStats(mediaType: MediaType, userId?: number) {
+    private getAdvancedMediaStats(mediaType: MediaType, userId?: number) {
         const mediaStatistics = this.mediaStatsRegistry.get(mediaType);
 
         const activityScope = userId === undefined
             ? { mediaType, excludeBulkImports: true }
             : { mediaType, userId };
 
-        const preComputedMediaStats = await this.repository.getAggregatedMediaStats({ userId, mediaType });
-
-        const [activityByMonth, updateFingerprint, specificMediaStats] = await Promise.all([
-            this.activityService.getActivityStatsByMonth(activityScope),
-            this.updateHistoryRepository.mediaUpdateFingerprint(activityScope),
-            mediaStatistics.calculateAdvancedMediaStats(preComputedMediaStats.avgRated, userId),
-        ]);
+        const preComputedMediaStats = this.repository.getAggregatedMediaStats({ userId, mediaType });
+        const activityByMonth = this.activityService.getActivityStatsByMonth(activityScope);
+        const updateFingerprint = this.updateHistoryRepository.mediaUpdateFingerprint(activityScope);
+        const specificMediaStats = mediaStatistics.calculateAdvancedMediaStats(preComputedMediaStats.avgRated, userId);
 
         return {
             ...preComputedMediaStats,
@@ -187,8 +181,8 @@ export class StatsService {
         };
     }
 
-    private async getComputedStatsSummary({ userId }: { userId?: number }) {
-        const { totalUsers, mediaBreakdown, preComputedStats } = await this.repository.getPreComputedStatsSummary({ userId });
+    private getComputedStatsSummary({ userId }: { userId?: number }) {
+        const { totalUsers, mediaBreakdown, preComputedStats } = this.repository.getPreComputedStatsSummary({ userId });
         const { totalRedo, totalRated, totalHours, totalEntries, totalComments, totalFavorites, sumOfAllRatings } = preComputedStats;
 
         const totalEntriesNoPlan = mediaBreakdown.reduce((total, media) => total + media.totalEntriesNoPlan, 0);

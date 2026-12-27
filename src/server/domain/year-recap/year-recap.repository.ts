@@ -5,7 +5,7 @@ import {YearRecapReleaseMode} from "@/shared/types/year-recap.types";
 
 
 export class YearRecapRepository {
-    static async getReleaseMode(year: number): Promise<YearRecapReleaseMode> {
+    static getReleaseMode(year: number): YearRecapReleaseMode {
         return getDbClient()
             .select({ mode: yearRecapRelease.mode })
             .from(yearRecapRelease)
@@ -13,17 +13,18 @@ export class YearRecapRepository {
             .get()?.mode ?? "automatic";
     }
 
-    static async getReleaseModes(startYear: number, endYear: number) {
+    static getReleaseModes(startYear: number, endYear: number) {
         return getDbClient()
             .select({
                 year: yearRecapRelease.year,
                 mode: yearRecapRelease.mode,
             }).from(yearRecapRelease)
-            .where(and(lte(yearRecapRelease.year, endYear), gte(yearRecapRelease.year, startYear)));
+            .where(and(lte(yearRecapRelease.year, endYear), gte(yearRecapRelease.year, startYear)))
+            .all();
     }
 
-    static async updateReleaseMode(year: number, mode: YearRecapReleaseMode) {
-        await getDbClient()
+    static updateReleaseMode(year: number, mode: YearRecapReleaseMode) {
+        getDbClient()
             .insert(yearRecapRelease)
             .values({
                 year,
@@ -35,6 +36,7 @@ export class YearRecapRepository {
                     mode,
                     updatedAt: new Date().toISOString(),
                 },
-            });
+            })
+            .run();
     }
 }

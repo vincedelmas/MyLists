@@ -28,7 +28,7 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
     const filters = [ne(listTable.status, Status.PLANNED), isNotNull(listTable.playtime)];
 
-    const computePlaytimeDistribution = async (userId?: number) => {
+    const computePlaytimeDistribution = (userId?: number) => {
         const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
         const playtimeHours = sql<number>`(${listTable.playtime} * 1.0 / ${minutesPerInputUnit})`;
         const playtimeBucket = sql<number>`
@@ -48,7 +48,7 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
             END
         `;
 
-        const distribution = await getDbClient()
+        const distribution = getDbClient()
             .select({
                 name: playtimeBucket,
                 value: count(mediaTable.id),
@@ -57,18 +57,17 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
             .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
             .where(and(forUser, ...filters))
             .groupBy(playtimeBucket)
-            .orderBy(asc(playtimeBucket));
+            .orderBy(asc(playtimeBucket))
+            .all();
 
         return distribution.map(({ name, value }) => ({ ...PLAYTIME_HOUR_BINS[name], value }));
     };
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, userId }) => {
-            const [avgDuration, durationDistrib] = await Promise.all([
-                queries.computeAverage(sql`${listTable.playtime} / ${minutesPerInputUnit}`, filters, { joinMedia: false, userId }),
-                computePlaytimeDistribution(userId),
-            ]);
+        calculateSpecific: ({ queries, userId }) => {
+            const avgDuration = queries.computeAverage(sql`${listTable.playtime} / ${minutesPerInputUnit}`, filters, { joinMedia: false, userId });
+            const durationDistrib = computePlaytimeDistribution(userId);
 
             return { avgDuration, durationDistrib };
         },

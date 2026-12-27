@@ -40,8 +40,8 @@ export const dynamicListsRouter = {
 
     get: mediaPublicProcedure
         .input(dynamicListDetailsSchema)
-        .handler(async ({ input: { id, page, filters }, context: { currentUser, mcpAccess } }) => {
-            const { isOwner, ownerId, viewerId, owner, activeMediaTypes, view } = await resolveDynamicListAccess(id, currentUser, mcpAccess);
+        .handler(({ input: { id, page, filters }, context: { currentUser, mcpAccess } }) => {
+            const { isOwner, ownerId, viewerId, owner, activeMediaTypes, view } = resolveDynamicListAccess(id, currentUser, mcpAccess);
 
             return {
                 view,
@@ -54,8 +54,8 @@ export const dynamicListsRouter = {
 
     getFilters: mediaPublicProcedure
         .input(strictIdSchema)
-        .handler(async ({ input: { id }, context: { currentUser, mcpAccess } }) => {
-            const { ownerId, view } = await resolveDynamicListAccess(id, currentUser, mcpAccess);
+        .handler(({ input: { id }, context: { currentUser, mcpAccess } }) => {
+            const { ownerId, view } = resolveDynamicListAccess(id, currentUser, mcpAccess);
             return getDynamicListFilterOptions(ownerId, view.spec);
         }),
 

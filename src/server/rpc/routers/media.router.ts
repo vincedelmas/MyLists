@@ -168,9 +168,9 @@ export const mediaRouter = {
             const activeMediaTypes = new Set(getActiveMediaTypes(settings));
 
             const mediaTypes = RELEASE_CALENDAR_MEDIA_TYPES.filter(type => activeMediaTypes.has(type));
-            const releases = await Promise.all(mediaTypes.map(mediaType =>
+            const releases = mediaTypes.map(mediaType =>
                 container.registries.mediaService.get(mediaType).getReleaseCalendarMedia(currentUser.id, input),
-            ));
+            );
 
             return {
                 mediaTypes,

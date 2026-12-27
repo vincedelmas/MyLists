@@ -37,14 +37,15 @@ export class NotificationsRepository {
             )).run();
     }
 
-    static async deleteSocialNotif(userId: number, notificationId: number) {
-        await getDbClient()
+    static deleteSocialNotif(userId: number, notificationId: number) {
+        getDbClient()
             .delete(socialNotifications)
             .where(and(
                 eq(socialNotifications.userId, userId),
                 eq(socialNotifications.id, notificationId),
                 ne(socialNotifications.type, SocialNotifType.FOLLOW_REQUESTED),
-            ));
+            ))
+            .run();
     }
 
     // --- Media Notifications ---------------------------
@@ -87,7 +88,7 @@ export class NotificationsRepository {
 
     // --- Both notifications ---------------------------
 
-    static async getLastNotifications(userId: number, type: NotifTab, limit = 8) {
+    static getLastNotifications(userId: number, type: NotifTab, limit = 8) {
         if (type === "social") {
             return getDbClient()
                 .select({
@@ -100,7 +101,8 @@ export class NotificationsRepository {
                 .leftJoin(featureRequests, eq(featureRequests.id, socialNotifications.featureRequestId))
                 .where(eq(socialNotifications.userId, userId))
                 .orderBy(desc(socialNotifications.createdAt))
-                .limit(limit);
+                .limit(limit)
+                .all();
         }
 
         return getDbClient()
@@ -108,35 +110,37 @@ export class NotificationsRepository {
             .from(mediaNotifications)
             .where(eq(mediaNotifications.userId, userId))
             .orderBy(desc(mediaNotifications.createdAt))
-            .limit(limit);
+            .limit(limit)
+            .all();
     }
 
-    static async countUnreadNotifications(userId: number) {
-        const [social, media] = await Promise.all([
-            getDbClient()
-                .select({ count: sql<number>`count(*)` })
-                .from(socialNotifications)
-                .where(and(eq(socialNotifications.userId, userId), eq(socialNotifications.read, false))),
+    static countUnreadNotifications(userId: number) {
+        const social = getDbClient()
+            .select({ count: sql<number>`count(*)` })
+            .from(socialNotifications)
+            .where(and(eq(socialNotifications.userId, userId), eq(socialNotifications.read, false)))
+            .get()?.count ?? 0;
 
-            getDbClient()
-                .select({ count: sql<number>`count(*)` })
-                .from(mediaNotifications)
-                .where(and(eq(mediaNotifications.userId, userId), eq(mediaNotifications.read, false))),
-        ]);
+        const media = getDbClient()
+            .select({ count: sql<number>`count(*)` })
+            .from(mediaNotifications)
+            .where(and(eq(mediaNotifications.userId, userId), eq(mediaNotifications.read, false)))
+            .get()?.count ?? 0;
 
         return {
-            media: media[0]?.count ?? 0,
-            social: social[0]?.count ?? 0,
-            total: (social[0]?.count ?? 0) + (media[0]?.count ?? 0),
+            media,
+            social,
+            total: social + media,
         };
     }
 
-    static async markAllAsRead(userId: number, type: NotifTab) {
+    static markAllAsRead(userId: number, type: NotifTab) {
         const table = type === "social" ? socialNotifications : mediaNotifications;
 
-        await getDbClient()
+        getDbClient()
             .update(table)
             .set({ read: true })
-            .where(and(eq(table.userId, userId), eq(table.read, false)));
+            .where(and(eq(table.userId, userId), eq(table.read, false)))
+            .run();
     }
 }

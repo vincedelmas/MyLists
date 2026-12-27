@@ -10,7 +10,7 @@ export class UpdateHistoryService {
     constructor(private repository: typeof UpdateHistoryRepository) {
     }
 
-    async getUserUpdates(userId: number, limit = 6) {
+    getUserUpdates(userId: number, limit = 6) {
         return this.repository.getUserUpdates(userId, limit);
     }
 
@@ -30,11 +30,11 @@ export class UpdateHistoryService {
         return this.repository.deleteRecentInitialAdd(userId, mediaType, mediaId);
     }
 
-    async getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
+    getUserUpdatesPaginated(filters: SimpleSearch, userId?: number) {
         return this.repository.getUserUpdatesPaginated(filters, userId)
     }
 
-    async getFollowsUpdates(profileOwnerId: number, actor: Actor, limit = 10) {
+    getFollowsUpdates(profileOwnerId: number, actor: Actor, limit = 10) {
         return this.repository.getFollowsUpdates(profileOwnerId, actor, limit);
     }
 

@@ -27,20 +27,20 @@ const createService = () => {
     const repository = {
         getCollectionById: vi.fn().mockReturnValue(collection),
         getCollectionItems: vi.fn().mockReturnValue([]),
-        getPaginatedCollectionItems: vi.fn().mockResolvedValue({
+        getPaginatedCollectionItems: vi.fn().mockReturnValue({
             page: 1,
             pages: 0,
             total: 0,
             items: [],
             perPage: 24,
         }),
-        getCollectionFilterOptions: vi.fn().mockResolvedValue({
+        getCollectionFilterOptions: vi.fn().mockReturnValue({
             activityYears: [],
             mediaTypes: [MediaType.MOVIES],
             mediaFilters: {},
         }),
         findLikedCollection: vi.fn().mockReturnValue(null),
-        incrementViewCount: vi.fn().mockResolvedValue(undefined),
+        incrementViewCount: vi.fn().mockReturnValue(undefined),
         getMaxCollectionItemOrder: vi.fn().mockReturnValue(0),
         insertCollectionItem: vi.fn().mockReturnValue(undefined),
         deleteCollectionItem: vi.fn().mockReturnValue(undefined),
@@ -53,8 +53,8 @@ const createService = () => {
         decrementLikeCount: vi.fn().mockReturnValue(undefined),
         createCollection: vi.fn().mockReturnValue(99),
         incrementCopyCount: vi.fn().mockReturnValue(undefined),
-        getUserCollections: vi.fn().mockResolvedValue([]),
-        getPaginatedUserCollections: vi.fn().mockResolvedValue({
+        getUserCollections: vi.fn().mockReturnValue([]),
+        getPaginatedUserCollections: vi.fn().mockReturnValue({
             page: 1,
             pages: 0,
             total: 0,
@@ -74,10 +74,10 @@ const createService = () => {
     };
     const authorizationService = {
         decideCollection: vi.fn().mockReturnValue({ allowed: true }),
-        getCollectionCapabilities: vi.fn().mockResolvedValue(capabilities),
+        getCollectionCapabilities: vi.fn().mockReturnValue(capabilities),
     } as unknown as AuthorizationService;
     const mediaService = {
-        getMediaDetailsByIds: vi.fn().mockResolvedValue([]),
+        getMediaDetailsByIds: vi.fn().mockReturnValue([]),
     };
     const mediaRegistry = {
         get: vi.fn().mockReturnValue(mediaService),
@@ -96,11 +96,11 @@ const createService = () => {
 
 
 describe("CollectionsService.getPaginatedUserCollections", () => {
-    it("requests public collections before enriching previews when the profile is unavailable", async () => {
+    it("requests public collections before enriching previews when the profile is unavailable", () => {
         const { repository, service } = createService();
         const actor = toActor();
 
-        await service.getPaginatedUserCollections(10, { page: 1 }, actor, true);
+        service.getPaginatedUserCollections(10, { page: 1 }, actor, true);
 
         expect(repository.getPaginatedUserCollections).toHaveBeenCalledWith(10, actor, { page: 1 }, true);
     });
@@ -108,7 +108,7 @@ describe("CollectionsService.getPaginatedUserCollections", () => {
 
 
 describe("CollectionsService authorization", () => {
-    it("stops collection-detail loading when access is denied and preserves restricted errors", async () => {
+    it("stops collection-detail loading when access is denied and preserves restricted errors", () => {
         const { authorizationService, repository, service } = createService();
         const actor = toActor();
 
@@ -117,11 +117,11 @@ describe("CollectionsService authorization", () => {
             reason: DenialReason.PROFILE_RESTRICTED,
         });
 
-        await expect(service.getCollectionDetails(7, "read", actor))
-            .rejects.toMatchObject({
+        expect(() => service.getCollectionDetails(7, "read", actor))
+            .toThrow(expect.objectContaining({
                 code: "PROFILE_ACCESS_DENIED",
                 data: { visibility: "restricted" },
-            });
+            }));
 
         expect(() => service.recordCollectionView(7, actor)).toThrow(ProfileAccessDeniedError);
         expect(() => service.searchCollectionFilters({
@@ -134,11 +134,11 @@ describe("CollectionsService authorization", () => {
         expect(authorizationService.getCollectionCapabilities).not.toHaveBeenCalled();
     });
 
-    it("loads read-mode collection items in pages of 24", async () => {
+    it("loads read-mode collection items in pages of 24", () => {
         const { repository, service } = createService();
         const actor = toActor();
 
-        vi.mocked(repository.getPaginatedCollectionItems).mockResolvedValue({
+        vi.mocked(repository.getPaginatedCollectionItems).mockReturnValue({
             page: 2,
             pages: 3,
             total: 50,
@@ -146,13 +146,13 @@ describe("CollectionsService authorization", () => {
             perPage: 24,
         });
 
-        const result = await service.getCollectionDetails(7, "read", actor, { page: 2 });
+        const result = service.getCollectionDetails(7, "read", actor, { page: 2 });
 
         expect(repository.getPaginatedCollectionItems).toHaveBeenCalledWith(7, [MediaType.MOVIES], { page: 2 }, undefined);
         expect(repository.getCollectionItems).not.toHaveBeenCalled();
         expect(result).toMatchObject({ page: 2, pages: 3, total: 50, perPage: 24 });
         expect(repository.incrementViewCount).not.toHaveBeenCalled();
-        await service.recordCollectionView(7, actor);
+        service.recordCollectionView(7, actor);
         expect(repository.incrementViewCount).toHaveBeenCalledExactlyOnceWith(7);
     });
 
@@ -165,11 +165,11 @@ describe("CollectionsService authorization", () => {
         expect(repository.incrementViewCount).not.toHaveBeenCalled();
     });
 
-    it("keeps all items available in edit mode without counting a page view", async () => {
+    it("keeps all items available in edit mode without counting a page view", () => {
         const { repository, service } = createService();
         const actor = toActor({ id: 10, role: RoleType.USER });
 
-        await service.getCollectionDetails(7, "edit", actor);
+        service.getCollectionDetails(7, "edit", actor);
 
         expect(repository.getCollectionItems).toHaveBeenCalledWith(7);
         expect(repository.getPaginatedCollectionItems).not.toHaveBeenCalled();

@@ -122,11 +122,12 @@ describe("CLI entry point", () => {
 
         const preload = join(directory, "pause-after-insert.ts");
         writeFileSync(preload, `
+            import {writeSync} from "node:fs";
             import {ImportService} from ${JSON.stringify(resolve(import.meta.dirname, "../domain/imports/import.service.ts"))};
-            ImportService.prototype.applyItemOutcomes = async function() {
-                console.log("PAUSED_AFTER_INSERT");
-                setInterval(() => {}, 1000);
-                return await new Promise(() => {});
+            ImportService.prototype.applyItemOutcomes = function() {
+                writeSync(1, "PAUSED_AFTER_INSERT\\n");
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+                return [];
             };
         `);
         const owner = startCli(["import-drain"], true, {}, ["--preload", preload]);

@@ -78,17 +78,17 @@ describe("shared profile pins", () => {
         expect(profilePinsRepository.getOwn(2)).toHaveLength(2);
     });
 
-    it("retains collection privacy when pinned, omits private cards for visitors and leaves unpinned collections out", async () => {
+    it("retains collection privacy when pinned, omits private cards for visitors and leaves unpinned collections out", () => {
         for (const [id, privacy] of [[1, PrivacyType.PUBLIC], [2, PrivacyType.RESTRICTED], [3, PrivacyType.PRIVATE]] as const) {
             dbContext.db.update(schema.collections).set({ privacy }).where(eq(schema.collections.id, id)).run();
             profilePinsRepository.set(1, { kind: "collection", id }, true);
         }
         dbContext.db.insert(schema.collections).values({ ownerId: 1, title: "Unpinned public", privacy: PrivacyType.PUBLIC }).run();
-        expect((await CollectionsRepository.getUserCollections(1, { kind: "anonymous" }, undefined, true)).map(collection => collection.id)).toEqual([1, 2]);
-        expect((await CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.USER }, undefined, true)).map(collection => collection.id)).toEqual([1, 2]);
-        expect((await CollectionsRepository.getUserCollections(1, { kind: "user", id: 1, role: RoleType.USER }, undefined, true)).map(collection => collection.id)).toEqual([1, 2, 3]);
-        expect((await CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.ADMIN }, undefined, true)).map(collection => collection.id)).toEqual([1, 2, 3]);
-        expect((await CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.MANAGER }, undefined, true)).map(collection => collection.id)).toEqual([1, 2]);
+        expect(CollectionsRepository.getUserCollections(1, { kind: "anonymous" }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
+        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.USER }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
+        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 1, role: RoleType.USER }, undefined, true).map(collection => collection.id)).toEqual([1, 2, 3]);
+        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.ADMIN }, undefined, true).map(collection => collection.id)).toEqual([1, 2, 3]);
+        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.MANAGER }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
         expect(dbContext.db.select({ privacy: schema.collections.privacy }).from(schema.collections).where(eq(schema.collections.id, 3)).get()?.privacy).toBe(PrivacyType.PRIVATE);
     });
 

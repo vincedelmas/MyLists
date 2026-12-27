@@ -157,15 +157,15 @@ describe("authorization visibility scopes", () => {
             timestamp: `2026-01-0${userId} 00:00:00`,
         })));
 
-        const ownerRows = await UpdateHistoryRepository.getFollowsUpdates(
+        const ownerRows = UpdateHistoryRepository.getFollowsUpdates(
             1,
             toActor({ id: 1, role: RoleType.USER }),
         );
-        const unrelatedViewerRows = await UpdateHistoryRepository.getFollowsUpdates(
+        const unrelatedViewerRows = UpdateHistoryRepository.getFollowsUpdates(
             1,
             toActor({ id: 2, role: RoleType.USER }),
         );
-        const adminRows = await UpdateHistoryRepository.getFollowsUpdates(
+        const adminRows = UpdateHistoryRepository.getFollowsUpdates(
             1,
             toActor({ id: 99, role: RoleType.ADMIN }),
         );

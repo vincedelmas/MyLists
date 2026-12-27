@@ -25,16 +25,16 @@ const USER_MEDIA_INSERT_BATCH_SIZE = 200;
 const QUERY_CHUNK_SIZE = 300;
 
 
-export async function queryInChunks<TInput, TResult>(
+export function queryInChunks<TInput, TResult>(
     items: readonly TInput[],
-    runChunk: (chunk: TInput[]) => TResult[] | Promise<TResult[]>,
-): Promise<TResult[]> {
+    runChunk: (chunk: TInput[]) => TResult[],
+): TResult[] {
     const uniqueItems = [...new Set(items)];
     if (uniqueItems.length === 0) return [];
 
     const matches: TResult[] = [];
     for (let offset = 0; offset < uniqueItems.length; offset += QUERY_CHUNK_SIZE) {
-        matches.push(...await runChunk(uniqueItems.slice(offset, offset + QUERY_CHUNK_SIZE)));
+        matches.push(...runChunk(uniqueItems.slice(offset, offset + QUERY_CHUNK_SIZE)));
     }
 
     return matches;
@@ -141,7 +141,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
         return findSimilarMediaQuery(baseDefinition, mediaId);
     }
 
-    async function getMediaDetailsByIds(mediaIds: number[], userId?: number): Promise<MediaInfo[]> {
+    function getMediaDetailsByIds(mediaIds: number[], userId?: number): MediaInfo[] {
         const { mediaTable, listTable } = repoDefinition.tables;
 
         const uniqueMediaIds = [...new Set(mediaIds)];
@@ -165,7 +165,8 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
                 eq(listTable.mediaId, mediaTable.id),
                 userId === undefined ? sql`FALSE` : eq(listTable.userId, userId),
             ))
-            .where(inArray(mediaTable.id, uniqueMediaIds));
+            .where(inArray(mediaTable.id, uniqueMediaIds))
+            .all();
     }
 
     function findById(mediaId: number): TMediaTableSelect | undefined {
@@ -207,10 +208,11 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
                 apiId: sql<number | string>`${mediaTable.apiId}`,
             })
             .from(mediaTable)
-            .where(inArray(mediaTable.apiId, chunk)));
+            .where(inArray(mediaTable.apiId, chunk))
+            .all());
     }
 
-    async function findUserMediaIds(userId: number, mediaIds: number[]) {
+    function findUserMediaIds(userId: number, mediaIds: number[]) {
         const { listTable } = repoDefinition.tables;
 
         if (mediaIds.length === 0) return [];
@@ -219,7 +221,8 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             .select({ mediaId: listTable.mediaId })
             .from(listTable)
             .where(and(eq(listTable.userId, userId), inArray(listTable.mediaId, mediaIds)))
-            .then((rows) => rows.map(({ mediaId }) => mediaId));
+            .all()
+            .map(({ mediaId }) => mediaId);
     }
 
     function findByNames(names: string[]) {
@@ -234,7 +237,8 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
                 releaseDate: sql<string | null>`${mediaTable.releaseDate}`,
             })
             .from(mediaTable)
-            .where(inArray(lowerNames, chunk)));
+            .where(inArray(lowerNames, chunk))
+            .all());
     }
 
     function updateUserMediaDetails(userId: number, mediaId: number, updateData: Partial<TListTableSelect> | { releaseNotificationsEnabled: boolean } | {
@@ -290,10 +294,10 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
         };
     }
 
-    async function exportMediaList(userId: number): Promise<(TListTableSelect & ExportMediaList)[]> {
+    function exportMediaList(userId: number): (TListTableSelect & ExportMediaList)[] {
         const { mediaTable, listTable } = repoDefinition.tables;
 
-        return await getDbClient()
+        return getDbClient()
             .select({
                 externalApiId: sql<string>`${mediaTable.apiId}`,
                 mediaName: sql<string>`${listTable.customTitle ?? mediaTable.name}`,
@@ -302,7 +306,8 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             })
             .from(listTable)
             .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-            .where(eq(listTable.userId, userId)) as (TListTableSelect & ExportMediaList)[];
+            .where(eq(listTable.userId, userId))
+            .all() as (TListTableSelect & ExportMediaList)[];
     }
 
     async function getUpcomingMedia(userId?: number, maxAWeek?: boolean): Promise<UpComingMedia[]> {
@@ -347,7 +352,7 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
             )).orderBy(asc(mediaTable.releaseDate));
     }
 
-    async function getReleaseCalendarMedia(userId: number, { startDate, endDate }: ReleaseCalendarRange): Promise<ReleaseCalendarItem[]> {
+    function getReleaseCalendarMedia(userId: number, { startDate, endDate }: ReleaseCalendarRange): ReleaseCalendarItem[] {
         const { listTable, mediaTable } = repoDefinition.tables;
 
         return getDbClient()
@@ -367,7 +372,8 @@ export function createMediaQueries<TDef extends AnyServerMediaDefinition>(defini
                 lte(mediaTable.releaseDate, endDate),
                 gte(mediaTable.releaseDate, startDate),
             ))
-            .orderBy(asc(mediaTable.releaseDate), asc(mediaTable.name));
+            .orderBy(asc(mediaTable.releaseDate), asc(mediaTable.name))
+            .all();
     }
 
     async function getMediaCategoryDetails(category: MediaCategory, name: string, filters: MediaCatalogBrowseFilters, viewerId?: number) {

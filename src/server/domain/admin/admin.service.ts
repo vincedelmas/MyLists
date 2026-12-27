@@ -46,12 +46,12 @@ export class AdminService {
     ) {
     }
 
-    async getUserOverview() {
+    getUserOverview() {
         const mcpConnectedUsers = getMcpConnectedUsers();
-        const userStats = await AdminUsersRepository.getUserStats();
-        const recentUsers = await AdminUsersRepository.getActiveUsers(20);
-        const usersPerPrivacy = await AdminUsersRepository.getUsersPerPrivacyValue();
-        const cumulativeUsersPerMonth = await AdminUsersRepository.getCumUsersPerMonth();
+        const userStats = AdminUsersRepository.getUserStats();
+        const recentUsers = AdminUsersRepository.getActiveUsers(20);
+        const usersPerPrivacy = AdminUsersRepository.getUsersPerPrivacyValue();
+        const cumulativeUsersPerMonth = AdminUsersRepository.getCumUsersPerMonth();
 
         return {
             ...userStats,
@@ -65,15 +65,16 @@ export class AdminService {
         };
     }
 
-    async getPaginatedUsers(data: SearchType) {
+    getPaginatedUsers(data: SearchType) {
         return AdminUsersRepository.getPaginatedUsers(data);
     }
 
-    async updateUser(userId: number | undefined, payload: AdminUpdatePayload) {
+    updateUser(userId: number | undefined, payload: AdminUpdatePayload) {
         const { deleteUser, ...updatePayload } = payload;
 
         if (!userId && (updatePayload.showUpdateModal !== undefined || updatePayload.showOnboarding !== undefined)) {
-            return AdminUsersRepository.updateGlobalFlag(updatePayload);
+            AdminUsersRepository.updateGlobalFlag(updatePayload);
+            return;
         }
 
         if (!userId) return;
@@ -84,14 +85,14 @@ export class AdminService {
 
         if (Object.keys(updatePayload).length === 0) return;
 
-        await AdminUsersRepository.updateUser(userId, updatePayload);
+        AdminUsersRepository.updateUser(userId, updatePayload);
     }
 
-    async getMissingCovers(search: SimpleSearch) {
+    getMissingCovers(search: SimpleSearch) {
         return AdminCoversRepository.getMissingCovers(search);
     }
 
-    async getBookCurationInbox(search: AdminBookCurationSearch) {
+    getBookCurationInbox(search: AdminBookCurationSearch) {
         return AdminBookCurationRepository.getBookCurationInbox(search);
     }
 
@@ -164,7 +165,7 @@ export class AdminService {
         }
     }
 
-    async getMediaOverview() {
+    getMediaOverview() {
         const now = new Date();
         const months = Array.from({ length: 12 }, (_v, idx) => {
             const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11 + idx, 1));
@@ -215,12 +216,10 @@ export class AdminService {
         };
     }
 
-    async getListsOverview() {
-        const [overview, dynamicLists, createdPerMonth] = await Promise.all([
-            AdminAnalyticsRepository.getCollectionsOverview(),
-            AdminAnalyticsRepository.getDynamicListsOverview(),
-            AdminAnalyticsRepository.getListsCreatedPerMonth(),
-        ]);
+    getListsOverview() {
+        const overview = AdminAnalyticsRepository.getCollectionsOverview();
+        const dynamicLists = AdminAnalyticsRepository.getDynamicListsOverview();
+        const createdPerMonth = AdminAnalyticsRepository.getListsCreatedPerMonth();
 
         return {
             createdPerMonth,
@@ -242,26 +241,24 @@ export class AdminService {
         };
     }
 
-    async getPaginatedLists(data: AdminListsSearch) {
+    getPaginatedLists(data: AdminListsSearch) {
         return data.listType === "dynamic"
             ? AdminAnalyticsRepository.getPaginatedDynamicLists(data)
             : AdminAnalyticsRepository.getPaginatedCollections(data);
     }
 
-    async getMediaRefreshStats({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminStatsRange = {}) {
+    getMediaRefreshStats({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminStatsRange = {}) {
         const mediaTypes = Object.values(MediaType);
         const topDays = ADMIN_STATS_RANGE_DAYS[topRange];
         const dailyDays = ADMIN_STATS_RANGE_DAYS[dailyRange];
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
-        const [dailyByType, topUsers, totalsByRole, totalsByType, summary, recentRefreshes] = await Promise.all([
-            AdminMonitoringRepository.getMediaRefreshDailyCountsByType(dailyDays),
-            AdminMonitoringRepository.getMediaRefreshTopUsers(topDays),
-            AdminMonitoringRepository.getMediaRefreshTotalsByRole(),
-            AdminMonitoringRepository.getMediaRefreshTotalsByType(),
-            AdminMonitoringRepository.getMediaRefreshSummary(),
-            AdminMonitoringRepository.getRecentMediaRefreshes(recentPage),
-        ]);
+        const dailyByType = AdminMonitoringRepository.getMediaRefreshDailyCountsByType(dailyDays);
+        const topUsers = AdminMonitoringRepository.getMediaRefreshTopUsers(topDays);
+        const totalsByRole = AdminMonitoringRepository.getMediaRefreshTotalsByRole();
+        const totalsByType = AdminMonitoringRepository.getMediaRefreshTotalsByType();
+        const summary = AdminMonitoringRepository.getMediaRefreshSummary();
+        const recentRefreshes = AdminMonitoringRepository.getRecentMediaRefreshes(recentPage);
 
         const countsByKey = new Map(dailyByType.map((row) => [`${row.date}|${row.mediaType}`, Number(row.count)]));
         const firstRefreshDayMs = summary.firstRefreshDate ? new Date(`${summary.firstRefreshDate}T00:00:00.000Z`).getTime() : null;
@@ -310,12 +307,10 @@ export class AdminService {
         const dailyDays = ADMIN_STATS_RANGE_DAYS[dailyRange];
         const today = new Date(new Date().setUTCHours(0, 0, 0, 0));
 
-        const [providers, dailyByProvider, totalsByProvider, summary] = await Promise.all([
-            AdminMonitoringRepository.getApiCallProviders(),
-            AdminMonitoringRepository.getApiCallDailyCountsByProvider(dailyDays),
-            AdminMonitoringRepository.getApiCallTotalsByProvider(selectedDays),
-            AdminMonitoringRepository.getApiCallSummary(),
-        ]);
+        const providers = AdminMonitoringRepository.getApiCallProviders();
+        const dailyByProvider = AdminMonitoringRepository.getApiCallDailyCountsByProvider(dailyDays);
+        const totalsByProvider = AdminMonitoringRepository.getApiCallTotalsByProvider(selectedDays);
+        const summary = AdminMonitoringRepository.getApiCallSummary();
 
         const firstCallDayMs = summary.firstCallAt ? new Date(summary.firstCallAt).setUTCHours(0, 0, 0, 0) : null;
         const providerKeys = providers.length > 0 ? providers : totalsByProvider.map((row) => row.provider);

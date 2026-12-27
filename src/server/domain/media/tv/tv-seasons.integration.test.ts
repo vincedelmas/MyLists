@@ -133,7 +133,7 @@ it("validates every targeted season and scopes edits to the owner", () => {
         update({ type: UpdateType.RATING, seasonRating: { season: 1, rating: 8.5 } });
         update({ type: UpdateType.REDO, seasonRedos: [{ season: 1, redo: 100 }, { season: 3, redo: 2 }] });
         const original = seasons();
-        const exported = await service.exportMediaList(1);
+        const exported = service.exportMediaList(1);
         expect(exported[0].firstWatchProgress).toBe(24);
         const parsed = parseMyListsJson(JSON.stringify(formatMyListsJsonExport(exported)));
         expect(parsed.failedCount).toBe(0);

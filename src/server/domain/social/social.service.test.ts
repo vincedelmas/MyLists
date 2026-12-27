@@ -48,12 +48,12 @@ describe("social relationship and notification transactions", () => {
         expect(snapshot().notifications.map(n => n.type)).toEqual([SocialNotifType.FOLLOW_ACCEPTED]);
     });
 
-    it("keeps a follow request actionable when the generic dismiss endpoint is used", async () => {
+    it("keeps a follow request actionable when the generic dismiss endpoint is used", () => {
         const notifications = new NotificationsService(NotificationsRepository);
         social.follow(1, 2, true);
         const before = snapshot();
 
-        await notifications.deleteSocialNotif(2, before.notifications[0].id);
+        notifications.deleteSocialNotif(2, before.notifications[0].id);
         expect(snapshot()).toEqual(before);
 
         social.declineFollowRequest(1, 2);
@@ -63,15 +63,15 @@ describe("social relationship and notification transactions", () => {
         ]);
     });
 
-    it("lets only the recipient dismiss an ordinary notification without removing the follow", async () => {
+    it("lets only the recipient dismiss an ordinary notification without removing the follow", () => {
         const notifications = new NotificationsService(NotificationsRepository);
         social.follow(1, 2, false);
         const before = snapshot();
 
-        await notifications.deleteSocialNotif(1, before.notifications[0].id);
+        notifications.deleteSocialNotif(1, before.notifications[0].id);
         expect(snapshot()).toEqual(before);
 
-        await notifications.deleteSocialNotif(2, before.notifications[0].id);
+        notifications.deleteSocialNotif(2, before.notifications[0].id);
         expect(snapshot()).toEqual({ followers: before.followers, notifications: [] });
     });
 

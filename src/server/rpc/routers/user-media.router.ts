@@ -160,7 +160,7 @@ export const userMediaRouter = {
                 const owner = await container.services.account.getUserById(userId);
                 if (!owner || !resolveMediaTypeActive(owner.userMediaSettings, mediaType)) throw errors.NOT_FOUND();
 
-                const decision = await container.services.authorization.decideProfile(toActor(currentUser), owner);
+                const decision = container.services.authorization.decideProfile(toActor(currentUser), owner);
                 if (!decision.allowed) throw errors.NOT_FOUND();
             }
 

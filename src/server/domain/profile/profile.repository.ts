@@ -8,7 +8,7 @@ import {followers, profileCustom, user, userMediaSettings} from "@/server/databa
 
 
 export class ProfileRepository {
-    static async getRandomPublicProfile() {
+    static getRandomPublicProfile() {
         const randomPublicProfile = getDbClient()
             .select({ name: user.name })
             .from(user)
@@ -26,21 +26,23 @@ export class ProfileRepository {
         return randomPublicProfile ?? null;
     }
 
-    static async incrementMediaTypeView(userId: number, mediaType: MediaType) {
-        await getDbClient()
+    static incrementMediaTypeView(userId: number, mediaType: MediaType) {
+        getDbClient()
             .update(userMediaSettings)
             .set({ views: sql`${userMediaSettings.views} + 1` })
-            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.mediaType, mediaType)));
+            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.mediaType, mediaType)))
+            .run();
     }
 
-    static async incrementProfileView(userId: number) {
-        return getDbClient()
+    static incrementProfileView(userId: number) {
+        getDbClient()
             .update(user)
             .set({ profileViews: sql`${user.profileViews} + 1` })
-            .where(eq(user.id, userId));
+            .where(eq(user.id, userId))
+            .run();
     }
 
-    static async searchUsers(query: string, page = 1, currentUserId?: number): Promise<ProviderSearchResults> {
+    static searchUsers(query: string, page = 1, currentUserId?: number): ProviderSearchResults {
         const currentUserFollows = alias(followers, "search_current_user_follows");
 
         const usersCount = getDbClient()
@@ -49,7 +51,7 @@ export class ProfileRepository {
             .where(like(user.name, `%${query}%`))
             .get()?.count ?? 0;
 
-        const dbUsers = await getDbClient()
+        const dbUsers = getDbClient()
             .select({
                 id: user.id,
                 name: user.name,
@@ -66,7 +68,8 @@ export class ProfileRepository {
             .where(like(user.name, `%${query}%`))
             .orderBy(asc(user.name))
             .limit(20)
-            .offset((page - 1) * 20);
+            .offset((page - 1) * 20)
+            .all();
 
         const users = dbUsers.map((profile) => ({
             ...profile,
@@ -76,29 +79,32 @@ export class ProfileRepository {
         return { data: users, hasNextPage: usersCount > page * 20 };
     }
 
-    static async getProfileImageFilenames() {
+    static getProfileImageFilenames() {
         return getDbClient()
             .select({ image: user.image })
             .from(user)
-            .where(isNotNull(user.image));
+            .where(isNotNull(user.image))
+            .all();
     }
 
-    static async getBackgroundImageFilenames() {
+    static getBackgroundImageFilenames() {
         return getDbClient()
             .select({ backgroundImage: user.backgroundImage })
             .from(user)
-            .where(isNotNull(user.backgroundImage));
+            .where(isNotNull(user.backgroundImage))
+            .all();
     }
 
-    static async getActiveMediaTypes(userId: number) {
+    static getActiveMediaTypes(userId: number) {
         return getDbClient()
             .select({ mediaType: userMediaSettings.mediaType })
             .from(userMediaSettings)
             .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-            .then((rows) => rows.map((row) => row.mediaType));
+            .all()
+            .map((row) => row.mediaType);
     }
 
-    static async getProfileCustomSetting<K extends ProfileCustomKey>(userId: number, key: K) {
+    static getProfileCustomSetting<K extends ProfileCustomKey>(userId: number, key: K) {
         const settings = getDbClient()
             .select()
             .from(profileCustom)

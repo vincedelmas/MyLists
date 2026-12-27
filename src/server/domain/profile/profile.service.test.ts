@@ -32,7 +32,7 @@ const createTestCache = (): CacheManager => {
         store.set(key, { value, expires: Date.now() + ttl });
     };
     const del = async (key: string) => { store.delete(key); };
-    const wrap = async <T>(key: string, fn: () => Promise<T>, options?: { ttl?: number }) => {
+    const wrap = async <T>(key: string, fn: () => T | Promise<T>, options?: { ttl?: number }) => {
         const existing = pending.get(key);
         if (existing) return existing as Promise<T>;
         const promise = (async () => {
@@ -114,34 +114,34 @@ describe("profile customization", () => {
     it("does not suppress retries after a failed view update", async () => {
         vi.useFakeTimers();
         const cache = createTestCache();
-        vi.spyOn(ProfileRepository, "incrementProfileView").mockRejectedValueOnce(new Error("write failed"));
+        vi.spyOn(ProfileRepository, "incrementProfileView").mockImplementationOnce(() => { throw new Error("write failed"); });
 
         await expect(service.incrementProfileView(cache, 3, 1)).rejects.toThrow("write failed");
         await service.incrementProfileView(cache, 3, 1);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([1, 0]);
     });
 
-    it("defaults existing profiles to visible and saves the owner's choice alongside highlights", async () => {
+    it("defaults existing profiles to visible and saves the owner's choice alongside highlights", () => {
         const highlights = createDefaultHighlightedMediaSettings();
         highlights.overview.title = "My favorites";
         ProfileRepository.upsertProfileCustomSetting(1, "highlightedMedia", highlights);
-        expect(await service.getContinueVisibility(1)).toBe(true);
-        expect(await service.getMediaOfYearVisibility(1)).toBe(true);
+        expect(service.getContinueVisibility(1)).toBe(true);
+        expect(service.getMediaOfYearVisibility(1)).toBe(true);
 
         service.saveProfileCustomSettings(1, { ...highlights, showContinue: false, showMediaOfYear: false });
-        expect(await service.getContinueVisibility(1)).toBe(false);
-        expect(await service.getMediaOfYearVisibility(1)).toBe(false);
-        expect(await service.getContinueVisibility(2)).toBe(true);
-        expect(await service.getMediaOfYearVisibility(2)).toBe(true);
-        expect(await service.getHighlightedMediaSettings(1)).toEqual(highlights);
+        expect(service.getContinueVisibility(1)).toBe(false);
+        expect(service.getMediaOfYearVisibility(1)).toBe(false);
+        expect(service.getContinueVisibility(2)).toBe(true);
+        expect(service.getMediaOfYearVisibility(2)).toBe(true);
+        expect(service.getHighlightedMediaSettings(1)).toEqual(highlights);
 
         service.saveProfileCustomSettings(1, { ...highlights, showContinue: true, showMediaOfYear: true });
-        expect(await service.getContinueVisibility(1)).toBe(true);
-        expect(await service.getMediaOfYearVisibility(1)).toBe(true);
-        expect(await service.getHighlightedMediaSettings(1)).toEqual(highlights);
+        expect(service.getContinueVisibility(1)).toBe(true);
+        expect(service.getMediaOfYearVisibility(1)).toBe(true);
+        expect(service.getHighlightedMediaSettings(1)).toEqual(highlights);
     });
 
-    it("preserves previous customization if either setting cannot be saved", async () => {
+    it("preserves previous customization if either setting cannot be saved", () => {
         const highlights = createDefaultHighlightedMediaSettings();
         ProfileRepository.upsertProfileCustomSetting(1, "highlightedMedia", highlights);
         sqlite.run(`CREATE TRIGGER fail_visibility BEFORE INSERT ON profile_custom
@@ -154,8 +154,8 @@ describe("profile customization", () => {
             showContinue: false,
             showMediaOfYear: false,
         })).toThrow();
-        expect(await service.getHighlightedMediaSettings(1)).toEqual(highlights);
-        expect(await service.getContinueVisibility(1)).toBe(true);
-        expect(await service.getMediaOfYearVisibility(1)).toBe(true);
+        expect(service.getHighlightedMediaSettings(1)).toEqual(highlights);
+        expect(service.getContinueVisibility(1)).toBe(true);
+        expect(service.getMediaOfYearVisibility(1)).toBe(true);
     });
 });

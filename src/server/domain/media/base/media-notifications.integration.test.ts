@@ -140,7 +140,7 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
         expect(await repository.getUpcomingMedia(undefined, true)).toHaveLength(0);
         expect(await repository.getUpcomingMedia(1)).toHaveLength(1);
         const tomorrow = context.db.select({ date: sql<string>`date('now', '+1 day')` }).from(mediaTable).get()!.date;
-        expect(await repository.getReleaseCalendarMedia(1, { startDate: tomorrow, endDate: tomorrow })).toHaveLength(1);
+        expect(repository.getReleaseCalendarMedia(1, { startDate: tomorrow, endDate: tomorrow })).toHaveLength(1);
         context.db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: true }).run();
         expect((await repository.getUpcomingMedia(undefined, true)).map(item => item.userId)).toEqual([2]);
         context.db.update(listTable).set({ releaseNotificationsEnabled: true }).where(eq(listTable.userId, 1)).run();

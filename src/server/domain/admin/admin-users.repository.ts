@@ -9,7 +9,7 @@ import {paginate, resolveSorting} from "@/server/database/pagination";
 
 
 export class AdminUsersRepository {
-    static async getUserStats() {
+    static getUserStats() {
         const res = getDbClient()
             .select({
                 totalUsers: count(),
@@ -34,16 +34,17 @@ export class AdminUsersRepository {
         };
     }
 
-    static async getUsersPerPrivacyValue() {
+    static getUsersPerPrivacyValue() {
         const privacyValues = Object.values(PrivacyType);
 
-        const result = await getDbClient()
+        const result = getDbClient()
             .select({
                 count: count(),
                 privacy: user.privacy,
             })
             .from(user)
-            .groupBy(user.privacy);
+            .groupBy(user.privacy)
+            .all();
 
         return privacyValues.map((privacy) => ({
             privacy,
@@ -51,7 +52,7 @@ export class AdminUsersRepository {
         }));
     }
 
-    static async getActiveUsers(limit: number) {
+    static getActiveUsers(limit: number) {
         return getDbClient()
             .select({
                 id: user.id,
@@ -64,10 +65,11 @@ export class AdminUsersRepository {
             })
             .from(user)
             .orderBy(desc(user.updatedAt))
-            .limit(limit);
+            .limit(limit)
+            .all();
     }
 
-    static async getCumUsersPerMonth() {
+    static getCumUsersPerMonth() {
         const results = getDbClient()
             .all<{ month: string, count: number }>(sql`
                 WITH monthly_buckets AS (
@@ -103,17 +105,17 @@ export class AdminUsersRepository {
         }));
     }
 
-    static async getPaginatedUsers(data: SearchType) {
+    static getPaginatedUsers(data: SearchType) {
         const search = data.search ?? "";
         const sortDesc = data.sortDesc ?? true;
 
         const allowedSorts = ["id", "name", "createdAt", "updatedAt", "privacy", "showUpdateModal", "role", "emailVerified"] as const;
         const sorting = resolveSorting(data.sorting, allowedSorts, "updatedAt");
 
-        const { items, total, pages } = await paginate({
+        const { items, total, pages } = paginate({
             page: data.page,
             perPage: data.perPage,
-            getTotal: async () => {
+            getTotal: () => {
                 return getDbClient()
                     .select({ count: count() })
                     .from(user)
@@ -127,21 +129,23 @@ export class AdminUsersRepository {
                     .offset(offset)
                     .limit(limit)
                     .orderBy(sortDesc ? desc(user[sorting]) : asc(user[sorting]))
-                    .where(like(user.name, `%${search}%`));
+                    .where(like(user.name, `%${search}%`))
+                    .all();
             },
         });
 
         return { items, total, pages };
     }
 
-    static async updateUser(userId: number, payload: Omit<AdminUpdatePayload, "deleteUser">) {
-        await getDbClient()
+    static updateUser(userId: number, payload: Omit<AdminUpdatePayload, "deleteUser">) {
+        getDbClient()
             .update(user)
             .set(payload)
-            .where(eq(user.id, userId));
+            .where(eq(user.id, userId))
+            .run();
     }
 
-    static async updateGlobalFlag(payload: AdminUpdatePayload) {
+    static updateGlobalFlag(payload: AdminUpdatePayload) {
         const updateData: Partial<typeof user.$inferInsert> = {};
 
         if (payload.showUpdateModal !== undefined) {
@@ -154,8 +158,9 @@ export class AdminUsersRepository {
 
         if (Object.keys(updateData).length === 0) return;
 
-        await getDbClient()
+        getDbClient()
             .update(user)
-            .set(updateData);
+            .set(updateData)
+            .run();
     }
 }

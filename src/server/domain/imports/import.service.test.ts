@@ -48,63 +48,63 @@ describe("ImportService.createImportJob", () => {
             source: "mylists",
             status: ImportJobStatus.PARSING,
         });
-        repository.findActiveJobForUser.mockResolvedValue(null);
+        repository.findActiveJobForUser.mockReturnValue(null);
     });
 
-    it("rejects when the parsing job changes state before it can be queued", async () => {
+    it("rejects when the parsing job changes state before it can be queued", () => {
         parser.mockReturnValue(createParsedImport());
 
         repository.markJobQueued.mockReturnValue(null);
         repository.markJobFailed.mockReturnValue(null);
 
-        await expect(service.createImportJob(42, "{}"))
-            .rejects.toThrow("The import could not be saved. Please try again.");
+        expect(() => service.createImportJob(42, "{}"))
+            .toThrow("The import could not be saved. Please try again.");
     });
 
-it("returns the number of jobs ahead of a queued job owned by the user", async () => {
+it("returns the number of jobs ahead of a queued job owned by the user", () => {
         const job = {
             id: 10,
             userId: 42,
             status: ImportJobStatus.QUEUED,
             createdAt: "2024-01-01 00:00:00",
         };
-        repository.findJobForUser.mockResolvedValue(job);
-        repository.countJobsAhead.mockResolvedValue(2);
+        repository.findJobForUser.mockReturnValue(job);
+        repository.countJobsAhead.mockReturnValue(2);
 
-        await expect(service.getImportJob(42, 10)).resolves.toEqual({ job, jobsAhead: 2 });
+        expect(service.getImportJob(42, 10)).toEqual({ job, jobsAhead: 2 });
         expect(repository.countJobsAhead).toHaveBeenCalledWith(job);
     });
 
-it("does not expose another user's import job", async () => {
-        repository.findJobForUser.mockResolvedValue(undefined);
+it("does not expose another user's import job", () => {
+        repository.findJobForUser.mockReturnValue(undefined);
 
-        await expect(service.getImportJob(999, 10)).rejects.toBeDefined();
+        expect(() => service.getImportJob(999, 10)).toThrow();
         expect(repository.countJobsAhead).not.toHaveBeenCalled();
     });
 
-it("returns paginated items only after verifying job ownership", async () => {
-        repository.findJobForUser.mockResolvedValue({ id: 10, userId: 42 });
-        repository.getJobItems.mockResolvedValue({ items: [], total: 0 });
+it("returns paginated items only after verifying job ownership", () => {
+        repository.findJobForUser.mockReturnValue({ id: 10, userId: 42 });
+        repository.getJobItems.mockReturnValue({ items: [], total: 0 });
 
-        await expect(service.getJobItems(42, 10, { page: 2, perPage: 25, filter: "issues" }))
-            .resolves.toEqual({ items: [], total: 0 });
+        expect(service.getJobItems(42, 10, { page: 2, perPage: 25, filter: "issues" }))
+            .toEqual({ items: [], total: 0 });
 
         expect(repository.getJobItems).toHaveBeenCalledWith(10, { page: 2, perPage: 25, filter: "issues" });
     });
 
-it("deletes an owned queued or terminal import job", async () => {
-        repository.deleteQueuedOrTerminalJob.mockResolvedValue({ id: 10 });
+it("deletes an owned queued or terminal import job", () => {
+        repository.deleteQueuedOrTerminalJob.mockReturnValue({ id: 10 });
 
-        await expect(service.deleteImportJob(42, 10)).resolves.toEqual({ id: 10 });
+        expect(service.deleteImportJob(42, 10)).toEqual({ id: 10 });
         expect(repository.deleteQueuedOrTerminalJob).toHaveBeenCalledWith(10, 42);
         expect(repository.findJobForUser).not.toHaveBeenCalled();
     });
 
-it("does not expose another user's job after deletion is refused", async () => {
-        repository.deleteQueuedOrTerminalJob.mockResolvedValue(null);
-        repository.findJobForUser.mockResolvedValue(undefined);
+it("does not expose another user's job after deletion is refused", () => {
+        repository.deleteQueuedOrTerminalJob.mockReturnValue(null);
+        repository.findJobForUser.mockReturnValue(undefined);
 
-        await expect(service.deleteImportJob(999, 10)).rejects.toBeInstanceOf(RpcNotFoundError);
+        expect(() => service.deleteImportJob(999, 10)).toThrow(RpcNotFoundError);
     });
 });
 

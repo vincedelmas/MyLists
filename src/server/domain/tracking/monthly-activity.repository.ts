@@ -192,13 +192,14 @@ const MONTHLY_ACTIVITY_CONFLICT_TARGET = [
     userMediaMonthlyActivity.monthBucket,
 ];
 
-const selectDistinctActivityMediaTypes = async (conditions: SQL[]) => {
-    const rows = await getDbClient()
+const selectDistinctActivityMediaTypes = (conditions: SQL[]) => {
+    const rows = getDbClient()
         .selectDistinct({ mediaType: userMediaMonthlyActivity.mediaType })
         .from(userMediaMonthlyActivity)
         .innerJoin(userMediaSettings, activeMediaSettingsJoin)
         .where(and(...conditions))
-        .orderBy(asc(userMediaMonthlyActivity.mediaType));
+        .orderBy(asc(userMediaMonthlyActivity.mediaType))
+        .all();
 
     return rows.map((row) => row.mediaType);
 };
@@ -285,7 +286,7 @@ export class MonthlyActivityRepository {
             }).run();
     }
 
-    static async getMonthlyStatsContributions(userId: number, mediaTypes: MediaType[], startMonth: string, endMonth: string) {
+    static getMonthlyStatsContributions(userId: number, mediaTypes: MediaType[], startMonth: string, endMonth: string) {
         return getDbClient()
             .select({
                 mediaId: userMediaMonthlyActivity.mediaId,
@@ -303,10 +304,11 @@ export class MonthlyActivityRepository {
                 eq(userMediaMonthlyActivity.hidden, false),
             ))
             .groupBy(userMediaMonthlyActivity.mediaType, userMediaMonthlyActivity.mediaId)
-            .orderBy(asc(userMediaMonthlyActivity.mediaType), asc(userMediaMonthlyActivity.mediaId));
+            .orderBy(asc(userMediaMonthlyActivity.mediaType), asc(userMediaMonthlyActivity.mediaId))
+            .all();
     }
 
-    static async getProgressStatsByMonth(filters: { userId?: number; mediaType?: MediaType; startMonth: string; endMonth: string; excludeBulkImports?: boolean }) {
+    static getProgressStatsByMonth(filters: { userId?: number; mediaType?: MediaType; startMonth: string; endMonth: string; excludeBulkImports?: boolean }) {
         const conditions: SQL[] = [
             eq(userMediaMonthlyActivity.hidden, false),
             gt(userMediaMonthlyActivity.progressGained, 0),
@@ -341,10 +343,11 @@ export class MonthlyActivityRepository {
         return query
             .where(and(...conditions))
             .groupBy(userMediaMonthlyActivity.monthBucket, userMediaMonthlyActivity.mediaType, userMediaMonthlyActivity.mediaId)
-            .orderBy(asc(userMediaMonthlyActivity.monthBucket), asc(userMediaMonthlyActivity.mediaType));
+            .orderBy(asc(userMediaMonthlyActivity.monthBucket), asc(userMediaMonthlyActivity.mediaType))
+            .all();
     }
 
-    static async getYearRecapActivities(userId: number, year: number, mediaType?: MediaType) {
+    static getYearRecapActivities(userId: number, year: number, mediaType?: MediaType) {
         const conditions = getYearActivityConditions(userId, year);
 
         if (mediaType) conditions.push(eq(userMediaMonthlyActivity.mediaType, mediaType));
@@ -361,7 +364,8 @@ export class MonthlyActivityRepository {
             .from(userMediaMonthlyActivity)
             .innerJoin(userMediaSettings, activeMediaSettingsJoin)
             .where(and(...conditions))
-            .orderBy(asc(userMediaMonthlyActivity.monthBucket), asc(userMediaMonthlyActivity.mediaType));
+            .orderBy(asc(userMediaMonthlyActivity.monthBucket), asc(userMediaMonthlyActivity.mediaType))
+            .all();
     }
 
     static getYearRecapMediaTypes(userId: number, year: number) {
@@ -405,7 +409,7 @@ export class MonthlyActivityRepository {
         return searchMediaMetadataFilterOptions(definition, { mediaIds, userId }, field, query);
     }
 
-    static async getPaginatedMonthlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {
+    static getPaginatedMonthlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {
         const sort = getActivitySort(filters.sorting ?? "latest");
 
         const conditions = getFilteredActivityConditions(userId, filters);
@@ -418,7 +422,7 @@ export class MonthlyActivityRepository {
             .where(and(...conditions))
             .get()?.count ?? 0;
 
-        const items = await getDbClient()
+        const items = getDbClient()
             .select({ ...getTableColumns(userMediaMonthlyActivity) })
             .from(userMediaMonthlyActivity)
             .innerJoin(userMediaSettings, activeMediaSettingsJoin)
@@ -430,12 +434,13 @@ export class MonthlyActivityRepository {
                 asc(userMediaMonthlyActivity.id),
             )
             .limit(pagination.limit)
-            .offset(pagination.offset);
+            .offset(pagination.offset)
+            .all();
 
         return formatActivityPage(items, total, pagination);
     }
 
-    static async getPaginatedYearlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {
+    static getPaginatedYearlyActivities(userId: number, filters: PaginatedMonthlyActivityFilter) {
         const pagination = resolvePagination({ page: filters.page, perPage: filters.perPage, defaultPerPage: 48, maxPerPage: 48 });
 
         const conditions = getFilteredActivityConditions(userId, filters);
@@ -458,7 +463,7 @@ export class MonthlyActivityRepository {
             .from(groupedActivities)
             .get()?.count ?? 0;
 
-        const groups = await getDbClient()
+        const groups = getDbClient()
             .select()
             .from(groupedActivities)
             .orderBy(
@@ -467,7 +472,8 @@ export class MonthlyActivityRepository {
                 asc(groupedActivities.mediaId),
             )
             .limit(pagination.limit)
-            .offset(pagination.offset);
+            .offset(pagination.offset)
+            .all();
 
         if (groups.length === 0) {
             return formatActivityPage([], total, pagination);
@@ -478,12 +484,13 @@ export class MonthlyActivityRepository {
             eq(userMediaMonthlyActivity.mediaType, group.mediaType),
         ));
 
-        const occurrences = await getDbClient()
+        const occurrences = getDbClient()
             .select({ ...getTableColumns(userMediaMonthlyActivity) })
             .from(userMediaMonthlyActivity)
             .innerJoin(userMediaSettings, activeMediaSettingsJoin)
             .where(and(...conditions, or(...groupConditions)))
-            .orderBy(sql`JULIANDAY(${userMediaMonthlyActivity.lastActivityAt}) DESC`, desc(userMediaMonthlyActivity.id));
+            .orderBy(sql`JULIANDAY(${userMediaMonthlyActivity.lastActivityAt}) DESC`, desc(userMediaMonthlyActivity.id))
+            .all();
 
         const occurrencesByMedia = new Map<string, typeof occurrences>();
         for (const occurrence of occurrences) {

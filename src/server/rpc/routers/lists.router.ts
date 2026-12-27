@@ -69,7 +69,7 @@ export const listsRouter = {
             }
 
             if (source.type === "dynamicList") {
-                const { ownerId, view } = await resolveDynamicListAccess(source.listId, currentUser, mcpAccess);
+                const { ownerId, view } = resolveDynamicListAccess(source.listId, currentUser, mcpAccess);
                 return searchDynamicListFilters(ownerId, view.spec, { mediaType, field, query });
             }
 
@@ -83,7 +83,7 @@ export const listsRouter = {
             const targetUser = await container.services.account.getUserByUsername(source.username);
             if (!targetUser) throw errors.NOT_FOUND();
 
-            const decision = await container.services.authorization.decideProfile(toActor(currentUser), targetUser);
+            const decision = container.services.authorization.decideProfile(toActor(currentUser), targetUser);
             if (!decision.allowed) {
                 throw errors.PROFILE_ACCESS_DENIED({
                     data: {
@@ -102,14 +102,14 @@ export const listsRouter = {
     getViews: mediaPublicProcedure
         .input(listsSearchSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
-        .handler(async ({ input: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { container, targetUser, currentUser, mcpAccess }, errors }) => {
+        .handler(({ input: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { container, targetUser, currentUser, mcpAccess }, errors }) => {
             if (mcpAccess) {
                 throw errors.BAD_REQUEST({ message: "Lists are only available on the web app." });
             }
 
             const query = search?.trim().toLocaleLowerCase() ?? "";
             const activeSettings = getActiveMediaSettings(targetUser.userMediaSettings);
-            const decision = await container.services.authorization.decideProfile(toActor(currentUser), targetUser);
+            const decision = container.services.authorization.decideProfile(toActor(currentUser), targetUser);
 
             const perPage = 8;
             const views = decision.allowed
@@ -153,13 +153,13 @@ export const listsRouter = {
     getCollections: mediaPublicProcedure
         .input(listsSearchSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
-        .handler(async ({ input: { page, perPage, search, mediaType, pinnedOnly }, context: { container, targetUser, currentUser, mcpAccess }, errors }) => {
+        .handler(({ input: { page, perPage, search, mediaType, pinnedOnly }, context: { container, targetUser, currentUser, mcpAccess }, errors }) => {
             if (mcpAccess) {
                 throw errors.BAD_REQUEST({ message: "Collections are only available on the web app." });
             }
 
             const actor = toActor(currentUser);
-            const decision = await container.services.authorization.decideProfile(actor, targetUser);
+            const decision = container.services.authorization.decideProfile(actor, targetUser);
 
             return container.services.collections.getPaginatedUserCollections(
                 targetUser.id,
@@ -172,12 +172,12 @@ export const listsRouter = {
     getContinue: mediaPublicProcedure
         .input(continueSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
-        .handler(async ({ input: { username: _username, ...data }, context: { user } }) => {
+        .handler(({ input: { username: _username, ...data }, context: { user } }) => {
             const mediaTypes = getActiveMediaTypes(user.userMediaSettings).filter(mt => mt !== MediaType.MOVIES);
 
             return {
                 mediaTypes,
-                ...await getContinueItems({ userId: user.id, mediaTypes, data }),
+                ...getContinueItems({ userId: user.id, mediaTypes, data }),
             };
         }),
 

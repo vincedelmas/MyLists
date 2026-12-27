@@ -26,53 +26,53 @@ export class ProfileService {
     ) {
     }
 
-    async getRandomPublicProfile() {
+    getRandomPublicProfile() {
         return this.repository.getRandomPublicProfile();
     }
 
-    async incrementProfileView(cacheManager: CacheManager, viewerId: number, userId: number) {
-        return cacheManager.wrap(`profileView:${viewerId}:${userId}`, async () => {
-            await this.repository.incrementProfileView(userId);
+    incrementProfileView(cacheManager: CacheManager, viewerId: number, userId: number) {
+        return cacheManager.wrap(`profileView:${viewerId}:${userId}`, () => {
+            this.repository.incrementProfileView(userId);
             return true;
         }, { ttl: VIEW_THROTTLE_MS });
     }
 
-    async incrementMediaTypeView(cacheManager: CacheManager, viewerId: number, userId: number, mediaType: MediaType) {
-        return cacheManager.wrap(`mediaTypeView:${viewerId}:${userId}:${mediaType}`, async () => {
-            await this.repository.incrementMediaTypeView(userId, mediaType);
+    incrementMediaTypeView(cacheManager: CacheManager, viewerId: number, userId: number, mediaType: MediaType) {
+        return cacheManager.wrap(`mediaTypeView:${viewerId}:${userId}:${mediaType}`, () => {
+            this.repository.incrementMediaTypeView(userId, mediaType);
             return true;
         }, { ttl: VIEW_THROTTLE_MS });
     }
 
-    async searchUsers(query: string, page = 1, currentUserId?: number) {
+    searchUsers(query: string, page = 1, currentUserId?: number) {
         return this.repository.searchUsers(query, page, currentUserId);
     }
 
-    async getProfileImageFilenames() {
-        const results = await this.repository.getProfileImageFilenames();
+    getProfileImageFilenames() {
+        const results = this.repository.getProfileImageFilenames();
         return results.map(({ image }) => image?.split("/").pop() as string);
     }
 
-    async getBackgroundImageFilenames() {
-        const results = await this.repository.getBackgroundImageFilenames();
+    getBackgroundImageFilenames() {
+        const results = this.repository.getBackgroundImageFilenames();
         return results.map(({ backgroundImage }) => backgroundImage.split("/").pop() as string);
     }
 
-    async getHighlightedMediaSettings(userId: number) {
-        const savedSettings = await this.repository.getProfileCustomSetting(userId, "highlightedMedia");
+    getHighlightedMediaSettings(userId: number) {
+        const savedSettings = this.repository.getProfileCustomSetting(userId, "highlightedMedia");
         return this._resolveSettingsDefaults(savedSettings);
     }
 
-    async getContinueVisibility(userId: number) {
-        return await this.repository.getProfileCustomSetting(userId, "showContinue") ?? true;
+    getContinueVisibility(userId: number) {
+        return this.repository.getProfileCustomSetting(userId, "showContinue") ?? true;
     }
 
-    async getMediaOfYearVisibility(userId: number) {
-        return await this.repository.getProfileCustomSetting(userId, "showMediaOfYear") ?? true;
+    getMediaOfYearVisibility(userId: number) {
+        return this.repository.getProfileCustomSetting(userId, "showMediaOfYear") ?? true;
     }
 
-    async getPinnedAchievements(userId: number): Promise<string[]> {
-        const saved = await this.repository.getProfileCustomSetting(userId, "pinnedAchievements");
+    getPinnedAchievements(userId: number): string[] {
+        const saved = this.repository.getProfileCustomSetting(userId, "pinnedAchievements");
         return Array.isArray(saved) ? saved : [];
     }
 
@@ -100,27 +100,27 @@ export class ProfileService {
         });
     }
 
-    async resolveHighlightedMedia(userId: number) {
-        const settings = await this.getHighlightedMediaSettings(userId);
+    resolveHighlightedMedia(userId: number) {
+        const settings = this.getHighlightedMediaSettings(userId);
 
         const mediaTypes = Object.values(MediaType);
-        const activeMediaTypes = new Set(await this.repository.getActiveMediaTypes(userId));
+        const activeMediaTypes = new Set(this.repository.getActiveMediaTypes(userId));
         const overviewPool: HighlightedMediaResolvedItem[] = [];
         const resolvedTabs: Partial<HighlightedMediaResolvedSettings> = {};
 
         // Resolve specific tabs while building overview pool
-        await Promise.all(mediaTypes.map(async (mediaType) => {
+        for (const mediaType of mediaTypes) {
             const tabConfig = settings[mediaType];
             let tabItems: HighlightedMediaResolvedItem[] = [];
             let poolItems: HighlightedMediaResolvedItem[] = [];
 
             if (!activeMediaTypes.has(mediaType)) {
                 resolvedTabs[mediaType] = { ...tabConfig, items: [] };
-                return;
+                continue;
             }
 
             if (tabConfig.mode === "curated") {
-                tabItems = await this._resolveCuratedItems(mediaType, tabConfig.items, userId);
+                tabItems = this._resolveCuratedItems(mediaType, tabConfig.items, userId);
                 poolItems = tabItems;
             }
             else {
@@ -129,7 +129,7 @@ export class ProfileService {
 
                 if (needsRandomForTab || needsRandomForOverview) {
                     const mediaService = this.mediaServiceRegistry.get(mediaType);
-                    const favorites = await mediaService.getUserFavorites(userId, 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA);
+                    const favorites = mediaService.getUserFavorites(userId, 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA);
                     const mapFavorites = favorites.map((fav) => ({
                         ...fav,
                         mediaType,
@@ -143,7 +143,7 @@ export class ProfileService {
 
             overviewPool.push(...poolItems);
             resolvedTabs[mediaType] = { ...tabConfig, items: tabItems };
-        }));
+        }
 
         // Resolve Overview tab
         const overviewConfig = settings.overview;
@@ -154,7 +154,7 @@ export class ProfileService {
         }
         else if (overviewConfig.mode === "curated") {
             const activeItems = overviewConfig.items.filter((item) => activeMediaTypes.has(item.mediaType));
-            overviewItems = await this._resolveCuratedItems("overview", activeItems, userId);
+            overviewItems = this._resolveCuratedItems("overview", activeItems, userId);
         }
 
         return {
@@ -166,8 +166,8 @@ export class ProfileService {
         } as HighlightedMediaResolvedSettings;
     }
 
-    async searchHighlightedMedia(userId: number, tab: HighlightedMediaTab, query: string, activeOnly = false): Promise<HighlightedMediaResolvedItem[]> {
-        const activeTypes = activeOnly ? await this.repository.getActiveMediaTypes(userId) : null;
+    searchHighlightedMedia(userId: number, tab: HighlightedMediaTab, query: string, activeOnly = false): HighlightedMediaResolvedItem[] {
+        const activeTypes = activeOnly ? this.repository.getActiveMediaTypes(userId) : null;
         const targetMediaTypes = tab === "overview"
             ? (activeTypes ?? Object.values(MediaType))
             : (!activeTypes || activeTypes.includes(tab) ? [tab] : []);
@@ -176,16 +176,16 @@ export class ProfileService {
 
         const perTypeLimit = tab === "overview" ? Math.max(4, Math.ceil(12 / targetMediaTypes.length)) : 10;
 
-        const results = await Promise.all(targetMediaTypes.map(async (mediaType) => {
+        const results = targetMediaTypes.map((mediaType) => {
             const mediaService = this.mediaServiceRegistry.get(mediaType);
-            const mediaDetails = await mediaService.searchUserListByName(userId, query, perTypeLimit);
+            const mediaDetails = mediaService.searchUserListByName(userId, query, perTypeLimit);
 
             return mediaDetails.map((media) => ({
                 ...media,
                 mediaType,
                 mediaCover: media.customCover ?? media.mediaCover,
             }));
-        }));
+        });
 
         return results.flat().sort((a, b) => a.mediaName.localeCompare(b.mediaName)).slice(0, 12);
     }
@@ -209,7 +209,7 @@ export class ProfileService {
         }, {} as HighlightedMediaSettings);
     }
 
-    private async _resolveCuratedItems(tab: HighlightedMediaTab, items: HighlightedMediaRef[], userId: number): Promise<HighlightedMediaResolvedItem[]> {
+    private _resolveCuratedItems(tab: HighlightedMediaTab, items: HighlightedMediaRef[], userId: number): HighlightedMediaResolvedItem[] {
         if (items.length === 0) return [];
 
         const groupedByMediaType = items.reduce((acc, item) => {
@@ -221,9 +221,9 @@ export class ProfileService {
 
         const lookupMap = new Map<string, Omit<HighlightedMediaResolvedItem, "mediaType">>();
 
-        await Promise.all(Object.entries(groupedByMediaType).map(async ([mediaType, mediaIds]) => {
+        for (const [mediaType, mediaIds] of Object.entries(groupedByMediaType)) {
             const mediaService = this.mediaServiceRegistry.get(mediaType as MediaType);
-            const mediaDetails = await mediaService.getMediaDetailsByIds(mediaIds, userId);
+            const mediaDetails = mediaService.getMediaDetailsByIds(mediaIds, userId);
             for (const md of mediaDetails) {
                 lookupMap.set(`${mediaType}|${md.id}`, {
                     mediaId: md.id,
@@ -232,7 +232,7 @@ export class ProfileService {
                     mediaCover: md.customCover ?? md.imageCover,
                 });
             }
-        }));
+        }
 
         return items
             .map((item) => {

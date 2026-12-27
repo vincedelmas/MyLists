@@ -160,7 +160,7 @@ export class CollectionsRepository {
         });
     }
 
-    static async getPaginatedCollectionItems(collectionId: number, mediaTypes: MediaType[], filters: MediaBrowseFilters, viewerId?: number) {
+    static getPaginatedCollectionItems(collectionId: number, mediaTypes: MediaType[], filters: MediaBrowseFilters, viewerId?: number) {
         const selectedTypes = filters.mediaType ? mediaTypes.filter(type => type === filters.mediaType) : mediaTypes;
         const sortKey = filters.sorting && filters.sorting !== "default" ? filters.sorting : undefined;
         const sort = sortKey ? MEDIA_SORT_DEFINITIONS[sortKey] : undefined;
@@ -203,7 +203,7 @@ export class CollectionsRepository {
         const combinedQuery = firstQuery?.as("collection_results");
         const direction = sort?.direction === "desc" ? sql`DESC` : sql`ASC`;
 
-        const result = await paginate({
+        const result = paginate({
             perPage: 24,
             maxPerPage: 24,
             page: filters.page,
@@ -223,7 +223,8 @@ export class CollectionsRepository {
                     )
                     .limit(limit)
                     .offset(offset)
-                : Promise.resolve([]),
+                    .all()
+                : [],
         });
 
         return {
@@ -235,7 +236,7 @@ export class CollectionsRepository {
         };
     }
 
-    static async getUserCollectionMemberships(ownerId: number, mediaId: number, mediaType: MediaType) {
+    static getUserCollectionMemberships(ownerId: number, mediaId: number, mediaType: MediaType) {
         const matchingItem = alias(collectionItems, "matchingItem");
 
         return getDbClient()
@@ -251,7 +252,8 @@ export class CollectionsRepository {
                 eq(matchingItem.mediaType, mediaType),
                 eq(matchingItem.collectionId, collections.id),
             )).where(eq(collections.ownerId, ownerId))
-            .orderBy(asc(collections.title));
+            .orderBy(asc(collections.title))
+            .all();
     }
 
     static getMaxCollectionItemOrder(collectionId: number) {
@@ -294,7 +296,7 @@ export class CollectionsRepository {
         }
     }
 
-    static async getUserCollections(targetUserId: number, actor: Actor, mediaType?: MediaType, pinnedOnly = false) {
+    static getUserCollections(targetUserId: number, actor: Actor, mediaType?: MediaType, pinnedOnly = false) {
         return getDbClient()
             .select({
                 ...collectionSelection,
@@ -306,10 +308,11 @@ export class CollectionsRepository {
                 mediaType ? collectionContainsMediaType(mediaType) : undefined,
                 pinnedOnly ? isNotNull(collections.profilePosition) : undefined,
                 profileCollectionVisibilityCondition(actor, targetUserId),
-            )).orderBy(desc(collections.likeCount));
+            )).orderBy(desc(collections.likeCount))
+            .all();
     }
 
-    static async getPaginatedUserCollections(targetUserId: number, actor: Actor, params: Pick<UserListViewsSearch, "page" | "perPage" | "search" | "mediaType" | "pinnedOnly">, publicOnly = false) {
+    static getPaginatedUserCollections(targetUserId: number, actor: Actor, params: Pick<UserListViewsSearch, "page" | "perPage" | "search" | "mediaType" | "pinnedOnly">, publicOnly = false) {
         const searchFilter = params.search?.trim();
 
         const conditions = and(
@@ -337,7 +340,7 @@ export class CollectionsRepository {
         });
     }
 
-    static async getPublicCollections(params: CommunitySearch) {
+    static getPublicCollections(params: CommunitySearch) {
         const searchFilter = params.search?.trim();
 
         const searchCondition = searchFilter
@@ -389,11 +392,12 @@ export class CollectionsRepository {
             .from(pageCollections)
             .innerJoin(collections, eq(collections.id, pageCollections.id))
             .innerJoin(user, eq(collections.ownerId, user.id))
-            .orderBy(...order);
+            .orderBy(...order)
+            .all();
     }
 
 
-    static async getMediaCommunityCollections(mediaId: number, mediaType: MediaType) {
+    static getMediaCommunityCollections(mediaId: number, mediaType: MediaType) {
         return getDbClient()
             .select({
                 ...collectionSelection,
@@ -406,7 +410,8 @@ export class CollectionsRepository {
                 eq(collectionItems.collectionId, collections.id),
             )).where(eq(collections.privacy, PrivacyType.PUBLIC))
             .orderBy(...communityCollectionOrder)
-            .limit(6);
+            .limit(6)
+            .all();
     }
 
     static findLikedCollection(userId: number, collectionId: number) {
@@ -431,11 +436,12 @@ export class CollectionsRepository {
             .run();
     }
 
-    static async incrementViewCount(collectionId: number) {
-        await getDbClient()
+    static incrementViewCount(collectionId: number) {
+        getDbClient()
             .update(collections)
             .set({ viewCount: sql`${collections.viewCount} + 1` })
-            .where(eq(collections.id, collectionId));
+            .where(eq(collections.id, collectionId))
+            .run();
     }
 
     static incrementLikeCount(collectionId: number) {

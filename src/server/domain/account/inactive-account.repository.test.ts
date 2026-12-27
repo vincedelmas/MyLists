@@ -58,16 +58,16 @@ describe("InactiveAccountRepository", () => {
         });
         const minimumDeadline = Math.floor(Date.now() / 1000) * 1000 + 30 * 24 * 60 * 60 * 1000;
 
-        const targets = await InactiveAccountRepository.getWarningTargets(100, 3);
+        const targets = InactiveAccountRepository.getWarningTargets(100, 3);
         expect(targets).toHaveLength(1);
         const [target] = targets;
         expect(target.lifecycleId).toBe(lifecycleId);
 
         // The task sends this deadline in the email before recording its successful delivery.
-        await InactiveAccountRepository.warningSent({ ...target, warningTokenHash: "retry-token" });
+        InactiveAccountRepository.warningSent({ ...target, warningTokenHash: "retry-token" });
 
         const service = new AccountService(AccountRepository, new InactiveAccountService(InactiveAccountRepository));
-        const deletionTargets = await InactiveAccountRepository.getDeletionTargets(3);
+        const deletionTargets = InactiveAccountRepository.getDeletionTargets(3);
         for (const deletionTarget of deletionTargets) {
             service.deleteUserAccount({ ...deletionTarget, type: "inactive" });
         }
@@ -83,7 +83,7 @@ describe("InactiveAccountRepository", () => {
             warningTokenHash: "retry-token",
             deletionScheduledAt: target.deletionScheduledAt,
         });
-        expect(await InactiveAccountRepository.getWarningTargets(100, 3)).toEqual([]);
+        expect(InactiveAccountRepository.getWarningTargets(100, 3)).toEqual([]);
     });
 
     it("marks a due inactive lifecycle row as deleted", async () => {
@@ -152,7 +152,7 @@ describe("InactiveAccountRepository", () => {
         });
 
         const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "unwarned-user");
-        const deletionTargets = await InactiveAccountRepository.getDeletionTargets(3);
+        const deletionTargets = InactiveAccountRepository.getDeletionTargets(3);
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);

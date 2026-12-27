@@ -216,8 +216,8 @@ export const profilePreviewMiddleware = profileMiddlewareBase.middleware(
 
 
 export const profileAuthMiddleware = profilePreviewMiddleware.use(
-    async ({ next, context, errors }) => {
-        const decision = await context.container.services.authorization.decideProfile(
+    ({ next, context, errors }) => {
+        const decision = context.container.services.authorization.decideProfile(
             toActor(context.currentUser),
             context.targetUser,
         );

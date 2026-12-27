@@ -50,7 +50,7 @@ describe("ImportRepository", () => {
         const activeJob = ImportRepository.createJob(42, "mylists");
 
         expect(() => ImportRepository.createJob(42, "mylists")).toThrow();
-        await expect(ImportRepository.findActiveJobForUser(42)).resolves.toMatchObject({
+        expect(ImportRepository.findActiveJobForUser(42)).toMatchObject({
             id: activeJob.id,
             status: ImportJobStatus.PARSING,
         });
@@ -69,7 +69,7 @@ describe("ImportRepository", () => {
         ImportRepository.markJobQueued(firstJob.id, 0, 0);
         ImportRepository.markJobQueued(secondJob.id, 0, 0);
 
-        const claimedJob = await ImportRepository.claimNextQueuedJob();
+        const claimedJob = ImportRepository.claimNextQueuedJob();
 
         expect(claimedJob).toMatchObject({
             id: firstJob.id,
@@ -77,14 +77,14 @@ describe("ImportRepository", () => {
         });
 
         expect(claimedJob?.startedAt).toBeTruthy();
-        await expect(ImportRepository.claimNextQueuedJob()).resolves.toBeNull();
+        expect(ImportRepository.claimNextQueuedJob()).toBeNull();
 
         await db
             .update(importJobs)
             .set({ status: ImportJobStatus.COMPLETED })
             .where(eq(importJobs.id, firstJob.id));
 
-        await expect(ImportRepository.claimNextQueuedJob()).resolves.toMatchObject({
+        expect(ImportRepository.claimNextQueuedJob()).toMatchObject({
             id: secondJob.id,
             status: ImportJobStatus.PROCESSING,
         });
@@ -94,10 +94,10 @@ describe("ImportRepository", () => {
         const job = ImportRepository.createJob(42, "mylists");
         ImportRepository.insertParsedItems(job.id, [createItem(2), createItem(3), createItem(4)]);
         ImportRepository.markJobQueued(job.id, 3, 0);
-        await ImportRepository.claimNextQueuedJob();
+        ImportRepository.claimNextQueuedJob();
 
-        const queuedItems = await ImportRepository.getQueuedItemsForProcessingJob(job.id);
-        await ImportRepository.markItemsProcessing(job.id, [queuedItems[0].id, queuedItems[1].id]);
+        const queuedItems = ImportRepository.getQueuedItemsForProcessingJob(job.id);
+        ImportRepository.markItemsProcessing(job.id, [queuedItems[0].id, queuedItems[1].id]);
         ImportRepository.settleProcessingItems(job.id, [{
             itemId: queuedItems[0].id,
             matchedMediaId: 101,
@@ -157,9 +157,9 @@ it("finds jobs only for their owner and counts processing and earlier queued job
             .set({ status: ImportJobStatus.PROCESSING })
             .where(eq(importJobs.id, processingJob.id));
 
-        await expect(ImportRepository.findJobForUser(targetJob.id, 44)).resolves.toMatchObject({ id: targetJob.id });
-        await expect(ImportRepository.findJobForUser(targetJob.id, 999)).resolves.toBeUndefined();
-        await expect(ImportRepository.countJobsAhead(queuedTarget)).resolves.toBe(2);
+        expect(ImportRepository.findJobForUser(targetJob.id, 44)).toMatchObject({ id: targetJob.id });
+        expect(ImportRepository.findJobForUser(targetJob.id, 999)).toBeUndefined();
+        expect(ImportRepository.countJobsAhead(queuedTarget)).toBe(2);
     });
 
 it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s jobs and cascades their items before a processor can claim them", async status => {
@@ -168,14 +168,14 @@ it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s
         if (status === ImportJobStatus.QUEUED) ImportRepository.markJobQueued(job.id, 1, 0);
         else ImportRepository.markJobFailed(job.id, "Invalid file");
 
-        await expect(ImportRepository.deleteQueuedOrTerminalJob(job.id, 999)).resolves.toBeNull();
+        expect(ImportRepository.deleteQueuedOrTerminalJob(job.id, 999)).toBeNull();
         expect(await db.select().from(importItems).where(eq(importItems.jobId, job.id))).toHaveLength(1);
-        await expect(ImportRepository.deleteQueuedOrTerminalJob(job.id, 42)).resolves.toEqual({ id: job.id });
+        expect(ImportRepository.deleteQueuedOrTerminalJob(job.id, 42)).toEqual({ id: job.id });
 
         expect(await db.select().from(importJobs).where(eq(importJobs.id, job.id))).toHaveLength(0);
         expect(await db.select().from(importItems).where(eq(importItems.jobId, job.id))).toHaveLength(0);
-        await expect(ImportRepository.claimNextQueuedJob()).resolves.toBeNull();
-        await expect(ImportRepository.findActiveJobForUser(42)).resolves.toBeUndefined();
+        expect(ImportRepository.claimNextQueuedJob()).toBeNull();
+        expect(ImportRepository.findActiveJobForUser(42)).toBeUndefined();
         expect(ImportRepository.createJob(42, "mylists")).toMatchObject({ status: ImportJobStatus.PARSING });
     });
 
@@ -183,16 +183,16 @@ it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s
         const job = ImportRepository.createJob(42, "mylists");
         ImportRepository.insertParsedItems(job.id, [createItem(2)]);
         ImportRepository.markJobQueued(job.id, 1, 0);
-        await expect(ImportRepository.findJobForUser(job.id, 42)).resolves.toMatchObject({ status: ImportJobStatus.QUEUED });
+        expect(ImportRepository.findJobForUser(job.id, 42)).toMatchObject({ status: ImportJobStatus.QUEUED });
 
-        await ImportRepository.claimNextQueuedJob();
+        ImportRepository.claimNextQueuedJob();
         const beforeJobs = await db.select().from(importJobs);
         const beforeItems = await db.select().from(importItems);
-        await expect(ImportRepository.deleteQueuedOrTerminalJob(job.id, 42)).resolves.toBeNull();
+        expect(ImportRepository.deleteQueuedOrTerminalJob(job.id, 42)).toBeNull();
 
         expect(await db.select().from(importJobs)).toEqual(beforeJobs);
         expect(await db.select().from(importItems)).toEqual(beforeItems);
-        await expect(ImportRepository.findJobForUser(job.id, 42)).resolves.toMatchObject({ status: ImportJobStatus.PROCESSING });
+        expect(ImportRepository.findJobForUser(job.id, 42)).toMatchObject({ status: ImportJobStatus.PROCESSING });
     });
 
     it("deletes expired finished jobs and cascades items while preserving recent and active jobs", async () => {
@@ -221,7 +221,7 @@ it.each([ImportJobStatus.QUEUED, ImportJobStatus.FAILED])("deletes only owned %s
             .set({ createdAt: sql`datetime('now', '-40 days')`, updatedAt: sql`datetime('now', '-40 days')` })
             .where(eq(importJobs.id, oldQueued.id));
 
-        await expect(ImportRepository.deleteExpiredFinishedJobs(30)).resolves.toBe(2);
+        expect(ImportRepository.deleteExpiredFinishedJobs(30)).toBe(2);
 
         const remainingJobIds = (await db.select({ id: importJobs.id }).from(importJobs)).map((job) => job.id);
         const remainingItemJobIds = (await db.select({ jobId: importItems.jobId }).from(importItems)).map((item) => item.jobId);

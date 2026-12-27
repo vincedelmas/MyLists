@@ -16,13 +16,13 @@ export class NotificationsService {
         this.repository.createSocialNotification(data);
     }
 
-    async deleteSocialNotif(userId: number, notificationId: number) {
-        return this.repository.deleteSocialNotif(userId, notificationId);
+    deleteSocialNotif(userId: number, notificationId: number) {
+        this.repository.deleteSocialNotif(userId, notificationId);
     }
 
     // --- Media Notifications -----------------------------
 
-    async createMediaNotifications(mediaType: MediaType, mediaArray: UpComingMedia[]) {
+    createMediaNotifications(mediaType: MediaType, mediaArray: UpComingMedia[]) {
         if (mediaArray.length === 0) return;
 
         withTransaction(() => {
@@ -77,15 +77,15 @@ export class NotificationsService {
 
     // --- Both Notifications -----------------------------
 
-    async getLastNotifications(userId: number, type: NotifTab, limit = 8) {
+    getLastNotifications(userId: number, type: NotifTab, limit = 8) {
         return this.repository.getLastNotifications(userId, type, limit);
     }
 
-    async countUnreadNotifications(userId: number) {
+    countUnreadNotifications(userId: number) {
         return this.repository.countUnreadNotifications(userId);
     }
 
-    async markAllAsRead(userId: number, type: NotifTab) {
-        return this.repository.markAllAsRead(userId, type);
+    markAllAsRead(userId: number, type: NotifTab) {
+        this.repository.markAllAsRead(userId, type);
     }
 }

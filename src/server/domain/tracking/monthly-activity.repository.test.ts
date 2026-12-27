@@ -121,7 +121,7 @@ describe("MonthlyActivityRepository", () => {
             },
         ]);
 
-        const firstPage = await MonthlyActivityRepository.getPaginatedYearlyActivities(1, {
+        const firstPage = MonthlyActivityRepository.getPaginatedYearlyActivities(1, {
             page: 1,
             perPage: 1,
             startMonth: "2026-01",
@@ -139,7 +139,7 @@ describe("MonthlyActivityRepository", () => {
         });
         expect(firstPage.items[0].occurrences.map((row) => row.monthBucket)).toEqual(["2026-08", "2026-01"]);
 
-        const secondPage = await MonthlyActivityRepository.getPaginatedYearlyActivities(1, {
+        const secondPage = MonthlyActivityRepository.getPaginatedYearlyActivities(1, {
             page: 2,
             perPage: 1,
             startMonth: "2026-01",
@@ -218,8 +218,8 @@ describe("MonthlyActivityRepository", () => {
             },
         ]);
 
-        const activeActivities = await MonthlyActivityRepository.getYearRecapActivities(1, 2026);
-        const activeMediaTypes = await MonthlyActivityRepository.getYearRecapMediaTypes(1, 2026);
+        const activeActivities = MonthlyActivityRepository.getYearRecapActivities(1, 2026);
+        const activeMediaTypes = MonthlyActivityRepository.getYearRecapMediaTypes(1, 2026);
 
         expect(activeActivities).toHaveLength(1);
         expect(activeActivities[0]).toMatchObject({ mediaId: 10, progressGained: 120 });
@@ -227,8 +227,8 @@ describe("MonthlyActivityRepository", () => {
 
         await db.update(userMediaSettings).set({ active: false });
 
-        const activities = await MonthlyActivityRepository.getYearRecapActivities(1, 2026);
-        const mediaTypes = await MonthlyActivityRepository.getYearRecapMediaTypes(1, 2026);
+        const activities = MonthlyActivityRepository.getYearRecapActivities(1, 2026);
+        const mediaTypes = MonthlyActivityRepository.getYearRecapMediaTypes(1, 2026);
 
         expect(activities).toHaveLength(0);
         expect(mediaTypes).toEqual([]);
@@ -257,7 +257,7 @@ describe("MonthlyActivityRepository", () => {
             { userId: 1, mediaType: MediaType.BOOKS, mediaId: 11, monthBucket: "2026-06", progressGained: 50 },
         ]);
 
-        const bothTags = await MonthlyActivityRepository.getPaginatedMonthlyActivities(1, {
+        const bothTags = MonthlyActivityRepository.getPaginatedMonthlyActivities(1, {
             startMonth: "2026-06",
             endMonth: "2026-06",
             status: [Status.COMPLETED],

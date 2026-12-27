@@ -28,9 +28,9 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
     beforeEach(() => {
         service = {
-            findByApiIds: vi.fn().mockResolvedValue([]),
-            findBySteamApiIds: vi.fn().mockResolvedValue([]),
-            findByNames: vi.fn().mockResolvedValue([{ id: 100, name: "Requested Title", releaseDate: "2024-01-01" }]),
+            findByApiIds: vi.fn().mockReturnValue([]),
+            findBySteamApiIds: vi.fn().mockReturnValue([]),
+            findByNames: vi.fn().mockReturnValue([{ id: 100, name: "Requested Title", releaseDate: "2024-01-01" }]),
             findById: vi.fn().mockImplementation((id) => ({
                 id, pages: 100, chapters: 100, name: "Requested Title",
                 imageCover: "cover.jpg", publishers: null, releaseDate: null, language: null,
@@ -274,7 +274,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         it("falls back to IGDB name+year search when no IGDB or Steam ID is supplied", async () => {
             item.externalApiId = null;
             item.externalApiSource = null;
-            service.findByNames.mockResolvedValue([]);
+            service.findByNames.mockReturnValue([]);
             provider.search.mockResolvedValue({
                 data: [{ id: 114795, itemType: MediaType.GAMES, name: "Requested Title", date: Math.floor(Date.UTC(2024, 5, 1) / 1000) }],
                 hasNextPage: false,
@@ -370,14 +370,14 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 describe("auto TV import matching", () => {
     it("routes tv items into series or anime via IMDb lookup and TMDB classification", async () => {
         const seriesService = {
-            findByApiIds: vi.fn().mockResolvedValue([]),
-            findByNames: vi.fn().mockResolvedValue([]),
+            findByApiIds: vi.fn().mockReturnValue([]),
+            findByNames: vi.fn().mockReturnValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 7 }]),
             bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
         const animeService = {
-            findByApiIds: vi.fn().mockResolvedValue([]),
-            findByNames: vi.fn().mockResolvedValue([]),
+            findByApiIds: vi.fn().mockReturnValue([]),
+            findByNames: vi.fn().mockReturnValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 25 }]),
             bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };

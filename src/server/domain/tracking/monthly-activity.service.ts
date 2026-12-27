@@ -95,12 +95,12 @@ export class MonthlyActivityService {
         return { ...allocation, keptHistory: false };
     }
 
-    async getMonthlyActivityStats(userId: number, filters: MonthlyActivityStatsFilters) {
+    getMonthlyActivityStats(userId: number, filters: MonthlyActivityStatsFilters) {
         const range = getActivityMonthRange(filters.year, filters.month, filters.view);
         const mediaTypes = Object.values(MediaType);
 
-        const activities = await this.repository.getMonthlyStatsContributions(userId, mediaTypes, range.startMonth, range.endMonth);
-        const mediaDetailsByType = await resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry);
+        const activities = this.repository.getMonthlyStatsContributions(userId, mediaTypes, range.startMonth, range.endMonth);
+        const mediaDetailsByType = resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry);
 
         const mediaStats = mediaTypes.map((mediaType) => {
             const monthlyActivity = this.mediaMonthlyActivityRegistry.get(mediaType);
@@ -120,7 +120,7 @@ export class MonthlyActivityService {
         };
     }
 
-    async getMonthlyActivity(userId: number, filters: MonthlyActivityFilters, canViewHidden = false) {
+    getMonthlyActivity(userId: number, filters: MonthlyActivityFilters, canViewHidden = false) {
         if (filters.hiddenOnly && !canViewHidden) {
             throw rpcErrors.BAD_REQUEST({ message: "Hidden activity is only available to the profile owner" });
         }
@@ -128,17 +128,15 @@ export class MonthlyActivityService {
         const { year, month, view, activeTab, ...filterFields } = filters;
         const range = getActivityMonthRange(year, month, view);
 
-        const [availableMediaTypes, result] = await Promise.all([
-            this.repository.getMonthlyMediaTypes(userId, range.startMonth, range.endMonth, filters.hiddenOnly),
-            this.repository[view === "year" ? "getPaginatedYearlyActivities" : "getPaginatedMonthlyActivities"](userId, {
-                ...filterFields,
-                ...range,
-                perPage: 48,
-                mediaType: activeTab === "all" ? undefined : activeTab,
-            }),
-        ]);
+        const availableMediaTypes = this.repository.getMonthlyMediaTypes(userId, range.startMonth, range.endMonth, filters.hiddenOnly);
+        const result = this.repository[view === "year" ? "getPaginatedYearlyActivities" : "getPaginatedMonthlyActivities"](userId, {
+            ...filterFields,
+            ...range,
+            perPage: 48,
+            mediaType: activeTab === "all" ? undefined : activeTab,
+        });
 
-        const mediaDetailsByType = await resolveMonthlyActivityMedia(result.items, this.mediaMonthlyActivityRegistry, userId);
+        const mediaDetailsByType = resolveMonthlyActivityMedia(result.items, this.mediaMonthlyActivityRegistry, userId);
 
         const rows: MonthlyActivityEditor[] = [];
         for (const activity of result.items) {
@@ -185,13 +183,13 @@ export class MonthlyActivityService {
         };
     }
 
-    async getMonthlyActivityFilterOptions(userId: number, filters: MonthlyActivityFilterOptions, canViewHidden = false) {
+    getMonthlyActivityFilterOptions(userId: number, filters: MonthlyActivityFilterOptions, canViewHidden = false) {
         if (filters.hiddenOnly && !canViewHidden) {
             throw rpcErrors.BAD_REQUEST({ message: "Hidden activity is only available to the profile owner" });
         }
 
         const range = getActivityMonthRange(filters.year, filters.month, filters.view);
-        const mediaTypes = await this.repository.getMonthlyMediaTypes(userId, range.startMonth, range.endMonth, filters.hiddenOnly);
+        const mediaTypes = this.repository.getMonthlyMediaTypes(userId, range.startMonth, range.endMonth, filters.hiddenOnly);
 
         return this.repository.getActivityFilterOptions(userId, mediaTypes, {
             ...range,
@@ -256,7 +254,7 @@ export class MonthlyActivityService {
         this.repository.deleteAssociatedActivities(userId, mediaType, mediaId);
     }
 
-    async getActivityStatsByMonth(filters: { userId?: number, mediaType?: MediaType, startYear?: number, excludeBulkImports?: boolean } = {}) {
+    getActivityStatsByMonth(filters: { userId?: number, mediaType?: MediaType, startYear?: number, excludeBulkImports?: boolean } = {}) {
         const now = new Date();
         const currentYear = now.getUTCFullYear();
 
@@ -266,7 +264,7 @@ export class MonthlyActivityService {
         const endMonth = `${selectedYear}-12`;
         const startMonth = `${selectedYear}-01`;
 
-        const activities = await this.repository.getProgressStatsByMonth({
+        const activities = this.repository.getProgressStatsByMonth({
             endMonth,
             startMonth,
             userId: filters.userId,
@@ -275,7 +273,7 @@ export class MonthlyActivityService {
         });
 
         const chartMap = new Map<string, MonthlyActivityChartDatum>();
-        const mediaDetailsByType = await resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry);
+        const mediaDetailsByType = resolveMonthlyActivityMedia(activities, this.mediaMonthlyActivityRegistry);
 
         for (const activity of activities) {
             const mediaDetails = mediaDetailsByType.get(activity.mediaType)?.get(activity.mediaId);

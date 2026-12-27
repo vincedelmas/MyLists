@@ -174,23 +174,23 @@ describe("collection and category media browsing", () => {
         expect(fromDetails).toEqual(fromStats);
     });
 
-    it("uses the viewer's tracking data for collection filters and never the collection owner's", async () => {
-        const completed = await collections.getCollectionDetails(collectionId, "read", viewer, { status: [Status.COMPLETED] });
+    it("uses the viewer's tracking data for collection filters and never the collection owner's", () => {
+        const completed = collections.getCollectionDetails(collectionId, "read", viewer, { status: [Status.COMPLETED] });
         expect(completed.items.map(item => item.mediaId)).toEqual([1]);
-        const favorite = await collections.getCollectionDetails(collectionId, "read", viewer, {
+        const favorite = collections.getCollectionDetails(collectionId, "read", viewer, {
             favorite: true, minRating: 8, mediaFilters: { movies: { tags: ["Viewer tag"] } },
         });
         expect(favorite.items).toMatchObject([{ mediaId: 55, inUserList: true }]);
-        const nonFavorites = await collections.getCollectionDetails(collectionId, "read", viewer, { favorite: false });
+        const nonFavorites = collections.getCollectionDetails(collectionId, "read", viewer, { favorite: false });
         expect(nonFavorites.total).toBe(54);
         expect(nonFavorites.items.some(item => item.mediaId === 1 && item.inUserList)).toBe(true);
         expect(nonFavorites.items.some(item => item.mediaId === 2 && !item.inUserList)).toBe(true);
         expect(nonFavorites.items.some(item => item.mediaId === 55)).toBe(false);
-        const foreignTag = await collections.getCollectionDetails(collectionId, "read", viewer, {
+        const foreignTag = collections.getCollectionDetails(collectionId, "read", viewer, {
             mediaFilters: { movies: { tags: ["Owner secret"] } },
         });
         expect(foreignTag.total).toBe(0);
-        const out = await collections.getCollectionDetails(collectionId, "read", viewer, { library: "out" });
+        const out = collections.getCollectionDetails(collectionId, "read", viewer, { library: "out" });
         expect(out.total).toBe(53);
         expect(out.items[0]).toMatchObject({ mediaId: 2, inUserList: false });
     });
@@ -200,7 +200,7 @@ describe("collection and category media browsing", () => {
             { mediaId: 55, name: "Rare actor" }, { mediaId: 56, name: "Outside actor" }, { mediaId: 2, name: "Untracked actor" },
         ]).run();
         const filters: MediaBrowseFilters = { mediaFilters: { movies: { actors: ["Rare actor"], directors: ["Test director"] } } };
-        const result = await collections.getCollectionDetails(collectionId, "read", viewer, filters);
+        const result = collections.getCollectionDetails(collectionId, "read", viewer, filters);
         expect(result).toMatchObject({ total: 1, items: [{ mediaId: 55, orderIndex: 55 }] });
         const ordinary = await createMediaListQueries(moviesServerDefinition).getMediaList(undefined, 2, { mediaFilters: filters.mediaFilters });
         expect(ordinary.items.map(item => item.mediaId)).toEqual([55]);
@@ -222,19 +222,19 @@ describe("collection and category media browsing", () => {
         })).toThrow("Sign in");
     });
 
-it("filters stored viewer comments without reading the collection owner's comments", async () => {
+it("filters stored viewer comments without reading the collection owner's comments", () => {
         dbContext.db.update(schema.moviesList).set({ comment: "Owner comment" }).where(eq(schema.moviesList.userId, 1)).run();
         dbContext.db.update(schema.moviesList).set({ comment: "Viewer comment" })
             .where(and(eq(schema.moviesList.userId, 2), eq(schema.moviesList.mediaId, 1))).run();
-        const result = await collections.getCollectionDetails(collectionId, "read", viewer, { comment: true });
+        const result = collections.getCollectionDetails(collectionId, "read", viewer, { comment: true });
         expect(result.total).toBe(1);
         expect(result.items[0].mediaId).toBe(1);
-        await expect(collections.getCollectionDetails(collectionId, "read", toActor(), { comment: true })).rejects.toThrow("Sign in");
+        expect(() => collections.getCollectionDetails(collectionId, "read", toActor(), { comment: true })).toThrow("Sign in");
     });
 
-    it("allows guest catalogue filters but rejects personal filters and sorting", async () => {
+    it("allows guest catalogue filters but rejects personal filters and sorting", () => {
         const guest = toActor();
-        const catalog = await collections.getCollectionDetails(collectionId, "read", guest, {
+        const catalog = collections.getCollectionDetails(collectionId, "read", guest, {
             mediaFilters: { movies: { genres: ["Rare"] } }, sorting: "title_desc",
         });
         expect(catalog.total).toBe(1);
@@ -244,15 +244,15 @@ it("filters stored viewer comments without reading the collection owner's commen
             { minRating: 0 }, { sorting: "rating_highest" }, { sorting: "added_oldest" },
         ];
         for (const filters of personal) {
-            await expect(collections.getCollectionDetails(collectionId, "read", guest, filters)).rejects.toThrow("Sign in");
+            expect(() => collections.getCollectionDetails(collectionId, "read", guest, filters)).toThrow("Sign in");
         }
     });
 
-    it("keeps private collection authorization ahead of filtered item loading", async () => {
+    it("keeps private collection authorization ahead of filtered item loading", () => {
         dbContext.db.update(schema.collections).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.collections.id, collectionId)).run();
         const before = CollectionsRepository.getCollectionById(collectionId)!.viewCount;
-        await expect(collections.getCollectionDetails(collectionId, "read", viewer, { search: "original sentinel" }))
-            .rejects.toMatchObject({ code: "PROFILE_ACCESS_DENIED", data: { visibility: "private" } });
+        expect(() => collections.getCollectionDetails(collectionId, "read", viewer, { search: "original sentinel" }))
+            .toThrow(expect.objectContaining({ code: "PROFILE_ACCESS_DENIED", data: { visibility: "private" } }));
         expect(CollectionsRepository.getCollectionById(collectionId)!.viewCount).toBe(before);
     });
 

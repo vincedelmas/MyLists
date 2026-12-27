@@ -10,7 +10,7 @@ export const deleteOldImportsTask = defineTask({
         const container = getContainer();
         const importRepository = container.repositories.imports;
 
-        const deletedCount = await importRepository.deleteExpiredFinishedJobs();
+        const deletedCount = importRepository.deleteExpiredFinishedJobs();
         ctx.metric("imports.deleted", deletedCount);
         ctx.info(`Cleaned up ${deletedCount} expired import job${deletedCount === 1 ? "" : "s"}.`);
     },

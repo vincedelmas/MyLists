@@ -87,7 +87,7 @@ export const authRouter = {
         .handler(async ({ input: { token }, context: { container } }) => {
             const warningTokenHash = await makeSignature(token, serverEnv.BETTER_AUTH_SECRET);
 
-            const userId = await container.services.inactiveAccount.findUserIdByTokenHash(warningTokenHash);
+            const userId = container.services.inactiveAccount.findUserIdByTokenHash(warningTokenHash);
             if (!userId) return { success: false };
 
             await container.services.account.updateUserLastSeen(container.cacheManager, userId);

@@ -23,7 +23,7 @@ type DefineMediaStatsOptions<
         userId?: number;
         definition: TDefinition;
         queries: ReturnType<typeof createMediaStatsQueries<TDefinition>>;
-    }) => Promise<TSpecificStats>;
+    }) => TSpecificStats;
 };
 
 
@@ -50,7 +50,7 @@ const MEDIA_TYPES_WITHOUT_MEDIA_JOIN = new Set<MediaType>([MediaType.BOOKS, Medi
 const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinition>(definition: TDefinition) => {
     const baseDefinition: AnyServerMediaDefinition = definition;
 
-    const computeTotalTags = async (userId?: number) => {
+    const computeTotalTags = (userId?: number) => {
         const { mediaType } = baseDefinition.identity;
         const forUser = getMediaStatsUserScope(mediaTags.userId, mediaType, userId);
 
@@ -152,18 +152,19 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         });
     };
 
-    const computeRatingStats = async (userId?: number) => {
+    const computeRatingStats = (userId?: number) => {
         const { listTable } = baseDefinition.repository.tables;
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
 
-        const rows = await getDbClient()
+        const rows = getDbClient()
             .select({
                 rating: listTable.rating,
                 count: count(listTable.rating),
             }).from(listTable)
             .where(and(forUser, isNotNull(listTable.rating)))
             .groupBy(listTable.rating)
-            .orderBy(asc(listTable.rating));
+            .orderBy(asc(listTable.rating))
+            .all();
 
         const buckets = Array.from({ length: 21 }, (_, index) => {
             return {
@@ -181,12 +182,12 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         return buckets;
     };
 
-    const computeReleaseDateStats = async (userId?: number) => {
+    const computeReleaseDateStats = (userId?: number) => {
         const { mediaTable, listTable } = baseDefinition.repository.tables;
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
         const decadeExpression = sql<number>`(CAST(strftime('%Y', ${mediaTable.releaseDate}) AS INTEGER) / 10) * 10`;
 
-        const rows = await getDbClient()
+        const rows = getDbClient()
             .select({
                 name: decadeExpression,
                 value: count(mediaTable.id),
@@ -194,12 +195,13 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
             .where(and(forUser, isNotNull(mediaTable.releaseDate), sql`${mediaTable.releaseDate} GLOB '[12][0-9][0-9][0-9]-*'`))
             .groupBy(decadeExpression)
-            .orderBy(asc(decadeExpression));
+            .orderBy(asc(decadeExpression))
+            .all();
 
         return toHistogramBins(rows, (start) => start + 10);
     };
 
-    const computeTopGenresStats = async (mediaAvgRating: number | null, userId?: number) => {
+    const computeTopGenresStats = (mediaAvgRating: number | null, userId?: number) => {
         const { genreTable, listTable } = baseDefinition.repository.tables;
 
         const metricDefinition: TopAffinityDefinition = {
@@ -213,23 +215,19 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         return computeTopAffinityStats(metricDefinition, mediaAvgRating, userId);
     };
 
-    const computeAffinityStats = async (mediaAvgRating: number | null, userId?: number) => {
-        const entries = await Promise.all(
-            Object.entries(definition.statistics.affinity).map(async ([name, affinityDefinition]) => {
-                return [name, await computeTopAffinityStats(affinityDefinition, mediaAvgRating, userId)] as const;
-            }),
-        );
+    const computeAffinityStats = (mediaAvgRating: number | null, userId?: number) => {
+        const entries = Object.entries(definition.statistics.affinity).map(([name, affinityDefinition]) => {
+            return [name, computeTopAffinityStats(affinityDefinition, mediaAvgRating, userId)] as const;
+        });
 
         return Object.fromEntries(entries) as AffinityResults<TDefinition>;
     };
 
-    const calculateCommonAdvancedStats = async (mediaAvgRating: number | null, userId?: number) => {
-        const [totalTags, ratings, releaseDates, genresStats] = await Promise.all([
-            computeTotalTags(userId),
-            computeRatingStats(userId),
-            computeReleaseDateStats(userId),
-            computeTopGenresStats(mediaAvgRating, userId),
-        ]);
+    const calculateCommonAdvancedStats = (mediaAvgRating: number | null, userId?: number) => {
+        const totalTags = computeTotalTags(userId);
+        const ratings = computeRatingStats(userId);
+        const releaseDates = computeReleaseDateStats(userId);
+        const genresStats = computeTopGenresStats(mediaAvgRating, userId);
 
         return {
             ratings,
@@ -239,7 +237,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         };
     };
 
-    const computeTopAffinityStats = async (affinityDefinition: TopAffinityDefinition, mediaAvgRating: number | null, userId?: number): Promise<TopAffinity> => {
+    const computeTopAffinityStats = (affinityDefinition: TopAffinityDefinition, mediaAvgRating: number | null, userId?: number): TopAffinity => {
         const { mediaTable, listTable } = baseDefinition.repository.tables;
 
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
@@ -276,12 +274,13 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             builder.innerJoin(metricTable, eq(mediaLinkCol, metricIdCol));
         }
 
-        const results = await builder
+        const results = builder
             .where(and(forUser, isNotNull(metricNameCol), ...filters))
             .groupBy(metricNameCol)
             .having(gte(sql`COUNT(${metricNameCol})`, minRatingCount))
             .orderBy(desc(affinityExpr), asc(metricNameCol))
-            .limit(limit);
+            .limit(limit)
+            .all();
 
         return results.map((row) => ({
             name: row.name,
@@ -294,7 +293,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         }));
     };
 
-    const computeAverage = async (
+    const computeAverage = (
         expr: SQL,
         extraFilters: SQL[],
         { joinMedia = true, userId }: { joinMedia?: boolean; userId?: number } = {},
@@ -312,7 +311,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         return query.where(and(forUser, ...extraFilters)).get()?.average ?? null;
     };
 
-    const computeFixedBucketDistribution = async ({
+    const computeFixedBucketDistribution = ({
         bucketExpr,
         labelExpr,
         binWidth,
@@ -340,10 +339,11 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             ? base.innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
             : base;
 
-        const rows = await query
+        const rows = query
             .where(and(forUser, ...extraFilters))
             .groupBy(bucketExpr)
-            .orderBy(asc(bucketExpr));
+            .orderBy(asc(bucketExpr))
+            .all();
 
         return toHistogramBins(rows, (start) => start + binWidth);
     };
@@ -365,12 +365,10 @@ export const defineMediaStatistics = <
 >({ definition, calculateSpecific }: DefineMediaStatsOptions<TDefinition, TSpecificStats>) => {
     const queries = createMediaStatsQueries(definition);
 
-    async function calculateAdvancedMediaStats(mediaAvgRating: number | null, userId?: number) {
-        const [common, specific, specificAffinityStats] = await Promise.all([
-            queries.calculateCommonAdvancedStats(mediaAvgRating, userId),
-            calculateSpecific({ definition, queries, userId }),
-            queries.computeAffinityStats(mediaAvgRating, userId),
-        ]);
+    function calculateAdvancedMediaStats(mediaAvgRating: number | null, userId?: number) {
+        const common = queries.calculateCommonAdvancedStats(mediaAvgRating, userId);
+        const specific = calculateSpecific({ definition, queries, userId });
+        const specificAffinityStats = queries.computeAffinityStats(mediaAvgRating, userId);
 
         const { affinityStats: commonAffinityStats, ...commonStats } = common;
         const affinityStats: Record<string, TopAffinity> = {

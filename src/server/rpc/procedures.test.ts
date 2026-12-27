@@ -145,7 +145,7 @@ describe("profile and activated media-list authorization boundaries", () => {
         mocks.updateUserLastSeen.mockResolvedValue(undefined);
         mocks.getSession.mockResolvedValue(null);
         getUserByUsername.mockResolvedValue(targetUser);
-        decideProfile.mockResolvedValue({ allowed: true });
+        decideProfile.mockReturnValue({ allowed: true });
         mocks.getContainer.mockReturnValue({
             cacheManager: {},
             services: {
@@ -168,7 +168,7 @@ describe("profile and activated media-list authorization boundaries", () => {
     });
 
     it("blocks restricted profile content with typed PROFILE_ACCESS_DENIED error", async () => {
-        decideProfile.mockResolvedValue({ allowed: false, reason: DenialReason.PROFILE_RESTRICTED });
+        decideProfile.mockReturnValue({ allowed: false, reason: DenialReason.PROFILE_RESTRICTED });
 
         await expect(call(profileContentProcedure, { username: targetUser.name }, { context: {} }))
             .rejects.toMatchObject({ code: "PROFILE_ACCESS_DENIED", data: { visibility: "restricted" } });

@@ -17,42 +17,42 @@ const createService = (status?: SocialState) => {
 
 
 describe("AuthorizationService", () => {
-    it("allows an accepted follower to read a private profile", async () => {
+    it("allows an accepted follower to read a private profile", () => {
         const { getFollowingStatus, service } = createService(SocialState.ACCEPTED);
 
         const actor = toActor({ id: 20, role: RoleType.USER });
-        const decision = await service.decideProfile(actor, { id: 10, privacy: PrivacyType.PRIVATE });
+        const decision = service.decideProfile(actor, { id: 10, privacy: PrivacyType.PRIVATE });
 
         expect(decision.allowed).toBe(true);
         expect(getFollowingStatus).toHaveBeenCalledWith(20, 10);
     });
 
-    it("does not load a follower relationship for public profiles", async () => {
+    it("does not load a follower relationship for public profiles", () => {
         const { getFollowingStatus, service } = createService();
 
         const actor = toActor({ id: 20, role: RoleType.USER });
-        const decision = await service.decideProfile(actor, { id: 10, privacy: PrivacyType.PUBLIC });
+        const decision = service.decideProfile(actor, { id: 10, privacy: PrivacyType.PUBLIC });
 
         expect(decision.allowed).toBe(true);
         expect(getFollowingStatus).not.toHaveBeenCalled();
     });
 
-    it("denies requested and missing followers access to private profiles", async () => {
+    it("denies requested and missing followers access to private profiles", () => {
         for (const status of [SocialState.REQUESTED, undefined]) {
             const { service } = createService(status);
             const actor = toActor({ id: 20, role: RoleType.USER });
 
-            const decision = await service.decideProfile(actor, { id: 10, privacy: PrivacyType.PRIVATE });
+            const decision = service.decideProfile(actor, { id: 10, privacy: PrivacyType.PRIVATE });
 
             expect(decision.allowed).toBe(false);
         }
     });
 
-    it("does not load a relationship when the profile owner reads their profile", async () => {
+    it("does not load a relationship when the profile owner reads their profile", () => {
         const { getFollowingStatus, service } = createService();
         const owner = toActor({ id: 10, role: RoleType.USER });
 
-        const decision = await service.decideProfile(owner, { id: 10, privacy: PrivacyType.PRIVATE });
+        const decision = service.decideProfile(owner, { id: 10, privacy: PrivacyType.PRIVATE });
 
         expect(decision.allowed).toBe(true);
         expect(getFollowingStatus).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe("AuthorizationService", () => {
         }
     });
 
-    it("hydrates follower-aware collection capabilities", async () => {
+    it("hydrates follower-aware collection capabilities", () => {
         const { getFollowingStatus, service } = createService(SocialState.ACCEPTED);
         const actor = toActor({ id: 20, role: RoleType.USER });
         const collection = {
@@ -99,7 +99,7 @@ describe("AuthorizationService", () => {
             ownerPrivacy: PrivacyType.PRIVATE,
         };
 
-        const capabilities = await service.getCollectionCapabilities(actor, collection);
+        const capabilities = service.getCollectionCapabilities(actor, collection);
 
         expect(capabilities).toMatchObject({
             like: true,

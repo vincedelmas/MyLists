@@ -89,15 +89,13 @@ export const settingsRouter = {
             return { unlockedAchievements };
         }),
 
-    getProfileCustom: authedProcedure.handler(async ({ context: { container, currentUser } }) => {
+    getProfileCustom: authedProcedure.handler(({ context: { container, currentUser } }) => {
         const profileService = container.services.profile;
 
-        const [previews, settings, showContinue, showMediaOfYear] = await Promise.all([
-            profileService.resolveHighlightedMedia(currentUser.id),
-            profileService.getHighlightedMediaSettings(currentUser.id),
-            profileService.getContinueVisibility(currentUser.id),
-            profileService.getMediaOfYearVisibility(currentUser.id),
-        ]);
+        const previews = profileService.resolveHighlightedMedia(currentUser.id);
+        const settings = profileService.getHighlightedMediaSettings(currentUser.id);
+        const showContinue = profileService.getContinueVisibility(currentUser.id);
+        const showMediaOfYear = profileService.getMediaOfYearVisibility(currentUser.id);
 
         return { previews, settings: { ...settings, showContinue, showMediaOfYear } };
     }),
@@ -120,10 +118,8 @@ export const settingsRouter = {
             return container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id);
         }),
 
-    exportAllJson: authedProcedure.handler(async ({ context: { container, currentUser } }) => {
-        const lists = await Promise.all(
-            ALL_MEDIA_TYPES.map((mediaType) => container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id)),
-        );
+    exportAllJson: authedProcedure.handler(({ context: { container, currentUser } }) => {
+        const lists = ALL_MEDIA_TYPES.map((mediaType) => container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id));
 
         return formatMyListsJsonExport(lists.flat());
     }),

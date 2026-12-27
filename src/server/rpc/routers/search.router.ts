@@ -67,7 +67,7 @@ export const searchRouter = {
 
             return {
                 ...searchResults,
-                data: await enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, searchResults.data),
+                data: enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, searchResults.data),
             };
         }),
 };

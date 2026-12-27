@@ -64,7 +64,7 @@ export function createTvRepository(definition: TvDefinition) {
         });
     }
 
-    async function exportMediaList(userId: number) {
+    function exportMediaList(userId: number) {
         const { mediaTable, listTable, seasonStateTable, epsPerSeasonTable } = repoDefinition.tables;
 
         return getDbClient()
@@ -220,7 +220,7 @@ export function createTvRepository(definition: TvDefinition) {
             .orderBy(asc(mediaTable.nextEpisodeToAir));
     }
 
-    async function getReleaseCalendarMedia(userId: number, { startDate, endDate }: ReleaseCalendarRange): Promise<ReleaseCalendarItem[]> {
+    function getReleaseCalendarMedia(userId: number, { startDate, endDate }: ReleaseCalendarRange): ReleaseCalendarItem[] {
         const { mediaTable, listTable } = repoDefinition.tables;
 
         return getDbClient()
@@ -243,7 +243,8 @@ export function createTvRepository(definition: TvDefinition) {
                 gte(mediaTable.nextEpisodeToAir, sql`date('now')`),
                 notInArray(listTable.status, [Status.DROPPED, Status.RANDOM]),
             ))
-            .orderBy(asc(mediaTable.nextEpisodeToAir), asc(mediaTable.name));
+            .orderBy(asc(mediaTable.nextEpisodeToAir), asc(mediaTable.name))
+            .all();
     }
 
     function addMediaToUserList(userId: number, media: TvType, newStatus: Status) {

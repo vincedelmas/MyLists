@@ -12,8 +12,8 @@ export class FeatureVotesService {
     ) {
     }
 
-    async getFeatureVotes(userId?: number) {
-        const { features, voteAgg, userVotes } = await this.repository.getFeatureVotesData(userId);
+    getFeatureVotes(userId?: number) {
+        const { features, voteAgg, userVotes } = this.repository.getFeatureVotesData(userId);
 
         const votesByFeature = new Map<number, number>();
         const userVoteIds = new Set(userVotes.map((vote) => vote.featureId));

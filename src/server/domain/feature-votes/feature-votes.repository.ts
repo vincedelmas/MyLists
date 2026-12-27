@@ -5,36 +5,37 @@ import {featureRequests, featureVotes, user} from "@/server/database/schema";
 
 
 export class FeatureVotesRepository {
-    static async getFeatureVotesData(userId?: number) {
+    static getFeatureVotesData(userId?: number) {
         const db = getDbClient();
 
-        const [features, voteAgg] = await Promise.all([
-            db.select({
-                author: {
-                    id: user.id,
-                    name: user.name,
-                    image: user.image,
-                },
-                ...getTableColumns(featureRequests),
-            })
-                .from(featureRequests)
-                .leftJoin(user, eq(featureRequests.createdBy, user.id))
-                .orderBy(desc(featureRequests.createdAt)),
-            db.select({
-                totalVotes: count(),
-                featureId: featureVotes.featureId,
-            })
-                .from(featureVotes)
-                .groupBy(featureVotes.featureId),
-        ]);
+        const features = db.select({
+            author: {
+                id: user.id,
+                name: user.name,
+                image: user.image,
+            },
+            ...getTableColumns(featureRequests),
+        })
+            .from(featureRequests)
+            .leftJoin(user, eq(featureRequests.createdBy, user.id))
+            .orderBy(desc(featureRequests.createdAt))
+            .all();
 
-        let userVotes: { featureId: number }[] = [];
-        if (userId) {
-            userVotes = await db
+        const voteAgg = db.select({
+            totalVotes: count(),
+            featureId: featureVotes.featureId,
+        })
+            .from(featureVotes)
+            .groupBy(featureVotes.featureId)
+            .all();
+
+        const userVotes = userId
+            ? db
                 .select({ featureId: featureVotes.featureId })
                 .from(featureVotes)
-                .where(eq(featureVotes.userId, userId));
-        }
+                .where(eq(featureVotes.userId, userId))
+                .all()
+            : [];
 
         return { features, voteAgg, userVotes };
     }

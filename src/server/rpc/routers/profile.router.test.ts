@@ -59,8 +59,8 @@ beforeEach(() => {
         user: { id: "20", name: "viewer", role: RoleType.USER, ratingSystem: "score" },
     });
     mocks.getUserByUsername.mockResolvedValue(targetUser);
-    mocks.decideProfile.mockResolvedValue({ allowed: true });
-    mocks.getCollections.mockResolvedValue([]);
+    mocks.decideProfile.mockReturnValue({ allowed: true });
+    mocks.getCollections.mockReturnValue([]);
     mocks.getPinned.mockReturnValue([]);
     mocks.getSummaries.mockReturnValue(new Map());
 });
@@ -80,7 +80,7 @@ describe("profile pins endpoints", () => {
         const view = { id: 1, profilePosition: 3, spec: { version: 1, title: "Dynamic", mediaTypes: "all", filters: {}, sort: { field: "addedAt", direction: "asc" }, display: "grid" } };
         const collection = { id: 2, title: "Public collection", privacy: PrivacyType.PUBLIC, profilePosition: 1, itemsCount: 2, previews: [] };
         const preview = { total: 3 };
-        mocks.getCollections.mockResolvedValue([collection]);
+        mocks.getCollections.mockReturnValue([collection]);
         mocks.getPinned.mockReturnValue([view]);
         mocks.getSummaries.mockReturnValue(new Map([[view.id, preview]]));
 

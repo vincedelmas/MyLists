@@ -45,8 +45,8 @@ export function createTvService(repository: TvRepository, definition: TvDefiniti
         return repository.getMediaEpsPerSeason(mediaId);
     }
 
-    async function exportMediaList(userId: number) {
-        const rows = await repository.exportMediaList(userId);
+    function exportMediaList(userId: number) {
+        const rows = repository.exportMediaList(userId);
         return formatMyListsExportItems(rows, identity.mediaType, definition.ingestion.externalApiSource);
     }
 

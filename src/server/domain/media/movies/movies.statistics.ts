@@ -9,7 +9,7 @@ export const createMoviesStatistics = (definition: MovieServerDefinition = movie
     const { mediaTable, listTable } = definition.repository.tables;
     const durationFilters = [ne(listTable.status, Status.PLANNED), isNotNull(mediaTable.duration)];
 
-    const computeBudgetRevenue = async (userId?: number) => {
+    const computeBudgetRevenue = (userId?: number) => {
         const forUser = getMediaStatsUserScope(listTable.userId, definition.identity.mediaType, userId);
 
         const data = getDbClient()
@@ -30,17 +30,15 @@ export const createMoviesStatistics = (definition: MovieServerDefinition = movie
 
     return defineMediaStatistics({
         definition,
-        calculateSpecific: async ({ queries, userId }) => {
-            const [budgetRevenue, avgDuration, durationDistrib] = await Promise.all([
-                computeBudgetRevenue(userId),
-                queries.computeAverage(sql`${mediaTable.duration}`, durationFilters, { userId }),
-                queries.computeFixedBucketDistribution({
-                    userId,
-                    binWidth: 30,
-                    extraFilters: durationFilters,
-                    bucketExpr: sql<number>`floor(${mediaTable.duration} / 30.0) * 30`,
-                }),
-            ]);
+        calculateSpecific: ({ queries, userId }) => {
+            const budgetRevenue = computeBudgetRevenue(userId);
+            const avgDuration = queries.computeAverage(sql`${mediaTable.duration}`, durationFilters, { userId });
+            const durationDistrib = queries.computeFixedBucketDistribution({
+                userId,
+                binWidth: 30,
+                extraFilters: durationFilters,
+                bucketExpr: sql<number>`floor(${mediaTable.duration} / 30.0) * 30`,
+            });
 
             return { ...budgetRevenue, avgDuration, durationDistrib };
         },

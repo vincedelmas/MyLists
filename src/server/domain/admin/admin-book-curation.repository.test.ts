@@ -100,7 +100,7 @@ describe("AdminBookCurationRepository", () => {
         });
 
         // Only book #10 actually changed (book #20 synopsis was already null -> null), so 1 direct edit is logged
-        const editsInbox = await AdminBookCurationRepository.getBookCurationInbox({ view: "edits" });
+        const editsInbox = AdminBookCurationRepository.getBookCurationInbox({ view: "edits" });
         expect(editsInbox).toMatchObject({
             kind: "edits",
             total: 1,
@@ -167,7 +167,7 @@ describe("AdminBookCurationRepository", () => {
         ]);
 
         // Book merges tab
-        const bookMerges = await AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
+        const bookMerges = AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
         expect(bookMerges).toMatchObject({
             kind: "book-merges",
             total: 1,
@@ -177,7 +177,7 @@ describe("AdminBookCurationRepository", () => {
         });
 
         // Author merges tab hydrates live book counts
-        const authorMerges = await AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
+        const authorMerges = AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
         expect(authorMerges).toMatchObject({
             kind: "author-merges",
             total: 1,
@@ -212,11 +212,11 @@ describe("AdminBookCurationRepository", () => {
             updatedBooksCount: 3,
         });
 
-        const afterAuthorMerge = await AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
+        const afterAuthorMerge = AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
         expect(afterAuthorMerge).toMatchObject({ total: 0, pendingAuthorMergesCount: 0, items: [] });
 
         // Catalog search shows normalized author
-        const catalog = await AdminBookCurationRepository.getBookCurationInbox({ view: "catalog", search: "#30" });
+        const catalog = AdminBookCurationRepository.getBookCurationInbox({ view: "catalog", search: "#30" });
         expect(catalog).toMatchObject({
             kind: "catalog",
             total: 1,
@@ -554,7 +554,7 @@ describe("AdminBookCurationRepository", () => {
 
         AdminBookCurationRepository.mergeBooks(10, [20, 30]);
 
-        const remaining = await AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
+        const remaining = AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
         expect(remaining).toMatchObject({
             kind: "book-merges",
             total: 1,

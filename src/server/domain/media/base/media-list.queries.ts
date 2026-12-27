@@ -61,7 +61,7 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
             return searchMediaMetadataFilterOptions(definition, { mediaIds: getUserMediaIdsSql(userId), userId }, field, query);
         },
 
-        async getUserFavorites(userId: number, limit = 7) {
+        getUserFavorites(userId: number, limit = 7) {
             return getDbClient()
                 .select({
                     mediaId: mediaTable.id,
@@ -72,10 +72,11 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                 }).from(listTable)
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(and(eq(listTable.userId, userId), eq(listTable.favorite, true)))
-                .limit(limit);
+                .limit(limit)
+                .all();
         },
 
-        async searchUserListByName(userId: number, query: string, limit = 10) {
+        searchUserListByName(userId: number, query: string, limit = 10) {
             const titleColumn = listTable.customTitle ?? mediaTable.name;
 
             return getDbClient()
@@ -89,7 +90,8 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(and(eq(listTable.userId, userId), getMediaNameSearchCondition(mediaTable, query, listTable.customTitle)))
                 .orderBy(asc(titleColumn))
-                .limit(limit);
+                .limit(limit)
+                .all();
         },
 
         async getMediaList(currentUserId: number | undefined, userId: number, args: MediaListArgs): Promise<MediaListData<InferSelectModel<TDef["repository"]["tables"]["listTable"]>>> {

@@ -28,24 +28,22 @@ describe("notifications", () => {
 
     afterEach(() => sqlite.close());
 
-    it.each([MediaType.MOVIES, MediaType.SERIES, MediaType.GAMES])("avoids duplicates from overlapping %s runs and preserves new releases", async (mediaType) => {
+    it.each([MediaType.MOVIES, MediaType.SERIES, MediaType.GAMES])("avoids duplicates from overlapping %s runs and preserves new releases", (mediaType) => {
         const release = {
             userId: 1, mediaId: 1, mediaName: "Media", imageCover: "cover.jpg", status: Status.PLANNED,
             date: "2026-09-10", seasonToAir: 1, episodeToAir: 1, lastEpisode: 8,
         };
 
-        await Promise.all([
-            service.createMediaNotifications(mediaType, [release]),
-            service.createMediaNotifications(mediaType, [release]),
-        ]);
+        service.createMediaNotifications(mediaType, [release]);
+        service.createMediaNotifications(mediaType, [release]);
         expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(1);
 
-        await service.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
+        service.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
         expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
 
         // SQLite timestamps have second precision; multiple releases can share a timestamp.
         context.db.update(schema.mediaNotifications).set({ createdAt: "2026-09-07 12:00:00" }).run();
-        await service.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
+        service.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
         expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
     });
 });

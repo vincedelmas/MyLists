@@ -15,7 +15,7 @@ import {
 } from "@/server/rpc/procedures";
 
 
-const getPaginatedSocialList = async (
+const getPaginatedSocialList = (
     container: AppContainer,
     kind: "followers" | "follows",
     currentUserId: number | undefined,
@@ -23,7 +23,7 @@ const getPaginatedSocialList = async (
     requestedPage?: number,
 ) => {
     const socialService = container.services.social;
-    const counts = await socialService.getFollowCount(userId);
+    const counts = socialService.getFollowCount(userId);
     const totalItems = kind === "followers" ? counts.followersCount : counts.followsCount;
 
     const perPage = 24;
@@ -32,8 +32,8 @@ const getPaginatedSocialList = async (
     const offset = (page - 1) * perPage;
 
     const users = kind === "followers"
-        ? (await socialService.getUserFollowers(currentUserId, userId, perPage, offset)).followers
-        : (await socialService.getUserFollows(currentUserId, userId, perPage, offset)).follows;
+        ? socialService.getUserFollowers(currentUserId, userId, perPage, offset).followers
+        : socialService.getUserFollows(currentUserId, userId, perPage, offset).follows;
 
     return {
         users,
@@ -46,10 +46,10 @@ export const profileRouter = {
     getHeader: mediaPublicProcedure
         .input(usernameParamSchema)
         .use(profilePreviewMiddleware)
-        .handler(async ({ context: { container, currentUser, targetUser } }) => {
+        .handler(({ context: { container, currentUser, targetUser } }) => {
             const socialService = container.services.social;
 
-            const { followersCount, followsCount } = await socialService.getFollowCount(targetUser.id);
+            const { followersCount, followsCount } = socialService.getFollowCount(targetUser.id);
             const followStatus = currentUser && socialService.getFollowingStatus(currentUser.id, targetUser.id);
 
             return {
@@ -75,7 +75,7 @@ export const profileRouter = {
             };
         }),
 
-    getRandomPublic: publicProcedure.handler(async ({ context: { container } }) => {
+    getRandomPublic: publicProcedure.handler(({ context: { container } }) => {
         return container.services.profile.getRandomPublicProfile();
     }),
 
@@ -94,20 +94,15 @@ export const profileRouter = {
                 await profileService.incrementProfileView(container.cacheManager, currentUser.id, targetUserId);
             }
 
-            const showMediaOfYear = await profileService.getMediaOfYearVisibility(targetUserId);
+            const showMediaOfYear = profileService.getMediaOfYearVisibility(targetUserId);
 
-            const [
-                { followsCount }, userFollows, followsUpdates, highlightedMedia,
-                showContinue, mediaOfYear, pinnedAchievements,
-            ] = await Promise.all([
-                socialService.getFollowCount(targetUserId),
-                socialService.getUserFollows(undefined, targetUserId),
-                updateHistoryService.getFollowsUpdates(targetUserId, toActor(currentUser)),
-                profileService.resolveHighlightedMedia(targetUserId),
-                profileService.getContinueVisibility(targetUserId),
-                showMediaOfYear ? mediaOfYearService.getLatestYearForProfile(targetUserId) : Promise.resolve(null),
-                profileService.getPinnedAchievements(targetUserId),
-            ]);
+            const { followsCount } = socialService.getFollowCount(targetUserId);
+            const userFollows = socialService.getUserFollows(undefined, targetUserId);
+            const followsUpdates = updateHistoryService.getFollowsUpdates(targetUserId, toActor(currentUser));
+            const highlightedMedia = profileService.resolveHighlightedMedia(targetUserId);
+            const showContinue = profileService.getContinueVisibility(targetUserId);
+            const mediaOfYear = showMediaOfYear ? mediaOfYearService.getLatestYearForProfile(targetUserId) : null;
+            const pinnedAchievements = profileService.getPinnedAchievements(targetUserId);
 
             const achievements = achievementsService.getProfileShowcase(targetUserId, pinnedAchievements);
 
@@ -142,11 +137,9 @@ export const profileRouter = {
     getSummary: mediaPublicProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(async ({ context: { container, user } }) => {
-            const [mediaGlobalSummary, perMediaSummary] = await Promise.all([
-                container.services.stats.userPreComputedStatsSummary(user.id),
-                container.services.stats.userPerMediaSummaryStats(user.id),
-            ]);
+        .handler(({ context: { container, user } }) => {
+            const mediaGlobalSummary = container.services.stats.userPreComputedStatsSummary(user.id);
+            const perMediaSummary = container.services.stats.userPerMediaSummaryStats(user.id);
 
             return {
                 perMediaSummary,
@@ -198,12 +191,12 @@ export const profileRouter = {
     getPins: mediaPublicProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(async ({ context: { container, user, currentUser, mcpAccess }, errors }) => {
+        .handler(({ context: { container, user, currentUser, mcpAccess }, errors }) => {
             if (mcpAccess) {
                 throw errors.BAD_REQUEST({ message: "Profile pins are available on the website." });
             }
 
-            const collections = await container.services.collections.getUserCollections(user.id, toActor(currentUser), undefined, true);
+            const collections = container.services.collections.getUserCollections(user.id, toActor(currentUser), undefined, true);
 
             const views = dynamicListsRepository.getPinned(user.id);
             const summaries = getDynamicListSummaries(user.id, views, { includeCovers: false });

@@ -64,7 +64,7 @@ export class AdminAnalyticsRepository {
         return results.map((row) => ({ month: row.month, users: Number(row.users) }));
     }
 
-    static async getCollectionsOverview() {
+    static getCollectionsOverview() {
         const currentMonthStart = sql`datetime('now', 'start of month')`;
         const previousMonthStart = sql`datetime('now', '-1 month', 'start of month')`;
 
@@ -117,7 +117,7 @@ export class AdminAnalyticsRepository {
         };
     }
 
-    static async getListsCreatedPerMonth() {
+    static getListsCreatedPerMonth() {
         const results = getDbClient()
             .all<{ month: string; collections: number; dynamicLists: number }>(sql`
                 SELECT 
@@ -147,7 +147,7 @@ export class AdminAnalyticsRepository {
         }));
     }
 
-    static async getDynamicListsOverview() {
+    static getDynamicListsOverview() {
         const result = getDbClient().select({
             total: count(),
             uniqueOwners: countDistinct(dynamicLists.userId),
@@ -170,7 +170,7 @@ export class AdminAnalyticsRepository {
         };
     }
 
-    static async getPaginatedDynamicLists(data: SearchType) {
+    static getPaginatedDynamicLists(data: SearchType) {
         const search = data.search?.trim();
         const title = sql<string>`json_extract(${dynamicLists.spec}, '$.title')`;
 
@@ -204,7 +204,7 @@ export class AdminAnalyticsRepository {
                     .where(where)
                     .get()!.count;
             },
-            getItems: async ({ limit, offset }) => {
+            getItems: ({ limit, offset }) => {
                 const rows = getDbClient()
                     .select({
                         id: dynamicLists.id,
@@ -233,7 +233,7 @@ export class AdminAnalyticsRepository {
         });
     }
 
-    static async getPaginatedCollections(data: SearchType) {
+    static getPaginatedCollections(data: SearchType) {
         const sortDesc = data.sortDesc ?? true;
         const search = data.search?.trim() ?? "";
 
@@ -259,7 +259,7 @@ export class AdminAnalyticsRepository {
             page: data.page,
             defaultPerPage: 12,
             perPage: data.perPage,
-            getTotal: async () => {
+            getTotal: () => {
                 return getDbClient()
                     .select({ count: count() })
                     .from(collections)
@@ -289,7 +289,8 @@ export class AdminAnalyticsRepository {
                     .where(searchCondition)
                     .orderBy(sortDesc ? desc(orderColumn) : asc(orderColumn))
                     .offset(offset)
-                    .limit(limit);
+                    .limit(limit)
+                    .all();
             },
         });
     }

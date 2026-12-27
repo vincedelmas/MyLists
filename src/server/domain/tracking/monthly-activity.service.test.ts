@@ -39,15 +39,15 @@ describe("MonthlyActivityService visibility", () => {
     };
     const service = new MonthlyActivityService(repository as any, { get: vi.fn() } as any);
 
-    it("rejects hidden activity requests from non-owners", async () => {
-        await expect(service.getMonthlyActivity(1, filters, false)).rejects.toThrow(
+    it("rejects hidden activity requests from non-owners", () => {
+        expect(() => service.getMonthlyActivity(1, filters, false)).toThrow(
             "Hidden activity is only available to the profile owner",
         );
         expect(repository.getPaginatedMonthlyActivities).not.toHaveBeenCalled();
     });
 
-    it("allows the profile owner to inspect hidden activity", async () => {
-        await expect(service.getMonthlyActivity(1, filters, true)).resolves.toMatchObject({ items: [], total: 0 });
+    it("allows the profile owner to inspect hidden activity", () => {
+        expect(service.getMonthlyActivity(1, filters, true)).toMatchObject({ items: [], total: 0 });
         expect(repository.getPaginatedYearlyActivities).toHaveBeenCalled();
         expect(repository.getPaginatedMonthlyActivities).not.toHaveBeenCalled();
     });
@@ -55,7 +55,7 @@ describe("MonthlyActivityService visibility", () => {
 
 
 describe("MonthlyActivityService yearly consolidation", () => {
-    it("returns aggregate card totals and converted month occurrences", async () => {
+    it("returns aggregate card totals and converted month occurrences", () => {
         const latestOccurrence = {
             id: 2,
             userId: 1,
@@ -106,7 +106,7 @@ describe("MonthlyActivityService yearly consolidation", () => {
         };
         const service = new MonthlyActivityService(repository as any, { get: () => monthlyActivity } as any);
 
-        const result = await service.getMonthlyActivity(1, {
+        const result = service.getMonthlyActivity(1, {
             year: 2026,
             month: 1,
             page: 1,

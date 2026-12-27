@@ -20,7 +20,7 @@ export class ImportService {
     ) {
     }
 
-    async claimNextQueuedJob() {
+    claimNextQueuedJob() {
         return this.repository.claimNextQueuedJob();
     }
 
@@ -28,11 +28,11 @@ export class ImportService {
         return withTransaction(() => this.repository.requeueInterruptedJobs());
     }
 
-    async finalizeProcessingJob(jobId: number) {
+    finalizeProcessingJob(jobId: number) {
         return this.repository.finalizeProcessingJob(jobId);
     }
 
-    async markProcessingJobFailed(jobId: number, error: string) {
+    markProcessingJobFailed(jobId: number, error: string) {
         return withTransaction(() => this.repository.markProcessingJobFailed(jobId, error));
     }
 
@@ -40,11 +40,11 @@ export class ImportService {
         return withTransaction(() => this.repository.pauseProcessingJob(jobId, error, retryAt));
     }
 
-    async markItemsProcessing(jobId: number, itemIds: number[]) {
+    markItemsProcessing(jobId: number, itemIds: number[]) {
         return this.repository.markItemsProcessing(jobId, itemIds);
     }
 
-    async applyItemOutcomes(jobId: number, outcomes: ImportItemOutcome[]) {
+    applyItemOutcomes(jobId: number, outcomes: ImportItemOutcome[]) {
         const appliedItems: { id: number; status: ImportItemStatus }[] = [];
 
         for (let offset = 0; offset < outcomes.length; offset += OUTCOME_BATCH_SIZE) {
@@ -84,8 +84,8 @@ export class ImportService {
         return appliedItems;
     }
 
-    async getQueuedItemsByMediaType(jobId: number) {
-        const items = await this.repository.getQueuedItemsForProcessingJob(jobId);
+    getQueuedItemsByMediaType(jobId: number) {
+        const items = this.repository.getQueuedItemsForProcessingJob(jobId);
         const groups = new Map<ImportMediaType, ImportItemsSelect[]>();
 
         for (const item of items) {
@@ -101,46 +101,46 @@ export class ImportService {
         return groups;
     }
 
-    private async withQueuePosition(job: NonNullable<Awaited<ReturnType<typeof ImportRepository.findJobForUser>>>) {
+    private withQueuePosition(job: NonNullable<ReturnType<typeof ImportRepository.findJobForUser>>) {
         let jobsAhead: number | null = null;
         if (job.status === ImportJobStatus.PROCESSING) {
             jobsAhead = 0;
         }
         else if (job.status === ImportJobStatus.QUEUED && !job.nextAttemptAt) {
-            jobsAhead = await this.repository.countJobsAhead(job);
+            jobsAhead = this.repository.countJobsAhead(job);
         }
 
         return { job, jobsAhead };
     }
 
-    async getImportJob(userId: number, jobId: number) {
-        const job = await this.repository.findJobForUser(jobId, userId);
+    getImportJob(userId: number, jobId: number) {
+        const job = this.repository.findJobForUser(jobId, userId);
         if (!job) throw rpcErrors.NOT_FOUND();
 
         return this.withQueuePosition(job);
     }
 
-    async getAllUserJobs(userId: number) {
-        const jobs = await this.repository.getAllUserJobs(userId);
-        return Promise.all(jobs.map(async (job) => this.withQueuePosition(job)));
+    getAllUserJobs(userId: number) {
+        const jobs = this.repository.getAllUserJobs(userId);
+        return jobs.map((job) => this.withQueuePosition(job));
     }
 
-    async getJobItems(
+    getJobItems(
         userId: number,
         jobId: number,
         options: { page?: number; perPage?: number; filter?: ImportItemsFilter; search?: string } = {},
     ) {
-        const job = await this.repository.findJobForUser(jobId, userId);
+        const job = this.repository.findJobForUser(jobId, userId);
         if (!job) throw rpcErrors.NOT_FOUND();
 
         return this.repository.getJobItems(job.id, options);
     }
 
-    async getUnresolvedItem(userId: number, jobId: number, itemId: number) {
-        const job = await this.repository.findJobForUser(jobId, userId);
+    getUnresolvedItem(userId: number, jobId: number, itemId: number) {
+        const job = this.repository.findJobForUser(jobId, userId);
         if (!job) throw rpcErrors.NOT_FOUND();
 
-        const item = await this.repository.findItemForJob(job.id, itemId);
+        const item = this.repository.findItemForJob(job.id, itemId);
         if (!item) throw rpcErrors.NOT_FOUND();
 
         if (item.status !== ImportItemStatus.SKIPPED && item.status !== ImportItemStatus.FAILED) {
@@ -170,11 +170,11 @@ export class ImportService {
         return this.repository.getJobItems(jobId, { page, perPage, filter: "issues" });
     }
 
-    async deleteImportJob(userId: number, jobId: number) {
-        const deletedJob = await this.repository.deleteQueuedOrTerminalJob(jobId, userId);
+    deleteImportJob(userId: number, jobId: number) {
+        const deletedJob = this.repository.deleteQueuedOrTerminalJob(jobId, userId);
         if (deletedJob) return deletedJob;
 
-        const job = await this.repository.findJobForUser(jobId, userId);
+        const job = this.repository.findJobForUser(jobId, userId);
         if (!job) throw rpcErrors.NOT_FOUND();
 
         if (job.status === ImportJobStatus.PROCESSING) {
@@ -184,8 +184,8 @@ export class ImportService {
         throw rpcErrors.BAD_REQUEST({ message: "Only queued or finished import jobs can be deleted." });
     }
 
-    async createImportJob(userId: number, contents: string) {
-        const activeJob = await this.repository.findActiveJobForUser(userId);
+    createImportJob(userId: number, contents: string) {
+        const activeJob = this.repository.findActiveJobForUser(userId);
         if (activeJob) throw rpcErrors.BAD_REQUEST({ message: ACTIVE_IMPORT_ERROR });
 
         let parsed: ParsedImport | string;

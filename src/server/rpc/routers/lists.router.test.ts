@@ -87,7 +87,7 @@ beforeEach(() => {
     mocks.getUserByUsername.mockImplementation(() => mocks.owner);
     mocks.getAllViews.mockReturnValue([view]);
     mocks.getSummary.mockReturnValue(preview);
-    mocks.getCollections.mockResolvedValue(collectionResults);
+    mocks.getCollections.mockReturnValue(collectionResults);
     mocks.getContainer.mockReturnValue({
         cacheManager: {},
         services: {

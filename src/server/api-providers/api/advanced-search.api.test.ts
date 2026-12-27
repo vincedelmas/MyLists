@@ -45,20 +45,20 @@ describe("advanced provider searches", () => {
         envMocks.serverEnv.THEMOVIEDB_API_KEY = "tmdb-key";
         httpMocks.call.mockReset();
         httpMocks.createApiHttpClient.mockReset();
-        httpMocks.createApiHttpClient.mockResolvedValue({ call: httpMocks.call });
+        httpMocks.createApiHttpClient.mockReturnValue({ call: httpMocks.call });
         httpMocks.call.mockResolvedValue({
             json: vi.fn().mockResolvedValue({ results: [], total_pages: 1, total_results: 0 }),
         });
         containerMocks.cacheGet.mockReset();
         containerMocks.cacheGet.mockResolvedValue("cached-igdb-token");
         containerMocks.getContainer.mockReset();
-        containerMocks.getContainer.mockResolvedValue({
+        containerMocks.getContainer.mockReturnValue({
             cacheManager: { get: containerMocks.cacheGet },
         });
     });
 
     it("builds one fielded Google Books request from the submitted form", async () => {
-        const api = await createGBooksApi();
+        const api = createGBooksApi();
         await api.search("The Dispossessed", 2, {
             provider: ApiProviderType.BOOKS,
             author: "Ursula K. Le Guin",
@@ -84,7 +84,7 @@ describe("advanced provider searches", () => {
 
     it("requires a Google Books key for searches and details without preventing application startup", async () => {
         envMocks.serverEnv.GOOGLE_BOOKS_API_KEY = undefined;
-        const api = await createGBooksApi();
+        const api = createGBooksApi();
         await expect(api.search("Dune")).rejects.toMatchObject({ details: { kind: "access", reason: "missingApiKey" } });
         await expect(api.getBooksDetails("volume-id")).rejects.toMatchObject({ details: { kind: "access" } });
         expect(httpMocks.call).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe("advanced provider searches", () => {
 
     it("reports missing TMDB credentials as a provider access failure before sending a request", async () => {
         envMocks.serverEnv.THEMOVIEDB_API_KEY = undefined;
-        const api = await createTmdbApi();
+        const api = createTmdbApi();
         await expect(api.getMovieDetails(1)).rejects.toMatchObject({
             details: { provider: "tmdb-API", kind: "access", reason: "missingCredentials" },
         });
@@ -101,7 +101,7 @@ describe("advanced provider searches", () => {
 
     it("reports missing IGDB credentials as a provider access failure before requesting a token", async () => {
         envMocks.serverEnv.IGDB_CLIENT_ID = undefined;
-        const api = await createIgdbApi();
+        const api = createIgdbApi();
         await expect(api.search("Final Fantasy")).rejects.toMatchObject({
             details: { provider: "igdb-API", kind: "access", reason: "missingCredentials" },
         });
@@ -110,7 +110,7 @@ describe("advanced provider searches", () => {
 
     it("uses IGDB array-membership filters for platform and genre", async () => {
         httpMocks.call.mockResolvedValue({ json: vi.fn().mockResolvedValue([]) });
-        const api = await createIgdbApi();
+        const api = createIgdbApi();
         await api.search("Final Fantasy", 1, {
             provider: ApiProviderType.IGDB,
             platformId: 167,

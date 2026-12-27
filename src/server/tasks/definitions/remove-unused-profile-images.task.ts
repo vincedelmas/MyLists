@@ -12,7 +12,7 @@ export const removeUnusedProfileImagesTask = defineTask({
         dryRun: z.boolean().optional().describe("Log files to delete without actually deleting"),
     }),
     handler: async (ctx, input) => {
-        const { profile: profileService } = (await getContainer()).services;
+        const { profile: profileService } = getContainer().services;
         const baseUploadsLocation = serverEnv.BASE_UPLOADS_LOCATION;
 
         const cleanupSteps = [

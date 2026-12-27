@@ -1,8 +1,8 @@
 import {serverEnv} from "@/server/env";
 import type {BookAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {GBooksDetails, GBooksSearchResults, SearchData} from "@/shared/types/provider.types";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
+import {GBooksDetails, GBooksSearchResults, SearchData} from "@/shared/types/provider.types";
 
 
 type GBooksApiConfig = ApiClientConfig & {
@@ -32,9 +32,9 @@ const getApiKey = () => {
 };
 
 
-export const createGBooksApi = async () => {
+export const createGBooksApi = () => {
     const config = createConfig();
-    const http = await createApiHttpClient(config);
+    const http = createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
 
     return {
@@ -89,4 +89,4 @@ const toFieldQuery = (field: string, value?: string) => {
 };
 
 
-export type GBooksApi = Awaited<ReturnType<typeof createGBooksApi>>;
+export type GBooksApi = ReturnType<typeof createGBooksApi>;

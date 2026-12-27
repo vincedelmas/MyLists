@@ -32,7 +32,7 @@ vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/core/container", () => ({
-    getContainer: async () => ({
+    getContainer: () => ({
         cacheManager: {},
         services: {
             account: {

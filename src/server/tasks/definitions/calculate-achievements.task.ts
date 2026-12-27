@@ -1,7 +1,7 @@
 import * as z from "zod";
-import {AchievementCategory} from "@/shared/utils/enums";
 import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
+import {AchievementCategory} from "@/shared/utils/enums";
 import {getPlatformStatsCacheKey} from "@/server/core/cache/cache-keys";
 
 
@@ -12,7 +12,7 @@ export const calculateAchievementsTask = defineTask({
         categories: z.array(z.enum(AchievementCategory)).optional().describe("Categories to calculate (all if omitted)"),
     }),
     handler: async (ctx, input) => {
-        const container = await getContainer();
+        const container = getContainer();
         const achievementsService = container.services.achievements;
 
         await ctx.step("seed-achievements", async () => {

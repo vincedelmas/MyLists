@@ -1,16 +1,12 @@
-import {DenialReason, type MediaType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
 import {getContainer} from "@/server/core/container";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {McpAccess} from "@/server/mcp/tool-context";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {DenialReason, type MediaType} from "@/shared/utils/enums";
 import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
 
 
-export const resolveDynamicListAccess = async (
-    id: number,
-    currentUser?: Parameters<typeof toActor>[0],
-    mcpAccess?: McpAccess,
-) => {
+export const resolveDynamicListAccess = async (id: number, currentUser?: Parameters<typeof toActor>[0], mcpAccess?: McpAccess) => {
     if (mcpAccess) {
         return {
             isOwner: true,
@@ -26,7 +22,7 @@ export const resolveDynamicListAccess = async (
     const isOwner = currentUser?.id === owner.id;
 
     if (!isOwner) {
-        const container = await getContainer();
+        const container = getContainer();
         const decision = await container.services.authorization.decideProfile(toActor(currentUser), owner);
 
         if (!decision.allowed) {

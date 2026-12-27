@@ -16,11 +16,12 @@ export const recordProviderCall = async (consumeKey: string, params: RecordCallP
     if (!serverEnv.REDIS_ENABLED) return;
 
     try {
-        const redis = await getRedisConnection();
 
         const calledAtMs = Date.now();
-        const durationMs = Math.max(0, calledAtMs - params.startedAt);
+        const redis = getRedisConnection();
         const bucketStartMs = Math.floor(calledAtMs / 60_000) * 60_000;
+
+        const durationMs = Math.max(0, calledAtMs - params.startedAt);
         const rollupKey = getRollupKey(bucketStartMs, consumeKey);
 
         await redis
@@ -41,7 +42,7 @@ export const recordProviderCall = async (consumeKey: string, params: RecordCallP
 export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
     if (!serverEnv.REDIS_ENABLED) return { flushed: 0 };
 
-    const redis = await getRedisConnection();
+    const redis = getRedisConnection();
     const cutOff = cutoffMinuteMs ?? (Math.floor(Date.now() / 60_000) * 60_000) - 60_000;
 
     let flushed = 0;
@@ -58,9 +59,7 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
 
         const lockKey = `api-monitor:rollups:lock:${member}`;
         const lockAcquired = await redis.set(lockKey, "1", "EX", 120, "NX");
-        if (lockAcquired !== "OK") {
-            continue;
-        }
+        if (lockAcquired !== "OK") continue;
 
         const rollupKey = getRollupKey(bucketStartMs, provider);
 

@@ -31,9 +31,10 @@ const createConfig = (): HltbApiConfig => {
 };
 
 
-export const createHltbApi = async () => {
+export const createHltbApi = () => {
     const config = createConfig();
-    const http = await createApiHttpClient(config);
+    const http = createApiHttpClient(config);
+
     let searchUrl: string | undefined;
 
     async function sendWebRequest(gameName: string) {
@@ -212,4 +213,4 @@ function createPayload(gameName: string, authData?: HltbAuthData) {
 }
 
 
-export type HltbApi = Awaited<ReturnType<typeof createHltbApi>>;
+export type HltbApi = ReturnType<typeof createHltbApi>;

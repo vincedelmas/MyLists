@@ -1,6 +1,6 @@
 import {serverEnv} from "@/server/env";
-import {MediaType, type TvMediaType} from "@/shared/utils/enums";
 import {getContainer} from "@/server/core/container";
+import {MediaType, type TvMediaType} from "@/shared/utils/enums";
 import type {TmdbAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
@@ -51,9 +51,9 @@ const getApiKey = () => {
 };
 
 
-export const createTmdbApi = async () => {
+export const createTmdbApi = () => {
     const config = createConfig();
-    const http = await createApiHttpClient(config);
+    const http = createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
 
     const findByImdbId = async (imdbId: string): Promise<{ movie_results: { id: number }[]; tv_results?: TmdbTvSearchResult[] }> => {
@@ -139,7 +139,7 @@ export const createTmdbApi = async () => {
 
         async getTvChangedIds() {
             const apiKey = getApiKey();
-            const cacheStore = await getContainer().then((c) => c.cacheManager);
+            const cacheStore = getContainer().cacheManager;
 
             return cacheStore.wrap<number[]>(config.tvChangedIdsCacheKey, async () => {
                 let page = 1;
@@ -175,4 +175,4 @@ export const createTmdbApi = async () => {
 };
 
 
-export type TmdbApi = Awaited<ReturnType<typeof createTmdbApi>>;
+export type TmdbApi = ReturnType<typeof createTmdbApi>;

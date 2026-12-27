@@ -16,7 +16,7 @@ export const bulkMediaRefreshTask = defineTask({
         mediaTypes: z.array(z.enum(REFRESHABLE_TYPES)).optional().describe("Media types to refresh (all if omitted)"),
     }),
     handler: async (ctx, input) => {
-        const container = await getContainer();
+        const container = getContainer();
         const registry = container.registries.ingestionServices;
 
         const mediaTypes = input.mediaTypes;

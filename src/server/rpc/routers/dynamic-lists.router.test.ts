@@ -69,7 +69,7 @@ beforeEach(() => {
         return view;
     });
     mocks.getResults.mockReturnValue({ items: [], total: 0, page: 1, pages: 0, perPage: 24 });
-    mocks.getContainer.mockResolvedValue({
+    mocks.getContainer.mockReturnValue({
         cacheManager: {},
         services: {
             account: { updateUserLastSeen: mocks.updateUserLastSeen },

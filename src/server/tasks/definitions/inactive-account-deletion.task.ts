@@ -21,7 +21,7 @@ export const inactiveAccountDeletionTask = defineTask({
             return;
         }
 
-        const container = await getContainer();
+        const container = getContainer();
         const accountService = container.services.account;
         const inactiveAccountService = container.services.inactiveAccount;
 

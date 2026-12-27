@@ -14,12 +14,12 @@ vi.mock("@/server/env", () => ({ serverEnv: {
 
 // Opt in with an isolated Redis instance. No provider HTTP requests are made.
 describe.skipIf(!process.env.MYLISTS_TEST_REDIS_URL)("shared Redis provider controls", () => {
-    afterAll(async () => { await (await getRedisConnection()).quit(); });
+    afterAll(async () => { await getRedisConnection().quit(); });
 
     const startWorker = (code: string) => Bun.spawn([process.execPath, "--no-env-file", "-e", `
         const { getRedisConnection } = await import("./src/server/core/cache/redis-client.ts");
         ${code}
-        await (await getRedisConnection()).quit();
+        await getRedisConnection().quit();
     `], {
         cwd: process.cwd(), stdin: "pipe", stdout: "pipe", stderr: "pipe",
         env: {
@@ -30,7 +30,7 @@ describe.skipIf(!process.env.MYLISTS_TEST_REDIS_URL)("shared Redis provider cont
 
     it("shares the longest cooldown and rate allowance across independent clients", async () => {
         const provider = `redis-provider-${randomUUID()}`;
-        const redis = await getRedisConnection();
+        const redis = getRedisConnection();
         const retryAt = Date.now() + 60_000;
         const error = new ProviderRequestError("Pause", { provider, kind: "quota", statusCode: 429, retryAt });
         await setProviderCooldown(error);
@@ -44,7 +44,7 @@ describe.skipIf(!process.env.MYLISTS_TEST_REDIS_URL)("shared Redis provider cont
             expect(JSON.parse(await new Response(worker.stdout).text())).toMatchObject({ retryAt });
             expect(await worker.exited, await new Response(worker.stderr).text()).toBe(0);
             const options = { points: 1, duration: 2, keyPrefix: provider };
-            const [first, second] = await Promise.all([createRateLimiter(options), createRateLimiter(options)]);
+            const [first, second] = [createRateLimiter(options), createRateLimiter(options)];
             await first.consume("shared");
             await expect(second.consume("shared")).rejects.toMatchObject({ remainingPoints: 0 });
             await redis.del(`provider:cooldown:${provider}`);
@@ -57,10 +57,10 @@ describe.skipIf(!process.env.MYLISTS_TEST_REDIS_URL)("shared Redis provider cont
     });
 
     it("pauses provider requests within a bounded wait when Redis stops responding", async () => {
-        const redis = await getRedisConnection();
+        const redis = getRedisConnection();
         const control = redis.duplicate({ lazyConnect: true, commandTimeout: 15_000 });
         await control.connect();
-        const client = await createApiHttpClient({ consumeKey: "redis-unresponsive", throttleOptions: [] });
+        const client = createApiHttpClient({ consumeKey: "redis-unresponsive", throttleOptions: [] });
         const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json([]));
         try {
             await control.call("CLIENT", "PAUSE", 10_000, "ALL");
@@ -86,11 +86,11 @@ describe.skipIf(!process.env.MYLISTS_TEST_REDIS_URL)("shared Redis provider cont
 
     it("preserves provider results when Redis cooldown writes fail", async () => {
         const provider = `redis-cleanup-${randomUUID()}`;
-        const redis = await getRedisConnection();
+        const redis = getRedisConnection();
         const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("busy", { status: 429 }));
         const evalMock = vi.spyOn(redis, "eval").mockRejectedValueOnce(new Error("Redis unavailable"));
         try {
-            const client = await createApiHttpClient({ consumeKey: provider, throttleOptions: [] });
+            const client = createApiHttpClient({ consumeKey: provider, throttleOptions: [] });
             await expect(client.call("https://example.com/items")).rejects.toMatchObject({ details: { kind: "rate_limit" } });
         }
         finally {

@@ -13,7 +13,6 @@ import {ProfileRepository} from "@/server/domain/profile/profile.repository";
 import {WcfRepository} from "@/server/domain/which-came-first/wcf.repository";
 import {YearRecapService} from "@/server/domain/year-recap/year-recap.service";
 import {MediadleRepository} from "@/server/domain/mediadle/mediadle.repository";
-import {type CacheManager, setupCacheManager} from "@/server/core/cache/cache-manager";
 import {CollectionsService} from "@/server/domain/collections/collections.service";
 import {SharedLinksService} from "@/server/domain/shared-links/shared-links.service";
 import {YearRecapRepository} from "@/server/domain/year-recap/year-recap.repository";
@@ -22,6 +21,7 @@ import {UpdateHistoryService} from "@/server/domain/tracking/update-history.serv
 import {AchievementsService} from "@/server/domain/achievements/achievements.service";
 import {MediaOfYearService} from "@/server/domain/media-of-year/media-of-year.service";
 import {TasteSimilarityService} from "@/server/domain/social/taste-similarity.service";
+import {type CacheManager, setupCacheManager} from "@/server/core/cache/cache-manager";
 import {type MediaModule, setupMediaModule} from "@/server/core/container/media.module";
 import {InactiveAccountService} from "@/server/domain/account/inactive-account.service";
 import {FeatureVotesService} from "@/server/domain/feature-votes/feature-votes.service";
@@ -86,13 +86,13 @@ export interface AppContainer {
 }
 
 
-let containerPromise: Promise<AppContainer> | null = null;
+let container: AppContainer | null = null;
 
 
-async function initContainer(): Promise<AppContainer> {
+function initContainer(): AppContainer {
     const mediaModule = setupMediaModule();
-    const cacheManager = await setupCacheManager();
-    const apiClients = await setupApiClientsModule();
+    const cacheManager = setupCacheManager();
+    const apiClients = setupApiClientsModule();
 
     const repositories = {
         stats: StatsRepository,
@@ -189,11 +189,5 @@ async function initContainer(): Promise<AppContainer> {
 
 
 export function getContainer() {
-    if (!containerPromise) {
-        containerPromise = initContainer().catch((error) => {
-            containerPromise = null;
-            throw error;
-        });
-    }
-    return containerPromise;
+    return (container ??= initContainer());
 }

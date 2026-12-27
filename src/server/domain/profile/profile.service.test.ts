@@ -1,7 +1,7 @@
 import Database from "bun:sqlite";
 import {ProfileService} from "./profile.service";
 import {MediaType} from "@/shared/utils/enums";
-import {setupCacheManager} from "@/server/core/cache/cache-manager";
+import type {CacheManager} from "@/server/core/cache/cache-manager";
 import {ProfileRepository} from "./profile.repository";
 import * as schema from "@/server/database/schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
@@ -17,8 +17,36 @@ const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatab
 vi.mock("@/server/database/db", () => ({
     get db() { return dbContext.db; },
 }));
-vi.mock("@/server/env", () => ({ serverEnv: { REDIS_ENABLED: false, CACHE_TTL_MIN: 5 } }));
-vi.mock("@/server/core/logger", () => ({ logger: { info: vi.fn() } }));
+
+
+const createTestCache = (): CacheManager => {
+    const store = new Map<string, { value: unknown; expires: number }>();
+    const pending = new Map<string, Promise<unknown>>();
+    const get = async <T>(key: string) => {
+        const entry = store.get(key);
+        if (entry && entry.expires > Date.now()) return entry.value as T;
+        store.delete(key);
+        return undefined;
+    };
+    const set = async (key: string, value: unknown, ttl = 5 * 60 * 1000) => {
+        store.set(key, { value, expires: Date.now() + ttl });
+    };
+    const del = async (key: string) => { store.delete(key); };
+    const wrap = async <T>(key: string, fn: () => Promise<T>, options?: { ttl?: number }) => {
+        const existing = pending.get(key);
+        if (existing) return existing as Promise<T>;
+        const promise = (async () => {
+            const cached = await get<T>(key);
+            if (cached !== undefined) return cached;
+            const result = await fn();
+            await set(key, result, options?.ttl);
+            return result;
+        })();
+        pending.set(key, promise);
+        try { return await promise; } finally { pending.delete(key); }
+    };
+    return { get, set, del, wrap };
+};
 
 
 describe("profile customization", () => {
@@ -45,7 +73,7 @@ describe("profile customization", () => {
 
     it("deduplicates profile views per viewer and target until the five-minute window expires", async () => {
         vi.useFakeTimers();
-        const cache = await setupCacheManager();
+        const cache = createTestCache();
         await Promise.all(Array.from({ length: 5 }, () => service.incrementProfileView(cache, 3, 1)));
         await service.incrementProfileView(cache, 3, 1);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([1, 0]);
@@ -61,7 +89,7 @@ describe("profile customization", () => {
 
     it("counts media-list views independently by media type, viewer, target, and profile", async () => {
         vi.useFakeTimers();
-        const cache = await setupCacheManager();
+        const cache = createTestCache();
         dbContext.db.insert(schema.userMediaSettings).values([
             { userId: 1, mediaType: MediaType.BOOKS, active: true },
             { userId: 1, mediaType: MediaType.MOVIES, active: true },
@@ -85,7 +113,7 @@ describe("profile customization", () => {
 
     it("does not suppress retries after a failed view update", async () => {
         vi.useFakeTimers();
-        const cache = await setupCacheManager();
+        const cache = createTestCache();
         vi.spyOn(ProfileRepository, "incrementProfileView").mockRejectedValueOnce(new Error("write failed"));
 
         await expect(service.incrementProfileView(cache, 3, 1)).rejects.toThrow("write failed");

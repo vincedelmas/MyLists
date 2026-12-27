@@ -75,7 +75,7 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
 
     if (mediaType === MediaType.SERIES) {
         it("creates release notifications through the notification task without duplicates", async () => {
-            context.getContainer.mockResolvedValue({
+            context.getContainer.mockReturnValue({
                 registries: { mediaService: { get: (type: MediaType) => type === mediaType ? repository : { getUpcomingMedia: async () => [] } } },
                 services: { notifications: new NotificationsService(NotificationsRepository) },
             });

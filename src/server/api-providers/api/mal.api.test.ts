@@ -28,14 +28,14 @@ describe("createMalApi", () => {
         envMocks.serverEnv.MAL_CLIENT_ID = "mal-client-id";
         httpMocks.call.mockReset();
         httpMocks.createApiHttpClient.mockReset();
-        httpMocks.createApiHttpClient.mockResolvedValue({ call: httpMocks.call });
+        httpMocks.createApiHttpClient.mockReturnValue({ call: httpMocks.call });
         httpMocks.call.mockResolvedValue({
             json: vi.fn().mockResolvedValue({ data: [], paging: {} }),
         });
     });
 
     it("requests every manga detail field used by the transformer", async () => {
-        const mal = await createMalApi();
+        const mal = createMalApi();
         await mal.getMangaDetails(2);
 
         const url = new URL(httpMocks.call.mock.calls[0][0]);
@@ -62,7 +62,7 @@ describe("createMalApi", () => {
 
     it("fails lazily with a clear message when MAL is not configured", async () => {
         envMocks.serverEnv.MAL_CLIENT_ID = undefined;
-        const mal = await createMalApi();
+        const mal = createMalApi();
 
         await expect(mal.searchManga("Berserk")).rejects.toThrow(
             "MyAnimeList is not configured",

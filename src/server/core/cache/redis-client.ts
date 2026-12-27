@@ -4,54 +4,32 @@ import {logger} from "@/server/core/logger";
 
 
 let redisInstance: Redis | null = null;
-let connectionPromise: Promise<Redis> | null = null;
 
 
-const connectRedis = () => {
-    if (redisInstance?.status === "ready" || redisInstance?.status === "connecting" || redisInstance?.status === "connect") {
-        return connectionPromise || Promise.resolve(redisInstance);
-    }
-
-    if (!connectionPromise) {
-        logger.info("Attempting to connect to Redis using ioredis");
-
-        redisInstance = new Redis<"legacy">(serverEnv.REDIS_URL, {
-            lazyConnect: true,
-            maxRetriesPerRequest: 1,
+export const getRedisConnection = () => {
+    if (!redisInstance) {
+        redisInstance = new Redis(serverEnv.REDIS_URL, {
             connectTimeout: 5_000,
             commandTimeout: 5_000,
+            maxRetriesPerRequest: 1,
         });
 
-        connectionPromise = new Promise((resolve, reject) => {
-            redisInstance!.on("connect", () => logger.info("ioredis connecting"));
-            redisInstance!.on("ready", () => {
-                logger.info("ioredis client ready");
-                resolve(redisInstance!);
-            });
-            redisInstance!.on("error", (error) => {
-                logger.error({ err: error }, "ioredis client error");
-                if (redisInstance?.status !== "ready" && redisInstance?.status !== "connecting") {
-                    redisInstance = null;
-                    connectionPromise = null;
-                    reject(error);
-                }
-            });
-            redisInstance!.on("end", () => logger.info("ioredis client connection closed"));
-            redisInstance!.on("reconnecting", () => logger.warn("ioredis client reconnecting"));
-            redisInstance!.connect().catch(reject);
-        });
+        redisInstance.on("ready", () => logger.info("Redis client ready"));
+        redisInstance.on("end", () => logger.info("Redis client connection closed"));
+
+        redisInstance.on("error", (err) => logger.error({ err }, "Redis client error"));
+        redisInstance.on("reconnecting", () => logger.warn("Redis client reconnecting"));
     }
 
-    return connectionPromise;
+    return redisInstance;
 };
 
 
-export const getRedisConnection = () => connectRedis();
-
-
 export const closeRedisConnection = async () => {
-    await redisInstance?.quit();
+    if (!redisInstance) return;
 
+    const client = redisInstance;
     redisInstance = null;
-    connectionPromise = null;
+
+    await client.quit().catch(() => client.disconnect());
 };

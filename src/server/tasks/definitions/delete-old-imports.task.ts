@@ -7,7 +7,7 @@ export const deleteOldImportsTask = defineTask({
     name: "delete-old-imports" as const,
     description: `Delete finished import jobs older than ${IMPORT_RETENTION_DAYS} days`,
     handler: async (ctx) => {
-        const container = await getContainer();
+        const container = getContainer();
         const importRepository = container.repositories.imports;
 
         const deletedCount = await importRepository.deleteExpiredFinishedJobs();

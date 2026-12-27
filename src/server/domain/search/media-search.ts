@@ -1,10 +1,10 @@
 import {MediaType} from "@/shared/utils/enums";
+import type {AppContainer} from "@/server/core/container";
 import type {AdvancedSearchFilters} from "@/shared/schemas/search.schema";
-import type {getContainer} from "@/server/core/container";
 import type {ProviderSearchResult, ProviderSearchResults} from "@/shared/types/provider.types";
 
 
-type SearchRegistries = Pick<Awaited<ReturnType<typeof getContainer>>["registries"], "externalProviders" | "mediaService">;
+type SearchRegistries = Pick<AppContainer["registries"], "externalProviders" | "mediaService">;
 
 
 export const searchBooksWithLocalFallback = async (

@@ -21,7 +21,7 @@ export const runImportDrainCommand = async (databaseUrl: string) => {
             import("@/server/core/logger"),
         ]);
 
-        const container = await getContainer();
+        const container = getContainer();
 
         // Exclusive ownership proves that no previous processor is still running
         container.services.importProcessor.requeueInterruptedJobs();

@@ -9,7 +9,7 @@ export const precomputePlatformStatsTask = defineTask({
     name: "precompute-platform-stats" as const,
     description: "Pre-cache platform stats (overview and media types)",
     handler: async (ctx) => {
-        const cacheManager = await getContainer().then((c) => c.cacheManager);
+        const { cacheManager } = getContainer();
 
         await ctx.step("platform-stats-overview", async () => {
             const data = await getPlatformStatsData("overview");

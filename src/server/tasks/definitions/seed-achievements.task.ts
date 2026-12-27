@@ -6,7 +6,7 @@ export const seedAchievementsTask = defineTask({
     name: "seed-achievements" as const,
     description: "Seed flat achievement definitions for all categories",
     handler: async (ctx) => {
-        const container = await getContainer();
+        const container = getContainer();
         const seededCount = container.services.achievements.seedAllAchievements();
         ctx.metric("achievements.seeded", seededCount);
     },

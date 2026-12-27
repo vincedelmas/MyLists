@@ -38,7 +38,7 @@ describe("media authentication across transports", () => {
         vi.resetAllMocks();
         mocks.updateUserLastSeen.mockResolvedValue(undefined);
         mocks.getSession.mockResolvedValue(null);
-        mocks.getContainer.mockResolvedValue({
+        mocks.getContainer.mockReturnValue({
             cacheManager: {},
             services: {
                 account: { updateUserLastSeen: mocks.updateUserLastSeen },
@@ -146,7 +146,7 @@ describe("profile and activated media-list authorization boundaries", () => {
         mocks.getSession.mockResolvedValue(null);
         getUserByUsername.mockResolvedValue(targetUser);
         decideProfile.mockResolvedValue({ allowed: true });
-        mocks.getContainer.mockResolvedValue({
+        mocks.getContainer.mockReturnValue({
             cacheManager: {},
             services: {
                 account: { getUserByUsername, updateUserLastSeen: mocks.updateUserLastSeen },

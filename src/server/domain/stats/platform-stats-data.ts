@@ -1,11 +1,11 @@
-import type {StatsActiveTab} from "@/shared/schemas/stats.schema";
 import {getContainer} from "@/server/core/container";
 import {MediaType, RatingSystemType} from "@/shared/utils/enums";
+import type {StatsActiveTab} from "@/shared/schemas/stats.schema";
 import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
 
 
 export const getPlatformStatsData = async (activeTab: StatsActiveTab) => {
-    const statsService = await getContainer().then(c => c.services.stats);
+    const statsService = getContainer().services.stats;
 
     if (activeTab === "overview") {
         const platformStats = await statsService.platformAdvancedStatsSummary();

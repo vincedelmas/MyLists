@@ -2,34 +2,24 @@ import type {MediaModule} from "@/server/core/container/media.module";
 import {createMediaRegistry} from "@/server/domain/media/media.registries";
 import {createGBooksBooksProvider} from "@/server/api-providers/gbooks-books.provider";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {createMalMangaProvider, createMangaIngestionService} from "@/server/api-providers/mal-manga.provider";
 import {createGamesIngestionService, createIgdbGamesProvider} from "@/server/api-providers/igdb-games.provider";
 import {createMoviesIngestionService, createTmdbMoviesProvider} from "@/server/api-providers/tmdb-movies.provider";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {createGBooksApi, createHltbApi, createIgdbApi, createMalApi, createTmdbApi} from "@/server/api-providers/api";
 import {createAnimeIngestionService, createSeriesIngestionService, createTmdbTvProvider} from "@/server/api-providers/tmdb-tv.provider";
 
 
-export const setupApiClientsModule = async () => {
-    const [hltbClient, igdbClient, tmdbClient, malClient, gBookClient] = await Promise.all([
-        createHltbApi(),
-        createIgdbApi(),
-        createTmdbApi(),
-        createMalApi(),
-        createGBooksApi(),
-    ]);
-
-    return {
-        mal: malClient,
-        igdb: igdbClient,
-        hltb: hltbClient,
-        tmdb: tmdbClient,
-        gBook: gBookClient,
-    };
-};
+export const setupApiClientsModule = () => ({
+    mal: createMalApi(),
+    igdb: createIgdbApi(),
+    hltb: createHltbApi(),
+    tmdb: createTmdbApi(),
+    gBook: createGBooksApi(),
+});
 
 
-export type ApiClientModule = Awaited<ReturnType<typeof setupApiClientsModule>>;
+export type ApiClientModule = ReturnType<typeof setupApiClientsModule>;
 
 
 export function setupProviderModule(mediaModule: MediaModule, apiClientModule: ApiClientModule) {

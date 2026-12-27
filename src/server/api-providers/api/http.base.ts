@@ -1,8 +1,8 @@
 import {logger} from "@/server/core/logger";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {RateLimiterQueue} from "rate-limiter-flexible";
-import {createRateLimiter} from "@/server/core/cache/rate-limiter";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {recordProviderCall} from "@/server/core/api-monitoring";
+import {createRateLimiter} from "@/server/core/cache/rate-limiter";
 import {ProviderRequestError, readProviderError} from "@/server/api-providers/api/provider-error";
 import {checkProviderCooldown, setProviderCooldown} from "@/server/api-providers/api/provider-cooldown";
 
@@ -24,9 +24,10 @@ const MAX_CALL_ATTEMPTS = 3;
 const REQUEST_TIMEOUT_MS = 100_000;
 
 
-export const createApiHttpClient = async (config: ApiClientConfig): Promise<ApiHttpClient> => {
-    const limiters = await Promise.all([...config.throttleOptions].sort((a, b) => b.duration - a.duration)
-        .map(opts => createRateLimiter(opts)));
+export const createApiHttpClient = (config: ApiClientConfig): ApiHttpClient => {
+    const limiters = [...config.throttleOptions]
+        .sort((a, b) => b.duration - a.duration)
+        .map(createRateLimiter);
 
     const queues = limiters.map(limiter => new RateLimiterQueue(limiter, { maxQueueSize: 200 }));
 

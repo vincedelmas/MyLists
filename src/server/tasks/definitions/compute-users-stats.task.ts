@@ -12,7 +12,7 @@ export const computeUsersStatsTask = defineTask({
         userIds: z.array(z.number().int().positive()).optional().describe("User IDs to recompute (all users if omitted)"),
     }),
     handler: async (ctx, { userIds }) => {
-        const container = await getContainer();
+        const container = getContainer();
         const mediaTypes = Object.values(MediaType);
         const statsService = container.services.stats;
         const mediaStatsRegistry = container.registries.mediaStatistics;

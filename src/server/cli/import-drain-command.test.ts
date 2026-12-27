@@ -43,7 +43,7 @@ describe("runImportDrainCommand", () => {
         directory = mkdtempSync(join(tmpdir(), "mylists-drain-command-"));
         databasePath = join(directory, "site.db");
         writeFileSync(databasePath, "");
-        getContainer.mockResolvedValue({ services: { importProcessor, achievements } });
+        getContainer.mockReturnValue({ services: { importProcessor, achievements } });
     });
 
     afterEach(() => rmSync(directory, { recursive: true, force: true }));

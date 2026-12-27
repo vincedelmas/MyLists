@@ -24,7 +24,7 @@ export const checkProviderCooldown = async (provider: string) => {
     let cooldown: Cooldown | undefined;
 
     if (serverEnv.REDIS_ENABLED) {
-        const redis = await getRedisConnection();
+        const redis = getRedisConnection();
         const stored = await redis.get(`provider:cooldown:${provider}`);
         if (stored) {
             cooldown = JSON.parse(stored) as Cooldown;
@@ -55,7 +55,7 @@ export const setProviderCooldown = async (error: ProviderRequestError) => {
 
     if (serverEnv.REDIS_ENABLED) {
         try {
-            const redis = await getRedisConnection();
+            const redis = getRedisConnection();
             await redis.eval(SET_COOLDOWN, 1, `provider:cooldown:${provider}`, JSON.stringify(cooldown), retryAt);
         }
         catch (err) {

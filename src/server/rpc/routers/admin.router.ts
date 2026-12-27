@@ -35,7 +35,7 @@ export const adminRouter = {
     authenticate: adminProcedure
         .input(z.object({ password: z.string() }))
         .handler(async ({ input: { password }, context: { currentUser, resHeaders } }) => {
-            const limiter = await (adminAuthRateLimiter ??= createRateLimiter({ points: 5, duration: 15 * 60, keyPrefix: "admin-auth" }));
+            const limiter = (adminAuthRateLimiter ??= createRateLimiter({ points: 5, duration: 15 * 60, keyPrefix: "admin-auth" }));
 
             try {
                 await limiter.consume(String(currentUser.id));

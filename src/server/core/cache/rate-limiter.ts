@@ -1,5 +1,4 @@
 import {serverEnv} from "@/server/env";
-import {logger} from "@/server/core/logger";
 import {getRedisConnection} from "@/server/core/cache/redis-client";
 import {IRateLimiterRedisOptions, RateLimiterMemory, RateLimiterRedis} from "rate-limiter-flexible";
 
@@ -9,19 +8,9 @@ type RateLimiterOptions = Pick<IRateLimiterRedisOptions, "points" | "duration" |
     & Partial<Omit<IRateLimiterRedisOptions, "points" | "duration" | "keyPrefix">>;
 
 
-export const createRateLimiter = async (options: RateLimiterOptions) => {
+export const createRateLimiter = (options: RateLimiterOptions) => {
     if (serverEnv.REDIS_ENABLED) {
-        try {
-            const connection = await getRedisConnection();
-            logger.info({ options }, "Creating Redis rate limiter");
-            return new RateLimiterRedis({ ...options, storeClient: connection });
-        }
-        catch (err) {
-            throw new Error(`Failed to create rate limiter: ${err}`, { cause: err });
-        }
+        return new RateLimiterRedis({ ...options, storeClient: getRedisConnection() });
     }
-    else {
-        logger.info({ options }, "Creating in-memory rate limiter");
-        return new RateLimiterMemory(options);
-    }
+    return new RateLimiterMemory(options);
 };

@@ -7,7 +7,7 @@ export const createMediaNotificationsTask = defineTask({
     name: "create-media-notifications" as const,
     description: "Create and send notifications for upcoming media releases",
     handler: async (ctx) => {
-        const container = await getContainer();
+        const container = getContainer();
         const mediaRegistry = container.registries.mediaService;
         const notificationsService = container.services.notifications;
 

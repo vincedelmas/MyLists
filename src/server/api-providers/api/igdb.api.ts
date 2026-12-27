@@ -1,15 +1,15 @@
 import {eq} from "drizzle-orm";
 import {serverEnv} from "@/server/env";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {ApiProviderType} from "@/shared/utils/enums";
 import {apiTokens} from "@/server/database/schema";
+import {getContainer} from "@/server/core/container";
+import {ApiProviderType} from "@/shared/utils/enums";
+import {getDbClient} from "@/server/database/async-storage";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import type {IdNamePair} from "@/shared/types/media-common.types";
 import {coercedPositiveIntFieldSchema} from "@/shared/schemas/common.schema";
 import type {GameAdvancedSearchFilters} from "@/shared/schemas/search.schema";
-import {getContainer} from "@/server/core/container";
-import {getDbClient} from "@/server/database/async-storage";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
-import type {IdNamePair} from "@/shared/types/media-common.types";
 import {
     GameAdvancedSearchOptions,
     IgdbGameDetails,
@@ -73,9 +73,9 @@ const getCredentials = () => {
 };
 
 
-export const createIgdbApi = async () => {
+export const createIgdbApi = () => {
     const config = createConfig();
-    const http = await createApiHttpClient(config);
+    const http = createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
 
     function sanitizeSearchQuery(query: string) {
@@ -114,7 +114,7 @@ export const createIgdbApi = async () => {
                 set: { accessToken, expiresAt },
             });
 
-        const cacheStore = await getContainer().then((c) => c.cacheManager);
+        const cacheStore = getContainer().cacheManager;
         const ttlMs = Math.max(expiresAt.getTime() - Date.now() - config.tokenCacheExpiryMs, 0);
         if (ttlMs > 0) {
             await cacheStore.set(config.tokenCacheKey, accessToken, ttlMs);
@@ -124,7 +124,7 @@ export const createIgdbApi = async () => {
     };
 
     const getAccessToken = async () => {
-        const cacheStore = await getContainer().then((c) => c.cacheManager);
+        const cacheStore = getContainer().cacheManager;
 
         const cachedToken = await cacheStore.get<string>(config.tokenCacheKey);
         if (cachedToken) return cachedToken;
@@ -378,4 +378,4 @@ const buildAdvancedWhereClauses = (filters?: GameAdvancedSearchFilters) => {
 };
 
 
-export type IgdbApi = Awaited<ReturnType<typeof createIgdbApi>>;
+export type IgdbApi = ReturnType<typeof createIgdbApi>;

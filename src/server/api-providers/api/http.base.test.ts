@@ -52,7 +52,7 @@ const config: ApiClientConfig = {
 describe("createApiHttpClient", () => {
     beforeEach(() => {
         transportMocks.createRateLimiter.mockReset();
-        transportMocks.createRateLimiter.mockResolvedValue({});
+        transportMocks.createRateLimiter.mockReturnValue({});
         transportMocks.removeTokens.mockReset();
         transportMocks.removeTokens.mockResolvedValue(undefined);
         transportMocks.logger.error.mockReset();
@@ -70,7 +70,7 @@ describe("createApiHttpClient", () => {
         const response = new Response("ok", { status: 200 });
         const fetchMock = vi.fn().mockResolvedValue(response);
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
 
         const result = await client.call("https://example.com/items", "post", {
             body: "payload",
@@ -98,7 +98,7 @@ describe("createApiHttpClient", () => {
         });
         const fetchMock = vi.fn().mockRejectedValue(networkError);
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
 
         const assertion = expect(client.call(url)).rejects.toMatchObject({ details: { kind: "unavailable", reason: "TypeError" } });
         await vi.runAllTimersAsync();
@@ -131,7 +131,7 @@ describe("createApiHttpClient", () => {
             }));
         });
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         const pending = client.call(url);
         const assertion = recovers
             ? expect(pending.then(response => response.json())).resolves.toEqual({ items: [] })
@@ -148,7 +148,7 @@ describe("createApiHttpClient", () => {
             start(controller) { controller.error(new TypeError("Connection reset")); },
         }), { status: 429, headers: { "Retry-After": "120" } }));
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         const now = Date.now();
         await expect(client.call("https://example.com/items")).rejects.toMatchObject({ details: { kind: "rate_limit" } });
         expect(fetchMock).toHaveBeenCalledOnce();
@@ -163,7 +163,7 @@ describe("createApiHttpClient", () => {
             details: [{ reason: "RATE_LIMIT_EXCEEDED", metadata: { quota_limit: "defaultPerDayPerProject" } }],
         } }, { status: 429 }));
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         await expect(client.call("https://example.com/books")).rejects.toMatchObject({ details: {
             kind: "quota", reason: "rateLimitExceeded", quotaLimit: "defaultPerDayPerProject", retryAt,
         } });
@@ -173,14 +173,14 @@ describe("createApiHttpClient", () => {
 
     it("classifies rate-limit 403 responses separately from credential errors", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { errors: [{ reason: "userRateLimitExceeded" }] } }, { status: 403 })));
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         await expect(client.call("https://example.com/items")).rejects.toMatchObject({ details: { kind: "rate_limit" } });
     });
 
     it.each([401, 403])("stops on credential status %s and shares the access failure", async status => {
         const fetchMock = vi.fn().mockResolvedValue(Response.json({ error: { errors: [{ reason: "forbidden" }] } }, { status }));
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         await expect(client.call("https://example.com/items")).rejects.toMatchObject({ details: { kind: "access", reason: "forbidden" } });
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(transportMocks.setProviderCooldown).toHaveBeenCalledOnce();
@@ -193,7 +193,7 @@ describe("createApiHttpClient", () => {
             times.push(Date.now());
             return Promise.resolve(new Response("unavailable", { status: 503 }));
         }));
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         const assertion = expect(client.call("https://example.com/items")).rejects.toMatchObject({ details: { kind: "unavailable" } });
         await vi.runAllTimersAsync();
         await assertion;
@@ -211,7 +211,7 @@ describe("createApiHttpClient", () => {
         transportMocks.checkProviderCooldown.mockRejectedValue(error);
         const fetchMock = vi.fn();
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         await expect(client.call("https://example.com/items")).rejects.toBe(error);
         expect(transportMocks.removeTokens).not.toHaveBeenCalled();
         expect(fetchMock).not.toHaveBeenCalled();
@@ -223,7 +223,7 @@ describe("createApiHttpClient", () => {
         else transportMocks.removeTokens.mockRejectedValue(unavailable);
         const fetchMock = vi.fn();
         vi.stubGlobal("fetch", fetchMock);
-        const client = await createApiHttpClient(config);
+        const client = createApiHttpClient(config);
         await expect(client.call("https://example.com/items")).rejects.toMatchObject({
             details: { kind: "unavailable", reason: "requestControlsUnavailable" },
         });

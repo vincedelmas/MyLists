@@ -1,152 +1,62 @@
-import Redis from "ioredis";
 import {serverEnv} from "@/server/env";
 import {logger} from "@/server/core/logger";
 import {getRedisConnection} from "@/server/core/cache/redis-client";
 
 
-const MEMORY_CACHE_MAX_ENTRIES = 1_000;
-
-export type CacheManager = Awaited<ReturnType<typeof setupCacheManager>>;
+export type CacheManager = ReturnType<typeof setupCacheManager>;
 
 
-abstract class CacheStore {
-    private pending = new Map<string, Promise<unknown>>();
+export const setupCacheManager = () => {
+    const pending = new Map<string, Promise<unknown>>();
+    const defaultTtlMs = serverEnv.CACHE_TTL_MIN * 60 * 1000;
+    const redis = serverEnv.REDIS_ENABLED ? getRedisConnection() : null;
 
-    abstract getStoreType(): string;
+    const del = async (key: string) => {
+        if (!redis) return;
+        await redis.del(key);
+    };
 
-    abstract del(key: string): Promise<void>;
+    const get = async <T>(key: string): Promise<T | undefined> => {
+        if (!redis) return undefined;
+        const value = await redis.get(key);
+        return value !== null ? JSON.parse(value) as T : undefined;
+    };
 
-    abstract get<T>(key: string): Promise<T | undefined>;
+    const set = async (key: string, value: unknown, ttl?: number) => {
+        if (!redis) return;
 
-    protected abstract setSerialized(key: string, value: string, ttl?: number): Promise<void>;
-
-    async set(key: string, value: unknown, ttl?: number): Promise<void> {
         const serialized = JSON.stringify(value);
         if (serialized === undefined) {
-            await this.del(key);
+            await redis.del(key);
             return;
         }
 
-        await this.setSerialized(key, serialized, ttl);
-    }
+        await redis.set(key, serialized, "PX", ttl ?? defaultTtlMs);
+    };
 
-    async wrap<T>(key: string, fn: () => Promise<T>, options?: { ttl?: number }): Promise<T> {
-        const existing = this.pending.get(key);
+    const wrap = async <T>(key: string, fn: () => Promise<T>, options?: { ttl?: number }): Promise<T> => {
+        const existing = pending.get(key);
         if (existing) return existing as Promise<T>;
 
-        const pending = (async () => {
-            const cached = await this.get<T>(key);
+        const promise = (async () => {
+            const cached = await get<T>(key);
             if (cached !== undefined) return cached;
 
             const result = await fn();
-            await this.set(key, result, options?.ttl);
+            await set(key, result, options?.ttl);
             return result;
         })();
 
-        this.pending.set(key, pending);
+        pending.set(key, promise);
         try {
-            return await pending;
+            return await promise;
         }
         finally {
-            this.pending.delete(key);
+            pending.delete(key);
         }
-    }
-}
+    };
 
+    logger.info({ storeType: redis ? "Redis" : "Disabled", ttlSeconds: defaultTtlMs / 1000 }, "Cache manager initialized");
 
-class RedisCacheStore extends CacheStore {
-    constructor(private redis: Redis, private defaultTtl: number) {
-        super();
-    }
-
-    async get<T>(key: string): Promise<T | undefined> {
-        const value = await this.redis.get(key);
-        return value ? JSON.parse(value) : undefined;
-    }
-
-    protected async setSerialized(key: string, value: string, ttl?: number) {
-        const ttlMs = ttl ?? this.defaultTtl;
-        await this.redis.set(key, value, "PX", ttlMs);
-    }
-
-    async del(key: string) {
-        await this.redis.del(key);
-    }
-
-    getStoreType(): string {
-        return "Redis";
-    }
-}
-
-
-class MemoryCacheStore extends CacheStore {
-    private cache = new Map<string, { value: string; expires: number }>();
-
-    constructor(private defaultTtl: number) {
-        super();
-
-        setInterval(() => {
-            const now = Date.now();
-
-            for (const [key, cached] of this.cache) {
-                if (cached.expires <= now) {
-                    this.cache.delete(key);
-                }
-            }
-        }, 5 * 60 * 1000).unref();
-    }
-
-    async get<T>(key: string): Promise<T | undefined> {
-        const cached = this.cache.get(key);
-
-        if (cached && cached.expires > Date.now()) {
-            this.cache.delete(key);
-            this.cache.set(key, cached);
-            return JSON.parse(cached.value);
-        }
-
-        if (cached) {
-            this.cache.delete(key);
-        }
-
-        return undefined;
-    }
-
-    protected async setSerialized(key: string, value: string, ttl?: number) {
-        const ttlMs = ttl ?? this.defaultTtl;
-        this.cache.delete(key);
-
-        if (this.cache.size >= MEMORY_CACHE_MAX_ENTRIES) {
-            this.cache.delete(this.cache.keys().next().value!);
-        }
-
-        this.cache.set(key, { value, expires: Date.now() + ttlMs });
-    }
-
-    async del(key: string) {
-        this.cache.delete(key);
-    }
-
-    getStoreType() {
-        return "In-Memory";
-    }
-}
-
-
-export const setupCacheManager = async () => {
-    const cache_ttl_ms = serverEnv.CACHE_TTL_MIN * 60 * 1000;
-
-    let cache: CacheStore;
-
-    if (serverEnv.REDIS_ENABLED) {
-        const redis = await getRedisConnection();
-        cache = new RedisCacheStore(redis, cache_ttl_ms);
-    }
-    else {
-        cache = new MemoryCacheStore(cache_ttl_ms);
-    }
-
-    logger.info({ storeType: cache.getStoreType(), ttlSeconds: cache_ttl_ms / 1000 }, "Cache manager initialized");
-
-    return cache;
+    return { get, set, del, wrap };
 };

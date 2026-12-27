@@ -40,9 +40,9 @@ const getRequestOptions = (): RequestInit => {
 };
 
 
-export const createMalApi = async () => {
+export const createMalApi = () => {
     const config = createConfig();
-    const http = await createApiHttpClient(config);
+    const http = createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
 
     return {
@@ -106,4 +106,4 @@ export const createMalApi = async () => {
 };
 
 
-export type MalApi = Awaited<ReturnType<typeof createMalApi>>;
+export type MalApi = ReturnType<typeof createMalApi>;

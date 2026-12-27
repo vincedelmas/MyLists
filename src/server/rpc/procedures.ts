@@ -1,18 +1,18 @@
-import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
 import {logger} from "@/server/core/logger";
 import {auth} from "@/server/core/auth/auth";
-import {type AppContainer, getContainer} from "@/server/core/container";
 import {DEFAULT_ERROR_MESSAGE} from "@/shared/utils/constants";
-import {DenialReason, MediaType, RoleType} from "@/shared/utils/enums";
-import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import {hasRequiredRole, toActor} from "@/server/authorization";
 import {isAdminAuthenticated} from "@/server/core/auth/admin-auth";
-import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
-import {getAuthState, isAuthenticatedAuthState} from "@/shared/utils/auth";
-import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
+import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import {DenialReason, MediaType, RoleType} from "@/shared/utils/enums";
+import {type AppContainer, getContainer} from "@/server/core/container";
 import {rpcErrorMap, rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {getAuthState, isAuthenticatedAuthState} from "@/shared/utils/auth";
+import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
+import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
 import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context";
+import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
 
 
 const getRequestLogPayload = (reqHeaders: Headers | undefined, issues?: readonly unknown[]) => ({
@@ -53,9 +53,8 @@ const errorMappingMiddleware = base.middleware(async ({ next, context }) => {
 });
 
 
-const containerMiddleware = base.middleware(async ({ next }) => {
-    const container = await getContainer();
-    return next({ context: { container } });
+const containerMiddleware = base.middleware(({ next }) => {
+    return next({ context: { container: getContainer() } });
 });
 
 

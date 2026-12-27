@@ -9,7 +9,7 @@ export const removeAllOrphansMediaTask = defineTask({
     name: "remove-all-orphans-media" as const,
     description: "Remove media items not in any user's list and collections",
     handler: async (ctx) => {
-        const container = await getContainer();
+        const container = getContainer();
         const mediaTypes = Object.values(MediaType);
         const updateHistoryService = container.services.updateHistory;
         const notificationsService = container.services.notifications;

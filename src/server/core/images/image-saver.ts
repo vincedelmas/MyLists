@@ -1,9 +1,9 @@
-import path from "path";
-import crypto from "crypto";
+import path from "node:path";
 import {isIP} from "node:net";
 import ipaddr from "ipaddr.js";
-import {mkdir} from "fs/promises";
+import {mkdir} from "node:fs/promises";
 import {serverEnv} from "@/server/env";
+import {randomBytes} from "node:crypto";
 import {lookup} from "node:dns/promises";
 import {get as httpsGet} from "node:https";
 import type {LookupAddress} from "node:dns";
@@ -14,6 +14,8 @@ import {get as httpGet, type IncomingMessage} from "node:http";
 
 
 type ResizeOptions = { width?: number; height: number };
+
+const DEFAULT_RESIZE: ResizeOptions = { width: 300, height: 450 };
 
 
 interface SaveImageFromUrlOptions {
@@ -111,18 +113,19 @@ export const fetchSafeImageBuffer = async (imageUrl: string): Promise<Buffer | n
 };
 
 
-export const saveImageFromUrl = async ({ imageUrl, dirSaveName, resize, defaultName = "default.jpg" }: SaveImageFromUrlOptions) => {
-    if (!resize) {
-        resize = { width: 300, height: 450 };
-    }
-
+export const saveImageFromUrl = async ({
+    imageUrl,
+    dirSaveName,
+    resize = DEFAULT_RESIZE,
+    defaultName = "default.jpg",
+}: SaveImageFromUrlOptions) => {
     try {
         if (!imageUrl) return defaultName;
 
         const buffer = await fetchSafeImageBuffer(imageUrl);
         if (!buffer) return defaultName;
 
-        return await processAndSaveImage({ buffer, dirSaveName, resize });
+        return await processAndSaveImage({ input: buffer, dirSaveName, resize });
     }
     catch {
         return defaultName;
@@ -137,46 +140,31 @@ interface SaveUploadedImageOptions {
 }
 
 
-export const saveUploadedImage = async ({ file, dirSaveName, resize }: SaveUploadedImageOptions) => {
+export const saveUploadedImage = async ({ file, dirSaveName, resize = DEFAULT_RESIZE }: SaveUploadedImageOptions) => {
     if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
         throw rpcErrors.BAD_REQUEST({ message: "Choose a non-empty image of 10MB or smaller." });
     }
 
-    if (!resize) {
-        resize = { width: 300, height: 450 };
-    }
-
-    try {
-        const buffer = Buffer.from(await file.arrayBuffer());
-        return processAndSaveImage({ buffer, dirSaveName, resize });
-    }
-    catch {
-        throw rpcErrors.BAD_REQUEST({ message: "This image could not be processed" });
-    }
+    return processAndSaveImage({ input: file, dirSaveName, resize });
 };
 
 
 interface ProcessAndSaveImageOptions {
-    buffer: Buffer;
+    input: Buffer | Blob;
     resize: ResizeOptions;
     dirSaveName: CoverType;
 }
 
 
-const processAndSaveImage = async ({ buffer, dirSaveName, resize }: ProcessAndSaveImageOptions) => {
-    const randomHex = crypto.randomBytes(16).toString("hex");
-    const fileName = `${randomHex}.webp`;
-
-    const base = serverEnv.BASE_UPLOADS_LOCATION;
-    const saveLocation = path.isAbsolute(base)
-        ? path.join(base, dirSaveName)
-        : path.join(process.cwd(), base, dirSaveName);
+const processAndSaveImage = async ({ input, dirSaveName, resize }: ProcessAndSaveImageOptions) => {
+    const fileName = `${randomBytes(16).toString("hex")}.webp`;
+    const saveLocation = path.resolve(serverEnv.BASE_UPLOADS_LOCATION, dirSaveName);
 
     await mkdir(saveLocation, { recursive: true });
     const filePath = path.join(saveLocation, fileName);
 
     try {
-        const image = new Bun.Image(buffer);
+        const image = new Bun.Image(input);
 
         let width = resize.width;
         if (!width) {

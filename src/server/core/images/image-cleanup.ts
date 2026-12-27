@@ -48,20 +48,18 @@ export const runImageCleanupStep = async ({
     label,
     dirName,
     dryRun,
-    baseUploadsLocation,
     getDbFilenames,
+    baseUploadsLocation,
 }: {
-    ctx: TaskContext;
     label: string;
     dirName: string;
+    ctx: TaskContext;
     dryRun?: boolean;
     baseUploadsLocation: string;
     getDbFilenames: () => Promise<string[]>;
 }) => {
     await ctx.step(`cleanup-${label}`, async () => {
-        const dirPath = path.isAbsolute(baseUploadsLocation)
-            ? path.join(baseUploadsLocation, dirName)
-            : path.join(process.cwd(), baseUploadsLocation, dirName);
+        const dirPath = path.resolve(baseUploadsLocation, dirName);
 
         if (!existsSync(dirPath)) {
             ctx.warn(`Directory not found for ${label}`, { path: dirPath });

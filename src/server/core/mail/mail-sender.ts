@@ -1,17 +1,17 @@
 import {serverEnv} from "@/server/env";
-import type {Transporter} from "nodemailer";
-import type {Options} from "nodemailer/lib/mailer";
+import nodemailer, {type Transporter} from "nodemailer";
+import {type EmailOptions, renderEmail} from "@/server/core/mail/email-templates";
 
 
-let transporterPromise: Promise<Transporter> | undefined;
+let transporter: Transporter | undefined;
 
 
 const getTransporter = () => {
     if (!serverEnv.ADMIN_MAIL_USERNAME || !serverEnv.ADMIN_MAIL_PASSWORD) {
-        throw new Error("Email delivery is unavailable because admin mail credentials are not configured.");
+        throw new Error("Email delivery is unavailable because admin mail creds are not configured.");
     }
 
-    transporterPromise ??= import("nodemailer").then(({ default: nodemailer }) => nodemailer.createTransport({
+    return (transporter ??= nodemailer.createTransport({
         pool: true,
         service: "gmail",
         maxMessages: 100,
@@ -21,61 +21,18 @@ const getTransporter = () => {
             pass: serverEnv.ADMIN_MAIL_PASSWORD,
         },
     }));
-
-    return transporterPromise;
 };
 
 
-interface BaseEmailOptions {
-    to: string;
-    link: string;
-    subject: string;
-    username: string;
-    deletionDate?: string;
-}
-
-
-type EmailOptions = BaseEmailOptions & (
-    | { template: "resetPassword" | "register" | "inactiveAccountDeletion" }
-    | { template: "changeEmail"; newEmail: string }
-    );
-
-
 export const sendEmail = async (options: EmailOptions) => {
-    if (!serverEnv.ADMIN_MAIL_USERNAME || !serverEnv.ADMIN_MAIL_PASSWORD) {
-        throw new Error("Email delivery is unavailable because admin mail credentials are not configured.");
-    }
+    const mailTransporter = getTransporter();
+    const { html, text } = renderEmail(options);
 
-    const [transporter, { render }, { ChangeEmail, InactiveAccountDeletionEmail, PasswordResetEmail, RegisterEmail }] = await Promise.all([
-        getTransporter(),
-        import("@react-email/render"),
-        import("@/server/core/mail/templates"),
-    ]);
-
-    let htmlContent: string;
-    if (options.template === "register") {
-        htmlContent = await render(RegisterEmail({ username: options.username, link: options.link }));
-    }
-    else if (options.template === "changeEmail") {
-        htmlContent = await render(ChangeEmail({ username: options.username, link: options.link, newEmail: options.newEmail }));
-    }
-    else if (options.template === "inactiveAccountDeletion") {
-        htmlContent = await render(InactiveAccountDeletionEmail({
-            link: options.link,
-            username: options.username,
-            deletionDate: options.deletionDate ?? "the scheduled deletion date",
-        }));
-    }
-    else {
-        htmlContent = await render(PasswordResetEmail({ username: options.username, link: options.link }));
-    }
-
-    const mailOptions: Options = {
+    await mailTransporter.sendMail({
+        html,
+        text,
         to: options.to,
-        html: htmlContent,
         subject: options.subject,
         from: serverEnv.ADMIN_MAIL_USERNAME,
-    };
-
-    await transporter.sendMail(mailOptions);
+    });
 };

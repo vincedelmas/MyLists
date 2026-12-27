@@ -1,11 +1,11 @@
 import {eq} from "drizzle-orm";
 import {serverEnv} from "@/server/env";
 import {apiTokens} from "@/server/database/schema";
-import {getContainer} from "@/server/core/container";
 import {ApiProviderType} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {IdNamePair} from "@/shared/types/media-common.types";
+import type {CacheManager} from "@/server/core/cache/cache-manager";
 import {coercedPositiveIntFieldSchema} from "@/shared/schemas/common.schema";
 import type {GameAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
@@ -73,7 +73,7 @@ const getCredentials = () => {
 };
 
 
-export const createIgdbApi = () => {
+export const createIgdbApi = (cacheManager: CacheManager) => {
     const config = createConfig();
     const http = createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
@@ -114,19 +114,16 @@ export const createIgdbApi = () => {
                 set: { accessToken, expiresAt },
             });
 
-        const cacheStore = getContainer().cacheManager;
         const ttlMs = Math.max(expiresAt.getTime() - Date.now() - config.tokenCacheExpiryMs, 0);
         if (ttlMs > 0) {
-            await cacheStore.set(config.tokenCacheKey, accessToken, ttlMs);
+            await cacheManager.set(config.tokenCacheKey, accessToken, ttlMs);
         }
 
         return accessToken;
     };
 
     const getAccessToken = async () => {
-        const cacheStore = getContainer().cacheManager;
-
-        const cachedToken = await cacheStore.get<string>(config.tokenCacheKey);
+        const cachedToken = await cacheManager.get<string>(config.tokenCacheKey);
         if (cachedToken) return cachedToken;
 
         const existingToken = getDbClient()
@@ -143,7 +140,7 @@ export const createIgdbApi = () => {
             if (msLeft > config.tokenCacheExpiryMs) {
                 const ttlMs = Math.max(msLeft - config.tokenCacheExpiryMs, 0);
                 if (ttlMs > 0) {
-                    await cacheStore.set(config.tokenCacheKey, existingToken.accessToken, ttlMs);
+                    await cacheManager.set(config.tokenCacheKey, existingToken.accessToken, ttlMs);
                 }
 
                 return existingToken.accessToken;

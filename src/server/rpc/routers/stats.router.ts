@@ -1,17 +1,12 @@
 import {RatingSystemType} from "@/shared/utils/enums";
-import {usernameParamSchema} from "@/shared/schemas/common.schema";
-import {hallOfFameSearchSchema, statsActiveTabSchema, yearRecapInputSchema} from "@/shared/schemas/stats.schema";
-import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
-import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
-import type {UserMediaOfYearData} from "@/shared/types/media-of-year.types";
 import {getTmdbBackdropUrl} from "@/server/core/images/image-url";
+import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
+import {usernameParamSchema} from "@/shared/schemas/common.schema";
+import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
+import type {UserMediaOfYearData} from "@/shared/types/media-of-year.types";
 import {getPlatformStatsData} from "@/server/domain/stats/platform-stats-data";
-import {
-    getPlatformStatsCacheKey,
-    getUserStatsCacheKey,
-    ONE_DAY_CACHE_TTL_MS,
-    ONE_HOUR_CACHE_TTL_MS,
-} from "@/server/core/cache/cache-keys";
+import {hallOfFameSearchSchema, statsActiveTabSchema, yearRecapInputSchema} from "@/shared/schemas/stats.schema";
+import {getPlatformStatsCacheKey, getUserStatsCacheKey, ONE_DAY_CACHE_TTL_MS, ONE_HOUR_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
 import {
     authedProcedure,
     mediaPublicProcedure,
@@ -121,7 +116,7 @@ export const statsRouter = {
 
             const lead = recap.topTitles[0];
             const leadBackdropUrl = lead && isWideRecapScope(recap.scope)
-                ? getTmdbBackdropUrl(container.registries.mediaRepository.get(recap.scope).findById(lead.mediaId)?.backdropPath)
+                ? getTmdbBackdropUrl(container.registries.mediaService.get(recap.scope).findById(lead.mediaId)?.backdropPath)
                 : null;
 
             return renderYearRecapImage({

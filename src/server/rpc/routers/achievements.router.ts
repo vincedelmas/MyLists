@@ -23,15 +23,16 @@ export const achievementsRouter = {
     togglePin: authedProcedure
         .input(z.object({ codeName: z.string().min(1) }))
         .handler(({ input: { codeName }, context: { container, currentUser }, errors }) => {
-            const { active: activeUnlocked, all: allUnlocked } = container.repositories.achievements.getUserUnlockedCodeNames(currentUser.id);
             const savedPinned = container.services.profile.getPinnedAchievements(currentUser.id);
+            const { active: activeUnlocked, all: allUnlocked } = container.services.achievements.getUserUnlockedCodeNames(currentUser.id);
 
             const visiblePinned = savedPinned
                 .filter((code) => activeUnlocked.has(code))
                 .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
-            const hiddenPinned = savedPinned.filter((code) => allUnlocked.has(code) && !activeUnlocked.has(code));
 
             const exists = visiblePinned.includes(codeName);
+            const hiddenPinned = savedPinned.filter((code) => allUnlocked.has(code) && !activeUnlocked.has(code));
+
             if (!exists) {
                 if (visiblePinned.length >= PROFILE_MAX_PINNED_ACHIEVEMENTS) {
                     throw errors.BAD_REQUEST({ message: `You can pin up to ${PROFILE_MAX_PINNED_ACHIEVEMENTS} achievements to your profile.` });
@@ -52,15 +53,16 @@ export const achievementsRouter = {
     reorderPins: authedProcedure
         .input(z.object({ codeNames: z.array(z.string().min(1)).max(PROFILE_MAX_PINNED_ACHIEVEMENTS) }))
         .handler(({ input: { codeNames }, context: { container, currentUser } }) => {
-            const { active: activeUnlocked, all: allUnlocked } = container.repositories.achievements.getUserUnlockedCodeNames(currentUser.id);
             const savedPinned = container.services.profile.getPinnedAchievements(currentUser.id);
+            const { active: activeUnlocked, all: allUnlocked } = container.services.achievements.getUserUnlockedCodeNames(currentUser.id);
 
             const validOrdered = [...new Set(codeNames)]
                 .filter((code) => activeUnlocked.has(code))
                 .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
-            const hiddenPinned = savedPinned.filter((code) => allUnlocked.has(code) && !activeUnlocked.has(code));
 
+            const hiddenPinned = savedPinned.filter((code) => allUnlocked.has(code) && !activeUnlocked.has(code));
             container.services.profile.savePinnedAchievements(currentUser.id, [...validOrdered, ...hiddenPinned]);
+
             return { pinnedCodeNames: validOrdered };
         }),
 

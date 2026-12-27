@@ -9,17 +9,25 @@ const httpMocks = vi.hoisted(() => ({ call: vi.fn() }));
 
 vi.mock("@/server/env", () => envMocks);
 vi.mock("@/server/core/logger", () => ({ logger: { warn: vi.fn() } }));
-vi.mock("@/server/core/container", () => ({ getContainer: vi.fn() }));
 vi.mock("@/server/api-providers/api/http.base", () => ({
     createApiHttpClient: vi.fn().mockReturnValue(httpMocks),
 }));
 
 
+import type {CacheManager} from "@/server/core/cache/cache-manager";
 import {createTmdbApi} from "./tmdb.api";
 
 import {createTmdbTvProvider} from "@/server/api-providers/tmdb-tv.provider";
 import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {ApiProviderType, MediaType} from "@/shared/utils/enums";
+
+
+const cacheManager: CacheManager = {
+    get: vi.fn(),
+    set: vi.fn(),
+    del: vi.fn(),
+    wrap: vi.fn(),
+};
 
 
 describe("TMDB IMDb lookup", () => {
@@ -30,7 +38,7 @@ describe("TMDB IMDb lookup", () => {
 
     it("reports missing credentials before sending an IMDb lookup request", async () => {
         envMocks.serverEnv.THEMOVIEDB_API_KEY = undefined;
-        const api = createTmdbApi();
+        const api = createTmdbApi(cacheManager);
 
         await expect(api.findMovieIdsByImdbId("tt0137523")).rejects.toMatchObject({
             details: { provider: "tmdb-API", kind: "access", reason: "missingCredentials" },
@@ -48,7 +56,7 @@ describe("TMDB IMDb lookup", () => {
                 ],
             }),
         });
-        const api = createTmdbApi();
+        const api = createTmdbApi(cacheManager);
 
         await expect(api.findTvByImdbId("tt2560140")).resolves.toEqual([
             { id: 1396, mediaType: MediaType.SERIES },
@@ -91,7 +99,7 @@ describe("TMDB filtered search", () => {
                 }],
             }),
         });
-        const provider = createTmdbTvProvider(createTmdbApi(), seriesServerDefinition);
+        const provider = createTmdbTvProvider(createTmdbApi(cacheManager), seriesServerDefinition);
 
         const result = await provider.search("Dune", 2, { provider: ApiProviderType.TMDB, mediaType, releaseYear: 2021 });
 

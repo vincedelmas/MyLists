@@ -18,24 +18,27 @@ const httpMocks = vi.hoisted(() => ({
 }));
 
 
-const containerMocks = vi.hoisted(() => ({
-    getContainer: vi.fn(),
-    cacheGet: vi.fn(),
-}));
+const cacheGet = vi.fn();
 
 
 vi.mock("@/server/env", () => envMocks);
 vi.mock("@/server/api-providers/api/http.base", () => ({
     createApiHttpClient: httpMocks.createApiHttpClient,
 }));
-vi.mock("@/server/core/container", () => ({
-    getContainer: containerMocks.getContainer,
-}));
 
 
+import type {CacheManager} from "@/server/core/cache/cache-manager";
 import {createGBooksApi} from "@/server/api-providers/api/gbooks.api";
 import {createIgdbApi} from "@/server/api-providers/api/igdb.api";
 import {createTmdbApi} from "@/server/api-providers/api/tmdb.api";
+
+
+const cacheManager: CacheManager = {
+    get: cacheGet,
+    set: vi.fn(),
+    del: vi.fn(),
+    wrap: vi.fn(),
+};
 
 
 describe("advanced provider searches", () => {
@@ -49,12 +52,8 @@ describe("advanced provider searches", () => {
         httpMocks.call.mockResolvedValue({
             json: vi.fn().mockResolvedValue({ results: [], total_pages: 1, total_results: 0 }),
         });
-        containerMocks.cacheGet.mockReset();
-        containerMocks.cacheGet.mockResolvedValue("cached-igdb-token");
-        containerMocks.getContainer.mockReset();
-        containerMocks.getContainer.mockReturnValue({
-            cacheManager: { get: containerMocks.cacheGet },
-        });
+        cacheGet.mockReset();
+        cacheGet.mockResolvedValue("cached-igdb-token");
     });
 
     it("builds one fielded Google Books request from the submitted form", async () => {
@@ -92,7 +91,7 @@ describe("advanced provider searches", () => {
 
     it("reports missing TMDB credentials as a provider access failure before sending a request", async () => {
         envMocks.serverEnv.THEMOVIEDB_API_KEY = undefined;
-        const api = createTmdbApi();
+        const api = createTmdbApi(cacheManager);
         await expect(api.getMovieDetails(1)).rejects.toMatchObject({
             details: { provider: "tmdb-API", kind: "access", reason: "missingCredentials" },
         });
@@ -101,7 +100,7 @@ describe("advanced provider searches", () => {
 
     it("reports missing IGDB credentials as a provider access failure before requesting a token", async () => {
         envMocks.serverEnv.IGDB_CLIENT_ID = undefined;
-        const api = createIgdbApi();
+        const api = createIgdbApi(cacheManager);
         await expect(api.search("Final Fantasy")).rejects.toMatchObject({
             details: { provider: "igdb-API", kind: "access", reason: "missingCredentials" },
         });
@@ -110,7 +109,7 @@ describe("advanced provider searches", () => {
 
     it("uses IGDB array-membership filters for platform and genre", async () => {
         httpMocks.call.mockResolvedValue({ json: vi.fn().mockResolvedValue([]) });
-        const api = createIgdbApi();
+        const api = createIgdbApi(cacheManager);
         await api.search("Final Fantasy", 1, {
             provider: ApiProviderType.IGDB,
             platformId: 167,

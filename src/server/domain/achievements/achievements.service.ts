@@ -382,6 +382,10 @@ export class AchievementsService {
 
     // --- Queries & View Models ------------------------------------------------
 
+    getUserUnlockedCodeNames(userId: number) {
+        return this.repository.getUserUnlockedCodeNames(userId);
+    }
+
     getProfileShowcase(userId: number, pinnedCodeNames: string[] = []): ProfileAchievementsShowcase {
         const allItems = this.repository.getUserAchievements(userId);
         const perfectCategories = computePerfectCategories(allItems);

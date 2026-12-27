@@ -13,11 +13,9 @@ import {ImportJobProcessor} from "@/server/domain/imports/import-job.processor";
 
 
 export function setupImportModule(mediaModule: MediaModule, providerModule: ProviderModule) {
+    const importService = new ImportService(ImportRepository);
     const externalProviderRegistry = providerModule.registries.externalProviders;
     const ingestionServiceRegistry = providerModule.registries.ingestionServices;
-
-    const importRepository = ImportRepository;
-    const importService = new ImportService(importRepository);
 
     const tvServices = {
         [MediaType.ANIME]: mediaModule.services.anime,
@@ -61,9 +59,6 @@ export function setupImportModule(mediaModule: MediaModule, providerModule: Prov
     const importProcessor = new ImportJobProcessor(importService, importMatcher);
 
     return {
-        repositories: {
-            imports: importRepository,
-        },
         services: {
             importProcessor,
             imports: importService,
@@ -73,6 +68,3 @@ export function setupImportModule(mediaModule: MediaModule, providerModule: Prov
         },
     };
 }
-
-
-export type ImportModule = ReturnType<typeof setupImportModule>;

@@ -1,3 +1,4 @@
+import type {CacheManager} from "@/server/core/cache/cache-manager";
 import type {MediaModule} from "@/server/core/container/media.module";
 import {createMediaRegistry} from "@/server/domain/media/media.registries";
 import {createGBooksBooksProvider} from "@/server/api-providers/gbooks-books.provider";
@@ -10,21 +11,19 @@ import {createGBooksApi, createHltbApi, createIgdbApi, createMalApi, createTmdbA
 import {createAnimeIngestionService, createSeriesIngestionService, createTmdbTvProvider} from "@/server/api-providers/tmdb-tv.provider";
 
 
-export const setupApiClientsModule = () => ({
+export const setupApiClientsModule = (cacheManager: CacheManager) => ({
     mal: createMalApi(),
-    igdb: createIgdbApi(),
+    igdb: createIgdbApi(cacheManager),
     hltb: createHltbApi(),
-    tmdb: createTmdbApi(),
+    tmdb: createTmdbApi(cacheManager),
     gBook: createGBooksApi(),
 });
 
 
-export type ApiClientModule = ReturnType<typeof setupApiClientsModule>;
+type ApiClientModule = ReturnType<typeof setupApiClientsModule>;
 
 
-export function setupProviderModule(mediaModule: MediaModule, apiClientModule: ApiClientModule) {
-    const apiClients = apiClientModule;
-
+export function setupProviderModule(mediaModule: MediaModule, apiClients: ApiClientModule) {
     const externalProviders = {
         series: createTmdbTvProvider(apiClients.tmdb, seriesServerDefinition),
         anime: createTmdbTvProvider(apiClients.tmdb, animeServerDefinition),

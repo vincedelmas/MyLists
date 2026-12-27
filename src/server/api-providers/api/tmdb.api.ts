@@ -1,6 +1,6 @@
 import {serverEnv} from "@/server/env";
-import {getContainer} from "@/server/core/container";
 import {MediaType, type TvMediaType} from "@/shared/utils/enums";
+import type {CacheManager} from "@/server/core/cache/cache-manager";
 import type {TmdbAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
@@ -51,7 +51,7 @@ const getApiKey = () => {
 };
 
 
-export const createTmdbApi = () => {
+export const createTmdbApi = (cacheManager: CacheManager) => {
     const config = createConfig();
     const http = createApiHttpClient(config);
     const resultsPerPage = config.resultsPerPage ?? 20;
@@ -139,9 +139,8 @@ export const createTmdbApi = () => {
 
         async getTvChangedIds() {
             const apiKey = getApiKey();
-            const cacheStore = getContainer().cacheManager;
 
-            return cacheStore.wrap<number[]>(config.tvChangedIdsCacheKey, async () => {
+            return cacheManager.wrap<number[]>(config.tvChangedIdsCacheKey, async () => {
                 let page = 1;
                 let totalPages = 1;
                 const changedApiIds: number[] = [];

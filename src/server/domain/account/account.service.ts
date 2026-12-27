@@ -34,6 +34,10 @@ export class AccountService {
         return this.repository.updateUserLastSeen(userId);
     }
 
+    deleteNonActivatedOldUsers() {
+        return this.repository.deleteNonActivatedOldUsers();
+    }
+
     deleteUserAccount(payload: DeleteUserAccountPayload) {
         return withTransaction(() => {
             if (payload.type === "manual") {

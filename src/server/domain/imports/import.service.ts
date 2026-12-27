@@ -170,6 +170,10 @@ export class ImportService {
         return this.repository.getJobItems(jobId, { page, perPage, filter: "issues" });
     }
 
+    deleteExpiredFinishedJobs() {
+        return this.repository.deleteExpiredFinishedJobs();
+    }
+
     deleteImportJob(userId: number, jobId: number) {
         const deletedJob = this.repository.deleteQueuedOrTerminalJob(jobId, userId);
         if (deletedJob) return deletedJob;

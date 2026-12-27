@@ -37,7 +37,6 @@ export function setupMediaModule() {
         registries: {
             mediaService: createMediaRegistry(modules, "service"),
             mediaStatistics: createMediaRegistry(modules, "statistics"),
-            mediaRepository: createMediaRegistry(modules, "repository"),
             mediaAchievements: createMediaRegistry(modules, "achievements"),
             mediaMonthlyActivity: createMediaRegistry(modules, "monthlyActivity"),
         },

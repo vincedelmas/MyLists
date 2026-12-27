@@ -2,10 +2,13 @@ import {AuthorizationService} from "@/server/authorization";
 import {StatsService} from "@/server/domain/stats/stats.service";
 import {AdminService} from "@/server/domain/admin/admin.service";
 import {SocialService} from "@/server/domain/social/social.service";
+import {setupCacheManager} from "@/server/core/cache/cache-manager";
+import {setupMediaModule} from "@/server/core/container/media.module";
 import {AccountService} from "@/server/domain/account/account.service";
 import {ProfileService} from "@/server/domain/profile/profile.service";
 import {StatsRepository} from "@/server/domain/stats/stats.repository";
 import {WcfService} from "@/server/domain/which-came-first/wcf.service";
+import {setupImportModule} from "@/server/core/container/import.module";
 import {SocialRepository} from "@/server/domain/social/social.repository";
 import {MediadleService} from "@/server/domain/mediadle/mediadle.service";
 import {AccountRepository} from "@/server/domain/account/account.repository";
@@ -21,14 +24,11 @@ import {UpdateHistoryService} from "@/server/domain/tracking/update-history.serv
 import {AchievementsService} from "@/server/domain/achievements/achievements.service";
 import {MediaOfYearService} from "@/server/domain/media-of-year/media-of-year.service";
 import {TasteSimilarityService} from "@/server/domain/social/taste-similarity.service";
-import {type CacheManager, setupCacheManager} from "@/server/core/cache/cache-manager";
-import {type MediaModule, setupMediaModule} from "@/server/core/container/media.module";
 import {InactiveAccountService} from "@/server/domain/account/inactive-account.service";
 import {FeatureVotesService} from "@/server/domain/feature-votes/feature-votes.service";
 import {NotificationsService} from "@/server/domain/notifications/notifications.service";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
 import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
-import {type ImportModule, setupImportModule} from "@/server/core/container/import.module";
 import {UpdateHistoryRepository} from "@/server/domain/tracking/update-history.repository";
 import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
 import {MediaOfYearRepository} from "@/server/domain/media-of-year/media-of-year.repository";
@@ -37,104 +37,37 @@ import {InactiveAccountRepository} from "@/server/domain/account/inactive-accoun
 import {FeatureVotesRepository} from "@/server/domain/feature-votes/feature-votes.repository";
 import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
 import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
-import {type ApiClientModule, type ProviderModule, setupApiClientsModule, setupProviderModule} from "@/server/core/container/provider.module";
+import {setupApiClientsModule, setupProviderModule} from "@/server/core/container/provider.module";
 
 
-export interface AppContainer {
-    cacheManager: CacheManager;
-    apiClients: ApiClientModule;
-    registries: MediaModule["registries"] & ImportModule["registries"] & ProviderModule["registries"];
-    repositories: {
-        stats: typeof StatsRepository;
-        social: typeof SocialRepository;
-        account: typeof AccountRepository;
-        profile: typeof ProfileRepository;
-        mediadle: typeof MediadleRepository;
-        whichCameFirst: typeof WcfRepository;
-        collections: typeof CollectionsRepository;
-        mediaOfYear: typeof MediaOfYearRepository;
-        activity: typeof MonthlyActivityRepository;
-        achievements: typeof AchievementsRepository;
-        featureVotes: typeof FeatureVotesRepository;
-        notifications: typeof NotificationsRepository;
-        updateHistory: typeof UpdateHistoryRepository;
-        inactiveAccount: typeof InactiveAccountRepository;
-        tasteSimilarity: typeof TasteSimilarityRepository;
-    } & ImportModule["repositories"];
-    services: {
-        stats: StatsService;
-        admin: AdminService;
-        social: SocialService;
-        account: AccountService;
-        profile: ProfileService;
-        mediadle: MediadleService;
-        whichCameFirst: WcfService;
-        yearRecap: YearRecapService;
-        mediaOfYear: MediaOfYearService;
-        collections: CollectionsService;
-        sharedLinks: SharedLinksService;
-        activity: MonthlyActivityService;
-        achievements: AchievementsService;
-        featureVotes: FeatureVotesService;
-        updateHistory: UpdateHistoryService;
-        mediaTracking: MediaTrackingService;
-        notifications: NotificationsService;
-        authorization: AuthorizationService;
-        inactiveAccount: InactiveAccountService;
-        tasteSimilarity: TasteSimilarityService;
-    } & ImportModule["services"];
-}
-
-
-let container: AppContainer | null = null;
-
-
-function initContainer(): AppContainer {
+function initContainer() {
     const mediaModule = setupMediaModule();
     const cacheManager = setupCacheManager();
-    const apiClients = setupApiClientsModule();
+    const apiClients = setupApiClientsModule(cacheManager);
 
-    const repositories = {
-        stats: StatsRepository,
-        social: SocialRepository,
-        account: AccountRepository,
-        profile: ProfileRepository,
-        mediadle: MediadleRepository,
-        whichCameFirst: WcfRepository,
-        collections: CollectionsRepository,
-        mediaOfYear: MediaOfYearRepository,
-        activity: MonthlyActivityRepository,
-        achievements: AchievementsRepository,
-        featureVotes: FeatureVotesRepository,
-        notifications: NotificationsRepository,
-        updateHistory: UpdateHistoryRepository,
-        inactiveAccount: InactiveAccountRepository,
-        tasteSimilarity: TasteSimilarityRepository,
-    };
-
-    const notificationsService = new NotificationsService(repositories.notifications);
-    const inactiveAccountService = new InactiveAccountService(repositories.inactiveAccount);
-    const socialService = new SocialService(repositories.social, repositories.notifications);
+    const notificationsService = new NotificationsService(NotificationsRepository);
+    const socialService = new SocialService(SocialRepository, NotificationsRepository);
+    const inactiveAccountService = new InactiveAccountService(InactiveAccountRepository);
 
     const authorizationService = new AuthorizationService(socialService);
-    const updateHistoryService = new UpdateHistoryService(repositories.updateHistory);
-    const activityService = new MonthlyActivityService(repositories.activity, mediaModule.registries.mediaMonthlyActivity);
+    const updateHistoryService = new UpdateHistoryService(UpdateHistoryRepository);
+    const activityService = new MonthlyActivityService(MonthlyActivityRepository, mediaModule.registries.mediaMonthlyActivity);
 
     const statsService = new StatsService(
-        repositories.stats,
+        StatsRepository,
         activityService,
-        repositories.achievements,
-        repositories.updateHistory,
+        AchievementsRepository,
+        UpdateHistoryRepository,
         mediaModule.registries.mediaStatistics,
     );
 
-    const accountService = new AccountService(repositories.account, inactiveAccountService);
-    const achievementsService = new AchievementsService(repositories.achievements, mediaModule.registries.mediaAchievements, cacheManager);
+    const accountService = new AccountService(AccountRepository, inactiveAccountService);
+    const achievementsService = new AchievementsService(AchievementsRepository, mediaModule.registries.mediaAchievements, cacheManager);
 
-    const yearRecapService = new YearRecapService(repositories.activity, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository);
+    const yearRecapService = new YearRecapService(MonthlyActivityRepository, mediaModule.registries.mediaMonthlyActivity, YearRecapRepository);
     const mediaOfYearService = new MediaOfYearService(
-        repositories.mediaOfYear,
-        repositories.profile,
+        MediaOfYearRepository,
+        ProfileRepository,
         mediaModule.registries.mediaMonthlyActivity,
         mediaModule.registries.mediaService,
         yearRecapService,
@@ -146,30 +79,26 @@ function initContainer(): AppContainer {
     return {
         apiClients,
         cacheManager,
-        repositories: {
-            ...repositories,
-            ...importModule.repositories,
-        },
         services: {
             stats: statsService,
             social: socialService,
             account: accountService,
             activity: activityService,
+            yearRecap: yearRecapService,
+            mediaOfYear: mediaOfYearService,
             achievements: achievementsService,
             updateHistory: updateHistoryService,
             authorization: authorizationService,
             notifications: notificationsService,
             inactiveAccount: inactiveAccountService,
-            mediadle: new MediadleService(repositories.mediadle),
-            tasteSimilarity: new TasteSimilarityService(repositories.tasteSimilarity),
-            profile: new ProfileService(repositories.profile, mediaModule.registries.mediaService),
-            featureVotes: new FeatureVotesService(repositories.featureVotes, notificationsService),
+            mediadle: new MediadleService(MediadleRepository),
+            tasteSimilarity: new TasteSimilarityService(TasteSimilarityRepository),
+            whichCameFirst: new WcfService(WcfRepository, mediaModule.registries.mediaService),
+            profile: new ProfileService(ProfileRepository, mediaModule.registries.mediaService),
+            featureVotes: new FeatureVotesService(FeatureVotesRepository, notificationsService),
             admin: new AdminService(accountService, statsService, mediaModule.registries.mediaStatistics),
-            whichCameFirst: new WcfService(repositories.whichCameFirst, mediaModule.registries.mediaService),
-            yearRecap: yearRecapService,
-            mediaOfYear: mediaOfYearService,
-            collections: new CollectionsService(authorizationService, repositories.collections, mediaModule.registries.mediaService),
-            sharedLinks: new SharedLinksService(repositories.collections, mediaModule.registries.mediaService),
+            sharedLinks: new SharedLinksService(CollectionsRepository, mediaModule.registries.mediaService),
+            collections: new CollectionsService(authorizationService, CollectionsRepository, mediaModule.registries.mediaService),
             mediaTracking: new MediaTrackingService(
                 statsService,
                 activityService,
@@ -186,6 +115,12 @@ function initContainer(): AppContainer {
         },
     };
 }
+
+
+export type AppContainer = ReturnType<typeof initContainer>;
+
+
+let container: AppContainer | null = null;
 
 
 export function getContainer() {

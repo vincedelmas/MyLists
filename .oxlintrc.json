@@ -10,8 +10,7 @@
         "correctness": "off"
     },
     "options": {
-        "typeAware": true,
-        "typeCheck": true
+        "typeAware": true
     },
     "env": {
         "builtin": true

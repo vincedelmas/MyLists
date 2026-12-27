@@ -1,4 +1,3 @@
-import type {JWTPayload} from "jose";
 import {and, asc, eq, gt, sql} from "drizzle-orm";
 import {MCP_RESOURCE} from "@/server/mcp/config";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
@@ -6,7 +5,7 @@ import {mcpRevocation, oauthAccessToken, oauthClient, oauthConsent, oauthRefresh
 
 
 // Signature, issuer, audience and expiry are checked by better-auth first
-export const getMcpAccess = (accessTokenClaims: JWTPayload) => {
+export const getMcpAccess = (accessTokenClaims: Record<string, unknown>) => {
     const userId = Number(accessTokenClaims.sub);
     const clientId = accessTokenClaims.client_id;
     const sessionId = Number(accessTokenClaims.sid);

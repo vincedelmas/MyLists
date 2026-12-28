@@ -7,7 +7,7 @@ import {zodResolver} from "@hookform/resolvers/zod";
 import {saveAsFile} from "@/client/utils/file-download";
 import {toast} from "@/client/components/ui/toast";
 import {Button} from "@/client/components/ui/button";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {handleServerFormErrors} from "@/client/utils/forms";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {Separator} from "@/client/components/ui/separator";
@@ -183,7 +183,6 @@ function ExportDataSection() {
 
 function ActivityCleanupSection() {
     const fieldId = useId();
-    const confirm = useConfirm();
     const { currentUser } = useAuth();
     const today = toDateInputValue(new Date());
     const bulkMutation = useBulkHideActivityMutation({ noErrorToast: true });
@@ -207,7 +206,7 @@ function ActivityCleanupSection() {
     };
 
     const handleSubmit = form.handleSubmit(async (values) => {
-        if (!await confirm({
+        if (!await requestConfirm({
             confirmLabel: "Hide Activity",
             title: "Hide Matching Activity?",
             description: "This keeps the rows editable and reversible.",

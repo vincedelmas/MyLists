@@ -5,7 +5,8 @@ import {zodResolver} from "@hookform/resolvers/zod";
 import {Badge} from "@/client/components/ui/badge";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {useQuery} from "@tanstack/react-query";
-import {useEffect, useId, useRef, useState} from "react";
+import {useId, useState} from "react";
+import {useObjectUrl} from "@/client/hooks/use-object-url";
 import {Button} from "@/client/components/ui/button";
 import {handleServerFormErrors} from "@/client/utils/forms";
 import {Camera, ImageIcon, Link2, RotateCcw} from "lucide-react";
@@ -81,9 +82,7 @@ const CROP_TARGET_CONFIG = {
 function ProfileSettingsPage() {
     const fieldId = useId();
     const { currentUser, refreshCurrentUser } = useAuth();
-    const [previewUrls, setPreviewUrls] = useState<{ avatar: string | null; cover: string | null }>({ avatar: null, cover: null });
     const [cropDialog, setCropDialog] = useState<{ kind: "avatar" | "cover"; open: boolean }>({ kind: "avatar", open: false });
-    const previewUrlsRef = useRef<{ avatar: string | null; cover: string | null }>({ avatar: null, cover: null });
 
     const generalSettingsMutation = useGeneralSettingsMutation({ noErrorToast: true });
     const defaultValues: GeneralSettings = {
@@ -100,38 +99,23 @@ function ProfileSettingsPage() {
 
     const watchedPrivacy = useWatch({ control: form.control, name: "privacy" });
     const watchedUsername = useWatch({ control: form.control, name: "username" });
+    const watchedProfileImage = useWatch({ control: form.control, name: "profileImage" });
+    const watchedBackgroundImage = useWatch({ control: form.control, name: "backgroundImage" });
+    const avatarPreviewUrl = useObjectUrl(watchedProfileImage);
+    const coverPreviewUrl = useObjectUrl(watchedBackgroundImage);
     const sharedLinksCount = useQuery(ownSharedLinksOptions).data?.length ?? 0;
-
-    useEffect(() => {
-        const urls = previewUrlsRef.current;
-        return () => {
-            if (urls.avatar) URL.revokeObjectURL(urls.avatar);
-            if (urls.cover) URL.revokeObjectURL(urls.cover);
-        };
-    }, []);
-
-    const setPreviewUrl = (kind: "avatar" | "cover", nextUrl: string | null) => {
-        const previous = previewUrlsRef.current[kind];
-        if (previous) URL.revokeObjectURL(previous);
-        previewUrlsRef.current[kind] = nextUrl;
-        setPreviewUrls((prev) => ({ ...prev, [kind]: nextUrl }));
-    };
 
     const handleCropApplied = (kind: "avatar" | "cover", file: File) => {
         const fieldName = kind === "avatar" ? "profileImage" : "backgroundImage";
         form.setValue(fieldName, file, { shouldDirty: true, shouldValidate: true });
-        setPreviewUrl(kind, URL.createObjectURL(file));
     };
 
     const clearStagedImage = (kind: "avatar" | "cover") => {
         const fieldName = kind === "avatar" ? "profileImage" : "backgroundImage";
         form.setValue(fieldName, undefined, { shouldDirty: true, shouldValidate: true });
-        setPreviewUrl(kind, null);
     };
 
     const handleDiscard = () => {
-        setPreviewUrl("avatar", null);
-        setPreviewUrl("cover", null);
         form.reset(defaultValues);
     };
 
@@ -142,8 +126,6 @@ function ProfileSettingsPage() {
             },
             onSuccess: async () => {
                 await refreshCurrentUser();
-                setPreviewUrl("avatar", null);
-                setPreviewUrl("cover", null);
                 form.reset({
                     username: submittedData.username,
                     privacy: submittedData.privacy,
@@ -155,7 +137,7 @@ function ProfileSettingsPage() {
     };
 
     const displayName = watchedUsername || currentUser!.name;
-    const hasStagedImages = Boolean(previewUrls.avatar || previewUrls.cover);
+    const hasStagedImages = Boolean(watchedProfileImage || watchedBackgroundImage);
     const activePrivacyMeta = privacyOptions.find((option) => option.value === watchedPrivacy) ?? privacyOptions[1];
     const imageErrors = [form.formState.errors.profileImage, form.formState.errors.backgroundImage];
 
@@ -167,7 +149,7 @@ function ProfileSettingsPage() {
                         <div className="relative h-32 w-full overflow-hidden border-b bg-muted">
                             <img
                                 alt="Profile cover preview"
-                                src={previewUrls.cover ?? currentUser!.backgroundImage}
+                                src={coverPreviewUrl ?? currentUser!.backgroundImage}
                                 className="h-full w-full object-cover opacity-85"
                             />
                             <div className="absolute inset-0 bg-linear-to-t from-black/45 via-transparent to-black/15"/>
@@ -196,7 +178,7 @@ function ProfileSettingsPage() {
                                     className="size-20 border-4 border-card shadow-md transition group-hover:brightness-90"
                                     user={{
                                         name: displayName,
-                                        image: previewUrls.avatar ?? currentUser!.image ?? null,
+                                        image: avatarPreviewUrl ?? currentUser!.image ?? null,
                                     }}
                                 />
                                 <span
@@ -228,10 +210,10 @@ function ProfileSettingsPage() {
                         {hasStagedImages &&
                             <CardFooter className="flex-wrap justify-between gap-2 py-2.5 text-xs text-muted-foreground">
                                 <span>
-                                    Previewing unsaved image{previewUrls.avatar && previewUrls.cover ? "s" : ""}
+                                    Previewing unsaved image{watchedProfileImage && watchedBackgroundImage ? "s" : ""}
                                 </span>
                                 <div className="flex items-center gap-2">
-                                    {previewUrls.avatar &&
+                                    {watchedProfileImage &&
                                         <Button
                                             size="xs"
                                             type="button"
@@ -242,7 +224,7 @@ function ProfileSettingsPage() {
                                             Reset avatar
                                         </Button>
                                     }
-                                    {previewUrls.cover &&
+                                    {watchedBackgroundImage &&
                                         <Button
                                             size="xs"
                                             type="button"

@@ -1,6 +1,6 @@
 import {Link} from "@tanstack/react-router";
 import {PencilLine, Trash2} from "lucide-react";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {ShareMenuItem} from "@/client/components/lists/ShareListDialog";
@@ -21,7 +21,6 @@ interface DynamicListActionsProps {
 
 
 export const DynamicListActions = ({ view, search = {}, isShared, onShare, onDeleted }: DynamicListActionsProps) => {
-    const confirm = useConfirm();
     const deleteMutation = useDeleteDynamicListMutation();
     const loading = useDelayedLoading(deleteMutation.isPending);
 
@@ -54,7 +53,7 @@ export const DynamicListActions = ({ view, search = {}, isShared, onShare, onDel
                 disabled={deleteMutation.isPending || loading}
                 aria-busy={deleteMutation.isPending || loading}
                 onClick={async () => {
-                    if (!await confirm({
+                    if (!await requestConfirm({
                         variant: "destructive",
                         confirmLabel: "Delete list",
                         title: "Delete this dynamic list?",

@@ -3,7 +3,7 @@ import {SearchX, Users} from "lucide-react";
 import {ChangeEvent, useId, useRef, useState} from "react";
 import {Badge} from "@/client/components/ui/badge";
 import {Input} from "@/client/components/ui/input";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {Pagination} from "@/client/components/general/Pagination";
@@ -40,7 +40,6 @@ export function AuthorCurationView(props: AuthorCurationViewProps) {
     const { page, pages, total, search, items, localSearch, onPageChange, onSearchChange, matchingAuthors } = props;
 
     const fieldId = useId();
-    const confirm = useConfirm();
     const [targetName, setTargetName] = useState("");
     const mergePlanRef = useRef<HTMLDivElement>(null);
     const dismissMutation = useAdminDismissBookCurationSuggestionMutation();
@@ -104,7 +103,7 @@ export function AuthorCurationView(props: AuthorCurationViewProps) {
         if (!canMerge) return;
 
         const bookCount = sourceVariants.reduce((sum, item) => sum + item.bookCount, 0);
-        const approved = await confirm({
+        const approved = await requestConfirm({
             variant: "destructive",
             title: `Merge authors into "${trimmedTarget}"?`,
             confirmLabel: `Merge ${sourceNames.length} ${sourceNames.length === 1 ? "variant" : "variants"}`,

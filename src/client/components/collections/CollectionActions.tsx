@@ -2,7 +2,7 @@ import {Link} from "@tanstack/react-router";
 import {PencilLine, Trash2} from "lucide-react";
 import type {CommunitySearch} from "@/shared/schemas/collections.schema";
 import {useAuth} from "@/client/hooks/use-auth";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {ShareMenuItem} from "@/client/components/lists/ShareListDialog";
@@ -23,7 +23,6 @@ interface CollectionActionsProps {
 
 
 export const CollectionActions = ({ collection, capabilities, fromCommunity, isShared, onShare, onDeleted }: CollectionActionsProps) => {
-    const confirm = useConfirm();
     const { currentUser } = useAuth();
     const deleteMutation = useDeleteCollectionMutation();
 
@@ -72,7 +71,7 @@ export const CollectionActions = ({ collection, capabilities, fromCommunity, isS
                     disabled={deleteMutation.isPending || loading}
                     aria-busy={deleteMutation.isPending || loading}
                     onClick={async () => {
-                        if (!await confirm({
+                        if (!await requestConfirm({
                             variant: "destructive",
                             title: "Delete this collection?",
                             confirmLabel: "Delete collection",

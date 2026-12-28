@@ -1,7 +1,7 @@
 import {useAuth} from "@/client/hooks/use-auth";
 import {Badge} from "@/client/components/ui/badge";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {Button, buttonVariants} from "@/client/components/ui/button";
@@ -31,7 +31,6 @@ const KIND_LABELS: Record<OwnSharedLinkItem["targetKind"], string> = {
 
 
 function SharedLinksSettingsPage() {
-    const confirm = useConfirm();
     const { currentUser } = useAuth();
     const revokeMutation = useRevokeSharedLinkMutation();
     const links = useSuspenseQuery(ownSharedLinksOptions).data;
@@ -40,7 +39,7 @@ function SharedLinksSettingsPage() {
     const accountPrivacy = currentUser!.privacy;
 
     const handleRevoke = async (link: OwnSharedLinkItem) => {
-        await confirm({
+        await requestConfirm({
             variant: "destructive",
             confirmLabel: "Revoke link",
             title: "Revoke this share link?",

@@ -4,7 +4,7 @@ import {Controller, FormProvider, useForm} from "react-hook-form";
 import {FeatureStatus} from "@/shared/utils/enums";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {Button} from "@/client/components/ui/button";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {handleServerFormErrors} from "@/client/utils/forms";
 import {Textarea} from "@/client/components/ui/textarea";
 import {FormError} from "@/client/components/forms/FormError";
@@ -31,7 +31,6 @@ const featureStatusItems = Object.values(FeatureStatus).map((status) => {
 
 export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentComment }: AdminFeatureDialogProps) => {
     const fieldId = useId();
-    const confirm = useConfirm();
     const [open, setOpen] = useState(false);
     const updateStatusMutation = useAdminUpdateFeatureMutation({ noErrorToast: true });
     const deleteFeatureMutation = useAdminDeleteFeatureMutation({ noErrorToast: true });
@@ -69,7 +68,7 @@ export const AdminFeatureControlsDialog = ({ featureId, currentStatus, currentCo
     });
 
     const handleDelete = async () => {
-        if (!await confirm({
+        if (!await requestConfirm({
             variant: "destructive",
             confirmLabel: "Delete request",
             title: "Delete this feature request?",

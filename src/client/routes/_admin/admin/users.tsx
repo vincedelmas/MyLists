@@ -3,7 +3,7 @@ import {adminSearchSchema, type AdminUpdatePayload} from "@/shared/schemas/admin
 import {useAuth} from "@/client/hooks/use-auth";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {UserPrompts} from "@/client/components/admin/users/UserPrompts";
@@ -26,7 +26,6 @@ export const Route = createFileRoute("/_admin/admin/users")({
 
 
 function UserManagementPage() {
-    const confirm = useConfirm();
     const filters = Route.useSearch();
     const navigate = Route.useNavigate();
     const { completeSignIn } = useAuth();
@@ -41,7 +40,7 @@ function UserManagementPage() {
         ? updateUserMutation.variables?.payload : undefined;
 
     const updateUser = async (user: AdminUser, payload: AdminUpdatePayload) => {
-        if (payload.deleteUser && !await confirm({
+        if (payload.deleteUser && !await requestConfirm({
             requireText: "DELETE",
             variant: "destructive",
             confirmLabel: "Delete user",

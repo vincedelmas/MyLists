@@ -1257,6 +1257,20 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         return finishSingleTargetSecret(rows, userId, scope);
     };
 
+    const spookySeasonQuery = createCompletedStatusUpdateSecret(
+        sql`
+            AND json_extract(u.payload, '$.new_value') = ${Status.COMPLETED}
+            AND substr(u.timestamp, 6, 2) = '10'
+        `,
+        ({ listTable, genreTable }) => sql`
+            AND EXISTS (
+                SELECT 1 FROM ${genreTable}
+                WHERE ${genreTable.mediaId} = ${listTable.mediaId}
+                  AND lower(${genreTable.name}) LIKE '%horror%'
+            )
+        `,
+    );
+
     const spookySeason: AchievementCalculation = (userId, scope) => {
         if (userId !== undefined && scope?.mediaId !== undefined) {
             const month = scope.loggedAt
@@ -1268,53 +1282,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             }
         }
 
-        const limitClause = userId !== undefined ? sql`LIMIT 1` : sql``;
-        const mediaTypes = resolveTargetMediaTypes(ALL_MEDIA_TYPES, userId, scope);
-        if (mediaTypes.length === 0) return finishSingleTargetSecret([], userId, scope);
-
-        const branches = mediaTypes.map((mt) => {
-            const { mediaTable, listTable, genreTable } = getServerMediaDefinition(mt).persistence.tables;
-
-            const titleExpr = getMediaTitleExpr(mediaTable, listTable);
-            const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
-            const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
-
-            const activeJoin = userId !== undefined
-                ? sql``
-                : sql`INNER JOIN ${userMediaSettings} ON ${userMediaSettings.userId} = ${listTable.userId} 
-                AND ${userMediaSettings.mediaType} = ${mt} AND ${userMediaSettings.active} = 1`;
-
-            return sql`
-                SELECT ${listTable.userId} AS user_id, ${titleExpr} AS title, ${userMediaUpdate.timestamp} AS timestamp
-                FROM ${listTable}
-                INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
-                ${activeJoin}
-                INNER JOIN ${userMediaUpdate}
-                    ON ${userMediaUpdate.userId} = ${listTable.userId}
-                   AND ${userMediaUpdate.mediaType} = ${mt}
-                   AND ${userMediaUpdate.mediaId} = ${listTable.mediaId}
-                WHERE ${listTable.status} = ${Status.COMPLETED}
-                  AND ${userMediaUpdate.updateType} = ${UpdateType.STATUS}
-                  AND json_extract(${userMediaUpdate.payload}, '$.new_value') = ${Status.COMPLETED}
-                  AND substr(${userMediaUpdate.timestamp}, 6, 2) = '10'
-                  AND EXISTS (
-                      SELECT 1 FROM ${genreTable}
-                      WHERE ${genreTable.mediaId} = ${listTable.mediaId}
-                        AND lower(${genreTable.name}) LIKE '%horror%'
-                  )
-                  ${userClause} ${mediaClause}
-            `;
-        });
-
-        const rows = getDbClient()
-            .all<{ userId: number; label: string | null }>(sql`
-                SELECT matches.user_id AS userId, matches.title AS label
-                FROM (${sql.join(branches, sql` UNION ALL `)}) AS matches
-                ORDER BY matches.timestamp DESC, matches.title ASC
-                ${limitClause}
-            `);
-
-        return finishSingleTargetSecret(rows, userId, scope);
+        return spookySeasonQuery(userId, scope);
     };
 
     const tripleFeature: AchievementCalculation = (userId, scope) => {

@@ -1,4 +1,4 @@
-import {Activity, useId, useState} from "react";
+import {Activity, type ComponentType, useId, useState} from "react";
 import {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {Ellipsis, Image, Trash} from "lucide-react";
@@ -6,14 +6,16 @@ import {Card} from "@/client/components/ui/card";
 import {Badge} from "@/client/components/ui/badge";
 import {Button} from "@/client/components/ui/button";
 import {Switch} from "@/client/components/ui/switch";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {Separator} from "@/client/components/ui/separator";
 import type {UserMedia} from "@/client/rpc/types";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {historyOptions} from "@/client/rpc/queries";
+import {mediaConfig} from "@/client/components/media/media-config";
 import {TagsLists} from "@/client/components/media/base/TagsLists";
+import {UpdateStatus} from "@/client/components/media/base/UpdateStatus";
 import {UpdateComment} from "@/client/components/media/base/UpdateComment";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {HistoryDetails} from "@/client/components/media/base/HistoryDetails";
@@ -25,7 +27,6 @@ import {CustomCoverTabContent} from "@/client/components/media/base/CustomCoverT
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
 import type {MediaUserDetailsProps} from "@/client/components/media/media-config.types";
 import {BookCustomDetailsForm} from "@/client/components/media/books/BookCustomDetailsForm";
-import {UserMediaSpecificDetails} from "@/client/components/media/base/UserMediaSpecificDetails";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger} from "@/client/components/ui/dropdown-menu";
 import {
     useRemoveMediaFromListMutation,
@@ -51,13 +52,13 @@ interface UserMediaDetailsProps {
 
 
 export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false, source = "details" }: UserMediaDetailsProps) => {
-    const confirm = useConfirm();
     const notificationId = useId();
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
     const [backlogDate, setBacklogDate] = useState("");
     const [backlogMode, setBacklogMode] = useState(false);
     const [activeTab, setActiveTab] = useState("progress");
+    const SpecificDetailsComponent = mediaConfig[mediaType].mediaUserDetails as ComponentType<MediaUserDetailsProps<MediaType>>;
 
     const removeMediaFromListMutation = useRemoveMediaFromListMutation(mediaType, userMedia.mediaId);
     const notificationsMutation = useUpdateUserMediaNotificationsMutation(mediaType, userMedia.mediaId);
@@ -71,7 +72,7 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
     });
 
     const handleRemoveMediaFromList = async () => {
-        if (!await confirm({
+        if (!await requestConfirm({
             variant: "destructive",
             confirmLabel: "Remove",
             title: `Remove this ${mediaType}?`,
@@ -150,7 +151,12 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                     />
 
                     <div className={(backlogMode && !backlogDate) ? "pointer-events-none opacity-40 space-y-2" : "space-y-2"}>
-                        <UserMediaSpecificDetails
+                        <UpdateStatus
+                            mediaType={mediaType}
+                            status={userMedia.status}
+                            updateStatus={updateUserMediaMutation}
+                        />
+                        <SpecificDetailsComponent
                             media={media}
                             mediaType={mediaType}
                             userMedia={userMedia}

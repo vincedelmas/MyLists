@@ -1,6 +1,6 @@
 import {getThemeColor} from "@/client/utils/theme";
 import {RatingSystemType} from "@/shared/utils/enums";
-import {getFeelingIcon} from "@/client/utils/ratings";
+import {formatAvgRating} from "@/client/utils/ratings";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import type {MediaOfYearGroup} from "@/shared/types/media-of-year.types";
 import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
@@ -39,7 +39,6 @@ export const OverviewTab = (props: OverviewTabProps) => {
         highlightedMedia, inProgressMedia, isCurrent, showContinue, showMediaOfYear,
     } = props;
 
-    const rating = globalStats.avgRated;
     const distributionTotalDays = perMedia.reduce((total, media) => total + media.timeSpentDays, 0);
 
     const timeSegments = distributionTotalDays > 0
@@ -50,9 +49,7 @@ export const OverviewTab = (props: OverviewTabProps) => {
         }))
         : [];
 
-    const ratingDisplay = ratingSystem === "score"
-        ? formatNumber(rating, { fractionDigits: 2, locale: "en" })
-        : getFeelingIcon(rating, { size: 22, className: "mt-0.5" });
+    const ratingDisplay = formatAvgRating(ratingSystem, globalStats.avgRated);
 
     return (
         <div className="space-y-10">

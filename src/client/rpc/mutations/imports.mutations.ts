@@ -1,5 +1,5 @@
 import {ImportJobStatus} from "@/shared/utils/enums";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
@@ -17,7 +17,6 @@ export const useCreateImportJobMutation = createMutationHook(
 
 
 export const useConfirmDeleteImportJob = () => {
-    const confirm = useConfirm();
     const queryClient = useQueryClient();
 
     const deleteMutation = useMutation({
@@ -39,7 +38,7 @@ export const useConfirmDeleteImportJob = () => {
 
     const confirmDelete = (job: Pick<UserImportJob, "jobId" | "status">) => {
         const isQueued = job.status === ImportJobStatus.QUEUED;
-        return confirm({
+        return requestConfirm({
             variant: "destructive",
             confirmLabel: isQueued ? "Cancel Import" : "Delete Report",
             title: isQueued ? "Cancel this queued import?" : "Delete this import report?",

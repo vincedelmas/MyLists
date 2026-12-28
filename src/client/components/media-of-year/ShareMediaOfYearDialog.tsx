@@ -3,7 +3,8 @@ import {Button} from "@/client/components/ui/button";
 import {Download, RefreshCw, Share2} from "lucide-react";
 import {Spinner} from "@/client/components/ui/spinner";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {canShareYearRecapImage, downloadYearRecapImage, shareYearRecapImage, useObjectUrl} from "@/client/components/year-recap/share-image";
+import {useObjectUrl} from "@/client/hooks/use-object-url";
+import {canShareYearRecapImage, downloadYearRecapImage, shareYearRecapImage} from "@/client/components/year-recap/share-image";
 
 
 interface ShareMediaOfYearDialogProps {

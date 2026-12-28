@@ -7,7 +7,7 @@ import {MediaType, TagAction} from "@/shared/utils/enums";
 import {Input} from "@/client/components/ui/input";
 import {Button} from "@/client/components/ui/button";
 import {DialogRootChangeEventDetails} from "@base-ui/react";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/shared/utils/constants";
 import {tagNamesOptions} from "@/client/rpc/queries";
 import {Dialog, DialogTrigger} from "@/client/components/ui/dialog";
@@ -36,7 +36,6 @@ interface TagsDialogProps {
 
 export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: controlledOpen, onOpenChange: controlledOnOpenChange }: TagsDialogProps) => {
     const router = useRouter();
-    const confirm = useConfirm();
     const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [editingTag, setEditingTag] = useState<{ oldName: string; value: string } | null>(null);
@@ -108,7 +107,7 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
     const deleteTag = async (name: string) => {
         if (mutation.isPending) return;
 
-        const ok = await confirm({
+        const ok = await requestConfirm({
             variant: "destructive",
             confirmLabel: "Delete tag",
             title: `Delete "${name}"?`,

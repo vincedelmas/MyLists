@@ -1,7 +1,7 @@
 import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
 import {FieldSet} from "@/client/components/ui/field";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {handleServerFormErrors} from "@/client/utils/forms";
 import {toDateInputValue} from "@/shared/utils/formatting/date";
 import {MonthlyActivityEditor} from "@/shared/types/activity.types";
@@ -23,7 +23,6 @@ interface MonthlyActivityEditDialogProps {
 
 
 export const MonthlyActivityEditDialog = ({ open, activity, onOpenChange }: MonthlyActivityEditDialogProps) => {
-    const confirm = useConfirm();
     const updateMutation = useUpdateMonthlyActivityMutation({ noErrorToast: true });
     const removeMutation = useRemoveMonthlyActivityMutation({ noErrorToast: true });
     const form = useForm<MonthlyActivityFields, unknown, MonthlyActivityFields>({
@@ -54,7 +53,7 @@ export const MonthlyActivityEditDialog = ({ open, activity, onOpenChange }: Mont
     };
 
     const handleOnRemove = async () => {
-        if (!await confirm({
+        if (!await requestConfirm({
             variant: "destructive",
             confirmLabel: "Remove from month",
             title: "Remove this media from the month?",

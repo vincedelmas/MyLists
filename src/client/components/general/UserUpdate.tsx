@@ -1,6 +1,6 @@
 import {Trash} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {UserUpdateType} from "@/client/rpc/types";
 import {Payload} from "@/client/components/general/Payload";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
@@ -19,10 +19,9 @@ interface UserUpdateProps {
 
 
 export function UserUpdate({ update, username, onDelete, canDelete, isPending, mediaIdBeingDeleted }: UserUpdateProps) {
-    const confirm = useConfirm();
 
     const handleDeleteUpdate = async (updateId: number) => {
-        if (!await confirm({
+        if (!await requestConfirm({
             variant: "destructive",
             title: "Delete this update?",
             confirmLabel: "Delete update",

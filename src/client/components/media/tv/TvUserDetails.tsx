@@ -4,7 +4,6 @@ import {Button} from "@/client/components/ui/button";
 import {Status, TvMediaType, UpdateType} from "@/shared/utils/enums";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import {UpdateTvRedo} from "@/client/components/media/tv/UpdateTvRedo";
-import {UpdateStatus} from "@/client/components/media/base/UpdateStatus";
 import {RatingSelect} from "@/client/components/media/base/RatingSelect";
 import {TvSeasonEditor} from "@/client/components/media/tv/TvSeasonEditor";
 import {UpdateSeasonsEps} from "@/client/components/media/tv/UpdateSeasonsEps";
@@ -17,12 +16,6 @@ export const TvUserDetails = ({ userMedia, mediaType, media, backlogMode, update
 
     return (
         <>
-            <UpdateStatus
-                mediaType={mediaType}
-                status={userMedia.status}
-                updateStatus={updateUserMediaMutation}
-            />
-
             {(userMedia.status !== Status.PLANNED && userMedia.status !== Status.RANDOM) &&
                 <UpdateSeasonsEps
                     epsPerSeason={media.epsPerSeason!}

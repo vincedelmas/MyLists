@@ -3,7 +3,7 @@ import {MediaType} from "@/shared/utils/enums";
 import {useId, useRef, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Badge} from "@/client/components/ui/badge";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {Separator} from "@/client/components/ui/separator";
 import type {AdminBookMergeItem} from "@/client/rpc/types";
@@ -46,7 +46,6 @@ interface BookCurationDirectoryProps {
 
 export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshError, onRefresh }: BookCurationDirectoryProps) {
     const fieldId = useId();
-    const confirm = useConfirm();
     const mergePlanRef = useRef<HTMLDivElement>(null);
     const dismissMutation = useAdminDismissBookCurationSuggestionMutation();
 
@@ -104,7 +103,7 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
             ? ` ${overlapCount} ${overlapCount === 1 ? "user has" : "users have"} overlapping entries; their richest / most recently updated entry will be kept.`
             : "";
 
-        const approved = await confirm({
+        const approved = await requestConfirm({
             variant: "destructive",
             title: `Merge into "${targetBook.name}"?`,
             confirmLabel: `Merge ${sourceBooks.length} ${sourceBooks.length === 1 ? "book" : "books"}`,

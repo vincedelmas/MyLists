@@ -1,23 +1,4 @@
-import {useEffect, useState} from "react";
 import {saveAsFile} from "@/client/utils/file-download";
-
-
-export const useObjectUrl = (file: Blob | null) => {
-    const [entry, setEntry] = useState<{ file: Blob; url: string } | null>(null);
-
-    useEffect(() => {
-        if (!file) return;
-
-        const url = URL.createObjectURL(file);
-        setEntry({ file, url });
-
-        return () => {
-            URL.revokeObjectURL(url);
-        };
-    }, [file]);
-
-    return file && entry?.file === file ? entry.url : null;
-};
 
 
 export const downloadYearRecapImage = (file: File) => {

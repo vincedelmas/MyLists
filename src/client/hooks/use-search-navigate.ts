@@ -1,4 +1,5 @@
-import {type ChangeEvent, useState} from "react";
+import type {ChangeEvent} from "react";
+import {useSyncedDraft} from "@/client/hooks/use-synced-draft";
 import {useDebounceCallback} from "@/client/hooks/use-debounce";
 import {NavigateOptions, useNavigate} from "@tanstack/react-router";
 
@@ -6,7 +7,7 @@ import {NavigateOptions, useNavigate} from "@tanstack/react-router";
 type BaseSearchParams = {
     page?: number;
     search?: string;
-}
+};
 
 
 type UseSearchNavigateOptions<T extends BaseSearchParams> = NavigateOptions & {
@@ -17,31 +18,16 @@ type UseSearchNavigateOptions<T extends BaseSearchParams> = NavigateOptions & {
 export const useSearchNavigate = <T extends BaseSearchParams>(filters: T, { resetFilters, ...options }: UseSearchNavigateOptions<T> = {}) => {
     const navigate = useNavigate();
     const search = filters.search ?? "";
-    const [input, setInput] = useState({
-        value: search,
-        urlSearch: search,
-        navigatedSearch: search,
-    });
-
-    // Keep newer typed text when our debounced nav arrives, reset for external URL changes
-    if (input.urlSearch !== search) {
-        setInput({
-            urlSearch: search,
-            navigatedSearch: search,
-            value: search === input.navigatedSearch ? input.value : search,
-        });
-    }
-
-    const localSearch = input.value;
+    const { draft: localSearch, expectedKey, setDraft } = useSyncedDraft(search, () => search);
 
     const setLocalSearch = (value: string) => {
-        setInput(curr => ({ ...curr, value }));
-    }
+        setDraft(value);
+    };
 
     const updateFilters = (updater: Partial<T>) => {
         if ("search" in updater) {
             const value = updater.search ?? "";
-            setInput(curr => ({ ...curr, value, navigatedSearch: value }));
+            setDraft(value, value);
         }
 
         return navigate({ search: prev => ({ ...prev, ...updater }), replace: true, ...options });
@@ -57,7 +43,7 @@ export const useSearchNavigate = <T extends BaseSearchParams>(filters: T, { rese
     };
 
     useDebounceCallback(localSearch, 400, () => {
-        if (localSearch !== input.navigatedSearch && localSearch !== search && localSearch !== "") {
+        if (localSearch !== expectedKey && localSearch !== search && localSearch !== "") {
             void updateFilters({ ...resetFilters, search: localSearch, page: 1 } as Partial<T>);
         }
     });

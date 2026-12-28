@@ -3,12 +3,12 @@ import {toast} from "@/client/components/ui/toast";
 import type {YearRecap} from "@/client/rpc/types";
 import {Download, ImageDown, Share2} from "lucide-react";
 import {Button} from "@/client/components/ui/button";
+import {useObjectUrl} from "@/client/hooks/use-object-url";
 import {yearRecapImageOptions} from "@/client/rpc/queries";
 import {
     canShareYearRecapImage,
     downloadYearRecapImage,
     shareYearRecapImage,
-    useObjectUrl,
 } from "@/client/components/year-recap/share-image";
 
 

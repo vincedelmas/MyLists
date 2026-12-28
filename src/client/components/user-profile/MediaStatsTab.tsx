@@ -2,7 +2,7 @@ import {Link} from "@tanstack/react-router";
 import {getThemeColor} from "@/client/utils/theme";
 import {RatingSystemType, Status} from "@/shared/utils/enums";
 import {formatNumber} from "@/shared/utils/formatting/number";
-import {getFeelingIcon} from "@/client/utils/ratings";
+import {formatAvgRating} from "@/client/utils/ratings";
 import {PerMediaSummaryType} from "@/client/rpc/types";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {BarChart3, ChartNoAxesColumn, Check, Clock, LibraryBig, Star} from "lucide-react";
@@ -22,10 +22,7 @@ interface MediaStatsTabProps {
 
 
 export const MediaStatsTab = ({ username, mediaSummary, ratingSystem, highlightedMedia }: MediaStatsTabProps) => {
-    const rating = mediaSummary.avgRated;
-    const ratingDisplay = ratingSystem === "score"
-        ? formatNumber(rating, { fractionDigits: 2, locale: "en" })
-        : getFeelingIcon(rating, { size: 22, className: "mt-0.5" });
+    const ratingDisplay = formatAvgRating(ratingSystem, mediaSummary.avgRated);
 
     const statusSegments = mediaSummary.statusList.map(({ status, percent }) => ({
         label: status,

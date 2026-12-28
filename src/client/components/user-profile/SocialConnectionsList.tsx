@@ -3,7 +3,7 @@ import {Link} from "@tanstack/react-router";
 import {useAuth} from "@/client/hooks/use-auth";
 import {toast} from "@/client/components/ui/toast";
 import {Button} from "@/client/components/ui/button";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {PrivacyType, SocialState} from "@/shared/utils/enums";
 import {Pagination} from "@/client/components/general/Pagination";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
@@ -91,12 +91,11 @@ interface SocialUserCardProps {
 
 
 function SocialUserCard({ socialUser, currentUserName, profileOwner, isViewingOwnProfile, allowRemove }: SocialUserCardProps) {
-    const confirm = useConfirm();
     const isMe = currentUserName === socialUser.username;
     const removeMutation = useRemoveFollowerMutation(profileOwner);
 
     const handleRemoveFollower = async () => {
-        if (!await confirm({
+        if (!await requestConfirm({
             confirmLabel: "Remove",
             variant: "destructive",
             title: "Remove Follower?",

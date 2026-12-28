@@ -5,7 +5,7 @@ import {Badge} from "@/client/components/ui/badge";
 import {toast} from "@/client/components/ui/toast";
 import {createFileRoute} from "@tanstack/react-router";
 import {Button} from "@/client/components/ui/button";
-import {useConfirm} from "@/client/hooks/use-confirm";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {Spinner} from "@/client/components/ui/spinner";
 import {Progress} from "@/client/components/ui/progress";
 import {PageHeader} from "@/client/components/general/PageHeader";
@@ -19,7 +19,7 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {MediaCardTitle} from "@/client/components/media/base/MediaCard";
 import {MediaTypeIcon} from "@/client/components/media/base/MediaTypeIndicator";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
-import {dateFromUTCInput, extractDate, formatDate} from "@/shared/utils/formatting/date";
+import {extractDate, formatDate, formatMonthYear} from "@/shared/utils/formatting/date";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {whichCameFirstOptions} from "@/client/rpc/queries/wcf.options";
 import {useAbandonWCFRunMutation, useAnswerWCFRoundMutation, useResetWCFStatsMutation, useStartWCFRunMutation} from "@/client/rpc/mutations/wcf.mutations";
@@ -594,15 +594,12 @@ function MediaCard({ side, card, result, disabled, onSelect }: MediaCardProps) {
 }
 
 
-const monthYearFormatter = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC", year: "numeric" });
-
-
 const formatComparisonDate = (date: string, otherDate: string) => {
     const current = extractDate(date);
     const other = extractDate(otherDate);
 
     if (current.year !== other.year) return current.year;
-    if (current.month !== other.month) return monthYearFormatter.format(dateFromUTCInput(date));
+    if (current.month !== other.month) return formatMonthYear(date);
 
     return formatDate(date);
 };
@@ -615,12 +612,11 @@ interface StatsProps {
 
 
 function Stats({ stats, canReset }: StatsProps) {
-    const confirm = useConfirm();
     const resetStatsMutation = useResetWCFStatsMutation();
     const hasStats = stats.runsPlayed > 0 || stats.totalAnswers > 0;
 
     const handleResetStats = () => {
-        void confirm({
+        void requestConfirm({
             variant: "destructive",
             title: "Reset statistics?",
             confirmLabel: "Reset statistics",

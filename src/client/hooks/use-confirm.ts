@@ -116,11 +116,6 @@ const confirmActions = {
 };
 
 
-export const useConfirm = () => {
-    return requestConfirm;
-};
-
-
 export function useConfirmState() {
     const currentState = useSyncExternalStore(subscribe, () => state);
 

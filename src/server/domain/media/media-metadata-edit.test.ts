@@ -89,10 +89,10 @@ describe("validated metadata edits", () => {
     it("uses the definition for form order and rejects disabled scalar, cover and relation edits before side effects", async () => {
         const definition = {
             ...mangaServerDefinition,
-            service: { ...mangaServerDefinition.service, editableFields: ["publishers", "name"] as const },
+            policy: { ...mangaServerDefinition.policy, editableFields: ["publishers", "name"] as const },
         };
-        const reads = createMangaReads(definition as any);
-        const mutations = createMangaMutations(reads, definition as any);
+        const reads = createMangaReads(definition);
+        const mutations = createMangaMutations(reads, definition);
         await db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Drama" });
         const before = reads.findById(1);
         const { fields, editableFields } = reads.getMediaEditableFields(1);
@@ -115,9 +115,9 @@ describe("validated metadata edits", () => {
     it("does not expose or accept book authors when disabled in the definition", async () => {
         const definition = {
             ...booksServerDefinition,
-            service: {
-                ...booksServerDefinition.service,
-                editableFields: booksServerDefinition.service.editableFields.filter(field => field !== "authors"),
+            policy: {
+                ...booksServerDefinition.policy,
+                editableFields: booksServerDefinition.policy.editableFields.filter(field => field !== "authors"),
             },
         };
         const reads = createBooksReads(definition);
@@ -133,9 +133,9 @@ describe("validated metadata edits", () => {
     it("applies independent series and anime definitions despite shared validators", async () => {
         const definition = {
             ...animeServerDefinition,
-            service: {
-                ...animeServerDefinition.service,
-                editableFields: animeServerDefinition.service.editableFields.filter(field => field !== "duration"),
+            policy: {
+                ...animeServerDefinition.policy,
+                editableFields: animeServerDefinition.policy.editableFields.filter(field => field !== "duration"),
             },
         };
         const reads = createTvReads(definition);

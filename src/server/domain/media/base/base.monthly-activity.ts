@@ -5,7 +5,6 @@ import {getDbClient} from "@/server/database/async-storage";
 import {Status, UpdateType} from "@/shared/utils/enums";
 import type {MediaReads} from "@/server/domain/media/base/media.reads";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {createMediaListReads} from "@/server/domain/media/base/media-list.reads";
 import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 
 
@@ -37,7 +36,6 @@ export const createMediaMonthlyActivity = ({ definition, reads }: CreateMonthlyA
     const progressDefinition = getMediaDefinition(mediaType).progress;
 
     const timing = progressDefinition.timing;
-    const listReads = createMediaListReads(definition);
     const mediaTable = definition.persistence.tables.mediaTable;
     const durationColumn = "duration" in mediaTable
         ? mediaTable.duration as AnySQLiteColumn<{ data: number; notNull: true }>
@@ -117,16 +115,10 @@ export const createMediaMonthlyActivity = ({ definition, reads }: CreateMonthlyA
         },
 
         hasUserMedia(userId: number, mediaId: number) {
-            const [media, userMedia] = [reads.findById(mediaId), reads.findUserMedia(userId, mediaId)];
-
             return {
-                mediaExists: !!media,
-                inUserList: !!userMedia,
+                mediaExists: Boolean(reads.findById(mediaId)),
+                inUserList: Boolean(reads.findUserMedia(userId, mediaId)),
             };
-        },
-
-        searchUserMedia(userId: number, search: string, limit = 20) {
-            return listReads.searchUserListByName(userId, search, limit);
         },
 
         createContribution(delta: DeltaStats, updateType: UpdateType) {

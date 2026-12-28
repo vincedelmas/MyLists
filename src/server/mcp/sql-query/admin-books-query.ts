@@ -2,7 +2,7 @@ import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
 import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {booksDefinition} from "@/shared/media-definitions/books.definition";
-import {createSnapshotQueryRunner} from "@/server/mcp/sql-query/query.service";
+import * as queryService from "@/server/mcp/sql-query/query.service";
 
 
 const adminBooksSnapshotTables = {
@@ -132,7 +132,7 @@ function buildAdminBooksSnapshot(source: Database) {
 }
 
 
-export const runAdminBooksQuery = createSnapshotQueryRunner({
+export const runAdminBooksQuery = queryService.createSnapshotQueryRunner({
     buildSnapshot: (source) => buildAdminBooksSnapshot(source),
     busyMessage: "A catalog query is already running or the query service is busy. Try again shortly.",
 });

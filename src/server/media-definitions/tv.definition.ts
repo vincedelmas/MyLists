@@ -136,11 +136,6 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
             )`.mapWith((value): EpsPerSeasonType[] => JSON.parse(String(value))),
             ...getTableColumns(listTable),
         },
-        communityActivity: {
-            aggregates: {
-                totalRedo: sql<number>`COALESCE(SUM(${listTable.redo}), 0)`,
-            },
-        },
         categories: {
             [MediaCategory.COUNTRY]: {
                 matchExact: true,
@@ -174,11 +169,10 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
             },
         },
         allUsersStats: {
-            totalRedo: sql<number>`COALESCE(SUM(${listTable.redo}), 0)`,
             totalSpecific: sql<number>`COALESCE(SUM(${listTable.total}), 0)`,
             timeSpent: sql<number>`COALESCE(SUM(${listTable.total} * ${mediaTable.duration}), 0)`,
         },
-        service: {
+        policy: {
             editableFields: TV_EDITABLE_FIELDS,
             progressTotals: (state: { redo?: number; total?: number } | null, media: { duration: number }) => ({
                 totalRedo: state?.redo ?? 0,
@@ -210,7 +204,6 @@ export const animeServerDefinition = defineServerMediaDefinition({
         sortColumns: animeParts.sortColumns,
         popularity: animeParts.popularity,
         categories: animeParts.categories,
-        communityActivity: animeParts.communityActivity,
         continuePreviewCondition: animeParts.continuePreviewCondition,
         filters: defineMediaFilterDefinitions(animeDefinition, animeTables, animeParts.baseFilters),
         listQuery: {
@@ -221,7 +214,7 @@ export const animeServerDefinition = defineServerMediaDefinition({
         allUsers: animeParts.allUsersStats,
         affinity: defineAffinityDefinitions(animeDefinition, animeParts.baseAffinities),
     },
-    service: animeParts.service,
+    policy: animeParts.policy,
     ingestion: animeParts.ingestion,
     attribution: animeParts.attribution,
 });
@@ -237,7 +230,6 @@ export const seriesServerDefinition = defineServerMediaDefinition({
         sortColumns: seriesParts.sortColumns,
         popularity: seriesParts.popularity,
         categories: seriesParts.categories,
-        communityActivity: seriesParts.communityActivity,
         continuePreviewCondition: seriesParts.continuePreviewCondition,
         filters: defineMediaFilterDefinitions(seriesDefinition, seriesTables, {
             ...seriesParts.baseFilters,
@@ -261,7 +253,7 @@ export const seriesServerDefinition = defineServerMediaDefinition({
             },
         }),
     },
-    service: seriesParts.service,
+    policy: seriesParts.policy,
     ingestion: seriesParts.ingestion,
     attribution: seriesParts.attribution,
 });

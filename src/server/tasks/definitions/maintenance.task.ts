@@ -6,7 +6,7 @@ import {bulkMediaRefreshTask} from "@/server/tasks/definitions/bulk-media-refres
 import {deleteOldImportsTask} from "@/server/tasks/definitions/delete-old-imports.task";
 import {computeUsersStatsTask} from "@/server/tasks/definitions/compute-users-stats.task";
 import {flushApiMonitoringTask} from "@/server/tasks/definitions/flush-api-monitoring.task";
-import {removeAllOrphansMediaTask} from "@/server/tasks/definitions/remove-all-orphans-media";
+import {removeAllOrphansMediaTask} from "@/server/tasks/definitions/remove-all-orphans-media.task";
 import {calculateAchievementsTask} from "@/server/tasks/definitions/calculate-achievements.task";
 import {inactiveAccountDeletionTask} from "@/server/tasks/definitions/inactive-account-deletion.task";
 import {precomputePlatformStatsTask} from "@/server/tasks/definitions/precompute-platform-stats.task";

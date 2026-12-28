@@ -199,6 +199,7 @@ describe("books mutations", () => {
             }
             finally {
                 sqlite.close();
+                dbContext.db = undefined as unknown as SQLiteBunDatabase;
             }
         });
     });

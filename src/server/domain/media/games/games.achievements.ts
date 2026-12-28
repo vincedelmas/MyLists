@@ -5,7 +5,7 @@ import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {GamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {and, asc, desc, eq, gte, inArray, isNotNull, notInArray, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
-import {createAchievementQueries, memoizeEvaluation, summarizeLabeledRows} from "@/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, memoizeEvaluation, summarizeLabeledRows} from "@/server/domain/media/base/base.achievements";
 
 
 const GAMES_STATS_MEMO_KEY = Symbol("gamesStats");

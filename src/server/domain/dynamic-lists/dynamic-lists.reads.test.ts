@@ -285,7 +285,7 @@ describe("dynamic list live queries", () => {
         expect(options.books?.tags).toEqual([]);
     });
 
-    it("composes every media's list facets for saved rules and temporary browsing", async () => {
+    it("composes every media's list facets for saved rules and temporary browsing", () => {
         for (const mediaType of ALL_MEDIA_TYPES) {
             addEntry(mediaType, 1);
             addEntry(mediaType, 2);
@@ -349,14 +349,14 @@ describe("dynamic list live queries", () => {
         const editorOptions = dynamicListReads.getEditorFilterOptions(1, [MediaType.MOVIES]);
         expect(editorOptions.mediaFilters.movies).not.toHaveProperty("actors");
         expect(editorOptions.mediaFilters.movies?.langs).toEqual(["en"]);
-        const listQueries = createMediaListReads(getServerMediaDefinition(MediaType.MOVIES));
-        const ordinary = listQueries.getListFilters(1);
+        const listReads = createMediaListReads(getServerMediaDefinition(MediaType.MOVIES));
+        const ordinary = listReads.getListFilters(1);
         expect(ordinary.mediaFilters.movies).not.toHaveProperty("actors");
         expect(ordinary.mediaFilters.movies?.langs).toEqual(["en"]);
-        expect(listQueries.getSearchListFilters(1, "actor", "actors")).toEqual([
+        expect(listReads.getSearchListFilters(1, "actor", "actors")).toEqual([
             "Excluded actor", "Saved actor",
         ]);
-        expect(listQueries.getSearchListFilters(1, "Saved", "actors")).toEqual(["Saved actor"]);
+        expect(listReads.getSearchListFilters(1, "Saved", "actors")).toEqual(["Saved actor"]);
         dbContext.db.update(schema.userMediaSettings).set({ active: false })
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.MOVIES))).run();
         expect(dynamicListReads.getEditorFilterOptions(1, [MediaType.MOVIES]).mediaFilters.movies?.langs).toEqual([]);

@@ -22,7 +22,7 @@ import type {MediaCatalogBrowseFilters} from "@/shared/schemas/media-filters.sch
 import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import {createMediaBrowseQueryParts} from "@/server/domain/media/base/media-browse.reads";
 import {createMediaCommunityReads} from "@/server/domain/media/base/media-community.reads";
-import {findSimilarMedia as findSimilarMediaQuery} from "@/server/domain/media/base/media-similar.reads";
+import {findSimilarMedia} from "@/server/domain/media/base/media-similar.reads";
 import {and, asc, count, eq, getTableColumns, gte, inArray, isNotNull, isNull, like, lte, ne, notInArray, or, sql} from "drizzle-orm";
 
 
@@ -46,7 +46,7 @@ export function queryInChunks<TInput, TResult>(
 
 
 type DefaultEditableField<TDef extends AnyServerMediaDefinition> = Extract<
-    Exclude<TDef["service"]["editableFields"][number], "imageCover" | "genres">,
+    Exclude<TDef["policy"]["editableFields"][number], "imageCover" | "genres">,
     keyof InferSelectModel<TDef["persistence"]["tables"]["mediaTable"]>
 >;
 
@@ -63,7 +63,7 @@ export function createMediaReads<
         InferSelectModel<TDef["persistence"]["tables"]["mediaTable"]> & AddedMediaDetails,
 >(definition: TDef, options?: CreateMediaReadsOptions<TDetails>) {
     const baseDefinition: AnyServerMediaDefinition = definition;
-    const { identity, ingestion, persistence, service: servicePolicy } = baseDefinition;
+    const { identity, ingestion, persistence, policy } = baseDefinition;
 
     type TListTableSelect = InferSelectModel<TDef["persistence"]["tables"]["listTable"]>;
     type TMediaTableSelect = InferSelectModel<TDef["persistence"]["tables"]["mediaTable"]>;
@@ -127,10 +127,6 @@ export function createMediaReads<
             .all();
 
         return results.map((r) => ({ ...r, itemType: mediaType }));
-    }
-
-    function findSimilarMedia(mediaId: number) {
-        return findSimilarMediaQuery(baseDefinition, mediaId);
     }
 
     function getMediaDetailsByIds(mediaIds: number[], userId?: number): MediaInfo[] {
@@ -420,7 +416,7 @@ export function createMediaReads<
         if (!mediaWithDetails) throw rpcErrors.NOT_FOUND();
 
         const userMedia = findUserMedia(userId, mediaId);
-        const similarMedia = findSimilarMedia(mediaId);
+        const similarMedia = findSimilarMedia(baseDefinition, mediaId);
         const followsData = communityReads.getUserFollowsMediaData(userId, mediaId);
 
         return {
@@ -432,7 +428,7 @@ export function createMediaReads<
     }
 
     function getMediaEditableFields(mediaId: number) {
-        const editableFields = servicePolicy.editableFields as TDef["service"]["editableFields"];
+        const editableFields = policy.editableFields as TDef["policy"]["editableFields"];
         const media = findById(mediaId);
         if (!media) throw rpcErrors.NOT_FOUND();
 
@@ -454,7 +450,6 @@ export function createMediaReads<
         searchByName,
         findUserMedia,
         findUserMediaIds,
-        findSimilarMedia,
         getUpcomingMedia,
         getPopularMediaRefs,
         getMediaDetailsByIds,

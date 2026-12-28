@@ -45,6 +45,7 @@ type MediaTableColumns = {
 type ListTableColumns = {
     id: NotNullColumn<number>;
     redo?: NotNullColumn<number>;
+    playtime?: NullableColumn<number>;
     userId: NotNullColumn<number>;
     status: NotNullColumn<Status>;
     rating: NullableColumn<number>;
@@ -137,9 +138,6 @@ interface MediaPersistenceDefinition<
     readonly popularity?: {
         readonly eligibility: SQL;
     };
-    readonly communityActivity: {
-        readonly aggregates: Partial<Record<"totalRedo" | "totalPlaytime", SQL<number>>>;
-    };
     readonly listQuery: {
         readonly selection: TSelection;
     };
@@ -151,12 +149,11 @@ interface MediaStatisticsDefinition<TAffinityDefinitions extends AffinityDefinit
     readonly allUsers: {
         readonly timeSpent: SQL<number>;
         readonly totalSpecific: SQL<number>;
-        readonly totalRedo?: SQL<number>;
     };
 }
 
 
-interface MediaServicePolicy<
+interface MediaPolicy<
     TTables extends BaseMediaTables = BaseMediaTables,
     TMediaType extends MediaType = MediaType,
 > {
@@ -213,7 +210,7 @@ interface ServerMediaDefinition<
     readonly ingestion: TIngestion;
     readonly attribution: ProviderAttribution;
     readonly identity: MediaIdentity<TMediaType>;
-    readonly service: MediaServicePolicy<TTables, TMediaType>;
+    readonly policy: MediaPolicy<TTables, TMediaType>;
     readonly statistics: MediaStatisticsDefinition<TAffinityDefinitions>;
     readonly persistence: MediaPersistenceDefinition<TTables, TSortColumns, TSelection>;
     readonly listImport: {
@@ -235,7 +232,7 @@ export type AnyServerMediaDefinition = {
     readonly listImport: {
         readonly itemSchema: ImportItemSchema;
     };
-    readonly service: {
+    readonly policy: {
         readonly editableFields: readonly MediaEditFieldByType[MediaType][];
         readonly progressTotals: (state: any, media: any) => ProgressTotals;
     };

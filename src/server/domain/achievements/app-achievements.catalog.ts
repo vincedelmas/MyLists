@@ -5,7 +5,7 @@ import {booksServerDefinition} from "@/server/media-definitions/books.definition
 import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import {memoizeEvaluation, summarizeLabeledRows} from "@/server/domain/media/base/achievements-queries";
+import {memoizeEvaluation, summarizeLabeledRows} from "@/server/domain/media/base/base.achievements";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/shared/utils/enums";
 import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, notInArray, or, SQL, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementCatalog, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";

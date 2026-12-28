@@ -392,7 +392,6 @@ export function createTvMutations(
         bulkInsertUserMedia,
         storeMediaWithDetails,
         updateMediaWithDetails,
-        updateRatingHandler,
         updateRedoHandler,
         updateStatusHandler,
         updateEpsSeasonsHandler,

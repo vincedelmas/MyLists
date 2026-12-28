@@ -61,11 +61,6 @@ export const booksServerDefinition = defineServerMediaDefinition({
                 ...getTableColumns(booksList),
             },
         },
-        communityActivity: {
-            aggregates: {
-                totalRedo: sql<number>`COALESCE(SUM(${booksList.redo}), 0)`,
-            },
-        },
         categories: {
             [MediaCategory.CREATOR]: {
                 matchExact: true,
@@ -104,7 +99,7 @@ export const booksServerDefinition = defineServerMediaDefinition({
             },
         }),
     },
-    service: {
+    policy: {
         editableFields: ["name", "releaseDate", "pages", "language", "publishers", "synopsis", "lockStatus", "authors", "imageCover"],
         progressTotals: (state) => ({
             totalRedo: state?.redo ?? 0,

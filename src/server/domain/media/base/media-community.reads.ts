@@ -12,12 +12,12 @@ import type {MediaCommunityActivityStats, UserFollowsMediaData} from "@/shared/t
 
 export const createMediaCommunityReads = <TDef extends AnyServerMediaDefinition>(definition: TDef) => {
     const { mediaType } = definition.identity;
-    const { tables: { listTable }, communityActivity: { aggregates } } = definition.persistence;
+    const { listTable } = definition.persistence.tables;
 
     return {
         getMediaCommunityActivity(actor: Actor, mediaId: number, search: SimpleSearch) {
-            const totalRedo = aggregates.totalRedo ?? sql<number>`0`;
-            const totalPlaytime = aggregates.totalPlaytime ?? sql<number>`0`;
+            const totalRedo = listTable.redo ? sql<number>`COALESCE(SUM(${listTable.redo}), 0)` : sql<number>`0`;
+            const totalPlaytime = listTable.playtime ? sql<number>`COALESCE(SUM(${listTable.playtime}), 0)` : sql<number>`0`;
 
             const { page, perPage, offset, limit } = resolvePagination({
                 maxPerPage: 50,

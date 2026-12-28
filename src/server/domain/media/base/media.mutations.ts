@@ -1,5 +1,5 @@
 import {and, eq, type InferInsertModel, type InferSelectModel, sql, type SQL} from "drizzle-orm";
-import type {SQLiteColumn, SQLiteInsertValue, SQLiteTable} from "drizzle-orm/sqlite-core";
+import type {SQLiteColumn, SQLiteInsertValue, SQLiteTable, SQLiteUpdateSetSource} from "drizzle-orm/sqlite-core";
 import {mediaTags} from "@/server/database/schema";
 import {DeltaStats} from "@/shared/types/stats.types";
 import {Status, TagAction, UpdateType} from "@/shared/utils/enums";
@@ -59,10 +59,10 @@ export const upsertMediaRecord = <TMediaTable extends AnyServerMediaDefinition["
         .values({
             ...mediaData,
             lastApiUpdate,
-        } as any)
+        } as SQLiteInsertValue<TMediaTable>)
         .onConflictDoUpdate({
             target: mediaTable.apiId,
-            set: { lastApiUpdate: sql`datetime('now')` } as any,
+            set: { lastApiUpdate } as SQLiteUpdateSetSource<TMediaTable>,
         })
         .returning({ id: mediaTable.id })
         .all();
@@ -83,7 +83,7 @@ export const updateMediaRecord = <TMediaTable extends AnyServerMediaDefinition["
             ...mediaData,
             lastApiUpdate,
             imageCover: mediaData.imageCover === "default.jpg" ? undefined : mediaData.imageCover,
-        } as any)
+        } as SQLiteUpdateSetSource<TMediaTable>)
         .where(eq(mediaTable.apiId, mediaData.apiId))
         .returning()
         .get() as InferSelectModel<TMediaTable> | undefined;
@@ -132,13 +132,13 @@ export function createMediaMutations<TDef extends AnyServerMediaDefinition, TUpd
     config: CreateMediaMutationsConfig<TDef, TUpdateDetails>,
 ) {
     const baseDefinition: AnyServerMediaDefinition = definition;
-    const { identity, persistence, service: servicePolicy } = baseDefinition;
+    const { identity, persistence, policy } = baseDefinition;
 
     type TListTableInsert = InferInsertModel<TDef["persistence"]["tables"]["listTable"]>;
     type TListTableSelect = InferSelectModel<TDef["persistence"]["tables"]["listTable"]>;
     type TMediaTableSelect = InferSelectModel<TDef["persistence"]["tables"]["mediaTable"]>;
 
-    const editPayloadSchema = createMediaEditPayloadSchema(identity.mediaType, servicePolicy.editableFields);
+    const editPayloadSchema = createMediaEditPayloadSchema(identity.mediaType, policy.editableFields);
 
     const updateHandlers: MediaUpdateHandlers<TDef> = {
         [UpdateType.RATING]: createSimpleUpdateHandler("rating"),
@@ -152,7 +152,7 @@ export function createMediaMutations<TDef extends AnyServerMediaDefinition, TUpd
         newState: TListTableSelect | null,
         media: TMediaTableSelect,
     ): DeltaStats {
-        const { progressTotals } = servicePolicy;
+        const { progressTotals } = policy;
 
         const oldTotals = progressTotals(oldState, media);
         const newTotals = progressTotals(newState, media);
@@ -280,7 +280,11 @@ export function createMediaMutations<TDef extends AnyServerMediaDefinition, TUpd
         };
     }
 
-    function updateUserMediaDetails(userId: number, mediaId: number, payload: UpdateUserMedia["payload"]): UpdateUserMediaDetails<any, any> {
+    function updateUserMediaDetails(
+        userId: number,
+        mediaId: number,
+        payload: UpdateUserMedia["payload"],
+    ): UpdateUserMediaDetails<TMediaTableSelect, TListTableSelect> {
         const media = reads.findById(mediaId);
         if (!media) throw rpcErrors.NOT_FOUND();
 

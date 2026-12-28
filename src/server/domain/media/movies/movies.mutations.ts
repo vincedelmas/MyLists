@@ -105,7 +105,6 @@ export function createMoviesMutations(
         storeMediaWithDetails,
         updateMediaWithDetails,
         updateStatusHandler,
-        updateRedoHandler,
     };
 }
 

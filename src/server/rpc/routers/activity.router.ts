@@ -42,7 +42,7 @@ export const activityRouter = {
     searchUserMedia: authedProcedure
         .input(monthlyActivityMediaSearchSchema)
         .handler(({ input: { mediaType, query }, context: { currentUser } }) => {
-            return getMediaModule(mediaType).monthlyActivity.searchUserMedia(currentUser.id, query.trim(), 20);
+            return getMediaModule(mediaType).reads.searchUserListByName(currentUser.id, query.trim(), 20);
         }),
 
     update: authedProcedure

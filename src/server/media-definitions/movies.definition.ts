@@ -58,11 +58,6 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 ...getTableColumns(moviesList),
             },
         },
-        communityActivity: {
-            aggregates: {
-                totalRedo: sql<number>`COALESCE(SUM(${moviesList.redo}), 0)`,
-            },
-        },
         categories: {
             [MediaCategory.LANGUAGE]: {
                 matchExact: true,
@@ -128,7 +123,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
             },
         }),
     },
-    service: {
+    policy: {
         editableFields: [
             "originalName", "name", "directorName", "releaseDate", "duration", "synopsis",
             "budget", "revenue", "tagline", "originalLanguage", "lockStatus", "homepage",

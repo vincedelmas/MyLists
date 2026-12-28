@@ -26,19 +26,15 @@ const serializeActiveRun = (activeRun: ActiveRun) => {
     const difficulty = wcfReads.getGameDifficulty(activeRun.score + 1);
     let activeRound = wcfReads.getActiveRound(activeRun.id) ?? wcfMutations.createNextRound(activeRun);
 
-    let [leftMedia, rightMedia] = [
-        getMedia(activeRound.leftMediaType, activeRound.leftMediaId),
-        getMedia(activeRound.rightMediaType, activeRound.rightMediaId),
-    ];
+    let leftMedia = getMedia(activeRound.leftMediaType, activeRound.leftMediaId);
+    let rightMedia = getMedia(activeRound.rightMediaType, activeRound.rightMediaId);
 
     if (!leftMedia || !rightMedia) {
         wcfMutations.deleteOpenRound(activeRound.id);
         activeRound = wcfMutations.createNextRound(activeRun);
 
-        [leftMedia, rightMedia] = [
-            getMedia(activeRound.leftMediaType, activeRound.leftMediaId),
-            getMedia(activeRound.rightMediaType, activeRound.rightMediaId),
-        ];
+        leftMedia = getMedia(activeRound.leftMediaType, activeRound.leftMediaId);
+        rightMedia = getMedia(activeRound.rightMediaType, activeRound.rightMediaId);
     }
 
     if (!leftMedia || !rightMedia) {

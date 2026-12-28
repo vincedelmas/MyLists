@@ -3,7 +3,7 @@ import {getDbClient} from "@/server/database/async-storage";
 import {and, asc, count, desc, eq, sql} from "drizzle-orm";
 import {manga, mangaAuthors, mangaList} from "@/server/database/schema";
 import {MangaServerDefinition} from "@/server/media-definitions/manga.definition";
-import {createAchievementQueries, memoizeEvaluation} from "@/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, memoizeEvaluation} from "@/server/domain/media/base/base.achievements";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
 
 

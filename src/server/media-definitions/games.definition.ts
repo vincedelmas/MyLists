@@ -60,11 +60,6 @@ export const gamesServerDefinition = defineServerMediaDefinition({
                 ...getTableColumns(gamesList),
             },
         },
-        communityActivity: {
-            aggregates: {
-                totalPlaytime: sql<number>`COALESCE(SUM(${gamesList.playtime}), 0)`,
-            },
-        },
         categories: {
             [MediaCategory.PLATFORM]: {
                 sourceTable: gamesPlatforms,
@@ -159,7 +154,7 @@ export const gamesServerDefinition = defineServerMediaDefinition({
             },
         }),
     },
-    service: {
+    policy: {
         editableFields: [
             "name", "gameEngine", "gameModes", "playerPerspective", "releaseDate", "synopsis",
             "hltbMainTime", "hltbMainAndExtraTime", "hltbTotalCompleteTime", "lockStatus", "imageCover",

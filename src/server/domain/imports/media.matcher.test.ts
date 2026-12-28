@@ -22,12 +22,12 @@ vi.mock("@/server/core/logger", () => ({ logger: { warn: vi.fn() } }));
 describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
     let matcher: MediaMatcher;
     let item: ImportItemsSelect;
-    let service: any;
+    let mediaMock: any;
     let provider: any;
     let ingestion: any;
 
     beforeEach(() => {
-        service = {
+        mediaMock = {
             findByApiIds: vi.fn().mockReturnValue([]),
             findBySteamApiIds: vi.fn().mockReturnValue([]),
             findByNames: vi.fn().mockReturnValue([{ id: 100, name: "Requested Title", releaseDate: "2024-01-01" }]),
@@ -38,7 +38,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 10 }]),
             bulkInsertUserMedia: vi.fn().mockImplementation((rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
-        const mediaTarget = { reads: service, mutations: service };
+        const mediaTarget = { reads: mediaMock, mutations: mediaMock };
         provider = {
             search: vi.fn().mockResolvedValue({ data: [], hasNextPage: false }),
             findTvByImdbId: vi.fn().mockResolvedValue([]),
@@ -100,9 +100,9 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
     it("fetches the supplied ID before accepting a different local title/date match", async () => {
         const expectedMediaType = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME ? { mediaType } : {};
         expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, ...expectedMediaType, status: ImportItemStatus.COMPLETED }]);
-        expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ userId: 42, mediaId: 200 })]);
+        expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ userId: 42, mediaId: 200 })]);
         expect(provider.search).not.toHaveBeenCalled();
-        expect(service.findByNames).not.toHaveBeenCalled();
+        expect(mediaMock.findByNames).not.toHaveBeenCalled();
         if (mediaType === MediaType.GAMES) expect(ingestion.storeBatchFromExternal).toHaveBeenCalledWith(["200"], false);
         else if (mediaType === MediaType.SERIES || mediaType === MediaType.ANIME) {
             expect(ingestion.storeFromExternal).toHaveBeenCalledWith("200", false, true);
@@ -120,8 +120,8 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
             expect(provider.findMovieIdsByImdbId).toHaveBeenCalledWith("tt1234567");
             expect(ingestion.storeFromExternal).toHaveBeenCalledWith(550, true);
-            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ userId: 42, mediaId: 200 })]);
-            expect(service.findByNames).not.toHaveBeenCalled();
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ userId: 42, mediaId: 200 })]);
+            expect(mediaMock.findByNames).not.toHaveBeenCalled();
             expect(provider.search).not.toHaveBeenCalled();
         });
 
@@ -141,10 +141,10 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
                 statusReason: expect.stringContaining("IMDb ID tt1234567"),
             }]);
             expect(provider.findMovieIdsByImdbId).toHaveBeenCalledWith("tt1234567");
-            expect(service.findByNames).not.toHaveBeenCalled();
+            expect(mediaMock.findByNames).not.toHaveBeenCalled();
             expect(provider.search).not.toHaveBeenCalled();
             expect(ingestion.storeFromExternal).not.toHaveBeenCalled();
-            expect(service.bulkInsertUserMedia).not.toHaveBeenCalled();
+            expect(mediaMock.bulkInsertUserMedia).not.toHaveBeenCalled();
         });
     }
 
@@ -153,7 +153,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             item.externalApiId = null;
             item.externalApiSource = null;
             item.payload = { status: Status.COMPLETED, imdbId: "tt2560140", rating: 9 };
-            service.getMediaEpsPerSeason.mockReturnValue([
+            mediaMock.getMediaEpsPerSeason.mockReturnValue([
                 { season: 1, episodes: 10 },
                 { season: 2, episodes: 12 },
             ]);
@@ -162,7 +162,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, mediaType, status: ImportItemStatus.COMPLETED }]);
             expect(provider.findTvByImdbId).toHaveBeenCalledWith("tt2560140");
             expect(ingestion.storeFromExternal).toHaveBeenCalledWith(1429, true, true);
-            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
                 rating: 9,
                 total: 22,
                 currentSeason: 2,
@@ -175,7 +175,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         });
 
         it("promotes In Progress shows to Completed when firstWatchProgress covers all available episodes", async () => {
-            service.getMediaEpsPerSeason.mockReturnValue([
+            mediaMock.getMediaEpsPerSeason.mockReturnValue([
                 { season: 1, episodes: 10 },
                 { season: 2, episodes: 12 },
             ]);
@@ -183,7 +183,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
             await processItem();
 
-            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
                 status: Status.COMPLETED,
                 total: 22,
                 currentSeason: 2,
@@ -192,13 +192,13 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         });
 
         it("keeps In Progress when episodes remain and preserves Dropped even when all episodes are watched", async () => {
-            service.getMediaEpsPerSeason.mockReturnValue([
+            mediaMock.getMediaEpsPerSeason.mockReturnValue([
                 { season: 1, episodes: 10 },
                 { season: 2, episodes: 12 },
             ]);
             item.payload = { status: Status.IN_PROGRESS, firstWatchProgress: 15 };
             await processItem();
-            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
                 status: Status.IN_PROGRESS,
                 total: 15,
                 currentSeason: 2,
@@ -207,32 +207,32 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
             item.payload = { status: Status.DROPPED, firstWatchProgress: 22 };
             await processItem();
-            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
                 status: Status.DROPPED,
                 total: 22,
             })]);
         });
 
         it("starts active TV imports at S01.E01 when progress is omitted and clamps progress to available episodes", async () => {
-            service.getMediaEpsPerSeason.mockReturnValue([{ season: 1, episodes: 1 }]);
+            mediaMock.getMediaEpsPerSeason.mockReturnValue([{ season: 1, episodes: 1 }]);
             item.payload = { status: Status.IN_PROGRESS };
 
             await processItem();
-            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
                 status: Status.IN_PROGRESS,
                 total: 1,
                 currentSeason: 1,
                 currentEpisode: 1,
             })]);
 
-            service.getMediaEpsPerSeason.mockReturnValue([
+            mediaMock.getMediaEpsPerSeason.mockReturnValue([
                 { season: 1, episodes: 10 },
                 { season: 2, episodes: 12 },
             ]);
             item.payload = { status: Status.IN_PROGRESS, firstWatchProgress: 30 };
 
             await processItem();
-            expect(service.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenLastCalledWith([expect.objectContaining({
                 status: Status.COMPLETED,
                 total: 22,
                 currentSeason: 2,
@@ -254,7 +254,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
             expect(provider.search).toHaveBeenCalledWith("", 1, { provider: ApiProviderType.BOOKS, isbn: "9780441172719" });
             expect(ingestion.storeFromExternal).toHaveBeenCalledWith("gb-dune", true);
-            expect(service.findByNames).not.toHaveBeenCalled();
+            expect(mediaMock.findByNames).not.toHaveBeenCalled();
         });
     }
 
@@ -266,16 +266,16 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             provider.findGameIdsBySteamAppIds.mockResolvedValue(new Map([["1145360", [200]]]));
 
             expect(await processItem()).toEqual([{ itemId: 1, matchedMediaId: 200, status: ImportItemStatus.COMPLETED }]);
-            expect(service.findBySteamApiIds).toHaveBeenCalledWith(["1145360"]);
+            expect(mediaMock.findBySteamApiIds).toHaveBeenCalledWith(["1145360"]);
             expect(provider.findGameIdsBySteamAppIds).toHaveBeenCalledWith(["1145360"]);
             expect(ingestion.storeBatchFromExternal).toHaveBeenCalledWith(["200"], true);
-            expect(service.findByNames).not.toHaveBeenCalled();
+            expect(mediaMock.findByNames).not.toHaveBeenCalled();
         });
 
         it("falls back to IGDB name+year search when no IGDB or Steam ID is supplied", async () => {
             item.externalApiId = null;
             item.externalApiSource = null;
-            service.findByNames.mockReturnValue([]);
+            mediaMock.findByNames.mockReturnValue([]);
             provider.search.mockResolvedValue({
                 data: [{ id: 114795, itemType: MediaType.GAMES, name: "Requested Title", date: Math.floor(Date.UTC(2024, 5, 1) / 1000) }],
                 hasNextPage: false,
@@ -308,7 +308,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
             case MediaType.GAMES: expected = { playtime: 90 }; break;
             default: expected = { redo: 2, total: 30, currentSeason: 1, currentEpisode: 10, rating: 8 };
         }
-        expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining(expected)]);
+        expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining(expected)]);
     });
 
     if (mediaType !== MediaType.GAMES) {
@@ -322,7 +322,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
             await processItem();
 
-            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
                 status: Status.PLANNED,
                 redo: 0,
                 total: 0,
@@ -336,7 +336,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
     it("rejects invalid payloads before inserting any entries", async () => {
         item.payload.status = "Invalid status";
         await expect(processItem()).rejects.toThrow();
-        expect(service.bulkInsertUserMedia).not.toHaveBeenCalled();
+        expect(mediaMock.bulkInsertUserMedia).not.toHaveBeenCalled();
     });
 
     if (mediaType === MediaType.BOOKS || mediaType === MediaType.MANGA) {
@@ -347,7 +347,7 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
             await processItem();
 
-            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({
                 total: 240,
                 ...(mediaType === MediaType.BOOKS ? { actualPage: null } : { currentChapter: 40 }),
             })]);
@@ -356,13 +356,13 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
     if (mediaType === MediaType.MANGA) {
         it("uses supplied chapter progress for completed manga with an unknown length", async () => {
-            service.findById.mockReturnValue({ chapters: null });
+            mediaMock.findById.mockReturnValue({ chapters: null });
             item.payload.currentChapter = 40;
             item.payload.redo = 2;
 
             await processItem();
 
-            expect(service.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ currentChapter: 40, total: 120 })]);
+            expect(mediaMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ currentChapter: 40, total: 120 })]);
         });
     }
 });
@@ -370,13 +370,13 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
 
 describe("auto TV import matching", () => {
     it("routes tv items into series or anime via IMDb lookup and TMDB classification", async () => {
-        const seriesService = {
+        const seriesMock = {
             findByApiIds: vi.fn().mockReturnValue([]),
             findByNames: vi.fn().mockReturnValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 7 }]),
             bulkInsertUserMedia: vi.fn().mockImplementation((rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
-        const animeService = {
+        const animeMock = {
             findByApiIds: vi.fn().mockReturnValue([]),
             findByNames: vi.fn().mockReturnValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 25 }]),
@@ -395,8 +395,8 @@ describe("auto TV import matching", () => {
         const matcher = createTvMatcher(
             "tv",
             {
-                series: { reads: seriesService as any, mutations: seriesService as any },
-                anime: { reads: animeService as any, mutations: animeService as any },
+                series: { reads: seriesMock as any, mutations: seriesMock as any },
+                anime: { reads: animeMock as any, mutations: animeMock as any },
             },
             tvProvider as any,
             { series: seriesIngestion as any, anime: animeIngestion as any },
@@ -418,8 +418,8 @@ describe("auto TV import matching", () => {
             { itemId: 1, matchedMediaId: 10, mediaType: MediaType.SERIES, status: ImportItemStatus.COMPLETED },
             { itemId: 2, matchedMediaId: 20, mediaType: MediaType.ANIME, status: ImportItemStatus.COMPLETED },
         ]);
-        expect(seriesService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 10, rating: 10, total: 7 })]);
-        expect(animeService.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 20, rating: 9, total: 25 })]);
+        expect(seriesMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 10, rating: 10, total: 7 })]);
+        expect(animeMock.bulkInsertUserMedia).toHaveBeenCalledWith([expect.objectContaining({ mediaId: 20, rating: 9, total: 25 })]);
     });
 });
 

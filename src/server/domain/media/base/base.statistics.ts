@@ -66,10 +66,10 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     const computeAllUsersStats = (userIds?: number[]) => {
         const { mediaType } = baseDefinition.identity;
         const { listTable, mediaTable } = baseDefinition.persistence.tables;
-        const { timeSpent, totalSpecific, totalRedo } = baseDefinition.statistics.allUsers;
+        const { timeSpent, totalSpecific } = baseDefinition.statistics.allUsers;
 
         const expectedStatuses = getMediaDefinition(mediaType).statuses;
-        const redoStat = totalRedo ?? (listTable.redo ? sql`COALESCE(SUM(${listTable.redo}), 0)` : sql`0`);
+        const redoStat = listTable.redo ? sql`COALESCE(SUM(${listTable.redo}), 0)` : sql`0`;
 
         const db = getDbClient();
 

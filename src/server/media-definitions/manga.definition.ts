@@ -54,11 +54,6 @@ export const mangaServerDefinition = defineServerMediaDefinition({
                 ...getTableColumns(mangaList),
             },
         },
-        communityActivity: {
-            aggregates: {
-                totalRedo: sql<number>`COALESCE(SUM(${mangaList.redo}), 0)`,
-            },
-        },
         categories: {
             [MediaCategory.CREATOR]: {
                 matchExact: true,
@@ -95,7 +90,7 @@ export const mangaServerDefinition = defineServerMediaDefinition({
             },
         }),
     },
-    service: {
+    policy: {
         editableFields: [
             "name", "releaseDate", "chapters", "publishers", "synopsis", "lockStatus",
             "imageCover", "genres",

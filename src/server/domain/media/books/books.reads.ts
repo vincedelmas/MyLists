@@ -11,7 +11,7 @@ import {BookServerDefinition, booksServerDefinition, isManualBookId} from "@/ser
 
 
 export function createBooksReads(definition: BookServerDefinition = booksServerDefinition) {
-    const { attribution, service: servicePolicy } = definition;
+    const { attribution, policy } = definition;
 
     function findAllAssociatedDetails(mediaId: number) {
         const details = getDbClient()
@@ -41,7 +41,7 @@ export function createBooksReads(definition: BookServerDefinition = booksServerD
     const baseReads = createMediaReads(definition, { findAllAssociatedDetails });
 
     function getMediaEditableFields(mediaId: number) {
-        const { editableFields } = servicePolicy;
+        const { editableFields } = policy;
         const formFields = editableFields.filter(field => field !== "imageCover");
         const media = findAllAssociatedDetails(mediaId);
         if (!media) throw rpcErrors.NOT_FOUND();

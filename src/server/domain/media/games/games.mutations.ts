@@ -115,8 +115,6 @@ export function createGamesMutations(
         storeMediaWithDetails,
         updateMediaWithDetails,
         updateStatusHandler,
-        updatePlaytimeHandler,
-        updateAchievementsHandler,
     };
 }
 

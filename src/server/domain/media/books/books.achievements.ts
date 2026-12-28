@@ -4,7 +4,7 @@ import {getDbClient} from "@/server/database/async-storage";
 import {books, booksAuthors, booksList} from "@/server/database/schema";
 import {BookServerDefinition} from "@/server/media-definitions/books.definition";
 import {AchievementCalculation, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
-import {createAchievementQueries, memoizeEvaluation} from "@/server/domain/media/base/achievements-queries";
+import {createAchievementQueries, memoizeEvaluation} from "@/server/domain/media/base/base.achievements";
 
 
 const BOOKS_STATS_MEMO_KEY = Symbol("booksCompletedStats");

@@ -46,7 +46,7 @@ export const createIgdbGamesProvider = (igdb: IgdbApi) => {
             return igdb.findGameIdsBySteamAppIds(steamAppIds);
         },
 
-        async getAdvancedOptions() {
+        getAdvancedOptions() {
             return igdb.getAdvancedSearchOptions();
         },
 

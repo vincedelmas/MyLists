@@ -6,14 +6,24 @@ import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 
 
 const mocks = vi.hoisted(() => ({
-    getContainer: vi.fn(),
     getSession: vi.fn(),
+    findByUsername: vi.fn(),
+    decideProfile: vi.fn(),
     updateUserLastSeen: vi.fn(),
 }));
 
 
 vi.mock("@/server/core/container", () => ({
-    getContainer: mocks.getContainer,
+    getContainer: () => ({}),
+}));
+vi.mock("@/server/domain/account/account.reads", () => ({
+    findByUsername: mocks.findByUsername,
+}));
+vi.mock("@/server/domain/account/account.mutations", () => ({
+    updateUserLastSeen: mocks.updateUserLastSeen,
+}));
+vi.mock("@/server/authorization/authorization.service", () => ({
+    decideProfile: mocks.decideProfile,
 }));
 vi.mock("@/server/core/auth/auth", () => ({
     auth: { api: { getSession: mocks.getSession } },
@@ -38,12 +48,6 @@ describe("media authentication across transports", () => {
         vi.resetAllMocks();
         mocks.updateUserLastSeen.mockResolvedValue(undefined);
         mocks.getSession.mockResolvedValue(null);
-        mocks.getContainer.mockReturnValue({
-            cacheManager: {},
-            services: {
-                account: { updateUserLastSeen: mocks.updateUserLastSeen },
-            },
-        });
     });
 
     const readProcedure = mediaPublicProcedure.handler(({ context: { currentUser } }) => currentUser ?? null);
@@ -117,8 +121,6 @@ describe("media authentication across transports", () => {
 
 
 describe("profile and activated media-list authorization boundaries", () => {
-    const decideProfile = vi.fn();
-    const getUserByUsername = vi.fn();
     const targetUser = {
         id: 10,
         name: "list-owner",
@@ -155,15 +157,8 @@ describe("profile and activated media-list authorization boundaries", () => {
         vi.resetAllMocks();
         mocks.updateUserLastSeen.mockResolvedValue(undefined);
         mocks.getSession.mockResolvedValue(null);
-        getUserByUsername.mockResolvedValue(targetUser);
-        decideProfile.mockReturnValue({ allowed: true });
-        mocks.getContainer.mockReturnValue({
-            cacheManager: {},
-            services: {
-                account: { getUserByUsername, updateUserLastSeen: mocks.updateUserLastSeen },
-                authorization: { decideProfile },
-            },
-        });
+        mocks.findByUsername.mockReturnValue(targetUser);
+        mocks.decideProfile.mockReturnValue({ allowed: true });
     });
 
     it("resolves private users for public header previews without authorizing profile content", async () => {
@@ -174,12 +169,12 @@ describe("profile and activated media-list authorization boundaries", () => {
         await expect(call(previewProcedure, { username: targetUser.name }, { context: { reqHeaders: new Headers() } }))
             .resolves.toEqual({ targetId: 10, viewerId: 20 });
 
-        expect(getUserByUsername).toHaveBeenCalledWith(targetUser.name);
-        expect(decideProfile).not.toHaveBeenCalled();
+        expect(mocks.findByUsername).toHaveBeenCalledWith(targetUser.name);
+        expect(mocks.decideProfile).not.toHaveBeenCalled();
     });
 
     it("blocks restricted profile content with typed PROFILE_ACCESS_DENIED error", async () => {
-        decideProfile.mockReturnValue({ allowed: false, reason: DenialReason.PROFILE_RESTRICTED });
+        mocks.decideProfile.mockReturnValue({ allowed: false, reason: DenialReason.PROFILE_RESTRICTED });
 
         await expect(call(profileContentProcedure, { username: targetUser.name }, { context: {} }))
             .rejects.toMatchObject({ code: "PROFILE_ACCESS_DENIED", data: { visibility: "restricted" } });

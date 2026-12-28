@@ -23,16 +23,14 @@ vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/core/container", () => ({
-    getContainer: () => ({
-        cacheManager: {},
-        services: {
-            account: {
-                updateUserLastSeen: mocks.updateUserLastSeen,
-                getAccountSecurity: mocks.getAccountSecurity,
-                deleteUserAccount: mocks.deleteUserAccount,
-            },
-        },
-    }),
+    getContainer: () => ({}),
+}));
+vi.mock("@/server/domain/account/account.reads", () => ({
+    getAccountSecurity: mocks.getAccountSecurity,
+}));
+vi.mock("@/server/domain/account/account.mutations", () => ({
+    updateUserLastSeen: mocks.updateUserLastSeen,
+    deleteUserAccount: mocks.deleteUserAccount,
 }));
 vi.mock("@/server/core/auth/admin-auth", () => ({
     clearAdminCookie: mocks.clearAdminCookie,

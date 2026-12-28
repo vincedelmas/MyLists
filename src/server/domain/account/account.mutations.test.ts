@@ -5,9 +5,9 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 import {PrivacyType} from "@/shared/utils/enums";
-import {AccountService} from "@/server/domain/account/account.service";
-import {AccountRepository} from "@/server/domain/account/account.repository";
-import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
+import {toActor} from "@/server/authorization";
+import * as accountMutations from "@/server/domain/account/account.mutations";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -20,7 +20,6 @@ vi.mock("@/server/database/db", () => ({
 
 describe("collection likes after account deletion", () => {
     let sqlite: Database;
-    let service: AccountService;
 
     const snapshot = () => ({
         users: dbContext.db.select().from(schema.user).all(),
@@ -66,17 +65,16 @@ describe("collection likes after account deletion", () => {
             lastSeenAt: "2020-01-01 00:00:00", warningSentAt: "2020-02-01 00:00:00",
             deletionScheduledAt: "2020-03-01 00:00:00",
         }).run();
-        service = new AccountService(AccountRepository);
     });
 
     afterEach(() => sqlite.close());
 
-    it.each(["manual", "inactive"] as const)("updates surviving collection counts and rankings after %s deletion", async type => {
+    it.each(["manual", "inactive"] as const)("updates surviving collection counts and rankings after %s deletion", type => {
         if (type === "inactive") {
-            expect(service.deleteUserAccount({ type, userId: 1, lifecycleId: 1, username: "delete-user-1" })).toBe(true);
+            expect(accountMutations.deleteUserAccount({ type, userId: 1, lifecycleId: 1, username: "delete-user-1" })).toBe(true);
         }
         else {
-            expect(service.deleteUserAccount({ type, userId: 1 })).toBe(true);
+            expect(accountMutations.deleteUserAccount({ type, userId: 1 })).toBe(true);
         }
 
         expect(dbContext.db.select().from(schema.user).where(eq(schema.user.id, 1)).get()).toBeUndefined();
@@ -87,11 +85,11 @@ describe("collection likes after account deletion", () => {
             { id: 12, cached: 1, actual: 1 },
             { id: 14, cached: 0, actual: 0 },
         ]);
-        const ranked = CollectionsRepository.getPublicCollections({});
+        const ranked = collectionReads.getPublicCollections({}, toActor());
         expect(ranked.items.slice(0, 2).map(collection => collection.id)).toEqual([10, 12]);
 
         const before = snapshot();
-        AccountRepository.deleteUserAccount(1);
+        accountMutations.deleteUserAccount({ type: "manual", userId: 1 });
         expect(snapshot()).toEqual(before);
     });
 
@@ -99,7 +97,7 @@ describe("collection likes after account deletion", () => {
         dbContext.db.update(schema.user).set({ updatedAt: "2020-01-02 00:00:00" }).where(eq(schema.user.id, 1)).run();
         const before = snapshot();
 
-        expect(service.deleteUserAccount({
+        expect(accountMutations.deleteUserAccount({
             type: "inactive", userId: 1, lifecycleId: 1, username: "delete-user-1",
         })).toBe(false);
 
@@ -109,7 +107,7 @@ describe("collection likes after account deletion", () => {
     it("leaves collections and likes unchanged when an account has no likes", () => {
         const before = snapshot();
 
-        service.deleteUserAccount({ type: "manual", userId: 5 });
+        accountMutations.deleteUserAccount({ type: "manual", userId: 5 });
 
         expect(snapshot().collections).toEqual(before.collections);
         expect(snapshot().likes).toEqual(before.likes);
@@ -121,19 +119,19 @@ describe("collection likes after account deletion", () => {
         sqlite.run(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON ${getTableName(schema.user)}
             WHEN OLD.id = 1 BEGIN SELECT RAISE(ABORT, 'account deletion failure'); END`);
 
-        expect(() => service.deleteUserAccount({
+        expect(() => accountMutations.deleteUserAccount({
             type, userId: 1, lifecycleId: 1, username: "delete-user-1",
         })).toThrow();
 
         expect(snapshot()).toEqual(before);
     });
 
-    it("subtracts every deleted user's likes during bulk cleanup and preserves ineligible accounts", async () => {
+    it("subtracts every deleted user's likes during bulk cleanup and preserves ineligible accounts", () => {
         dbContext.db.update(schema.user).set({ emailVerified: false }).where(sql`${schema.user.id} IN (1, 2)`).run();
         dbContext.db.update(schema.user).set({ emailVerified: false, createdAt: sql`datetime('now')` })
             .where(eq(schema.user.id, 4)).run();
 
-        expect(await AccountRepository.deleteNonActivatedOldUsers()).toBe(2);
+        expect(accountMutations.deleteNonActivatedOldUsers()).toBe(2);
 
         expect(snapshot().users.map(user => user.id)).toEqual([3, 4, 5]);
         expect(likeCounts()).toEqual([
@@ -144,17 +142,17 @@ describe("collection likes after account deletion", () => {
         ]);
 
         const before = snapshot();
-        expect(await AccountRepository.deleteNonActivatedOldUsers()).toBe(0);
+        expect(accountMutations.deleteNonActivatedOldUsers()).toBe(0);
         expect(snapshot()).toEqual(before);
     });
 
-    it("rolls back the whole bulk cleanup if deleting one of its accounts fails", async () => {
+    it("rolls back the whole bulk cleanup if deleting one of its accounts fails", () => {
         dbContext.db.update(schema.user).set({ emailVerified: false }).where(sql`${schema.user.id} IN (1, 2)`).run();
         const before = snapshot();
         sqlite.run(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON ${getTableName(schema.user)}
             WHEN OLD.id = 2 BEGIN SELECT RAISE(ABORT, 'account deletion failure'); END`);
 
-        await expect(AccountRepository.deleteNonActivatedOldUsers()).rejects.toThrow();
+        expect(() => accountMutations.deleteNonActivatedOldUsers()).toThrow();
 
         expect(snapshot()).toEqual(before);
     });

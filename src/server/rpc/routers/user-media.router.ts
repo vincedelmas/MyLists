@@ -1,10 +1,11 @@
-import {toActor} from "@/server/authorization";
 import {MediaType, TagAction} from "@/shared/utils/enums";
+import {decideProfile, toActor} from "@/server/authorization";
+import * as accountReads from "@/server/domain/account/account.reads";
+import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
-import {ActivityCorrectionRequired} from "@/server/domain/tracking/monthly-activity.service";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
-import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
+import {ActivityCorrectionRequired} from "@/server/domain/tracking/monthly-activity.service";
 import {mediaCoverUpdateSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/shared/schemas/common.schema";
 import {
     addMediaToListSchema,
@@ -156,13 +157,13 @@ export const userMediaRouter = {
 
     getTvSeasons: mediaPublicProcedure
         .input(tvSeasonsQuerySchema)
-        .handler(async ({ input: { userId, mediaId, mediaType }, context: { container, currentUser }, errors }) => {
+        .handler(({ input: { userId, mediaId, mediaType }, context: { container, currentUser }, errors }) => {
             // Owners can edit from details
             if (currentUser?.id !== userId) {
-                const owner = await container.services.account.getUserById(userId);
+                const owner = accountReads.findById(userId);
                 if (!owner || !resolveMediaTypeActive(owner.userMediaSettings, mediaType)) throw errors.NOT_FOUND();
 
-                const decision = container.services.authorization.decideProfile(toActor(currentUser), owner);
+                const decision = decideProfile(toActor(currentUser), owner);
                 if (!decision.allowed) throw errors.NOT_FOUND();
             }
 

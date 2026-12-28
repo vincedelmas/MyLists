@@ -5,6 +5,7 @@ import {getDbClient} from "@/server/database/async-storage";
 import {createBookSchema} from "@/shared/schemas/books.schema";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {hasRequiredRole, toActor} from "@/server/authorization";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {isManualBookId} from "@/server/media-definitions/books.definition";
 import {ONE_DAY_CACHE_TTL_MS, TRENDS_CACHE_KEY} from "@/server/core/cache/cache-keys";
@@ -164,8 +165,8 @@ export const mediaRouter = {
 
     getReleaseCalendar: authedProcedure
         .input(releaseCalendarRangeSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const settings = await container.services.account.getMinimalUserSettings(currentUser.id);
+        .handler(({ input, context: { container, currentUser } }) => {
+            const settings = accountReads.getMinimalUserSettings(currentUser.id);
             const activeMediaTypes = new Set(getActiveMediaTypes(settings));
 
             const mediaTypes = RELEASE_CALENDAR_MEDIA_TYPES.filter(type => activeMediaTypes.has(type));

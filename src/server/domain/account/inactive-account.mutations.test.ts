@@ -15,8 +15,7 @@ vi.mock("@/server/database/db", () => ({
 }));
 
 
-const { AccountService } = await import("@/server/domain/account/account.service");
-const { AccountRepository } = await import("@/server/domain/account/account.repository");
+const accountMutations = await import("@/server/domain/account/account.mutations");
 const inactiveAccountReads = await import("@/server/domain/account/inactive-account.reads");
 const inactiveAccountMutations = await import("@/server/domain/account/inactive-account.mutations");
 
@@ -66,15 +65,14 @@ describe("inactive account lifecycle", () => {
         // The task sends this deadline in the email before recording its successful delivery.
         inactiveAccountMutations.warningSent({ ...target, warningTokenHash: "retry-token" });
 
-        const service = new AccountService(AccountRepository);
         const deletionTargets = inactiveAccountReads.getDeletionTargets(3);
         for (const deletionTarget of deletionTargets) {
-            service.deleteUserAccount({ ...deletionTarget, type: "inactive" });
+            accountMutations.deleteUserAccount({ ...deletionTarget, type: "inactive" });
         }
 
         expect(await getUser(userId)).toBeDefined();
         expect(deletionTargets).toEqual([]);
-        expect(service.deleteUserAccount({ type: "inactive", userId, lifecycleId, username: target.username })).toBe(false);
+        expect(accountMutations.deleteUserAccount({ type: "inactive", userId, lifecycleId, username: target.username })).toBe(false);
         expect(dateFromUTCInput(target.deletionScheduledAt).getTime()).toBeGreaterThanOrEqual(minimumDeadline);
         expect(dateFromUTCInput(target.deletionScheduledAt).getTime()).toBeGreaterThanOrEqual(dateFromUTCInput(originalDeadline).getTime());
         expect(await getLifecycle(lifecycleId)).toMatchObject({
@@ -197,9 +195,7 @@ describe("inactive account lifecycle", () => {
         expect(lifecycle?.deletedAt).toBe("2024-02-01 00:00:00");
     });
 
-    it("deletes users through the service only when the inactive lifecycle guard passes", async () => {
-        const service = new AccountService(AccountRepository);
-
+    it("deletes users through the mutation only when the inactive lifecycle guard passes", async () => {
         const inactiveUserId = await insertUser({ id: 42, updatedAt: "2024-01-01 00:00:00" });
         const inactiveLifecycleId = await insertLifecycle({
             status: "warned",
@@ -216,14 +212,14 @@ describe("inactive account lifecycle", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        expect(service.deleteUserAccount({
+        expect(accountMutations.deleteUserAccount({
             type: "inactive",
             userId: inactiveUserId,
             username: "inactive-user",
             lifecycleId: inactiveLifecycleId,
         })).toBe(true);
 
-        expect(service.deleteUserAccount({
+        expect(accountMutations.deleteUserAccount({
             type: "inactive",
             userId: activeAgainUserId,
             username: "active-again-user",

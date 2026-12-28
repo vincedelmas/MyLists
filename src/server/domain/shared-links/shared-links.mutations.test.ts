@@ -2,15 +2,16 @@ import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {MediaType, PrivacyType} from "@/shared/utils/enums";
+import {MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
-import {setupMediaModule} from "@/server/core/container/media.module";
+import {toActor} from "@/server/authorization";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
-import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
-import {SharedLinksService} from "@/server/domain/shared-links/shared-links.service";
+import * as collectionMutations from "@/server/domain/collections/collections.mutations";
+import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
+import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.reads";
+import * as sharedLinkMutations from "@/server/domain/shared-links/shared-links.mutations";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -28,9 +29,8 @@ const dynamicSpec: DynamicListSpec = {
 };
 
 
-describe("shared links service & persistence", () => {
+describe("shared links reads & mutations", () => {
     let sqlite: Database;
-    let service: SharedLinksService;
 
     const findToken = (token: string) => dbContext.db.select().from(schema.sharedLinks).where(eq(schema.sharedLinks.token, token)).get();
 
@@ -66,64 +66,55 @@ describe("shared links service & persistence", () => {
             { id: 2, userId: 1, mediaType: MediaType.BOOKS, active: false, timeSpent: 0 },
             { id: 3, userId: 1, mediaType: MediaType.GAMES, active: true, timeSpent: 300 },
         ]).run();
-
-        const mediaModule = setupMediaModule();
-        service = new SharedLinksService(CollectionsRepository, mediaModule.registries.mediaService);
     });
 
     afterEach(() => sqlite.close());
 
     it("creates idempotently, revokes, re-enables with a new token, and enforces ownership", () => {
         const view = dynamicListMutations.create(1, dynamicSpec);
-        const collectionId = CollectionsRepository.createCollection({
+        const collectionId = collectionMutations.create({
             ownerId: 1,
             ordered: false,
             title: "Secret Picks",
             privacy: PrivacyType.PRIVATE,
+            items: [],
         });
 
-        const first = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
-        const second = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
+        const first = sharedLinkMutations.enable(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
+        const second = sharedLinkMutations.enable(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
         expect(second.id).toBe(first.id);
         expect(second.token).toBe(first.token);
 
-        const dynamicLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: view.id });
-        const collectionLink = service.enableLink(1, { targetKind: "collection", collectionId });
+        const dynamicLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: view.id });
+        const collectionLink = sharedLinkMutations.enable(1, { targetKind: "collection", collectionId });
 
-        expect(service.getOwnLinks(1)).toHaveLength(3);
-        expect(service.getOwnLinks(2)).toEqual([]);
+        expect(sharedLinkReads.getOwn(1)).toHaveLength(3);
+        expect(sharedLinkReads.getOwn(2)).toEqual([]);
 
         // Bob cannot create or revoke Alice's resources/links
-        expect(() => service.enableLink(2, { targetKind: "dynamic", dynamicListId: view.id })).toThrow("Dynamic list not found.");
-        expect(() => service.enableLink(2, { targetKind: "collection", collectionId })).toThrow("Collection not found.");
-        expect(() => service.revokeLink(2, first.id)).toThrow("Shared link not found.");
+        expect(() => sharedLinkMutations.enable(2, { targetKind: "dynamic", dynamicListId: view.id })).toThrow("Dynamic list not found.");
+        expect(() => sharedLinkMutations.enable(2, { targetKind: "collection", collectionId })).toThrow("Collection not found.");
+        expect(() => sharedLinkMutations.revoke(2, first.id)).toThrow("Shared link not found.");
 
         // Alice cannot share an inactive media list
-        expect(() => service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.BOOKS }))
+        expect(() => sharedLinkMutations.enable(1, { targetKind: "tracking", mediaType: MediaType.BOOKS }))
             .toThrow("Activate this media list before sharing it.");
 
         // Revoking and re-enabling invalidates the old token and issues a fresh one
-        service.revokeLink(1, first.id);
+        sharedLinkMutations.revoke(1, first.id);
         expect(findToken(first.token)).toBeUndefined();
 
-        const recreated = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
+        const recreated = sharedLinkMutations.enable(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
         expect(recreated.token).not.toBe(first.token);
         expect(findToken(recreated.token)?.id).toBe(recreated.id);
 
-        service.revokeLink(1, dynamicLink.id);
-        service.revokeLink(1, collectionLink.id);
-        expect(service.getOwnLinks(1)).toHaveLength(1);
+        sharedLinkMutations.revoke(1, dynamicLink.id);
+        sharedLinkMutations.revoke(1, collectionLink.id);
+        expect(sharedLinkReads.getOwn(1)).toHaveLength(1);
     });
 
     it("resolves private tracking, dynamic, and collection links and blocks cross-type or inactive access", async () => {
         const view = dynamicListMutations.create(1, dynamicSpec);
-        const collectionId = CollectionsRepository.createCollection({
-            ownerId: 1,
-            ordered: true,
-            title: "Only Me Ranked",
-            description: "Personal top picks",
-            privacy: PrivacyType.PRIVATE,
-        });
         const movie = dbContext.db.insert(schema.movies).values({
             apiId: 27205,
             duration: 148,
@@ -132,26 +123,31 @@ describe("shared links service & persistence", () => {
             releaseDate: "2010-07-16",
             lastApiUpdate: "2026-01-01",
         }).returning({ id: schema.movies.id }).get();
-        CollectionsRepository.insertCollectionItem({
-            collectionId,
-            mediaId: movie.id,
-            orderIndex: 1,
-            annotation: "Great ending",
-            mediaType: MediaType.MOVIES,
+        const collectionId = collectionMutations.create({
+            ownerId: 1,
+            ordered: true,
+            title: "Only Me Ranked",
+            description: "Personal top picks",
+            privacy: PrivacyType.PRIVATE,
+            items: [{
+                mediaId: movie.id,
+                annotation: "Great ending",
+                mediaType: MediaType.MOVIES,
+            }],
         });
 
-        const trackingLink = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.GAMES });
-        const dynamicLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: view.id });
-        const collectionLink = service.enableLink(1, { targetKind: "collection", collectionId });
+        const trackingLink = sharedLinkMutations.enable(1, { targetKind: "tracking", mediaType: MediaType.GAMES });
+        const dynamicLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: view.id });
+        const collectionLink = sharedLinkMutations.enable(1, { targetKind: "collection", collectionId });
 
-        const trackingRes = await service.getSharedList(trackingLink.token, {});
+        const trackingRes = await sharedLinkReads.getList(trackingLink.token, {});
         expect(trackingRes.kind).toBe("tracking");
         if (trackingRes.kind === "tracking") {
             expect(trackingRes.owner.username).toBe("alice");
             expect(trackingRes.mediaType).toBe(MediaType.GAMES);
         }
 
-        const dynamicRes = await service.getSharedList(dynamicLink.token, {});
+        const dynamicRes = await sharedLinkReads.getList(dynamicLink.token, {});
         expect(dynamicRes.kind).toBe("dynamic");
         if (dynamicRes.kind === "dynamic") {
             expect(dynamicRes.view.spec.title).toBe("Favorite Movies");
@@ -159,7 +155,7 @@ describe("shared links service & persistence", () => {
             expect(dynamicRes.view).not.toHaveProperty("profilePosition");
         }
 
-        const collectionRes = await service.getSharedList(collectionLink.token, {
+        const collectionRes = await sharedLinkReads.getList(collectionLink.token, {
             mediaFilters: { [MediaType.MOVIES]: { tags: ["private-tag"], tagsMatch: "all" } },
         });
         expect(collectionRes.kind).toBe("collection");
@@ -173,7 +169,7 @@ describe("shared links service & persistence", () => {
         }
 
         // Cross-media-type filter search probing with a Games token must fail with notFound
-        await expect(service.searchSharedListFilters({
+        await expect(sharedLinkReads.searchFilters({
             token: trackingLink.token,
             mediaType: MediaType.MOVIES,
             field: "directors",
@@ -186,28 +182,29 @@ describe("shared links service & persistence", () => {
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.GAMES)))
             .run();
 
-        expect(service.getOwnLinks(1).find(link => link.id === trackingLink.id)?.isTargetActive).toBe(false);
-        await expect(service.getSharedList(trackingLink.token, {})).rejects.toBeInstanceOf(RpcNotFoundError);
-        await expect(service.getSharedListFilters(trackingLink.token)).rejects.toBeInstanceOf(RpcNotFoundError);
+        expect(sharedLinkReads.getOwn(1).find(link => link.id === trackingLink.id)?.isTargetActive).toBe(false);
+        await expect(sharedLinkReads.getList(trackingLink.token, {})).rejects.toBeInstanceOf(RpcNotFoundError);
+        await expect(sharedLinkReads.getFilters(trackingLink.token)).rejects.toBeInstanceOf(RpcNotFoundError);
 
         // Unknown tokens return notFound
-        await expect(service.getSharedList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(RpcNotFoundError);
+        await expect(sharedLinkReads.getList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(RpcNotFoundError);
     });
 
     it("cascades deletion when target collection, dynamic list, or user is deleted", () => {
         const view = dynamicListMutations.create(1, dynamicSpec);
-        const collectionId = CollectionsRepository.createCollection({
+        const collectionId = collectionMutations.create({
             ownerId: 1,
             ordered: false,
             title: "Temp Collection",
             privacy: PrivacyType.PRIVATE,
+            items: [],
         });
 
-        const trackingLink = service.enableLink(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
-        const dynamicLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: view.id });
-        const collectionLink = service.enableLink(1, { targetKind: "collection", collectionId });
+        const trackingLink = sharedLinkMutations.enable(1, { targetKind: "tracking", mediaType: MediaType.MOVIES });
+        const dynamicLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: view.id });
+        const collectionLink = sharedLinkMutations.enable(1, { targetKind: "collection", collectionId });
 
-        CollectionsRepository.deleteCollection(collectionId);
+        collectionMutations.remove(collectionId, toActor({ id: 1, role: RoleType.USER }));
         expect(findToken(collectionLink.token)).toBeUndefined();
 
         dynamicListMutations.remove(1, view.id);
@@ -240,18 +237,18 @@ describe("shared links service & persistence", () => {
             },
         });
 
-        const moviesOnlyLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: moviesOnlyView.id });
-        const mixedLink = service.enableLink(1, { targetKind: "dynamic", dynamicListId: mixedView.id });
+        const moviesOnlyLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: moviesOnlyView.id });
+        const mixedLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: mixedView.id });
 
         // Movies-only dynamic list must not reveal that Games is also active on the private profile
-        const moviesOnlyRes = await service.getSharedList(moviesOnlyLink.token, {});
+        const moviesOnlyRes = await sharedLinkReads.getList(moviesOnlyLink.token, {});
         expect(moviesOnlyRes.kind).toBe("dynamic");
         if (moviesOnlyRes.kind === "dynamic") {
             expect(moviesOnlyRes.activeMediaTypes).toEqual([MediaType.MOVIES]);
         }
 
         // Probing a media type excluded from the dynamic list returns empty results
-        const excludedSearch = await service.searchSharedListFilters({
+        const excludedSearch = await sharedLinkReads.searchFilters({
             token: moviesOnlyLink.token,
             mediaType: MediaType.GAMES,
             field: "companies",
@@ -265,7 +262,7 @@ describe("shared links service & persistence", () => {
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.GAMES)))
             .run();
 
-        const mixedRes = await service.getSharedList(mixedLink.token, {});
+        const mixedRes = await sharedLinkReads.getList(mixedLink.token, {});
         expect(mixedRes.kind).toBe("dynamic");
         if (mixedRes.kind === "dynamic") {
             expect(mixedRes.activeMediaTypes).toEqual([MediaType.MOVIES]);

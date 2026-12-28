@@ -1,13 +1,15 @@
 import {logger} from "@/server/core/logger";
 import {auth} from "@/server/core/auth/auth";
+import {getContainer} from "@/server/core/container";
 import {DEFAULT_ERROR_MESSAGE} from "@/shared/utils/constants";
-import {hasRequiredRole, toActor} from "@/server/authorization";
 import {isAdminAuthenticated} from "@/server/core/auth/admin-auth";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {DenialReason, MediaType, RoleType} from "@/shared/utils/enums";
-import {type AppContainer, getContainer} from "@/server/core/container";
 import {rpcErrorMap, rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import * as accountMutations from "@/server/domain/account/account.mutations";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
+import {decideProfile, hasRequiredRole, toActor} from "@/server/authorization";
 import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
 import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context";
 import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
@@ -64,7 +66,6 @@ export const publicProcedure = base
 
 const resolveSessionUser = async (
     reqHeaders: Headers | undefined,
-    container: AppContainer,
 ): Promise<SessionUser | undefined> => {
     if (!reqHeaders) return undefined;
 
@@ -82,8 +83,8 @@ const resolveSessionUser = async (
         ratingSystem: session.user.ratingSystem,
     };
 
-    void container.services.account
-        .updateUserLastSeen(container.cacheManager, currentUser.id)
+    void accountMutations
+        .updateUserLastSeen(currentUser.id)
         .catch((err: unknown) => logger.warn({ err, userId: currentUser.id }, "Failed to update user last seen"));
 
     return currentUser;
@@ -95,7 +96,7 @@ export const publicAuthProcedure = publicProcedure.use(async ({ next, context, e
         throw errors.BAD_REQUEST({ message: "This operation is only available on the website." });
     }
 
-    const currentUser = await resolveSessionUser(context.reqHeaders, context.container);
+    const currentUser = await resolveSessionUser(context.reqHeaders);
 
     return next({ context: { currentUser } });
 });
@@ -155,7 +156,7 @@ export const mediaPublicProcedure = publicProcedure.use(async ({ next, context, 
         return next({ context: { currentUser } });
     }
 
-    const sessionUser = await resolveSessionUser(context.reqHeaders, context.container);
+    const sessionUser = await resolveSessionUser(context.reqHeaders);
     const currentUser: MediaActorUser | undefined = sessionUser;
 
     return next({ context: { currentUser } });
@@ -183,7 +184,6 @@ export const mediaWriteProcedure = mediaReadProcedure.use(({ next, context, erro
 
 
 interface ProfileAuthContext extends RpcContext {
-    container: AppContainer;
     currentUser: MediaActorUser | undefined;
 }
 
@@ -199,8 +199,8 @@ const profileMiddlewareBase = os
  * Does not grant access to profile or list content.
  */
 export const profilePreviewMiddleware = profileMiddlewareBase.middleware(
-    async ({ next, context, errors }, input: { username: string }) => {
-        const targetUser = await context.container.services.account.getUserByUsername(input.username);
+    ({ next, errors }, input: { username: string }) => {
+        const targetUser = accountReads.findByUsername(input.username);
         if (!targetUser) throw errors.NOT_FOUND();
 
         return next({
@@ -214,7 +214,7 @@ export const profilePreviewMiddleware = profileMiddlewareBase.middleware(
 
 export const profileAuthMiddleware = profilePreviewMiddleware.use(
     ({ next, context, errors }) => {
-        const decision = context.container.services.authorization.decideProfile(
+        const decision = decideProfile(
             toActor(context.currentUser),
             context.targetUser,
         );

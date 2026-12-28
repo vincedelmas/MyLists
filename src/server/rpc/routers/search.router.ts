@@ -1,6 +1,8 @@
 import {querySchema} from "@/shared/schemas/common.schema";
 import {ApiProviderType, MediaType} from "@/shared/utils/enums";
 import {navbarSearchSchema} from "@/shared/schemas/search.schema";
+import * as accountReads from "@/server/domain/account/account.reads";
+import * as profileReads from "@/server/domain/profile/profile.reads";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import type {ProviderSearchResults} from "@/shared/types/provider.types";
 import {searchCommandPalette} from "@/server/domain/search/command-palette.repository";
@@ -12,11 +14,11 @@ import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@
 export const searchRouter = {
     commandPalette: authedProcedure
         .input(querySchema)
-        .handler(async ({ input: { query }, context: { container, currentUser } }) => {
+        .handler(({ input: { query }, context: { currentUser } }) => {
             if (query.length < 2) {
                 return { media: [], follows: [], collections: [], dynamicLists: [] };
             }
-            const settings = await container.services.account.getMinimalUserSettings(currentUser.id);
+            const settings = accountReads.getMinimalUserSettings(currentUser.id);
             const activeMediaTypes = getActiveMediaTypes(settings);
 
             return searchCommandPalette(currentUser.id, activeMediaTypes, query);
@@ -40,7 +42,7 @@ export const searchRouter = {
             }
 
             if (apiProvider === ApiProviderType.USERS) {
-                return container.services.profile.searchUsers(query, page, currentUser?.id);
+                return profileReads.searchUsers(query, page, currentUser?.id);
             }
 
             if (!currentUser) {

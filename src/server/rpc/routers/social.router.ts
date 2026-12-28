@@ -2,6 +2,7 @@ import {toActor} from "@/server/authorization";
 import {authedProcedure} from "@/server/rpc/procedures";
 import {strictIdSchema} from "@/shared/schemas/common.schema";
 import {PrivacyType, SocialState} from "@/shared/utils/enums";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import * as socialMutations from "@/server/domain/social/social.mutations";
 import * as notificationReads from "@/server/domain/notifications/notifications.reads";
@@ -18,7 +19,7 @@ export const socialRouter = {
                 throw errors.BAD_REQUEST({ message: "You cannot follow yourself ;)" });
             }
 
-            const targetUser = await container.services.account.getUserById(targetUserId);
+            const targetUser = accountReads.findById(targetUserId);
             if (!targetUser) throw errors.NOT_FOUND();
 
             const status = socialMutations.follow(currentUser.id, targetUserId, targetUser.privacy === PrivacyType.PRIVATE);
@@ -67,8 +68,8 @@ export const socialRouter = {
 
     getTasteMatches: authedProcedure
         .input(tasteMatchesSearchSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const settings = await container.services.account.getMinimalUserSettings(currentUser.id);
+        .handler(({ input, context: { currentUser } }) => {
+            const settings = accountReads.getMinimalUserSettings(currentUser.id);
             const actor = toActor(currentUser);
             const activeMediaTypes = getActiveMediaTypes(settings);
 

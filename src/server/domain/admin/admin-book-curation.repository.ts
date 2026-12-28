@@ -1,13 +1,13 @@
-import {MediaType, Status} from "@/shared/utils/enums";
 import {paginate} from "@/server/database/pagination";
+import {MediaType, Status} from "@/shared/utils/enums";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {getImageFilename} from "@/server/core/images/image-url";
 import type {AdminBookCurationSearch} from "@/shared/schemas/admin.schema";
-import type {HighlightedMediaSettings} from "@/shared/types/profile-custom.types";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
-import {and, asc, count, desc, eq, exists, inArray, like, or, sql} from "drizzle-orm";
-import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
+import type {HighlightedMediaSettings} from "@/shared/types/profile-custom.types";
 import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
+import {and, asc, count, desc, eq, exists, inArray, like, or, sql} from "drizzle-orm";
+import * as collectionMutations from "@/server/domain/collections/collections.mutations";
 import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
 import type {AdminProposeBookCurationInput, AdminUpdateBooksInput} from "@/server/mcp/tools/tool-schemas";
 import {
@@ -957,7 +957,7 @@ export class AdminBookCurationRepository {
                     collectionsWithTarget.add(row.collectionId);
                 }
                 else {
-                    CollectionsRepository.deleteCollectionItem(row.collectionId, row.mediaId, MediaType.BOOKS);
+                    collectionMutations.deleteItemAndReindex(row.collectionId, row.mediaId, MediaType.BOOKS);
                 }
             }
         }

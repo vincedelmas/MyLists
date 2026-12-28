@@ -2,10 +2,10 @@ import * as z from "zod";
 import {serverEnv} from "@/server/env";
 import {randomBytes} from "node:crypto";
 import {makeSignature} from "better-auth/crypto";
-import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
 import {sendEmail} from "@/server/core/mail/mail-sender";
 import {formatDate} from "@/shared/utils/formatting/date";
+import * as accountMutations from "@/server/domain/account/account.mutations";
 import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import * as inactiveAccountMutations from "@/server/domain/account/inactive-account.mutations";
 
@@ -22,9 +22,6 @@ export const inactiveAccountDeletionTask = defineTask({
             ctx.warn("Skipping inactive-account deletion because warning emails are not configured.");
             return;
         }
-
-        const container = getContainer();
-        const accountService = container.services.account;
 
         await ctx.step("mark-resurrected-users", async () => {
             const resurrectedCount = inactiveAccountMutations.markResurrectedUsers();
@@ -87,7 +84,7 @@ export const inactiveAccountDeletionTask = defineTask({
             ctx.metric("accounts.deletion.targets", targets.length);
 
             for (const target of targets) {
-                const deleted = accountService.deleteUserAccount({
+                const deleted = accountMutations.deleteUserAccount({
                     type: "inactive",
                     userId: target.userId,
                     username: target.username,

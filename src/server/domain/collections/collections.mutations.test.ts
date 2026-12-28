@@ -8,12 +8,9 @@ import * as schema from "@/server/database/schema";
 
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
-import {AuthorizationService, toActor} from "@/server/authorization";
-import {createMediaQueries} from "@/server/domain/media/base/media.queries";
-import type {MediaServiceRegistry} from "@/server/domain/media/media.registries";
-import {CollectionsService} from "@/server/domain/collections/collections.service";
-import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {toActor} from "@/server/authorization";
+import * as collectionReads from "./collections.reads";
+import * as collectionMutations from "./collections.mutations";
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
 
@@ -26,7 +23,6 @@ vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.ex
 
 describe("collection media references", () => {
     let sqlite: Database;
-    let service: CollectionsService;
     const actor = toActor({ id: 1, role: RoleType.USER });
     const collectionData = {
         ownerId: 1,
@@ -61,44 +57,35 @@ describe("collection media references", () => {
         db.insert(schema.books).values({ ...media, name: "Book 1", apiId: "book-101", pages: 200 }).run();
         db.insert(schema.manga).values({ ...media, name: "Manga 1", chapters: 10 }).run();
         db.insert(schema.games).values([{ ...media, name: "Game 1" }, { ...media, id: 77, apiId: 177 }]).run();
-
-        const mediaRegistry = {
-            get: (mediaType: MediaType) => createMediaQueries(getServerMediaDefinition(mediaType)),
-        } as unknown as MediaServiceRegistry;
-        service = new CollectionsService(
-            new AuthorizationService(),
-            CollectionsRepository,
-            mediaRegistry,
-        );
     });
 
     afterEach(() => sqlite.close());
 
     it("rejects copying legacy invalid references without creating a copy or incrementing its counter", () => {
-        const collectionId = service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
+        const collectionId = collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
         dbContext.db.insert(schema.collectionItems).values({
             collectionId, mediaId: 999, mediaType: MediaType.MOVIES, orderIndex: 2,
         }).run();
         const before = snapshot();
 
-        expect(() => service.copyCollection(collectionId, toActor({ id: 2, role: RoleType.USER }))).toThrow(BadRequestError);
+        expect(() => collectionMutations.copy(collectionId, toActor({ id: 2, role: RoleType.USER }))).toThrow(BadRequestError);
 
         expect(snapshot()).toEqual(before);
     });
 
     it("keeps same-ID media distinct through creation, editing, copying, additions and removals", () => {
         const types = Object.values(MediaType);
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: [
                 ...types.map(mediaType => ({ mediaType, mediaId: 1, annotation: `Original ${mediaType}` })),
                 { mediaType: MediaType.MOVIES, mediaId: 1, annotation: "Discard duplicate" },
             ],
         });
-        expect(CollectionsRepository.getCollectionById(collectionId)).toMatchObject({ itemsCount: 6 });
-        expect(CollectionsRepository.getCollectionById(collectionId)!.mediaTypes).toEqual(expect.arrayContaining(types));
+        expect(collectionReads.getById(collectionId)).toMatchObject({ itemsCount: 6 });
+        expect(collectionReads.getById(collectionId)!.mediaTypes).toEqual(expect.arrayContaining(types));
         for (const mode of ["read", "edit"] as const) {
-            const result = service.getCollectionDetails(collectionId, mode, actor);
+            const result = collectionReads.getDetails(collectionId, mode, actor);
             expect(result.total).toBe(6);
             expect(result.items.map(item => [item.mediaType, item.mediaId, item.annotation])).toEqual(
                 types.map(type => [type, 1, `Original ${type}`]),
@@ -107,37 +94,37 @@ describe("collection media references", () => {
             expect(result.items.every(item => item.mediaCover.includes(`${item.mediaType}-covers/`))).toBe(true);
         }
 
-        service.updateCollection({
+        collectionMutations.update({
             actor, collectionId, title: "A mixed universe", ordered: true, privacy: PrivacyType.PUBLIC,
             items: [...types].reverse().map(mediaType => ({ mediaType, mediaId: 1, annotation: `Updated ${mediaType}` })),
         });
-        service.addMediaToCollection({ actor, collectionId, mediaType: MediaType.MOVIES, mediaId: 1 });
-        service.addMediaToCollection({ actor, collectionId, mediaType: MediaType.MOVIES, mediaId: 2 });
-        service.addMediaToCollection({ actor, collectionId, mediaType: MediaType.GAMES, mediaId: 77 });
-        service.removeMediaFromCollection({ actor, collectionId, mediaType: MediaType.BOOKS, mediaId: 1 });
-        const remaining = CollectionsRepository.getCollectionItems(collectionId);
+        collectionMutations.addMedia({ actor, collectionId, mediaType: MediaType.MOVIES, mediaId: 1 });
+        collectionMutations.addMedia({ actor, collectionId, mediaType: MediaType.MOVIES, mediaId: 2 });
+        collectionMutations.addMedia({ actor, collectionId, mediaType: MediaType.GAMES, mediaId: 77 });
+        collectionMutations.removeMedia({ actor, collectionId, mediaType: MediaType.BOOKS, mediaId: 1 });
+        const remaining = collectionReads.getItems(collectionId);
         expect(remaining).toHaveLength(7);
         expect(remaining.some(item => item.mediaType === MediaType.MOVIES && item.mediaId === 1)).toBe(true);
         expect(remaining.some(item => item.mediaType === MediaType.BOOKS && item.mediaId === 1)).toBe(false);
-        expect(CollectionsRepository.getCollectionById(collectionId)!.mediaTypes).not.toContain(MediaType.BOOKS);
+        expect(collectionReads.getById(collectionId)!.mediaTypes).not.toContain(MediaType.BOOKS);
 
-        const copy = service.copyCollection(collectionId, toActor({ id: 2, role: RoleType.USER }));
-        expect(CollectionsRepository.getCollectionById(copy.id)).toMatchObject({ ownerId: 2, itemsCount: 7, privacy: PrivacyType.PRIVATE });
-        expect(CollectionsRepository.getCollectionItems(copy.id).map(({ mediaId, mediaType, orderIndex, annotation }) => ({ mediaId, mediaType, orderIndex, annotation })))
+        const copy = collectionMutations.copy(collectionId, toActor({ id: 2, role: RoleType.USER }));
+        expect(collectionReads.getById(copy.id)).toMatchObject({ ownerId: 2, itemsCount: 7, privacy: PrivacyType.PRIVATE });
+        expect(collectionReads.getItems(copy.id).map(({ mediaId, mediaType, orderIndex, annotation }) => ({ mediaId, mediaType, orderIndex, annotation })))
             .toEqual(remaining.map(({ mediaId, mediaType, orderIndex, annotation }) => ({ mediaId, mediaType, orderIndex, annotation })));
-        expect(CollectionsRepository.getCollectionById(collectionId)!.copiedCount).toBe(1);
+        expect(collectionReads.getById(collectionId)!.copiedCount).toBe(1);
     });
 
     it("validates every media type before replacing existing mixed collection data", () => {
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }, { mediaType: MediaType.BOOKS, mediaId: 1, annotation: "Book note" }],
         });
         const before = snapshot();
         const items = [{ mediaType: MediaType.MOVIES, mediaId: 2 }, { mediaType: MediaType.BOOKS, mediaId: 77 }];
-        expect(() => service.createCollection({ ...collectionData, items })).toThrow(BadRequestError);
+        expect(() => collectionMutations.create({ ...collectionData, items })).toThrow(BadRequestError);
         expect(snapshot()).toEqual(before);
-        expect(() => service.updateCollection({
+        expect(() => collectionMutations.update({
             actor, collectionId, title: "Do not save", description: "Do not save", ordered: false,
             privacy: PrivacyType.PRIVATE, items,
         })).toThrow(BadRequestError);
@@ -145,7 +132,7 @@ describe("collection media references", () => {
     });
 
     it("keeps ranks consecutive after removing items without changing their order or annotations", () => {
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: [
                 { mediaType: MediaType.MOVIES, mediaId: 2 },
@@ -161,13 +148,13 @@ describe("collection media references", () => {
             [MediaType.MOVIES, 2],
             [MediaType.MANGA, 1],
         ] as const) {
-            service.removeMediaFromCollection({ actor, collectionId, mediaType, mediaId });
-            const items = CollectionsRepository.getCollectionItems(collectionId);
+            collectionMutations.removeMedia({ actor, collectionId, mediaType, mediaId });
+            const items = collectionReads.getItems(collectionId);
             expect(items.map(item => item.orderIndex)).toEqual(items.map((_, index) => index + 1));
         }
 
-        service.addMediaToCollection({ actor, collectionId, mediaType: MediaType.MOVIES, mediaId: 1 });
-        const result = service.getCollectionDetails(collectionId, "read", actor);
+        collectionMutations.addMedia({ actor, collectionId, mediaType: MediaType.MOVIES, mediaId: 1 });
+        const result = collectionReads.getDetails(collectionId, "read", actor);
         expect(result.items).toMatchObject([
             { mediaType: MediaType.BOOKS, mediaId: 1, orderIndex: 1, annotation: "Keep this note" },
             { mediaType: MediaType.GAMES, mediaId: 77, orderIndex: 2 },
@@ -177,19 +164,19 @@ describe("collection media references", () => {
 
     it("orders community collections by likes, then views, with stable pagination", () => {
         const ids = [
-            service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] }),
-            service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] }),
-            service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] }),
+            collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] }),
+            collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] }),
+            collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] }),
         ];
         dbContext.db.update(schema.collections).set({ likeCount: 2, viewCount: 1 }).where(eq(schema.collections.id, ids[0]!)).run();
         dbContext.db.update(schema.collections).set({ likeCount: 1, viewCount: 100 }).where(eq(schema.collections.id, ids[1]!)).run();
         dbContext.db.update(schema.collections).set({ likeCount: 1, viewCount: 50 }).where(eq(schema.collections.id, ids[2]!)).run();
-        const directory = CollectionsRepository.getPublicCollections({ page: 1 });
+        const directory = collectionReads.getPublicCollections({ page: 1 }, toActor());
         expect(directory.items.map(item => item.id)).toEqual(ids);
-        const mediaCollections = CollectionsRepository.getMediaCommunityCollections(1, MediaType.MOVIES);
+        const mediaCollections = collectionReads.getMediaCommunityCollections(1, MediaType.MOVIES, toActor());
         expect(mediaCollections.map(item => item.id)).toEqual(ids);
         dbContext.db.update(schema.collections).set({ viewCount: 100 }).where(eq(schema.collections.id, ids[2]!)).run();
-        expect(CollectionsRepository.getPublicCollections({ page: 1 }).items.map(item => item.id))
+        expect(collectionReads.getPublicCollections({ page: 1 }, toActor()).items.map(item => item.id))
             .toEqual([ids[0], ids[2], ids[1]]);
     });
 
@@ -207,55 +194,55 @@ describe("collection media references", () => {
         dbContext.db.insert(schema.books).values(entries.filter(item => item.mediaType === MediaType.BOOKS).map(({ mediaType: _, ...item }) => ({
             ...item, apiId: `book-${item.id}`, pages: 200, imageCover: "book.jpg",
         }))).run();
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: [...entries].reverse().map(item => ({ mediaType: item.mediaType, mediaId: item.id, annotation: `Note ${item.name}` })),
         });
-        const first = service.getCollectionDetails(collectionId, "read", toActor());
+        const first = collectionReads.getDetails(collectionId, "read", toActor());
         expect(first).toMatchObject({ total: 32, pages: 2, page: 1, perPage: 24 });
         expect(first.items.map(item => item.mediaName)).toEqual([...entries].reverse().slice(0, 24).map(item => item.name));
-        const second = service.getCollectionDetails(collectionId, "read", toActor(), { page: 2 });
+        const second = collectionReads.getDetails(collectionId, "read", toActor(), { page: 2 });
         expect(second.items.map(item => item.orderIndex)).toEqual([25, 26, 27, 28, 29, 30, 31, 32]);
-        const sorted = service.getCollectionDetails(collectionId, "read", toActor(), { sorting: "title_asc" });
+        const sorted = collectionReads.getDetails(collectionId, "read", toActor(), { sorting: "title_asc" });
         expect(sorted.items.map(item => item.mediaName)).toEqual(entries.slice(0, 24).map(item => item.name));
-        const sortedSecond = service.getCollectionDetails(collectionId, "read", toActor(), { sorting: "title_asc", page: 2 });
+        const sortedSecond = collectionReads.getDetails(collectionId, "read", toActor(), { sorting: "title_asc", page: 2 });
         expect(sortedSecond.items.map(item => item.mediaName)).toEqual(entries.slice(24).map(item => item.name));
-        const found = service.getCollectionDetails(collectionId, "read", toActor(), { search: "Entry 01" });
+        const found = collectionReads.getDetails(collectionId, "read", toActor(), { search: "Entry 01" });
         expect(found).toMatchObject({ total: 1, items: [{ mediaType: MediaType.MOVIES, mediaId: 10, orderIndex: 32, annotation: "Note Entry 01" }] });
-        const latest = service.getCollectionDetails(collectionId, "read", toActor(), { sorting: "release_newest" });
+        const latest = collectionReads.getDetails(collectionId, "read", toActor(), { sorting: "release_newest" });
         expect(latest.items[0].mediaName).toBe("Entry 31");
-        const oldest = service.getCollectionDetails(collectionId, "read", toActor(), { sorting: "release_oldest", page: 2 });
+        const oldest = collectionReads.getDetails(collectionId, "read", toActor(), { sorting: "release_oldest", page: 2 });
         expect(oldest.items.at(-1)!.mediaName).toBe("Entry 32");
-        const books = service.getCollectionDetails(collectionId, "read", toActor(), { mediaType: MediaType.BOOKS, sorting: "title_asc" });
+        const books = collectionReads.getDetails(collectionId, "read", toActor(), { mediaType: MediaType.BOOKS, sorting: "title_asc" });
         expect(books.total).toBe(16);
         expect(books.items.every(item => item.mediaType === MediaType.BOOKS)).toBe(true);
-        expect(service.getCollectionFilterOptions(collectionId, toActor()).mediaTypes)
+        expect(collectionReads.getFilterOptions(collectionId, toActor()).mediaTypes)
             .toEqual(expect.arrayContaining([MediaType.MOVIES, MediaType.BOOKS]));
-        const absent = service.getCollectionDetails(collectionId, "read", toActor(), { mediaType: MediaType.MANGA });
+        const absent = collectionReads.getDetails(collectionId, "read", toActor(), { mediaType: MediaType.MANGA });
         expect(absent).toMatchObject({ total: 0, items: [], pages: 0 });
     });
 
     it("joins tracking membership by media type and viewer, including same numeric IDs", () => {
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }, { mediaType: MediaType.BOOKS, mediaId: 1 }, { mediaType: MediaType.GAMES, mediaId: 1 }],
         });
         dbContext.db.insert(schema.moviesList).values({ userId: 2, mediaId: 1, status: Status.COMPLETED, rating: 9, customCover: "viewer.jpg" }).run();
         dbContext.db.insert(schema.booksList).values({ userId: 1, mediaId: 1, status: Status.COMPLETED, rating: 10, customCover: "owner-private.jpg", customTitle: "Book 1", customPages: 250 }).run();
         const viewer = toActor({ id: 2, role: RoleType.USER });
-        const tracked = service.getCollectionDetails(collectionId, "read", viewer, { library: "in" });
+        const tracked = collectionReads.getDetails(collectionId, "read", viewer, { library: "in" });
         expect(tracked).toMatchObject({ total: 1, items: [{ mediaType: MediaType.MOVIES, mediaId: 1, inUserList: true }] });
         expect(tracked.items[0].mediaCover).toBe("https://mylists.example.invalid/static/movies-covers/viewer.jpg");
-        const untracked = service.getCollectionDetails(collectionId, "read", viewer, { library: "out" });
+        const untracked = collectionReads.getDetails(collectionId, "read", viewer, { library: "out" });
         expect(untracked.total).toBe(2);
         expect(untracked.items.map(item => item.mediaType)).toEqual([MediaType.BOOKS, MediaType.GAMES]);
         expect(untracked.items.every(item => !item.inUserList)).toBe(true);
         expect(untracked.items[0].mediaCover).not.toContain("owner-private");
-        expect(() => service.getCollectionDetails(collectionId, "read", toActor(), { library: "in" })).toThrow("Sign in");
+        expect(() => collectionReads.getDetails(collectionId, "read", toActor(), { library: "in" })).toThrow("Sign in");
     });
 
     it("returns viewer membership and collection notes without personal tracking details for every media type", () => {
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: Object.values(MediaType).map(mediaType => ({ mediaType, mediaId: 1, annotation: `Note ${mediaType}` })),
         });
@@ -275,7 +262,7 @@ describe("collection media references", () => {
             { userId: 1, mediaId: 1, name: "Owner private tag" },
         ]);
 
-        const viewer = service.getCollectionDetails(collectionId, "read", toActor({ id: 2, role: RoleType.USER }));
+        const viewer = collectionReads.getDetails(collectionId, "read", toActor({ id: 2, role: RoleType.USER }));
         expect(viewer.items).toHaveLength(6);
         for (const item of viewer.items) {
             expect(item.inUserList).toBe(true);
@@ -287,19 +274,19 @@ describe("collection media references", () => {
         expect(viewer.items.find(item => item.mediaType === MediaType.BOOKS)!.mediaCover)
             .toBe("https://mylists.example.invalid/static/books-covers/viewer-book.jpg");
 
-        const anonymous = service.getCollectionDetails(collectionId, "read", toActor());
+        const anonymous = collectionReads.getDetails(collectionId, "read", toActor());
         expect(anonymous.items.every(item => !item.inUserList)).toBe(true);
         expect(JSON.stringify(anonymous.items)).not.toContain("Viewer note");
         expect(JSON.stringify(anonymous.items)).not.toContain("Owner private");
 
-        const owner = service.getCollectionDetails(collectionId, "read", actor);
+        const owner = collectionReads.getDetails(collectionId, "read", actor);
         expect(owner.items.filter(item => item.inUserList)).toHaveLength(1);
         expect(owner.items.find(item => item.mediaType === MediaType.BOOKS)!.inUserList).toBe(true);
         expect(JSON.stringify(owner.items)).not.toContain("Owner private note");
     });
 
     it("scopes personal filter options to the viewer's tracked collection items independently of runtime filters", () => {
-        const collectionId = service.createCollection({
+        const collectionId = collectionMutations.create({
             ...collectionData,
             items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }, { mediaType: MediaType.BOOKS, mediaId: 1 }, { mediaType: MediaType.GAMES, mediaId: 1 }],
         });
@@ -320,7 +307,7 @@ describe("collection media references", () => {
         ]);
         seedMediaTags(dbContext.db, MediaType.BOOKS, { userId: 2, mediaId: 1, name: "Bookshelf" });
         const viewer = toActor({ id: 2, role: RoleType.USER });
-        const filtered = service.getCollectionDetails(collectionId, "read", viewer, {
+        const filtered = collectionReads.getDetails(collectionId, "read", viewer, {
             library: "in",
             status: [Status.COMPLETED],
             favorite: true,
@@ -329,22 +316,22 @@ describe("collection media references", () => {
             mediaFilters: { movies: { tags: ["Watch again"], genres: ["Drama"] } },
         });
         expect(filtered).toMatchObject({ total: 1, items: [{ mediaType: MediaType.MOVIES }] });
-        const trackedOptions = service.getCollectionFilterOptions(collectionId, viewer, "in");
+        const trackedOptions = collectionReads.getFilterOptions(collectionId, viewer, "in");
         expect(trackedOptions).toMatchObject({
             mediaFilters: {
                 movies: { genres: ["Drama"], tags: ["Watch again"] },
                 books: { genres: ["Fantasy"], tags: ["Bookshelf"] },
             },
         });
-        const narrowed = service.getCollectionDetails(collectionId, "read", viewer, {
+        const narrowed = collectionReads.getDetails(collectionId, "read", viewer, {
             library: "in", mediaType: MediaType.BOOKS, search: "does not match",
         });
         expect(narrowed.total).toBe(0);
-        const scoped = service.getCollectionDetails(collectionId, "read", viewer, {
+        const scoped = collectionReads.getDetails(collectionId, "read", viewer, {
             page: 1, mediaFilters: { movies: { genres: ["Missing"], tags: ["Watch again"] } },
         });
         expect(scoped.items.map(item => item.mediaType).sort()).toEqual([MediaType.BOOKS, MediaType.GAMES]);
-        const allOptions = service.getCollectionFilterOptions(collectionId, viewer);
+        const allOptions = collectionReads.getFilterOptions(collectionId, viewer);
         expect(allOptions).toMatchObject({
             mediaFilters: {
                 movies: { genres: ["Drama"], tags: ["Watch again"] },
@@ -352,44 +339,44 @@ describe("collection media references", () => {
                 games: { genres: ["Untracked genre"] },
             },
         });
-        const guest = service.getCollectionDetails(collectionId, "read", toActor(null), {
+        const guest = collectionReads.getDetails(collectionId, "read", toActor(null), {
             page: 1, mediaFilters: { books: { genres: ["Missing"] } },
         });
         expect(guest.items.map(item => item.mediaType).sort()).toEqual([MediaType.GAMES, MediaType.MOVIES]);
-        const absentType = service.getCollectionDetails(collectionId, "read", viewer, {
+        const absentType = collectionReads.getDetails(collectionId, "read", viewer, {
             mediaType: MediaType.MANGA,
         });
         expect(absentType).toMatchObject({ total: 0, items: [] });
     });
 
     it("filters pinned collections before pagination while preserving visibility and media filters", () => {
-        const movieId = service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
-        const bookId = service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.BOOKS, mediaId: 1 }] });
-        service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 2 }] });
-        const privateId = service.createCollection({ ...collectionData, privacy: PrivacyType.PRIVATE, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
+        const movieId = collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
+        const bookId = collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.BOOKS, mediaId: 1 }] });
+        collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 2 }] });
+        const privateId = collectionMutations.create({ ...collectionData, privacy: PrivacyType.PRIVATE, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
         for (const [index, id] of [movieId, bookId, privateId].entries()) {
             dbContext.db.update(schema.collections).set({ profilePosition: index + 1 }).where(eq(schema.collections.id, id)).run();
         }
 
-        const result = service.getPaginatedUserCollections(1, { pinnedOnly: true, mediaType: MediaType.MOVIES, page: 1 }, toActor(), true);
+        const result = collectionReads.getPaginatedUserCollections(1, { pinnedOnly: true, mediaType: MediaType.MOVIES, page: 1 }, toActor(), true);
         expect(result).toMatchObject({ total: 1, page: 1, pages: 1, items: [{ id: movieId }] });
 
         dbContext.db.update(schema.collections).set({ profilePosition: null }).where(eq(schema.collections.id, movieId)).run();
-        expect(service.getPaginatedUserCollections(1, { pinnedOnly: true, mediaType: MediaType.MOVIES }, toActor(), true))
+        expect(collectionReads.getPaginatedUserCollections(1, { pinnedOnly: true, mediaType: MediaType.MOVIES }, toActor(), true))
             .toMatchObject({ total: 0, items: [] });
     });
 
     it("filters restricted and private collections in SQL when only public summaries are allowed", () => {
         dbContext.db.update(schema.user).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.user.id, 1)).run();
-        const publicId = service.createCollection({ ...collectionData, items: [{ mediaType: MediaType.BOOKS, mediaId: 1 }] });
-        service.createCollection({ ...collectionData, privacy: PrivacyType.RESTRICTED, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
-        service.createCollection({ ...collectionData, privacy: PrivacyType.PRIVATE, items: [{ mediaType: MediaType.GAMES, mediaId: 1 }] });
+        const publicId = collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.BOOKS, mediaId: 1 }] });
+        collectionMutations.create({ ...collectionData, privacy: PrivacyType.RESTRICTED, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });
+        collectionMutations.create({ ...collectionData, privacy: PrivacyType.PRIVATE, items: [{ mediaType: MediaType.GAMES, mediaId: 1 }] });
 
-        const anonymous = service.getPaginatedUserCollections(1, { page: 1 }, toActor(), true);
+        const anonymous = collectionReads.getPaginatedUserCollections(1, { page: 1 }, toActor(), true);
         expect(anonymous).toMatchObject({ total: 1, items: [{ id: publicId, previews: [{ mediaType: MediaType.BOOKS }] }] });
-        const owner = service.getPaginatedUserCollections(1, { page: 1 }, actor);
+        const owner = collectionReads.getPaginatedUserCollections(1, { page: 1 }, actor);
         expect(owner.total).toBe(3);
-        const forcedPublic = service.getPaginatedUserCollections(1, { page: 1 }, actor, true);
+        const forcedPublic = collectionReads.getPaginatedUserCollections(1, { page: 1 }, actor, true);
         expect(forcedPublic).toMatchObject({ total: 1, items: [{ id: publicId }] });
     });
 });

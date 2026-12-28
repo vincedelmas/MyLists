@@ -3,8 +3,10 @@ import {serverEnv} from "@/server/env";
 import {auth} from "@/server/core/auth/auth";
 import {makeSignature} from "better-auth/crypto";
 import {tokenSchema} from "@/shared/schemas/common.schema";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {getGlobalCapabilities, toActor} from "@/server/authorization";
 import {authedProcedure, publicProcedure} from "@/server/rpc/procedures";
+import * as accountMutations from "@/server/domain/account/account.mutations";
 import {getMcpConnections, revokeMcpConnection} from "@/server/mcp/mcp.repository";
 import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
@@ -60,7 +62,7 @@ export const authRouter = {
 
         const userId = Number(session.user.id);
         const actor = toActor({ id: userId, role: session.user.role });
-        const settings = await context.container.services.account.getMinimalUserSettings(userId);
+        const settings = accountReads.getMinimalUserSettings(userId);
 
         return {
             settings,
@@ -85,13 +87,13 @@ export const authRouter = {
 
     reactivateAccount: publicProcedure
         .input(tokenSchema)
-        .handler(async ({ input: { token }, context: { container } }) => {
+        .handler(async ({ input: { token } }) => {
             const warningTokenHash = await makeSignature(token, serverEnv.BETTER_AUTH_SECRET);
 
             const userId = inactiveAccountReads.findUserIdByTokenHash(warningTokenHash);
             if (!userId) return { success: false };
 
-            await container.services.account.updateUserLastSeen(container.cacheManager, userId);
+            await accountMutations.updateUserLastSeen(userId);
 
             return { success: true };
         }),

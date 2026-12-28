@@ -1,15 +1,19 @@
 import {APIError} from "better-auth/api";
 import {auth} from "@/server/core/auth/auth";
-import {MediaType} from "@/shared/utils/enums";
 import {user} from "@/server/database/schema";
+import {MediaType} from "@/shared/utils/enums";
+import {authedProcedure} from "@/server/rpc/procedures";
 import {clearAdminCookie} from "@/server/core/auth/admin-auth";
-import {getUserStatsCacheKey} from "@/server/core/cache/cache-keys";
+import {mediaTypeSchema} from "@/shared/schemas/common.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import {saveUploadedImage} from "@/server/core/images/image-saver";
+import {getUserStatsCacheKey} from "@/server/core/cache/cache-keys";
+import * as profileReads from "@/server/domain/profile/profile.reads";
+import * as accountReads from "@/server/domain/account/account.reads";
+import * as accountMutations from "@/server/domain/account/account.mutations";
+import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {formatMyListsJsonExport} from "@/server/domain/imports/mylists-format";
-import {mediaTypeSchema} from "@/shared/schemas/common.schema";
-import {authedProcedure} from "@/server/rpc/procedures";
 import {
     deleteAccountSchema,
     generalSettingsSchema,
@@ -23,12 +27,11 @@ import {
 export const settingsRouter = {
     updateGeneral: authedProcedure
         .input(generalSettingsSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const accountService = container.services.account;
+        .handler(async ({ input, context: { currentUser } }) => {
             const updatesToApply: Partial<typeof user.$inferInsert> = { privacy: input.privacy };
 
             if (input.username !== currentUser.name.trim()) {
-                accountService.findUserByName(input.username);
+                accountReads.assertUsernameAvailable(input.username);
                 updatesToApply.name = input.username;
             }
 
@@ -48,13 +51,12 @@ export const settingsRouter = {
                 });
             }
 
-            accountService.updateUserSettings(currentUser.id, updatesToApply);
+            accountMutations.updateUserSettings(currentUser.id, updatesToApply);
         }),
 
     updateMediaLists: authedProcedure
         .input(mediaListSettingsSchema)
         .handler(async ({ input, context: { container, currentUser } }) => {
-            const accountService = container.services.account;
             const statsService = container.services.stats;
 
             const toUpdateInUserStats: Partial<Record<MediaType, boolean>> = {
@@ -73,7 +75,7 @@ export const settingsRouter = {
             };
 
             const { enabledMediaTypes, disabledMediaTypes } = withTransaction(() => {
-                accountService.updateUserSettings(currentUser.id, toUpdateInUser);
+                accountMutations.updateUserSettings(currentUser.id, toUpdateInUser);
                 return statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, input.releaseNotificationsEnabled);
             });
 
@@ -89,27 +91,25 @@ export const settingsRouter = {
             return { unlockedAchievements };
         }),
 
-    getProfileCustom: authedProcedure.handler(({ context: { container, currentUser } }) => {
-        const profileService = container.services.profile;
-
-        const previews = profileService.resolveHighlightedMedia(currentUser.id);
-        const settings = profileService.getHighlightedMediaSettings(currentUser.id);
-        const showContinue = profileService.getContinueVisibility(currentUser.id);
-        const showMediaOfYear = profileService.getMediaOfYearVisibility(currentUser.id);
+    getProfileCustom: authedProcedure.handler(({ context: { currentUser } }) => {
+        const previews = profileReads.resolveHighlightedMedia(currentUser.id);
+        const settings = profileReads.getHighlightedMediaSettings(currentUser.id);
+        const showContinue = profileReads.getContinueVisibility(currentUser.id);
+        const showMediaOfYear = profileReads.getMediaOfYearVisibility(currentUser.id);
 
         return { previews, settings: { ...settings, showContinue, showMediaOfYear } };
     }),
 
     searchProfileCustom: authedProcedure
         .input(highlightedMediaSearchSchema)
-        .handler(({ input, context: { container, currentUser } }) => {
-            return container.services.profile.searchHighlightedMedia(currentUser.id, input.tab, input.query, input.activeOnly);
+        .handler(({ input, context: { currentUser } }) => {
+            return profileReads.searchHighlightedMedia(currentUser.id, input.tab, input.query, input.activeOnly);
         }),
 
     updateProfileCustom: authedProcedure
         .input(profileCustomizationSettingsSchema)
-        .handler(({ input, context: { container, currentUser } }) => {
-            return container.services.profile.saveProfileCustomSettings(currentUser.id, input);
+        .handler(({ input, context: { currentUser } }) => {
+            return profileMutations.saveProfileCustomSettings(currentUser.id, input);
         }),
 
     exportListCsv: authedProcedure
@@ -150,16 +150,15 @@ export const settingsRouter = {
             }
         }),
 
-    getAccountSecurity: authedProcedure.handler(({ context: { container, currentUser } }) => {
-        return container.services.account.getAccountSecurity(currentUser.id);
+    getAccountSecurity: authedProcedure.handler(({ context: { currentUser } }) => {
+        return accountReads.getAccountSecurity(currentUser.id);
     }),
 
     deleteAccount: authedProcedure
         .input(deleteAccountSchema)
         .handler(async ({ input: { currentPassword, confirmation }, context, errors }) => {
-            const { container, currentUser } = context;
-            const accountService = container.services.account;
-            const { hasPassword, providers } = accountService.getAccountSecurity(currentUser.id);
+            const { currentUser } = context;
+            const { hasPassword, providers } = accountReads.getAccountSecurity(currentUser.id);
 
             if (hasPassword || providers.length === 0) {
                 if (!currentPassword) {
@@ -194,13 +193,13 @@ export const settingsRouter = {
                 });
             }
 
-            const result = accountService.deleteUserAccount({ userId: currentUser.id, type: "manual" });
+            const result = accountMutations.deleteUserAccount({ userId: currentUser.id, type: "manual" });
             clearAdminCookie(context.resHeaders);
 
             return result;
         }),
 
-    toggleFeatureFlag: authedProcedure.handler(({ context: { container, currentUser } }) => {
-        return container.services.account.updateFeatureFlag(currentUser.id);
+    toggleFeatureFlag: authedProcedure.handler(({ context: { currentUser } }) => {
+        accountMutations.updateFeatureFlag(currentUser.id);
     }),
 };

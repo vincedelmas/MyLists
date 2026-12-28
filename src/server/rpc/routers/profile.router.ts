@@ -1,7 +1,11 @@
 import {toActor} from "@/server/authorization";
 import * as socialReads from "@/server/domain/social/social.reads";
 import {profilePinSchema} from "@/shared/schemas/media-lists.schema";
+import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as profilePinReads from "@/server/domain/profile/profile-pins.reads";
+import * as profileMutations from "@/server/domain/profile/profile.mutations";
+import * as accountMutations from "@/server/domain/account/account.mutations";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
 import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
@@ -73,8 +77,8 @@ export const profileRouter = {
             };
         }),
 
-    getRandomPublic: publicProcedure.handler(({ context: { container } }) => {
-        return container.services.profile.getRandomPublicProfile();
+    getRandomPublic: publicProcedure.handler(() => {
+        return profileReads.getRandomPublicProfile();
     }),
 
     get: publicAuthProcedure
@@ -82,22 +86,21 @@ export const profileRouter = {
         .use(profileAuthMiddleware)
         .handler(async ({ context: { container, currentUser, user } }) => {
             const targetUserId = user.id;
-            const profileService = container.services.profile;
             const achievementsService = container.services.achievements;
 
             if (currentUser && currentUser.id !== targetUserId) {
-                await profileService.incrementProfileView(container.cacheManager, currentUser.id, targetUserId);
+                await profileMutations.incrementProfileView(currentUser.id, targetUserId);
             }
 
-            const showMediaOfYear = profileService.getMediaOfYearVisibility(targetUserId);
+            const showMediaOfYear = profileReads.getMediaOfYearVisibility(targetUserId);
 
             const { followsCount } = socialReads.getFollowCount(targetUserId);
             const userFollows = socialReads.getUserFollows(undefined, targetUserId);
             const followsUpdates = updateHistoryReads.getFollowsUpdates(targetUserId, toActor(currentUser));
-            const highlightedMedia = profileService.resolveHighlightedMedia(targetUserId);
-            const showContinue = profileService.getContinueVisibility(targetUserId);
+            const highlightedMedia = profileReads.resolveHighlightedMedia(targetUserId);
+            const showContinue = profileReads.getContinueVisibility(targetUserId);
             const mediaOfYear = showMediaOfYear ? mediaOfYearReads.getLatestYearForProfile(targetUserId) : null;
-            const pinnedAchievements = profileService.getPinnedAchievements(targetUserId);
+            const pinnedAchievements = profileReads.getPinnedAchievements(targetUserId);
 
             const achievements = achievementsService.getProfileShowcase(targetUserId, pinnedAchievements);
 
@@ -169,8 +172,8 @@ export const profileRouter = {
             return updateHistoryReads.getUserUpdatesPaginated(filters, user.id);
         }),
 
-    completeOnboarding: authedProcedure.handler(async ({ context: { container, currentUser } }) => {
-        await container.services.account.updateShowOnboarding(currentUser.id);
+    completeOnboarding: authedProcedure.handler(({ context: { currentUser } }) => {
+        accountMutations.updateShowOnboarding(currentUser.id);
     }),
 
     getOwnPins: authedProcedure.handler(({ context: { currentUser } }) => {
@@ -186,8 +189,8 @@ export const profileRouter = {
     getPins: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(({ context: { container, user, currentUser } }) => {
-            const collections = container.services.collections.getUserCollections(user.id, toActor(currentUser), undefined, true);
+        .handler(({ context: { user, currentUser } }) => {
+            const collections = collectionReads.getUserCollections(user.id, toActor(currentUser), undefined, true);
 
             const views = dynamicListReads.getPinned(user.id);
             const summaries = dynamicListReads.getSummaries(user.id, views, { includeCovers: false });

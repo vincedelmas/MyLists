@@ -1,14 +1,13 @@
 import Database from "bun:sqlite";
-import {ProfileService} from "./profile.service";
 import {MediaType} from "@/shared/utils/enums";
 import type {CacheManager} from "@/server/core/cache/cache-manager";
-import {ProfileRepository} from "./profile.repository";
 import * as schema from "@/server/database/schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {createDefaultHighlightedMediaSettings} from "@/shared/types/profile-custom.types";
-import type {MediaServiceRegistry} from "@/server/domain/media/media.registries";
+import * as profileReads from "./profile.reads";
+import * as profileMutations from "./profile.mutations";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -51,7 +50,6 @@ const createTestCache = (): CacheManager => {
 
 describe("profile customization", () => {
     let sqlite: Database;
-    const service = new ProfileService(ProfileRepository, {} as MediaServiceRegistry);
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
@@ -74,16 +72,16 @@ describe("profile customization", () => {
     it("deduplicates profile views per viewer and target until the five-minute window expires", async () => {
         vi.useFakeTimers();
         const cache = createTestCache();
-        await Promise.all(Array.from({ length: 5 }, () => service.incrementProfileView(cache, 3, 1)));
-        await service.incrementProfileView(cache, 3, 1);
+        await Promise.all(Array.from({ length: 5 }, () => profileMutations.incrementProfileView(3, 1, cache)));
+        await profileMutations.incrementProfileView(3, 1, cache);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([1, 0]);
 
-        await service.incrementProfileView(cache, 4, 1);
-        await service.incrementProfileView(cache, 3, 2);
+        await profileMutations.incrementProfileView(4, 1, cache);
+        await profileMutations.incrementProfileView(3, 2, cache);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([2, 1]);
 
         vi.advanceTimersByTime(5 * 60 * 1000);
-        await service.incrementProfileView(cache, 3, 1);
+        await profileMutations.incrementProfileView(3, 1, cache);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([3, 1]);
     });
 
@@ -96,66 +94,67 @@ describe("profile customization", () => {
             { userId: 2, mediaType: MediaType.BOOKS, active: true },
         ]).run();
 
-        await service.incrementProfileView(cache, 3, 1);
-        await Promise.all(Array.from({ length: 5 }, () => service.incrementMediaTypeView(cache, 3, 1, MediaType.BOOKS)));
-        await service.incrementMediaTypeView(cache, 3, 1, MediaType.BOOKS);
+        await profileMutations.incrementProfileView(3, 1, cache);
+        await Promise.all(Array.from({ length: 5 }, () => profileMutations.incrementMediaTypeView(3, 1, MediaType.BOOKS, cache)));
+        await profileMutations.incrementMediaTypeView(3, 1, MediaType.BOOKS, cache);
         expect(dbContext.db.select().from(schema.userMediaSettings).all().map(settings => settings.views)).toEqual([1, 0, 0]);
 
-        await service.incrementMediaTypeView(cache, 4, 1, MediaType.BOOKS);
-        await service.incrementMediaTypeView(cache, 3, 1, MediaType.MOVIES);
-        await service.incrementMediaTypeView(cache, 3, 2, MediaType.BOOKS);
+        await profileMutations.incrementMediaTypeView(4, 1, MediaType.BOOKS, cache);
+        await profileMutations.incrementMediaTypeView(3, 1, MediaType.MOVIES, cache);
+        await profileMutations.incrementMediaTypeView(3, 2, MediaType.BOOKS, cache);
         expect(dbContext.db.select().from(schema.userMediaSettings).all().map(settings => settings.views)).toEqual([2, 1, 1]);
 
         vi.advanceTimersByTime(5 * 60 * 1000);
-        await service.incrementMediaTypeView(cache, 3, 1, MediaType.BOOKS);
+        await profileMutations.incrementMediaTypeView(3, 1, MediaType.BOOKS, cache);
         expect(dbContext.db.select().from(schema.userMediaSettings).all().map(settings => settings.views)).toEqual([3, 1, 1]);
     });
 
     it("does not suppress retries after a failed view update", async () => {
         vi.useFakeTimers();
         const cache = createTestCache();
-        vi.spyOn(ProfileRepository, "incrementProfileView").mockImplementationOnce(() => { throw new Error("write failed"); });
+        sqlite.run("CREATE TRIGGER fail_view_once BEFORE UPDATE ON user BEGIN SELECT RAISE(ABORT, 'write failed'); END");
 
-        await expect(service.incrementProfileView(cache, 3, 1)).rejects.toThrow("write failed");
-        await service.incrementProfileView(cache, 3, 1);
+        await expect(profileMutations.incrementProfileView(3, 1, cache)).rejects.toThrow();
+        sqlite.run("DROP TRIGGER fail_view_once");
+        await profileMutations.incrementProfileView(3, 1, cache);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([1, 0]);
     });
 
     it("defaults existing profiles to visible and saves the owner's choice alongside highlights", () => {
         const highlights = createDefaultHighlightedMediaSettings();
         highlights.overview.title = "My favorites";
-        ProfileRepository.upsertProfileCustomSetting(1, "highlightedMedia", highlights);
-        expect(service.getContinueVisibility(1)).toBe(true);
-        expect(service.getMediaOfYearVisibility(1)).toBe(true);
+        dbContext.db.insert(schema.profileCustom).values({ userId: 1, key: "highlightedMedia", value: highlights }).run();
+        expect(profileReads.getContinueVisibility(1)).toBe(true);
+        expect(profileReads.getMediaOfYearVisibility(1)).toBe(true);
 
-        service.saveProfileCustomSettings(1, { ...highlights, showContinue: false, showMediaOfYear: false });
-        expect(service.getContinueVisibility(1)).toBe(false);
-        expect(service.getMediaOfYearVisibility(1)).toBe(false);
-        expect(service.getContinueVisibility(2)).toBe(true);
-        expect(service.getMediaOfYearVisibility(2)).toBe(true);
-        expect(service.getHighlightedMediaSettings(1)).toEqual(highlights);
+        profileMutations.saveProfileCustomSettings(1, { ...highlights, showContinue: false, showMediaOfYear: false });
+        expect(profileReads.getContinueVisibility(1)).toBe(false);
+        expect(profileReads.getMediaOfYearVisibility(1)).toBe(false);
+        expect(profileReads.getContinueVisibility(2)).toBe(true);
+        expect(profileReads.getMediaOfYearVisibility(2)).toBe(true);
+        expect(profileReads.getHighlightedMediaSettings(1)).toEqual(highlights);
 
-        service.saveProfileCustomSettings(1, { ...highlights, showContinue: true, showMediaOfYear: true });
-        expect(service.getContinueVisibility(1)).toBe(true);
-        expect(service.getMediaOfYearVisibility(1)).toBe(true);
-        expect(service.getHighlightedMediaSettings(1)).toEqual(highlights);
+        profileMutations.saveProfileCustomSettings(1, { ...highlights, showContinue: true, showMediaOfYear: true });
+        expect(profileReads.getContinueVisibility(1)).toBe(true);
+        expect(profileReads.getMediaOfYearVisibility(1)).toBe(true);
+        expect(profileReads.getHighlightedMediaSettings(1)).toEqual(highlights);
     });
 
     it("preserves previous customization if either setting cannot be saved", () => {
         const highlights = createDefaultHighlightedMediaSettings();
-        ProfileRepository.upsertProfileCustomSetting(1, "highlightedMedia", highlights);
+        dbContext.db.insert(schema.profileCustom).values({ userId: 1, key: "highlightedMedia", value: highlights }).run();
         sqlite.run(`CREATE TRIGGER fail_visibility BEFORE INSERT ON profile_custom
             WHEN NEW.key = 'showContinue'
             BEGIN SELECT RAISE(ABORT, 'visibility failure'); END`);
 
-        expect(() => service.saveProfileCustomSettings(1, {
+        expect(() => profileMutations.saveProfileCustomSettings(1, {
             ...highlights,
             overview: { ...highlights.overview, title: "Unsaved title" },
             showContinue: false,
             showMediaOfYear: false,
         })).toThrow();
-        expect(service.getHighlightedMediaSettings(1)).toEqual(highlights);
-        expect(service.getContinueVisibility(1)).toBe(true);
-        expect(service.getMediaOfYearVisibility(1)).toBe(true);
+        expect(profileReads.getHighlightedMediaSettings(1)).toEqual(highlights);
+        expect(profileReads.getContinueVisibility(1)).toBe(true);
+        expect(profileReads.getMediaOfYearVisibility(1)).toBe(true);
     });
 });

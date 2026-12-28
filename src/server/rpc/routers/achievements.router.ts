@@ -1,5 +1,7 @@
 import * as z from "zod";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
+import * as profileReads from "@/server/domain/profile/profile.reads";
+import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import {CLIENT_EVENT_ACHIEVEMENT_CODES} from "@/shared/types/achievements.types";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
 import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
@@ -10,7 +12,7 @@ export const achievementsRouter = {
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(({ context: { container, user, currentUser } }) => {
-            const pinnedCodeNames = container.services.profile.getPinnedAchievements(user.id);
+            const pinnedCodeNames = profileReads.getPinnedAchievements(user.id);
             const pageData = container.services.achievements.getUserAchievementsPageData(user.id, currentUser?.id, pinnedCodeNames);
 
             return {
@@ -23,7 +25,7 @@ export const achievementsRouter = {
     togglePin: authedProcedure
         .input(z.object({ codeName: z.string().min(1) }))
         .handler(({ input: { codeName }, context: { container, currentUser }, errors }) => {
-            const savedPinned = container.services.profile.getPinnedAchievements(currentUser.id);
+            const savedPinned = profileReads.getPinnedAchievements(currentUser.id);
             const { active: activeUnlocked, all: allUnlocked } = container.services.achievements.getUserUnlockedCodeNames(currentUser.id);
 
             const visiblePinned = savedPinned
@@ -46,14 +48,14 @@ export const achievementsRouter = {
                 ? visiblePinned.filter((code) => code !== codeName)
                 : [...visiblePinned, codeName];
 
-            container.services.profile.savePinnedAchievements(currentUser.id, [...nextVisible, ...hiddenPinned]);
+            profileMutations.savePinnedAchievements(currentUser.id, [...nextVisible, ...hiddenPinned]);
             return { pinnedCodeNames: nextVisible, pinned: !exists };
         }),
 
     reorderPins: authedProcedure
         .input(z.object({ codeNames: z.array(z.string().min(1)).max(PROFILE_MAX_PINNED_ACHIEVEMENTS) }))
         .handler(({ input: { codeNames }, context: { container, currentUser } }) => {
-            const savedPinned = container.services.profile.getPinnedAchievements(currentUser.id);
+            const savedPinned = profileReads.getPinnedAchievements(currentUser.id);
             const { active: activeUnlocked, all: allUnlocked } = container.services.achievements.getUserUnlockedCodeNames(currentUser.id);
 
             const validOrdered = [...new Set(codeNames)]
@@ -61,7 +63,7 @@ export const achievementsRouter = {
                 .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
 
             const hiddenPinned = savedPinned.filter((code) => allUnlocked.has(code) && !activeUnlocked.has(code));
-            container.services.profile.savePinnedAchievements(currentUser.id, [...validOrdered, ...hiddenPinned]);
+            profileMutations.savePinnedAchievements(currentUser.id, [...validOrdered, ...hiddenPinned]);
 
             return { pinnedCodeNames: validOrdered };
         }),

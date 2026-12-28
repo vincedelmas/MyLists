@@ -1,8 +1,7 @@
-import {toActor} from "@/server/authorization";
-import {getContainer} from "@/server/core/container";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import * as dynamicListReads from "./dynamic-lists.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {decideProfile, toActor} from "@/server/authorization";
 import {DenialReason, type MediaType} from "@/shared/utils/enums";
 
 
@@ -22,8 +21,7 @@ export const resolveDynamicListAccess = (id: number, currentUser?: Parameters<ty
     const isOwner = currentUser?.id === owner.id;
 
     if (!isOwner) {
-        const container = getContainer();
-        const decision = container.services.authorization.decideProfile(toActor(currentUser), owner);
+        const decision = decideProfile(toActor(currentUser), owner);
 
         if (!decision.allowed) {
             throw rpcErrors.PROFILE_ACCESS_DENIED({

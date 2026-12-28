@@ -3,7 +3,6 @@ import {call} from "@orpc/server";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import {AuthorizationService} from "@/server/authorization/authorization.service";
 import {MediaType, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
 
 
@@ -15,7 +14,6 @@ const mocks = vi.hoisted(() => ({
         privacy: "public" as PrivacyType,
         userMediaSettings: [] as { mediaType: MediaType; active: boolean; totalEntries: number }[],
     },
-    getContainer: vi.fn(),
     getSession: vi.fn(),
     updateUserLastSeen: vi.fn(),
     getUserByUsername: vi.fn(),
@@ -32,7 +30,19 @@ vi.mock("@/server/core/auth/auth", () => ({
 vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/server/core/container", () => ({ getContainer: mocks.getContainer }));
+vi.mock("@/server/core/container", () => ({ getContainer: () => ({}) }));
+vi.mock("@/server/domain/account/account.reads", () => ({
+    findByUsername: mocks.getUserByUsername,
+}));
+vi.mock("@/server/domain/account/account.mutations", () => ({
+    updateUserLastSeen: mocks.updateUserLastSeen,
+}));
+vi.mock("@/server/domain/social/social.reads", () => ({
+    getFollowingStatus: mocks.getFollowingStatus,
+}));
+vi.mock("@/server/domain/collections/collections.reads", () => ({
+    getPaginatedUserCollections: mocks.getCollections,
+}));
 vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
     getAll: mocks.getAllViews,
     searchFilters: vi.fn(),
@@ -85,14 +95,6 @@ beforeEach(() => {
     mocks.getAllViews.mockReturnValue([view]);
     mocks.getSummary.mockReturnValue(preview);
     mocks.getCollections.mockReturnValue(collectionResults);
-    mocks.getContainer.mockReturnValue({
-        cacheManager: {},
-        services: {
-            account: { getUserByUsername: mocks.getUserByUsername, updateUserLastSeen: mocks.updateUserLastSeen },
-            authorization: new AuthorizationService({ getFollowingStatus: mocks.getFollowingStatus }),
-            collections: { getPaginatedUserCollections: mocks.getCollections },
-        },
-    });
 });
 
 

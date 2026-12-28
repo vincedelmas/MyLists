@@ -7,7 +7,7 @@ import {PrivacyType, RoleType} from "@/shared/utils/enums";
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MAX_PROFILE_PINS, profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as schema from "@/server/database/schema";
-import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as profilePinReads from "./profile-pins.reads";
 import * as profilePinMutations from "./profile-pins.mutations";
 
@@ -85,11 +85,11 @@ describe("shared profile pins", () => {
             profilePinMutations.set(1, { kind: "collection", id }, true);
         }
         dbContext.db.insert(schema.collections).values({ ownerId: 1, title: "Unpinned public", privacy: PrivacyType.PUBLIC }).run();
-        expect(CollectionsRepository.getUserCollections(1, { kind: "anonymous" }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
-        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.USER }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
-        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 1, role: RoleType.USER }, undefined, true).map(collection => collection.id)).toEqual([1, 2, 3]);
-        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.ADMIN }, undefined, true).map(collection => collection.id)).toEqual([1, 2, 3]);
-        expect(CollectionsRepository.getUserCollections(1, { kind: "user", id: 2, role: RoleType.MANAGER }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
+        expect(collectionReads.getUserCollections(1, { kind: "anonymous" }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
+        expect(collectionReads.getUserCollections(1, { kind: "user", id: 2, role: RoleType.USER }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
+        expect(collectionReads.getUserCollections(1, { kind: "user", id: 1, role: RoleType.USER }, undefined, true).map(collection => collection.id)).toEqual([1, 2, 3]);
+        expect(collectionReads.getUserCollections(1, { kind: "user", id: 2, role: RoleType.ADMIN }, undefined, true).map(collection => collection.id)).toEqual([1, 2, 3]);
+        expect(collectionReads.getUserCollections(1, { kind: "user", id: 2, role: RoleType.MANAGER }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);
         expect(dbContext.db.select({ privacy: schema.collections.privacy }).from(schema.collections).where(eq(schema.collections.id, 3)).get()?.privacy).toBe(PrivacyType.PRIVATE);
     });
 

@@ -1,6 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {call} from "@orpc/server";
-import {AuthorizationService} from "@/server/authorization/authorization.service";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import {PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
@@ -11,7 +10,6 @@ import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 const mocks = vi.hoisted(() => ({
     sessionUser: undefined as { id: number; role: RoleType } | undefined,
     owner: { id: 10, username: "view-owner", privacy: "public" as PrivacyType },
-    getContainer: vi.fn(),
     getSession: vi.fn(),
     updateUserLastSeen: vi.fn(),
     getOwner: vi.fn(),
@@ -29,7 +27,13 @@ vi.mock("@/server/core/auth/auth", () => ({
 vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/server/core/container", () => ({ getContainer: mocks.getContainer }));
+vi.mock("@/server/core/container", () => ({ getContainer: () => ({}) }));
+vi.mock("@/server/domain/account/account.mutations", () => ({
+    updateUserLastSeen: mocks.updateUserLastSeen,
+}));
+vi.mock("@/server/domain/social/social.reads", () => ({
+    getFollowingStatus: mocks.getFollowingStatus,
+}));
 vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
     getOwner: mocks.getOwner,
     get: mocks.getView,
@@ -67,13 +71,6 @@ beforeEach(() => {
         return view;
     });
     mocks.getResults.mockReturnValue({ items: [], total: 0, page: 1, pages: 0, perPage: 24 });
-    mocks.getContainer.mockReturnValue({
-        cacheManager: {},
-        services: {
-            account: { updateUserLastSeen: mocks.updateUserLastSeen },
-            authorization: new AuthorizationService({ getFollowingStatus: mocks.getFollowingStatus }),
-        },
-    });
 });
 
 

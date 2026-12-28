@@ -1,13 +1,13 @@
-import type {SearchType} from "@/shared/schemas/admin.schema";
-import {MediaType, PrivacyType} from "@/shared/utils/enums";
-import {formatMonthYear} from "@/shared/utils/formatting/date";
 import {getDbClient} from "@/server/database/async-storage";
+import {MediaType, PrivacyType} from "@/shared/utils/enums";
+import type {SearchType} from "@/shared/schemas/admin.schema";
+import {formatMonthYear} from "@/shared/utils/formatting/date";
 import {paginate, resolveSorting} from "@/server/database/pagination";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import {asc, count, countDistinct, desc, eq, gte, like, or, sql} from "drizzle-orm";
+import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getCollectionMediaTypesSelection} from "@/server/domain/collections/collections.reads";
 import {collectionItems, collections, dynamicLists, user, userMediaUpdate} from "@/server/database/schema";
-import {getCollectionMediaTypesSelection} from "@/server/domain/collections/collections.queries";
 
 
 export class AdminAnalyticsRepository {
@@ -120,23 +120,23 @@ export class AdminAnalyticsRepository {
     static getListsCreatedPerMonth() {
         const results = getDbClient()
             .all<{ month: string; collections: number; dynamicLists: number }>(sql`
-                SELECT 
-                    month, 
-                    sum(collections) as collections, 
+                SELECT
+                    month,
+                    sum(collections) as collections,
                     sum(dynamicLists) as dynamicLists
                 FROM (
-                    SELECT 
-                        strftime('%Y-%m', ${collections.createdAt}) as month, 
-                        count(*) as collections, 
+                    SELECT
+                        strftime('%Y-%m', ${collections.createdAt}) as month,
+                        count(*) as collections,
                         0 as dynamicLists
                     FROM ${collections} GROUP BY month
                     UNION ALL
-                    SELECT 
-                        strftime('%Y-%m', ${dynamicLists.createdAt}) as month, 
-                        0 as collections, 
+                    SELECT
+                        strftime('%Y-%m', ${dynamicLists.createdAt}) as month,
+                        0 as collections,
                         count(*) as dynamicLists
                     FROM ${dynamicLists} GROUP BY month
-                ) GROUP BY month 
+                ) GROUP BY month
                 ORDER BY month ASC
             `);
 

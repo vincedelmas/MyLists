@@ -1,4 +1,22 @@
+import {logger} from "@/server/core/logger";
 import {MediaType} from "@/shared/utils/enums";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {formatMonthYear} from "@/shared/utils/formatting/date";
+import {withTransaction} from "@/server/database/async-storage";
+import {StatsService} from "@/server/domain/stats/stats.service";
+import {getMcpConnectedUsers} from "@/server/mcp/mcp.repository";
+import {MediaStatsRegistry} from "@/server/domain/media/media.registries";
+import {flushProviderApiRedisRollups} from "@/server/core/api-monitoring";
+import * as accountMutations from "@/server/domain/account/account.mutations";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {AdminUsersRepository} from "@/server/domain/admin/admin-users.repository";
+import type {MediaCoverUpdate, SimpleSearch} from "@/shared/schemas/common.schema";
+import {AdminCoversRepository} from "@/server/domain/admin/admin-covers.repository";
+import {saveImageFromUrl, saveUploadedImage} from "@/server/core/images/image-saver";
+import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {AdminAnalyticsRepository} from "@/server/domain/admin/admin-analytics.repository";
+import {AdminMonitoringRepository} from "@/server/domain/admin/admin-monitoring.repository";
+import {AdminBookCurationRepository} from "@/server/domain/admin/admin-book-curation.repository";
 import type {
     AdminBookCurationSearch,
     AdminListsSearch,
@@ -8,24 +26,6 @@ import type {
     AdminUpdatePayload,
     SearchType,
 } from "@/shared/schemas/admin.schema";
-import type {MediaCoverUpdate, SimpleSearch} from "@/shared/schemas/common.schema";
-import {logger} from "@/server/core/logger";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {formatMonthYear} from "@/shared/utils/formatting/date";
-import {withTransaction} from "@/server/database/async-storage";
-import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {StatsService} from "@/server/domain/stats/stats.service";
-import {AccountService} from "@/server/domain/account/account.service";
-import {getMcpConnectedUsers} from "@/server/mcp/mcp.repository";
-import {MediaStatsRegistry} from "@/server/domain/media/media.registries";
-import {flushProviderApiRedisRollups} from "@/server/core/api-monitoring";
-import {AdminUsersRepository} from "@/server/domain/admin/admin-users.repository";
-import {saveImageFromUrl, saveUploadedImage} from "@/server/core/images/image-saver";
-import {AdminCoversRepository} from "@/server/domain/admin/admin-covers.repository";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {AdminAnalyticsRepository} from "@/server/domain/admin/admin-analytics.repository";
-import {AdminMonitoringRepository} from "@/server/domain/admin/admin-monitoring.repository";
-import {AdminBookCurationRepository} from "@/server/domain/admin/admin-book-curation.repository";
 
 
 const ADMIN_STATS_RANGE_DAYS: Record<NonNullable<AdminStatsRange["range"]>, number | null> = {
@@ -40,7 +40,6 @@ const ADMIN_STATS_RANGE_DAYS: Record<NonNullable<AdminStatsRange["range"]>, numb
 
 export class AdminService {
     constructor(
-        private accountService: AccountService,
         private statsService: StatsService,
         private mediaStatsRegistry: MediaStatsRegistry,
     ) {
@@ -80,7 +79,7 @@ export class AdminService {
         if (!userId) return;
 
         if (deleteUser) {
-            return this.accountService.deleteUserAccount({ userId, type: "manual" });
+            return accountMutations.deleteUserAccount({ userId, type: "manual" });
         }
 
         if (Object.keys(updatePayload).length === 0) return;

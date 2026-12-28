@@ -1,9 +1,13 @@
-import {toActor} from "@/server/authorization";
 import {DenialReason, MediaType} from "@/shared/utils/enums";
-import {MediaListDataByType} from "@/server/domain/media/media-list.types";
+import {decideProfile, toActor} from "@/server/authorization";
+import * as accountReads from "@/server/domain/account/account.reads";
 import * as continueReads from "@/server/domain/continue/continue.reads";
-import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
+import {MediaListDataByType} from "@/server/domain/media/media-list.types";
+import * as profileMutations from "@/server/domain/profile/profile.mutations";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
+import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
+import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import {getActiveMediaSettings, getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {mediaTypeMediaIdSchema, mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import {continueSearchSchema, listsSearchSchema, mediaListSchema} from "@/shared/schemas/media-lists.schema";
@@ -24,9 +28,9 @@ export const listsRouter = {
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
         .use(activeMediaListMiddleware)
-        .handler(async ({ input: { mediaType }, context: { container, currentUser, targetUser } }) => {
+        .handler(async ({ input: { mediaType }, context: { currentUser, targetUser } }) => {
             if (currentUser && currentUser.id !== targetUser.id) {
-                await container.services.profile.incrementMediaTypeView(container.cacheManager, currentUser.id, targetUser.id, mediaType);
+                await profileMutations.incrementMediaTypeView(currentUser.id, targetUser.id, mediaType);
             }
 
             return { timeSpent: targetUser.userMediaSettings.find((s) => s.mediaType === mediaType)?.timeSpent ?? 0 };
@@ -68,7 +72,7 @@ export const listsRouter = {
         .handler(async ({ input: { mediaType, field, query, source }, context: { container, currentUser, resHeaders }, errors }) => {
             if (source.type === "shared") {
                 applySharedLinkHeaders(resHeaders);
-                return container.services.sharedLinks.searchSharedListFilters({ token: source.token, mediaType, field, query });
+                return sharedLinkReads.searchFilters({ token: source.token, mediaType, field, query });
             }
 
             if (source.type === "dynamicList") {
@@ -77,16 +81,16 @@ export const listsRouter = {
             }
 
             if (source.type === "collection") {
-                return container.services.collections.searchCollectionFilters(
+                return collectionReads.searchFilters(
                     { collectionId: source.collectionId, library: source.library, mediaType, field, query },
                     toActor(currentUser),
                 );
             }
 
-            const targetUser = await container.services.account.getUserByUsername(source.username);
+            const targetUser = accountReads.findByUsername(source.username);
             if (!targetUser) throw errors.NOT_FOUND();
 
-            const decision = container.services.authorization.decideProfile(toActor(currentUser), targetUser);
+            const decision = decideProfile(toActor(currentUser), targetUser);
             if (!decision.allowed) {
                 throw errors.PROFILE_ACCESS_DENIED({
                     data: {
@@ -105,10 +109,10 @@ export const listsRouter = {
     getViews: publicAuthProcedure
         .input(listsSearchSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
-        .handler(({ input: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { container, targetUser, currentUser } }) => {
+        .handler(({ input: { search, mediaType, pinnedOnly, dynamicPage = 1 }, context: { targetUser, currentUser } }) => {
             const query = search?.trim().toLocaleLowerCase() ?? "";
             const activeSettings = getActiveMediaSettings(targetUser.userMediaSettings);
-            const decision = container.services.authorization.decideProfile(toActor(currentUser), targetUser);
+            const decision = decideProfile(toActor(currentUser), targetUser);
 
             const perPage = 8;
             const views = decision.allowed
@@ -152,11 +156,11 @@ export const listsRouter = {
     getCollections: publicAuthProcedure
         .input(listsSearchSchema.extend(usernameParamSchema.shape))
         .use(profilePreviewMiddleware)
-        .handler(({ input: { page, perPage, search, mediaType, pinnedOnly }, context: { container, targetUser, currentUser } }) => {
+        .handler(({ input: { page, perPage, search, mediaType, pinnedOnly }, context: { targetUser, currentUser } }) => {
             const actor = toActor(currentUser);
-            const decision = container.services.authorization.decideProfile(actor, targetUser);
+            const decision = decideProfile(actor, targetUser);
 
-            return container.services.collections.getPaginatedUserCollections(
+            return collectionReads.getPaginatedUserCollections(
                 targetUser.id,
                 { page, perPage, search, mediaType, pinnedOnly },
                 actor,

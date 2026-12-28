@@ -3,7 +3,7 @@ import type {MediaType} from "@/shared/utils/enums";
 import {userMediaOfYear} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import {getMediaModule} from "@/server/domain/media/media.registries";
-import {ProfileRepository} from "@/server/domain/profile/profile.repository";
+import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
 import type {MediaOfYearGroup, MediaOfYearItem} from "@/shared/types/media-of-year.types";
 import {resolveMonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
@@ -70,7 +70,7 @@ export const getUserPicks = (userId: number, year?: number): MediaOfYearRow[] =>
 export const getUserYears = (userId: number, now = new Date()) => {
     const currentYear = now.getUTCFullYear();
     const rows = getUserPicks(userId);
-    const activeMediaTypes = ProfileRepository.getActiveMediaTypes(userId);
+    const activeMediaTypes = profileReads.getActiveMediaTypes(userId);
     const release = yearRecapReads.getReleaseStatus(currentYear, now);
     const years = resolveRowsGroupedByYear(userId, rows);
 

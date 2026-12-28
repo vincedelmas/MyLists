@@ -32,17 +32,19 @@ vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/core/container", () => ({
-    getContainer: () => ({
-        cacheManager: {},
-        services: {
-            account: {
-                getUserByUsername: mocks.getUserByUsername,
-                updateUserLastSeen: mocks.updateUserLastSeen,
-            },
-            authorization: { decideProfile: mocks.decideProfile },
-            collections: { getUserCollections: mocks.getCollections },
-        },
-    }),
+    getContainer: () => ({}),
+}));
+vi.mock("@/server/domain/account/account.reads", () => ({
+    findByUsername: mocks.getUserByUsername,
+}));
+vi.mock("@/server/domain/account/account.mutations", () => ({
+    updateUserLastSeen: mocks.updateUserLastSeen,
+}));
+vi.mock("@/server/authorization/authorization.service", () => ({
+    decideProfile: mocks.decideProfile,
+}));
+vi.mock("@/server/domain/collections/collections.reads", () => ({
+    getUserCollections: mocks.getCollections,
 }));
 vi.mock("@/server/domain/profile/profile-pins.mutations", () => ({ set: mocks.setPin }));
 vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
@@ -60,7 +62,7 @@ beforeEach(() => {
     mocks.getSession.mockResolvedValue({
         user: { id: "20", name: "viewer", role: RoleType.USER, ratingSystem: "score" },
     });
-    mocks.getUserByUsername.mockResolvedValue(targetUser);
+    mocks.getUserByUsername.mockReturnValue(targetUser);
     mocks.decideProfile.mockReturnValue({ allowed: true });
     mocks.getCollections.mockReturnValue([]);
     mocks.getPinned.mockReturnValue([]);

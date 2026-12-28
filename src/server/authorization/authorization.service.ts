@@ -1,12 +1,12 @@
 import {PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
 import {AccessDecision, Actor} from "@/server/authorization/utils";
-import {SocialService} from "@/server/domain/social/social.service";
+import * as socialReads from "@/server/domain/social/social.reads";
 import {profilePolicy, ProfileSubject} from "@/server/authorization/policies/profile.policy";
 import {CollectionAction, collectionPolicy, CollectionSubject} from "@/server/authorization/policies/collection.policy";
 
 
 export class AuthorizationService {
-    constructor(private socialService: SocialService) {
+    constructor(private socialService: Pick<typeof socialReads, "getFollowingStatus"> = socialReads) {
     }
 
     decideProfile(actor: Actor, profile: ProfileSubject): AccessDecision {

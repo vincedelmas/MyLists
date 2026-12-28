@@ -2,9 +2,13 @@ import {RatingSystemType} from "@/shared/utils/enums";
 import {getTmdbBackdropUrl} from "@/server/core/images/image-url";
 import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
 import type {UserMediaOfYearData} from "@/shared/types/media-of-year.types";
+import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
 import {getPlatformStatsData} from "@/server/domain/stats/platform-stats-data";
+import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
+import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
 import {hallOfFameSearchSchema, statsActiveTabSchema, yearRecapInputSchema} from "@/shared/schemas/stats.schema";
 import {authedProcedure, profileAuthMiddleware, publicAuthProcedure, publicProcedure} from "@/server/rpc/procedures";
 import {getPlatformStatsCacheKey, getUserStatsCacheKey, ONE_DAY_CACHE_TTL_MS, ONE_HOUR_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
@@ -77,13 +81,10 @@ export const statsRouter = {
     getYearRecap: publicAuthProcedure
         .input(yearRecapInputSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
-        .handler(({ input: { year, mediaType }, context: { container, user } }) => {
-            const yearRecapService = container.services.yearRecap;
-            const mediaOfYearService = container.services.mediaOfYear;
-
-            const release = yearRecapService.getReleaseStatus(year);
-            const recap = yearRecapService.getYearRecap(user.id, year, { mediaType, isAvailable: release.isAvailable });
-            const mediaOfYear = !release.isAvailable || mediaType ? [] : mediaOfYearService.getYearPicks(user.id, year);
+        .handler(({ input: { year, mediaType }, context: { user } }) => {
+            const release = yearRecapReads.getReleaseStatus(year);
+            const recap = yearRecapReads.getYearRecap(user.id, year, { mediaType, isAvailable: release.isAvailable });
+            const mediaOfYear = !release.isAvailable || mediaType ? [] : mediaOfYearReads.getYearPicks(user.id, year);
 
             return {
                 ...recap,
@@ -95,22 +96,21 @@ export const statsRouter = {
             };
         }),
 
-    getYearRecapReleases: publicProcedure.handler(({ context: { container } }) => {
-        return container.services.yearRecap.getReleases();
+    getYearRecapReleases: publicProcedure.handler(() => {
+        return yearRecapReads.getReleases();
     }),
 
     generateYearRecapImage: authedProcedure
         .input(yearRecapInputSchema)
-        .handler(async ({ input: { year, mediaType }, context: { container, currentUser } }) => {
+        .handler(async ({ input: { year, mediaType }, context: { currentUser } }) => {
             const { isWideRecapScope, renderYearRecapImage } = await import("@/server/domain/year-recap/year-recap-image");
 
-            const yearRecapService = container.services.yearRecap;
-            const release = yearRecapService.getReleaseStatus(year);
-            const recap = yearRecapService.getYearRecap(currentUser.id, year, { mediaType, isAvailable: release.isAvailable });
+            const release = yearRecapReads.getReleaseStatus(year);
+            const recap = yearRecapReads.getYearRecap(currentUser.id, year, { mediaType, isAvailable: release.isAvailable });
 
             const lead = recap.topTitles[0];
             const leadBackdropUrl = lead && isWideRecapScope(recap.scope)
-                ? getTmdbBackdropUrl(container.registries.mediaService.get(recap.scope).findById(lead.mediaId)?.backdropPath)
+                ? getTmdbBackdropUrl(getMediaModule(recap.scope).service.findById(lead.mediaId)?.backdropPath)
                 : null;
 
             return renderYearRecapImage({
@@ -126,8 +126,8 @@ export const statsRouter = {
     getMediaOfYear: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(({ context: { container, user } }): UserMediaOfYearData => {
-            const data = container.services.mediaOfYear.getUserYears(user.id);
+        .handler(({ context: { user } }): UserMediaOfYearData => {
+            const data = mediaOfYearReads.getUserYears(user.id);
             return {
                 ...data,
                 user: { id: user.id, name: user.name, ratingSystem: user.ratingSystem },
@@ -136,15 +136,15 @@ export const statsRouter = {
 
     saveMediaOfYear: authedProcedure
         .input(saveMediaOfYearSchema)
-        .handler(({ input: { year, items }, context: { container, currentUser } }) => {
-            return container.services.mediaOfYear.saveYearPicks(currentUser.id, year, items);
+        .handler(({ input: { year, items }, context: { currentUser } }) => {
+            return mediaOfYearMutations.saveYearPicks(currentUser.id, year, items);
         }),
 
     generateMediaOfYearImage: authedProcedure
         .input(yearRecapInputSchema)
-        .handler(async ({ input: { year }, context: { container, currentUser }, errors }) => {
+        .handler(async ({ input: { year }, context: { currentUser }, errors }) => {
             const { renderMediaOfYearImage } = await import("@/server/domain/media-of-year/media-of-year-image");
-            const items = container.services.mediaOfYear.getYearPicks(currentUser.id, year);
+            const items = mediaOfYearReads.getYearPicks(currentUser.id, year);
 
             if (items.length === 0) {
                 throw errors.BAD_REQUEST({ message: `No Media of ${year} picks to share yet.` });

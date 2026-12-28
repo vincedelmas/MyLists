@@ -3,7 +3,6 @@ import {call} from "@orpc/server";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import type {SocialService} from "@/server/domain/social/social.service";
 import {AuthorizationService} from "@/server/authorization/authorization.service";
 import {MediaType, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
 
@@ -90,7 +89,7 @@ beforeEach(() => {
         cacheManager: {},
         services: {
             account: { getUserByUsername: mocks.getUserByUsername, updateUserLastSeen: mocks.updateUserLastSeen },
-            authorization: new AuthorizationService({ getFollowingStatus: mocks.getFollowingStatus } as unknown as SocialService),
+            authorization: new AuthorizationService({ getFollowingStatus: mocks.getFollowingStatus }),
             collections: { getPaginatedUserCollections: mocks.getCollections },
         },
     });

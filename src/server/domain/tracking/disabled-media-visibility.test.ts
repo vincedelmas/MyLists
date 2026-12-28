@@ -20,7 +20,7 @@ const { createTvRepository } = await import("@/server/domain/media/tv/tv.reposit
 const { createTvService } = await import("@/server/domain/media/tv/tv.service");
 const { StatsRepository } = await import("@/server/domain/stats/stats.repository");
 const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
-const { TasteSimilarityRepository } = await import("@/server/domain/social/taste-similarity.repository");
+const tasteSimilarityReads = await import("@/server/domain/social/taste-similarity.reads");
 const { MonthlyActivityRepository } = await import("@/server/domain/tracking/monthly-activity.repository");
 const { animeServerDefinition } = await import("@/server/media-definitions/tv.definition");
 const { AchievementsRepository } = await import("@/server/domain/achievements/achievements.repository");
@@ -61,9 +61,9 @@ describe("disabled media visibility", () => {
         const disabledAchievementPage = AchievementsRepository.getUserAchievements(42);
         const disabledUnlockedCodes = AchievementsRepository.getUserUnlockedCodeNames(42);
         const disabledCommunity = await animeService.getMediaCommunityActivity(toActor(), 100, {});
-        const disabledTasteAggregates = await TasteSimilarityRepository.findCandidateAggregates(43, [MediaType.ANIME]);
-        const disabledSharedFavorites = await TasteSimilarityRepository.getSharedFavMedia(43, [42], [MediaType.ANIME]);
-        const [disabledCandidate] = await TasteSimilarityRepository.getCandidateProfiles([42], 43);
+        const disabledTasteAggregates = tasteSimilarityReads.findCandidateAggregates(43, [MediaType.ANIME]);
+        const disabledSharedFavorites = tasteSimilarityReads.getSharedFavMedia(43, [42], [MediaType.ANIME]);
+        const [disabledCandidate] = tasteSimilarityReads.getCandidateProfiles([42], 43);
 
         expect(disabledStats.preComputedStats.totalHours).toBe(8);
         expect(disabledStats.mediaBreakdown.map((item) => item.mediaType)).toEqual([MediaType.MOVIES]);
@@ -97,9 +97,9 @@ describe("disabled media visibility", () => {
         const enabledAchievements = AchievementsRepository.getUserAchievements(42).filter((item) => item.completed);
         const enabledUnlockedCodes = AchievementsRepository.getUserUnlockedCodeNames(42);
         const enabledCommunity = await animeService.getMediaCommunityActivity(toActor(), 100, {});
-        const enabledTasteAggregates = await TasteSimilarityRepository.findCandidateAggregates(43, [MediaType.ANIME]);
-        const enabledSharedFavorites = await TasteSimilarityRepository.getSharedFavMedia(43, [42], [MediaType.ANIME]);
-        const [enabledCandidate] = await TasteSimilarityRepository.getCandidateProfiles([42], 43);
+        const enabledTasteAggregates = tasteSimilarityReads.findCandidateAggregates(43, [MediaType.ANIME]);
+        const enabledSharedFavorites = tasteSimilarityReads.getSharedFavMedia(43, [42], [MediaType.ANIME]);
+        const [enabledCandidate] = tasteSimilarityReads.getCandidateProfiles([42], 43);
 
         expect(enabledStats.preComputedStats.totalHours).toBeCloseTo(1706 / 60);
         expect(enabledStats.mediaBreakdown.map((item) => item.mediaType).sort()).toEqual([MediaType.ANIME, MediaType.MOVIES]);

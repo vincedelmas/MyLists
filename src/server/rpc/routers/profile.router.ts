@@ -1,11 +1,12 @@
 import {toActor} from "@/server/authorization";
-import type {AppContainer} from "@/server/core/container";
+import * as socialReads from "@/server/domain/social/social.reads";
 import {profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as profilePinReads from "@/server/domain/profile/profile-pins.reads";
-import * as profilePinMutations from "@/server/domain/profile/profile-pins.mutations";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
-import {simpleSearchSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
+import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
+import * as profilePinMutations from "@/server/domain/profile/profile-pins.mutations";
+import {simpleSearchSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import {getActiveMediaTypes, getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
 import {
     authedProcedure,
@@ -17,14 +18,12 @@ import {
 
 
 const getPaginatedSocialList = (
-    container: AppContainer,
     kind: "followers" | "follows",
     currentUserId: number | undefined,
     userId: number,
     requestedPage?: number,
 ) => {
-    const socialService = container.services.social;
-    const counts = socialService.getFollowCount(userId);
+    const counts = socialReads.getFollowCount(userId);
     const totalItems = kind === "followers" ? counts.followersCount : counts.followsCount;
 
     const perPage = 24;
@@ -33,8 +32,8 @@ const getPaginatedSocialList = (
     const offset = (page - 1) * perPage;
 
     const users = kind === "followers"
-        ? socialService.getUserFollowers(currentUserId, userId, perPage, offset).followers
-        : socialService.getUserFollows(currentUserId, userId, perPage, offset).follows;
+        ? socialReads.getUserFollowers(currentUserId, userId, perPage, offset).followers
+        : socialReads.getUserFollows(currentUserId, userId, perPage, offset).follows;
 
     return {
         users,
@@ -47,11 +46,9 @@ export const profileRouter = {
     getHeader: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profilePreviewMiddleware)
-        .handler(({ context: { container, currentUser, targetUser } }) => {
-            const socialService = container.services.social;
-
-            const { followersCount, followsCount } = socialService.getFollowCount(targetUser.id);
-            const followStatus = currentUser && socialService.getFollowingStatus(currentUser.id, targetUser.id);
+        .handler(({ context: { currentUser, targetUser } }) => {
+            const { followersCount, followsCount } = socialReads.getFollowCount(targetUser.id);
+            const followStatus = currentUser && socialReads.getFollowingStatus(currentUser.id, targetUser.id);
 
             return {
                 userData: {
@@ -85,9 +82,7 @@ export const profileRouter = {
         .use(profileAuthMiddleware)
         .handler(async ({ context: { container, currentUser, user } }) => {
             const targetUserId = user.id;
-            const socialService = container.services.social;
             const profileService = container.services.profile;
-            const mediaOfYearService = container.services.mediaOfYear;
             const achievementsService = container.services.achievements;
 
             if (currentUser && currentUser.id !== targetUserId) {
@@ -96,12 +91,12 @@ export const profileRouter = {
 
             const showMediaOfYear = profileService.getMediaOfYearVisibility(targetUserId);
 
-            const { followsCount } = socialService.getFollowCount(targetUserId);
-            const userFollows = socialService.getUserFollows(undefined, targetUserId);
+            const { followsCount } = socialReads.getFollowCount(targetUserId);
+            const userFollows = socialReads.getUserFollows(undefined, targetUserId);
             const followsUpdates = updateHistoryReads.getFollowsUpdates(targetUserId, toActor(currentUser));
             const highlightedMedia = profileService.resolveHighlightedMedia(targetUserId);
             const showContinue = profileService.getContinueVisibility(targetUserId);
-            const mediaOfYear = showMediaOfYear ? mediaOfYearService.getLatestYearForProfile(targetUserId) : null;
+            const mediaOfYear = showMediaOfYear ? mediaOfYearReads.getLatestYearForProfile(targetUserId) : null;
             const pinnedAchievements = profileService.getPinnedAchievements(targetUserId);
 
             const achievements = achievementsService.getProfileShowcase(targetUserId, pinnedAchievements);
@@ -156,15 +151,15 @@ export const profileRouter = {
     getFollows: publicAuthProcedure
         .input(simpleSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
-        .handler(({ input, context: { container, user, currentUser } }) => {
-            return getPaginatedSocialList(container, "follows", currentUser?.id, user.id, input.page);
+        .handler(({ input, context: { user, currentUser } }) => {
+            return getPaginatedSocialList("follows", currentUser?.id, user.id, input.page);
         }),
 
     getFollowers: publicAuthProcedure
         .input(simpleSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
-        .handler(({ input, context: { container, user, currentUser } }) => {
-            return getPaginatedSocialList(container, "followers", currentUser?.id, user.id, input.page);
+        .handler(({ input, context: { user, currentUser } }) => {
+            return getPaginatedSocialList("followers", currentUser?.id, user.id, input.page);
         }),
 
     getAllUpdates: publicAuthProcedure

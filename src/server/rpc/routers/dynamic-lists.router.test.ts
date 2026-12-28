@@ -1,7 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {call} from "@orpc/server";
 import {AuthorizationService} from "@/server/authorization/authorization.service";
-import type {SocialService} from "@/server/domain/social/social.service";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import {PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
@@ -72,7 +71,7 @@ beforeEach(() => {
         cacheManager: {},
         services: {
             account: { updateUserLastSeen: mocks.updateUserLastSeen },
-            authorization: new AuthorizationService({ getFollowingStatus: mocks.getFollowingStatus } as unknown as SocialService),
+            authorization: new AuthorizationService({ getFollowingStatus: mocks.getFollowingStatus }),
         },
     });
 });

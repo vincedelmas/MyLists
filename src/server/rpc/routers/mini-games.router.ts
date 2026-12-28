@@ -1,31 +1,35 @@
 import {MediaType} from "@/shared/utils/enums";
+import {getMediaModule} from "@/server/domain/media/media.registries";
+import * as mediadleReads from "@/server/domain/mediadle/mediadle.reads";
+import * as wcfService from "@/server/domain/which-came-first/wcf.service";
 import {querySchema, strictIdSchema} from "@/shared/schemas/common.schema";
-import {answerWhichCameFirstRoundSchema, startWhichCameFirstRunSchema} from "@/shared/schemas/mini-games.schema";
+import * as mediadleService from "@/server/domain/mediadle/mediadle.service";
 import {authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
+import * as wcfMutations from "@/server/domain/which-came-first/wcf.mutations";
+import * as mediadleMutations from "@/server/domain/mediadle/mediadle.mutations";
+import {answerWhichCameFirstRoundSchema, startWhichCameFirstRunSchema} from "@/shared/schemas/mini-games.schema";
 
 
 export const miniGamesRouter = {
     moviedle: {
-        getDaily: publicAuthProcedure.handler(({ context: { container, currentUser } }) => {
-            const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
-            return container.services.mediadle.getDailyMediadleData(moviesService, currentUser?.id);
+        getDaily: publicAuthProcedure.handler(({ context: { currentUser } }) => {
+            return mediadleService.getDailyData(currentUser?.id);
         }),
 
-        getLeaderboard: publicAuthProcedure.handler(({ context: { container, currentUser } }) => {
-            return container.services.mediadle.getLeaderboard(currentUser?.id);
+        getLeaderboard: publicAuthProcedure.handler(({ context: { currentUser } }) => {
+            return mediadleReads.getLeaderboard(currentUser?.id);
         }),
 
         getSuggestions: authedProcedure
             .input(querySchema)
-            .handler(({ input: { query }, context: { container } }) => {
-                return container.registries.mediaService.get(MediaType.MOVIES).searchMediadleSuggestion(query);
+            .handler(({ input: { query } }) => {
+                return getMediaModule(MediaType.MOVIES).service.searchMediadleSuggestion(query);
             }),
 
         guess: authedProcedure
             .input(querySchema)
             .handler(async ({ input: { query: guess }, context: { container, currentUser } }) => {
-                const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
-                const result = container.services.mediadle.addMediadleGuess(currentUser.id, guess, moviesService);
+                const result = mediadleMutations.addGuess(currentUser.id, guess);
 
                 const unlockedAchievements = result.completed && result.correct
                     ? await container.services.achievements.evaluateTriggers(currentUser.id, "moviedle")
@@ -36,21 +40,21 @@ export const miniGamesRouter = {
     },
 
     whichCameFirst: {
-        getGame: authedProcedure.handler(({ context: { container, currentUser } }) => {
-            return container.services.whichCameFirst.getGameData(currentUser.id);
+        getGame: authedProcedure.handler(({ context: { currentUser } }) => {
+            return wcfService.getGameData(currentUser.id);
         }),
 
         startRun: authedProcedure
             .input(startWhichCameFirstRunSchema)
-            .handler(({ input: { mediaTypes }, context: { container, currentUser } }) => {
-                container.services.whichCameFirst.startRun(currentUser.id, mediaTypes);
+            .handler(({ input: { mediaTypes }, context: { currentUser } }) => {
+                wcfMutations.startRun(currentUser.id, mediaTypes);
                 return { success: true };
             }),
 
         answerRound: authedProcedure
             .input(answerWhichCameFirstRoundSchema)
             .handler(async ({ input, context: { container, currentUser } }) => {
-                const result = container.services.whichCameFirst.answerRound(
+                const result = wcfMutations.answerRound(
                     currentUser.id,
                     input.runId,
                     input.roundId,
@@ -69,13 +73,13 @@ export const miniGamesRouter = {
 
         abandonRun: authedProcedure
             .input(strictIdSchema)
-            .handler(({ input: { id }, context: { container, currentUser } }) => {
-                container.services.whichCameFirst.abandonRun(currentUser.id, id);
+            .handler(({ input: { id }, context: { currentUser } }) => {
+                wcfMutations.abandonRun(currentUser.id, id);
                 return { success: true };
             }),
 
-        resetStats: authedProcedure.handler(({ context: { container, currentUser } }) => {
-            container.services.whichCameFirst.resetStats(currentUser.id);
+        resetStats: authedProcedure.handler(({ context: { currentUser } }) => {
+            wcfMutations.resetStats(currentUser.id);
             return { success: true };
         }),
     },

@@ -5,7 +5,7 @@ import {SocialState} from "@/shared/utils/enums";
 
 const dbContext = vi.hoisted(() => ({ db: undefined as any }));
 vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-const {SocialRepository} = await import("./social.repository");
+const socialReads = await import("./social.reads");
 let sqlite: Database;
 
 beforeEach(() => {
@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(() => { sqlite.close(); dbContext.db = undefined; });
 
 it("paginates accepted social lists in alphabetical order and preserves the viewer's follow status", () => {
-    for (const fetch of [SocialRepository.getUserFollowers, SocialRepository.getUserFollows]) {
+    for (const fetch of [socialReads.getUserFollowers, socialReads.getUserFollows]) {
         const first = fetch(1, 1, 24);
         const second = fetch(1, 1, 24, 24);
         const firstItems = "followers" in first ? first.followers : first.follows;
@@ -32,10 +32,10 @@ it("paginates accepted social lists in alphabetical order and preserves the view
         expect(new Set([...firstItems, ...secondItems].map(item => item.id)).size).toBe(48);
         expect(firstItems[0].myFollowStatus).toBe(SocialState.ACCEPTED);
     }
-    expect(SocialRepository.getFollowCount(1)).toEqual({ followersCount: 1000, followsCount: 1000 });
+    expect(socialReads.getFollowCount(1)).toEqual({ followersCount: 1000, followsCount: 1000 });
     sqlite.query("UPDATE followers SET status = ? WHERE follower_id = 1001 AND followed_id = 1").run(SocialState.REQUESTED);
-    const last = SocialRepository.getUserFollowers(undefined, 1, 24, 984);
+    const last = socialReads.getUserFollowers(undefined, 1, 24, 984);
     expect(last.followers).toHaveLength(15);
     expect(last.followers.every(item => item.myFollowStatus === null)).toBe(true);
-    expect(SocialRepository.getFollowCount(1).followersCount).toBe(999);
+    expect(socialReads.getFollowCount(1).followersCount).toBe(999);
 });

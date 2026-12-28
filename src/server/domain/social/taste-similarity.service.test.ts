@@ -1,7 +1,22 @@
-import {describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {MediaType, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
-import {TasteSimilarityService} from "@/server/domain/social/taste-similarity.service";
-import {TasteSimilarityRepository} from "@/server/domain/social/taste-similarity.repository";
+
+
+const mocks = vi.hoisted(() => ({
+    getSharedFavMedia: vi.fn(),
+    getCandidateProfiles: vi.fn(),
+    findCandidateAggregates: vi.fn(),
+}));
+
+
+vi.mock("@/server/domain/social/taste-similarity.reads", () => ({
+    getSharedFavMedia: mocks.getSharedFavMedia,
+    getCandidateProfiles: mocks.getCandidateProfiles,
+    findCandidateAggregates: mocks.findCandidateAggregates,
+}));
+
+
+const { getTasteMatches } = await import("@/server/domain/social/taste-similarity.service");
 
 
 const aggregate = {
@@ -23,14 +38,15 @@ const actor = (role: RoleType = RoleType.USER) => ({
 });
 
 
-const createService = () => {
-    const repository = {
-        getSharedFavMedia: vi.fn().mockResolvedValue([]),
-        findCandidateAggregates: vi.fn().mockResolvedValue([
+describe("getTasteMatches", () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        mocks.getSharedFavMedia.mockReturnValue([]);
+        mocks.findCandidateAggregates.mockReturnValue([
             { ...aggregate, candidateId: 1 },
             { ...aggregate, candidateId: 2, sumAbsoluteDifference: 5 },
-        ]),
-        getCandidateProfiles: vi.fn().mockResolvedValue([
+        ]);
+        mocks.getCandidateProfiles.mockReturnValue([
             {
                 id: 1,
                 image: null,
@@ -47,16 +63,11 @@ const createService = () => {
                 name: "AvailableUser",
                 privacy: PrivacyType.PUBLIC,
             },
-        ]),
-    } as unknown as typeof TasteSimilarityRepository;
+        ]);
+    });
 
-    return new TasteSimilarityService(repository);
-};
-
-
-describe("TasteSimilarityService.getTasteMatches", () => {
-    it("keeps search results in the regular grid instead of featuring the first result", async () => {
-        const result = await createService().getTasteMatches(actor(), {
+    it("keeps search results in the regular grid instead of featuring the first result", () => {
+        const result = getTasteMatches(actor(), {
             activeTab: "all",
             sorting: "match",
             search: "Followed",
@@ -68,8 +79,8 @@ describe("TasteSimilarityService.getTasteMatches", () => {
         expect(result.items[0].name).toBe("FollowedUser");
     });
 
-    it("removes accepted follows when requested", async () => {
-        const result = await createService().getTasteMatches(actor(), {
+    it("removes accepted follows when requested", () => {
+        const result = getTasteMatches(actor(), {
             activeTab: "all",
             sorting: "match",
             hideFollowed: true,
@@ -79,34 +90,31 @@ describe("TasteSimilarityService.getTasteMatches", () => {
         expect(result.featuredMatch?.name).toBe("AvailableUser");
     });
 
-    it("excludes inaccessible private profiles while keeping restricted profiles", async () => {
-        const repository = {
-            findCandidateAggregates: vi.fn().mockResolvedValue([
-                { ...aggregate, candidateId: 3 },
-                { ...aggregate, candidateId: 4 },
-            ]),
-            getCandidateProfiles: vi.fn().mockResolvedValue([
-                {
-                    id: 3,
-                    name: "PrivateUser",
-                    image: null,
-                    privacy: PrivacyType.PRIVATE,
-                    totalRatings: 20,
-                    followStatus: null,
-                },
-                {
-                    id: 4,
-                    name: "RestrictedUser",
-                    image: null,
-                    privacy: PrivacyType.RESTRICTED,
-                    totalRatings: 20,
-                    followStatus: null,
-                },
-            ]),
-            getSharedFavMedia: vi.fn().mockResolvedValue([]),
-        } as unknown as typeof TasteSimilarityRepository;
+    it("excludes inaccessible private profiles while keeping restricted profiles", () => {
+        mocks.findCandidateAggregates.mockReturnValue([
+            { ...aggregate, candidateId: 3 },
+            { ...aggregate, candidateId: 4 },
+        ]);
+        mocks.getCandidateProfiles.mockReturnValue([
+            {
+                id: 3,
+                name: "PrivateUser",
+                image: null,
+                privacy: PrivacyType.PRIVATE,
+                totalRatings: 20,
+                followStatus: null,
+            },
+            {
+                id: 4,
+                name: "RestrictedUser",
+                image: null,
+                privacy: PrivacyType.RESTRICTED,
+                totalRatings: 20,
+                followStatus: null,
+            },
+        ]);
 
-        const result = await new TasteSimilarityService(repository).getTasteMatches(actor(), {
+        const result = getTasteMatches(actor(), {
             activeTab: "all",
             hideFollowed: false,
             sorting: "match",
@@ -116,86 +124,80 @@ describe("TasteSimilarityService.getTasteMatches", () => {
         expect(result.featuredMatch?.name).toBe("RestrictedUser");
     });
 
-    it("includes a private candidate only when the viewer is its accepted follower", async () => {
-        const getRepository = (followStatus: SocialState | null) => ({
-            findCandidateAggregates: vi.fn().mockResolvedValue([
-                { ...aggregate, candidateId: 3 },
-            ]),
-            getCandidateProfiles: vi.fn().mockResolvedValue([
-                {
-                    id: 3,
-                    name: "PrivateUser",
-                    image: null,
-                    privacy: PrivacyType.PRIVATE,
-                    totalRatings: 20,
-                    followStatus,
-                },
-            ]),
-            getSharedFavMedia: vi.fn().mockResolvedValue([]),
-        }) as unknown as typeof TasteSimilarityRepository;
+    it("includes a private candidate only when the viewer is its accepted follower", () => {
+        mocks.findCandidateAggregates.mockReturnValue([
+            { ...aggregate, candidateId: 3 },
+        ]);
         const filters = {
             activeTab: "all" as const,
             hideFollowed: false,
             sorting: "match" as const,
         };
 
-        const requestedResult = await new TasteSimilarityService(getRepository(SocialState.REQUESTED))
-            .getTasteMatches(actor(), filters);
-        const acceptedResult = await new TasteSimilarityService(getRepository(SocialState.ACCEPTED))
-            .getTasteMatches(actor(), filters);
+        mocks.getCandidateProfiles.mockReturnValue([{
+            id: 3,
+            name: "PrivateUser",
+            image: null,
+            privacy: PrivacyType.PRIVATE,
+            totalRatings: 20,
+            followStatus: SocialState.REQUESTED,
+        }]);
+        const requestedResult = getTasteMatches(actor(), filters);
+
+        mocks.getCandidateProfiles.mockReturnValue([{
+            id: 3,
+            name: "PrivateUser",
+            image: null,
+            privacy: PrivacyType.PRIVATE,
+            totalRatings: 20,
+            followStatus: SocialState.ACCEPTED,
+        }]);
+        const acceptedResult = getTasteMatches(actor(), filters);
 
         expect(requestedResult.total).toBe(0);
         expect(acceptedResult.total).toBe(1);
         expect(acceptedResult.featuredMatch?.name).toBe("PrivateUser");
     });
 
-    it("lets admins but not managers match with private candidates without following them", async () => {
-        const createRepository = () => ({
-            findCandidateAggregates: vi.fn().mockResolvedValue([
-                { ...aggregate, candidateId: 3 },
-            ]),
-            getCandidateProfiles: vi.fn().mockResolvedValue([
-                {
-                    id: 3,
-                    name: "PrivateUser",
-                    image: null,
-                    privacy: PrivacyType.PRIVATE,
-                    totalRatings: 20,
-                    followStatus: null,
-                },
-            ]),
-            getSharedFavMedia: vi.fn().mockResolvedValue([]),
-        }) as unknown as typeof TasteSimilarityRepository;
+    it("lets admins but not managers match with private candidates without following them", () => {
+        mocks.findCandidateAggregates.mockReturnValue([
+            { ...aggregate, candidateId: 3 },
+        ]);
+        mocks.getCandidateProfiles.mockReturnValue([
+            {
+                id: 3,
+                name: "PrivateUser",
+                image: null,
+                privacy: PrivacyType.PRIVATE,
+                totalRatings: 20,
+                followStatus: null,
+            },
+        ]);
         const filters = {
             activeTab: "all" as const,
             hideFollowed: false,
             sorting: "match" as const,
         };
 
-        const managerResult = await new TasteSimilarityService(createRepository())
-            .getTasteMatches(actor(RoleType.MANAGER), filters);
-        const adminResult = await new TasteSimilarityService(createRepository())
-            .getTasteMatches(actor(RoleType.ADMIN), filters);
+        const managerResult = getTasteMatches(actor(RoleType.MANAGER), filters);
+        const adminResult = getTasteMatches(actor(RoleType.ADMIN), filters);
 
         expect(managerResult.total).toBe(0);
         expect(adminResult.total).toBe(1);
         expect(adminResult.featuredMatch?.name).toBe("PrivateUser");
     });
 
-    it("only queries active media types and falls back from an inactive tab", async () => {
-        const repository = {
-            findCandidateAggregates: vi.fn().mockResolvedValue([]),
-            getCandidateProfiles: vi.fn().mockResolvedValue([]),
-            getSharedFavMedia: vi.fn().mockResolvedValue([]),
-        } as unknown as typeof TasteSimilarityRepository;
+    it("only queries active media types and falls back from an inactive tab", () => {
+        mocks.findCandidateAggregates.mockReturnValue([]);
+        mocks.getCandidateProfiles.mockReturnValue([]);
 
-        await new TasteSimilarityService(repository).getTasteMatches(actor(), {
+        getTasteMatches(actor(), {
             activeTab: MediaType.MANGA,
             hideFollowed: false,
             sorting: "match",
         }, [MediaType.MOVIES, MediaType.GAMES]);
 
-        expect(repository.findCandidateAggregates).toHaveBeenCalledWith(99, [
+        expect(mocks.findCandidateAggregates).toHaveBeenCalledWith(99, [
             MediaType.MOVIES,
             MediaType.GAMES,
         ]);

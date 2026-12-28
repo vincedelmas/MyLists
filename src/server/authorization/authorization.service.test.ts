@@ -1,17 +1,15 @@
 import {describe, expect, it, vi} from "vitest";
 import {toActor} from "@/server/authorization/utils";
-import {SocialService} from "@/server/domain/social/social.service";
 import {DenialReason, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
 import {AuthorizationService} from "@/server/authorization/authorization.service";
 
 
 const createService = (status?: SocialState) => {
     const getFollowingStatus = vi.fn().mockReturnValue(status ? { status } : null);
-    const socialService = { getFollowingStatus } as unknown as SocialService;
 
     return {
         getFollowingStatus,
-        service: new AuthorizationService(socialService),
+        service: new AuthorizationService({ getFollowingStatus }),
     };
 };
 

@@ -9,7 +9,6 @@ import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
 import {GamesPlatformsEnum, MediaCategory, MediaType, PrivacyType, RoleType, Status} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
 import {AuthorizationService, toActor} from "@/server/authorization";
-import type {SocialService} from "@/server/domain/social/social.service";
 import type {MediaServiceRegistry} from "@/server/domain/media/media.registries";
 import {CollectionsService} from "@/server/domain/collections/collections.service";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
@@ -73,7 +72,7 @@ describe("collection and category media browsing", () => {
             { userId: 2, mediaId: 56, name: "Outside tag" }, { userId: 2, name: "Unassigned tag" },
         ]);
         collections = new CollectionsService(
-            new AuthorizationService({ getFollowingStatus: vi.fn().mockReturnValue(null) } as unknown as SocialService),
+            new AuthorizationService({ getFollowingStatus: vi.fn().mockReturnValue(null) }),
             CollectionsRepository,
             { get: () => movies } as unknown as MediaServiceRegistry,
         );

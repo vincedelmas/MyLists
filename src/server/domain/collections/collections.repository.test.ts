@@ -9,7 +9,6 @@ import * as schema from "@/server/database/schema";
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
 import {AuthorizationService, toActor} from "@/server/authorization";
-import type {SocialService} from "@/server/domain/social/social.service";
 import {createMediaQueries} from "@/server/domain/media/base/media.queries";
 import type {MediaServiceRegistry} from "@/server/domain/media/media.registries";
 import {CollectionsService} from "@/server/domain/collections/collections.service";
@@ -67,7 +66,7 @@ describe("collection media references", () => {
             get: (mediaType: MediaType) => createMediaQueries(getServerMediaDefinition(mediaType)),
         } as unknown as MediaServiceRegistry;
         service = new CollectionsService(
-            new AuthorizationService({} as SocialService),
+            new AuthorizationService(),
             CollectionsRepository,
             mediaRegistry,
         );

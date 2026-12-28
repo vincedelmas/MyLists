@@ -7,7 +7,8 @@ import type {HighlightedMediaSettings} from "@/shared/types/profile-custom.types
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {and, asc, count, desc, eq, exists, inArray, like, or, sql} from "drizzle-orm";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
-import {MediaOfYearRepository} from "@/server/domain/media-of-year/media-of-year.repository";
+import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
+import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
 import type {AdminProposeBookCurationInput, AdminUpdateBooksInput} from "@/server/mcp/tools/tool-schemas";
 import {
     formatAuthorMergeDedupeKey,
@@ -971,7 +972,7 @@ export class AdminBookCurationRepository {
             )).all();
 
         for (const { userId, year } of touchedMotyYears) {
-            const existingRows = MediaOfYearRepository.getUserPicks(userId, year);
+            const existingRows = mediaOfYearReads.getUserPicks(userId, year);
             const deduped = new Map<string, { mediaId: number; mediaType: MediaType; isOverall: boolean; blurb: string | null }>();
 
             for (const row of existingRows) {
@@ -992,7 +993,7 @@ export class AdminBookCurationRepository {
             const overall = items.find((item) => item.isOverall);
             const ordered = overall ? [overall, ...items.filter((item) => item !== overall)] : items;
 
-            MediaOfYearRepository.replaceYearPicks(
+            mediaOfYearMutations.replaceYearPicks(
                 userId,
                 year,
                 ordered.map((item, position) => ({ ...item, position })),

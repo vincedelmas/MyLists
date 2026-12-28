@@ -1,11 +1,13 @@
 import {toActor} from "@/server/authorization";
-import {PrivacyType, SocialState} from "@/shared/utils/enums";
-import {strictIdSchema} from "@/shared/schemas/common.schema";
-import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import {notificationSchema, respondToFollowRequestSchema, tasteMatchesSearchSchema} from "@/shared/schemas/social.schema";
 import {authedProcedure} from "@/server/rpc/procedures";
+import {strictIdSchema} from "@/shared/schemas/common.schema";
+import {PrivacyType, SocialState} from "@/shared/utils/enums";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import * as socialMutations from "@/server/domain/social/social.mutations";
 import * as notificationReads from "@/server/domain/notifications/notifications.reads";
+import * as tasteSimilarityService from "@/server/domain/social/taste-similarity.service";
 import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
+import {notificationSchema, respondToFollowRequestSchema, tasteMatchesSearchSchema} from "@/shared/schemas/social.schema";
 
 
 export const socialRouter = {
@@ -19,7 +21,7 @@ export const socialRouter = {
             const targetUser = await container.services.account.getUserById(targetUserId);
             if (!targetUser) throw errors.NOT_FOUND();
 
-            const status = container.services.social.follow(currentUser.id, targetUserId, targetUser.privacy === PrivacyType.PRIVATE);
+            const status = socialMutations.follow(currentUser.id, targetUserId, targetUser.privacy === PrivacyType.PRIVATE);
             const unlockedAchievements = status === SocialState.ACCEPTED
                 ? await container.services.achievements.evaluateTriggers(currentUser.id, "follow")
                 : [];
@@ -29,12 +31,12 @@ export const socialRouter = {
 
     unfollow: authedProcedure
         .input(strictIdSchema)
-        .handler(({ input: { id: targetUserId }, context: { container, currentUser }, errors }) => {
+        .handler(({ input: { id: targetUserId }, context: { currentUser }, errors }) => {
             if (currentUser.id === targetUserId) {
                 throw errors.BAD_REQUEST({ message: "You cannot unfollow yourself ;)" });
             }
 
-            container.services.social.unfollow(currentUser.id, targetUserId);
+            socialMutations.unfollow(currentUser.id, targetUserId);
         }),
 
     respondToFollowRequest: authedProcedure
@@ -45,22 +47,22 @@ export const socialRouter = {
             }
 
             if (action === "accept") {
-                container.services.social.acceptFollowRequest(followerId, currentUser.id);
+                socialMutations.acceptFollowRequest(followerId, currentUser.id);
                 await container.services.achievements.evaluateTriggers(followerId, "follow");
             }
             else {
-                container.services.social.declineFollowRequest(followerId, currentUser.id);
+                socialMutations.declineFollowRequest(followerId, currentUser.id);
             }
         }),
 
     removeFollower: authedProcedure
         .input(strictIdSchema)
-        .handler(({ input: { id: followerId }, context: { container, currentUser }, errors }) => {
+        .handler(({ input: { id: followerId }, context: { currentUser }, errors }) => {
             if (currentUser.id === followerId) {
                 throw errors.BAD_REQUEST({ message: "You cannot do that ;)" });
             }
 
-            container.services.social.removeFollower(followerId, currentUser.id);
+            socialMutations.removeFollower(followerId, currentUser.id);
         }),
 
     getTasteMatches: authedProcedure
@@ -74,7 +76,7 @@ export const socialRouter = {
                 throw new Error("Authenticated taste-match request resolved without an actor.");
             }
 
-            return container.services.tasteSimilarity.getTasteMatches(actor, input, activeMediaTypes);
+            return tasteSimilarityService.getTasteMatches(actor, input, activeMediaTypes);
         }),
 
     getNotifications: authedProcedure

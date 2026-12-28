@@ -9,7 +9,9 @@ import {importJobItemsSchema} from "@/shared/schemas/imports.schema";
 import {getAllTasksMetadata, getTask} from "@/server/tasks/registry";
 import {adminProcedure, adminTokenProcedure} from "@/server/rpc/procedures";
 import {TaskHistoryRepository} from "@/server/tasks/task-history.repository";
+import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
+import * as yearRecapMutations from "@/server/domain/year-recap/year-recap.mutations";
 import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import {listAdminLogFiles, readAdminLogFile} from "@/server/domain/admin/admin-logs-reader";
 import {mediaCoverUpdateSchema, simpleSearchSchema, strictIdSchema} from "@/shared/schemas/common.schema";
@@ -140,14 +142,14 @@ export const adminRouter = {
             return inactiveAccountReads.getAdminOverview(input);
         }),
 
-    getYearRecapReleases: adminTokenProcedure.handler(({ context: { container } }) => {
-        return container.services.yearRecap.getReleases();
+    getYearRecapReleases: adminTokenProcedure.handler(() => {
+        return yearRecapReads.getReleases();
     }),
 
     updateYearRecapRelease: adminTokenProcedure
         .input(adminUpdateYearRecapReleaseSchema)
-        .handler(({ input: { year, mode }, context: { container } }) => {
-            return container.services.yearRecap.updateReleaseMode(year, mode);
+        .handler(({ input: { year, mode } }) => {
+            return yearRecapMutations.updateReleaseMode(year, mode);
         }),
 
     getTasks: adminTokenProcedure.handler(() => getAllTasksMetadata()),

@@ -1,107 +1,56 @@
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {MediaType} from "@/shared/utils/enums";
+import * as mediadleReads from "./mediadle.reads";
+import * as mediadleMutations from "./mediadle.mutations";
 import {withTransaction} from "@/server/database/async-storage";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {pixelateImage} from "@/server/domain/mediadle/image-pixelation";
-import {MoviesService} from "@/server/domain/media/movies/movies.service";
-import {MediadleRepository} from "@/server/domain/mediadle/mediadle.repository";
 
 
-export class MediadleService {
-    constructor(private repository: typeof MediadleRepository) {
+export const getDailyData = async (userId?: number) => {
+    let dailyMediadle = mediadleReads.getTodayMoviedle();
+    if (!dailyMediadle) {
+        dailyMediadle = withTransaction(() => mediadleReads.getTodayMoviedle() ?? mediadleMutations.createDailyMoviedle());
     }
 
-    getLeaderboard(currentUserId?: number) {
-        return this.repository.getLeaderboard(currentUserId);
+    const selectedMovie = getMediaModule(MediaType.MOVIES).service.findById(dailyMediadle.mediaId);
+    if (!selectedMovie) {
+        throw new Error("mediaId for mediadle not found");
     }
 
-    getUserMediadleStats(userId: number) {
-        const userMediadleStats = this.repository.getUserMediadleStats(userId);
-        if (!userMediadleStats) {
-            return null;
+    let userData = undefined;
+    if (userId) {
+        const userStats = mediadleReads.getUserStatsWithAttempts(userId);
+        let userProgress = mediadleReads.getUserProgress(userId, dailyMediadle.id);
+        if (!userProgress) {
+            const mediadleId = dailyMediadle.id;
+            userProgress = withTransaction(() =>
+                mediadleReads.getUserProgress(userId, mediadleId) ?? mediadleMutations.createUserProgress(userId, mediadleId),
+            );
         }
 
-        const attempts = this.repository.getUserAttempts(userId);
-
-        return { ...userMediadleStats, attempts };
-    }
-
-    async getDailyMediadleData(mediaService: MoviesService, userId?: number) {
-        let dailyMediadle = this.repository.getTodayMoviedle();
-        if (!dailyMediadle) {
-            dailyMediadle = withTransaction(() => this.repository.getTodayMoviedle() ?? this.repository.createDailyMoviedle());
-        }
-
-        const selectedMovie = mediaService.findById(dailyMediadle.mediaId);
-        if (!selectedMovie) {
-            throw new Error("mediaId for mediadle not found");
-        }
-
-        let userData = undefined;
-        if (userId) {
-            const userStats = this.getUserMediadleStats(userId);
-            let userProgress = this.repository.getUserProgress(userId, dailyMediadle.id);
-            if (!userProgress) {
-                const mediadleId = dailyMediadle.id;
-                userProgress = withTransaction(() =>
-                    this.repository.getUserProgress(userId, mediadleId) ?? this.repository.createUserProgress(userId, mediadleId),
-                );
-            }
-
-            userData = {
-                stats: userStats,
-                attempts: userProgress.attempts,
-                completed: userProgress.completed,
-                succeeded: userProgress.succeeded,
-            };
-        }
-
-        const currentAttempts = userData ? userData.attempts : 0;
-        const isCompleted = userData ? userData.completed : false;
-
-        const pixelationLevel = Math.min(dailyMediadle.pixelationLevels, currentAttempts + 1);
-        const pixelatedCover = await pixelateImage(selectedMovie.imageCover, pixelationLevel);
-
-        const result = isCompleted
-            ? { mediaId: dailyMediadle.mediaId, nonPixelatedCover: selectedMovie.imageCover }
-            : null;
-
-        return {
-            result,
-            userData,
-            pixelatedCover,
-            mediadleId: dailyMediadle.id,
-            maxAttempts: dailyMediadle.pixelationLevels,
+        userData = {
+            stats: userStats,
+            attempts: userProgress.attempts,
+            completed: userProgress.completed,
+            succeeded: userProgress.succeeded,
         };
     }
 
-    addMediadleGuess(userId: number, guess: string, movieService: MoviesService) {
-        return withTransaction(() => {
-            const dailyMediadle = this.repository.getTodayMoviedle();
-            if (!dailyMediadle) {
-                throw rpcErrors.BAD_REQUEST({ message: "Today's mediadle not found" });
-            }
+    const currentAttempts = userData ? userData.attempts : 0;
+    const isCompleted = userData ? userData.completed : false;
 
-            const progress = this.repository.getUserProgress(userId, dailyMediadle.id);
-            if (!progress) throw rpcErrors.BAD_REQUEST({ message: "Progress not found" });
-            if (progress.completed) throw rpcErrors.BAD_REQUEST({ message: "Mediadle already completed" });
+    const pixelationLevel = Math.min(dailyMediadle.pixelationLevels, currentAttempts + 1);
+    const pixelatedCover = await pixelateImage(selectedMovie.imageCover, pixelationLevel);
 
-            const selectedMovie = movieService.findById(dailyMediadle.mediaId);
-            if (!selectedMovie) throw new Error("mediaId for mediadle not found");
+    const result = isCompleted
+        ? { mediaId: dailyMediadle.mediaId, nonPixelatedCover: selectedMovie.imageCover }
+        : null;
 
-            const correct = selectedMovie.name.toLowerCase().trim() === guess.toLowerCase().trim();
-            const potentialAttempts = progress.attempts + 1;
-            const isCompleted = correct || (potentialAttempts >= dailyMediadle.pixelationLevels);
-
-            const updatedProgress = this.repository.incrementUserAttempts(userId, dailyMediadle.id, isCompleted, correct);
-            if (updatedProgress.completed) {
-                let stats = this.repository.getUserMediadleStats(userId);
-                if (!stats) stats = this.repository.createMediadleStats(userId, dailyMediadle.mediaType);
-                this.repository.updateMediadleStats(stats.id, isCompleted, correct, updatedProgress.attempts!);
-            }
-
-            return {
-                correct,
-                completed: isCompleted,
-            };
-        });
-    }
-}
+    return {
+        result,
+        userData,
+        pixelatedCover,
+        mediadleId: dailyMediadle.id,
+        maxAttempts: dailyMediadle.pixelationLevels,
+    };
+};

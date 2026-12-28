@@ -1,47 +1,49 @@
 import {describe, expect, it, vi} from "vitest";
 import {MediaType} from "@/shared/utils/enums";
 import {YEAR_RECAP_FIRST_YEAR} from "@/shared/types/year-recap.types";
-import {YearRecapService} from "@/server/domain/year-recap/year-recap.service";
 
 
-describe("YearRecapService", () => {
-    const year = YEAR_RECAP_FIRST_YEAR;
-    const activities = [
-        {
-            mediaId: 1,
-            mediaType: MediaType.BOOKS,
-            monthBucket: `${year}-01`,
-            progressGained: 100,
-            redoGained: 0,
-            hadCompletion: true,
-        },
-        {
-            mediaId: 1,
-            mediaType: MediaType.BOOKS,
-            monthBucket: `${year}-02`,
-            progressGained: 50,
-            redoGained: 1,
-            hadCompletion: false,
-        },
-        {
-            mediaId: 2,
-            mediaType: MediaType.MOVIES,
-            monthBucket: `${year}-02`,
-            progressGained: 1,
-            redoGained: 0,
-            hadCompletion: true,
-        },
-    ];
+const year = YEAR_RECAP_FIRST_YEAR;
+const activities = [
+    {
+        mediaId: 1,
+        mediaType: MediaType.BOOKS,
+        monthBucket: `${year}-01`,
+        progressGained: 100,
+        redoGained: 0,
+        hadCompletion: true,
+    },
+    {
+        mediaId: 1,
+        mediaType: MediaType.BOOKS,
+        monthBucket: `${year}-02`,
+        progressGained: 50,
+        redoGained: 1,
+        hadCompletion: false,
+    },
+    {
+        mediaId: 2,
+        mediaType: MediaType.MOVIES,
+        monthBucket: `${year}-02`,
+        progressGained: 1,
+        redoGained: 0,
+        hadCompletion: true,
+    },
+];
 
-    const repository = {
+
+vi.mock("@/server/domain/tracking/monthly-activity.repository", () => ({
+    MonthlyActivityRepository: {
         getYearRecapActivities: vi.fn((_userId: number, _year: number, mediaType?: MediaType) => {
             return activities.filter((activity) => !mediaType || activity.mediaType === mediaType);
         }),
         getYearRecapMediaTypes: vi.fn(() => [MediaType.BOOKS, MediaType.MOVIES]),
-    };
+    },
+}));
 
-    const registry = {
-        get: (mediaType: MediaType) => ({
+vi.mock("@/server/domain/media/media.registries", () => ({
+    getMediaModule: (mediaType: MediaType) => ({
+        monthlyActivity: {
             progressToMinutes: (progress: number, duration?: number | null) => {
                 return mediaType === MediaType.BOOKS ? progress * 1.7 : progress * (duration ?? 100);
             },
@@ -51,13 +53,17 @@ describe("YearRecapService", () => {
                 name: mediaType === MediaType.BOOKS ? "The Book" : "The Movie",
                 imageCover: `cover-${id}.jpg`,
             })),
-        }),
-    };
+        },
+    }),
+}));
 
-    const service = new YearRecapService(repository as any, registry as any, {} as any);
 
+const { getYearRecap } = await import("@/server/domain/year-recap/year-recap.reads");
+
+
+describe("year recap reads", () => {
     it("aggregates mixed media using time while preserving native progress", () => {
-        const recap = service.getYearRecap(1, year, { isAvailable: true });
+        const recap = getYearRecap(1, year, { isAvailable: true });
 
         expect(recap.scope).toBe("all");
         expect(recap.totals).toMatchObject({
@@ -79,5 +85,4 @@ describe("YearRecapService", () => {
             { mediaType: MediaType.MOVIES, name: "The Movie", hours: 2 },
         ]);
     });
-
 });

@@ -16,7 +16,7 @@ vi.mock("@/server/database/async-storage", () => ({
 
 
 const { profileCollectionVisibilityCondition } = await import("@/server/authorization/scopes/collection.scope");
-const { communityProfileVisibilityCondition, followFeedProfileVisibilityCondition } = await import("@/server/authorization/scopes/profile.scope");
+const { profileVisibilityCondition } = await import("@/server/authorization/scopes/profile.scope");
 const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
 
 
@@ -127,11 +127,11 @@ describe("authorization visibility scopes", () => {
         ["unrelated manager", toActor({ id: 99, role: RoleType.MANAGER }), [1, 2, 3]],
         ["private profile owner", toActor({ id: 4, role: RoleType.USER }), [1, 2, 3, 4]],
         ["admin", toActor({ id: 99, role: RoleType.ADMIN }), [1, 2, 3, 4, 5]],
-    ])("filters community profiles for %s", async (_label, actor, expectedIds) => {
+    ])("filters visible profiles for %s", async (_label, actor, expectedIds) => {
         const rows = await db
             .select({ id: user.id })
             .from(user)
-            .where(communityProfileVisibilityCondition(actor))
+            .where(profileVisibilityCondition(actor))
             .orderBy(user.id);
 
         expect(rows.map(({ id }) => id)).toEqual(expectedIds);
@@ -173,23 +173,6 @@ describe("authorization visibility scopes", () => {
         expect(ownerRows.map(({ userId }) => userId)).toEqual([4, 3, 2]);
         expect(unrelatedViewerRows.map(({ userId }) => userId)).toEqual([3, 2]);
         expect(adminRows.map(({ userId }) => userId)).toEqual([4, 3, 2]);
-    });
-
-    it.each([
-        ["anonymous", toActor(), [1, 2]],
-        ["regular accepted follower", toActor({ id: 1, role: RoleType.USER }), [1, 2, 3, 4]],
-        ["manager accepted follower", toActor({ id: 1, role: RoleType.MANAGER }), [1, 2, 3, 4]],
-        ["unrelated manager", toActor({ id: 99, role: RoleType.MANAGER }), [1, 2, 3]],
-        ["private profile owner", toActor({ id: 4, role: RoleType.USER }), [1, 2, 3, 4]],
-        ["admin", toActor({ id: 99, role: RoleType.ADMIN }), [1, 2, 3, 4, 5]],
-    ])("filters follow-feed authors for %s", async (_label, actor, expectedIds) => {
-        const rows = await db
-            .select({ id: user.id })
-            .from(user)
-            .where(followFeedProfileVisibilityCondition(actor))
-            .orderBy(user.id);
-
-        expect(rows.map(({ id }) => id)).toEqual(expectedIds);
     });
 
     it.each([

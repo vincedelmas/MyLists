@@ -1,7 +1,7 @@
 import {Status} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
 import type {HistogramBin} from "@/shared/types/stats.types";
-import {and, asc, count, eq, isNotNull, ne, sql} from "drizzle-orm";
+import {and, asc, count, isNotNull, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/server/domain/media/base/base.statistics";
 import {gamesServerDefinition, GamesServerDefinition} from "@/server/media-definitions/games.definition";
@@ -24,7 +24,7 @@ const PLAYTIME_HOUR_BINS = [
 
 
 export const createGamesStatistics = (definition: GamesServerDefinition = gamesServerDefinition) => {
-    const { mediaTable, listTable } = definition.persistence.tables;
+    const { listTable } = definition.persistence.tables;
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
     const filters = [ne(listTable.status, Status.PLANNED), isNotNull(listTable.playtime)];
 
@@ -51,10 +51,9 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
         const distribution = getDbClient()
             .select({
                 name: playtimeBucket,
-                value: count(mediaTable.id),
+                value: count(listTable.mediaId),
             })
-            .from(mediaTable)
-            .innerJoin(listTable, eq(listTable.mediaId, mediaTable.id))
+            .from(listTable)
             .where(and(forUser, ...filters))
             .groupBy(playtimeBucket)
             .orderBy(asc(playtimeBucket))

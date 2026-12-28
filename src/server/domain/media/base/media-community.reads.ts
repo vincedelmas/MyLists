@@ -5,7 +5,7 @@ import {getDbClient} from "@/server/database/async-storage";
 import {resolvePagination} from "@/server/database/pagination";
 import {followers, user, userMediaSettings} from "@/server/database/schema";
 import {and, asc, count, desc, eq, getTableColumns, like, sql} from "drizzle-orm";
-import {type Actor, communityProfileVisibilityCondition} from "@/server/authorization";
+import {type Actor, profileVisibilityCondition} from "@/server/authorization";
 import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import type {MediaCommunityActivityStats, UserFollowsMediaData} from "@/shared/types/user-media.types";
 
@@ -28,7 +28,7 @@ export const createMediaCommunityReads = <TDef extends AnyServerMediaDefinition>
 
             const conditions = and(
                 eq(listTable.mediaId, mediaId),
-                communityProfileVisibilityCondition(actor),
+                profileVisibilityCondition(actor),
                 search.search ? like(user.name, `%${search.search}%`) : undefined,
             );
 

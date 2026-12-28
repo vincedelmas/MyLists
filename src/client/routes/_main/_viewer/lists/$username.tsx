@@ -59,9 +59,6 @@ function ListsPage() {
     const viewsQuery = useSuspenseQuery(viewsQueryOptions);
     const collectionsQuery = useSuspenseQuery(collectionsQueryOptions);
 
-    if (viewsQuery.isError) throw viewsQuery.error;
-    if (collectionsQuery.isError) throw collectionsQuery.error;
-
     const collections = collectionsQuery.data;
     const query = filters.search?.trim().toLocaleLowerCase() ?? "";
     const { presets, views, isOwner, canReadTracking, activeMediaTypes } = viewsQuery.data;

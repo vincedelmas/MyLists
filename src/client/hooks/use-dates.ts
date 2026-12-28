@@ -32,7 +32,6 @@ export const useCurrentDate = () => {
     return useSyncExternalStore(
         subscribeToCurrentDate,
         () => toDateInputValue(new Date()),
-        () => toDateInputValue(new Date())
     );
 };
 

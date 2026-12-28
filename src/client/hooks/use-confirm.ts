@@ -122,7 +122,7 @@ export const useConfirm = () => {
 
 
 export function useConfirmState() {
-    const currentState = useSyncExternalStore(subscribe, () => state, () => initialState);
+    const currentState = useSyncExternalStore(subscribe, () => state);
 
     return {
         ...currentState,

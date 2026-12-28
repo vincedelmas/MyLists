@@ -15,7 +15,6 @@ import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 
 export const Route = createFileRoute("/_main/_public/reset-password")({
     validateSearch: tokenSchema,
-    loaderDeps: ({ search }) => ({ search }),
     component: ResetPasswordPage,
     errorComponent: ({ error }) => {
         if (!(error instanceof SearchParamError)) {

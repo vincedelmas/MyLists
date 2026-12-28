@@ -1,5 +1,4 @@
 import {useRef, useState} from "react";
-import {cva} from "class-variance-authority";
 import {useAuth} from "@/client/hooks/use-auth";
 import {toast} from "@/client/components/ui/toast";
 import {Badge} from "@/client/components/ui/badge";
@@ -43,10 +42,9 @@ import {
 } from "lucide-react";
 
 
-const navStyle = cva("inline-flex items-center justify-center rounded-md px-4 text-sm " +
+const navStyle = "inline-flex items-center justify-center rounded-md px-4 text-sm " +
     "font-medium hover:text-brand outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none " +
-    "disabled:opacity-50"
-)
+    "disabled:opacity-50";
 
 
 const mobileNavStyle = "flex min-h-24 flex-col justify-center items-center gap-2 rounded-xl p-3 text-muted-foreground outline-none " +
@@ -118,7 +116,7 @@ export const Navbar = () => {
 
                     <div className="flex items-center gap-1 max-lg:hidden">
                         <DropdownMenu>
-                            <DropdownMenuTrigger className={navStyle()}>
+                            <DropdownMenuTrigger className={navStyle}>
                                 Community
                                 <ChevronDown className="ml-2 size-3 opacity-70"/>
                             </DropdownMenuTrigger>
@@ -146,11 +144,11 @@ export const Navbar = () => {
                             </DropdownMenuContent>
                         </DropdownMenu>
 
-                        <Link to="/platform-stats" className={navStyle()} activeProps={{ className: "text-brand" }}>
+                        <Link to="/platform-stats" className={navStyle} activeProps={{ className: "text-brand" }}>
                             Stats
                         </Link>
 
-                        <Link to="/trends" className={navStyle()} activeProps={{ className: "text-brand" }}>
+                        <Link to="/trends" className={navStyle} activeProps={{ className: "text-brand" }}>
                             Trends
                         </Link>
                     </div>
@@ -170,7 +168,7 @@ export const Navbar = () => {
                             <>
                                 <MyMediaMenu
                                     username={currentUser.name}
-                                    triggerClassName={navStyle()}
+                                    triggerClassName={navStyle}
                                     settings={currentUser.settings}
                                 />
 

@@ -33,12 +33,10 @@ export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$
         userListHeaderQueryOptions: userListHeaderOption(mediaType, username),
     }),
     loader: async ({ context }) => {
-        const [, mediaList] = await Promise.all([
+        await Promise.all([
             context.queryClient.query({ ...context.userListHeaderQueryOptions, staleTime: "static" }),
             context.queryClient.query({ ...context.mediaListQueryOptions, staleTime: "static" }),
         ]);
-
-        return mediaList;
     },
     component: TrackingListPage,
     head: ({ params: { username, mediaType } }) => ({

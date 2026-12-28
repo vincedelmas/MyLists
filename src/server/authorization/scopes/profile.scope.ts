@@ -5,7 +5,7 @@ import {PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
 import {Actor, hasRequiredRole} from "@/server/authorization/utils";
 
 
-const actorAwareProfileVisibilityCondition = (actor: Actor) => {
+export const profileVisibilityCondition = (actor: Actor) => {
     if (actor.kind === "anonymous") return eq(user.privacy, PrivacyType.PUBLIC);
     if (hasRequiredRole(actor, RoleType.ADMIN)) return sql<boolean>`1 = 1`;
 
@@ -21,9 +21,3 @@ const actorAwareProfileVisibilityCondition = (actor: Actor) => {
         and(eq(user.privacy, PrivacyType.PRIVATE), inArray(user.id, followedByVisitor)),
     );
 };
-
-
-export const communityProfileVisibilityCondition = actorAwareProfileVisibilityCondition;
-
-
-export const followFeedProfileVisibilityCondition = actorAwareProfileVisibilityCondition;

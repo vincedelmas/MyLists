@@ -18,7 +18,6 @@ export const useDismissedNotice = (storageKey: string) => {
     const isDismissed = useSyncExternalStore(
         subscribe,
         () => !storageKey || localStorage.getItem(storageKey) === "dismissed",
-        () => true,
     );
 
     const dismiss = () => {

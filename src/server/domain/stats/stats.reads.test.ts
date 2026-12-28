@@ -128,13 +128,13 @@ describe("precomputed media statistics", () => {
 
         const viewerOnPage = statsReads.queryHallOfFameData({ sorting: "rare", perPage: 1 }, 3);
         expect(viewerOnPage.rankedUsers.map(({ id }) => id)).toEqual([3]);
-        expect(viewerOnPage.currentUserRankData).toMatchObject({ id: 3, rareRank: 1 });
+        expect(viewerOnPage.currentUserRankData).toMatchObject({ id: 3, rank: 1 });
         const viewerOffPage = statsReads.queryHallOfFameData({ sorting: "rare", page: 2, perPage: 1 }, 2);
         expect(viewerOffPage.rankedUsers.map(({ id }) => id)).toEqual([1]);
-        expect(viewerOffPage.currentUserRankData).toMatchObject({ id: 2, rareRank: 3 });
+        expect(viewerOffPage.currentUserRankData).toMatchObject({ id: 2, rank: 3 });
         const filteredViewer = statsReads.queryHallOfFameData({ sorting: "rare", search: "duration-user-1" }, 2);
         expect(filteredViewer.rankedUsers.map(({ id }) => id)).toEqual([1]);
-        expect(filteredViewer.currentUserRankData).toMatchObject({ id: 2, rareRank: 3 });
+        expect(filteredViewer.currentUserRankData).toMatchObject({ id: 2, rank: 3 });
         const emptyPage = statsReads.queryHallOfFameData({ page: 99 }, 2);
         expect(emptyPage.rankedUsers).toEqual([]);
         expect(emptyPage.currentUserRankData?.id).toBe(2);

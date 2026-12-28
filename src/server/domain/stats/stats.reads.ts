@@ -302,12 +302,6 @@ export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) 
         if (id === userId) currentUserEntry = entry;
     }
 
-    const rankSelectionColName = sorting === "normalized"
-        ? "totalRank"
-        : sorting === "profile"
-            ? "totalRankTime"
-            : `${sorting}Rank`;
-
     const compareBySort = (a: UserEntry, b: UserEntry) => {
         if (sorting === "normalized") return (b.totalScore - a.totalScore) || (a.id - b.id);
         if (sorting === "profile") return (b.totalTime - a.totalTime) || (a.id - b.id);
@@ -341,6 +335,7 @@ export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) 
     const rankedUsers = pageItems.map(({ entry, rank }) => {
         const ach = pageAchievementCounts.get(entry.id);
         return {
+            rank,
             id: entry.id,
             name: entry.name,
             image: entry.image === null ? null : getImageUrl("profile-covers", entry.image),
@@ -349,25 +344,12 @@ export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) 
             rareUnlocked: ach?.rareUnlocked ?? 0,
             totalUnlocked: ach?.totalUnlocked ?? 0,
             ultraRareUnlocked: ach?.ultraRareUnlocked ?? 0,
-            [rankSelectionColName]: rank,
-        } as Record<string, unknown> & {
-            id: number;
-            name: string;
-            image: string | null;
-            privacy: PrivacyType;
-            totalTime: number;
-            rareUnlocked: number;
-            totalUnlocked: number;
-            ultraRareUnlocked: number;
         };
     });
 
-    let currentUserRankData: Record<string, number> | undefined;
+    let currentUserRankData: { id: number; rank: number; byMediaType: Map<MediaType, number> } | undefined;
     if (currentUserEntry) {
-        const ranks: Record<string, number> = {
-            id: currentUserEntry.id,
-            [rankSelectionColName]: currentUserSortedRank,
-        };
+        const byMediaType = new Map<MediaType, number>();
         for (const mt of mediaTypes) {
             const myScore = currentUserEntry.scores[mt];
             const myId = currentUserEntry.id;
@@ -379,9 +361,13 @@ export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) 
                     rank++;
                 }
             }
-            ranks[`${mt}Rank`] = rank;
+            byMediaType.set(mt, rank);
         }
-        currentUserRankData = ranks;
+        currentUserRankData = {
+            id: currentUserEntry.id,
+            rank: currentUserSortedRank,
+            byMediaType,
+        };
     }
 
     const userSettingsMap = new Map<number, { mediaType: MediaType; active: boolean; timeSpent: number }[]>();
@@ -405,7 +391,6 @@ export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) 
         rankedUsers,
         userSettingsMap,
         mediaTypeCountMap,
-        rankSelectionColName,
         currentUserActiveSettings,
         currentUserRankData,
         page, pages, total,
@@ -421,14 +406,13 @@ export const userHallOfFameData = (filters: HallOfFameSearch, userId?: number) =
         currentUserActiveSettings,
         rankedUsers,
         userSettingsMap,
-        rankSelectionColName,
         page, pages, total,
     } = queryHallOfFameData(filters, userId);
 
     const userRanks = [];
     for (const mediaType of mediaTypes) {
         let percent: number | null = null;
-        const rank = currentUserRankData?.[`${mediaType}Rank`] ?? null;
+        const rank = currentUserRankData?.byMediaType.get(mediaType) ?? null;
         const mtCount = mediaTypeCountMap.get(mediaType) ?? 0;
         const active = currentUserActiveSettings.has(mediaType);
 
@@ -451,16 +435,8 @@ export const userHallOfFameData = (filters: HallOfFameSearch, userId?: number) =
     }
 
     const items = rankedUsers.map((row) => ({
-        id: row.id,
-        name: row.name,
-        image: row.image,
-        privacy: row.privacy,
-        totalTime: row.totalTime,
-        rareUnlocked: row.rareUnlocked,
-        totalUnlocked: row.totalUnlocked,
-        ultraRareUnlocked: row.ultraRareUnlocked,
+        ...row,
         settings: userSettingsMap.get(row.id) ?? [],
-        rank: row[rankSelectionColName as keyof typeof row] as number,
     }));
 
     return { items, page, pages, total, userRanks };

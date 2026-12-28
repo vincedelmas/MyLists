@@ -29,7 +29,6 @@
         "types": [
             "bun"
         ],
-        "strictNullChecks": true,
         "forceConsistentCasingInFileNames": true,
         "paths": {
             "@/*": [

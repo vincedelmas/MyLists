@@ -1,5 +1,4 @@
-import React from "react";
-import {Link} from "@tanstack/react-router";
+import {Link, useRouter} from "@tanstack/react-router";
 import {ArrowLeft, Home, SearchX} from "lucide-react";
 import {Button, buttonVariants} from "@/client/components/ui/button";
 import {ErrorPageLayout} from "@/client/components/general/ErrorPageLayout";
@@ -8,6 +7,7 @@ import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTit
 
 
 export function NotFound() {
+    const router = useRouter();
     useClientAchievement("secret_not_found");
 
     return (
@@ -68,7 +68,7 @@ export function NotFound() {
                             <Home data-icon="inline-start"/>
                             Back to MyLists
                         </Link>
-                        <Button size="lg" variant="outline" onClick={() => window.history.back()}>
+                        <Button size="lg" variant="outline" onClick={() => router.history.back()}>
                             <ArrowLeft data-icon="inline-start"/>
                             Go back
                         </Button>

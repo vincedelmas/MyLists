@@ -163,7 +163,7 @@ const subscribeSoundMuted = (listener: () => void) => {
 
 
 export const useAchievementSoundMuted = () => {
-    return useSyncExternalStore(subscribeSoundMuted, isAchievementSoundMuted, () => true);
+    return useSyncExternalStore(subscribeSoundMuted, isAchievementSoundMuted);
 };
 
 

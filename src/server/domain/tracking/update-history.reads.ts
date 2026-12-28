@@ -3,7 +3,7 @@ import {paginate} from "@/server/database/pagination";
 import {getDbClient} from "@/server/database/async-storage";
 import type {SimpleSearch} from "@/shared/schemas/common.schema";
 import {MediaType, SocialState, UpdateType} from "@/shared/utils/enums";
-import {Actor, followFeedProfileVisibilityCondition} from "@/server/authorization";
+import {Actor, profileVisibilityCondition} from "@/server/authorization";
 import {followers, user, userMediaSettings, userMediaUpdate} from "@/server/database/schema";
 import {and, count, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, SQL, sql} from "drizzle-orm";
 
@@ -132,7 +132,7 @@ export const getFollowsUpdates = (profileOwnerId: number, actor: Actor, limit = 
         .innerJoin(userMediaSettings, activeMediaSettingsJoin)
         .where(and(
             inArray(userMediaUpdate.userId, followedByB),
-            followFeedProfileVisibilityCondition(actor),
+            profileVisibilityCondition(actor),
         ))
         .orderBy(desc(userMediaUpdate.timestamp), desc(userMediaUpdate.id))
         .limit(limit)

@@ -24,12 +24,7 @@ import {Command, CommandDialog, CommandGroup, CommandInput, CommandItem, Command
 
 
 const DOUBLE_SHIFT_WINDOW_MS = 350;
-
-
-const isMacPlatform = () => {
-    if (typeof navigator === "undefined") return false;
-    return /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
-};
+const SHORTCUT_LABEL = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
 
 export const CommandPalette = () => {
@@ -41,7 +36,6 @@ export const CommandPalette = () => {
     const isJumping = useRef(false);
     const [query, setQuery] = useState("");
     const [open, setOpen] = useState(false);
-    const [shortcutLabel] = useState(() => (isMacPlatform() ? "⌘K" : "Ctrl K"));
 
     const trimmedQuery = query.trim();
     const debouncedQuery = useDebounce(trimmedQuery, 150);
@@ -181,7 +175,7 @@ export const CommandPalette = () => {
                             size="icon-sm"
                             variant="hover"
                             className="mr-1"
-                            aria-label={`Quick Jump (${shortcutLabel} or double Shift)`}
+                            aria-label={`Quick Jump (${SHORTCUT_LABEL} or double Shift)`}
                             onClick={() => setPaletteOpen(true, "button")}
                         />
                     }
@@ -191,7 +185,7 @@ export const CommandPalette = () => {
                 <TooltipContent side="bottom" variant="popover">
                     <span>Quick jump</span>
                     <kbd data-slot="kbd" className="bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium">
-                        {shortcutLabel}
+                        {SHORTCUT_LABEL}
                     </kbd>
                     <kbd data-slot="kbd" className="bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium">
                         2× Shift

@@ -116,38 +116,15 @@ export const addGuess = (userId: number, guess: string) => {
             getDbClient()
                 .update(mediadleStats)
                 .set({
-                    totalPlayed: sql`CASE
-                        WHEN ${isCompleted} THEN ${mediadleStats.totalPlayed} + 1
-                        ELSE ${mediadleStats.totalPlayed}
-                    END`,
-                    totalWon: sql`CASE
-                        WHEN ${correct} THEN ${mediadleStats.totalWon} + 1
-                        ELSE ${mediadleStats.totalWon}
-                    END`,
-                    streak: sql`CASE
-                        WHEN ${isCompleted} THEN
-                            CASE
-                                WHEN ${correct} THEN ${mediadleStats.streak} + 1
-                                ELSE 0
-                            END
-                        ELSE ${mediadleStats.streak}
-                    END`,
-                    bestStreak: sql`CASE
-                        WHEN ${isCompleted} AND ${correct} AND ${mediadleStats.streak} + 1 > ${mediadleStats.bestStreak}
-                        THEN ${mediadleStats.streak} + 1
-                        ELSE
-                            CASE
-                                WHEN ${mediadleStats.bestStreak} > ${mediadleStats.streak} THEN ${mediadleStats.bestStreak}
-                                ELSE ${mediadleStats.streak}
-                            END
-                    END`,
+                    totalPlayed: sql`${mediadleStats.totalPlayed} + 1`,
+                    totalWon: correct ? sql`${mediadleStats.totalWon} + 1` : mediadleStats.totalWon,
+                    streak: correct ? sql`${mediadleStats.streak} + 1` : 0,
+                    bestStreak: correct
+                        ? sql`MAX(${mediadleStats.bestStreak}, ${mediadleStats.streak} + 1)`
+                        : sql`MAX(${mediadleStats.bestStreak}, ${mediadleStats.streak})`,
                     averageAttempts: sql`CASE
-                        WHEN ${isCompleted} THEN
-                            CASE
-                                WHEN ${mediadleStats.totalPlayed} = 0 THEN ${attempts}
-                                ELSE ((${mediadleStats.averageAttempts} * ${mediadleStats.totalPlayed} + ${attempts}) / (${mediadleStats.totalPlayed} + 1))
-                            END
-                        ELSE ${mediadleStats.averageAttempts}
+                        WHEN ${mediadleStats.totalPlayed} = 0 THEN ${attempts}
+                        ELSE ((${mediadleStats.averageAttempts} * ${mediadleStats.totalPlayed} + ${attempts}) / (${mediadleStats.totalPlayed} + 1))
                     END`,
                 })
                 .where(eq(mediadleStats.id, stats.id))

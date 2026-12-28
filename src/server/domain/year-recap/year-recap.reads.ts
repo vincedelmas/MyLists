@@ -4,22 +4,16 @@ import {zeroPad} from "@/shared/utils/formatting/number";
 import {yearRecapRelease} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {getYearRecapReleaseStatus} from "@/server/domain/year-recap/release-status";
-import {resolveMonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
-import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
+import * as monthlyActivityReads from "@/server/domain/tracking/monthly-activity.reads";
+import {getMediaModule, resolveMonthlyActivityMedia} from "@/server/domain/media/media.registries";
 import {YEAR_RECAP_FIRST_YEAR, type YearRecapReleaseMode, type YearRecapTitle} from "@/shared/types/year-recap.types";
 
 
 type YearRecapOptions = {
     isAvailable: boolean;
     mediaType?: MediaType;
-};
-
-
-const monthlyActivityRegistry = {
-    get: (mediaType: MediaType) => getMediaModule(mediaType).monthlyActivity,
 };
 
 
@@ -65,9 +59,9 @@ export const getYearRecap = (userId: number, year: number, { mediaType, isAvaila
         throw rpcErrors.BAD_REQUEST({ message: `${year} recap is not available yet` });
     }
 
-    const activities = MonthlyActivityRepository.getYearRecapActivities(userId, year, mediaType);
-    const availableMediaTypes = MonthlyActivityRepository.getYearRecapMediaTypes(userId, year);
-    const mediaDetailsByType = resolveMonthlyActivityMedia(activities, monthlyActivityRegistry, userId);
+    const activities = monthlyActivityReads.getYearRecapActivities(userId, year, mediaType);
+    const availableMediaTypes = monthlyActivityReads.getYearRecapMediaTypes(userId, year);
+    const mediaDetailsByType = resolveMonthlyActivityMedia(activities, userId);
     const monthRecords = new Map(Array.from({ length: 12 }, (_, index): [string, { hours: number; titleCount: number; month: string; titleIds: Set<string> }] => {
         const monthBucket = `${year}-${zeroPad(index + 1)}`;
         return [monthBucket, { hours: 0, titleCount: 0, month: monthBucket, titleIds: new Set<string>() }];

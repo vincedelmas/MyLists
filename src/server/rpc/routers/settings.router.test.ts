@@ -22,9 +22,6 @@ vi.mock("@/server/core/auth/auth", () => ({
 vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/server/core/container", () => ({
-    getContainer: () => ({}),
-}));
 vi.mock("@/server/domain/account/account.reads", () => ({
     getAccountSecurity: mocks.getAccountSecurity,
 }));
@@ -37,7 +34,6 @@ vi.mock("@/server/core/auth/admin-auth", () => ({
     isAdminAuthenticated: vi.fn(),
 }));
 vi.mock("@/server/core/images/image-saver", () => ({ saveUploadedImage: vi.fn() }));
-vi.mock("@/server/database/async-storage", () => ({ withTransaction: vi.fn() }));
 
 
 const { settingsRouter } = await import("@/server/rpc/routers/settings.router");

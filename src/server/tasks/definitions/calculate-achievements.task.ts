@@ -1,8 +1,9 @@
 import * as z from "zod";
-import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
 import {AchievementCategory} from "@/shared/utils/enums";
+import {getCacheManager} from "@/server/core/cache/cache-manager";
 import {getPlatformStatsCacheKey} from "@/server/core/cache/cache-keys";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 
 
 export const calculateAchievementsTask = defineTask({
@@ -12,29 +13,26 @@ export const calculateAchievementsTask = defineTask({
         categories: z.array(z.enum(AchievementCategory)).optional().describe("Categories to calculate (all if omitted)"),
     }),
     handler: async (ctx, input) => {
-        const container = getContainer();
-        const achievementsService = container.services.achievements;
-
         await ctx.step("seed-achievements", async () => {
-            const seededCount = achievementsService.seedAllAchievements();
+            const seededCount = achievementService.seedAllAchievements();
             ctx.metric("achievements.seeded", seededCount);
         });
 
         const categoriesToProcess = input.categories && input.categories.length > 0
             ? input.categories
-            : achievementsService.getAllCatalogCategories();
+            : achievementService.getAllCatalogCategories();
 
         for (const category of categoriesToProcess) {
             await ctx.step(`calculate-${category}`, async () => {
-                const { processed, total } = achievementsService.calculateCategory(category);
+                const { processed, total } = achievementService.calculateCategory(category);
                 ctx.metric(`${category}.total`, total);
                 ctx.metric(`${category}.processed`, processed);
             });
         }
 
         await ctx.step("calculate-rarity", async () => {
-            achievementsService.calculateAllAchievementsRarity();
-            await container.cacheManager.del(getPlatformStatsCacheKey("overview"));
+            achievementService.calculateAllAchievementsRarity();
+            await getCacheManager().del(getPlatformStatsCacheKey("overview"));
         });
     },
 });

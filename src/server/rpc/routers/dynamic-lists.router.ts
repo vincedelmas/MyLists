@@ -1,6 +1,7 @@
 import {strictIdSchema} from "@/shared/schemas/common.schema";
 import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
 import {
     dynamicListDetailsSchema,
@@ -68,9 +69,9 @@ export const dynamicListsRouter = {
 
     create: mediaWriteProcedure
         .input(dynamicListSpecSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             const created = dynamicListMutations.create(currentUser.id, input);
-            const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "dynamic-list");
+            const unlockedAchievements = await achievementService.evaluateTriggers(currentUser.id, "dynamic-list");
 
             return { ...created, unlockedAchievements };
         }),

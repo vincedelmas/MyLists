@@ -6,6 +6,7 @@ import * as accountReads from "@/server/domain/account/account.reads";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import * as socialMutations from "@/server/domain/social/social.mutations";
 import * as notificationReads from "@/server/domain/notifications/notifications.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as tasteSimilarityService from "@/server/domain/social/taste-similarity.service";
 import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 import {notificationSchema, respondToFollowRequestSchema, tasteMatchesSearchSchema} from "@/shared/schemas/social.schema";
@@ -14,7 +15,7 @@ import {notificationSchema, respondToFollowRequestSchema, tasteMatchesSearchSche
 export const socialRouter = {
     follow: authedProcedure
         .input(strictIdSchema)
-        .handler(async ({ input: { id: targetUserId }, context: { container, currentUser }, errors }) => {
+        .handler(async ({ input: { id: targetUserId }, context: { currentUser }, errors }) => {
             if (currentUser.id === targetUserId) {
                 throw errors.BAD_REQUEST({ message: "You cannot follow yourself ;)" });
             }
@@ -24,7 +25,7 @@ export const socialRouter = {
 
             const status = socialMutations.follow(currentUser.id, targetUserId, targetUser.privacy === PrivacyType.PRIVATE);
             const unlockedAchievements = status === SocialState.ACCEPTED
-                ? await container.services.achievements.evaluateTriggers(currentUser.id, "follow")
+                ? await achievementService.evaluateTriggers(currentUser.id, "follow")
                 : [];
 
             return { status, unlockedAchievements };
@@ -42,14 +43,14 @@ export const socialRouter = {
 
     respondToFollowRequest: authedProcedure
         .input(respondToFollowRequestSchema)
-        .handler(async ({ input: { followerId, action }, context: { container, currentUser }, errors }) => {
+        .handler(async ({ input: { followerId, action }, context: { currentUser }, errors }) => {
             if (currentUser.id === followerId) {
                 throw errors.BAD_REQUEST({ message: "You cannot do that ;)" });
             }
 
             if (action === "accept") {
                 socialMutations.acceptFollowRequest(followerId, currentUser.id);
-                await container.services.achievements.evaluateTriggers(followerId, "follow");
+                await achievementService.evaluateTriggers(followerId, "follow");
             }
             else {
                 socialMutations.declineFollowRequest(followerId, currentUser.id);

@@ -61,7 +61,10 @@ export const updateUserLastSeen = async (userId: number, cacheManager: CacheMana
 };
 
 
-export const updateUserSettings = (userId: number, payload: Partial<typeof user.$inferInsert>) => {
+export type UserSettingsUpdate = Partial<typeof user.$inferInsert>;
+
+
+export const updateUserSettings = (userId: number, payload: UserSettingsUpdate) => {
     getDbClient()
         .update(user)
         .set(payload)

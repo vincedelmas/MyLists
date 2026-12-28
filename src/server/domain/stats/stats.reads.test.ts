@@ -5,20 +5,12 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
-import {StatsService} from "@/server/domain/stats/stats.service";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
+import * as statsReads from "@/server/domain/stats/stats.reads";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {withTransaction} from "@/server/database/async-storage";
-import {createMoviesService} from "@/server/domain/media/movies/movies.service";
-import {createMoviesRepository} from "@/server/domain/media/movies/movies.repository";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {createMoviesStatistics} from "@/server/domain/media/movies/movies.statistics";
-import {MediaTrackingService} from "@/server/domain/tracking/media-tracking.service";
-import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
-import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
-import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
-import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthly-activity";
-
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
-import type {MediaMonthlyActivityRegistry, MediaServiceRegistry, MediaStatsRegistry} from "@/server/domain/media/media.registries";
+import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -31,10 +23,6 @@ vi.mock("@/server/database/db", () => ({
 
 describe("precomputed media statistics", () => {
     let sqlite: Database;
-    let repository: ReturnType<typeof createMoviesRepository>;
-    let service: ReturnType<typeof createMoviesService>;
-    let tracking: MediaTrackingService;
-    let statsService: StatsService;
     const action = { userId: 1, mediaId: 1, mediaType: MediaType.MOVIES };
 
     const settingsFor = (userId = 1) => dbContext.db.select().from(schema.userMediaSettings).where(and(
@@ -68,25 +56,12 @@ describe("precomputed media statistics", () => {
             { id: 1, apiId: 1, name: "Corrected movie", duration: 90, imageCover: "movie.jpg" },
             { id: 2, apiId: 2, name: "Other movie", duration: 60, imageCover: "other.jpg" },
         ]).run();
-
-        repository = createMoviesRepository();
-        service = createMoviesService(repository);
-        const monthlyActivity = createMediaMonthlyActivity({ definition: moviesServerDefinition, repository });
-        const activityService = new MonthlyActivityService(MonthlyActivityRepository, { get: () => monthlyActivity } as MediaMonthlyActivityRegistry);
-        statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, {
-            get: () => ({ computeTotalTags: () => 0 }),
-        } as unknown as MediaStatsRegistry);
-        tracking = new MediaTrackingService(
-            statsService,
-            activityService,
-            { get: () => service } as MediaServiceRegistry,
-        );
     });
 
     afterEach(() => sqlite.close());
 
     it("ranks visible achievement totals and rarity counts before filtering and pagination", () => {
-        const empty = statsService.userHallOfFameData({ sorting: "achievements" });
+        const empty = statsReads.userHallOfFameData({ sorting: "achievements" });
         expect(empty.items).toHaveLength(3);
         expect(empty.items).toEqual(expect.arrayContaining([1, 2, 3].map(id => expect.objectContaining({
             id, totalUnlocked: 0, rareUnlocked: 0, ultraRareUnlocked: 0,
@@ -134,52 +109,52 @@ describe("precomputed media statistics", () => {
         )).run();
         dbContext.db.insert(schema.userAchievement).values({ userId: 1, achievementId: 9 }).run();
 
-        const totals = statsService.userHallOfFameData({ sorting: "achievements" });
+        const totals = statsReads.userHallOfFameData({ sorting: "achievements" });
         expect(totals.items.map(({ id }) => id)).toEqual([1, 3, 2]);
         expect(totals.items).toMatchObject([
             { id: 1, rank: 1, totalUnlocked: 6, rareUnlocked: 2, ultraRareUnlocked: 0, totalTime: 900 },
             { id: 3, rank: 2, totalUnlocked: 3, rareUnlocked: 3, ultraRareUnlocked: 2, privacy: "private" },
             { id: 2, rank: 3, totalUnlocked: 2, rareUnlocked: 2, ultraRareUnlocked: 2 },
         ]);
-        const rare = statsService.userHallOfFameData({ sorting: "rare" });
+        const rare = statsReads.userHallOfFameData({ sorting: "rare" });
         expect(rare.items.map(({ id }) => id)).toEqual([3, 1, 2]);
-        const ultra = statsService.userHallOfFameData({ sorting: "ultra" });
+        const ultra = statsReads.userHallOfFameData({ sorting: "ultra" });
         expect(ultra.items.map(({ id }) => id)).toEqual([3, 2, 1]);
 
-        const page = statsService.userHallOfFameData({ sorting: "rare", page: 2, perPage: 1 });
+        const page = statsReads.userHallOfFameData({ sorting: "rare", page: 2, perPage: 1 });
         expect(page).toMatchObject({ page: 2, pages: 3, total: 3, items: [{ id: 1, rank: 2 }] });
-        const searched = statsService.userHallOfFameData({ sorting: "rare", search: "duration-user-2" });
+        const searched = statsReads.userHallOfFameData({ sorting: "rare", search: "duration-user-2" });
         expect(searched).toMatchObject({ total: 1, items: [{ id: 2, rank: 3 }] });
 
-        const viewerOnPage = StatsRepository.userHallOfFameData({ sorting: "rare", perPage: 1 }, 3);
+        const viewerOnPage = statsReads.queryHallOfFameData({ sorting: "rare", perPage: 1 }, 3);
         expect(viewerOnPage.rankedUsers.map(({ id }) => id)).toEqual([3]);
         expect(viewerOnPage.currentUserRankData).toMatchObject({ id: 3, rareRank: 1 });
-        const viewerOffPage = StatsRepository.userHallOfFameData({ sorting: "rare", page: 2, perPage: 1 }, 2);
+        const viewerOffPage = statsReads.queryHallOfFameData({ sorting: "rare", page: 2, perPage: 1 }, 2);
         expect(viewerOffPage.rankedUsers.map(({ id }) => id)).toEqual([1]);
         expect(viewerOffPage.currentUserRankData).toMatchObject({ id: 2, rareRank: 3 });
-        const filteredViewer = StatsRepository.userHallOfFameData({ sorting: "rare", search: "duration-user-1" }, 2);
+        const filteredViewer = statsReads.queryHallOfFameData({ sorting: "rare", search: "duration-user-1" }, 2);
         expect(filteredViewer.rankedUsers.map(({ id }) => id)).toEqual([1]);
         expect(filteredViewer.currentUserRankData).toMatchObject({ id: 2, rareRank: 3 });
-        const emptyPage = StatsRepository.userHallOfFameData({ page: 99 }, 2);
+        const emptyPage = statsReads.queryHallOfFameData({ page: 99 }, 2);
         expect(emptyPage.rankedUsers).toEqual([]);
         expect(emptyPage.currentUserRankData?.id).toBe(2);
     });
 
-it("clamps time until maintenance without changing other users or media types", async () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
-        tracking.addMediaToList({ ...action, mediaId: 2, status: Status.COMPLETED });
-        tracking.updateUserMedia({ ...action, mediaId: 2, payload: { type: UpdateType.REDO, redo: 2 } });
-        tracking.addMediaToList({ ...action, userId: 2, status: Status.COMPLETED });
-        tracking.addMediaToList({ ...action, userId: 3, status: Status.PLANNED });
+    it("clamps time until maintenance without changing other users or media types", async () => {
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.addMediaToList({ ...action, mediaId: 2, status: Status.COMPLETED });
+        mediaTrackingService.updateUserMedia({ ...action, mediaId: 2, payload: { type: UpdateType.REDO, redo: 2 } });
+        mediaTrackingService.addMediaToList({ ...action, userId: 2, status: Status.COMPLETED });
+        mediaTrackingService.addMediaToList({ ...action, userId: 3, status: Status.PLANNED });
         dbContext.db.insert(schema.userMediaSettings).values({
             userId: 1, mediaType: MediaType.BOOKS, active: true, timeSpent: 170,
         }).run();
         const beforeOtherUser = settingsFor(2);
 
-        await service.updateMediaEditableFields(1, { duration: 360 });
+        await getMediaModule(MediaType.MOVIES).service.updateMediaEditableFields(1, { duration: 360 });
         expect(settingsFor().timeSpent).toBe(270);
 
-        tracking.removeMediaFromList(action);
+        mediaTrackingService.removeMediaFromList(action);
 
         expect(settingsFor()).toMatchObject({ timeSpent: 0, totalEntries: 1, totalSpecific: 3, totalRedo: 2 });
         expect(settingsFor(2)).toEqual(beforeOtherUser);
@@ -191,7 +166,7 @@ it("clamps time until maintenance without changing other users or media types", 
         });
 
         const beforeHistory = snapshot().statsHistory;
-        withTransaction(() => StatsRepository.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats()));
+        withTransaction(() => statsMutations.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats()));
 
         expect(settingsFor().timeSpent).toBe(180);
         expect(snapshot().statsHistory).toEqual(beforeHistory);
@@ -211,76 +186,76 @@ it("clamps time until maintenance without changing other users or media types", 
             statusCounts: { [Status.IN_PROGRESS]: 1, [Status.ON_HOLD]: 2 } as Record<Status, number>,
         }).run();
 
-        const perMedia = statsService.userPerMediaSummaryStats(1);
+        const perMedia = statsReads.userPerMediaSummaryStats(1);
         expect(perMedia.find(item => item.mediaType === MediaType.MOVIES)).toMatchObject({ totalEntries: 4 });
         expect(perMedia.find(item => item.mediaType === MediaType.BOOKS)).toMatchObject({ totalEntries: 3 });
-        expect(statsService.userPreComputedStatsSummary(1)).toMatchObject({ totalEntries: 7, totalEntriesNoPlan: 5, percentRated: 40 });
+        expect(statsReads.userPreComputedStatsSummary(1)).toMatchObject({ totalEntries: 7, totalEntriesNoPlan: 5, percentRated: 40 });
 
-        const platform = statsService.platformAdvancedStatsSummary();
+        const platform = statsReads.platformAdvancedStatsSummary();
         expect(platform).toMatchObject({ totalEntries: 10, totalEntriesNoPlan: 7, totalRated: 4 });
         expect(platform.percentRated).toBeCloseTo(400 / 7);
         expect(platform.mediaBreakdown.find(item => item.mediaType === MediaType.MOVIES)).toMatchObject({ totalEntries: 7, ratingCoverage: 75 });
         expect(platform.mediaBreakdown.find(item => item.mediaType === MediaType.BOOKS)).toMatchObject({ totalEntries: 3 });
-        expect(statsService.userPreComputedStatsSummary(99)).toMatchObject({ totalEntries: 0, totalEntriesNoPlan: 0, percentRated: null });
+        expect(statsReads.userPreComputedStatsSummary(99)).toMatchObject({ totalEntries: 0, totalEntriesNoPlan: 0, percentRated: null });
 
         dbContext.db.update(schema.userMediaSettings).set({
             entriesRated: 0, sumEntriesRated: 0, statusCounts: { [Status.PLANNED]: 3 } as Record<Status, number>,
         }).where(eq(schema.userMediaSettings.userId, 3)).run();
-        expect(statsService.userPreComputedStatsSummary(3)).toMatchObject({ totalEntries: 3, totalEntriesNoPlan: 0, percentRated: null });
+        expect(statsReads.userPreComputedStatsSummary(3)).toMatchObject({ totalEntries: 3, totalEntriesNoPlan: 0, percentRated: null });
     });
 
     it("keeps rating coverage undefined when a rated title is moved back to planned", () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.RATING, rating: 8 } });
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.PLANNED } });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.RATING, rating: 8 } });
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.PLANNED } });
 
         expect(settingsFor()).toMatchObject({ totalEntries: 1, entriesRated: 1, statusCounts: { [Status.PLANNED]: 1 } });
-        expect(statsService.userPreComputedStatsSummary(1)).toMatchObject({ totalEntriesNoPlan: 0, percentRated: null });
+        expect(statsReads.userPreComputedStatsSummary(1)).toMatchObject({ totalEntriesNoPlan: 0, percentRated: null });
     });
 
     it("calculates the profile average from rating totals, including zero and removed ratings", () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
-        tracking.addMediaToList({ ...action, mediaId: 2, status: Status.COMPLETED });
-        expect(statsService.userPerMediaSummaryStats(1)[0].avgRated).toBeNull();
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.addMediaToList({ ...action, mediaId: 2, status: Status.COMPLETED });
+        expect(statsReads.userPerMediaSummaryStats(1)[0].avgRated).toBeNull();
 
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.RATING, rating: 0 } });
-        expect(statsService.userPerMediaSummaryStats(1)[0].avgRated).toBe(0);
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.RATING, rating: 0 } });
+        expect(statsReads.userPerMediaSummaryStats(1)[0].avgRated).toBe(0);
 
-        tracking.updateUserMedia({ ...action, mediaId: 2, payload: { type: UpdateType.RATING, rating: 8.5 } });
-        expect(statsService.userPerMediaSummaryStats(1)[0].avgRated).toBe(4.25);
+        mediaTrackingService.updateUserMedia({ ...action, mediaId: 2, payload: { type: UpdateType.RATING, rating: 8.5 } });
+        expect(statsReads.userPerMediaSummaryStats(1)[0].avgRated).toBe(4.25);
 
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.RATING, rating: null } });
-        expect(statsService.userPerMediaSummaryStats(1)[0].avgRated).toBe(8.5);
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.RATING, rating: null } });
+        expect(statsReads.userPerMediaSummaryStats(1)[0].avgRated).toBe(8.5);
 
-        withTransaction(() => StatsRepository.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats()));
-        expect(statsService.userPerMediaSummaryStats(1)[0].avgRated).toBe(8.5);
+        withTransaction(() => statsMutations.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats()));
+        expect(statsReads.userPerMediaSummaryStats(1)[0].avgRated).toBe(8.5);
 
-        tracking.removeMediaFromList({ ...action, mediaId: 2 });
-        expect(statsService.userPerMediaSummaryStats(1)[0].avgRated).toBeNull();
+        mediaTrackingService.removeMediaFromList({ ...action, mediaId: 2 });
+        expect(statsReads.userPerMediaSummaryStats(1)[0].avgRated).toBeNull();
     });
 
     it("does not write statistics snapshots when changing existing comment text", () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.COMMENT, comment: "First comment" } });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.COMMENT, comment: "First comment" } });
         const before = snapshot();
 
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.COMMENT, comment: "Edited comment" } });
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.COMMENT, comment: "Edited comment" } });
 
-        expect(repository.findUserMedia(1, 1)?.comment).toBe("Edited comment");
+        expect(getMediaModule(MediaType.MOVIES).repository.findUserMedia(1, 1)?.comment).toBe("Edited comment");
         expect(snapshot().settings).toEqual(before.settings);
         expect(snapshot().statsHistory).toEqual(before.statsHistory);
 
-        withTransaction(() => StatsRepository.updateUserPreComputedStatsWithDelta(1, MediaType.MOVIES, 1, {
+        withTransaction(() => statsMutations.updateUserPreComputedStatsWithDelta(1, MediaType.MOVIES, 1, {
             entriesRated: 0, sumEntriesRated: 0, statusCounts: { [Status.COMPLETED]: 0 },
         }));
         expect(snapshot().statsHistory).toEqual(before.statsHistory);
     });
 
     it("returns finite status percentages after removing the last list entry", () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
-        tracking.removeMediaFromList(action);
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.removeMediaFromList(action);
 
-        expect(statsService.userPerMediaSummaryStats(1)[0]).toMatchObject({
+        expect(statsReads.userPerMediaSummaryStats(1)[0]).toMatchObject({
             noData: true, totalEntries: 0,
             statusList: [{ status: Status.COMPLETED, count: 0, percent: 0 }],
         });
@@ -291,14 +266,14 @@ it("clamps time until maintenance without changing other users or media types", 
             userId: 1, mediaType: MediaType.BOOKS, active: true,
         }).run();
 
-        withTransaction(() => StatsRepository.updateUserPreComputedStatsWithDelta(1, MediaType.BOOKS, 1, {
+        withTransaction(() => statsMutations.updateUserPreComputedStatsWithDelta(1, MediaType.BOOKS, 1, {
             timeSpent: -1,
         }));
         expect(dbContext.db.select().from(schema.userMediaSettings)
             .where(eq(schema.userMediaSettings.mediaType, MediaType.BOOKS)).get()?.timeSpent).toBe(0);
 
         const before = snapshot();
-        expect(() => withTransaction(() => StatsRepository.updateUserPreComputedStatsWithDelta(1, MediaType.MOVIES, 1, {
+        expect(() => withTransaction(() => statsMutations.updateUserPreComputedStatsWithDelta(1, MediaType.MOVIES, 1, {
             totalEntries: -1,
         }))).toThrow();
 
@@ -306,13 +281,13 @@ it("clamps time until maintenance without changing other users or media types", 
     });
 
     it("rolls back the list change and clamp if saving the statistics snapshot fails", async () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
-        await service.updateMediaEditableFields(1, { duration: 120 });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
+        await getMediaModule(MediaType.MOVIES).service.updateMediaEditableFields(1, { duration: 120 });
         const before = snapshot();
         sqlite.run(`CREATE TRIGGER fail_stats BEFORE INSERT ON ${getTableName(schema.userMediaStatsHistory)}
             BEGIN SELECT RAISE(ABORT, 'statistics failure'); END`);
 
-        expect(() => tracking.removeMediaFromList(action)).toThrow();
+        expect(() => mediaTrackingService.removeMediaFromList(action)).toThrow();
 
         expect(snapshot()).toEqual(before);
     });

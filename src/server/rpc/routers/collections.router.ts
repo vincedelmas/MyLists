@@ -1,6 +1,7 @@
 import {toActor} from "@/server/authorization";
 import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as collectionMutations from "@/server/domain/collections/collections.mutations";
 import {mediaTypeMediaIdSchema, simpleSearchSchema, strictIdSchema} from "@/shared/schemas/common.schema";
 import {
@@ -57,18 +58,18 @@ export const collectionsRouter = {
 
     create: authedProcedure
         .input(createCollectionSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             const collectionId = collectionMutations.create({ ...input, ownerId: currentUser.id });
-            const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "collection");
+            const unlockedAchievements = await achievementService.evaluateTriggers(currentUser.id, "collection");
 
             return { id: collectionId, unlockedAchievements };
         }),
 
     update: authedProcedure
         .input(updateCollectionSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             const { ownerId } = collectionMutations.update({ ...input, actor: toActor(currentUser) });
-            const evaluated = await container.services.achievements.evaluateTriggers(ownerId, "collection");
+            const evaluated = await achievementService.evaluateTriggers(ownerId, "collection");
             const unlockedAchievements = ownerId === currentUser.id ? evaluated : [];
 
             return { unlockedAchievements };
@@ -76,9 +77,9 @@ export const collectionsRouter = {
 
     addMedia: authedProcedure
         .input(collectionMediaItemActionSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             const { ownerId } = collectionMutations.addMedia({ ...input, actor: toActor(currentUser) });
-            const evaluated = await container.services.achievements.evaluateTriggers(ownerId, "collection");
+            const evaluated = await achievementService.evaluateTriggers(ownerId, "collection");
             const unlockedAchievements = ownerId === currentUser.id ? evaluated : [];
 
             return { unlockedAchievements };
@@ -98,13 +99,13 @@ export const collectionsRouter = {
 
     toggleLike: authedProcedure
         .input(strictIdSchema)
-        .handler(async ({ input: { id }, context: { container, currentUser } }) => {
+        .handler(async ({ input: { id }, context: { currentUser } }) => {
             const { ownerId, ...result } = collectionMutations.toggleLike(id, toActor(currentUser));
 
             let unlockedAchievements: UnlockedAchievementToast[] = [];
             if (result.isLiked && ownerId !== currentUser.id) {
-                await container.services.achievements.evaluateTriggers(ownerId, "collection-like-received");
-                unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "collection-like-given");
+                await achievementService.evaluateTriggers(ownerId, "collection-like-received");
+                unlockedAchievements = await achievementService.evaluateTriggers(currentUser.id, "collection-like-given");
             }
 
             return { ...result, unlockedAchievements };
@@ -112,9 +113,9 @@ export const collectionsRouter = {
 
     copy: authedProcedure
         .input(strictIdSchema)
-        .handler(async ({ input: { id }, context: { container, currentUser } }) => {
+        .handler(async ({ input: { id }, context: { currentUser } }) => {
             const result = collectionMutations.copy(id, toActor(currentUser));
-            const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "collection");
+            const unlockedAchievements = await achievementService.evaluateTriggers(currentUser.id, "collection");
 
             return { ...result, unlockedAchievements };
         }),

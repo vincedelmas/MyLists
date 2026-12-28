@@ -2,17 +2,11 @@ import {and, eq, inArray, sql} from "drizzle-orm";
 import {DeltaStats} from "@/shared/types/stats.types";
 import {AnySQLiteColumn} from "drizzle-orm/sqlite-core";
 import {getDbClient} from "@/server/database/async-storage";
-import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
-import type {MonthlyActivityMediaRef} from "@/shared/types/activity.types";
+import {Status, UpdateType} from "@/shared/utils/enums";
 import type {MediaQueries} from "@/server/domain/media/base/media.queries";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {createMediaListQueries} from "@/server/domain/media/base/media-list.queries";
 import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
-
-
-type Registry = {
-    get(mediaType: MediaType): MediaMonthlyActivity;
-};
 
 
 type Contributions = {
@@ -27,7 +21,7 @@ type CreateMonthlyActivityOptions = {
 };
 
 
-type MonthlyActivityMedia = {
+export type MonthlyActivityMedia = {
     id: number;
     name: string;
     imageCover: string;
@@ -35,23 +29,6 @@ type MonthlyActivityMedia = {
     duration: number | null;
     favorite: boolean | null;
     releaseDate: string | null;
-};
-
-
-export const resolveMonthlyActivityMedia = (activities: MonthlyActivityMediaRef[], registry: Registry, userId?: number) => {
-    const mediaTypes = [...new Set(activities.map((a) => a.mediaType))];
-    const mediaDetailsByType = new Map<MediaType, Map<number, MonthlyActivityMedia>>();
-
-    for (const mediaType of mediaTypes) {
-        const mediaIds = activities
-            .filter((activity) => activity.mediaType === mediaType)
-            .map((activity) => activity.mediaId);
-
-        const mediaDetails = registry.get(mediaType).getMediaByIds(mediaIds, userId);
-        mediaDetailsByType.set(mediaType, new Map(mediaDetails.map((media) => [media.id, media])));
-    }
-
-    return mediaDetailsByType;
 };
 
 
@@ -175,6 +152,3 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
         },
     };
 };
-
-
-type MediaMonthlyActivity = ReturnType<typeof createMediaMonthlyActivity>;

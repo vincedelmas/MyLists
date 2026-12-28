@@ -1,19 +1,21 @@
 import {APIError} from "better-auth/api";
 import {auth} from "@/server/core/auth/auth";
-import {user} from "@/server/database/schema";
 import {MediaType} from "@/shared/utils/enums";
 import {authedProcedure} from "@/server/rpc/procedures";
 import {clearAdminCookie} from "@/server/core/auth/admin-auth";
 import {mediaTypeSchema} from "@/shared/schemas/common.schema";
-import {withTransaction} from "@/server/database/async-storage";
+import {getCacheManager} from "@/server/core/cache/cache-manager";
 import {saveUploadedImage} from "@/server/core/images/image-saver";
 import {getUserStatsCacheKey} from "@/server/core/cache/cache-keys";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as accountReads from "@/server/domain/account/account.reads";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as accountMutations from "@/server/domain/account/account.mutations";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {formatMyListsJsonExport} from "@/server/domain/imports/mylists-format";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import {
     deleteAccountSchema,
     generalSettingsSchema,
@@ -28,7 +30,7 @@ export const settingsRouter = {
     updateGeneral: authedProcedure
         .input(generalSettingsSchema)
         .handler(async ({ input, context: { currentUser } }) => {
-            const updatesToApply: Partial<typeof user.$inferInsert> = { privacy: input.privacy };
+            const updatesToApply: accountMutations.UserSettingsUpdate = { privacy: input.privacy };
 
             if (input.username !== currentUser.name.trim()) {
                 accountReads.assertUsernameAvailable(input.username);
@@ -56,9 +58,7 @@ export const settingsRouter = {
 
     updateMediaLists: authedProcedure
         .input(mediaListSettingsSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const statsService = container.services.stats;
-
+        .handler(async ({ input, context: { currentUser } }) => {
             const toUpdateInUserStats: Partial<Record<MediaType, boolean>> = {
                 anime: input.anime,
                 games: input.games,
@@ -74,15 +74,17 @@ export const settingsRouter = {
                 autoMoveCompletedTvToOnHold: input.autoMoveCompletedTvToOnHold,
             };
 
-            const { enabledMediaTypes, disabledMediaTypes } = withTransaction(() => {
-                accountMutations.updateUserSettings(currentUser.id, toUpdateInUser);
-                return statsService.updateUserMediaListSettings(currentUser.id, toUpdateInUserStats, input.releaseNotificationsEnabled);
-            });
+            const { enabledMediaTypes, disabledMediaTypes } = statsMutations.updateUserAndMediaListSettings(
+                currentUser.id,
+                toUpdateInUser,
+                toUpdateInUserStats,
+                input.releaseNotificationsEnabled,
+            );
 
             // Recompute user's overview stats
-            await container.cacheManager.del(getUserStatsCacheKey(currentUser.id, "overview"));
+            await getCacheManager().del(getUserStatsCacheKey(currentUser.id, "overview"));
 
-            const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+            const unlockedAchievements = await achievementService.evaluateEvent(currentUser.id, {
                 enabledMediaTypes,
                 disabledMediaTypes,
                 type: "media-settings-changed",
@@ -114,12 +116,12 @@ export const settingsRouter = {
 
     exportListCsv: authedProcedure
         .input(mediaTypeSchema)
-        .handler(({ input: { mediaType }, context: { container, currentUser } }) => {
-            return container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id);
+        .handler(({ input: { mediaType }, context: { currentUser } }) => {
+            return getMediaModule(mediaType).service.exportMediaList(currentUser.id);
         }),
 
-    exportAllJson: authedProcedure.handler(({ context: { container, currentUser } }) => {
-        const lists = ALL_MEDIA_TYPES.map((mediaType) => container.registries.mediaService.get(mediaType).exportMediaList(currentUser.id));
+    exportAllJson: authedProcedure.handler(({ context: { currentUser } }) => {
+        const lists = ALL_MEDIA_TYPES.map((mediaType) => getMediaModule(mediaType).service.exportMediaList(currentUser.id));
 
         return formatMyListsJsonExport(lists.flat());
     }),

@@ -1,11 +1,14 @@
 import {MediaType, TagAction} from "@/shared/utils/enums";
 import {decideProfile, toActor} from "@/server/authorization";
 import * as accountReads from "@/server/domain/account/account.reads";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
+import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
-import {ActivityCorrectionRequired} from "@/server/domain/tracking/monthly-activity.service";
+import {ActivityCorrectionRequired} from "@/server/domain/tracking/monthly-activity.mutations";
 import {mediaCoverUpdateSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/shared/schemas/common.schema";
 import {
     addMediaToListSchema,
@@ -32,9 +35,9 @@ export const userMediaRouter = {
 
     add: mediaWriteProcedure
         .input(addMediaToListSchema)
-        .handler(async ({ input: { mediaType, mediaId, status }, context: { container, currentUser } }) => {
-            const newState = container.services.mediaTracking.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
-            const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+        .handler(async ({ input: { mediaType, mediaId, status }, context: { currentUser } }) => {
+            const newState = mediaTrackingService.addMediaToList({ mediaType, mediaId, status, userId: currentUser.id });
+            const unlockedAchievements = await achievementService.evaluateEvent(currentUser.id, {
                 mediaId,
                 mediaType,
                 type: "media-added",
@@ -46,15 +49,15 @@ export const userMediaRouter = {
 
     update: mediaWriteProcedure
         .input(updateUserMediaSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             try {
-                const saved = container.services.mediaTracking.updateUserMedia({ ...input, userId: currentUser.id });
+                const saved = mediaTrackingService.updateUserMedia({ ...input, userId: currentUser.id });
 
                 const seasons = input.mediaType === MediaType.SERIES || input.mediaType === MediaType.ANIME
-                    ? container.registries.mediaService.get(input.mediaType).getUserSeasons(currentUser.id, input.mediaId)
+                    ? getMediaModule(input.mediaType).service.getUserSeasons(currentUser.id, input.mediaId)
                     : undefined;
 
-                const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+                const unlockedAchievements = await achievementService.evaluateEvent(currentUser.id, {
                     type: "media-updated",
                     mediaId: input.mediaId,
                     mediaType: input.mediaType,
@@ -86,21 +89,21 @@ export const userMediaRouter = {
 
     updateNotifications: mediaWriteProcedure
         .input(updateUserMediaNotificationsSchema)
-        .handler(({ input, context: { container, currentUser } }) => {
-            return container.registries.mediaService
-                .get(input.mediaType)
+        .handler(({ input, context: { currentUser } }) => {
+            return getMediaModule(input.mediaType)
+                .service
                 .updateUserMediaNotifications(currentUser.id, input.mediaId, input.releaseNotificationsEnabled);
         }),
 
     updateCustomCover: mediaWriteProcedure
         .input(mediaCoverUpdateSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             const { mediaType } = input;
-            const mediaService = container.registries.mediaService.get(mediaType);
+            const mediaService = getMediaModule(mediaType).service;
             const updated = await mediaService.updateUserCustomCover(currentUser.id, input);
 
             const unlockedAchievements = updated.customCover
-                ? await container.services.achievements.evaluateTriggers(
+                ? await achievementService.evaluateTriggers(
                     currentUser.id,
                     "custom-cover",
                     { mediaType, mediaId: input.mediaId },
@@ -112,8 +115,8 @@ export const userMediaRouter = {
 
     remove: authedProcedure
         .input(mediaTypeMediaIdSchema)
-        .handler(({ input: { mediaType, mediaId }, context: { container, currentUser } }) => {
-            container.services.mediaTracking.removeMediaFromList({ mediaType, mediaId, userId: currentUser.id });
+        .handler(({ input: { mediaType, mediaId }, context: { currentUser } }) => {
+            mediaTrackingService.removeMediaFromList({ mediaType, mediaId, userId: currentUser.id });
         }),
 
     deleteUpdates: authedProcedure
@@ -124,18 +127,18 @@ export const userMediaRouter = {
 
     getTagNames: mediaReadProcedure
         .input(mediaTypeSchema)
-        .handler(({ input: { mediaType }, context: { container, currentUser } }) => {
-            return container.registries.mediaService.get(mediaType).getTagNames(currentUser.id);
+        .handler(({ input: { mediaType }, context: { currentUser } }) => {
+            return getMediaModule(mediaType).service.getTagNames(currentUser.id);
         }),
 
     editTag: mediaWriteProcedure
         .input(editUserTagSchema)
-        .handler(async ({ input: { mediaType, mediaId, tag, action }, context: { container, currentUser } }) => {
-            const mediaService = container.registries.mediaService.get(mediaType);
+        .handler(async ({ input: { mediaType, mediaId, tag, action }, context: { currentUser } }) => {
+            const mediaService = getMediaModule(mediaType).service;
 
             const savedTag = mediaService.editUserTag(currentUser.id, tag, action, mediaId);
             const unlockedAchievements = action === TagAction.ADD || action === TagAction.RENAME
-                ? await container.services.achievements.evaluateTriggers(currentUser.id, "tag")
+                ? await achievementService.evaluateTriggers(currentUser.id, "tag")
                 : [];
 
             return { tag: savedTag, tagNames: await mediaService.getTagNames(currentUser.id), unlockedAchievements };
@@ -143,10 +146,10 @@ export const userMediaRouter = {
 
     updateBookDetails: mediaWriteProcedure
         .input(updateUserBookDetailsSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const result = container.services.mediaTracking.updateUserBookCustomDetails(currentUser.id, input);
+        .handler(async ({ input, context: { currentUser } }) => {
+            const result = mediaTrackingService.updateUserBookCustomDetails(currentUser.id, input);
 
-            const unlockedAchievements = await container.services.achievements.evaluateTriggers(
+            const unlockedAchievements = await achievementService.evaluateTriggers(
                 currentUser.id,
                 "book-details",
                 { mediaType: MediaType.BOOKS, mediaId: input.mediaId },
@@ -157,7 +160,7 @@ export const userMediaRouter = {
 
     getTvSeasons: mediaPublicProcedure
         .input(tvSeasonsQuerySchema)
-        .handler(({ input: { userId, mediaId, mediaType }, context: { container, currentUser }, errors }) => {
+        .handler(({ input: { userId, mediaId, mediaType }, context: { currentUser }, errors }) => {
             // Owners can edit from details
             if (currentUser?.id !== userId) {
                 const owner = accountReads.findById(userId);
@@ -167,6 +170,6 @@ export const userMediaRouter = {
                 if (!decision.allowed) throw errors.NOT_FOUND();
             }
 
-            return container.registries.mediaService.get(mediaType).getUserSeasons(userId, mediaId);
+            return getMediaModule(mediaType).service.getUserSeasons(userId, mediaId);
         }),
 };

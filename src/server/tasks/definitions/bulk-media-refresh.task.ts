@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {MediaType} from "@/shared/utils/enums";
-import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 const TMDB_TYPES = new Set<MediaType>([MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME]);
@@ -16,9 +16,6 @@ export const bulkMediaRefreshTask = defineTask({
         mediaTypes: z.array(z.enum(REFRESHABLE_TYPES)).optional().describe("Media types to refresh (all if omitted)"),
     }),
     handler: async (ctx, input) => {
-        const container = getContainer();
-        const registry = container.registries.ingestionServices;
-
         const mediaTypes = input.mediaTypes;
         const typesToProcess: readonly MediaType[] = mediaTypes && mediaTypes.length > 0 ? mediaTypes : REFRESHABLE_TYPES;
 
@@ -26,7 +23,7 @@ export const bulkMediaRefreshTask = defineTask({
             let processedCount = 0;
 
             const startTime = Date.now();
-            const ingestionService = registry.get(mediaType);
+            const ingestionService = getMediaModule(mediaType).getIngestionService();
 
             for await (const result of ingestionService.bulkRefresh(input.limit)) {
                 if (result.state === "fulfilled") {

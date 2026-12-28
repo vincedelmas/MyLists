@@ -32,13 +32,21 @@ const activities = [
 ];
 
 
-vi.mock("@/server/domain/tracking/monthly-activity.repository", () => ({
-    MonthlyActivityRepository: {
-        getYearRecapActivities: vi.fn((_userId: number, _year: number, mediaType?: MediaType) => {
-            return activities.filter((activity) => !mediaType || activity.mediaType === mediaType);
-        }),
-        getYearRecapMediaTypes: vi.fn(() => [MediaType.BOOKS, MediaType.MOVIES]),
-    },
+vi.mock("@/server/domain/tracking/monthly-activity.reads", () => ({
+    getYearRecapActivities: vi.fn((_userId: number, _year: number, mediaType?: MediaType) => {
+        return activities.filter((activity) => !mediaType || activity.mediaType === mediaType);
+    }),
+    getYearRecapMediaTypes: vi.fn(() => [MediaType.BOOKS, MediaType.MOVIES]),
+}));
+
+const getMediaByIds = (mediaType: MediaType, ids: number[]) => ids.map((id) => ({
+    id,
+    rating: null,
+    favorite: null,
+    releaseDate: null,
+    duration: mediaType === MediaType.MOVIES ? 120 : null,
+    name: mediaType === MediaType.BOOKS ? "The Book" : "The Movie",
+    imageCover: `cover-${id}.jpg`,
 }));
 
 vi.mock("@/server/domain/media/media.registries", () => ({
@@ -47,14 +55,17 @@ vi.mock("@/server/domain/media/media.registries", () => ({
             progressToMinutes: (progress: number, duration?: number | null) => {
                 return mediaType === MediaType.BOOKS ? progress * 1.7 : progress * (duration ?? 100);
             },
-            getMediaByIds: (ids: number[]) => ids.map((id) => ({
-                id,
-                duration: mediaType === MediaType.MOVIES ? 120 : null,
-                name: mediaType === MediaType.BOOKS ? "The Book" : "The Movie",
-                imageCover: `cover-${id}.jpg`,
-            })),
+            getMediaByIds: (ids: number[]) => getMediaByIds(mediaType, ids),
         },
     }),
+    resolveMonthlyActivityMedia: (refs: Array<{ mediaId: number; mediaType: MediaType }>) => {
+        const result = new Map<MediaType, Map<number, ReturnType<typeof getMediaByIds>[number]>>();
+        for (const mediaType of new Set(refs.map((ref) => ref.mediaType))) {
+            const ids = refs.filter((ref) => ref.mediaType === mediaType).map((ref) => ref.mediaId);
+            result.set(mediaType, new Map(getMediaByIds(mediaType, ids).map((media) => [media.id, media])));
+        }
+        return result;
+    },
 }));
 
 

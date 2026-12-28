@@ -27,7 +27,6 @@ vi.mock("@/server/core/auth/auth", () => ({
 vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/server/core/container", () => ({ getContainer: () => ({}) }));
 vi.mock("@/server/domain/account/account.mutations", () => ({
     updateUserLastSeen: mocks.updateUserLastSeen,
 }));

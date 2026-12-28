@@ -1,20 +1,13 @@
 import {and, asc, desc, eq} from "drizzle-orm";
-import type {MediaType} from "@/shared/utils/enums";
 import {userMediaOfYear} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
-import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
+import {resolveMonthlyActivityMedia} from "@/server/domain/media/media.registries";
 import type {MediaOfYearGroup, MediaOfYearItem} from "@/shared/types/media-of-year.types";
-import {resolveMonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
 
 
 type MediaOfYearRow = typeof userMediaOfYear.$inferSelect;
-
-
-const monthlyActivityRegistry = {
-    get: (mediaType: MediaType) => getMediaModule(mediaType).monthlyActivity,
-};
 
 
 const resolveRowsGroupedByYear = (userId: number, rows: MediaOfYearRow[]): MediaOfYearGroup[] => {
@@ -22,7 +15,6 @@ const resolveRowsGroupedByYear = (userId: number, rows: MediaOfYearRow[]): Media
 
     const mediaDetailsByType = resolveMonthlyActivityMedia(
         rows.map(({ mediaId, mediaType }) => ({ mediaId, mediaType })),
-        monthlyActivityRegistry,
         userId,
     );
 

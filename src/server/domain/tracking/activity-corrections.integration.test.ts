@@ -7,18 +7,8 @@ import * as schema from "@/server/database/schema";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
 import {allocateActivityCorrection} from "@/shared/utils/media/activity";
-import {createBooksRepository, createBooksService} from "@/server/domain/media/books";
-import {createGamesRepository, createGamesService} from "@/server/domain/media/games";
-import {booksServerDefinition} from "@/server/media-definitions/books.definition";
-import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
-import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthly-activity";
-import {MediaTrackingService} from "./media-tracking.service";
-import {ActivityCorrectionRequired, MonthlyActivityService} from "./monthly-activity.service";
-import {MonthlyActivityRepository} from "./monthly-activity.repository";
-import {StatsService} from "@/server/domain/stats/stats.service";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
-import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
-import type {MediaMonthlyActivityRegistry, MediaServiceRegistry, MediaStatsRegistry} from "@/server/domain/media/media.registries";
+import * as mediaTrackingService from "./media-tracking.service";
+import * as monthlyActivityMutations from "./monthly-activity.mutations";
 
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -27,10 +17,9 @@ vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
 
 describe("progress corrections", () => {
     let sqlite: Database;
-    let tracking: MediaTrackingService;
     const action = { userId: 1, mediaId: 1, mediaType: MediaType.BOOKS };
     const progress = (actualPage: number, loggedAt?: string, activityCorrection?: UpdateUserMedia["activityCorrection"]) =>
-        tracking.updateUserMedia({ ...action, payload: { type: UpdateType.PAGE, actualPage, loggedAt }, activityCorrection });
+        mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.PAGE, actualPage, loggedAt }, activityCorrection });
     const activities = () => context.db.select().from(schema.userMediaMonthlyActivity).all();
     const snapshot = () => ({
         list: context.db.select().from(schema.booksList).all(),
@@ -42,7 +31,7 @@ describe("progress corrections", () => {
     const preview = (actualPage: number, choice?: UpdateUserMedia["activityCorrection"], loggedAt?: string) => {
         try { progress(actualPage, loggedAt, choice); }
         catch (error) {
-            if (error instanceof ActivityCorrectionRequired) return error.preview;
+            if (error instanceof monthlyActivityMutations.ActivityCorrectionRequired) return error.preview;
             throw error;
         }
         throw new Error("Expected a correction preview");
@@ -59,23 +48,7 @@ describe("progress corrections", () => {
         context.db.insert(schema.userMediaSettings).values([MediaType.BOOKS, MediaType.GAMES].map(mediaType => ({ userId: 1, mediaType, active: true }))).run();
         context.db.insert(schema.books).values({ id: 1, apiId: "book", name: "Book", pages: 500, imageCover: "book.jpg" }).run();
         context.db.insert(schema.games).values({ id: 1, apiId: 1, name: "Game", imageCover: "game.jpg" }).run();
-        const booksRepository = createBooksRepository();
-        const gamesRepository = createGamesRepository();
-        const services = {
-            [MediaType.BOOKS]: createBooksService(booksRepository),
-            [MediaType.GAMES]: createGamesService(gamesRepository),
-        };
-        const monthly = {
-            [MediaType.BOOKS]: createMediaMonthlyActivity({ definition: booksServerDefinition, repository: booksRepository }),
-            [MediaType.GAMES]: createMediaMonthlyActivity({ definition: gamesServerDefinition, repository: gamesRepository }),
-        };
-        const activity = new MonthlyActivityService(MonthlyActivityRepository, { get: type => monthly[type as keyof typeof monthly] } as MediaMonthlyActivityRegistry);
-        tracking = new MediaTrackingService(
-            new StatsService(StatsRepository, activity, AchievementsRepository, {} as MediaStatsRegistry),
-            activity,
-            { get: type => services[type as keyof typeof services] } as MediaServiceRegistry,
-        );
-        tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.IN_PROGRESS });
     });
 
     afterEach(() => { sqlite.close(); vi.useRealTimers(); });
@@ -105,7 +78,7 @@ describe("progress corrections", () => {
     it("requires a fresh preview after a manual activity edit or concurrent progress change", () => {
         progress(120, "2026-08-20");
         const plan = preview(100);
-        MonthlyActivityRepository.updateMonthlyActivity(1, plan.months[0].id, { progressGained: 110 });
+        monthlyActivityMutations.updateMonthlyActivity(1, plan.months[0].id, { progressGained: 110 });
         const before = snapshot();
         const fresh = preview(100, { version: plan.version });
         expect(fresh.version).not.toBe(plan.version);
@@ -118,7 +91,7 @@ describe("progress corrections", () => {
 
     it("preserves hidden activity and completion flags when correcting its progress", () => {
         progress(120);
-        MonthlyActivityRepository.updateMonthlyActivity(1, activities()[0].id, { hidden: true, hadCompletion: true });
+        monthlyActivityMutations.updateMonthlyActivity(1, activities()[0].id, { hidden: true, hadCompletion: true });
         const before = activities()[0];
         progress(0);
         expect(activities()).toEqual([{ ...before, progressGained: 0 }]);
@@ -135,9 +108,9 @@ describe("progress corrections", () => {
     it("uses minutes for game corrections and keeps other media untouched", () => {
         progress(120);
         const game = { ...action, mediaType: MediaType.GAMES };
-        tracking.addMediaToList({ ...game, status: Status.IN_PROGRESS });
-        tracking.updateUserMedia({ ...game, payload: { type: UpdateType.PLAYTIME, playtime: 120 } });
-        tracking.updateUserMedia({ ...game, payload: { type: UpdateType.PLAYTIME, playtime: 100 } });
+        mediaTrackingService.addMediaToList({ ...game, status: Status.IN_PROGRESS });
+        mediaTrackingService.updateUserMedia({ ...game, payload: { type: UpdateType.PLAYTIME, playtime: 120 } });
+        mediaTrackingService.updateUserMedia({ ...game, payload: { type: UpdateType.PLAYTIME, playtime: 100 } });
         expect(activities().map(row => [row.mediaType, row.progressGained])).toEqual([[MediaType.BOOKS, 120], [MediaType.GAMES, 100]]);
         expect(context.db.select().from(schema.gamesList).where(eq(schema.gamesList.userId, 1)).get()?.playtime).toBe(100);
     });

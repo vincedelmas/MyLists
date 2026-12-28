@@ -5,7 +5,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/shared/utils/enums";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {runAdminBooksQuery} from "@/server/mcp/sql-query/admin-books-query";
-import {AdminBookCurationRepository} from "@/server/domain/admin/admin-book-curation.repository";
+import * as adminBookCurationReads from "@/server/domain/admin/admin-book-curation.reads";
+import * as adminBookCurationMutations from "@/server/domain/admin/admin-book-curation.mutations";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof createDrizzleClient> }));
@@ -16,7 +17,7 @@ vi.mock("@/server/database/db", () => ({
 }));
 
 
-describe("AdminBookCurationRepository", () => {
+describe("admin book curation", () => {
     let sqlite: Database;
 
     beforeEach(() => {
@@ -86,7 +87,7 @@ describe("AdminBookCurationRepository", () => {
     it("directly updates book genres and synopses, and logs direct edits", async () => {
         dbContext.db.insert(schema.booksGenre).values({ mediaId: 10, name: "Classic" }).run();
 
-        const updated = AdminBookCurationRepository.updateBooksMetadata({
+        const updated = adminBookCurationMutations.updateBooksMetadata({
             updates: [
                 { bookId: 10, genres: ["Science-Fiction", "Classic"], synopsis: "Set on the desert planet Arrakis." },
                 { bookId: 20, synopsis: "" },
@@ -100,7 +101,7 @@ describe("AdminBookCurationRepository", () => {
         });
 
         // Only book #10 actually changed (book #20 synopsis was already null -> null), so 1 direct edit is logged
-        const editsInbox = AdminBookCurationRepository.getBookCurationInbox({ view: "edits" });
+        const editsInbox = adminBookCurationReads.getBookCurationInbox({ view: "edits" });
         expect(editsInbox).toMatchObject({
             kind: "edits",
             total: 1,
@@ -147,7 +148,7 @@ describe("AdminBookCurationRepository", () => {
         ]).run();
 
         // Include a nonexistent author ("Ghost Herbert") alongside real variants to verify it gets stripped
-        const staged = AdminBookCurationRepository.proposeBookCuration({
+        const staged = adminBookCurationMutations.proposeBookCuration({
             proposals: [
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [20], reason: "French edition of Dune." },
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [999], reason: "Missing book." },
@@ -167,7 +168,7 @@ describe("AdminBookCurationRepository", () => {
         ]);
 
         // Book merges tab
-        const bookMerges = AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
+        const bookMerges = adminBookCurationReads.getBookCurationInbox({ view: "book-merges" });
         expect(bookMerges).toMatchObject({
             kind: "book-merges",
             total: 1,
@@ -177,7 +178,7 @@ describe("AdminBookCurationRepository", () => {
         });
 
         // Author merges tab hydrates live book counts
-        const authorMerges = AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
+        const authorMerges = adminBookCurationReads.getBookCurationInbox({ view: "author-merges" });
         expect(authorMerges).toMatchObject({
             kind: "author-merges",
             total: 1,
@@ -195,28 +196,28 @@ describe("AdminBookCurationRepository", () => {
 
         // Dismissing book merge prevents re-proposing even with swapped target/source
         const bookMergeId = bookMerges.kind === "book-merges" ? bookMerges.items[0].id : 0;
-        expect(AdminBookCurationRepository.dismissSuggestion(bookMergeId)).toBe(true);
-        expect(AdminBookCurationRepository.dismissSuggestion(bookMergeId)).toBe(false);
+        expect(adminBookCurationMutations.dismissSuggestion(bookMergeId)).toBe(true);
+        expect(adminBookCurationMutations.dismissSuggestion(bookMergeId)).toBe(false);
 
-        const reProposed = AdminBookCurationRepository.proposeBookCuration({
+        const reProposed = adminBookCurationMutations.proposeBookCuration({
             proposals: [{ kind: "book_merge", targetBookId: 20, sourceBookIds: [10], reason: "Swapped." }],
         });
         expect(reProposed.createdCount).toBe(0);
         expect(reProposed.skipped).toEqual([{ index: 0, kind: "book_merge", reason: "already_dismissed" }]);
 
         // Merging authors deduplicates book #10/#20, updates #30, and cleans up the satisfied author_merge suggestion
-        const mergedAuthors = AdminBookCurationRepository.mergeAuthors("Frank Herbert", ["FRANK HERBERT", "Frank Herbert ", "Herbert, Frank"]);
+        const mergedAuthors = adminBookCurationMutations.mergeAuthors("Frank Herbert", ["FRANK HERBERT", "Frank Herbert ", "Herbert, Frank"]);
         expect(mergedAuthors).toEqual({
             targetName: "Frank Herbert",
             mergedAuthorCount: 3,
             updatedBooksCount: 3,
         });
 
-        const afterAuthorMerge = AdminBookCurationRepository.getBookCurationInbox({ view: "author-merges" });
+        const afterAuthorMerge = adminBookCurationReads.getBookCurationInbox({ view: "author-merges" });
         expect(afterAuthorMerge).toMatchObject({ total: 0, pendingAuthorMergesCount: 0, items: [] });
 
         // Catalog search shows normalized author
-        const catalog = AdminBookCurationRepository.getBookCurationInbox({ view: "catalog", search: "#30" });
+        const catalog = adminBookCurationReads.getBookCurationInbox({ view: "catalog", search: "#30" });
         expect(catalog).toMatchObject({
             kind: "catalog",
             total: 1,
@@ -328,7 +329,7 @@ describe("AdminBookCurationRepository", () => {
             { userId: 2, year: 2025, mediaType: MediaType.MOVIES, mediaId: 99, position: 2, isOverall: false, blurb: null },
         ]).run();
 
-        const preview = AdminBookCurationRepository.getBookMergePreview(10, [20]);
+        const preview = adminBookCurationReads.getBookMergePreview(10, [20]);
         expect(preview).toEqual({
             movedListEntries: 1,
             movedActivities: 0,
@@ -337,7 +338,7 @@ describe("AdminBookCurationRepository", () => {
             overlappingUsers: ["bob"],
         });
 
-        const result = AdminBookCurationRepository.mergeBooks(10, [20]);
+        const result = adminBookCurationMutations.mergeBooks(10, [20]);
         expect(result).toEqual({
             targetBookId: 10,
             mergedBookCount: 1,
@@ -417,7 +418,7 @@ describe("AdminBookCurationRepository", () => {
             },
         ]).run();
 
-        AdminBookCurationRepository.mergeBooks(10, [20]);
+        adminBookCurationMutations.mergeBooks(10, [20]);
 
         const aliceRows = dbContext.db.select().from(schema.booksList).where(eq(schema.booksList.userId, 1)).all();
         expect(aliceRows).toHaveLength(1);
@@ -503,7 +504,7 @@ describe("AdminBookCurationRepository", () => {
             },
         ]).run();
 
-        AdminBookCurationRepository.mergeBooks(10, [20]);
+        adminBookCurationMutations.mergeBooks(10, [20]);
 
         const aliceMar = dbContext.db.select().from(schema.userMediaMonthlyActivity).where(eq(schema.userMediaMonthlyActivity.userId, 1)).all();
         expect(aliceMar).toHaveLength(1);
@@ -543,7 +544,7 @@ describe("AdminBookCurationRepository", () => {
         ]).run();
 
         // Overlapping suggestions: (10, 20), (20, 30), (10, 40), (20, 40)
-        AdminBookCurationRepository.proposeBookCuration({
+        adminBookCurationMutations.proposeBookCuration({
             proposals: [
                 { kind: "book_merge", targetBookId: 10, sourceBookIds: [20], reason: "A+B" },
                 { kind: "book_merge", targetBookId: 20, sourceBookIds: [30], reason: "B+C" },
@@ -552,9 +553,9 @@ describe("AdminBookCurationRepository", () => {
             ],
         });
 
-        AdminBookCurationRepository.mergeBooks(10, [20, 30]);
+        adminBookCurationMutations.mergeBooks(10, [20, 30]);
 
-        const remaining = AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
+        const remaining = adminBookCurationReads.getBookCurationInbox({ view: "book-merges" });
         expect(remaining).toMatchObject({
             kind: "book-merges",
             total: 1,

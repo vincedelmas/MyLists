@@ -1,14 +1,14 @@
 import {ImportJobStatus} from "@/shared/utils/enums";
-import {ImportJobProcessor} from "@/server/domain/imports/import-job.processor";
+import {processNextJob} from "@/server/domain/imports/import-job.processor";
 
 
-export const drainImportJobs = async (processor: ImportJobProcessor) => {
+export const drainImportJobs = async (runNextJob: () => ReturnType<typeof processNextJob> = () => processNextJob()) => {
     let failedJobs = 0;
     let processedJobs = 0;
     const userIds = new Set<number>();
 
     while (true) {
-        const job = await processor.processNextJob();
+        const job = await runNextJob();
         if (!job) break;
         userIds.add(job.userId);
 

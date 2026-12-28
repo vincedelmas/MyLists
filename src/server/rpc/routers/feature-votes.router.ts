@@ -1,5 +1,6 @@
 import {strictIdSchema} from "@/shared/schemas/common.schema";
 import * as featureVoteReads from "@/server/domain/feature-votes/feature-votes.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as featureVoteMutations from "@/server/domain/feature-votes/feature-votes.mutations";
 import {postFeatureRequestSchema, postFeatureStatusSchema} from "@/shared/schemas/feature-votes.schema";
 import {adminProcedure, authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
@@ -12,19 +13,19 @@ export const featureVotesRouter = {
 
     create: authedProcedure
         .input(postFeatureRequestSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
+        .handler(async ({ input, context: { currentUser } }) => {
             featureVoteMutations.createRequest(currentUser.id, input);
-            const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote");
+            const unlockedAchievements = await achievementService.evaluateTriggers(currentUser.id, "feature-vote");
 
             return { unlockedAchievements };
         }),
 
     toggleVote: authedProcedure
         .input(strictIdSchema)
-        .handler(async ({ input: { id }, context: { container, currentUser } }) => {
+        .handler(async ({ input: { id }, context: { currentUser } }) => {
             const { voted } = featureVoteMutations.toggleVote(id, currentUser.id);
             const unlockedAchievements = voted
-                ? await container.services.achievements.evaluateTriggers(currentUser.id, "feature-vote")
+                ? await achievementService.evaluateTriggers(currentUser.id, "feature-vote")
                 : [];
 
             return { unlockedAchievements };

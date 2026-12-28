@@ -121,14 +121,28 @@ describe("CLI entry point", () => {
             [JSON.stringify({ status: "Completed", redo: 0, total: 1, rating: 8, favorite: true, comment: "Preserve after crash" })]);
 
         const preload = join(directory, "pause-after-insert.ts");
+        const mutationsPath = resolve(import.meta.dirname, "../domain/imports/import.mutations.ts");
         writeFileSync(preload, `
-            import {writeSync} from "node:fs";
-            import {ImportService} from ${JSON.stringify(resolve(import.meta.dirname, "../domain/imports/import.service.ts"))};
-            ImportService.prototype.applyItemOutcomes = function() {
+            import {readFileSync, writeSync} from "node:fs";
+            const targetPath = ${JSON.stringify(mutationsPath)};
+            (globalThis as Record<string, unknown>).__pauseAfterInsert = () => {
                 writeSync(1, "PAUSED_AFTER_INSERT\\n");
                 Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
-                return [];
             };
+            Bun.plugin({
+                name: "pause-after-insert",
+                setup(build) {
+                    build.onLoad({ filter: /import\\.mutations\\.ts$/ }, (args) => {
+                        if (args.path !== targetPath) return;
+                        const source = readFileSync(args.path, "utf8");
+                        const contents = source.replace(
+                            "export const applyItemOutcomes = (",
+                            "export const applyItemOutcomes = () => { (globalThis as Record<string, () => void>).__pauseAfterInsert(); return []; }; const _origApplyItemOutcomes = (",
+                        );
+                        return { contents, loader: "ts" };
+                    });
+                },
+            });
         `);
         const owner = startCli(["import-drain"], true, {}, ["--preload", preload]);
         const timeout = setTimeout(() => owner.kill("SIGKILL"), 10_000);

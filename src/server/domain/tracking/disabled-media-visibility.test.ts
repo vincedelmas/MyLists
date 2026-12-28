@@ -18,12 +18,12 @@ vi.mock("@/server/database/async-storage", () => ({
 
 const { createTvRepository } = await import("@/server/domain/media/tv/tv.repository");
 const { createTvService } = await import("@/server/domain/media/tv/tv.service");
-const { StatsRepository } = await import("@/server/domain/stats/stats.repository");
+const statsReads = await import("@/server/domain/stats/stats.reads");
 const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
 const tasteSimilarityReads = await import("@/server/domain/social/taste-similarity.reads");
-const { MonthlyActivityRepository } = await import("@/server/domain/tracking/monthly-activity.repository");
+const monthlyActivityReads = await import("@/server/domain/tracking/monthly-activity.reads");
 const { animeServerDefinition } = await import("@/server/media-definitions/tv.definition");
-const { AchievementsRepository } = await import("@/server/domain/achievements/achievements.repository");
+const achievementReads = await import("@/server/domain/achievements/achievements.reads");
 
 
 describe("disabled media visibility", () => {
@@ -49,17 +49,17 @@ describe("disabled media visibility", () => {
     it("hides disabled media everywhere without deleting it", async () => {
         const animeService = createTvService(createTvRepository(animeServerDefinition), animeServerDefinition);
 
-        const disabledStats = StatsRepository.getPreComputedStatsSummary({ userId: 42 });
+        const disabledStats = statsReads.getPreComputedStatsSummary({ userId: 42 });
         const disabledUpdates = updateHistoryReads.getUserUpdates(42, 10);
         const disabledHistory = updateHistoryReads.getUserUpdatesPaginated({}, 42);
-        const disabledActivity = MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
+        const disabledActivity = monthlyActivityReads.getPaginatedMonthlyActivities(42, {
             page: 1,
             perPage: 48,
             startMonth: "2026-04",
             endMonth: "2026-04",
         });
-        const disabledAchievementPage = AchievementsRepository.getUserAchievements(42);
-        const disabledUnlockedCodes = AchievementsRepository.getUserUnlockedCodeNames(42);
+        const disabledAchievementPage = achievementReads.getUserAchievements(42);
+        const disabledUnlockedCodes = achievementReads.getUserUnlockedCodeNames(42);
         const disabledCommunity = await animeService.getMediaCommunityActivity(toActor(), 100, {});
         const disabledTasteAggregates = tasteSimilarityReads.findCandidateAggregates(43, [MediaType.ANIME]);
         const disabledSharedFavorites = tasteSimilarityReads.getSharedFavMedia(43, [42], [MediaType.ANIME]);
@@ -86,16 +86,16 @@ describe("disabled media visibility", () => {
                 eq(userMediaSettings.mediaType, MediaType.ANIME),
             ));
 
-        const enabledStats = StatsRepository.getPreComputedStatsSummary({ userId: 42 });
+        const enabledStats = statsReads.getPreComputedStatsSummary({ userId: 42 });
         const enabledUpdates = updateHistoryReads.getUserUpdates(42, 10);
-        const enabledActivity = MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
+        const enabledActivity = monthlyActivityReads.getPaginatedMonthlyActivities(42, {
             page: 1,
             perPage: 48,
             startMonth: "2026-04",
             endMonth: "2026-04",
         });
-        const enabledAchievements = AchievementsRepository.getUserAchievements(42).filter((item) => item.completed);
-        const enabledUnlockedCodes = AchievementsRepository.getUserUnlockedCodeNames(42);
+        const enabledAchievements = achievementReads.getUserAchievements(42).filter((item) => item.completed);
+        const enabledUnlockedCodes = achievementReads.getUserUnlockedCodeNames(42);
         const enabledCommunity = await animeService.getMediaCommunityActivity(toActor(), 100, {});
         const enabledTasteAggregates = tasteSimilarityReads.findCandidateAggregates(43, [MediaType.ANIME]);
         const enabledSharedFavorites = tasteSimilarityReads.getSharedFavMedia(43, [42], [MediaType.ANIME]);
@@ -128,7 +128,7 @@ describe("disabled media visibility", () => {
             .set({ privacy: "private" })
             .where(eq(user.id, 42));
 
-        const hallOfFame = StatsRepository.userHallOfFameData({});
+        const hallOfFame = statsReads.queryHallOfFameData({});
         const privateUser = hallOfFame.rankedUsers.find(({ id }) => id === 42);
         const settings = hallOfFame.userSettingsMap.get(42);
 

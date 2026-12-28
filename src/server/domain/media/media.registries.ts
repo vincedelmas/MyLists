@@ -5,6 +5,8 @@ import {createBooksModule} from "@/server/domain/media/books";
 import {createGamesModule} from "@/server/domain/media/games";
 import {createMangaModule} from "@/server/domain/media/manga";
 import {createMoviesModule} from "@/server/domain/media/movies";
+import type {MonthlyActivityMediaRef} from "@/shared/types/activity.types";
+import type {MonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 
 
@@ -28,45 +30,18 @@ export function getMediaModule<T extends MediaType>(mediaType: T): MediaModuleBy
 }
 
 
-export type MediaStatsRegistry = MediaModuleRegistry<"statistics">;
-export type MediaServiceRegistry = MediaModuleRegistry<"service">;
-export type MediaMonthlyActivityRegistry = MediaModuleRegistry<"monthlyActivity">;
+export function resolveMonthlyActivityMedia(activities: MonthlyActivityMediaRef[], userId?: number) {
+    const mediaTypes = [...new Set(activities.map((activity) => activity.mediaType))];
+    const mediaDetailsByType = new Map<MediaType, Map<number, MonthlyActivityMedia>>();
 
+    for (const mediaType of mediaTypes) {
+        const mediaIds = activities
+            .filter((activity) => activity.mediaType === mediaType)
+            .map((activity) => activity.mediaId);
 
-type MediaModule = MediaModuleByType[MediaType];
+        const mediaDetails = getMediaModule(mediaType).monthlyActivity.getMediaByIds(mediaIds, userId);
+        mediaDetailsByType.set(mediaType, new Map(mediaDetails.map((media) => [media.id, media])));
+    }
 
-
-type MediaModuleRegistry<TField extends keyof MediaModule> = MediaRegistry<{
-    [TModule in MediaModule as TModule["mediaType"]]: TModule[TField];
-}>;
-
-
-export type MediaRegistry<TEntries extends Record<MediaType, unknown>> = {
-    get<TMediaType extends MediaType>(mediaType: TMediaType): TEntries[TMediaType];
-};
-
-
-export function createMediaRegistry<const TEntries extends Record<MediaType, unknown>>(entries: TEntries): MediaRegistry<TEntries>;
-
-
-export function createMediaRegistry<
-    const TModules extends readonly { mediaType: MediaType }[],
-    TField extends keyof TModules[number]
->(modules: TModules & (MediaType extends TModules[number]["mediaType"] ? unknown : never), field: TField): MediaRegistry<{
-    [T in MediaType]: Extract<TModules[number], { mediaType: T }>[TField];
-}>;
-
-
-export function createMediaRegistry(entries: Record<MediaType, unknown> | readonly Record<string, unknown>[], field?: string): MediaRegistry<Record<MediaType, unknown>> {
-    const immutableEntries = Object.freeze(field === undefined
-        ? { ...entries }
-        : Object.fromEntries((entries as readonly Record<string, unknown>[]).map(module => [
-            module.mediaType, module[field],
-        ]))) as Readonly<Record<MediaType, unknown>>;
-
-    return Object.freeze({
-        get(mediaType: MediaType) {
-            return immutableEntries[mediaType];
-        },
-    });
+    return mediaDetailsByType;
 }

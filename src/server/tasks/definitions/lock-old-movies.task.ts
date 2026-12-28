@@ -1,16 +1,13 @@
 import {MediaType} from "@/shared/utils/enums";
-import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 export const lockOldMoviesTask = defineTask({
     name: "lock-old-movies" as const,
     description: "Lock movies older than 6 months to prevent edits",
     handler: async (ctx) => {
-        const container = getContainer();
-        const moviesService = container.registries.mediaService.get(MediaType.MOVIES);
-
-        const totalMoviesLocked = await moviesService.lockOldMovies();
+        const totalMoviesLocked = await getMediaModule(MediaType.MOVIES).service.lockOldMovies();
 
         ctx.metric("movies.locked", totalMoviesLocked);
 

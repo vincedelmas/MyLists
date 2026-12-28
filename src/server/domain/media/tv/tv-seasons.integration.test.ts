@@ -11,14 +11,7 @@ import {createTvService, type TvService} from "./tv.service";
 import {writeTvMatches} from "./tv.matcher";
 import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
-import {MediaTrackingService} from "@/server/domain/tracking/media-tracking.service";
-import {StatsService} from "@/server/domain/stats/stats.service";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
-import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
-import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
-import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
-import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthly-activity";
-import type {MediaMonthlyActivityRegistry, MediaServiceRegistry, MediaStatsRegistry} from "@/server/domain/media/media.registries";
+import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import {withTransaction} from "@/server/database/async-storage";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
 import {formatMyListsJsonExport} from "@/server/domain/imports/mylists-format";
@@ -31,13 +24,12 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
     let sqlite: Database;
     let repository: TvRepository;
     let service: TvService;
-    let tracking: MediaTrackingService;
     const mediaType = definition.identity.mediaType;
     const { listTable, seasonStateTable, mediaTable, epsPerSeasonTable } = definition.repository.tables;
     const action = { userId: 1, mediaId: 1, mediaType };
     const read = () => context.db.select().from(listTable).where(eq(listTable.userId, 1)).get()!;
     const seasons = () => repository.getUserSeasons(1, 1);
-    const update = (payload: Parameters<MediaTrackingService["updateUserMedia"]>[0]["payload"]) => tracking.updateUserMedia({ ...action, payload });
+    const update = (payload: Parameters<typeof mediaTrackingService.updateUserMedia>[0]["payload"]) => mediaTrackingService.updateUserMedia({ ...action, payload });
     const stats = () => context.db.select().from(schema.userMediaSettings).get()!;
     const snapshot = () => ({
         parent: read(), seasons: seasons(), stats: stats(),
@@ -57,11 +49,7 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
         context.db.insert(epsPerSeasonTable).values([1, 2, 3].map(season => ({ mediaId: 1, season, episodes: 8 }))).run();
         repository = createTvRepository(definition);
         service = createTvService(repository, definition);
-        const monthlyActivity = createMediaMonthlyActivity({ definition, repository });
-        const activityService = new MonthlyActivityService(MonthlyActivityRepository, { get: () => monthlyActivity } as MediaMonthlyActivityRegistry);
-        const statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, {} as MediaStatsRegistry);
-        tracking = new MediaTrackingService(statsService, activityService, { get: () => service } as MediaServiceRegistry);
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
     });
     afterEach(() => sqlite.close());
 
@@ -120,7 +108,7 @@ it("validates every targeted season and scopes edits to the owner", () => {
         const before = snapshot();
         expect(() => update({ type: UpdateType.REDO, seasonRedos: [{ season: 1, redo: 2 }, { season: 99, redo: 1 }] })).toThrow("Invalid season");
         expect(snapshot()).toEqual(before);
-        expect(() => tracking.updateUserMedia({ ...action, userId: 2, payload: { type: UpdateType.RATING, rating: 10 } })).toThrow("not in your list");
+        expect(() => mediaTrackingService.updateUserMedia({ ...action, userId: 2, payload: { type: UpdateType.RATING, rating: 10 } })).toThrow("not in your list");
         expect(repository.getUserSeasons(2, 1)).toEqual([]);
         expect(snapshot()).toEqual(before);
     });
@@ -137,14 +125,14 @@ it("validates every targeted season and scopes edits to the owner", () => {
         update({ type: UpdateType.RATING, rating: 10 });
         await writeTvMatches(service, 1, [{ item, mediaId: 1 }]);
         expect(read().rating).toBe(10);
-        tracking.removeMediaFromList(action);
+        mediaTrackingService.removeMediaFromList(action);
         await writeTvMatches(service, 1, [{ item, mediaId: 1 }]);
         expect(seasons()).toEqual(original);
         expect(read()).toMatchObject({ rating: 8.5, redo: 102, total: 840 });
     });
 
     it("rolls back the parent import when seasonal insertion fails", async () => {
-        tracking.removeMediaFromList(action);
+        mediaTrackingService.removeMediaFromList(action);
         sqlite.run(`CREATE TRIGGER fail_season BEFORE INSERT ON ${getTableName(seasonStateTable)} BEGIN SELECT RAISE(ABORT, 'season failed'); END`);
         await expect(service.bulkInsertUserMedia([{ userId: 1, mediaId: 1, status: Status.COMPLETED, currentSeason: 3, currentEpisode: 8,
             seasons: [1, 2, 3].map(season => ({ season, rating: 8, redo: 0 })),

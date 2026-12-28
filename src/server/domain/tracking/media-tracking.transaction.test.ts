@@ -5,21 +5,8 @@ import * as schema from "@/server/database/schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {createMoviesService} from "@/server/domain/media/movies/movies.service";
-import {createMoviesRepository, type MoviesRepository} from "@/server/domain/media/movies/movies.repository";
-import {createTvService} from "@/server/domain/media/tv/tv.service";
-import {createTvRepository, type TvRepository} from "@/server/domain/media/tv/tv.repository";
-import {StatsService} from "@/server/domain/stats/stats.service";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
-import {MediaTrackingService} from "@/server/domain/tracking/media-tracking.service";
-import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
-import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
+import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
-import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
-import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthly-activity";
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import type {MediaMonthlyActivityRegistry, MediaServiceRegistry, MediaStatsRegistry} from "@/server/domain/media/media.registries";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -32,7 +19,6 @@ vi.mock("@/server/database/db", () => ({
 
 describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", (mediaType) => {
     let sqlite: Database;
-    let tracking: MediaTrackingService;
     const action = { userId: 1, mediaId: 1, mediaType };
 
     const snapshot = () => ({
@@ -59,20 +45,6 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
         db.insert(schema.movies).values({ id: 1, apiId: 1, name: "Movie", duration: 120, imageCover: "movie.jpg" }).run();
         db.insert(schema.series).values({ id: 1, apiId: 1, name: "Series", duration: 30, imageCover: "series.jpg", totalSeasons: 1, totalEpisodes: 8 }).run();
         db.insert(schema.seriesEpisodesPerSeason).values({ mediaId: 1, season: 1, episodes: 8 }).run();
-
-        const definition = mediaType === MediaType.MOVIES ? moviesServerDefinition : seriesServerDefinition;
-        const repository = mediaType === MediaType.MOVIES ? createMoviesRepository() : createTvRepository(seriesServerDefinition);
-        const mediaService = mediaType === MediaType.MOVIES
-            ? createMoviesService(repository as MoviesRepository)
-            : createTvService(repository as TvRepository, seriesServerDefinition);
-        const monthlyActivity = createMediaMonthlyActivity({ definition, repository });
-        const activityService = new MonthlyActivityService(MonthlyActivityRepository, { get: () => monthlyActivity } as MediaMonthlyActivityRegistry);
-        const statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, {} as MediaStatsRegistry);
-        tracking = new MediaTrackingService(
-            statsService,
-            activityService,
-            { get: () => mediaService } as MediaServiceRegistry,
-        );
     });
 
     afterEach(() => sqlite.close());
@@ -80,14 +52,14 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
     if (mediaType === MediaType.SERIES) {
         it("applies each quick increment to the latest saved progress and combines the full feed range", () => {
             const continueAction = { ...action, mediaType: MediaType.SERIES };
-            tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });
+            mediaTrackingService.addMediaToList({ ...action, status: Status.IN_PROGRESS });
 
-            expect(tracking.continueUserMedia(continueAction)).toMatchObject({ completed: false, item: { currentEpisode: 2 } });
-            expect(tracking.continueUserMedia(continueAction)).toMatchObject({ completed: false, item: { currentEpisode: 3 } });
+            expect(mediaTrackingService.continueUserMedia(continueAction)).toMatchObject({ completed: false, item: { currentEpisode: 2 } });
+            expect(mediaTrackingService.continueUserMedia(continueAction)).toMatchObject({ completed: false, item: { currentEpisode: 3 } });
 
             // A details edit in another tab must become the starting point for the next click.
-            tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 7 } });
-            expect(tracking.continueUserMedia(continueAction)).toEqual({ completed: true, item: null });
+            mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 7 } });
+            expect(mediaTrackingService.continueUserMedia(continueAction)).toEqual({ completed: true, item: null });
 
             const history = updateHistoryReads.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
             expect(history.slice(0, 2)).toMatchObject([
@@ -97,29 +69,29 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
             expect(snapshot().settings[0]).toMatchObject({ totalSpecific: 8, timeSpent: 240 });
 
             const saved = snapshot();
-            expect(tracking.continueUserMedia(continueAction)).toEqual({ completed: false, item: null });
+            expect(mediaTrackingService.continueUserMedia(continueAction)).toEqual({ completed: false, item: null });
             expect(snapshot()).toEqual(saved);
         });
 
         it("leaves paused, missing, and another user's media unchanged when a stale card is clicked", () => {
             const continueAction = { ...action, mediaType: MediaType.SERIES };
-            tracking.addMediaToList({ ...action, status: Status.ON_HOLD });
+            mediaTrackingService.addMediaToList({ ...action, status: Status.ON_HOLD });
             const saved = snapshot();
 
-            expect(tracking.continueUserMedia(continueAction)).toEqual({ completed: false, item: null });
-            expect(tracking.continueUserMedia({ ...continueAction, userId: 2 })).toEqual({ completed: false, item: null });
+            expect(mediaTrackingService.continueUserMedia(continueAction)).toEqual({ completed: false, item: null });
+            expect(mediaTrackingService.continueUserMedia({ ...continueAction, userId: 2 })).toEqual({ completed: false, item: null });
             expect(snapshot()).toEqual(saved);
 
-            tracking.removeMediaFromList(action);
+            mediaTrackingService.removeMediaFromList(action);
             const removed = snapshot();
-            expect(tracking.continueUserMedia(continueAction)).toEqual({ completed: false, item: null });
+            expect(mediaTrackingService.continueUserMedia(continueAction)).toEqual({ completed: false, item: null });
             expect(snapshot()).toEqual(removed);
         });
 
         it("records final progress before completion with one statistics and activity contribution", () => {
-            tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });
-            tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 4 } });
-            const result = tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentSeason: 1, currentEpisode: 8 } });
+            mediaTrackingService.addMediaToList({ ...action, status: Status.IN_PROGRESS });
+            mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 4 } });
+            const result = mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentSeason: 1, currentEpisode: 8 } });
 
             expect(result.userMedia).toMatchObject({ status: Status.COMPLETED, currentEpisode: 8, total: 8 });
             const saved = snapshot();
@@ -135,20 +107,20 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
         });
 
         it("rolls back final progress as well when the completion feed entry fails", () => {
-            tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });
-            tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 7 } });
+            mediaTrackingService.addMediaToList({ ...action, status: Status.IN_PROGRESS });
+            mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 7 } });
             const before = snapshot();
             sqlite.run(`CREATE TRIGGER fail_completion BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
                 WHEN NEW.update_type = 'status'
                 BEGIN SELECT RAISE(ABORT, 'completion failure'); END`);
 
-            expect(() => tracking.continueUserMedia({ ...action, mediaType: MediaType.SERIES })).toThrow();
+            expect(() => mediaTrackingService.continueUserMedia({ ...action, mediaType: MediaType.SERIES })).toThrow();
             expect(snapshot()).toEqual(before);
         });
 
         it("keeps the progress and completion on the selected backlog date", () => {
-            tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });
-            tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 8, loggedAt: "2025-05-20" } });
+            mediaTrackingService.addMediaToList({ ...action, status: Status.IN_PROGRESS });
+            mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 8, loggedAt: "2025-05-20" } });
             const history = updateHistoryReads.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
             expect(history).toHaveLength(2);
             expect(history.every(entry => entry.timestamp === "2025-05-20 12:00:00")).toBe(true);
@@ -157,7 +129,7 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
     }
 
     it("commits the list, statistics, activity, and history together", () => {
-        const added = tracking.addMediaToList({ ...action, status: Status.COMPLETED });
+        const added = mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
         expect(added.status).toBe(Status.COMPLETED);
         const saved = snapshot();
         expect(saved.settings[0].totalEntries).toBe(1);
@@ -172,27 +144,27 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
         sqlite.run(`CREATE TRIGGER fail_history BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
             BEGIN SELECT RAISE(ABORT, 'history failure'); END`);
 
-        expect(() => tracking.addMediaToList({ ...action, status: Status.COMPLETED })).toThrow();
+        expect(() => mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED })).toThrow();
         expect(snapshot()).toEqual(before);
     });
 
     it("restores an existing list entry and all derived records after an update fails", () => {
-        tracking.addMediaToList({ ...action, status: Status.PLANNED });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.PLANNED });
         const before = snapshot();
         sqlite.run(`CREATE TRIGGER fail_history BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
             BEGIN SELECT RAISE(ABORT, 'history failure'); END`);
 
-        expect(() => tracking.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.COMPLETED } })).toThrow();
+        expect(() => mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.COMPLETED } })).toThrow();
         expect(snapshot()).toEqual(before);
     });
 
     it("restores the list and statistics when removing activity fails", () => {
-        tracking.addMediaToList({ ...action, status: Status.COMPLETED });
+        mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
         const before = snapshot();
         sqlite.run(`CREATE TRIGGER fail_activity BEFORE DELETE ON ${getTableName(schema.userMediaMonthlyActivity)}
             BEGIN SELECT RAISE(ABORT, 'activity failure'); END`);
 
-        expect(() => tracking.removeMediaFromList(action)).toThrow();
+        expect(() => mediaTrackingService.removeMediaFromList(action)).toThrow();
         expect(snapshot()).toEqual(before);
     });
 });

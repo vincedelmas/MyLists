@@ -1,8 +1,10 @@
 import {querySchema} from "@/shared/schemas/common.schema";
 import {ApiProviderType, MediaType} from "@/shared/utils/enums";
 import {navbarSearchSchema} from "@/shared/schemas/search.schema";
+import {getCacheManager} from "@/server/core/cache/cache-manager";
 import * as accountReads from "@/server/domain/account/account.reads";
 import * as profileReads from "@/server/domain/profile/profile.reads";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import type {ProviderSearchResults} from "@/shared/types/provider.types";
 import {searchCommandPalette} from "@/server/domain/search/command-palette.repository";
@@ -24,10 +26,10 @@ export const searchRouter = {
             return searchCommandPalette(currentUser.id, activeMediaTypes, query);
         }),
 
-    gameAdvancedOptions: publicProcedure.handler(({ context: { container } }) => {
-        const gameProvider = container.registries.externalProviders.get(MediaType.GAMES);
+    gameAdvancedOptions: publicProcedure.handler(() => {
+        const gameProvider = getMediaModule(MediaType.GAMES).getExternalProvider();
 
-        return container.cacheManager.wrap(
+        return getCacheManager().wrap(
             IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY,
             () => gameProvider.getAdvancedOptions(),
             { ttl: ONE_DAY_CACHE_TTL_MS },
@@ -36,7 +38,7 @@ export const searchRouter = {
 
     query: mediaPublicProcedure
         .input(navbarSearchSchema)
-        .handler(async ({ input: { query, page, apiProvider, advancedFilters }, context: { container, currentUser }, errors }) => {
+        .handler(async ({ input: { query, page, apiProvider, advancedFilters }, context: { currentUser }, errors }) => {
             if (query === "" && !advancedFilters) {
                 return { hasNextPage: false, data: [] };
             }
@@ -49,27 +51,26 @@ export const searchRouter = {
                 throw errors.AUTH_REQUIRED({ message: "Log-in or register to search for media." });
             }
 
-            const providers = container.registries.externalProviders;
             let searchResults: ProviderSearchResults;
 
             switch (apiProvider) {
                 case ApiProviderType.TMDB:
-                    searchResults = await providers.get(MediaType.SERIES).search(query, page, advancedFilters);
+                    searchResults = await getMediaModule(MediaType.SERIES).getExternalProvider().search(query, page, advancedFilters);
                     break;
                 case ApiProviderType.IGDB:
-                    searchResults = await providers.get(MediaType.GAMES).search(query, page, advancedFilters);
+                    searchResults = await getMediaModule(MediaType.GAMES).getExternalProvider().search(query, page, advancedFilters);
                     break;
                 case ApiProviderType.MANGA:
-                    searchResults = await providers.get(MediaType.MANGA).search(query, page);
+                    searchResults = await getMediaModule(MediaType.MANGA).getExternalProvider().search(query, page);
                     break;
                 case ApiProviderType.BOOKS:
-                    searchResults = await searchBooksWithLocalFallback(container.registries, query, page, advancedFilters);
+                    searchResults = await searchBooksWithLocalFallback(query, page, advancedFilters);
                     break;
             }
 
             return {
                 ...searchResults,
-                data: enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, searchResults.data),
+                data: enrichSearchResultsWithMembership(currentUser.id, searchResults.data),
             };
         }),
 };

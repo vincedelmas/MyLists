@@ -1,12 +1,13 @@
 import {RatingSystemType} from "@/shared/utils/enums";
+import {getCacheManager} from "@/server/core/cache/cache-manager";
 import {getTmdbBackdropUrl} from "@/server/core/images/image-url";
 import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
+import * as statsReads from "@/server/domain/stats/stats.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
 import type {UserMediaOfYearData} from "@/shared/types/media-of-year.types";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
-import {getPlatformStatsData} from "@/server/domain/stats/platform-stats-data";
 import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
 import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
 import {hallOfFameSearchSchema, statsActiveTabSchema, yearRecapInputSchema} from "@/shared/schemas/stats.schema";
@@ -18,8 +19,7 @@ export const statsRouter = {
     getUserStats: publicAuthProcedure
         .input(statsActiveTabSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
-        .handler(async ({ input: { activeTab }, context: { container, user }, errors }) => {
-            const statsService = container.services.stats;
+        .handler(async ({ input: { activeTab }, context: { user }, errors }) => {
             const activatedMediaTypes = user.userMediaSettings.filter(s => s.active).map(s => s.mediaType);
 
             if (activeTab !== "overview" && !activatedMediaTypes.includes(activeTab)) {
@@ -30,9 +30,9 @@ export const statsRouter = {
             }
 
             if (activeTab === "overview") {
-                const stats = await container.cacheManager.wrap(
+                const stats = await getCacheManager().wrap(
                     getUserStatsCacheKey(user.id, activeTab),
-                    () => statsService.userAdvancedSummaryStats(user.id),
+                    () => statsReads.userAdvancedSummaryStats(user.id),
                     { ttl: ONE_HOUR_CACHE_TTL_MS },
                 );
 
@@ -46,9 +46,9 @@ export const statsRouter = {
                 };
             }
 
-            const stats = await container.cacheManager.wrap(
+            const stats = await getCacheManager().wrap(
                 getUserStatsCacheKey(user.id, activeTab),
-                () => statsService.userAdvancedMediaStats(user.id, activeTab),
+                () => statsReads.userAdvancedMediaStats(user.id, activeTab),
                 { ttl: ONE_HOUR_CACHE_TTL_MS },
             );
 
@@ -64,18 +64,18 @@ export const statsRouter = {
 
     getPlatformStats: publicProcedure
         .input(statsActiveTabSchema)
-        .handler(({ input: { activeTab }, context: { container } }) => {
-            return container.cacheManager.wrap(
+        .handler(({ input: { activeTab } }) => {
+            return getCacheManager().wrap(
                 getPlatformStatsCacheKey(activeTab),
-                () => getPlatformStatsData(activeTab),
+                () => statsReads.getPlatformStatsData(activeTab),
                 { ttl: ONE_DAY_CACHE_TTL_MS },
             );
         }),
 
     getHallOfFame: publicAuthProcedure
         .input(hallOfFameSearchSchema)
-        .handler(({ input, context: { container, currentUser } }) => {
-            return container.services.stats.userHallOfFameData(input, currentUser?.id);
+        .handler(({ input, context: { currentUser } }) => {
+            return statsReads.userHallOfFameData(input, currentUser?.id);
         }),
 
     getYearRecap: publicAuthProcedure

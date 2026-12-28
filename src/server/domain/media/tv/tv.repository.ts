@@ -1,25 +1,25 @@
 import {Status} from "@/shared/utils/enums";
 import type {InferInsertModel} from "drizzle-orm";
+import {user, userMediaSettings} from "@/server/database/schema";
 import {getTmdbBackdropUrl} from "@/server/core/images/image-url";
 import {EpsPerSeasonType} from "@/shared/types/media-common.types";
 import {AddedMediaDetails} from "@/shared/types/media-common.types";
-import type {ReleaseCalendarRange} from "@/shared/schemas/release-calendar.schema";
 import type {TvSeasonState} from "@/shared/schemas/user-media.schema";
-import {user, userMediaSettings} from "@/server/database/schema";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {ReleaseCalendarItem} from "@/shared/types/release-calendar.types";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
 import {createMediaQueries} from "@/server/domain/media/base/media.queries";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
+import type {ReleaseCalendarRange} from "@/shared/schemas/release-calendar.schema";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {and, asc, eq, getTableColumns, gte, inArray, isNotNull, lte, notInArray, or, sql} from "drizzle-orm";
+import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
+import {TvListUpdate, TvType, UpdateTvWithDetails, UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";
 import {
     insertMediaRelations,
     mediaRelationArray,
     namedRelationArray,
     replaceMediaRelations,
 } from "@/server/domain/media/base/media-relations.queries";
-import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
-import {and, asc, eq, getTableColumns, gte, inArray, isNotNull, lte, notInArray, or, sql} from "drizzle-orm";
-import {TvListUpdate, TvType, UpdateTvWithDetails, UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";
 
 
 type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
@@ -445,7 +445,7 @@ export function createTvRepository(definition: TvDefinition) {
                 })
                 .where(and(eq(listTable.userId, userMedia.userId), eq(listTable.mediaId, mediaId))).run();
 
-            StatsRepository.updateUserPreComputedStatsWithDelta(userMedia.userId, identity.mediaType, mediaId, {
+            statsMutations.updateUserPreComputedStatsWithDelta(userMedia.userId, identity.mediaType, mediaId, {
                 totalRedo: totals.redo - userMedia.redo,
                 totalSpecific: newTotal - userMedia.total,
                 timeSpent: newTotal * duration - userMedia.total * oldDuration,

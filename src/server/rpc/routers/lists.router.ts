@@ -2,11 +2,15 @@ import {DenialReason, MediaType} from "@/shared/utils/enums";
 import {decideProfile, toActor} from "@/server/authorization";
 import * as accountReads from "@/server/domain/account/account.reads";
 import * as continueReads from "@/server/domain/continue/continue.reads";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {MediaListDataByType} from "@/server/domain/media/media-list.types";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
+import * as monthlyActivityReads from "@/server/domain/tracking/monthly-activity.reads";
+import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import {getActiveMediaSettings, getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {mediaTypeMediaIdSchema, mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
@@ -40,8 +44,8 @@ export const listsRouter = {
         .input(mediaListSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
-        .handler(async ({ input: { mediaType, args }, context: { container, currentUser, user } }) => {
-            const mediaService = container.registries.mediaService.get(mediaType);
+        .handler(async ({ input: { mediaType, args }, context: { currentUser, user } }) => {
+            const mediaService = getMediaModule(mediaType).service;
             const results = await mediaService.getMediaList(currentUser?.id, user.id, args) as MediaListDataByType[typeof mediaType];
 
             return {
@@ -55,21 +59,21 @@ export const listsRouter = {
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
-        .handler(({ input: { mediaType }, context: { container, user } }) => {
-            return container.registries.mediaService.get(mediaType).getListFilters(user.id);
+        .handler(({ input: { mediaType }, context: { user } }) => {
+            return getMediaModule(mediaType).service.getListFilters(user.id);
         }),
 
     searchFilters: mediaPublicProcedure
         .input(mediaFilterAutocompleteSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
-        .handler(({ input: { mediaType, query, field }, context: { container, user } }) => {
-            return container.registries.mediaService.get(mediaType).getSearchListFilters(user.id, query, field);
+        .handler(({ input: { mediaType, query, field }, context: { user } }) => {
+            return getMediaModule(mediaType).service.getSearchListFilters(user.id, query, field);
         }),
 
     searchScopedFilters: publicAuthProcedure
         .input(mediaFilterSearchSchema)
-        .handler(async ({ input: { mediaType, field, query, source }, context: { container, currentUser, resHeaders }, errors }) => {
+        .handler(async ({ input: { mediaType, field, query, source }, context: { currentUser, resHeaders }, errors }) => {
             if (source.type === "shared") {
                 applySharedLinkHeaders(resHeaders);
                 return sharedLinkReads.searchFilters({ token: source.token, mediaType, field, query });
@@ -99,7 +103,7 @@ export const listsRouter = {
                 });
             }
 
-            return container.services.activity.searchMonthlyActivityFilters(
+            return monthlyActivityReads.searchMonthlyActivityFilters(
                 targetUser.id,
                 { mediaType, field, query, year: source.year, month: source.month, view: source.view, hiddenOnly: source.hiddenOnly },
                 currentUser?.id === targetUser.id,
@@ -182,11 +186,11 @@ export const listsRouter = {
 
     continueMedia: authedProcedure
         .input(mediaTypeMediaIdSchema.extend({ mediaType: mediaTypeMediaIdSchema.shape.mediaType.exclude(["MOVIES"]) }))
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const result = container.services.mediaTracking.continueUserMedia({ ...input, userId: currentUser.id });
+        .handler(async ({ input, context: { currentUser } }) => {
+            const result = mediaTrackingService.continueUserMedia({ ...input, userId: currentUser.id });
 
             const unlockedAchievements = result.completed || result.item !== null
-                ? await container.services.achievements.evaluateEvent(currentUser.id, {
+                ? await achievementService.evaluateEvent(currentUser.id, {
                     mediaId: input.mediaId,
                     type: "media-continued",
                     mediaType: input.mediaType,

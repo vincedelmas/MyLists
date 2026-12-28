@@ -2,6 +2,8 @@ import * as z from "zod";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
 import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
+import * as achievementReads from "@/server/domain/achievements/achievements.reads";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import {CLIENT_EVENT_ACHIEVEMENT_CODES} from "@/shared/types/achievements.types";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
 import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
@@ -11,9 +13,9 @@ export const achievementsRouter = {
     getUserPage: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(({ context: { container, user, currentUser } }) => {
+        .handler(({ context: { user, currentUser } }) => {
             const pinnedCodeNames = profileReads.getPinnedAchievements(user.id);
-            const pageData = container.services.achievements.getUserAchievementsPageData(user.id, currentUser?.id, pinnedCodeNames);
+            const pageData = achievementReads.getUserAchievementsPageData(user.id, currentUser?.id, pinnedCodeNames);
 
             return {
                 ...pageData,
@@ -24,9 +26,9 @@ export const achievementsRouter = {
 
     togglePin: authedProcedure
         .input(z.object({ codeName: z.string().min(1) }))
-        .handler(({ input: { codeName }, context: { container, currentUser }, errors }) => {
+        .handler(({ input: { codeName }, context: { currentUser }, errors }) => {
             const savedPinned = profileReads.getPinnedAchievements(currentUser.id);
-            const { active: activeUnlocked, all: allUnlocked } = container.services.achievements.getUserUnlockedCodeNames(currentUser.id);
+            const { active: activeUnlocked, all: allUnlocked } = achievementReads.getUserUnlockedCodeNames(currentUser.id);
 
             const visiblePinned = savedPinned
                 .filter((code) => activeUnlocked.has(code))
@@ -54,9 +56,9 @@ export const achievementsRouter = {
 
     reorderPins: authedProcedure
         .input(z.object({ codeNames: z.array(z.string().min(1)).max(PROFILE_MAX_PINNED_ACHIEVEMENTS) }))
-        .handler(({ input: { codeNames }, context: { container, currentUser } }) => {
+        .handler(({ input: { codeNames }, context: { currentUser } }) => {
             const savedPinned = profileReads.getPinnedAchievements(currentUser.id);
-            const { active: activeUnlocked, all: allUnlocked } = container.services.achievements.getUserUnlockedCodeNames(currentUser.id);
+            const { active: activeUnlocked, all: allUnlocked } = achievementReads.getUserUnlockedCodeNames(currentUser.id);
 
             const validOrdered = [...new Set(codeNames)]
                 .filter((code) => activeUnlocked.has(code))
@@ -70,8 +72,8 @@ export const achievementsRouter = {
 
     unlockClient: authedProcedure
         .input(z.object({ codeName: z.enum(CLIENT_EVENT_ACHIEVEMENT_CODES) }))
-        .handler(({ input: { codeName }, context: { container, currentUser } }) => {
-            return container.services.achievements.unlockEventAchievement(currentUser.id, codeName);
+        .handler(({ input: { codeName }, context: { currentUser } }) => {
+            return achievementService.unlockEventAchievement(currentUser.id, codeName);
         }),
 
     getRecentUnlocked: authedProcedure
@@ -79,7 +81,7 @@ export const achievementsRouter = {
             since: z.string().optional(),
             excludeCodes: z.array(z.string().min(1)).max(200).optional(),
         }))
-        .handler(({ input: { since, excludeCodes }, context: { container, currentUser } }) => {
-            return container.services.achievements.getRecentUnlockedAchievements(currentUser.id, since, 3, excludeCodes);
+        .handler(({ input: { since, excludeCodes }, context: { currentUser } }) => {
+            return achievementReads.getRecentUnlockedAchievements(currentUser.id, since, 3, excludeCodes);
         }),
 };

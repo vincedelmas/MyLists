@@ -5,15 +5,15 @@ import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 import {ImportItemStatus, ImportJobStatus, MediaType, Status, UpdateType} from "@/shared/utils/enums";
-import {setupMediaModule} from "@/server/core/container/media.module";
-import {setupImportModule} from "@/server/core/container/import.module";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {ImportRepository} from "./import.repository";
+import * as importReads from "./import.reads";
+import * as importMutations from "./import.mutations";
+import {createImportMatcherRegistry} from "./import.matchers";
 import {drainImportJobs} from "./import-drain";
 import {formatMyListsJsonExport, MYLISTS_FORMAT_ERROR} from "./mylists-format";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {ImportJobProcessor} from "./import-job.processor";
-import {ImportService} from "./import.service";
+import {type ImportMatcherRegistry, processNextJob, requeueInterruptedJobs} from "./import-job.processor";
 
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -30,14 +30,13 @@ const toJson = (items: Record<string, unknown>[], source?: string) => JSON.strin
 
 describe.each(Object.values(MediaType))("current MyLists %s JSON export/import", mediaType => {
     let sqlite: Database;
-    let mediaModule: ReturnType<typeof setupMediaModule>;
-    let importModule: ReturnType<typeof setupImportModule>;
-    let imports: ReturnType<typeof setupImportModule>["services"];
+    let matcherRegistry: ImportMatcherRegistry;
     let exported: Record<string, any>;
     let externalCall: ReturnType<typeof vi.fn>;
     const { mediaTable, listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const drain = () => drainImportJobs(() => processNextJob(matcherRegistry));
 
-    beforeEach(async () => {
+    beforeEach(() => {
         sqlite = new Database(":memory:");
         context.db = createDrizzleClient(sqlite);
         migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
@@ -72,7 +71,6 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             context.db.insert(seasons).values({ listId: 10, season: 1, redo: 1, rating: 8 }).run();
         }
 
-        mediaModule = setupMediaModule();
         externalCall = vi.fn().mockRejectedValue(new Error("Provider unavailable"));
         const provider = {
             search: externalCall,
@@ -83,11 +81,11 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             storeFromExternal: externalCall,
             storeBatchFromExternal: externalCall,
         };
-        importModule = setupImportModule(mediaModule, {
-            registries: { externalProviders: { get: () => provider }, ingestionServices: { get: () => provider } },
-        } as any);
-        imports = importModule.services;
-        [exported] = mediaModule.services[mediaType].exportMediaList(42);
+        matcherRegistry = createImportMatcherRegistry({
+            getExternalProvider: () => provider as any,
+            getIngestionService: () => provider as any,
+        });
+        [exported] = getMediaModule(mediaType).service.exportMediaList(42);
     });
 
     afterEach(() => {
@@ -97,26 +95,26 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
 
     it("exports, uploads, processes and re-exports list data without overwriting existing entries", async () => {
         const json = toJson([exported, exported]);
-        const job = imports.imports.createImportJob(43, json);
+        const job = importMutations.createImportJob(43, json);
         expect(job).toMatchObject({ status: ImportJobStatus.QUEUED, totalCount: 2, failedCount: 0, source: "mylists" });
 
-        await expect(drainImportJobs(imports.importProcessor)).resolves.toEqual({ processedJobs: 1, failedJobs: 0, userIds: [43] });
-        const { job: finished } = imports.imports.getImportJob(43, job.id);
+        await expect(drain()).resolves.toEqual({ processedJobs: 1, failedJobs: 0, userIds: [43] });
+        const { job: finished } = importReads.getImportJob(43, job.id);
         expect(finished).toMatchObject({ status: ImportJobStatus.COMPLETED, completedCount: 1, existingCount: 1, processedCount: 2 });
 
-        const restored = mediaModule.services[mediaType].exportMediaList(43);
+        const restored = getMediaModule(mediaType).service.exportMediaList(43);
         expect(restored).toHaveLength(1);
         expect(restored[0]).toEqual(exported);
         expect(externalCall).not.toHaveBeenCalled();
 
         const changed = { ...exported, rating: 1, comment: "Must not overwrite" };
-        const secondJob = imports.imports.createImportJob(43, toJson([changed]));
-        await drainImportJobs(imports.importProcessor);
-        expect(imports.imports.getImportJob(43, secondJob.id).job).toMatchObject({
+        const secondJob = importMutations.createImportJob(43, toJson([changed]));
+        await drain();
+        expect(importReads.getImportJob(43, secondJob.id).job).toMatchObject({
             status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,
         });
-        expect(mediaModule.services[mediaType].exportMediaList(43)).toEqual(restored);
-        expect(mediaModule.services[mediaType].exportMediaList(42)[0]).toEqual(exported);
+        expect(getMediaModule(mediaType).service.exportMediaList(43)).toEqual(restored);
+        expect(getMediaModule(mediaType).service.exportMediaList(42)[0]).toEqual(exported);
     });
 
     if (mediaType === MediaType.MOVIES) {
@@ -136,16 +134,16 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
                 { mediaType: "tv", mediaName: "Attack on Titan", releaseDate: "2013", status: Status.COMPLETED, rating: 9.5 },
             ], "imdb");
 
-            const job = imports.imports.createImportJob(43, mixedJson);
+            const job = importMutations.createImportJob(43, mixedJson);
             expect(job).toMatchObject({ status: ImportJobStatus.QUEUED, totalCount: 3, failedCount: 0, source: "imdb" });
 
-            await expect(drainImportJobs(imports.importProcessor)).resolves.toEqual({ processedJobs: 1, failedJobs: 0, userIds: [43] });
-            expect(imports.imports.getImportJob(43, job.id).job).toMatchObject({
+            await expect(drain()).resolves.toEqual({ processedJobs: 1, failedJobs: 0, userIds: [43] });
+            expect(importReads.getImportJob(43, job.id).job).toMatchObject({
                 status: ImportJobStatus.COMPLETED, completedCount: 3, processedCount: 3,
             });
-            expect(mediaModule.services.movies.exportMediaList(43)).toHaveLength(1);
-            expect(mediaModule.services.games.exportMediaList(43)).toMatchObject([{ externalApiId: "900", playtime: 600, platform: "PC" }]);
-            expect(mediaModule.services.anime.exportMediaList(43)).toMatchObject([{
+            expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)).toHaveLength(1);
+            expect(getMediaModule(MediaType.GAMES).service.exportMediaList(43)).toMatchObject([{ externalApiId: "900", playtime: 600, platform: "PC" }]);
+            expect(getMediaModule(MediaType.ANIME).service.exportMediaList(43)).toMatchObject([{
                 externalApiId: "1429",
                 firstWatchProgress: 25,
                 seasons: [{ season: 1, redo: 0, rating: 9.5 }],
@@ -153,23 +151,24 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             expect(externalCall).not.toHaveBeenCalled();
         });
 
-        it("keeps each import module's matchers bound to its own providers", async () => {
+        it("keeps each import matcher registry bound to its own providers", async () => {
             externalCall.mockResolvedValue(100);
             const otherExternalCall = vi.fn().mockResolvedValue(100);
             const otherProvider = { storeFromExternal: otherExternalCall };
-            const otherModule = setupImportModule(mediaModule, {
-                registries: { externalProviders: { get: () => otherProvider }, ingestionServices: { get: () => otherProvider } },
-            } as any);
+            const otherRegistry = createImportMatcherRegistry({
+                getExternalProvider: () => otherProvider as any,
+                getIngestionService: () => otherProvider as any,
+            });
 
-            const first = imports.imports.createImportJob(43, toJson([{ ...exported, externalApiId: "101" }]));
-            await expect(imports.importProcessor.processNextJob()).resolves.toMatchObject({
+            const first = importMutations.createImportJob(43, toJson([{ ...exported, externalApiId: "101" }]));
+            await expect(processNextJob(matcherRegistry)).resolves.toMatchObject({
                 id: first.id, status: ImportJobStatus.COMPLETED, completedCount: 1,
             });
             expect(externalCall).toHaveBeenCalledOnce();
             expect(otherExternalCall).not.toHaveBeenCalled();
 
-            const second = otherModule.services.imports.createImportJob(44, toJson([{ ...exported, externalApiId: "102" }]));
-            await expect(otherModule.services.importProcessor.processNextJob()).resolves.toMatchObject({
+            const second = importMutations.createImportJob(44, toJson([{ ...exported, externalApiId: "102" }]));
+            await expect(processNextJob(otherRegistry)).resolves.toMatchObject({
                 id: second.id, status: ImportJobStatus.COMPLETED, completedCount: 1,
             });
             expect(externalCall).toHaveBeenCalledOnce();
@@ -181,26 +180,25 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
                 provider: "test-provider", statusCode: 429, kind: "quota", retryAt: Date.now() + 86_400_000,
             });
             externalCall.mockRejectedValue(error);
-            const paused = imports.imports.createImportJob(43, toJson([exported, { ...exported, externalApiId: "101" }]));
-            const other = imports.imports.createImportJob(44, toJson([exported]));
+            const paused = importMutations.createImportJob(43, toJson([exported, { ...exported, externalApiId: "101" }]));
+            const other = importMutations.createImportJob(44, toJson([exported]));
 
-            await expect(drainImportJobs(imports.importProcessor)).resolves.toEqual({ processedJobs: 2, failedJobs: 0, userIds: [43, 44] });
+            await expect(drain()).resolves.toEqual({ processedJobs: 2, failedJobs: 0, userIds: [43, 44] });
             expect(externalCall).toHaveBeenCalledOnce();
-            const pausedJob = imports.imports.getImportJob(43, paused.id).job;
+            const pausedJob = importReads.getImportJob(43, paused.id).job;
             expect(pausedJob).toMatchObject({ status: ImportJobStatus.QUEUED, completedCount: 1, failedCount: 0, error: "Provider paused" });
             expect(pausedJob.nextAttemptAt).toBeTruthy();
-            expect(imports.imports.getImportJob(44, other.id).job.status).toBe(ImportJobStatus.COMPLETED);
+            expect(importReads.getImportJob(44, other.id).job.status).toBe(ImportJobStatus.COMPLETED);
             expect(context.db.select().from(schema.importItems).where(eq(schema.importItems.jobId, paused.id)).all().map(row => row.status))
                 .toEqual([ImportItemStatus.COMPLETED, ImportItemStatus.QUEUED]);
 
-            // A fresh processor must respect the persisted pause, including during crash recovery.
-            const resumedProcessor = new ImportJobProcessor(new ImportService(ImportRepository), importModule.registries.importMatcher);
-            resumedProcessor.requeueInterruptedJobs();
-            await expect(resumedProcessor.processNextJob()).resolves.toBeNull();
+            // Crash recovery must respect the persisted pause.
+            requeueInterruptedJobs();
+            await expect(processNextJob(matcherRegistry)).resolves.toBeNull();
             context.db.update(schema.importJobs).set({ nextAttemptAt: "2000-01-01 00:00:00" }).where(eq(schema.importJobs.id, paused.id)).run();
             externalCall.mockResolvedValue(100);
 
-            await expect(resumedProcessor.processNextJob()).resolves.toMatchObject({
+            await expect(processNextJob(matcherRegistry)).resolves.toMatchObject({
                 id: paused.id, status: ImportJobStatus.COMPLETED, completedCount: 1, existingCount: 1, error: null, nextAttemptAt: null,
             });
             expect(externalCall).toHaveBeenCalledTimes(2);
@@ -220,22 +218,18 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             const feedBefore = context.db.select().from(schema.userMediaUpdate).all();
 
             for (let attempt = 0; attempt < 2; attempt++) {
-                const job = imports.imports.createImportJob(43, toJson([exported]));
-                await drainImportJobs(imports.importProcessor);
-                expect(imports.imports.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.COMPLETED);
-                expect(mediaModule.services[mediaType].exportMediaList(43)).toHaveLength(1);
+                const job = importMutations.createImportJob(43, toJson([exported]));
+                await drain();
+                expect(importReads.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.COMPLETED);
+                expect(getMediaModule(mediaType).service.exportMediaList(43)).toHaveLength(1);
                 expect(context.db.select().from(schema.userMediaMonthlyActivity).all()).toEqual(activitiesBefore);
                 expect(context.db.select().from(schema.userMediaUpdate).all()).toEqual(feedBefore);
             }
         });
 
         it("rolls back the whole upload if saving its rows fails", () => {
-            const insert = ImportRepository.insertParsedItems;
-            vi.spyOn(ImportRepository, "insertParsedItems").mockImplementation((jobId, items) => {
-                insert(jobId, items);
-                throw new Error("Simulated database failure after insert");
-            });
-            expect(() => imports.imports.createImportJob(43, toJson([exported])))
+            sqlite.run("CREATE TRIGGER fail_import_items AFTER INSERT ON import_items BEGIN SELECT RAISE(ABORT, 'Simulated database failure after insert'); END");
+            expect(() => importMutations.createImportJob(43, toJson([exported])))
                 .toThrow("The import could not be saved. Please try again.");
             expect(context.db.select().from(schema.importJobs).all()).toEqual([]);
             expect(context.db.select().from(schema.importItems).all()).toEqual([]);
@@ -243,8 +237,8 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
 
         it("accepts only one simultaneous upload per user and rolls back the rejected upload", () => {
             const json = toJson([exported]);
-            imports.imports.createImportJob(43, json);
-            expect(() => imports.imports.createImportJob(43, json))
+            importMutations.createImportJob(43, json);
+            expect(() => importMutations.createImportJob(43, json))
                 .toThrow("You already have an import in progress. Wait for it to finish before starting another.");
             expect(context.db.select().from(schema.importJobs).all()).toHaveLength(1);
             expect(context.db.select().from(schema.importItems).all()).toHaveLength(1);
@@ -252,17 +246,14 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
 
         it("serializes simultaneous drains without importing jobs twice", async () => {
             const json = toJson([exported]);
-            const jobs = [43, 44].map(userId => imports.imports.createImportJob(userId, json));
-            const results = await Promise.all([
-                drainImportJobs(imports.importProcessor),
-                drainImportJobs(imports.importProcessor),
-            ]);
+            const jobs = [43, 44].map(userId => importMutations.createImportJob(userId, json));
+            const results = await Promise.all([drain(), drain()]);
             expect(results.reduce((total, result) => total + result.processedJobs, 0)).toBe(2);
             for (const job of jobs) {
-                expect(imports.imports.getImportJob(job.userId, job.id).job).toMatchObject({
+                expect(importReads.getImportJob(job.userId, job.id).job).toMatchObject({
                     status: ImportJobStatus.COMPLETED, completedCount: 1, processedCount: 1,
                 });
-                expect(mediaModule.services.movies.exportMediaList(job.userId)).toHaveLength(1);
+                expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(job.userId)).toHaveLength(1);
             }
         });
 
@@ -273,48 +264,48 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
                 { userId: 44, status: ImportJobStatus.QUEUED },
             ].map(job => ({ ...job, source: "mylists", createdAt: "2024-01-01 00:00:00" }))).returning().all();
 
-            const first = imports.imports.getJobsForAdmin({ perPage: 2 });
+            const first = importReads.getJobsForAdmin({ perPage: 2 });
             expect(first).toMatchObject({ total: 3, pages: 2, page: 1 });
             expect(first.items.map(job => job.id)).toEqual([jobs[2].id, jobs[1].id]);
             expect(first.items.map(job => job.processingDurationMs)).toEqual([null, null]);
             expect(first.items[1].error).toBe(MYLISTS_FORMAT_ERROR);
 
-            const second = imports.imports.getJobsForAdmin({ perPage: 2, page: 2 });
+            const second = importReads.getJobsForAdmin({ perPage: 2, page: 2 });
             expect(second.items).toHaveLength(1);
             expect(second.items[0]).toMatchObject({ username: "import-user-42", processingDurationMs: 65_000 });
-            expect(imports.imports.getJobsForAdmin({ status: ImportJobStatus.QUEUED }).items.map(job => job.id)).toEqual([jobs[2].id]);
-            expect(imports.imports.getJobsForAdmin({ search: "user-43" }).items.map(job => job.id)).toEqual([jobs[1].id]);
-            expect(imports.imports.getJobsForAdmin({ search: String(jobs[0].id) }).items.map(job => job.id)).toEqual([jobs[0].id]);
-            expect(imports.imports.getJobsForAdmin({ search: "user-43", status: ImportJobStatus.COMPLETED }).total).toBe(0);
-            expect(imports.imports.getJobsForAdmin({ search: "' OR 1=1 --" }).total).toBe(0);
+            expect(importReads.getJobsForAdmin({ status: ImportJobStatus.QUEUED }).items.map(job => job.id)).toEqual([jobs[2].id]);
+            expect(importReads.getJobsForAdmin({ search: "user-43" }).items.map(job => job.id)).toEqual([jobs[1].id]);
+            expect(importReads.getJobsForAdmin({ search: String(jobs[0].id) }).items.map(job => job.id)).toEqual([jobs[0].id]);
+            expect(importReads.getJobsForAdmin({ search: "user-43", status: ImportJobStatus.COMPLETED }).total).toBe(0);
+            expect(importReads.getJobsForAdmin({ search: "' OR 1=1 --" }).total).toBe(0);
         });
 
         it("shows row issues for the selected admin job across users without mixing jobs", () => {
             const invalidJson = toJson([{ ...exported, status: "invalid status" }]);
-            const first = imports.imports.createImportJob(43, invalidJson);
-            const second = imports.imports.createImportJob(44, invalidJson);
-            const firstIssues = imports.imports.getIssuesForAdmin(first.id);
-            const secondIssues = imports.imports.getIssuesForAdmin(second.id);
+            const first = importMutations.createImportJob(43, invalidJson);
+            const second = importMutations.createImportJob(44, invalidJson);
+            const firstIssues = importReads.getIssuesForAdmin(first.id);
+            const secondIssues = importReads.getIssuesForAdmin(second.id);
             expect(firstIssues).toMatchObject({ total: 1, pages: 1 });
             expect(firstIssues.items[0]).toMatchObject({ rowNumber: 1, statusReason: expect.stringContaining("Allowed statuses are: Completed, Planned") });
             expect(firstIssues.items[0].id).not.toBe(secondIssues.items[0].id);
         });
 
         it("recovers an interrupted import after list insertion without overwriting data or double-counting", async () => {
-            const job = imports.imports.createImportJob(43, toJson([exported]));
+            const job = importMutations.createImportJob(43, toJson([exported]));
             const crash = new Error("Simulated interruption after list insertion");
-            vi.spyOn(imports.imports, "applyItemOutcomes").mockImplementationOnce(() => { throw crash; });
-            vi.spyOn(imports.imports, "markProcessingJobFailed").mockImplementationOnce(() => { throw crash; });
-            await expect(drainImportJobs(imports.importProcessor)).rejects.toBe(crash);
-            expect(mediaModule.services.movies.exportMediaList(43)).toHaveLength(1);
-            expect(imports.imports.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.PROCESSING);
+            vi.spyOn(importMutations, "applyItemOutcomes").mockImplementationOnce(() => { throw crash; });
+            vi.spyOn(importMutations, "markProcessingJobFailed").mockImplementationOnce(() => { throw crash; });
+            await expect(drain()).rejects.toBe(crash);
+            expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)).toHaveLength(1);
+            expect(importReads.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.PROCESSING);
 
-            imports.importProcessor.requeueInterruptedJobs();
-            await drainImportJobs(imports.importProcessor);
-            expect(imports.imports.getImportJob(43, job.id).job).toMatchObject({
+            requeueInterruptedJobs();
+            await drain();
+            expect(importReads.getImportJob(43, job.id).job).toMatchObject({
                 status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,
             });
-            expect(mediaModule.services.movies.exportMediaList(43)[0]).toEqual(exported);
+            expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)[0]).toEqual(exported);
         });
     }
 });

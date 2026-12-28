@@ -14,17 +14,15 @@ import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {createMediaNotificationsTask} from "@/server/tasks/definitions/create-media-notifications.task";
 import type {TaskContext} from "@/server/tasks/task-context";
 
 
 const context = vi.hoisted(() => ({
     db: undefined as unknown as SQLiteBunDatabase,
-    getContainer: vi.fn(),
 }));
 vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
-vi.mock("@/server/core/container", () => ({ getContainer: context.getContainer }));
 
 
 describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GAMES])("%s release notification preferences", mediaType => {
@@ -73,9 +71,6 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
 
     if (mediaType === MediaType.SERIES) {
         it("creates release notifications through the notification task without duplicates", async () => {
-            context.getContainer.mockReturnValue({
-                registries: { mediaService: { get: (type: MediaType) => type === mediaType ? repository : { getUpcomingMedia: async () => [] } } },
-            });
             const taskContext: TaskContext = {
                 increment: vi.fn(), metric: vi.fn(), warn: vi.fn(), info: vi.fn(), error: vi.fn(),
                 step: async (_name, fn) => fn(),
@@ -89,7 +84,7 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
 
         it("saves independent media-type preferences for the authenticated user", async () => {
             const notifications = Object.fromEntries(ALL_MEDIA_TYPES.map(type => [type, type !== mediaType])) as Record<MediaType, boolean>;
-            StatsRepository.updateUserMediaListSettings(1, { [MediaType.ANIME]: false }, notifications);
+            statsMutations.updateUserMediaListSettings(1, { [MediaType.ANIME]: false }, notifications);
             const settings = context.db.select().from(schema.userMediaSettings).where(eq(schema.userMediaSettings.userId, 1)).all();
             for (const setting of settings) {
                 expect(setting.releaseNotificationsEnabled).toBe(setting.mediaType !== mediaType);

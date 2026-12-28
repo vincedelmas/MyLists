@@ -1,25 +1,25 @@
 import * as z from "zod";
+import {authedProcedure} from "@/server/rpc/procedures";
 import {isImportJobActive} from "@/shared/utils/imports";
-import type {AppContainer} from "@/server/core/container";
+import {strictIdSchema} from "@/shared/schemas/common.schema";
+import * as importReads from "@/server/domain/imports/import.reads";
 import type {ImportItemsSelect} from "@/shared/types/imports.types";
-import {withTransaction} from "@/server/database/async-storage";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
+import {getMediaModule} from "@/server/domain/media/media.registries";
+import * as importMutations from "@/server/domain/imports/import.mutations";
+import {getImportMatcher} from "@/server/domain/imports/import.matchers";
 import type {ProviderSearchResult} from "@/shared/types/provider.types";
 import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType} from "@/shared/utils/enums";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/server/domain/search/media-search";
-import {strictIdSchema} from "@/shared/schemas/common.schema";
 import {
     importJobItemsSchema,
     importUploadSchema,
     resolveImportItemSchema,
     searchImportCandidatesSchema,
 } from "@/shared/schemas/imports.schema";
-import {authedProcedure} from "@/server/rpc/procedures";
 
 
-type Job = Awaited<ReturnType<AppContainer["services"]["imports"]["getImportJob"]>>["job"];
-
-
-const serializeJob = (job: Job, jobsAhead: number | null) => ({
+const serializeJob = (job: importReads.ImportJobRow, jobsAhead: number | null) => ({
     jobsAhead,
     jobId: job.id,
     error: job.error,
@@ -47,8 +47,8 @@ const getAllowedResolvedMediaTypes = (mediaType: ImportMediaType): readonly Medi
 export const importsRouter = {
     create: authedProcedure
         .input(importUploadSchema)
-        .handler(async ({ input, context: { container, currentUser } }) => {
-            const job = container.services.imports.createImportJob(currentUser.id, await input.file.text());
+        .handler(async ({ input, context: { currentUser } }) => {
+            const job = importMutations.createImportJob(currentUser.id, await input.file.text());
 
             return {
                 jobId: job.id,
@@ -66,62 +66,61 @@ export const importsRouter = {
 
     delete: authedProcedure
         .input(strictIdSchema)
-        .handler(({ input: { id }, context: { container, currentUser } }) => {
-            return container.services.imports.deleteImportJob(currentUser.id, id);
+        .handler(({ input: { id }, context: { currentUser } }) => {
+            return importMutations.deleteImportJob(currentUser.id, id);
         }),
 
-    getAll: authedProcedure.handler(({ context: { container, currentUser } }) => {
-        const jobs = container.services.imports.getAllUserJobs(currentUser.id);
+    getAll: authedProcedure.handler(({ context: { currentUser } }) => {
+        const jobs = importReads.getAllUserJobs(currentUser.id);
         return jobs.map(({ job, jobsAhead }) => serializeJob(job, jobsAhead));
     }),
 
     getJob: authedProcedure
         .input(strictIdSchema)
-        .handler(({ input: { id }, context: { container, currentUser } }) => {
-            const { job, jobsAhead } = container.services.imports.getImportJob(currentUser.id, id);
+        .handler(({ input: { id }, context: { currentUser } }) => {
+            const { job, jobsAhead } = importReads.getImportJob(currentUser.id, id);
             return serializeJob(job, jobsAhead);
         }),
 
     getItems: authedProcedure
         .input(importJobItemsSchema)
-        .handler(({ input: { jobId, page, perPage, filter, search }, context: { container, currentUser } }) => {
-            return container.services.imports.getJobItems(currentUser.id, jobId, { page, perPage, filter, search });
+        .handler(({ input: { jobId, page, perPage, filter, search }, context: { currentUser } }) => {
+            return importReads.getUserJobItems(currentUser.id, jobId, { page, perPage, filter, search });
         }),
 
     searchCandidates: authedProcedure
         .input(searchImportCandidatesSchema)
-        .handler(async ({ input: { jobId, itemId, query }, context: { container, currentUser }, errors }) => {
-            const { item } = container.services.imports.getUnresolvedItem(currentUser.id, jobId, itemId);
+        .handler(async ({ input: { jobId, itemId, query }, context: { currentUser }, errors }) => {
+            const { item } = importReads.getUnresolvedItem(currentUser.id, jobId, itemId);
 
             if (!item.mediaType) {
                 throw errors.BAD_REQUEST({ message: "This item has an invalid media type and cannot be searched." });
             }
 
             let rawResults: ProviderSearchResult[];
-            const providers = container.registries.externalProviders;
             const allowedTypes = getAllowedResolvedMediaTypes(item.mediaType);
 
             if (item.mediaType === MediaType.MOVIES) {
-                rawResults = (await providers.get(MediaType.MOVIES).search(query, 1, {
+                rawResults = (await getMediaModule(MediaType.MOVIES).getExternalProvider().search(query, 1, {
                     mediaType: MediaType.MOVIES,
                     provider: ApiProviderType.TMDB,
                 })).data;
             }
             else if (item.mediaType === MediaType.SERIES || item.mediaType === MediaType.ANIME || item.mediaType === "tv") {
-                rawResults = (await providers.get(MediaType.SERIES).search(query, 1, {
+                rawResults = (await getMediaModule(MediaType.SERIES).getExternalProvider().search(query, 1, {
                     mediaType: MediaType.SERIES,
                     provider: ApiProviderType.TMDB,
                 })).data;
             }
             else if (item.mediaType === MediaType.BOOKS) {
-                rawResults = (await searchBooksWithLocalFallback(container.registries, query, 1)).data;
+                rawResults = (await searchBooksWithLocalFallback(query, 1)).data;
             }
             else {
-                rawResults = (await providers.get(item.mediaType).search(query, 1)).data;
+                rawResults = (await getMediaModule(item.mediaType).getExternalProvider().search(query, 1)).data;
             }
 
             const candidates = rawResults.filter(c => allowedTypes.includes(c.itemType as MediaType)).slice(0, 12);
-            const enriched = enrichSearchResultsWithMembership(container.registries.mediaService, currentUser.id, candidates);
+            const enriched = enrichSearchResultsWithMembership(currentUser.id, candidates);
 
             return enriched.map((candidate) => ({
                 name: candidate.name,
@@ -135,8 +134,8 @@ export const importsRouter = {
 
     resolveItem: authedProcedure
         .input(resolveImportItemSchema)
-        .handler(async ({ input: { jobId, itemId, externalApiId, resolvedMediaType }, context: { container, currentUser }, errors }) => {
-            const { job, item } = container.services.imports.getUnresolvedItem(currentUser.id, jobId, itemId);
+        .handler(async ({ input: { jobId, itemId, externalApiId, resolvedMediaType }, context: { currentUser }, errors }) => {
+            const { job, item } = importReads.getUnresolvedItem(currentUser.id, jobId, itemId);
 
             if (isImportJobActive(job.status)) {
                 throw errors.BAD_REQUEST({ message: "Wait for this import to finish before matching items manually." });
@@ -146,10 +145,10 @@ export const importsRouter = {
                 throw errors.BAD_REQUEST({ message: "Selected match does not match this item's media type." });
             }
 
-            const ingestionService = container.registries.ingestionServices.get(resolvedMediaType);
+            const ingestionService = getMediaModule(resolvedMediaType).getIngestionService();
             const mediaId = await ingestionService.storeFromExternal(externalApiId, true);
 
-            const matcher = container.registries.importMatcher.get(item.mediaType);
+            const matcher = getImportMatcher(item.mediaType);
             let outcome;
             try {
                 outcome = await matcher.writeMatched(currentUser.id, { item: item as ImportItemsSelect, mediaId }, resolvedMediaType);
@@ -170,7 +169,7 @@ export const importsRouter = {
                 ? "Matched manually"
                 : "Already in your list";
 
-            const updatedJob = container.services.imports.commitManualItemResolution({
+            const updatedJob = importMutations.commitManualItemResolution({
                 statusReason,
                 jobId: job.id,
                 previousStatus,
@@ -183,11 +182,10 @@ export const importsRouter = {
             if (!updatedJob) throw errors.BAD_REQUEST({ message: "This item was already resolved." });
 
             if (outcome.status === ImportItemStatus.COMPLETED) {
-                const mediaStatistics = container.registries.mediaStatistics.get(resolvedMediaType);
-                withTransaction(() => {
-                    const userMediaStats = mediaStatistics.computeAllUsersStats([currentUser.id]);
-                    container.services.stats.updateAllUsersPreComputedStats(resolvedMediaType, userMediaStats);
-                });
+                statsMutations.recomputeUsersMediaStats(
+                    resolvedMediaType,
+                    () => getMediaModule(resolvedMediaType).statistics.computeAllUsersStats([currentUser.id]),
+                );
             }
 
             return {

@@ -5,7 +5,7 @@ import type {ToolContext} from "@/server/mcp/tool-context";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
-import {AdminBookCurationRepository} from "@/server/domain/admin/admin-book-curation.repository";
+import * as adminBookCurationMutations from "@/server/domain/admin/admin-book-curation.mutations";
 import {ADMIN_BOOKS_QUERY_SCHEMA, runAdminBooksQuery} from "@/server/mcp/sql-query/admin-books-query";
 import {adminProposeBookCurationInputSchema, adminUpdateBooksInputSchema, myListsQueryInputSchema} from "@/server/mcp/tools/tool-schemas";
 
@@ -44,7 +44,7 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
             "Admin only. Directly update trusted book metadata (genres and/or cleaned synopsis).",
             "Only pass genres from the allowed book genre list returned by admin_query_books(action='schema').",
         ].join(" "),
-    }, (data) => AdminBookCurationRepository.updateBooksMetadata(data));
+    }, (data) => adminBookCurationMutations.updateBooksMetadata(data));
 
     register("admin_propose_book_curation", {
         write: true,
@@ -56,7 +56,7 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
             "Skips already pending or dismissed proposals.",
         ].join(" "),
     }, (data) => {
-        const result = AdminBookCurationRepository.proposeBookCuration(data);
+        const result = adminBookCurationMutations.proposeBookCuration(data);
         return {
             ...result,
             reviewUrl: new URL("/admin/book-curation", serverEnv.VITE_BASE_URL).href,

@@ -2,7 +2,7 @@ import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import {MediaType, Status} from "@/shared/utils/enums";
-import {StatsRepository} from "@/server/domain/stats/stats.repository";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {movies, moviesActors, moviesGenre, moviesList, user, userMediaSettings} from "@/server/database/schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
@@ -67,7 +67,7 @@ it("computes the pre-computed totals owned by the statistics component", async (
         const userStats = statistics.computeAllUsersStats([1]);
 
         expect(userStats).toEqual(allStats.filter(stats => stats.userId === 1));
-        StatsRepository.updateAllUsersPreComputedStats(MediaType.MOVIES, userStats);
+        statsMutations.updateAllUsersPreComputedStats(MediaType.MOVIES, userStats);
         expect(db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 1)).get())
             .toMatchObject({ totalEntries: 3, timeSpent: 480 });
         expect(db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 2)).get()).toEqual(otherUserBefore);
@@ -99,7 +99,7 @@ it("computes the pre-computed totals owned by the statistics component", async (
         }).run();
         const beforeBooks = db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.BOOKS)).get();
 
-        StatsRepository.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats());
+        statsMutations.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats());
 
         const settings = db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.MOVIES))
             .orderBy(userMediaSettings.userId).all();

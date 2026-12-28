@@ -7,6 +7,7 @@ import * as mediadleService from "@/server/domain/mediadle/mediadle.service";
 import {authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
 import * as wcfMutations from "@/server/domain/which-came-first/wcf.mutations";
 import * as mediadleMutations from "@/server/domain/mediadle/mediadle.mutations";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import {answerWhichCameFirstRoundSchema, startWhichCameFirstRunSchema} from "@/shared/schemas/mini-games.schema";
 
 
@@ -28,11 +29,11 @@ export const miniGamesRouter = {
 
         guess: authedProcedure
             .input(querySchema)
-            .handler(async ({ input: { query: guess }, context: { container, currentUser } }) => {
+            .handler(async ({ input: { query: guess }, context: { currentUser } }) => {
                 const result = mediadleMutations.addGuess(currentUser.id, guess);
 
                 const unlockedAchievements = result.completed && result.correct
-                    ? await container.services.achievements.evaluateTriggers(currentUser.id, "moviedle")
+                    ? await achievementService.evaluateTriggers(currentUser.id, "moviedle")
                     : [];
 
                 return { ...result, unlockedAchievements };
@@ -53,7 +54,7 @@ export const miniGamesRouter = {
 
         answerRound: authedProcedure
             .input(answerWhichCameFirstRoundSchema)
-            .handler(async ({ input, context: { container, currentUser } }) => {
+            .handler(async ({ input, context: { currentUser } }) => {
                 const result = wcfMutations.answerRound(
                     currentUser.id,
                     input.runId,
@@ -61,7 +62,7 @@ export const miniGamesRouter = {
                     input.selectedSide,
                 );
 
-                const unlockedAchievements = await container.services.achievements.evaluateEvent(currentUser.id, {
+                const unlockedAchievements = await achievementService.evaluateEvent(currentUser.id, {
                     type: "wcf-round",
                     correct: result.correct,
                     runEnded: result.runEnded,

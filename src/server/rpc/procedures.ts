@@ -1,6 +1,5 @@
 import {logger} from "@/server/core/logger";
 import {auth} from "@/server/core/auth/auth";
-import {getContainer} from "@/server/core/container";
 import {DEFAULT_ERROR_MESSAGE} from "@/shared/utils/constants";
 import {isAdminAuthenticated} from "@/server/core/auth/admin-auth";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
@@ -54,14 +53,7 @@ const errorMappingMiddleware = base.middleware(async ({ next, context }) => {
 });
 
 
-const containerMiddleware = base.middleware(({ next }) => {
-    return next({ context: { container: getContainer() } });
-});
-
-
-export const publicProcedure = base
-    .use(errorMappingMiddleware)
-    .use(containerMiddleware);
+export const publicProcedure = base.use(errorMappingMiddleware);
 
 
 const resolveSessionUser = async (

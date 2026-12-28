@@ -271,6 +271,26 @@
                     }
                 ]
             }
+        },
+        {
+            "files": [
+                "src/server/rpc/routers/**/*.ts"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@/server/database/*"
+                                ],
+                                "message": "RPC routers must not import database modules directly. Delegate to domain *.reads.ts, *.mutations.ts, or *.service.ts modules."
+                            }
+                        ]
+                    }
+                ]
+            }
         }
     ]
 }

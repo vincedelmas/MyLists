@@ -27,19 +27,22 @@ vi.mock("@/server/domain/year-recap/year-recap.reads", () => ({
 }));
 vi.mock("@/server/domain/media/media.registries", () => ({
     getMediaModule: (mediaType: MediaType) => ({
-        monthlyActivity: {
-            progressToMinutes: (progress: number) => progress,
-            getMediaByIds: (ids: number[]) =>
-                ids.flatMap((id) => {
-                    const found = state.mediaCatalog.get(`${mediaType}:${id}`);
-                    return found ? [found] : [];
-                }),
-        },
         service: {
             findUserMedia: (_userId: number, mediaId: number) =>
                 state.ownedMedia.has(`${mediaType}:${mediaId}`) ? { status: Status.COMPLETED } : null,
         },
     }),
+    resolveMonthlyActivityMedia: (activities: { mediaId: number; mediaType: MediaType }[]) => {
+        const byType = new Map<MediaType, Map<number, NonNullable<ReturnType<typeof state.mediaCatalog.get>>>>();
+        for (const { mediaId, mediaType } of activities) {
+            const found = state.mediaCatalog.get(`${mediaType}:${mediaId}`);
+            if (!found) continue;
+            const map = byType.get(mediaType) ?? new Map();
+            map.set(mediaId, found);
+            byType.set(mediaType, map);
+        }
+        return byType;
+    },
 }));
 
 

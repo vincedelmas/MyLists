@@ -18,7 +18,8 @@ vi.mock("@/server/database/db", () => ({
 }));
 
 
-const { AdminBookCurationRepository } = await import("@/server/domain/admin/admin-book-curation.repository");
+const adminBookCurationReads = await import("@/server/domain/admin/admin-book-curation.reads");
+const adminBookCurationMutations = await import("@/server/domain/admin/admin-book-curation.mutations");
 const { MediaMaintenanceRepository } = await import("@/server/domain/maintenance/media-maintenance.repository");
 const { withTransaction } = await import("@/server/database/async-storage");
 
@@ -148,7 +149,7 @@ describe("MediaMaintenanceRepository", () => {
         ]).run();
 
         // 2-book pending suggestion (1, 2), 3-book pending suggestion with target=2 (2, 1, 3), and dismissed (2, 4)
-        AdminBookCurationRepository.proposeBookCuration({
+        adminBookCurationMutations.proposeBookCuration({
             proposals: [
                 { kind: "book_merge", targetBookId: 1, sourceBookIds: [2], reason: "Two-book group" },
                 { kind: "book_merge", targetBookId: 2, sourceBookIds: [1, 3], reason: "Three-book group" },
@@ -159,11 +160,11 @@ describe("MediaMaintenanceRepository", () => {
             .from(schema.bookCurationSuggestion)
             .where(eq(schema.bookCurationSuggestion.dedupeKey, "book_merge:2,4"))
             .get()!.id;
-        AdminBookCurationRepository.dismissSuggestion(dismissedId);
+        adminBookCurationMutations.dismissSuggestion(dismissedId);
 
         withTransaction(() => MediaMaintenanceRepository.removeMediaByIds(MediaType.BOOKS, [2]));
 
-        const queue = AdminBookCurationRepository.getBookCurationInbox({ view: "book-merges" });
+        const queue = adminBookCurationReads.getBookCurationInbox({ view: "book-merges" });
         expect(queue).toMatchObject({
             kind: "book-merges",
             total: 1,

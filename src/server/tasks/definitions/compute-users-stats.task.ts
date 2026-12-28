@@ -1,8 +1,8 @@
 import * as z from "zod";
 import {MediaType} from "@/shared/utils/enums";
-import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
-import {withTransaction} from "@/server/database/async-storage";
+import * as statsMutations from "@/server/domain/stats/stats.mutations";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 export const computeUsersStatsTask = defineTask({
@@ -12,23 +12,20 @@ export const computeUsersStatsTask = defineTask({
         userIds: z.array(z.number().int().positive()).optional().describe("User IDs to recompute (all users if omitted)"),
     }),
     handler: async (ctx, { userIds }) => {
-        const container = getContainer();
         const mediaTypes = Object.values(MediaType);
-        const statsService = container.services.stats;
-        const mediaStatsRegistry = container.registries.mediaStatistics;
 
         for (const mediaType of mediaTypes) {
             await ctx.step(`stats-${mediaType}`, async () => {
-                const mediaStatistics = mediaStatsRegistry.get(mediaType);
+                const mediaStatistics = getMediaModule(mediaType).statistics;
 
-                withTransaction(() => {
+                statsMutations.recomputeUsersMediaStats(mediaType, () => {
                     const userMediaStats = mediaStatistics.computeAllUsersStats(userIds);
 
                     if (userMediaStats.length === 0) {
                         ctx.warn(`No users found with ${mediaType} data to compute.`);
                     }
 
-                    statsService.updateAllUsersPreComputedStats(mediaType, userMediaStats);
+                    return userMediaStats;
                 });
             });
         }

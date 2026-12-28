@@ -1,5 +1,5 @@
-import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 import {RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
@@ -8,13 +8,9 @@ export const createMediaNotificationsTask = defineTask({
     name: "create-media-notifications" as const,
     description: "Create and send notifications for upcoming media releases",
     handler: async (ctx) => {
-        const container = getContainer();
-        const mediaRegistry = container.registries.mediaService;
-
         for (const mediaType of RELEASE_NOTIFICATION_MEDIA_TYPES) {
             await ctx.step(`process-${mediaType}`, async () => {
-                const mediaService = mediaRegistry.get(mediaType);
-                const allMediaToNotify = await mediaService.getUpcomingMedia(undefined, true);
+                const allMediaToNotify = await getMediaModule(mediaType).service.getUpcomingMedia(undefined, true);
 
                 ctx.metric(`${mediaType}.found`, allMediaToNotify.length);
                 if (allMediaToNotify.length === 0) {
@@ -23,7 +19,7 @@ export const createMediaNotificationsTask = defineTask({
                 }
 
                 notificationMutations.createMediaNotifications(mediaType, allMediaToNotify);
-            })
+            });
         }
     },
 });

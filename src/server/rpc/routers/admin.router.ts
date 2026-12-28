@@ -9,10 +9,19 @@ import {importJobItemsSchema} from "@/shared/schemas/imports.schema";
 import {getAllTasksMetadata, getTask} from "@/server/tasks/registry";
 import {adminProcedure, adminTokenProcedure} from "@/server/rpc/procedures";
 import {TaskHistoryRepository} from "@/server/tasks/task-history.repository";
+import * as adminService from "@/server/domain/admin/admin.service";
+import * as importReads from "@/server/domain/imports/import.reads";
+import * as adminUsersReads from "@/server/domain/admin/admin-users.reads";
+import * as adminCoversReads from "@/server/domain/admin/admin-covers.reads";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
+import * as adminAnalyticsReads from "@/server/domain/admin/admin-analytics.reads";
+import * as adminUsersMutations from "@/server/domain/admin/admin-users.mutations";
+import * as adminMonitoringReads from "@/server/domain/admin/admin-monitoring.reads";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import * as yearRecapMutations from "@/server/domain/year-recap/year-recap.mutations";
 import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
+import * as adminBookCurationReads from "@/server/domain/admin/admin-book-curation.reads";
+import * as adminBookCurationMutations from "@/server/domain/admin/admin-book-curation.mutations";
 import {listAdminLogFiles, readAdminLogFile} from "@/server/domain/admin/admin-logs-reader";
 import {mediaCoverUpdateSchema, simpleSearchSchema, strictIdSchema} from "@/shared/schemas/common.schema";
 import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/server/core/auth/admin-auth";
@@ -65,34 +74,34 @@ export const adminRouter = {
             return { success: true };
         }),
 
-    getOverview: adminTokenProcedure.handler(({ context: { container } }) => {
-        return container.services.admin.getUserOverview();
+    getOverview: adminTokenProcedure.handler(() => {
+        return adminUsersReads.getUserOverview();
     }),
 
-    getMediaOverview: adminTokenProcedure.handler(({ context: { container } }) => {
-        return container.services.admin.getMediaOverview();
+    getMediaOverview: adminTokenProcedure.handler(() => {
+        return adminAnalyticsReads.getMediaOverview();
     }),
 
-    getListsOverview: adminTokenProcedure.handler(({ context: { container } }) => {
-        return container.services.admin.getListsOverview();
+    getListsOverview: adminTokenProcedure.handler(() => {
+        return adminAnalyticsReads.getListsOverview();
     }),
 
     getLists: adminTokenProcedure
         .input(adminSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getPaginatedLists(input);
+        .handler(({ input }) => {
+            return adminAnalyticsReads.getPaginatedLists(input);
         }),
 
     getUsers: adminTokenProcedure
         .input(adminSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getPaginatedUsers(input);
+        .handler(({ input }) => {
+            return adminUsersReads.getPaginatedUsers(input);
         }),
 
     updateUser: adminTokenProcedure
         .input(adminPostUpdateUserSchema)
-        .handler(({ input: { userId, payload }, context: { container } }) => {
-            return container.services.admin.updateUser(userId, payload);
+        .handler(({ input: { userId, payload } }) => {
+            return adminUsersMutations.updateUser(userId, payload);
         }),
 
     impersonateUser: adminTokenProcedure
@@ -186,14 +195,14 @@ export const adminRouter = {
 
     getMediaRefreshStats: adminTokenProcedure
         .input(adminStatsRangeSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getMediaRefreshStats(input);
+        .handler(({ input }) => {
+            return adminMonitoringReads.getMediaRefreshStats(input);
         }),
 
     getApiMonitoringStats: adminTokenProcedure
         .input(adminStatsRangeSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getApiMonitoringStats(input);
+        .handler(({ input }) => {
+            return adminService.getApiMonitoringStats(input);
         }),
 
     getAllUpdatesHistory: adminTokenProcedure
@@ -204,57 +213,57 @@ export const adminRouter = {
 
     getMissingCovers: adminTokenProcedure
         .input(simpleSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getMissingCovers(input);
+        .handler(({ input }) => {
+            return adminCoversReads.getMissingCovers(input);
         }),
 
     updateMediaCover: adminTokenProcedure
         .input(mediaCoverUpdateSchema)
-        .handler(async ({ input, context: { container }, errors }) => {
+        .handler(async ({ input, errors }) => {
             if (input.remove) throw errors.BAD_REQUEST({ message: "Provide an image link or upload a file." });
-            await container.services.admin.updateMissingCover(input);
+            await adminService.updateMissingCover(input);
         }),
 
     getBookCurationInbox: adminTokenProcedure
         .input(adminSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getBookCurationInbox(input);
+        .handler(({ input }) => {
+            return adminBookCurationReads.getBookCurationInbox(input);
         }),
 
     getBookMergePreview: adminTokenProcedure
         .input(adminMergeBooksSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.getBookMergePreview(input);
+        .handler(({ input: { targetBookId, sourceBookIds } }) => {
+            return adminBookCurationReads.getBookMergePreview(targetBookId, sourceBookIds);
         }),
 
     mergeBooks: adminTokenProcedure
         .input(adminMergeBooksSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.mergeBooks(input);
+        .handler(({ input }) => {
+            return adminBookCurationMutations.mergeBooksAndRecomputeStats(input);
         }),
 
     mergeAuthors: adminTokenProcedure
         .input(adminMergeAuthorsSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.admin.mergeAuthors(input);
+        .handler(({ input }) => {
+            return adminBookCurationMutations.mergeAuthorsChecked(input);
         }),
 
     dismissBookCurationSuggestion: adminTokenProcedure
         .input(strictIdSchema)
-        .handler(({ input: { id }, context: { container } }) => {
-            container.services.admin.dismissBookCurationSuggestion(id);
+        .handler(({ input: { id } }) => {
+            adminBookCurationMutations.dismissPendingSuggestion(id);
         }),
 
     getImports: adminTokenProcedure
         .input(adminSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.imports.getJobsForAdmin(input);
+        .handler(({ input }) => {
+            return importReads.getJobsForAdmin(input);
         }),
 
     getImportIssues: adminTokenProcedure
         .input(importJobItemsSchema)
-        .handler(({ input: { jobId, page, perPage }, context: { container } }) => {
-            return container.services.imports.getIssuesForAdmin(jobId, page, perPage);
+        .handler(({ input: { jobId, page, perPage } }) => {
+            return importReads.getIssuesForAdmin(jobId, page, perPage);
         }),
 
     listLogFiles: adminTokenProcedure.handler(() => listAdminLogFiles()),

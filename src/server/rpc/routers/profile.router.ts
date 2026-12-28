@@ -1,10 +1,12 @@
 import {toActor} from "@/server/authorization";
+import * as statsReads from "@/server/domain/stats/stats.reads";
 import * as socialReads from "@/server/domain/social/social.reads";
 import {profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as profilePinReads from "@/server/domain/profile/profile-pins.reads";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import * as accountMutations from "@/server/domain/account/account.mutations";
+import * as achievementReads from "@/server/domain/achievements/achievements.reads";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
@@ -84,9 +86,8 @@ export const profileRouter = {
     get: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(async ({ context: { container, currentUser, user } }) => {
+        .handler(async ({ context: { currentUser, user } }) => {
             const targetUserId = user.id;
-            const achievementsService = container.services.achievements;
 
             if (currentUser && currentUser.id !== targetUserId) {
                 await profileMutations.incrementProfileView(currentUser.id, targetUserId);
@@ -102,7 +103,7 @@ export const profileRouter = {
             const mediaOfYear = showMediaOfYear ? mediaOfYearReads.getLatestYearForProfile(targetUserId) : null;
             const pinnedAchievements = profileReads.getPinnedAchievements(targetUserId);
 
-            const achievements = achievementsService.getProfileShowcase(targetUserId, pinnedAchievements);
+            const achievements = achievementReads.getProfileShowcase(targetUserId, pinnedAchievements);
 
             return {
                 userFollows,
@@ -135,9 +136,9 @@ export const profileRouter = {
     getSummary: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(({ context: { container, user } }) => {
-            const mediaGlobalSummary = container.services.stats.userPreComputedStatsSummary(user.id);
-            const perMediaSummary = container.services.stats.userPerMediaSummaryStats(user.id);
+        .handler(({ context: { user } }) => {
+            const mediaGlobalSummary = statsReads.userPreComputedStatsSummary(user.id);
+            const perMediaSummary = statsReads.userPerMediaSummaryStats(user.id);
 
             return {
                 perMediaSummary,

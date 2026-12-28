@@ -13,9 +13,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 
-vi.mock("@/server/core/container", () => ({
-    getContainer: () => ({}),
-}));
 vi.mock("@/server/domain/account/account.reads", () => ({
     findByUsername: mocks.findByUsername,
 }));

@@ -1,27 +1,23 @@
 import {MediaType} from "@/shared/utils/enums";
-import type {AppContainer} from "@/server/core/container";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import type {AdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import type {ProviderSearchResult, ProviderSearchResults} from "@/shared/types/provider.types";
 
 
-type SearchRegistries = Pick<AppContainer["registries"], "externalProviders" | "mediaService">;
-
-
 export const searchBooksWithLocalFallback = async (
-    registries: SearchRegistries,
     query: string,
     page: number,
     advancedFilters?: AdvancedSearchFilters,
 ): Promise<ProviderSearchResults> => {
-    const booksProvider = registries.externalProviders.get(MediaType.BOOKS);
+    const booksModule = getMediaModule(MediaType.BOOKS);
+    const booksProvider = booksModule.getExternalProvider();
     if (advancedFilters || page !== 1) {
         return booksProvider.search(query, page, advancedFilters);
     }
 
-    const booksService = registries.mediaService.get(MediaType.BOOKS);
     const [apiResults, dbResults] = await Promise.all([
         booksProvider.search(query, page, advancedFilters),
-        booksService.searchByName(query),
+        booksModule.service.searchByName(query),
     ]);
 
     const dbApiIds = new Set(dbResults.map((result) => String(result.id)));
@@ -32,7 +28,7 @@ export const searchBooksWithLocalFallback = async (
 };
 
 
-export const enrichSearchResultsWithMembership = (registry: SearchRegistries["mediaService"], userId: number, items: ProviderSearchResult[]) => {
+export const enrichSearchResultsWithMembership = (userId: number, items: ProviderSearchResult[]) => {
     const itemsByMediaType = new Map<MediaType, ProviderSearchResult[]>();
     for (const item of items) {
         const mediaType = item.itemType as MediaType;
@@ -45,7 +41,7 @@ export const enrichSearchResultsWithMembership = (registry: SearchRegistries["me
     const membershipByItem = new Map<string, { mediaId: number; inCurrentUserList: boolean }>();
 
     for (const [mediaType, mediaItems] of itemsByMediaType) {
-        const mediaService = registry.get(mediaType);
+        const mediaService = getMediaModule(mediaType).service;
         const storedMedia = mediaService.findByApiIds(mediaItems.map(({ id }) => id));
         const userMediaIds = new Set(mediaService.findUserMediaIds(userId, storedMedia.map(({ id }) => id)));
 

@@ -1,5 +1,6 @@
 import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
+import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 import {RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
@@ -9,7 +10,6 @@ export const createMediaNotificationsTask = defineTask({
     handler: async (ctx) => {
         const container = getContainer();
         const mediaRegistry = container.registries.mediaService;
-        const notificationsService = container.services.notifications;
 
         for (const mediaType of RELEASE_NOTIFICATION_MEDIA_TYPES) {
             await ctx.step(`process-${mediaType}`, async () => {
@@ -22,7 +22,7 @@ export const createMediaNotificationsTask = defineTask({
                     return;
                 }
 
-                notificationsService.createMediaNotifications(mediaType, allMediaToNotify);
+                notificationMutations.createMediaNotifications(mediaType, allMediaToNotify);
             })
         }
     },

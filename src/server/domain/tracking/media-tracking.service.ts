@@ -1,15 +1,16 @@
-import type {CreateBookPayload, UpdateUserBookDetailsPayload} from "@/shared/schemas/books.schema";
-import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
-import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
 import {StatsService} from "@/server/domain/stats/stats.service";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
+import * as continueReads from "@/server/domain/continue/continue.reads";
 import {MediaServiceRegistry} from "@/server/domain/media/media.registries";
-import {UpdateHistoryService} from "@/server/domain/tracking/update-history.service";
-import {NotificationsService} from "@/server/domain/notifications/notifications.service";
+import type {ContinueMediaType} from "@/server/domain/continue/continue.reads";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
+import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
 import {MediaOfYearRepository} from "@/server/domain/media-of-year/media-of-year.repository";
-import {ContinueMediaType, getContinueItem} from "@/server/domain/continue/continue.repository";
+import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
+import type {CreateBookPayload, UpdateUserBookDetailsPayload} from "@/shared/schemas/books.schema";
 
 
 type MediaAction = {
@@ -31,8 +32,6 @@ export class MediaTrackingService {
     constructor(
         private statsService: StatsService,
         private activityService: MonthlyActivityService,
-        private updateHistoryService: UpdateHistoryService,
-        private notificationsService: NotificationsService,
         private mediaServiceRegistry: MediaServiceRegistry,
         private mediaOfYearRepository = MediaOfYearRepository,
     ) {
@@ -57,7 +56,7 @@ export class MediaTrackingService {
             this.statsService.updateUserPreComputedStatsWithDelta(userId, mediaType, mediaId, delta);
 
             this.activityService.logActivityFromDelta({ userId, mediaType, mediaId, delta, updateType: UpdateType.STATUS });
-            this.updateHistoryService.logUpdate({
+            updateHistoryMutations.logUpdate({
                 media: toLoggedMedia(media, newState),
                 userId,
                 mediaType,
@@ -85,7 +84,7 @@ export class MediaTrackingService {
 
             const timestamp = loggedAt ? `${loggedAt} 12:00:00` : undefined;
             if (timestamp) {
-                this.updateHistoryService.deleteRecentInitialAdd(userId, mediaType, mediaId);
+                updateHistoryMutations.deleteRecentInitialAdd(userId, mediaType, mediaId);
             }
 
             const mediaService = this.mediaServiceRegistry.get(mediaType);
@@ -111,7 +110,7 @@ export class MediaTrackingService {
             const loggedMedia = toLoggedMedia(media, newState);
 
             if (logPayload) {
-                this.updateHistoryService.logUpdate({
+                updateHistoryMutations.logUpdate({
                     userId,
                     mediaType,
                     timestamp,
@@ -122,7 +121,7 @@ export class MediaTrackingService {
             }
 
             if (statusLogPayload) {
-                this.updateHistoryService.logUpdate({
+                updateHistoryMutations.logUpdate({
                     userId,
                     mediaType,
                     timestamp,
@@ -138,7 +137,7 @@ export class MediaTrackingService {
 
     continueUserMedia({ userId, mediaType, mediaId }: MediaAction & { mediaType: ContinueMediaType }) {
         return withTransaction(() => {
-            const item = getContinueItem(userId, mediaType, mediaId);
+            const item = continueReads.getItem(userId, mediaType, mediaId);
             const definition = getMediaDefinition(mediaType).continue;
 
             // Stale card must not restart title that was completed, paused, or removed elsewhere
@@ -152,7 +151,7 @@ export class MediaTrackingService {
             const { userMedia: state } = this.updateUserMedia({ userId, mediaType, mediaId, payload });
             const completed = state.status === Status.COMPLETED;
 
-            return { item: completed ? null : getContinueItem(userId, mediaType, mediaId), completed };
+            return { item: completed ? null : continueReads.getItem(userId, mediaType, mediaId), completed };
         });
     }
 
@@ -161,8 +160,8 @@ export class MediaTrackingService {
             const mediaService = this.mediaServiceRegistry.get(mediaType);
 
             const delta = mediaService.removeMediaFromUserList(userId, mediaId);
-            this.updateHistoryService.deleteMediaUpdatesForUser(userId, mediaType, mediaId);
-            this.notificationsService.deleteUserMediaNotifications(userId, mediaType, mediaId);
+            updateHistoryMutations.deleteMediaUpdatesForUser(userId, mediaType, mediaId);
+            notificationMutations.deleteUserMedia(userId, mediaType, mediaId);
             this.statsService.updateUserPreComputedStatsWithDelta(userId, mediaType, mediaId, delta);
             this.activityService.deleteAssociatedActivities(userId, mediaType, mediaId);
             this.mediaOfYearRepository.deleteUserMediaPicks(userId, mediaType, mediaId);

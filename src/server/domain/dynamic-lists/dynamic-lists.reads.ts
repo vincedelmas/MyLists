@@ -1,11 +1,12 @@
 import {MediaType} from "@/shared/utils/enums";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
-import {and, eq, inArray, sql, type SQL} from "drizzle-orm";
+import {and, asc, desc, eq, inArray, isNotNull, sql, type SQL} from "drizzle-orm";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
-import {user, userMediaSettings} from "@/server/database/schema";
-import {assertDynamicListTagsOwned} from "./dynamic-list-tags.queries";
-import {createDynamicListSources} from "./dynamic-list-sources.queries";
+import {dynamicLists, user, userMediaSettings} from "@/server/database/schema";
+import {assertDynamicListTagsOwned} from "./dynamic-list-tags";
+import {createDynamicListSources} from "./dynamic-list-sources";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
 import {getMediaListSelection} from "@/server/domain/media/base/media-list.queries";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
@@ -13,6 +14,77 @@ import {getServerMediaDefinition} from "@/server/media-definitions/definition.re
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
 import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.queries";
+
+
+const viewSelection = {
+    id: dynamicLists.id,
+    spec: dynamicLists.spec,
+    createdAt: dynamicLists.createdAt,
+    updatedAt: dynamicLists.updatedAt,
+    profilePosition: dynamicLists.profilePosition,
+};
+
+
+export const getOwner = (id: number) => {
+    const owner = getDbClient()
+        .select({
+            id: user.id,
+            username: user.name,
+            privacy: user.privacy,
+        })
+        .from(dynamicLists)
+        .innerJoin(user, eq(user.id, dynamicLists.userId))
+        .where(eq(dynamicLists.id, id))
+        .get();
+
+    if (!owner) {
+        throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
+    }
+
+    return {
+        ...owner,
+        activeMediaTypes: getDbClient()
+            .select({ mediaType: userMediaSettings.mediaType })
+            .from(userMediaSettings)
+            .where(and(eq(userMediaSettings.userId, owner.id), eq(userMediaSettings.active, true)))
+            .all().map(setting => setting.mediaType),
+    };
+};
+
+
+export const getAll = (userId: number) => {
+    return getDbClient()
+        .select(viewSelection)
+        .from(dynamicLists)
+        .where(eq(dynamicLists.userId, userId))
+        .orderBy(desc(dynamicLists.createdAt), desc(dynamicLists.id))
+        .all();
+};
+
+
+export const get = (userId: number, id: number) => {
+    const view = getDbClient()
+        .select(viewSelection)
+        .from(dynamicLists)
+        .where(and(eq(dynamicLists.userId, userId), eq(dynamicLists.id, id)))
+        .get();
+
+    if (!view) {
+        throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
+    }
+
+    return view;
+};
+
+
+export const getPinned = (userId: number) => {
+    return getDbClient()
+        .select(viewSelection)
+        .from(dynamicLists)
+        .where(and(eq(dynamicLists.userId, userId), isNotNull(dynamicLists.profilePosition)))
+        .orderBy(asc(dynamicLists.profilePosition))
+        .all();
+};
 
 
 type DynamicListListItem = MediaListDataByType[MediaType]["items"][number];
@@ -111,7 +183,7 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
 };
 
 
-export const getDynamicListFilterOptions = (userId: number, spec: DynamicListSpec) => {
+export const getFilterOptions = (userId: number, spec: DynamicListSpec) => {
     const sources = createDynamicListSources(userId, spec, { now: new Date() });
     const availableTypeSet = new Set(getAvailableDynamicListMediaTypes(sources));
 
@@ -128,7 +200,7 @@ export const getDynamicListFilterOptions = (userId: number, spec: DynamicListSpe
 };
 
 
-export const searchDynamicListFilters = (
+export const searchFilters = (
     userId: number,
     spec: DynamicListSpec,
     { mediaType, field, query }: { mediaType: MediaType; field: MediaMetadataFilterKey; query: string },
@@ -141,7 +213,7 @@ export const searchDynamicListFilters = (
 };
 
 
-export const getDynamicListResults = (userId: number, spec: DynamicListSpec, options: DynamicListQueryOptions = {}) => {
+export const getResults = (userId: number, spec: DynamicListSpec, options: DynamicListQueryOptions = {}) => {
     const db = getDbClient();
     const results = getDynamicListResultPage(userId, spec, options);
 
@@ -190,7 +262,7 @@ type DynamicListSummary = {
 };
 
 
-export const getDynamicListSummaries = (userId: number, views: { id: number; spec: DynamicListSpec }[], { includeCovers = true } = {}) => {
+export const getSummaries = (userId: number, views: { id: number; spec: DynamicListSpec }[], { includeCovers = true } = {}) => {
     const summaries = new Map<number, DynamicListSummary>();
     assertDynamicListTagsOwned(userId, views.map(view => view.spec));
     const db = getDbClient();
@@ -250,12 +322,12 @@ export const getDynamicListSummaries = (userId: number, views: { id: number; spe
 };
 
 
-export const getDynamicListSummary = (userId: number, spec: DynamicListSpec) => {
-    return getDynamicListSummaries(userId, [{ id: 0, spec }]).get(0)!;
+export const getSummary = (userId: number, spec: DynamicListSpec) => {
+    return getSummaries(userId, [{ id: 0, spec }]).get(0)!;
 };
 
 
-export const getDynamicListEditorFilterOptions = (userId: number, selectedTypes: DynamicListSpec["mediaTypes"]) => {
+export const getEditorFilterOptions = (userId: number, selectedTypes: DynamicListSpec["mediaTypes"]) => {
     const db = getDbClient();
     const mediaTypes = selectedTypes === "all" ? ALL_MEDIA_TYPES : selectedTypes;
     const activeTypes = new Set(

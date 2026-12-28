@@ -14,10 +14,7 @@ import {StatsRepository} from "@/server/domain/stats/stats.repository";
 import {MediaTrackingService} from "@/server/domain/tracking/media-tracking.service";
 import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
 import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
-import {UpdateHistoryService} from "@/server/domain/tracking/update-history.service";
-import {UpdateHistoryRepository} from "@/server/domain/tracking/update-history.repository";
-import {NotificationsService} from "@/server/domain/notifications/notifications.service";
-import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
 import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthly-activity";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
@@ -70,12 +67,10 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
             : createTvService(repository as TvRepository, seriesServerDefinition);
         const monthlyActivity = createMediaMonthlyActivity({ definition, repository });
         const activityService = new MonthlyActivityService(MonthlyActivityRepository, { get: () => monthlyActivity } as MediaMonthlyActivityRegistry);
-        const statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, UpdateHistoryRepository, {} as MediaStatsRegistry);
+        const statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, {} as MediaStatsRegistry);
         tracking = new MediaTrackingService(
             statsService,
             activityService,
-            new UpdateHistoryService(UpdateHistoryRepository),
-            new NotificationsService(NotificationsRepository),
             { get: () => mediaService } as MediaServiceRegistry,
         );
     });
@@ -94,7 +89,7 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
             tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 7 } });
             expect(tracking.continueUserMedia(continueAction)).toEqual({ completed: true, item: null });
 
-            const history = UpdateHistoryRepository.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
+            const history = updateHistoryReads.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
             expect(history.slice(0, 2)).toMatchObject([
                 { updateType: UpdateType.STATUS, payload: { old_value: Status.IN_PROGRESS, new_value: Status.COMPLETED } },
                 { updateType: UpdateType.TV, payload: { old_value: [1, 1], new_value: [1, 8] } },
@@ -131,7 +126,7 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
             expect(saved.settings[0]).toMatchObject({ totalSpecific: 8, timeSpent: 240, statusCounts: { [Status.IN_PROGRESS]: 0, [Status.COMPLETED]: 1 } });
             expect(saved.activity).toHaveLength(1);
             expect(saved.activity[0]).toMatchObject({ progressGained: 8, hadCompletion: true });
-            const history = UpdateHistoryRepository.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
+            const history = updateHistoryReads.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
             expect(history).toHaveLength(3);
             expect(history.slice(0, 2)).toMatchObject([
                 { updateType: UpdateType.STATUS, payload: { old_value: Status.IN_PROGRESS, new_value: Status.COMPLETED } },
@@ -154,7 +149,7 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
         it("keeps the progress and completion on the selected backlog date", () => {
             tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });
             tracking.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 8, loggedAt: "2025-05-20" } });
-            const history = UpdateHistoryRepository.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
+            const history = updateHistoryReads.getUserMediaHistory(action.userId, action.mediaType, action.mediaId);
             expect(history).toHaveLength(2);
             expect(history.every(entry => entry.timestamp === "2025-05-20 12:00:00")).toBe(true);
             expect(snapshot().activity.find(entry => entry.monthBucket === "2025-05")).toMatchObject({ progressGained: 7, hadCompletion: true });

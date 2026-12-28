@@ -34,12 +34,10 @@ vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/core/container", () => ({ getContainer: mocks.getContainer }));
-vi.mock("@/server/domain/dynamic-lists/dynamic-lists.repository", () => ({
-    dynamicListsRepository: { getAll: mocks.getAllViews },
-}));
-vi.mock("@/server/domain/dynamic-lists/dynamic-lists.queries", () => ({
-    searchDynamicListFilters: vi.fn(),
-    getDynamicListSummaries: (userId: number, views: { id: number; spec: DynamicListSpec }[], options: { includeCovers?: boolean } = {}) => {
+vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
+    getAll: mocks.getAllViews,
+    searchFilters: vi.fn(),
+    getSummaries: (userId: number, views: { id: number; spec: DynamicListSpec }[], options: { includeCovers?: boolean } = {}) => {
         mocks.getSummaries(userId, views, options);
         return new Map(views.map(view => {
             const summary = mocks.getSummary(userId, view.spec);

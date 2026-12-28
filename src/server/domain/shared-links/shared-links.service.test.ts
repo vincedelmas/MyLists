@@ -8,7 +8,7 @@ import {setupMediaModule} from "@/server/core/container/media.module";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
-import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
+import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {SharedLinksService} from "@/server/domain/shared-links/shared-links.service";
 
@@ -74,7 +74,7 @@ describe("shared links service & persistence", () => {
     afterEach(() => sqlite.close());
 
     it("creates idempotently, revokes, re-enables with a new token, and enforces ownership", () => {
-        const view = dynamicListsRepository.create(1, dynamicSpec);
+        const view = dynamicListMutations.create(1, dynamicSpec);
         const collectionId = CollectionsRepository.createCollection({
             ownerId: 1,
             ordered: false,
@@ -116,7 +116,7 @@ describe("shared links service & persistence", () => {
     });
 
     it("resolves private tracking, dynamic, and collection links and blocks cross-type or inactive access", async () => {
-        const view = dynamicListsRepository.create(1, dynamicSpec);
+        const view = dynamicListMutations.create(1, dynamicSpec);
         const collectionId = CollectionsRepository.createCollection({
             ownerId: 1,
             ordered: true,
@@ -195,7 +195,7 @@ describe("shared links service & persistence", () => {
     });
 
     it("cascades deletion when target collection, dynamic list, or user is deleted", () => {
-        const view = dynamicListsRepository.create(1, dynamicSpec);
+        const view = dynamicListMutations.create(1, dynamicSpec);
         const collectionId = CollectionsRepository.createCollection({
             ownerId: 1,
             ordered: false,
@@ -210,7 +210,7 @@ describe("shared links service & persistence", () => {
         CollectionsRepository.deleteCollection(collectionId);
         expect(findToken(collectionLink.token)).toBeUndefined();
 
-        dynamicListsRepository.delete(1, view.id);
+        dynamicListMutations.remove(1, view.id);
         expect(findToken(dynamicLink.token)).toBeUndefined();
 
         expect(findToken(trackingLink.token)?.id).toBe(trackingLink.id);
@@ -224,12 +224,12 @@ describe("shared links service & persistence", () => {
             { userId: 1, name: "Sci-Fi Picks", mediaType: MediaType.MOVIES },
         ]).run();
 
-        const moviesOnlyView = dynamicListsRepository.create(1, {
+        const moviesOnlyView = dynamicListMutations.create(1, {
             ...dynamicSpec,
             mediaTypes: [MediaType.MOVIES],
             filters: { mediaFilters: { [MediaType.MOVIES]: { tags: ["Sci-Fi Picks"] } } },
         });
-        const mixedView = dynamicListsRepository.create(1, {
+        const mixedView = dynamicListMutations.create(1, {
             ...dynamicSpec,
             mediaTypes: "all",
             filters: {

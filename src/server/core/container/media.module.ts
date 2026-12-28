@@ -1,20 +1,14 @@
-import {createTvModule} from "@/server/domain/media/tv";
-import {createBooksModule} from "@/server/domain/media/books";
-import {createGamesModule} from "@/server/domain/media/games";
-import {createMangaModule} from "@/server/domain/media/manga";
-import {createMoviesModule} from "@/server/domain/media/movies";
-import {createMediaRegistry} from "@/server/domain/media/media.registries";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {MediaType} from "@/shared/utils/enums";
+import {createMediaRegistry, getMediaModule} from "@/server/domain/media/media.registries";
 
 
 export function setupMediaModule() {
-    const series = createTvModule(seriesServerDefinition);
-    const anime = createTvModule(animeServerDefinition);
-    const movies = createMoviesModule();
-    const games = createGamesModule();
-    const books = createBooksModule();
-    const manga = createMangaModule();
+    const series = getMediaModule(MediaType.SERIES);
+    const anime = getMediaModule(MediaType.ANIME);
+    const movies = getMediaModule(MediaType.MOVIES);
+    const games = getMediaModule(MediaType.GAMES);
+    const books = getMediaModule(MediaType.BOOKS);
+    const manga = getMediaModule(MediaType.MANGA);
     const modules = [series, anime, movies, games, books, manga];
 
     return {

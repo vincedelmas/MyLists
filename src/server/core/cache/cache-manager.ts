@@ -1,4 +1,5 @@
 import {serverEnv} from "@/server/env";
+import {lazy} from "@/server/core/lazy";
 import {logger} from "@/server/core/logger";
 import {getRedisConnection} from "@/server/core/cache/redis-client";
 
@@ -6,7 +7,7 @@ import {getRedisConnection} from "@/server/core/cache/redis-client";
 export type CacheManager = ReturnType<typeof setupCacheManager>;
 
 
-export const setupCacheManager = () => {
+const setupCacheManager = () => {
     const pending = new Map<string, Promise<unknown>>();
     const defaultTtlMs = serverEnv.CACHE_TTL_MIN * 60 * 1000;
     const redis = serverEnv.REDIS_ENABLED ? getRedisConnection() : null;
@@ -60,3 +61,6 @@ export const setupCacheManager = () => {
 
     return { get, set, del, wrap };
 };
+
+
+export const getCacheManager = lazy(setupCacheManager);

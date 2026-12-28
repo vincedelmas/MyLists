@@ -15,8 +15,6 @@ import {moviesServerDefinition} from "@/server/media-definitions/movies.definiti
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {StatsRepository} from "@/server/domain/stats/stats.repository";
-import {NotificationsService} from "@/server/domain/notifications/notifications.service";
-import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
 import {createMediaNotificationsTask} from "@/server/tasks/definitions/create-media-notifications.task";
 import type {TaskContext} from "@/server/tasks/task-context";
 
@@ -77,7 +75,6 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
         it("creates release notifications through the notification task without duplicates", async () => {
             context.getContainer.mockReturnValue({
                 registries: { mediaService: { get: (type: MediaType) => type === mediaType ? repository : { getUpcomingMedia: async () => [] } } },
-                services: { notifications: new NotificationsService(NotificationsRepository) },
             });
             const taskContext: TaskContext = {
                 increment: vi.fn(), metric: vi.fn(), warn: vi.fn(), info: vi.fn(), error: vi.fn(),

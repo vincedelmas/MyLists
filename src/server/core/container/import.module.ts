@@ -1,3 +1,4 @@
+import {lazy} from "@/server/core/lazy";
 import {MediaModule} from "@/server/core/container/media.module";
 import {createTvMatcher} from "@/server/domain/media/tv/tv.matcher";
 import {ImportService} from "@/server/domain/imports/import.service";
@@ -21,39 +22,40 @@ export function setupImportModule(mediaModule: MediaModule, providerModule: Prov
         [MediaType.ANIME]: mediaModule.services.anime,
         [MediaType.SERIES]: mediaModule.services.series,
     };
-    const tvIngestion = {
+
+    const getTvIngestion = lazy(() => ({
         [MediaType.ANIME]: ingestionServiceRegistry.get(MediaType.ANIME),
         [MediaType.SERIES]: ingestionServiceRegistry.get(MediaType.SERIES),
-    };
+    }));
 
-    const matchers: Record<ImportMediaType, MediaMatcher> = {
-        series: createTvMatcher(MediaType.SERIES, tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestion),
-        anime: createTvMatcher(MediaType.ANIME, tvServices, externalProviderRegistry.get(MediaType.ANIME), tvIngestion),
-        tv: createTvMatcher("tv", tvServices, externalProviderRegistry.get(MediaType.SERIES), tvIngestion),
-        movies: createMoviesMatcher(
+    const matchers: Record<ImportMediaType, () => MediaMatcher> = {
+        series: lazy(() => createTvMatcher(MediaType.SERIES, tvServices, externalProviderRegistry.get(MediaType.SERIES), getTvIngestion())),
+        anime: lazy(() => createTvMatcher(MediaType.ANIME, tvServices, externalProviderRegistry.get(MediaType.ANIME), getTvIngestion())),
+        tv: lazy(() => createTvMatcher("tv", tvServices, externalProviderRegistry.get(MediaType.SERIES), getTvIngestion())),
+        movies: lazy(() => createMoviesMatcher(
             mediaModule.services.movies,
             externalProviderRegistry.get(MediaType.MOVIES),
             ingestionServiceRegistry.get(MediaType.MOVIES),
-        ),
-        games: createGamesMatcher(
+        )),
+        games: lazy(() => createGamesMatcher(
             mediaModule.services.games,
             externalProviderRegistry.get(MediaType.GAMES),
             ingestionServiceRegistry.get(MediaType.GAMES),
-        ),
-        books: createBooksMatcher(
+        )),
+        books: lazy(() => createBooksMatcher(
             mediaModule.services.books,
             externalProviderRegistry.get(MediaType.BOOKS),
             ingestionServiceRegistry.get(MediaType.BOOKS),
-        ),
-        manga: createMangaMatcher(
+        )),
+        manga: lazy(() => createMangaMatcher(
             mediaModule.services.manga,
             externalProviderRegistry.get(MediaType.MANGA),
             ingestionServiceRegistry.get(MediaType.MANGA),
-        ),
+        )),
     };
 
     const importMatcher = {
-        get: (mediaType: ImportMediaType) => matchers[mediaType],
+        get: (mediaType: ImportMediaType) => matchers[mediaType](),
     };
 
     const importProcessor = new ImportJobProcessor(importService, importMatcher);

@@ -31,15 +31,14 @@ vi.mock("@/server/core/logger", () => ({
     logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/core/container", () => ({ getContainer: mocks.getContainer }));
-vi.mock("@/server/domain/dynamic-lists/dynamic-lists.repository", () => ({
-    dynamicListsRepository: { getOwner: mocks.getOwner, get: mocks.getView },
-}));
-vi.mock("@/server/domain/dynamic-lists/dynamic-lists.queries", () => ({
-    getDynamicListResults: mocks.getResults,
-    getDynamicListSummary: mocks.getSummary,
-    getDynamicListFilterOptions: mocks.getFilters,
-    getDynamicListEditorFilterOptions: mocks.getEditorFilters,
-    searchDynamicListFilters: vi.fn(),
+vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
+    getOwner: mocks.getOwner,
+    get: mocks.getView,
+    getResults: mocks.getResults,
+    getSummary: mocks.getSummary,
+    getFilterOptions: mocks.getFilters,
+    getEditorFilterOptions: mocks.getEditorFilters,
+    searchFilters: vi.fn(),
 }));
 
 

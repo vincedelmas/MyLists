@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {TaskContext} from "@/server/tasks/task-context";
+import type {TaskContext} from "@/server/tasks/task-context";
 
 
 const emptyTaskInputSchema = z.object({});

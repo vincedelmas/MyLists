@@ -12,15 +12,9 @@ import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {createMediaListQueries} from "@/server/domain/media/base/media-list.queries";
-import {dynamicListsRepository} from "./dynamic-lists.repository";
+import * as dynamicListReads from "./dynamic-lists.reads";
+import * as dynamicListMutations from "./dynamic-lists.mutations";
 import {createMediaTagQueries} from "@/server/domain/media/base/media-tag.queries";
-import {
-    getDynamicListEditorFilterOptions,
-    getDynamicListFilterOptions,
-    getDynamicListResults,
-    getDynamicListSummaries,
-    getDynamicListSummary,
-} from "./dynamic-lists.queries";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -92,11 +86,11 @@ describe("dynamic list live queries", () => {
         addEntry(MediaType.GAMES, 3, { userId: 2 });
         dbContext.db.update(schema.userMediaSettings).set({ active: false })
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.BOOKS))).run();
-        expect(getDynamicListResults(1, spec).items.map(item => item.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.BOOKS] }).total).toBe(0);
+        expect(dynamicListReads.getResults(1, spec).items.map(item => item.mediaId)).toEqual([1]);
+        expect(dynamicListReads.getResults(1, { ...spec, mediaTypes: [MediaType.BOOKS] }).total).toBe(0);
         dbContext.db.update(schema.userMediaSettings).set({ active: true }).where(eq(schema.userMediaSettings.userId, 1)).run();
-        expect(getDynamicListResults(1, spec).items.map(item => item.mediaId)).toEqual([1, 2]);
-        expect(getDynamicListResults(2, spec).items.map(item => item.mediaId)).toEqual([3]);
+        expect(dynamicListReads.getResults(1, spec).items.map(item => item.mediaId)).toEqual([1, 2]);
+        expect(dynamicListReads.getResults(2, spec).items.map(item => item.mediaId)).toEqual([3]);
     });
 
     it("offers editor genres and tags from selected owner active lists only", () => {
@@ -118,18 +112,18 @@ describe("dynamic list live queries", () => {
         dbContext.db.update(schema.userMediaSettings).set({ active: false })
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.MANGA))).run();
 
-        expect(getDynamicListEditorFilterOptions(1, "all").mediaFilters).toMatchObject({
+        expect(dynamicListReads.getEditorFilterOptions(1, "all").mediaFilters).toMatchObject({
             movies: { genres: ["Comedy", "Drama"], tags: ["Unused tag", "cozy"] },
             books: { genres: ["Drama"], tags: ["learning"] },
             manga: { genres: [], tags: [] },
         });
-        expect(getDynamicListEditorFilterOptions(1, [MediaType.BOOKS]).mediaFilters).toMatchObject({
+        expect(dynamicListReads.getEditorFilterOptions(1, [MediaType.BOOKS]).mediaFilters).toMatchObject({
             books: { genres: ["Drama"], tags: ["learning"] },
         });
-        expect(getDynamicListEditorFilterOptions(1, [MediaType.MANGA]).mediaFilters).toMatchObject({
+        expect(dynamicListReads.getEditorFilterOptions(1, [MediaType.MANGA]).mediaFilters).toMatchObject({
             manga: { genres: [], tags: [] },
         });
-        expect(getDynamicListEditorFilterOptions(2, [MediaType.MOVIES]).mediaFilters).toMatchObject({
+        expect(dynamicListReads.getEditorFilterOptions(2, [MediaType.MOVIES]).mediaFilters).toMatchObject({
             movies: { genres: ["Foreign genre"], tags: ["Foreign tag", "Visitor tag"] },
         });
     });
@@ -143,7 +137,7 @@ describe("dynamic list live queries", () => {
         dbContext.db.update(schema.userMediaSettings).set({ active: false })
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.MANGA))).run();
 
-        const preview = getDynamicListSummary(1, { ...spec, filters: { status: [Status.COMPLETED] } });
+        const preview = dynamicListReads.getSummary(1, { ...spec, filters: { status: [Status.COMPLETED] } });
 
         expect(preview.total).toBe(6);
         expect(preview.mediaTypes).toEqual([MediaType.MOVIES, MediaType.BOOKS]);
@@ -152,11 +146,11 @@ describe("dynamic list live queries", () => {
         expect(Object.keys(preview).sort()).toEqual(["covers", "mediaTypes", "total"]);
         const completed = { ...spec, filters: { status: [Status.COMPLETED] } };
         const planned = { ...spec, filters: { status: [Status.PLANNED] } };
-        const summaries = getDynamicListSummaries(1, [{ id: 1, spec: completed }, { id: 2, spec: planned }]);
+        const summaries = dynamicListReads.getSummaries(1, [{ id: 1, spec: completed }, { id: 2, spec: planned }]);
         expect(summaries.get(1)).toEqual(preview);
-        expect(summaries.get(2)).toEqual(getDynamicListSummary(1, planned));
+        expect(summaries.get(2)).toEqual(dynamicListReads.getSummary(1, planned));
         const query = vi.spyOn(dbContext.db, "all");
-        const counts = getDynamicListSummaries(1, [{ id: 1, spec: completed }, { id: 2, spec: planned }], { includeCovers: false });
+        const counts = dynamicListReads.getSummaries(1, [{ id: 1, spec: completed }, { id: 2, spec: planned }], { includeCovers: false });
         expect(counts.get(1)).toEqual({ ...summaries.get(1), covers: [] });
         expect(counts.get(2)).toEqual({ ...summaries.get(2), covers: [] });
         expect(query).toHaveBeenCalledTimes(1);
@@ -167,9 +161,9 @@ describe("dynamic list live queries", () => {
         for (const [index, mediaType] of ALL_MEDIA_TYPES.entries()) {
             addEntry(mediaType, index + 1, { status: Status.PLANNED });
         }
-        expect(getDynamicListResults(1, { ...spec, filters: { status: [Status.PLANNED] } }).total).toBe(6);
-        expect(getDynamicListResults(1, { ...spec, filters: { status: [Status.COMPLETED] } }).total).toBe(0);
-        expect(getDynamicListResults(1, { ...spec, filters: {} }).total).toBe(6);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { status: [Status.PLANNED] } }).total).toBe(6);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { status: [Status.COMPLETED] } }).total).toBe(0);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: {} }).total).toBe(6);
     });
 
     it("sorts mixed timestamp formats chronologically and paginates globally across types", () => {
@@ -177,24 +171,24 @@ describe("dynamic list live queries", () => {
             const timestamp = new Date(Date.UTC(2026, 0, 1, 0, id)).toISOString();
             addEntry(id % 2 ? MediaType.MOVIES : MediaType.BOOKS, id, { addedAt: id % 2 ? timestamp : timestamp.replace("T", " ").replace("Z", "") });
         }
-        const first = getDynamicListResults(1, spec);
-        const second = getDynamicListResults(1, spec, { page: 2 });
-        const third = getDynamicListResults(1, spec, { page: 3 });
+        const first = dynamicListReads.getResults(1, spec);
+        const second = dynamicListReads.getResults(1, spec, { page: 2 });
+        const third = dynamicListReads.getResults(1, spec, { page: 3 });
         expect(first).toMatchObject({ total: 50, page: 1, perPage: 24, pages: 3 });
         expect(first.items.map(item => item.mediaId)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
         expect(second.items.map(item => item.mediaId)).toEqual(Array.from({ length: 24 }, (_, i) => i + 25));
         expect(third.items.map(item => item.mediaId)).toEqual([49, 50]);
-        expect(getDynamicListResults(1, { ...spec, sort: { field: "addedAt", direction: "desc" } }).items[0].mediaId).toBe(50);
+        expect(dynamicListReads.getResults(1, { ...spec, sort: { field: "addedAt", direction: "desc" } }).items[0].mediaId).toBe(50);
     });
 
     it("falls back for media-specific orders unsupported by mixed media", () => {
         addEntry(MediaType.MOVIES, 1);
         addEntry(MediaType.BOOKS, 3);
         addEntry(MediaType.GAMES, 5);
-        expect(getDynamicListResults(1, spec, { filters: { sorting: "pages_highest" } }).sorting).toBe("default");
-        expect(getDynamicListResults(1, spec, { filters: { mediaType: MediaType.BOOKS, sorting: "pages_highest" } }))
+        expect(dynamicListReads.getResults(1, spec, { filters: { sorting: "pages_highest" } }).sorting).toBe("default");
+        expect(dynamicListReads.getResults(1, spec, { filters: { mediaType: MediaType.BOOKS, sorting: "pages_highest" } }))
             .toMatchObject({ sorting: "pages_highest", total: 1, items: [{ mediaType: MediaType.BOOKS, mediaId: 3 }] });
-        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.BOOKS] }, {
+        expect(dynamicListReads.getResults(1, { ...spec, mediaTypes: [MediaType.BOOKS] }, {
             filters: { mediaType: MediaType.MOVIES, sorting: "pages_highest" },
         }).total).toBe(0);
     });
@@ -203,14 +197,14 @@ describe("dynamic list live queries", () => {
         addEntry(MediaType.BOOKS, 1, { status: Status.PLANNED });
         addEntry(MediaType.GAMES, 2);
         const saved: DynamicListSpec = { ...spec, filters: { status: [Status.PLANNED] } };
-        expect(getDynamicListResults(1, saved, { filters: { sorting: "pages_highest" } }).sorting).toBe("pages_highest");
+        expect(dynamicListReads.getResults(1, saved, { filters: { sorting: "pages_highest" } }).sorting).toBe("pages_highest");
         dbContext.db.update(schema.gamesList).set({ status: Status.PLANNED }).where(eq(schema.gamesList.mediaId, 2)).run();
-        expect(getDynamicListResults(1, saved, { filters: { sorting: "pages_highest" } })).toMatchObject({ sorting: "default", total: 2 });
+        expect(dynamicListReads.getResults(1, saved, { filters: { sorting: "pages_highest" } })).toMatchObject({ sorting: "default", total: 2 });
         dbContext.db.update(schema.booksList).set({ status: Status.COMPLETED }).where(eq(schema.booksList.mediaId, 1)).run();
-        expect(getDynamicListResults(1, saved, { filters: { mediaType: MediaType.BOOKS, sorting: "pages_highest" } }))
+        expect(dynamicListReads.getResults(1, saved, { filters: { mediaType: MediaType.BOOKS, sorting: "pages_highest" } }))
             .toMatchObject({ total: 0, sorting: "pages_highest", mediaTypes: [MediaType.GAMES] });
         dbContext.db.update(schema.gamesList).set({ status: Status.COMPLETED }).where(eq(schema.gamesList.mediaId, 2)).run();
-        expect(getDynamicListResults(1, saved, { filters: { sorting: "pages_highest" } })).toMatchObject({ total: 0, sorting: "default", mediaTypes: [] });
+        expect(dynamicListReads.getResults(1, saved, { filters: { sorting: "pages_highest" } })).toMatchObject({ total: 0, sorting: "default", mediaTypes: [] });
     });
 
     it("ANDs filters, matches any requested tag, and scopes tags to the owner", () => {
@@ -232,9 +226,9 @@ describe("dynamic list live queries", () => {
             books: { tags: ["short"] },
             games: { tags: ["cozy"] },
         } } };
-        expect(getDynamicListResults(1, querySpec).items.map(item => item.mediaId)).toEqual([1, 2]);
+        expect(dynamicListReads.getResults(1, querySpec).items.map(item => item.mediaId)).toEqual([1, 2]);
         seedMediaTags(dbContext.db, MediaType.MOVIES, { userId: 1, name: "' OR 1=1 --" });
-        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.MOVIES], filters: {
+        expect(dynamicListReads.getResults(1, { ...spec, mediaTypes: [MediaType.MOVIES], filters: {
             mediaFilters: { movies: { tags: ["' OR 1=1 --"] } },
         } }).total).toBe(0);
     });
@@ -252,20 +246,20 @@ describe("dynamic list live queries", () => {
         ]);
         seedMediaTags(dbContext.db, MediaType.BOOKS, { userId: 1, mediaId: 2, name: "learning" });
         const saved: DynamicListSpec = { ...spec, filters: { status: [Status.COMPLETED], minRating: 8 } };
-        const result = getDynamicListResults(1, saved, {
+        const result = dynamicListReads.getResults(1, saved, {
             filters: {
                 favorite: true,
                 mediaFilters: { movies: { genres: ["Drama"], tags: ["cozy"] } },
             },
         });
         expect(result.items.map(item => [item.mediaType, item.mediaId])).toEqual([[MediaType.MOVIES, 1]]);
-        const options = getDynamicListFilterOptions(1, saved);
+        const options = dynamicListReads.getFilterOptions(1, saved);
         expect(options.mediaFilters).toMatchObject({
             movies: { genres: ["Drama"], tags: ["cozy"] },
             books: { genres: ["History"], tags: ["learning"] },
         });
-        expect(getDynamicListResults(1, saved, { filters: { status: [Status.PLANNED] } }).total).toBe(0);
-        expect(getDynamicListResults(1, saved).total).toBe(2);
+        expect(dynamicListReads.getResults(1, saved, { filters: { status: [Status.PLANNED] } }).total).toBe(0);
+        expect(dynamicListReads.getResults(1, saved).total).toBe(2);
         expect(saved.filters).toEqual({ status: [Status.COMPLETED], minRating: 8 });
     });
 
@@ -281,11 +275,11 @@ describe("dynamic list live queries", () => {
             { userId: 2, mediaId: 2, name: "cozy" },
         ]);
         const mediaFilters: ScopedMediaFilters = { movies: { genres: ["Drama"], tags: ["cozy", "short"], tagsMatch: "all" } };
-        const saved = getDynamicListResults(1, { ...spec, filters: { minRating: 8, mediaFilters } });
+        const saved = dynamicListReads.getResults(1, { ...spec, filters: { minRating: 8, mediaFilters } });
         expect(saved.items.map(item => [item.mediaType, item.mediaId])).toEqual([[MediaType.BOOKS, 1], [MediaType.MOVIES, 1]]);
-        expect(getDynamicListResults(1, spec, { filters: { minRating: 8, mediaFilters } }).items).toEqual(saved.items);
+        expect(dynamicListReads.getResults(1, spec, { filters: { minRating: 8, mediaFilters } }).items).toEqual(saved.items);
 
-        const options = getDynamicListEditorFilterOptions(1, "all").mediaFilters;
+        const options = dynamicListReads.getEditorFilterOptions(1, "all").mediaFilters;
         expect(options.movies?.genres).toEqual(["Comedy", "Drama"]);
         expect(options.movies?.tags).toEqual(["cozy", "short"]);
         expect(options.books?.genres).toEqual(["History"]);
@@ -322,16 +316,16 @@ describe("dynamic list live queries", () => {
             series: { ...tvFilters, langs: ["en"], countries: ["US"] },
             anime: tvFilters,
         };
-        const saved = getDynamicListResults(1, { ...spec, filters: { mediaFilters } });
-        const runtime = getDynamicListResults(1, spec, { filters: { mediaFilters } });
+        const saved = dynamicListReads.getResults(1, { ...spec, filters: { mediaFilters } });
+        const runtime = dynamicListReads.getResults(1, spec, { filters: { mediaFilters } });
         expect(saved.total).toBe(6);
         expect(runtime.items.map(item => [item.mediaType, item.mediaId])).toEqual(saved.items.map(item => [item.mediaType, item.mediaId]));
         expect(saved.items.every(item => item.mediaId === 1)).toBe(true);
 
-        const moviesOnly = getDynamicListResults(1, { ...spec, filters: { mediaFilters: { movies: mediaFilters.movies } } });
+        const moviesOnly = dynamicListReads.getResults(1, { ...spec, filters: { mediaFilters: { movies: mediaFilters.movies } } });
         expect(moviesOnly.total).toBe(11);
         expect(moviesOnly.items.filter(item => item.mediaType === MediaType.MOVIES).map(item => item.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.MOVIES], filters: {
+        expect(dynamicListReads.getResults(1, { ...spec, mediaTypes: [MediaType.MOVIES], filters: {
             mediaFilters: { movies: { actors: ["' OR 1=1 --"] } },
         } }).total).toBe(0);
 
@@ -351,9 +345,9 @@ describe("dynamic list live queries", () => {
         ]).run();
         const saved: DynamicListSpec = { ...spec, filters: { minRating: 8 } };
         dbContext.db.update(schema.movies).set({ originalLanguage: "en" }).where(eq(schema.movies.id, 1)).run();
-        const options = getDynamicListFilterOptions(1, saved).mediaFilters;
+        const options = dynamicListReads.getFilterOptions(1, saved).mediaFilters;
         expect(options.movies).not.toHaveProperty("actors");
-        const editorOptions = getDynamicListEditorFilterOptions(1, [MediaType.MOVIES]);
+        const editorOptions = dynamicListReads.getEditorFilterOptions(1, [MediaType.MOVIES]);
         expect(editorOptions.mediaFilters.movies).not.toHaveProperty("actors");
         expect(editorOptions.mediaFilters.movies?.langs).toEqual(["en"]);
         const listQueries = createMediaListQueries(getServerMediaDefinition(MediaType.MOVIES));
@@ -366,7 +360,7 @@ describe("dynamic list live queries", () => {
         expect(await listQueries.getSearchListFilters(1, "Saved", "actors")).toEqual(["Saved actor"]);
         dbContext.db.update(schema.userMediaSettings).set({ active: false })
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.MOVIES))).run();
-        expect(getDynamicListEditorFilterOptions(1, [MediaType.MOVIES]).mediaFilters.movies?.langs).toEqual([]);
+        expect(dynamicListReads.getEditorFilterOptions(1, [MediaType.MOVIES]).mediaFilters.movies?.langs).toEqual([]);
     });
 
     it("filters comments and hides common media using the actual visitor's list", () => {
@@ -374,20 +368,20 @@ describe("dynamic list live queries", () => {
         addEntry(MediaType.MOVIES, 2);
         addEntry(MediaType.MOVIES, 3, { comment: "" });
         addEntry(MediaType.MOVIES, 1, { userId: 2 });
-        expect(getDynamicListResults(1, spec, { filters: { comment: true } }).items.map(item => item.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, { ...spec, filters: { comment: false } }).items.map(item => item.mediaId)).toEqual([2, 3]);
-        expect(getDynamicListResults(1, spec, { viewerId: 2, filters: { hideCommon: true } }).items.map(item => item.mediaId)).toEqual([2, 3]);
-        expect(getDynamicListResults(1, spec, { viewerId: 1, filters: { hideCommon: true } }).total).toBe(3);
-        expect(() => getDynamicListResults(1, spec, { filters: { hideCommon: true } })).toThrow("Sign in");
+        expect(dynamicListReads.getResults(1, spec, { filters: { comment: true } }).items.map(item => item.mediaId)).toEqual([1]);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { comment: false } }).items.map(item => item.mediaId)).toEqual([2, 3]);
+        expect(dynamicListReads.getResults(1, spec, { viewerId: 2, filters: { hideCommon: true } }).items.map(item => item.mediaId)).toEqual([2, 3]);
+        expect(dynamicListReads.getResults(1, spec, { viewerId: 1, filters: { hideCommon: true } }).total).toBe(3);
+        expect(() => dynamicListReads.getResults(1, spec, { filters: { hideCommon: true } })).toThrow("Sign in");
     });
 
     it("searches titles case-insensitively with literal wildcard characters and bound input", () => {
         addEntry(MediaType.MOVIES, 1, { title: "A 100%_real Adventure" });
         addEntry(MediaType.BOOKS, 2, { title: "A 100xyzreal Adventure" });
         addEntry(MediaType.GAMES, 3, { title: "' OR 1=1 --" });
-        expect(getDynamicListResults(1, { ...spec, filters: { search: "100%_REAL" } }).items.map(item => item.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, spec, { filters: { search: "100%_REAL" } }).items.map(item => item.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, { ...spec, filters: { search: "' OR 1=1 --" } }).items.map(item => item.mediaId)).toEqual([3]);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { search: "100%_REAL" } }).items.map(item => item.mediaId)).toEqual([1]);
+        expect(dynamicListReads.getResults(1, spec, { filters: { search: "100%_REAL" } }).items.map(item => item.mediaId)).toEqual([1]);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { search: "' OR 1=1 --" } }).items.map(item => item.mediaId)).toEqual([3]);
     });
 
     it("matches all or any requested tags while ignoring other users' tags", () => {
@@ -400,8 +394,8 @@ describe("dynamic list live queries", () => {
             { userId: 1, mediaId: 3, name: "cozy" }, { userId: 1, mediaId: 3, name: "short" },
             { userId: 1, mediaId: 4, name: "short" },
         ]);
-        expect(getDynamicListResults(1, { ...spec, filters: { mediaFilters: { movies: { tags: ["cozy", "short"], tagsMatch: "all" } } } }).items.map(item => item.mediaId)).toEqual([1, 3]);
-        expect(getDynamicListResults(1, { ...spec, filters: { mediaFilters: { movies: { tags: ["cozy", "short"], tagsMatch: "any" } } } }).items.map(item => item.mediaId)).toEqual([1, 2, 3, 4]);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { mediaFilters: { movies: { tags: ["cozy", "short"], tagsMatch: "all" } } } }).items.map(item => item.mediaId)).toEqual([1, 3]);
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { mediaFilters: { movies: { tags: ["cozy", "short"], tagsMatch: "any" } } } }).items.map(item => item.mediaId)).toEqual([1, 2, 3, 4]);
     });
 
     it("updates saved tag names through renames and removes deleted references cleanly", () => {
@@ -417,26 +411,26 @@ describe("dynamic list live queries", () => {
         const savedSpec: DynamicListSpec = { ...spec, filters: { minRating: 8, mediaFilters: {
             movies: { tags: ["Favorites", "Short"], tagsMatch: "all" },
         } } };
-        const { id } = dynamicListsRepository.create(1, savedSpec);
+        const { id } = dynamicListMutations.create(1, savedSpec);
         const tags = createMediaTagQueries(getServerMediaDefinition(MediaType.MOVIES));
 
         tags.editUserTag(1, { oldName: "Favorites", name: "Loved" }, TagAction.RENAME);
         expect(tagId(MediaType.MOVIES, "Loved")).toBe(favoriteId);
-        const afterRename = dynamicListsRepository.get(1, id).spec;
+        const afterRename = dynamicListReads.get(1, id).spec;
         expect(afterRename.filters.mediaFilters?.movies).toEqual({ tags: ["Loved", "Short"], tagsMatch: "all" });
-        expect(getDynamicListResults(1, afterRename).items.map(item => item.mediaId)).toEqual([1, 3]);
+        expect(dynamicListReads.getResults(1, afterRename).items.map(item => item.mediaId)).toEqual([1, 3]);
         expect(tagId(MediaType.BOOKS, "Favorites")).not.toBe(favoriteId);
 
         tags.editUserTag(1, { name: "Loved" }, TagAction.DELETE_ALL);
-        const afterFirstDeletion = dynamicListsRepository.get(1, id).spec;
+        const afterFirstDeletion = dynamicListReads.get(1, id).spec;
         expect(afterFirstDeletion.filters.mediaFilters?.movies).toEqual({ tags: ["Short"], tagsMatch: "all" });
-        expect(getDynamicListResults(1, afterFirstDeletion).items.map(item => item.mediaId)).toEqual([1, 3]);
+        expect(dynamicListReads.getResults(1, afterFirstDeletion).items.map(item => item.mediaId)).toEqual([1, 3]);
 
         tags.editUserTag(1, { name: "Short" }, TagAction.DELETE_ALL);
-        const afterAllDeletion = dynamicListsRepository.get(1, id).spec;
+        const afterAllDeletion = dynamicListReads.get(1, id).spec;
         expect(afterAllDeletion.filters.minRating).toBe(8);
         expect(afterAllDeletion.filters.mediaFilters).toBeUndefined();
-        expect(getDynamicListResults(1, afterAllDeletion).items.map(item => item.mediaId)).toEqual([1, 2, 3]);
+        expect(dynamicListReads.getResults(1, afterAllDeletion).items.map(item => item.mediaId)).toEqual([1, 2, 3]);
     });
 
     it("keeps a tag and its saved rules when the final assignment is removed", async () => {
@@ -444,23 +438,23 @@ describe("dynamic list live queries", () => {
         addEntry(mediaType, 1);
         seedMediaTags(dbContext.db, mediaType, { userId: 1, mediaId: 1, name: "Temporary" });
         const id = tagId(mediaType, "Temporary");
-        const list = dynamicListsRepository.create(1, { ...spec, filters: {
+        const list = dynamicListMutations.create(1, { ...spec, filters: {
             mediaFilters: { [mediaType]: { tags: ["Temporary"] } },
         } });
         const tags = createMediaTagQueries(getServerMediaDefinition(mediaType));
         tags.editUserTag(1, { name: "Temporary" }, TagAction.DELETE_ONE, 1);
-        const saved = dynamicListsRepository.get(1, list.id);
+        const saved = dynamicListReads.get(1, list.id);
         expect(saved.spec.filters.mediaFilters?.[mediaType]?.tags).toEqual(["Temporary"]);
         expect(tagId(mediaType, "Temporary")).toBe(id);
         expect(await tags.getTagNames(1)).toEqual([{ name: "Temporary" }]);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
         expect((await createMediaListQueries(getServerMediaDefinition(mediaType)).getListFilters(1)).mediaFilters.movies?.tags)
             .toEqual(["Temporary"]);
-        expect(getDynamicListResults(1, saved.spec).total).toBe(0);
+        expect(dynamicListReads.getResults(1, saved.spec).total).toBe(0);
 
         tags.editUserTag(1, { name: "Temporary" }, TagAction.ADD, 1);
         expect(tagId(mediaType, "Temporary")).toBe(id);
-        expect(getDynamicListResults(1, saved.spec).items.map(item => item.mediaId)).toEqual([1]);
+        expect(dynamicListReads.getResults(1, saved.spec).items.map(item => item.mediaId)).toEqual([1]);
     });
 
     it("keeps saved tag rules when a tracked movie is removed", () => {
@@ -469,13 +463,13 @@ describe("dynamic list live queries", () => {
         const tags = createMediaTagQueries(getServerMediaDefinition(mediaType));
         tags.editUserTag(1, { name: "Temporary" }, TagAction.ADD, 1);
         const id = tagId(mediaType, "Temporary");
-        const list = dynamicListsRepository.create(1, { ...spec, filters: {
+        const list = dynamicListMutations.create(1, { ...spec, filters: {
             mediaFilters: { [mediaType]: { tags: ["Temporary"] } },
         } });
 
         createMediaQueries(getServerMediaDefinition(mediaType)).removeMediaFromUserList(1, 1);
 
-        expect(dynamicListsRepository.get(1, list.id).spec.filters.mediaFilters?.[mediaType]?.tags).toEqual(["Temporary"]);
+        expect(dynamicListReads.get(1, list.id).spec.filters.mediaFilters?.[mediaType]?.tags).toEqual(["Temporary"]);
         expect(tagId(mediaType, "Temporary")).toBe(id);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
     });
@@ -490,17 +484,17 @@ describe("dynamic list live queries", () => {
         expect(await createMediaTagQueries(getServerMediaDefinition(MediaType.BOOKS)).getTagNames(1)).toEqual([]);
         tags.editUserTag(1, { name: "Keep" }, TagAction.ADD, 1);
         const id = tagId(MediaType.MOVIES, "Keep");
-        const saved = dynamicListsRepository.create(1, { ...spec, filters: {
+        const saved = dynamicListMutations.create(1, { ...spec, filters: {
             mediaFilters: { movies: { tags: ["Keep"] } },
         } });
 
         tags.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ONE, 1);
 
-        expect(dynamicListsRepository.get(1, saved.id).spec.filters.mediaFilters?.movies?.tags).toEqual(["Keep"]);
+        expect(dynamicListReads.get(1, saved.id).spec.filters.mediaFilters?.movies?.tags).toEqual(["Keep"]);
         expect(tagId(MediaType.MOVIES, "Keep")).toBe(id);
         expect(await tags.getTagNames(1)).toEqual([{ name: "Keep" }]);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
-        expect(getDynamicListResults(1, dynamicListsRepository.get(1, saved.id).spec).total).toBe(0);
+        expect(dynamicListReads.getResults(1, dynamicListReads.get(1, saved.id).spec).total).toBe(0);
     });
 
     it("rolls back explicit tag deletion if cleaning saved rules fails", () => {
@@ -512,14 +506,14 @@ describe("dynamic list live queries", () => {
         const savedSpec: DynamicListSpec = { ...spec, filters: {
             mediaFilters: { movies: { tags: ["Keep"] } },
         } };
-        const saved = dynamicListsRepository.create(1, savedSpec);
+        const saved = dynamicListMutations.create(1, savedSpec);
         sqlite.run("CREATE TRIGGER fail_tag_rule_cleanup BEFORE UPDATE ON smart_views BEGIN SELECT RAISE(ABORT, 'cleanup failed'); END");
 
         expect(() => tags.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ALL)).toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: "cleanup failed" }) }));
         expect(tagId(MediaType.MOVIES, "Keep")).toBe(id);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toHaveLength(1);
         expect(dbContext.db.select().from(schema.moviesList).all()).toHaveLength(1);
-        expect(dynamicListsRepository.get(1, saved.id).spec).toEqual(savedSpec);
+        expect(dynamicListReads.get(1, saved.id).spec).toEqual(savedSpec);
     });
 
     it("rejects tags owned by another user or a different media type", () => {
@@ -529,8 +523,8 @@ describe("dynamic list live queries", () => {
             { books: { tags: ["Mine"] } },
             { movies: { tags: ["Nonexistent"] } },
         ]) {
-            expect(() => getDynamicListResults(1, { ...spec, filters: { mediaFilters } })).toThrow("Choose tags from your own tracking list");
-            expect(() => dynamicListsRepository.create(1, { ...spec, filters: { mediaFilters } })).toThrow("Choose tags from your own tracking list");
+            expect(() => dynamicListReads.getResults(1, { ...spec, filters: { mediaFilters } })).toThrow("Choose tags from your own tracking list");
+            expect(() => dynamicListMutations.create(1, { ...spec, filters: { mediaFilters } })).toThrow("Choose tags from your own tracking list");
         }
     });
 
@@ -548,17 +542,17 @@ describe("dynamic list live queries", () => {
             { userId: 1, mediaType: MediaType.BOOKS, mediaId: 3, monthBucket: "2025-11", progressGained: 40 },
         ]).run();
 
-        expect(getDynamicListResults(1, { ...spec, filters: { activity: { year: 2026 } } }).items.map(i => i.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, spec, {
+        expect(dynamicListReads.getResults(1, { ...spec, filters: { activity: { year: 2026 } } }).items.map(i => i.mediaId)).toEqual([1]);
+        expect(dynamicListReads.getResults(1, spec, {
             filters: { activity: { startMonth: "2025-10", endMonth: "2026-03" } },
         }).items.map(i => i.mediaId).sort()).toEqual([1, 3]);
-        expect(getDynamicListFilterOptions(1, spec).activityYears).toEqual([2026, 2025]);
-        expect(getDynamicListEditorFilterOptions(1, "all").activityYears).toEqual([2026, 2025]);
+        expect(dynamicListReads.getFilterOptions(1, spec).activityYears).toEqual([2026, 2025]);
+        expect(dynamicListReads.getEditorFilterOptions(1, "all").activityYears).toEqual([2026, 2025]);
 
-        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.MOVIES] }, {
+        expect(dynamicListReads.getResults(1, { ...spec, mediaTypes: [MediaType.MOVIES] }, {
             filters: { mediaFilters: { movies: { genres: ["Drama", "Sci-Fi"], match: { genres: "all" } } } },
         }).items.map(i => i.mediaId)).toEqual([1]);
-        expect(getDynamicListResults(1, { ...spec, mediaTypes: [MediaType.MOVIES] }, {
+        expect(dynamicListReads.getResults(1, { ...spec, mediaTypes: [MediaType.MOVIES] }, {
             filters: { mediaFilters: { movies: { genres: ["Drama", "Sci-Fi"], match: { genres: "any" } } } },
         }).items.map(i => i.mediaId).sort()).toEqual([1, 2]);
     });

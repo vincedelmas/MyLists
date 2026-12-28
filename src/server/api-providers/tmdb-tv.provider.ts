@@ -1,11 +1,11 @@
 import {logger} from "@/server/core/logger";
-import {TvRepository} from "@/server/domain/media/tv";
 import {MalApi, TmdbApi} from "@/server/api-providers/api";
 import {UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";
+import type {TvRepository} from "@/server/domain/media/tv/tv.repository";
+import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {createTmdbSearch, TMDB_IDENTITIES} from "@/server/api-providers/tmdb-movies.provider";
 import {ExternalMediaProvider, MediaDetailsEnricher} from "@/server/api-providers/interfaces.types";
-import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 import {animeServerDefinition, AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
 
 

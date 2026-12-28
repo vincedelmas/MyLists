@@ -19,7 +19,7 @@ vi.mock("@/server/database/async-storage", () => ({
 const { createTvRepository } = await import("@/server/domain/media/tv/tv.repository");
 const { createTvService } = await import("@/server/domain/media/tv/tv.service");
 const { StatsRepository } = await import("@/server/domain/stats/stats.repository");
-const { UpdateHistoryRepository } = await import("@/server/domain/tracking/update-history.repository");
+const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
 const { TasteSimilarityRepository } = await import("@/server/domain/social/taste-similarity.repository");
 const { MonthlyActivityRepository } = await import("@/server/domain/tracking/monthly-activity.repository");
 const { animeServerDefinition } = await import("@/server/media-definitions/tv.definition");
@@ -50,8 +50,8 @@ describe("disabled media visibility", () => {
         const animeService = createTvService(createTvRepository(animeServerDefinition), animeServerDefinition);
 
         const disabledStats = StatsRepository.getPreComputedStatsSummary({ userId: 42 });
-        const disabledUpdates = UpdateHistoryRepository.getUserUpdates(42, 10);
-        const disabledHistory = UpdateHistoryRepository.getUserUpdatesPaginated({}, 42);
+        const disabledUpdates = updateHistoryReads.getUserUpdates(42, 10);
+        const disabledHistory = updateHistoryReads.getUserUpdatesPaginated({}, 42);
         const disabledActivity = MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
             page: 1,
             perPage: 48,
@@ -87,7 +87,7 @@ describe("disabled media visibility", () => {
             ));
 
         const enabledStats = StatsRepository.getPreComputedStatsSummary({ userId: 42 });
-        const enabledUpdates = UpdateHistoryRepository.getUserUpdates(42, 10);
+        const enabledUpdates = updateHistoryReads.getUserUpdates(42, 10);
         const enabledActivity = MonthlyActivityRepository.getPaginatedMonthlyActivities(42, {
             page: 1,
             perPage: 48,

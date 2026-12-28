@@ -4,8 +4,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 import {MediaType, Status} from "@/shared/utils/enums";
-import {NotificationsService} from "./notifications.service";
-import {NotificationsRepository} from "./notifications.repository";
+import * as notificationMutations from "./notifications.mutations";
 
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -13,7 +12,6 @@ vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
 
 describe("notifications", () => {
     let sqlite: Database;
-    const service = new NotificationsService(NotificationsRepository);
 
     beforeEach(() => {
         sqlite = new Database(":memory:");
@@ -34,16 +32,16 @@ describe("notifications", () => {
             date: "2026-09-10", seasonToAir: 1, episodeToAir: 1, lastEpisode: 8,
         };
 
-        service.createMediaNotifications(mediaType, [release]);
-        service.createMediaNotifications(mediaType, [release]);
+        notificationMutations.createMediaNotifications(mediaType, [release]);
+        notificationMutations.createMediaNotifications(mediaType, [release]);
         expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(1);
 
-        service.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
+        notificationMutations.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
         expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
 
         // SQLite timestamps have second precision; multiple releases can share a timestamp.
         context.db.update(schema.mediaNotifications).set({ createdAt: "2026-09-07 12:00:00" }).run();
-        service.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
+        notificationMutations.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
         expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
     });
 });

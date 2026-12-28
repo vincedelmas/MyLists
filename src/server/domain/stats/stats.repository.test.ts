@@ -14,10 +14,6 @@ import {createMoviesStatistics} from "@/server/domain/media/movies/movies.statis
 import {MediaTrackingService} from "@/server/domain/tracking/media-tracking.service";
 import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
 import {MonthlyActivityRepository} from "@/server/domain/tracking/monthly-activity.repository";
-import {UpdateHistoryService} from "@/server/domain/tracking/update-history.service";
-import {UpdateHistoryRepository} from "@/server/domain/tracking/update-history.repository";
-import {NotificationsService} from "@/server/domain/notifications/notifications.service";
-import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
 import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
 import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthly-activity";
 
@@ -77,14 +73,12 @@ describe("precomputed media statistics", () => {
         service = createMoviesService(repository);
         const monthlyActivity = createMediaMonthlyActivity({ definition: moviesServerDefinition, repository });
         const activityService = new MonthlyActivityService(MonthlyActivityRepository, { get: () => monthlyActivity } as MediaMonthlyActivityRegistry);
-        statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, UpdateHistoryRepository, {
+        statsService = new StatsService(StatsRepository, activityService, AchievementsRepository, {
             get: () => ({ computeTotalTags: () => 0 }),
         } as unknown as MediaStatsRegistry);
         tracking = new MediaTrackingService(
             statsService,
             activityService,
-            new UpdateHistoryService(UpdateHistoryRepository),
-            new NotificationsService(NotificationsRepository),
             { get: () => service } as MediaServiceRegistry,
         );
     });

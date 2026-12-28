@@ -1,3 +1,4 @@
+import {lazy} from "@/server/core/lazy";
 import {logger} from "@/server/core/logger";
 import {closest} from "@/shared/utils/levenshtein";
 import {HltbApiResponse, HltbGameEntry} from "@/shared/types/provider.types";
@@ -31,7 +32,7 @@ const createConfig = (): HltbApiConfig => {
 };
 
 
-export const createHltbApi = () => {
+const createHltbApi = () => {
     const config = createConfig();
     const http = createApiHttpClient(config);
 
@@ -211,6 +212,9 @@ function createPayload(gameName: string, authData?: HltbAuthData) {
 
     return payload;
 }
+
+
+export const getHltbApi = lazy(createHltbApi);
 
 
 export type HltbApi = ReturnType<typeof createHltbApi>;

@@ -2,6 +2,8 @@ import {MediaType} from "@/shared/utils/enums";
 import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
 import {withTransaction} from "@/server/database/async-storage";
+import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
+import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 import {MediaMaintenanceRepository} from "@/server/domain/maintenance/media-maintenance.repository";
 
 
@@ -11,8 +13,6 @@ export const removeAllOrphansMediaTask = defineTask({
     handler: async (ctx) => {
         const container = getContainer();
         const mediaTypes = Object.values(MediaType);
-        const updateHistoryService = container.services.updateHistory;
-        const notificationsService = container.services.notifications;
 
         for (const mediaType of mediaTypes) {
             await ctx.step(`remove-${mediaType}`, async () => {
@@ -21,9 +21,9 @@ export const removeAllOrphansMediaTask = defineTask({
                     const mediaIdsToRemove = MediaMaintenanceRepository.getOrphanedMediaIds(mediaType);
                     ctx.metric(`${mediaType}.removed`, mediaIdsToRemove.length);
 
-                    // Remove in other services
-                    updateHistoryService.deleteMediaUpdates(mediaType, mediaIdsToRemove);
-                    notificationsService.deleteMediaNotifications(mediaType, mediaIdsToRemove);
+                    // Remove in other domains
+                    updateHistoryMutations.deleteMediaUpdates(mediaType, mediaIdsToRemove);
+                    notificationMutations.deleteMedia(mediaType, mediaIdsToRemove);
                     container.services.whichCameFirst.deletePoolMedia(mediaType, mediaIdsToRemove);
 
                     // Remove main media and associated tables: actors, genres, companies, authors...

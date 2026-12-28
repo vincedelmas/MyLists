@@ -1,7 +1,8 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "plugins": [
-        "typescript"
+        "typescript",
+        "import"
     ],
     "jsPlugins": [
         "eslint-plugin-react-you-might-not-need-an-effect"
@@ -23,6 +24,12 @@
         "public"
     ],
     "rules": {
+        "import/no-cycle": [
+            "error",
+            {
+                "ignoreTypes": true
+            }
+        ],
         "no-array-constructor": "error",
         "no-unused-expressions": "error",
         "no-unused-vars": "error",
@@ -234,6 +241,36 @@
                 "react",
                 "jsx-a11y"
             ]
+        },
+        {
+            "files": [
+                "src/server/domain/**/*.reads.ts"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@/server/database/async-storage",
+                                "importNames": [
+                                    "withTransaction"
+                                ],
+                                "message": "Read modules must not open transactions. Move write operations to a *.mutations.ts file."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "*.mutations",
+                                    "*.service"
+                                ],
+                                "message": "Read modules must not import mutations or services."
+                            }
+                        ]
+                    }
+                ]
+            }
         }
     ]
 }

@@ -1,14 +1,15 @@
 import {eq} from "drizzle-orm";
 import {serverEnv} from "@/server/env";
+import {lazy} from "@/server/core/lazy";
 import {apiTokens} from "@/server/database/schema";
 import {ApiProviderType} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {IdNamePair} from "@/shared/types/media-common.types";
-import type {CacheManager} from "@/server/core/cache/cache-manager";
 import {coercedPositiveIntFieldSchema} from "@/shared/schemas/common.schema";
 import type {GameAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
+import {type CacheManager, getCacheManager} from "@/server/core/cache/cache-manager";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {
     GameAdvancedSearchOptions,
@@ -373,6 +374,9 @@ const buildAdvancedWhereClauses = (filters?: GameAdvancedSearchFilters) => {
 
     return clauses;
 };
+
+
+export const getIgdbApi = lazy(() => createIgdbApi(getCacheManager()));
 
 
 export type IgdbApi = ReturnType<typeof createIgdbApi>;

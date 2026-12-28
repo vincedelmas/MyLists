@@ -1,10 +1,10 @@
 import {MalApi} from "@/server/api-providers/api";
-import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {MangaRepository} from "@/server/domain/media/manga";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
+import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";
-import {malTransformer} from "@/server/api-providers/transformers/mal.transformer";
+import type {MangaRepository} from "@/server/domain/media/manga/manga.repository";
 import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {malTransformer} from "@/server/api-providers/transformers/mal.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 
 
@@ -19,7 +19,7 @@ export const createMalMangaProvider = (mal: MalApi): ExternalMediaProvider<Upser
             const raw = await mal.searchManga(query, page);
             return malTransformer.transformSearchResults(raw, transformOptions);
         },
-        
+
         async getDetails(apiId) {
             const raw = await mal.getMangaDetails(Number(apiId));
             return malTransformer.transformDetailsResults(raw, transformOptions);

@@ -1,6 +1,6 @@
 import {logger} from "@/server/core/logger";
 import {AsyncLocalStorage} from "node:async_hooks";
-import {TaskName} from "@/server/tasks/registry";
+import type {TaskName} from "@/server/tasks/registry";
 import {TaskLog, TaskResult, TaskStatus, TaskStep, TaskTrigger} from "@/shared/types/tasks.types";
 
 

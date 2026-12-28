@@ -1,4 +1,4 @@
-import {getContainer} from "@/server/core/container";
+import {getHltbApi} from "@/server/api-providers/api";
 import {defineTask} from "@/server/tasks/define-task";
 
 
@@ -6,8 +6,7 @@ export const checkHltbWorksTask = defineTask({
     name: "check-hltb-works" as const,
     description: "Verify HLTB API integration is working",
     handler: async (ctx) => {
-        const container = getContainer();
-        const hltbClient = container.apiClients.hltb;
+        const hltbClient = getHltbApi();
 
         const hltbData = await hltbClient.search("Halo 3");
 

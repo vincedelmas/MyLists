@@ -1,36 +1,61 @@
-import {and, eq, inArray} from "drizzle-orm";
+import {and, eq} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
+import {dynamicLists} from "@/server/database/schema";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {getDbClient} from "@/server/database/async-storage";
-import {dynamicLists, mediaTags} from "@/server/database/schema";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
+import {getDbClient, withTransaction} from "@/server/database/async-storage";
+import {assertDynamicListTagsOwned} from "./dynamic-list-tags";
 
 
-export const assertDynamicListTagsOwned = (userId: number, specs: readonly DynamicListSpec[]) => {
-    const references = specs.flatMap(spec => Object.entries(spec.filters.mediaFilters ?? {})
-        .flatMap(([mediaType, entry]) => (entry?.tags ?? []).map(name => ({ mediaType: mediaType as MediaType, name }))));
+export const create = (userId: number, spec: DynamicListSpec) => {
+    return withTransaction(() => {
+        assertDynamicListTagsOwned(userId, [spec]);
+        return getDbClient()
+            .insert(dynamicLists)
+            .values({ userId, spec })
+            .returning({ id: dynamicLists.id })
+            .get();
+    });
+};
 
-    if (!references.length) return;
 
-    const owned = getDbClient()
-        .select({ name: mediaTags.name, mediaType: mediaTags.mediaType })
-        .from(mediaTags)
-        .where(and(
-            eq(mediaTags.userId, userId),
-            inArray(mediaTags.name, [...new Set(references.map(ref => ref.name))]),
-        ))
-        .all();
+export const update = (userId: number, id: number, spec: DynamicListSpec) => {
+    return withTransaction(() => {
+        assertDynamicListTagsOwned(userId, [spec]);
+        const result = getDbClient()
+            .update(dynamicLists)
+            .set({
+                spec,
+                updatedAt: new Date().toISOString(),
+            })
+            .where(and(eq(dynamicLists.userId, userId), eq(dynamicLists.id, id)))
+            .returning({ id: dynamicLists.id })
+            .get();
 
-    const ownedSet = new Set(owned.map(tag => `${tag.mediaType}\0${tag.name}`));
+        if (!result) {
+            throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
+        }
 
-    if (references.some(ref => !ownedSet.has(`${ref.mediaType}\0${ref.name}`))) {
-        throw rpcErrors.BAD_REQUEST({ message: "Choose tags from your own tracking list for this media type." });
+        return result;
+    });
+};
+
+
+export const remove = (userId: number, id: number) => {
+    const result = getDbClient()
+        .delete(dynamicLists)
+        .where(and(eq(dynamicLists.userId, userId), eq(dynamicLists.id, id)))
+        .returning({ id: dynamicLists.id })
+        .get();
+
+    if (!result) {
+        throw rpcErrors.BAD_REQUEST({ message: "Dynamic list not found." });
     }
 };
 
 
 // Called inside tag rename/delete transactions since JSON tag references can't use foreign-key cascades
-export const syncDynamicListTagName = (userId: number, mediaType: MediaType, oldName: string, newName?: string) => {
+export const syncTagName = (userId: number, mediaType: MediaType, oldName: string, newName?: string) => {
     const db = getDbClient();
     const lists = db
         .select({ id: dynamicLists.id, spec: dynamicLists.spec })

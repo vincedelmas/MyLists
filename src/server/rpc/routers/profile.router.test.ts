@@ -44,9 +44,11 @@ vi.mock("@/server/core/container", () => ({
         },
     }),
 }));
-vi.mock("@/server/domain/profile/profile-pins.repository", () => ({ profilePinsRepository: { set: mocks.setPin } }));
-vi.mock("@/server/domain/dynamic-lists/dynamic-lists.repository", () => ({ dynamicListsRepository: { getPinned: mocks.getPinned } }));
-vi.mock("@/server/domain/dynamic-lists/dynamic-lists.queries", () => ({ getDynamicListSummaries: mocks.getSummaries }));
+vi.mock("@/server/domain/profile/profile-pins.mutations", () => ({ set: mocks.setPin }));
+vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
+    getPinned: mocks.getPinned,
+    getSummaries: mocks.getSummaries,
+}));
 
 
 const { profileRouter } = await import("@/server/rpc/routers/profile.router");

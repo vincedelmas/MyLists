@@ -15,13 +15,9 @@ import {createMediaMonthlyActivity} from "@/server/domain/media/base/base.monthl
 import {MediaTrackingService} from "./media-tracking.service";
 import {ActivityCorrectionRequired, MonthlyActivityService} from "./monthly-activity.service";
 import {MonthlyActivityRepository} from "./monthly-activity.repository";
-import {UpdateHistoryService} from "./update-history.service";
-import {UpdateHistoryRepository} from "./update-history.repository";
 import {StatsService} from "@/server/domain/stats/stats.service";
 import {StatsRepository} from "@/server/domain/stats/stats.repository";
 import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
-import {NotificationsService} from "@/server/domain/notifications/notifications.service";
-import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
 import type {MediaMonthlyActivityRegistry, MediaServiceRegistry, MediaStatsRegistry} from "@/server/domain/media/media.registries";
 
 
@@ -75,10 +71,8 @@ describe("progress corrections", () => {
         };
         const activity = new MonthlyActivityService(MonthlyActivityRepository, { get: type => monthly[type as keyof typeof monthly] } as MediaMonthlyActivityRegistry);
         tracking = new MediaTrackingService(
-            new StatsService(StatsRepository, activity, AchievementsRepository, UpdateHistoryRepository, {} as MediaStatsRegistry),
+            new StatsService(StatsRepository, activity, AchievementsRepository, {} as MediaStatsRegistry),
             activity,
-            new UpdateHistoryService(UpdateHistoryRepository),
-            new NotificationsService(NotificationsRepository),
             { get: type => services[type as keyof typeof services] } as MediaServiceRegistry,
         );
         tracking.addMediaToList({ ...action, status: Status.IN_PROGRESS });

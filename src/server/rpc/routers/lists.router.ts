@@ -1,14 +1,13 @@
 import {toActor} from "@/server/authorization";
 import {DenialReason, MediaType} from "@/shared/utils/enums";
 import {MediaListDataByType} from "@/server/domain/media/media-list.types";
-import {getContinueItems} from "@/server/domain/continue/continue.repository";
+import * as continueReads from "@/server/domain/continue/continue.reads";
 import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
-import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
+import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
 import {getActiveMediaSettings, getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {mediaTypeMediaIdSchema, mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import {continueSearchSchema, listsSearchSchema, mediaListSchema} from "@/shared/schemas/media-lists.schema";
 import {mediaFilterAutocompleteSchema, mediaFilterSearchSchema} from "@/shared/schemas/media-filters.schema";
-import {getDynamicListSummaries, searchDynamicListFilters} from "@/server/domain/dynamic-lists/dynamic-lists.queries";
 import {
     activeMediaListMiddleware,
     applySharedLinkHeaders,
@@ -74,7 +73,7 @@ export const listsRouter = {
 
             if (source.type === "dynamicList") {
                 const { ownerId, view } = resolveDynamicListAccess(source.listId, currentUser);
-                return searchDynamicListFilters(ownerId, view.spec, { mediaType, field, query });
+                return dynamicListReads.searchFilters(ownerId, view.spec, { mediaType, field, query });
             }
 
             if (source.type === "collection") {
@@ -113,13 +112,13 @@ export const listsRouter = {
 
             const perPage = 8;
             const views = decision.allowed
-                ? dynamicListsRepository
+                ? dynamicListReads
                     .getAll(targetUser.id)
                     .filter(view => (!pinnedOnly || view.profilePosition !== null) && view.spec.title.toLocaleLowerCase().includes(query))
                 : [];
 
             const summaries = mediaType
-                ? getDynamicListSummaries(targetUser.id, views, { includeCovers: views.length <= perPage })
+                ? dynamicListReads.getSummaries(targetUser.id, views, { includeCovers: views.length <= perPage })
                 : undefined;
 
             const matchingViews = mediaType
@@ -133,7 +132,7 @@ export const listsRouter = {
 
             const pageSummaries = summaries && views.length <= perPage
                 ? summaries
-                : getDynamicListSummaries(targetUser.id, pageViews);
+                : dynamicListReads.getSummaries(targetUser.id, pageViews);
 
             return {
                 page,
@@ -173,7 +172,7 @@ export const listsRouter = {
 
             return {
                 mediaTypes,
-                ...getContinueItems({ userId: user.id, mediaTypes, data }),
+                ...continueReads.getItems({ userId: user.id, mediaTypes, data }),
             };
         }),
 

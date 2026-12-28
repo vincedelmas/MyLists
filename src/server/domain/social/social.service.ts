@@ -1,14 +1,13 @@
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {SocialNotifType, SocialState} from "@/shared/utils/enums";
 import {withTransaction} from "@/server/database/async-storage";
+import {SocialNotifType, SocialState} from "@/shared/utils/enums";
 import {SocialRepository} from "@/server/domain/social/social.repository";
-import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
+import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 
 
 export class SocialService {
     constructor(
         private repository: typeof SocialRepository,
-        private notifications: typeof NotificationsRepository,
     ) {
     }
 
@@ -17,13 +16,13 @@ export class SocialService {
             const status = isPrivate ? SocialState.REQUESTED : SocialState.ACCEPTED;
 
             this.repository.follow(followerId, followedId, status);
-            this.notifications.deleteSocialNotifsBetweenUsers(followerId, followedId, [SocialNotifType.FOLLOW_DECLINED]);
+            notificationMutations.deleteSocialBetweenUsers(followerId, followedId, [SocialNotifType.FOLLOW_DECLINED]);
 
-            this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [
+            notificationMutations.deleteSocialBetweenUsers(followedId, followerId, [
                 SocialNotifType.NEW_FOLLOWER, SocialNotifType.FOLLOW_REQUESTED,
             ]);
 
-            this.notifications.createSocialNotification({
+            notificationMutations.createSocial({
                 userId: followedId, actorId: followerId,
                 type: isPrivate ? SocialNotifType.FOLLOW_REQUESTED : SocialNotifType.NEW_FOLLOWER,
             });
@@ -36,11 +35,11 @@ export class SocialService {
         return withTransaction(() => {
             this.repository.unfollow(followerId, followedId);
 
-            this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [
+            notificationMutations.deleteSocialBetweenUsers(followedId, followerId, [
                 SocialNotifType.NEW_FOLLOWER, SocialNotifType.FOLLOW_REQUESTED,
             ]);
 
-            this.notifications.deleteSocialNotifsBetweenUsers(followerId, followedId, [
+            notificationMutations.deleteSocialBetweenUsers(followerId, followedId, [
                 SocialNotifType.FOLLOW_ACCEPTED, SocialNotifType.FOLLOW_DECLINED,
             ]);
         });
@@ -54,8 +53,8 @@ export class SocialService {
 
             if (result.length === 0) throw rpcErrors.BAD_REQUEST({ message: "This follow request was canceled." });
 
-            this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [SocialNotifType.FOLLOW_REQUESTED]);
-            this.notifications.createSocialNotification({
+            notificationMutations.deleteSocialBetweenUsers(followedId, followerId, [SocialNotifType.FOLLOW_REQUESTED]);
+            notificationMutations.createSocial({
                 userId: followerId,
                 actorId: followedId,
                 type: accept ? SocialNotifType.FOLLOW_ACCEPTED : SocialNotifType.FOLLOW_DECLINED,
@@ -75,8 +74,8 @@ export class SocialService {
         return withTransaction(() => {
             this.repository.unfollow(followerId, followedId);
 
-            this.notifications.deleteSocialNotifsBetweenUsers(followerId, followedId, [SocialNotifType.FOLLOW_ACCEPTED]);
-            this.notifications.deleteSocialNotifsBetweenUsers(followedId, followerId, [
+            notificationMutations.deleteSocialBetweenUsers(followerId, followedId, [SocialNotifType.FOLLOW_ACCEPTED]);
+            notificationMutations.deleteSocialBetweenUsers(followedId, followerId, [
                 SocialNotifType.NEW_FOLLOWER, SocialNotifType.FOLLOW_REQUESTED,
             ]);
         });

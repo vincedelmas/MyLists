@@ -17,11 +17,11 @@ vi.mock("@/server/database/db", () => ({
 
 const { AccountService } = await import("@/server/domain/account/account.service");
 const { AccountRepository } = await import("@/server/domain/account/account.repository");
-const { InactiveAccountService } = await import("@/server/domain/account/inactive-account.service");
-const { InactiveAccountRepository } = await import("@/server/domain/account/inactive-account.repository");
+const inactiveAccountReads = await import("@/server/domain/account/inactive-account.reads");
+const inactiveAccountMutations = await import("@/server/domain/account/inactive-account.mutations");
 
 
-describe("InactiveAccountRepository", () => {
+describe("inactive account lifecycle", () => {
     let sqlite: Database;
     let db: SQLiteBunDatabase;
 
@@ -58,16 +58,16 @@ describe("InactiveAccountRepository", () => {
         });
         const minimumDeadline = Math.floor(Date.now() / 1000) * 1000 + 30 * 24 * 60 * 60 * 1000;
 
-        const targets = InactiveAccountRepository.getWarningTargets(100, 3);
+        const targets = inactiveAccountReads.getWarningTargets(100, 3);
         expect(targets).toHaveLength(1);
         const [target] = targets;
         expect(target.lifecycleId).toBe(lifecycleId);
 
         // The task sends this deadline in the email before recording its successful delivery.
-        InactiveAccountRepository.warningSent({ ...target, warningTokenHash: "retry-token" });
+        inactiveAccountMutations.warningSent({ ...target, warningTokenHash: "retry-token" });
 
-        const service = new AccountService(AccountRepository, new InactiveAccountService(InactiveAccountRepository));
-        const deletionTargets = InactiveAccountRepository.getDeletionTargets(3);
+        const service = new AccountService(AccountRepository);
+        const deletionTargets = inactiveAccountReads.getDeletionTargets(3);
         for (const deletionTarget of deletionTargets) {
             service.deleteUserAccount({ ...deletionTarget, type: "inactive" });
         }
@@ -83,7 +83,7 @@ describe("InactiveAccountRepository", () => {
             warningTokenHash: "retry-token",
             deletionScheduledAt: target.deletionScheduledAt,
         });
-        expect(InactiveAccountRepository.getWarningTargets(100, 3)).toEqual([]);
+        expect(inactiveAccountReads.getWarningTargets(100, 3)).toEqual([]);
     });
 
     it("marks a due inactive lifecycle row as deleted", async () => {
@@ -95,7 +95,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "renamed-user");
+        const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "renamed-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(true);
@@ -115,7 +115,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "active-user");
+        const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "active-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -132,7 +132,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2999-01-01 00:00:00",
         });
 
-        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "future-user");
+        const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "future-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -151,8 +151,8 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "unwarned-user");
-        const deletionTargets = InactiveAccountRepository.getDeletionTargets(3);
+        const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "unwarned-user");
+        const deletionTargets = inactiveAccountReads.getDeletionTargets(3);
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -171,7 +171,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "resurrected-user");
+        const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "resurrected-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -189,7 +189,7 @@ describe("InactiveAccountRepository", () => {
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const marked = InactiveAccountRepository.markAsDeleted(lifecycleId, userId, "deleted-user");
+        const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "deleted-user");
         const lifecycle = await getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
@@ -198,10 +198,7 @@ describe("InactiveAccountRepository", () => {
     });
 
     it("deletes users through the service only when the inactive lifecycle guard passes", async () => {
-        const service = new AccountService(
-            AccountRepository,
-            new InactiveAccountService(InactiveAccountRepository),
-        );
+        const service = new AccountService(AccountRepository);
 
         const inactiveUserId = await insertUser({ id: 42, updatedAt: "2024-01-01 00:00:00" });
         const inactiveLifecycleId = await insertLifecycle({

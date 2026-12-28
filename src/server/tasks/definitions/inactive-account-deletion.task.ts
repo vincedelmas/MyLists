@@ -6,6 +6,8 @@ import {getContainer} from "@/server/core/container";
 import {defineTask} from "@/server/tasks/define-task";
 import {sendEmail} from "@/server/core/mail/mail-sender";
 import {formatDate} from "@/shared/utils/formatting/date";
+import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
+import * as inactiveAccountMutations from "@/server/domain/account/inactive-account.mutations";
 
 
 export const inactiveAccountDeletionTask = defineTask({
@@ -23,15 +25,14 @@ export const inactiveAccountDeletionTask = defineTask({
 
         const container = getContainer();
         const accountService = container.services.account;
-        const inactiveAccountService = container.services.inactiveAccount;
 
         await ctx.step("mark-resurrected-users", async () => {
-            const resurrectedCount = inactiveAccountService.markResurrectedUsers();
+            const resurrectedCount = inactiveAccountMutations.markResurrectedUsers();
             ctx.metric("accounts.resurrected", resurrectedCount);
         });
 
         await ctx.step("send-warning-emails", async () => {
-            const targets = inactiveAccountService.getWarningTargets(input.maxEmailsPerRun, 3);
+            const targets = inactiveAccountReads.getWarningTargets(input.maxEmailsPerRun, 3);
             ctx.metric("accounts.warning.targets", targets.length);
 
             for (const target of targets) {
@@ -48,7 +49,7 @@ export const inactiveAccountDeletionTask = defineTask({
                         link: `${serverEnv.VITE_BASE_URL}/reactivate-account?token=${token}`,
                     });
 
-                    inactiveAccountService.warningSent({
+                    inactiveAccountMutations.warningSent({
                         warningTokenHash,
                         userId: target.userId,
                         username: target.username,
@@ -62,7 +63,7 @@ export const inactiveAccountDeletionTask = defineTask({
                 catch (err) {
                     const errorMessage = err instanceof Error ? err.message : String(err);
 
-                    inactiveAccountService.warningFailed({
+                    inactiveAccountMutations.warningFailed({
                         errorMessage,
                         userId: target.userId,
                         username: target.username,
@@ -82,7 +83,7 @@ export const inactiveAccountDeletionTask = defineTask({
         });
 
         await ctx.step("delete-due-accounts", async () => {
-            const targets = inactiveAccountService.getDeletionTargets(3);
+            const targets = inactiveAccountReads.getDeletionTargets(3);
             ctx.metric("accounts.deletion.targets", targets.length);
 
             for (const target of targets) {

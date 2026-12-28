@@ -8,7 +8,8 @@ import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MAX_PROFILE_PINS, profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as schema from "@/server/database/schema";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
-import {profilePinsRepository} from "./profile-pins.repository";
+import * as profilePinReads from "./profile-pins.reads";
+import * as profilePinMutations from "./profile-pins.mutations";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -44,44 +45,44 @@ describe("shared profile pins", () => {
     it("shares the configured limit across kinds, distinguishes overlapping IDs and keeps rejected changes atomic", () => {
         const items = [{ kind: "dynamic" as const, id: 1 }, { kind: "collection" as const, id: 1 }, { kind: "dynamic" as const, id: 2 }, { kind: "collection" as const, id: 2 }];
         expect(items).toHaveLength(MAX_PROFILE_PINS);
-        for (const item of items) profilePinsRepository.set(1, item, true);
-        expect(profilePinsRepository.getOwn(1)).toEqual(items.map((item, index) => ({ ...item, position: index + 1 })));
-        expect(() => profilePinsRepository.set(1, { kind: "dynamic", id: 3 }, true)).toThrow("up to 4");
-        expect(profilePinsRepository.getOwn(1)).toHaveLength(MAX_PROFILE_PINS);
-        expect(profilePinsRepository.getOwn(2)).toEqual([{ kind: "dynamic", id: 10, position: 1 }, { kind: "collection", id: 10, position: 2 }]);
+        for (const item of items) profilePinMutations.set(1, item, true);
+        expect(profilePinReads.getOwn(1)).toEqual(items.map((item, index) => ({ ...item, position: index + 1 })));
+        expect(() => profilePinMutations.set(1, { kind: "dynamic", id: 3 }, true)).toThrow("up to 4");
+        expect(profilePinReads.getOwn(1)).toHaveLength(MAX_PROFILE_PINS);
+        expect(profilePinReads.getOwn(2)).toEqual([{ kind: "dynamic", id: 10, position: 1 }, { kind: "collection", id: 10, position: 2 }]);
     });
 
     it("rejects missing and foreign-owned items for either pin direction without changing existing pins", () => {
-        profilePinsRepository.set(1, { kind: "dynamic", id: 1 }, true);
+        profilePinMutations.set(1, { kind: "dynamic", id: 1 }, true);
         for (const kind of ["dynamic", "collection"] as const) {
             for (const id of [10, 999]) {
-                for (const pinned of [true, false]) expect(() => profilePinsRepository.set(1, { kind, id }, pinned)).toThrow(BadRequestError);
+                for (const pinned of [true, false]) expect(() => profilePinMutations.set(1, { kind, id }, pinned)).toThrow(BadRequestError);
             }
         }
-        expect(profilePinsRepository.getOwn(1)).toEqual([{ kind: "dynamic", id: 1, position: 1 }]);
-        expect(profilePinsRepository.getOwn(2)).toHaveLength(2);
+        expect(profilePinReads.getOwn(1)).toEqual([{ kind: "dynamic", id: 1, position: 1 }]);
+        expect(profilePinReads.getOwn(2)).toHaveLength(2);
     });
 
     it("does not reorder on repeated pin requests and appends after unpinning or deleting earlier items", () => {
-        profilePinsRepository.set(1, { kind: "dynamic", id: 1 }, true);
-        profilePinsRepository.set(1, { kind: "collection", id: 1 }, true);
-        profilePinsRepository.set(1, { kind: "dynamic", id: 2 }, true);
-        profilePinsRepository.set(1, { kind: "collection", id: 1 }, true);
-        profilePinsRepository.set(1, { kind: "dynamic", id: 1 }, false);
-        profilePinsRepository.set(1, { kind: "collection", id: 2 }, true);
-        expect(profilePinsRepository.getOwn(1)).toEqual([{ kind: "collection", id: 1, position: 1 }, { kind: "dynamic", id: 2, position: 2 }, { kind: "collection", id: 2, position: 3 }]);
+        profilePinMutations.set(1, { kind: "dynamic", id: 1 }, true);
+        profilePinMutations.set(1, { kind: "collection", id: 1 }, true);
+        profilePinMutations.set(1, { kind: "dynamic", id: 2 }, true);
+        profilePinMutations.set(1, { kind: "collection", id: 1 }, true);
+        profilePinMutations.set(1, { kind: "dynamic", id: 1 }, false);
+        profilePinMutations.set(1, { kind: "collection", id: 2 }, true);
+        expect(profilePinReads.getOwn(1)).toEqual([{ kind: "collection", id: 1, position: 1 }, { kind: "dynamic", id: 2, position: 2 }, { kind: "collection", id: 2, position: 3 }]);
         dbContext.db.delete(schema.collections).where(eq(schema.collections.id, 1)).run();
-        profilePinsRepository.set(1, { kind: "dynamic", id: 3 }, true);
-        expect(profilePinsRepository.getOwn(1).map(pin => [pin.kind, pin.id, pin.position])).toEqual([["dynamic", 2, 1], ["collection", 2, 2], ["dynamic", 3, 3]]);
+        profilePinMutations.set(1, { kind: "dynamic", id: 3 }, true);
+        expect(profilePinReads.getOwn(1).map(pin => [pin.kind, pin.id, pin.position])).toEqual([["dynamic", 2, 1], ["collection", 2, 2], ["dynamic", 3, 3]]);
         dbContext.db.delete(schema.user).where(eq(schema.user.id, 1)).run();
-        expect(profilePinsRepository.getOwn(1)).toEqual([]);
-        expect(profilePinsRepository.getOwn(2)).toHaveLength(2);
+        expect(profilePinReads.getOwn(1)).toEqual([]);
+        expect(profilePinReads.getOwn(2)).toHaveLength(2);
     });
 
     it("retains collection privacy when pinned, omits private cards for visitors and leaves unpinned collections out", () => {
         for (const [id, privacy] of [[1, PrivacyType.PUBLIC], [2, PrivacyType.RESTRICTED], [3, PrivacyType.PRIVATE]] as const) {
             dbContext.db.update(schema.collections).set({ privacy }).where(eq(schema.collections.id, id)).run();
-            profilePinsRepository.set(1, { kind: "collection", id }, true);
+            profilePinMutations.set(1, { kind: "collection", id }, true);
         }
         dbContext.db.insert(schema.collections).values({ ownerId: 1, title: "Unpinned public", privacy: PrivacyType.PUBLIC }).run();
         expect(CollectionsRepository.getUserCollections(1, { kind: "anonymous" }, undefined, true).map(collection => collection.id)).toEqual([1, 2]);

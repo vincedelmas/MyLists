@@ -1,6 +1,7 @@
 import {serverEnv} from "@/server/env";
+import {lazy} from "@/server/core/lazy";
 import {MediaType, type TvMediaType} from "@/shared/utils/enums";
-import type {CacheManager} from "@/server/core/cache/cache-manager";
+import {type CacheManager, getCacheManager} from "@/server/core/cache/cache-manager";
 import type {TmdbAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
@@ -172,6 +173,9 @@ export const createTmdbApi = (cacheManager: CacheManager) => {
         },
     };
 };
+
+
+export const getTmdbApi = lazy(() => createTmdbApi(getCacheManager()));
 
 
 export type TmdbApi = ReturnType<typeof createTmdbApi>;

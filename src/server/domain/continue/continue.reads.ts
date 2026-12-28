@@ -23,7 +23,7 @@ interface ContinueItemsProps {
 }
 
 
-export const getContinueItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
+export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
     const { search, progress, activeTab, preview = false, page: requestedPage = 1, sorting = "modified_newest" } = data;
 
     const perPage = preview ? 5 : 12;
@@ -145,7 +145,7 @@ export const getContinueItems = ({ userId, mediaTypes, data }: ContinueItemsProp
 };
 
 
-export const getContinueItem = (userId: number, mediaType: ContinueMediaType, mediaId: number): ContinueItem | null => {
+export const getItem = (userId: number, mediaType: ContinueMediaType, mediaId: number): ContinueItem | null => {
     const { repository: { listQuery, tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
 
     const item = getDbClient()

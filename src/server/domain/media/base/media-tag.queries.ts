@@ -1,11 +1,11 @@
 import {and, asc, eq} from "drizzle-orm";
-import {MediaType, TagAction} from "@/shared/utils/enums";
 import {mediaTags} from "@/server/database/schema";
+import {MediaType, TagAction} from "@/shared/utils/enums";
 import type {Tag} from "@/shared/types/media-common.types";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
-import {syncDynamicListTagName} from "@/server/domain/dynamic-lists/dynamic-list-tags.queries";
+import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
 
 
 export const getMediaTagNames = (mediaType: MediaType, userId: number) => {
@@ -84,7 +84,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         .get();
 
                     if (renamed) {
-                        syncDynamicListTagName(userId, mediaType, tag.oldName!, tag.name);
+                        dynamicListMutations.syncTagName(userId, mediaType, tag.oldName!, tag.name);
                     }
 
                     return renamed;
@@ -110,7 +110,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
                         .where(eq(mediaTags.id, identity.id))
                         .run();
 
-                    syncDynamicListTagName(userId, mediaType, identity.name);
+                    dynamicListMutations.syncTagName(userId, mediaType, identity.name);
                 }
             });
         },

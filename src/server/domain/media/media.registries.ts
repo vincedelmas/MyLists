@@ -1,9 +1,31 @@
+import {lazy} from "@/server/core/lazy";
 import {MediaType} from "@/shared/utils/enums";
-import type {createTvModule} from "@/server/domain/media/tv";
-import type {createGamesModule} from "@/server/domain/media/games";
-import type {createMangaModule} from "@/server/domain/media/manga";
-import type {createBooksModule} from "@/server/domain/media/books";
-import type {createMoviesModule} from "@/server/domain/media/movies";
+import {createTvModule} from "@/server/domain/media/tv";
+import {createBooksModule} from "@/server/domain/media/books";
+import {createGamesModule} from "@/server/domain/media/games";
+import {createMangaModule} from "@/server/domain/media/manga";
+import {createMoviesModule} from "@/server/domain/media/movies";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+
+
+const mediaModuleGetters = {
+    [MediaType.SERIES]: lazy(() => createTvModule(seriesServerDefinition)),
+    [MediaType.ANIME]: lazy(() => createTvModule(animeServerDefinition)),
+    [MediaType.MOVIES]: lazy(createMoviesModule),
+    [MediaType.GAMES]: lazy(createGamesModule),
+    [MediaType.BOOKS]: lazy(createBooksModule),
+    [MediaType.MANGA]: lazy(createMangaModule),
+};
+
+
+export type MediaModuleByType = {
+    [T in MediaType]: ReturnType<(typeof mediaModuleGetters)[T]>;
+};
+
+
+export function getMediaModule<T extends MediaType>(mediaType: T): MediaModuleByType[T] {
+    return mediaModuleGetters[mediaType]() as MediaModuleByType[T];
+}
 
 
 export type MediaStatsRegistry = MediaModuleRegistry<"statistics">;
@@ -11,13 +33,7 @@ export type MediaServiceRegistry = MediaModuleRegistry<"service">;
 export type MediaMonthlyActivityRegistry = MediaModuleRegistry<"monthlyActivity">;
 
 
-type MediaModule = ReturnType<
-    | typeof createTvModule
-    | typeof createGamesModule
-    | typeof createMangaModule
-    | typeof createBooksModule
-    | typeof createMoviesModule
->;
+type MediaModule = MediaModuleByType[MediaType];
 
 
 type MediaModuleRegistry<TField extends keyof MediaModule> = MediaRegistry<{

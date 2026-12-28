@@ -3,7 +3,7 @@ import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {CacheManager} from "@/server/core/cache/cache-manager";
 import {withTransaction} from "@/server/database/async-storage";
 import {AccountRepository} from "@/server/domain/account/account.repository";
-import {InactiveAccountService} from "@/server/domain/account/inactive-account.service";
+import * as inactiveAccountMutations from "@/server/domain/account/inactive-account.mutations";
 
 
 type DeleteUserAccountPayload =
@@ -18,7 +18,6 @@ const UPDATE_THRESHOLD_MS = 5 * 60 * 1000;
 export class AccountService {
     constructor(
         private repository: typeof AccountRepository,
-        private inactiveAccountService: InactiveAccountService,
     ) {
     }
 
@@ -41,11 +40,11 @@ export class AccountService {
     deleteUserAccount(payload: DeleteUserAccountPayload) {
         return withTransaction(() => {
             if (payload.type === "manual") {
-                this.inactiveAccountService.deleteRowsForUser(payload.userId);
+                inactiveAccountMutations.deleteRowsForUser(payload.userId);
             }
 
             if (payload.type === "inactive") {
-                const markedDeleted = this.inactiveAccountService.markAsDeleted(payload.lifecycleId, payload.userId, payload.username);
+                const markedDeleted = inactiveAccountMutations.markAsDeleted(payload.lifecycleId, payload.userId, payload.username);
                 if (!markedDeleted) return false;
             }
 

@@ -1,11 +1,11 @@
-import {ApiProviderType} from "@/shared/utils/enums";
 import {TmdbApi} from "@/server/api-providers/api";
-import {MoviesRepository} from "@/server/domain/media/movies";
+import {ApiProviderType} from "@/shared/utils/enums";
 import type {AdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertMovieWithDetails} from "@/server/domain/media/movies/movies.types";
-import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
+import type {MoviesRepository} from "@/server/domain/media/movies/movies.repository";
+import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {TmdbMediaIdentities, tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 

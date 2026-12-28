@@ -9,6 +9,8 @@ import {importJobItemsSchema} from "@/shared/schemas/imports.schema";
 import {getAllTasksMetadata, getTask} from "@/server/tasks/registry";
 import {adminProcedure, adminTokenProcedure} from "@/server/rpc/procedures";
 import {TaskHistoryRepository} from "@/server/tasks/task-history.repository";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
+import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import {listAdminLogFiles, readAdminLogFile} from "@/server/domain/admin/admin-logs-reader";
 import {mediaCoverUpdateSchema, simpleSearchSchema, strictIdSchema} from "@/shared/schemas/common.schema";
 import {clearAdminCookie, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "@/server/core/auth/admin-auth";
@@ -134,8 +136,8 @@ export const adminRouter = {
 
     getInactiveAccountDeletions: adminTokenProcedure
         .input(adminSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.inactiveAccount.getAdminOverview(input);
+        .handler(({ input }) => {
+            return inactiveAccountReads.getAdminOverview(input);
         }),
 
     getYearRecapReleases: adminTokenProcedure.handler(({ context: { container } }) => {
@@ -194,8 +196,8 @@ export const adminRouter = {
 
     getAllUpdatesHistory: adminTokenProcedure
         .input(adminSearchSchema)
-        .handler(({ input, context: { container } }) => {
-            return container.services.updateHistory.getUserUpdatesPaginated(input);
+        .handler(({ input }) => {
+            return updateHistoryReads.getUserUpdatesPaginated(input);
         }),
 
     getMissingCovers: adminTokenProcedure

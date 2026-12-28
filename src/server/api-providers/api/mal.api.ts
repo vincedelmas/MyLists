@@ -1,4 +1,5 @@
 import {serverEnv} from "@/server/env";
+import {lazy} from "@/server/core/lazy";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {MalAnimeSearchResponse, MalMangaDetails, MalMangaSearchResponse, SearchData} from "@/shared/types/provider.types";
@@ -104,6 +105,9 @@ export const createMalApi = () => {
         },
     };
 };
+
+
+export const getMalApi = lazy(createMalApi);
 
 
 export type MalApi = ReturnType<typeof createMalApi>;

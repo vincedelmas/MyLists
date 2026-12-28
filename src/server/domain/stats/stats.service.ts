@@ -1,11 +1,11 @@
-import type {HallOfFameSearch} from "@/shared/schemas/stats.schema";
 import {DeltaStats} from "@/shared/types/stats.types";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {UserMediaStats} from "@/shared/types/user-media.types";
+import type {HallOfFameSearch} from "@/shared/schemas/stats.schema";
 import {StatsRepository} from "@/server/domain/stats/stats.repository";
 import {MediaStatsRegistry} from "@/server/domain/media/media.registries";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
-import {UpdateHistoryRepository} from "@/server/domain/tracking/update-history.repository";
 import {AchievementsRepository} from "@/server/domain/achievements/achievements.repository";
 
 
@@ -14,7 +14,6 @@ export class StatsService {
         private repository: typeof StatsRepository,
         private activityService: MonthlyActivityService,
         private achievementsRepository: typeof AchievementsRepository,
-        private updateHistoryRepository: typeof UpdateHistoryRepository,
         private mediaStatsRegistry: MediaStatsRegistry,
     ) {
     }
@@ -146,7 +145,7 @@ export class StatsService {
         const achievementStats = this.achievementsRepository.countUnlockedAndRareAchievements(userId);
         const preComputedStats = this.getComputedStatsSummary({ userId });
         const activityByMonth = this.activityService.getActivityStatsByMonth(activityScope);
-        const updateFingerprint = this.updateHistoryRepository.mediaUpdateFingerprint(activityScope);
+        const updateFingerprint = updateHistoryReads.getMediaUpdateFingerprint(activityScope);
         const tagCounts = preComputedStats.mediaTypes.map(mediaType =>
             this.mediaStatsRegistry.get(mediaType).computeTotalTags(userId)
         );
@@ -170,7 +169,7 @@ export class StatsService {
 
         const preComputedMediaStats = this.repository.getAggregatedMediaStats({ userId, mediaType });
         const activityByMonth = this.activityService.getActivityStatsByMonth(activityScope);
-        const updateFingerprint = this.updateHistoryRepository.mediaUpdateFingerprint(activityScope);
+        const updateFingerprint = updateHistoryReads.getMediaUpdateFingerprint(activityScope);
         const specificMediaStats = mediaStatistics.calculateAdvancedMediaStats(preComputedMediaStats.avgRated, userId);
 
         return {

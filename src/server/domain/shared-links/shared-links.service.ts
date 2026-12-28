@@ -1,21 +1,20 @@
 import {randomBytes} from "node:crypto";
 import {and, desc, eq} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {capitalize} from "@/shared/utils/formatting/text";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
-import {CLEARED_PERSONAL_COMMON_FILTERS, stripPersonalScopedFilters} from "@/shared/schemas/media-filters.schema";
+import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {MediaServiceRegistry} from "@/server/domain/media/media.registries";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
-import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
+import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
 import {getActiveMediaTypes, resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
-import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
 import {collections, dynamicLists, sharedLinks, user, userMediaSettings} from "@/server/database/schema";
+import {CLEARED_PERSONAL_COMMON_FILTERS, stripPersonalScopedFilters} from "@/shared/schemas/media-filters.schema";
 import type {SharedLinkTarget, SharedListFilterSearch, SharedListSearch} from "@/shared/schemas/shared-links.schema";
-import {getDynamicListFilterOptions, getDynamicListResults, searchDynamicListFilters} from "@/server/domain/dynamic-lists/dynamic-lists.queries";
 
 
 const linkSelection = {
@@ -190,7 +189,7 @@ export class SharedLinksService {
                 kind: "dynamic" as const,
                 activeMediaTypes: scopedActiveTypes,
                 owner: { username: resolved.owner.username },
-                results: getDynamicListResults(resolved.owner.id, resolved.view.spec, { page, filters: runtimeFilters }),
+                results: dynamicListReads.getResults(resolved.owner.id, resolved.view.spec, { page, filters: runtimeFilters }),
             };
         }
 
@@ -234,7 +233,7 @@ export class SharedLinksService {
         const resolved = this._resolveLink(token);
 
         if (resolved.kind === "tracking") return this.mediaRegistry.get(resolved.mediaType).getListFilters(resolved.owner.id);
-        if (resolved.kind === "dynamic") return getDynamicListFilterOptions(resolved.owner.id, resolved.view.spec);
+        if (resolved.kind === "dynamic") return dynamicListReads.getFilterOptions(resolved.owner.id, resolved.view.spec);
 
         return this.collectionsRepository.getCollectionFilterOptions(resolved.collection.id, resolved.collection.mediaTypes);
     }
@@ -248,7 +247,7 @@ export class SharedLinksService {
         }
 
         if (resolved.kind === "dynamic") {
-            return searchDynamicListFilters(resolved.owner.id, resolved.view.spec, {
+            return dynamicListReads.searchFilters(resolved.owner.id, resolved.view.spec, {
                 field: params.field,
                 query: params.query,
                 mediaType: params.mediaType,
@@ -274,7 +273,7 @@ export class SharedLinksService {
         }
 
         if (target.targetKind === "dynamic") {
-            dynamicListsRepository.get(userId, target.dynamicListId);
+            dynamicListReads.get(userId, target.dynamicListId);
             return;
         }
 
@@ -309,7 +308,7 @@ export class SharedLinksService {
             return {
                 kind: "dynamic" as const,
                 owner: { id: link.userId, username: link.ownerName },
-                view: dynamicListsRepository.get(link.userId, link.dynamicListId!),
+                view: dynamicListReads.get(link.userId, link.dynamicListId!),
                 activeMediaTypes: getActiveMediaTypes(getOwnerMediaSettings(link.userId)),
             };
         }

@@ -2,6 +2,8 @@ import {toActor} from "@/server/authorization";
 import {MediaType, TagAction} from "@/shared/utils/enums";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {ActivityCorrectionRequired} from "@/server/domain/tracking/monthly-activity.service";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
+import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
 import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
 import {mediaCoverUpdateSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/shared/schemas/common.schema";
 import {
@@ -23,8 +25,8 @@ import {
 export const userMediaRouter = {
     getHistory: mediaReadProcedure
         .input(mediaTypeMediaIdSchema)
-        .handler(({ input: { mediaType, mediaId }, context: { container, currentUser } }) => {
-            return container.services.updateHistory.getUserMediaHistory(currentUser.id, mediaType, mediaId);
+        .handler(({ input: { mediaType, mediaId }, context: { currentUser } }) => {
+            return updateHistoryReads.getUserMediaHistory(currentUser.id, mediaType, mediaId);
         }),
 
     add: mediaWriteProcedure
@@ -66,7 +68,7 @@ export const userMediaRouter = {
                     ...saved,
                     seasons,
                     unlockedAchievements,
-                    history: container.services.updateHistory.getUserMediaHistory(currentUser.id, input.mediaType, input.mediaId),
+                    history: updateHistoryReads.getUserMediaHistory(currentUser.id, input.mediaType, input.mediaId),
                 };
             }
             catch (error) {
@@ -115,8 +117,8 @@ export const userMediaRouter = {
 
     deleteUpdates: authedProcedure
         .input(deleteUserUpdatesSchema)
-        .handler(({ input: { updateIds, returnData }, context: { container, currentUser } }) => {
-            return container.services.updateHistory.deleteUserUpdates(currentUser.id, updateIds, returnData);
+        .handler(({ input: { updateIds, returnData }, context: { currentUser } }) => {
+            return updateHistoryMutations.deleteUserUpdates(currentUser.id, updateIds, returnData);
         }),
 
     getTagNames: mediaReadProcedure

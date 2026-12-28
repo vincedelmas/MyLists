@@ -4,7 +4,8 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
-import {UpdateHistoryRepository} from "./update-history.repository";
+import * as updateHistoryReads from "./update-history.reads";
+import * as updateHistoryMutations from "./update-history.mutations";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -33,7 +34,7 @@ describe("update history", () => {
     afterEach(() => sqlite.close());
 
     const logProgress = (oldValue: unknown, newValue: unknown, options: { timestamp?: string; mediaId?: number; updateType?: UpdateType } = {}) => {
-        UpdateHistoryRepository.logUpdate({
+        updateHistoryMutations.logUpdate({
             userId: 1,
             mediaType: MediaType.SERIES,
             media: { id: options.mediaId ?? 1, name: "Series" },
@@ -42,7 +43,7 @@ describe("update history", () => {
             payload: { old_value: oldValue, new_value: newValue },
         });
     };
-    const history = () => UpdateHistoryRepository.getUserMediaHistory(1, MediaType.SERIES, 1);
+    const history = () => updateHistoryReads.getUserMediaHistory(1, MediaType.SERIES, 1);
 
     it("retains the original episode across eight consecutive updates", () => {
         for (let episode = 4; episode < 12; episode++) logProgress([2, episode], [2, episode + 1]);

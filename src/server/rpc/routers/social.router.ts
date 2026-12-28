@@ -4,6 +4,8 @@ import {strictIdSchema} from "@/shared/schemas/common.schema";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {notificationSchema, respondToFollowRequestSchema, tasteMatchesSearchSchema} from "@/shared/schemas/social.schema";
 import {authedProcedure} from "@/server/rpc/procedures";
+import * as notificationReads from "@/server/domain/notifications/notifications.reads";
+import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 
 
 export const socialRouter = {
@@ -77,23 +79,23 @@ export const socialRouter = {
 
     getNotifications: authedProcedure
         .input(notificationSchema)
-        .handler(({ input: { type }, context: { container, currentUser } }) => {
-            return container.services.notifications.getLastNotifications(currentUser.id, type);
+        .handler(({ input: { type }, context: { currentUser } }) => {
+            return notificationReads.getLast(currentUser.id, type);
         }),
 
-    getNotificationsCount: authedProcedure.handler(({ context: { container, currentUser } }) => {
-        return container.services.notifications.countUnreadNotifications(currentUser.id);
+    getNotificationsCount: authedProcedure.handler(({ context: { currentUser } }) => {
+        return notificationReads.countUnread(currentUser.id);
     }),
 
     markNotificationsRead: authedProcedure
         .input(notificationSchema)
-        .handler(({ input: { type }, context: { container, currentUser } }) => {
-            return container.services.notifications.markAllAsRead(currentUser.id, type);
+        .handler(({ input: { type }, context: { currentUser } }) => {
+            return notificationMutations.markAllAsRead(currentUser.id, type);
         }),
 
     deleteSocialNotification: authedProcedure
         .input(strictIdSchema)
-        .handler(({ input: { id }, context: { container, currentUser } }) => {
-            return container.services.notifications.deleteSocialNotif(currentUser.id, id);
+        .handler(({ input: { id }, context: { currentUser } }) => {
+            return notificationMutations.deleteSocial(currentUser.id, id);
         }),
 };

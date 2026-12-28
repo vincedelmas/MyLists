@@ -17,7 +17,7 @@ vi.mock("@/server/database/async-storage", () => ({
 
 const { profileCollectionVisibilityCondition } = await import("@/server/authorization/scopes/collection.scope");
 const { communityProfileVisibilityCondition, followFeedProfileVisibilityCondition } = await import("@/server/authorization/scopes/profile.scope");
-const { UpdateHistoryRepository } = await import("@/server/domain/tracking/update-history.repository");
+const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
 
 
 describe("authorization visibility scopes", () => {
@@ -157,15 +157,15 @@ describe("authorization visibility scopes", () => {
             timestamp: `2026-01-0${userId} 00:00:00`,
         })));
 
-        const ownerRows = UpdateHistoryRepository.getFollowsUpdates(
+        const ownerRows = updateHistoryReads.getFollowsUpdates(
             1,
             toActor({ id: 1, role: RoleType.USER }),
         );
-        const unrelatedViewerRows = UpdateHistoryRepository.getFollowsUpdates(
+        const unrelatedViewerRows = updateHistoryReads.getFollowsUpdates(
             1,
             toActor({ id: 2, role: RoleType.USER }),
         );
-        const adminRows = UpdateHistoryRepository.getFollowsUpdates(
+        const adminRows = updateHistoryReads.getFollowsUpdates(
             1,
             toActor({ id: 99, role: RoleType.ADMIN }),
         );

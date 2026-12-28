@@ -1,12 +1,7 @@
 import {strictIdSchema} from "@/shared/schemas/common.schema";
 import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
-import {dynamicListsRepository} from "@/server/domain/dynamic-lists/dynamic-lists.repository";
-import {
-    getDynamicListEditorFilterOptions,
-    getDynamicListFilterOptions,
-    getDynamicListResults,
-    getDynamicListSummary,
-} from "@/server/domain/dynamic-lists/dynamic-lists.queries";
+import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
+import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
 import {
     dynamicListDetailsSchema,
     dynamicListPreviewSchema,
@@ -23,19 +18,19 @@ import {
 
 export const dynamicListsRouter = {
     getAll: mediaReadProcedure.handler(({ context: { currentUser } }) => {
-        return dynamicListsRepository.getAll(currentUser.id);
+        return dynamicListReads.getAll(currentUser.id);
     }),
 
     getEditor: authedProcedure
         .input(strictIdSchema)
         .handler(({ input: { id }, context: { currentUser } }) => {
-            return dynamicListsRepository.get(currentUser.id, id);
+            return dynamicListReads.get(currentUser.id, id);
         }),
 
     getEditorFilters: mediaReadProcedure
         .input(dynamicListSpecSchema.pick({ mediaTypes: true }))
         .handler(({ input: { mediaTypes }, context: { currentUser } }) => {
-            return getDynamicListEditorFilterOptions(currentUser.id, mediaTypes);
+            return dynamicListReads.getEditorFilterOptions(currentUser.id, mediaTypes);
         }),
 
     get: mediaPublicProcedure
@@ -48,7 +43,7 @@ export const dynamicListsRouter = {
                 owner,
                 isOwner,
                 activeMediaTypes,
-                results: getDynamicListResults(ownerId, view.spec, { page, filters, viewerId }),
+                results: dynamicListReads.getResults(ownerId, view.spec, { page, filters, viewerId }),
             };
         }),
 
@@ -56,25 +51,25 @@ export const dynamicListsRouter = {
         .input(strictIdSchema)
         .handler(({ input: { id }, context: { currentUser, mcpAccess } }) => {
             const { ownerId, view } = resolveDynamicListAccess(id, currentUser, mcpAccess);
-            return getDynamicListFilterOptions(ownerId, view.spec);
+            return dynamicListReads.getFilterOptions(ownerId, view.spec);
         }),
 
     preview: mediaReadProcedure
         .input(dynamicListPreviewSchema)
         .handler(({ input: { spec, page }, context: { currentUser } }) => {
-            return getDynamicListResults(currentUser.id, spec, { page });
+            return dynamicListReads.getResults(currentUser.id, spec, { page });
         }),
 
     previewSummary: authedProcedure
         .input(dynamicListSpecSchema)
         .handler(({ input, context: { currentUser } }) => {
-            return getDynamicListSummary(currentUser.id, input);
+            return dynamicListReads.getSummary(currentUser.id, input);
         }),
 
     create: mediaWriteProcedure
         .input(dynamicListSpecSchema)
         .handler(async ({ input, context: { container, currentUser } }) => {
-            const created = dynamicListsRepository.create(currentUser.id, input);
+            const created = dynamicListMutations.create(currentUser.id, input);
             const unlockedAchievements = await container.services.achievements.evaluateTriggers(currentUser.id, "dynamic-list");
 
             return { ...created, unlockedAchievements };
@@ -83,12 +78,12 @@ export const dynamicListsRouter = {
     update: authedProcedure
         .input(dynamicListUpdateSchema)
         .handler(({ input: { id, spec }, context: { currentUser } }) => {
-            return dynamicListsRepository.update(currentUser.id, id, spec);
+            return dynamicListMutations.update(currentUser.id, id, spec);
         }),
 
     delete: authedProcedure
         .input(strictIdSchema)
         .handler(({ input: { id }, context: { currentUser } }) => {
-            return dynamicListsRepository.delete(currentUser.id, id);
+            return dynamicListMutations.remove(currentUser.id, id);
         }),
 };

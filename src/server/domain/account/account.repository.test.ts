@@ -7,8 +7,6 @@ import * as schema from "@/server/database/schema";
 import {PrivacyType} from "@/shared/utils/enums";
 import {AccountService} from "@/server/domain/account/account.service";
 import {AccountRepository} from "@/server/domain/account/account.repository";
-import {InactiveAccountService} from "@/server/domain/account/inactive-account.service";
-import {InactiveAccountRepository} from "@/server/domain/account/inactive-account.repository";
 import {CollectionsRepository} from "@/server/domain/collections/collections.repository";
 
 
@@ -68,7 +66,7 @@ describe("collection likes after account deletion", () => {
             lastSeenAt: "2020-01-01 00:00:00", warningSentAt: "2020-02-01 00:00:00",
             deletionScheduledAt: "2020-03-01 00:00:00",
         }).run();
-        service = new AccountService(AccountRepository, new InactiveAccountService(InactiveAccountRepository));
+        service = new AccountService(AccountRepository);
     });
 
     afterEach(() => sqlite.close());

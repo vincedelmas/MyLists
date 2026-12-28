@@ -1,13 +1,13 @@
 import type {TvStatistics} from "@/server/domain/media/tv";
-import type {MediaType, RatingSystemType} from "@/shared/utils/enums";
 import type {MangaStatistics} from "@/server/domain/media/manga";
 import type {GamesStatistics} from "@/server/domain/media/games";
 import type {BooksStatistics} from "@/server/domain/media/books";
 import type {MoviesStatistics} from "@/server/domain/media/movies";
 import type {StatsService} from "@/server/domain/stats/stats.service";
+import type {MediaType, RatingSystemType} from "@/shared/utils/enums";
 import type {StatsRepository} from "@/server/domain/stats/stats.repository";
+import type {getMediaUpdateFingerprint} from "@/server/domain/tracking/update-history.reads";
 import type {MonthlyActivityService} from "@/server/domain/tracking/monthly-activity.service";
-import type {UpdateHistoryRepository} from "@/server/domain/tracking/update-history.repository";
 
 
 type StatsScope = "user" | "platform";
@@ -25,7 +25,7 @@ type OverviewStats = Awaited<ReturnType<StatsService["userAdvancedSummaryStats"]
 
 type BaseMediaStats = Awaited<ReturnType<typeof StatsRepository.getAggregatedMediaStats>>;
 type ActivityStats = { activityByMonth: Awaited<ReturnType<MonthlyActivityService["getActivityStatsByMonth"]>> };
-type UpdatesStats = { updateFingerprint: Awaited<ReturnType<typeof UpdateHistoryRepository.mediaUpdateFingerprint>> };
+type UpdatesStats = { updateFingerprint: ReturnType<typeof getMediaUpdateFingerprint> };
 
 type TvSpecificStats = Awaited<ReturnType<TvStatistics["calculateAdvancedMediaStats"]>>;
 type MoviesSpecificStats = Awaited<ReturnType<MoviesStatistics["calculateAdvancedMediaStats"]>>;

@@ -1,4 +1,5 @@
 import {serverEnv} from "@/server/env";
+import {lazy} from "@/server/core/lazy";
 import type {BookAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
@@ -87,6 +88,9 @@ const toFieldQuery = (field: string, value?: string) => {
     if (!newValue) return undefined;
     return newValue.includes(" ") ? `${field}:"${newValue}"` : `${field}:${newValue}`;
 };
+
+
+export const getGBooksApi = lazy(createGBooksApi);
 
 
 export type GBooksApi = ReturnType<typeof createGBooksApi>;

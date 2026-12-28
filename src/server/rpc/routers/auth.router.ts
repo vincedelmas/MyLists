@@ -6,6 +6,7 @@ import {tokenSchema} from "@/shared/schemas/common.schema";
 import {getGlobalCapabilities, toActor} from "@/server/authorization";
 import {authedProcedure, publicProcedure} from "@/server/rpc/procedures";
 import {getMcpConnections, revokeMcpConnection} from "@/server/mcp/mcp.repository";
+import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
 
 
@@ -87,7 +88,7 @@ export const authRouter = {
         .handler(async ({ input: { token }, context: { container } }) => {
             const warningTokenHash = await makeSignature(token, serverEnv.BETTER_AUTH_SECRET);
 
-            const userId = container.services.inactiveAccount.findUserIdByTokenHash(warningTokenHash);
+            const userId = inactiveAccountReads.findUserIdByTokenHash(warningTokenHash);
             if (!userId) return { success: false };
 
             await container.services.account.updateUserLastSeen(container.cacheManager, userId);

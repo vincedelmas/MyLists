@@ -7,8 +7,7 @@ import * as schema from "@/server/database/schema";
 import {PrivacyType, SocialNotifType, SocialState} from "@/shared/utils/enums";
 import {SocialService} from "@/server/domain/social/social.service";
 import {SocialRepository} from "@/server/domain/social/social.repository";
-import {NotificationsService} from "@/server/domain/notifications/notifications.service";
-import {NotificationsRepository} from "@/server/domain/notifications/notifications.repository";
+import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -33,7 +32,7 @@ describe("social relationship and notification transactions", () => {
             id, name: `user-${id}`, email: `user-${id}@example.com`, emailVerified: true,
             privacy: PrivacyType.PRIVATE, createdAt: "2025-01-01 00:00:00", updatedAt: "2025-01-01 00:00:00",
         }))).run();
-        social = new SocialService(SocialRepository, NotificationsRepository);
+        social = new SocialService(SocialRepository);
     });
 
     afterEach(() => sqlite.close());
@@ -49,11 +48,10 @@ describe("social relationship and notification transactions", () => {
     });
 
     it("keeps a follow request actionable when the generic dismiss endpoint is used", () => {
-        const notifications = new NotificationsService(NotificationsRepository);
         social.follow(1, 2, true);
         const before = snapshot();
 
-        notifications.deleteSocialNotif(2, before.notifications[0].id);
+        notificationMutations.deleteSocial(2, before.notifications[0].id);
         expect(snapshot()).toEqual(before);
 
         social.declineFollowRequest(1, 2);
@@ -64,14 +62,13 @@ describe("social relationship and notification transactions", () => {
     });
 
     it("lets only the recipient dismiss an ordinary notification without removing the follow", () => {
-        const notifications = new NotificationsService(NotificationsRepository);
         social.follow(1, 2, false);
         const before = snapshot();
 
-        notifications.deleteSocialNotif(1, before.notifications[0].id);
+        notificationMutations.deleteSocial(1, before.notifications[0].id);
         expect(snapshot()).toEqual(before);
 
-        notifications.deleteSocialNotif(2, before.notifications[0].id);
+        notificationMutations.deleteSocial(2, before.notifications[0].id);
         expect(snapshot()).toEqual({ followers: before.followers, notifications: [] });
     });
 

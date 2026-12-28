@@ -1,5 +1,5 @@
 import {lazy} from "@/server/core/lazy";
-import {getTmdbApi} from "@/server/api-providers/api";
+import {getTmdbApi} from "@/server/api-providers/api/tmdb.api";
 import {createMoviesReads} from "@/server/domain/media/movies/movies.reads";
 import {createMoviesMutations} from "@/server/domain/media/movies/movies.mutations";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";

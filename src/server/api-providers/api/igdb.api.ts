@@ -6,11 +6,11 @@ import {ApiProviderType} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {IdNamePair} from "@/shared/types/media-common.types";
+import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {coercedPositiveIntFieldSchema} from "@/shared/schemas/common.schema";
 import type {GameAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {type CacheManager, getCacheManager} from "@/server/core/cache/cache-manager";
-import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {
     GameAdvancedSearchOptions,
     IgdbGameDetails,
@@ -23,17 +23,7 @@ import {
 } from "@/shared/types/provider.types";
 
 
-type IgdbApiConfig = ApiClientConfig & {
-    baseUrl: string;
-    genresUrl: string;
-    platformsUrl: string;
-    tokenCacheKey: string;
-    multiQueryUrl: string;
-    externalGamesUrl: string;
-    tokenCacheExpiryMs: number;
-};
-
-
+const RESULTS_PER_PAGE = 20;
 const IGDB_QUERY_LIMIT = 500;
 const TRENDING_GAMES_LIMIT = 18;
 const MAX_SEARCH_QUERY_LENGTH = 100;
@@ -43,8 +33,7 @@ const TRENDING_RELEASE_WINDOW_SECONDS = 90 * 24 * 60 * 60; // 90 days
 const TRENDING_POPULARITY_TYPE_IDS = [1, 2, 3, 4] as const; // Visits and IGDB list additions
 
 
-const createConfig = (): IgdbApiConfig => ({
-    resultsPerPage: 20,
+const config = {
     consumeKey: "igdb-API",
     tokenCacheKey: "igdb:accessToken",
     tokenCacheExpiryMs: 24 * 60 * 60 * 1000,
@@ -58,7 +47,7 @@ const createConfig = (): IgdbApiConfig => ({
         duration: 1,
         keyPrefix: "igdbAPI",
     }],
-});
+};
 
 
 const getCredentials = () => {
@@ -75,9 +64,7 @@ const getCredentials = () => {
 
 
 export const createIgdbApi = (cacheManager: CacheManager) => {
-    const config = createConfig();
     const http = createApiHttpClient(config);
-    const resultsPerPage = config.resultsPerPage ?? 20;
 
     function sanitizeSearchQuery(query: string) {
         return query
@@ -183,14 +170,14 @@ export const createIgdbApi = (cacheManager: CacheManager) => {
 
     return {
         async search(query: string, page: number = 1, advancedFilters?: GameAdvancedSearchFilters): Promise<SearchData<IgdbSearchResponse>> {
-            const offset = (page - 1) * resultsPerPage;
+            const offset = (page - 1) * RESULTS_PER_PAGE;
             const sanitizedQuery = sanitizeSearchQuery(query);
             const whereClauses = buildAdvancedWhereClauses(advancedFilters);
 
             if (sanitizedQuery.length < 2 && whereClauses.length === 1) {
                 return {
                     page,
-                    resultsPerPage,
+                    resultsPerPage: RESULTS_PER_PAGE,
                     rawData: { count: 0, result: [] },
                 };
             }
@@ -206,19 +193,19 @@ export const createIgdbApi = (cacheManager: CacheManager) => {
                     fields id, name, cover.image_id, first_release_date;
                     ${escapedQuery ? `search "${escapedQuery}";` : ""}
                     where ${whereClauses.join(" & ")};
-                    limit ${resultsPerPage + 1};
+                    limit ${RESULTS_PER_PAGE + 1};
                     offset ${offset};
                 `,
             });
 
             const rawResults = await response.json() as IgdbSearchResultItem[];
 
-            const result = rawResults.slice(0, resultsPerPage);
-            const count = offset + result.length + (rawResults.length > resultsPerPage ? 1 : 0);
+            const result = rawResults.slice(0, RESULTS_PER_PAGE);
+            const count = offset + result.length + (rawResults.length > RESULTS_PER_PAGE ? 1 : 0);
 
             return {
                 page,
-                resultsPerPage,
+                resultsPerPage: RESULTS_PER_PAGE,
                 rawData: { count, result },
             }
         },

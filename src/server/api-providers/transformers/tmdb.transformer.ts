@@ -1,10 +1,10 @@
 import {MediaType} from "@/shared/utils/enums";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
-import {getImageUrl} from "@/server/core/images/image-url";
 import {isLatin1} from "@/shared/utils/formatting/text";
+import {getImageUrl} from "@/server/core/images/image-url";
 import {CoverType} from "@/shared/types/media-common.types";
-import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
+import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {
     MalAnimeSearchResponse,
     ProviderSearchResult,
@@ -244,13 +244,8 @@ const transformTvTrends = (
     rawData: TmdbTrendingTvResponse,
     identities: TmdbMediaIdentities,
 ): TrendsMedia[] => {
-    const seriesIdentity = identities[MediaType.SERIES];
-    const animeIdentity = identities[MediaType.ANIME];
-
     return (rawData?.results ?? []).slice(0, 18).map((result) => {
-        const isJap = result?.origin_country.some((c) => c.toLowerCase() === "jp" || c.toLowerCase() === "ja") ?? false;
-        const isAnimation = result?.genre_ids.includes(16) ?? false;
-        const identity = isJap && isAnimation ? animeIdentity : seriesIdentity;
+        const identity = identities[classifyTmdbTvMediaType(result)];
 
         return {
             apiId: result.id,

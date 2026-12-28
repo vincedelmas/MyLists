@@ -1,10 +1,11 @@
 import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import * as schema from "@/server/database/schema";
+import {createDrizzleClient} from "@/server/database/sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {MediaType, PrivacyType, Status, UpdateType} from "@/shared/utils/enums";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {runAdminBooksQuery} from "@/server/mcp/sql-query/admin-books-query";
+import {MediaType, PrivacyType, Status, UpdateType} from "@/shared/utils/enums";
+import {createQueryTestSource} from "@/server/mcp/sql-query/query-snapshot.fixture";
 import * as adminBookCurationReads from "@/server/domain/admin/admin-book-curation.reads";
 import * as adminBookCurationMutations from "@/server/domain/admin/admin-book-curation.mutations";
 
@@ -21,10 +22,8 @@ describe("admin book curation", () => {
     let sqlite: Database;
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
+        sqlite = createQueryTestSource();
         dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
 
         dbContext.db.insert(schema.user).values([
             { id: 1, name: "alice", email: "alice@example.invalid", emailVerified: true, createdAt: "2026-01-01", updatedAt: "2026-01-01" },

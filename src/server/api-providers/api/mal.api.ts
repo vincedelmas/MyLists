@@ -1,20 +1,15 @@
 import {serverEnv} from "@/server/env";
 import {lazy} from "@/server/core/lazy";
+import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {MalAnimeSearchResponse, MalMangaDetails, MalMangaSearchResponse, SearchData} from "@/shared/types/provider.types";
 
 
-type MalApiConfig = ApiClientConfig & {
-    baseUrl: string;
-};
-
-
+const RESULTS_PER_PAGE = 20;
 const MAL_SEARCH_QUERY_MAX_LENGTH = 64;
 
 
-const createConfig = (): MalApiConfig => ({
-    resultsPerPage: 20,
+const config = {
     consumeKey: "mal-API",
     baseUrl: "https://api.myanimelist.net/v2",
     throttleOptions: [{
@@ -22,7 +17,7 @@ const createConfig = (): MalApiConfig => ({
         duration: 2,
         keyPrefix: "malAPI-paced",
     }],
-});
+};
 
 
 const getRequestOptions = (): RequestInit => {
@@ -42,18 +37,16 @@ const getRequestOptions = (): RequestInit => {
 
 
 export const createMalApi = () => {
-    const config = createConfig();
     const http = createApiHttpClient(config);
-    const resultsPerPage = config.resultsPerPage ?? 20;
 
     return {
         async searchManga(query: string, page: number = 1): Promise<SearchData<MalMangaSearchResponse>> {
             const checkPage = Math.max(1, Math.floor(page));
-            const offset = (checkPage - 1) * resultsPerPage;
+            const offset = (checkPage - 1) * RESULTS_PER_PAGE;
 
             const params = new URLSearchParams({
                 offset: offset.toString(),
-                limit: resultsPerPage.toString(),
+                limit: RESULTS_PER_PAGE.toString(),
                 fields: "id,title,main_picture,alternative_titles,start_date",
                 q: query.trim().slice(0, MAL_SEARCH_QUERY_MAX_LENGTH).trimEnd(),
             });
@@ -61,7 +54,7 @@ export const createMalApi = () => {
             const response = await http.call(`${config.baseUrl}/manga?${params.toString()}`, "get", getRequestOptions());
 
             return {
-                resultsPerPage,
+                resultsPerPage: RESULTS_PER_PAGE,
                 page: checkPage,
                 rawData: await response.json(),
             };

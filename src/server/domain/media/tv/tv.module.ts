@@ -1,6 +1,7 @@
 import {lazy} from "@/server/core/lazy";
 import {MediaType} from "@/shared/utils/enums";
-import {getMalApi, getTmdbApi} from "@/server/api-providers/api";
+import {getMalApi} from "@/server/api-providers/api/mal.api";
+import {getTmdbApi} from "@/server/api-providers/api/tmdb.api";
 import {createTvReads} from "@/server/domain/media/tv/tv.reads";
 import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";
 import {createTvStatistics} from "@/server/domain/media/tv/tv.statistics";

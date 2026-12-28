@@ -1,5 +1,6 @@
 import {lazy} from "@/server/core/lazy";
-import {getHltbApi, getIgdbApi} from "@/server/api-providers/api";
+import {getHltbApi} from "@/server/api-providers/api/hltb.api";
+import {getIgdbApi} from "@/server/api-providers/api/igdb.api";
 import {createGamesReads} from "@/server/domain/media/games/games.reads";
 import {createGamesMutations} from "@/server/domain/media/games/games.mutations";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";

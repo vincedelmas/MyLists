@@ -1,14 +1,9 @@
 import {lazy} from "@/server/core/lazy";
 import {logger} from "@/server/core/logger";
 import {closest} from "@/shared/utils/levenshtein";
+import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {HltbApiResponse, HltbGameEntry} from "@/shared/types/provider.types";
-import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
 
-
-type HltbApiConfig = ApiClientConfig & {
-    baseUrl: string;
-    userAgent: string;
-};
 
 type HltbAuthData = {
     token: string;
@@ -17,23 +12,19 @@ type HltbAuthData = {
 };
 
 
-const createConfig = (): HltbApiConfig => {
-    const baseUrl = "https://howlongtobeat.com/";
-    return {
-        baseUrl,
-        consumeKey: "hltb-API",
-        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-        throttleOptions: [{
-            points: 4,
-            duration: 1,
-            keyPrefix: "hltbAPI",
-        }],
-    };
+const config = {
+    consumeKey: "hltb-API",
+    baseUrl: "https://howlongtobeat.com/",
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+    throttleOptions: [{
+        points: 4,
+        duration: 1,
+        keyPrefix: "hltbAPI",
+    }],
 };
 
 
 const createHltbApi = () => {
-    const config = createConfig();
     const http = createApiHttpClient(config);
 
     let searchUrl: string | undefined;

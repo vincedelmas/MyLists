@@ -15,7 +15,6 @@ type ApiHttpClient = {
 
 export type ApiClientConfig = {
     consumeKey: string;
-    resultsPerPage?: number;
     throttleOptions: Parameters<typeof createRateLimiter>[0][];
 };
 

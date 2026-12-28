@@ -1,5 +1,5 @@
 import {lazy} from "@/server/core/lazy";
-import {getMalApi} from "@/server/api-providers/api";
+import {getMalApi} from "@/server/api-providers/api/mal.api";
 import {createMangaReads} from "@/server/domain/media/manga/manga.reads";
 import {createMangaMutations} from "@/server/domain/media/manga/manga.mutations";
 import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";

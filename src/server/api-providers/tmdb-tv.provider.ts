@@ -1,12 +1,13 @@
 import {logger} from "@/server/core/logger";
-import {MalApi, TmdbApi} from "@/server/api-providers/api";
-import {UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";
+import type {MalApi} from "@/server/api-providers/api/mal.api";
 import type {TvReads} from "@/server/domain/media/tv/tv.reads";
+import type {TmdbApi} from "@/server/api-providers/api/tmdb.api";
+import {UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";
 import type {TvMutations} from "@/server/domain/media/tv/tv.mutations";
+import {MediaDetailsEnricher} from "@/server/api-providers/interfaces.types";
 import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {createTmdbSearch, TMDB_IDENTITIES} from "@/server/api-providers/tmdb-movies.provider";
-import {ExternalMediaProvider, MediaDetailsEnricher} from "@/server/api-providers/interfaces.types";
 import {animeServerDefinition, AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
 
 
@@ -39,12 +40,10 @@ const createAnimeGenresEnricher = (mal: MalApi, maxGenres: number): MediaDetails
 };
 
 
-const createTvRefreshCandidates = (reads: TvReads, provider: ExternalMediaProvider<UpsertTvWithDetails>) => {
-    return {
-        async getCandidateApiIds() {
-            const changedIds = await provider.getChangedIds?.() ?? [];
-            return reads.getMediaIdsToBeRefreshed(changedIds.map(Number));
-        },
+const createTvRefreshCandidates = (reads: TvReads, provider: TmdbTvProvider) => {
+    return async () => {
+        const changedIds = await provider.getChangedIds();
+        return reads.getMediaIdsToBeRefreshed(changedIds.map(Number));
     };
 };
 
@@ -73,7 +72,7 @@ export const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) =>
             return tmdbTransformer.classifyTmdbTvMediaType(raw);
         },
 
-        async getDetails(apiId) {
+        async getDetails(apiId: number | string): Promise<UpsertTvWithDetails> {
             const raw = await tmdb.getTvDetails(Number(apiId));
             return tmdbTransformer.transformTvDetailsResults(raw, transformOptions);
         },
@@ -86,9 +85,6 @@ export const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) =>
         getChangedIds() {
             return tmdb.getTvChangedIds();
         },
-    } satisfies ExternalMediaProvider<UpsertTvWithDetails> & {
-        findTvByImdbId(imdbId: string): ReturnType<TmdbApi["findTvByImdbId"]>;
-        classifyTvByApiId(apiId: number | string): Promise<ReturnType<typeof tmdbTransformer.classifyTmdbTvMediaType>>;
     };
 };
 
@@ -99,14 +95,14 @@ export type TmdbTvProvider = ReturnType<typeof createTmdbTvProvider>;
 export const createSeriesIngestionService = (
     reads: TvReads,
     mutations: TvMutations,
-    provider: ExternalMediaProvider<UpsertTvWithDetails>,
+    provider: TmdbTvProvider,
 ) => {
     return createMediaIngestionService({
         reads,
         mutations,
         provider,
         refreshPolicy: { concurrency: 10 },
-        refreshCandidates: createTvRefreshCandidates(reads, provider),
+        getRefreshCandidates: createTvRefreshCandidates(reads, provider),
     });
 };
 
@@ -115,14 +111,14 @@ export const createAnimeIngestionService = (
     mal: MalApi,
     reads: TvReads,
     mutations: TvMutations,
-    provider: ExternalMediaProvider<UpsertTvWithDetails>,
+    provider: TmdbTvProvider,
 ) => {
     return createMediaIngestionService({
         reads,
         mutations,
         provider,
         refreshPolicy: { concurrency: 10 },
-        refreshCandidates: createTvRefreshCandidates(reads, provider),
+        getRefreshCandidates: createTvRefreshCandidates(reads, provider),
         enrichers: [
             createAnimeGenresEnricher(mal, animeServerDefinition.ingestion.limits.genres),
         ],

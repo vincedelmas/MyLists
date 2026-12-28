@@ -1,8 +1,7 @@
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import Database, {SQLiteError, type SQLQueryBindings} from "bun:sqlite";
-import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
-import {booksDefinition} from "@/shared/media-definitions/books.definition";
+import type Database from "bun:sqlite";
 import * as queryService from "@/server/mcp/sql-query/query.service";
+import {buildSqliteSnapshot} from "@/server/mcp/sql-query/query-snapshot";
+import {booksDefinition} from "@/shared/media-definitions/books.definition";
 
 
 const adminBooksSnapshotTables = {
@@ -21,8 +20,8 @@ const adminBooksSnapshotTables = {
             users_count: "INTEGER NOT NULL",
         },
         query: `SELECT b.id, b.api_id, b.name, b.pages, b.language, b.publishers, b.release_date, b.image_cover, b.synopsis,
-            (SELECT COUNT(*) FROM books_list l WHERE l.media_id = b.id) AS users_count
-            FROM books b`,
+            (SELECT COUNT(*) FROM src.books_list l WHERE l.media_id = b.id) AS users_count
+            FROM src.books b`,
     },
     books_authors: {
         key: "media_id, name",
@@ -30,7 +29,7 @@ const adminBooksSnapshotTables = {
             media_id: "INTEGER NOT NULL",
             name: "TEXT NOT NULL",
         },
-        query: "SELECT media_id, name FROM books_authors",
+        query: "SELECT media_id, name FROM src.books_authors",
     },
     books_genre: {
         key: "media_id, name",
@@ -38,7 +37,7 @@ const adminBooksSnapshotTables = {
             media_id: "INTEGER NOT NULL",
             name: "TEXT NOT NULL",
         },
-        query: "SELECT media_id, name FROM books_genre",
+        query: "SELECT media_id, name FROM src.books_genre",
     },
     book_curation_suggestion: {
         key: "id",
@@ -52,7 +51,7 @@ const adminBooksSnapshotTables = {
             created_at: "TEXT NOT NULL",
             reviewed_at: "TEXT",
         },
-        query: "SELECT id, kind, dedupe_key, payload, reason, status, created_at, reviewed_at FROM book_curation_suggestion",
+        query: "SELECT id, kind, dedupe_key, payload, reason, status, created_at, reviewed_at FROM src.book_curation_suggestion",
     },
 } as const;
 
@@ -69,66 +68,16 @@ export const ADMIN_BOOKS_QUERY_SCHEMA = [
 
 
 function buildAdminBooksSnapshot(source: Database) {
-    const startedAt = performance.now();
-    const snapshot = new Database(":memory:");
-    let rowCount = 0;
-    let snapshotAt = "";
-
-    try {
-        snapshot.run(`PRAGMA page_size = 4096; PRAGMA max_page_count = ${Math.max(1, Math.floor(QUERY_SNAPSHOT_LIMITS.maxBytes / 4096))}`);
-
-        for (const [table, { columns, key }] of Object.entries(adminBooksSnapshotTables)) {
-            snapshot.run(
-                `CREATE TABLE ${table} (${Object.entries(columns).map(([col, type]) => `${col} ${type}`).join(", ")}, PRIMARY KEY (${key})) WITHOUT ROWID`,
-            );
-        }
-
-        source.transaction(() => {
-            snapshotAt = new Date().toISOString();
-
-            snapshot.transaction(() => {
-                for (const [table, { columns, query }] of Object.entries(adminBooksSnapshotTables)) {
-                    const colNames = Object.keys(columns);
-                    const insert = snapshot.prepare(`INSERT INTO ${table} (${colNames.join(", ")}) VALUES (${colNames.map(() => "?").join(", ")})`);
-                    const select = source.prepare<Record<string, SQLQueryBindings>, []>(query);
-
-                    try {
-                        for (const row of select.iterate()) {
-                            if (++rowCount > QUERY_SNAPSHOT_LIMITS.maxRows) {
-                                throw rpcErrors.BAD_REQUEST({ message: `Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxRows} row limit.` });
-                            }
-                            insert.run(...colNames.map(col => row[col]));
-                        }
-                    }
-                    finally {
-                        select.finalize();
-                        insert.finalize();
-                    }
-                }
-            })();
-        }).deferred();
-
-        const data = snapshot.serialize();
-        if (data.byteLength > QUERY_SNAPSHOT_LIMITS.maxBytes) {
-            throw rpcErrors.BAD_REQUEST({ message: `Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.` });
-        }
-
-        return {
-            data,
-            rowCount,
-            snapshotAt,
-            extractionMs: performance.now() - startedAt,
-        };
-    }
-    catch (error) {
-        if (error instanceof SQLiteError && error.code === "SQLITE_FULL") {
-            throw rpcErrors.BAD_REQUEST({ message: `Catalog snapshot exceeds the ${QUERY_SNAPSHOT_LIMITS.maxBytes} byte limit.` });
-        }
-        throw error;
-    }
-    finally {
-        snapshot.close();
-    }
+    return buildSqliteSnapshot({
+        source,
+        limitLabel: "Catalog",
+        tables: adminBooksSnapshotTables,
+        copy: ({ copyTable }) => {
+            for (const [table, { query }] of Object.entries(adminBooksSnapshotTables)) {
+                copyTable(table as keyof typeof adminBooksSnapshotTables, query);
+            }
+        },
+    });
 }
 
 

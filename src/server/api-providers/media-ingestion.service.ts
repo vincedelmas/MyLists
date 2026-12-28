@@ -1,28 +1,32 @@
-import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
+import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import type {MediaReads} from "@/server/domain/media/base/media.reads";
 import type {MediaMutations} from "@/server/domain/media/base/media.mutations";
 import {
     ExternalMediaProvider,
     IngestionContext,
     MediaDetailsEnricher,
-    RefreshCandidateSource,
-    RefreshPolicy
+    RefreshPolicy,
 } from "@/server/api-providers/interfaces.types";
+
+
+type RefreshOutcome =
+    | { apiId: number | string; state: "fulfilled"; reason: undefined }
+    | { apiId: number | string; state: "rejected"; reason: unknown };
 
 
 export const createMediaIngestionService = <TDetails>(params: {
     refreshPolicy?: RefreshPolicy;
     provider: ExternalMediaProvider<TDetails>;
-    refreshCandidates?: RefreshCandidateSource;
     enrichers?: MediaDetailsEnricher<TDetails>[];
     reads: Pick<MediaReads, "findByApiId" | "findByApiIds">;
+    getRefreshCandidates?: () => (number | string)[] | Promise<(number | string)[]>;
     mutations: Pick<MediaMutations, "lockByApiId"> & {
         storeMediaWithDetails(details: NoInfer<TDetails>): number;
         updateMediaWithDetails(details: NoInfer<TDetails>): boolean;
     };
 }) => {
-    const { reads, mutations, provider, refreshCandidates, refreshPolicy, enrichers = [] } = params;
+    const { reads, mutations, provider, getRefreshCandidates, refreshPolicy, enrichers = [] } = params;
 
     async function applyEnrichers(details: TDetails, context: IngestionContext) {
         let enriched = details;
@@ -82,33 +86,36 @@ export const createMediaIngestionService = <TDetails>(params: {
         }
     }
 
+    async function refreshSingle(apiId: number | string, isAborted?: () => boolean): Promise<RefreshOutcome | null> {
+        try {
+            const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
+            if (isAborted?.()) return null;
+            updateDetails(details);
+            return { apiId, state: "fulfilled", reason: undefined };
+        }
+        catch (reason) {
+            if (reason instanceof RpcNotFoundError) {
+                mutations.lockByApiId(apiId);
+                return null;
+            }
+            return { apiId, state: "rejected", reason };
+        }
+    }
+
     async function* refreshOneByOne(apiIds: (number | string)[]) {
         const concurrency = Math.max(1, refreshPolicy?.concurrency ?? 1);
 
         if (concurrency === 1 || apiIds.length <= 1) {
             for (const apiId of apiIds) {
-                try {
-                    const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
-                    updateDetails(details);
-                    yield { apiId, state: "fulfilled" as const, reason: undefined };
-                }
-                catch (reason) {
-                    if (reason instanceof RpcNotFoundError) {
-                        mutations.lockByApiId(apiId);
-                        continue;
-                    }
-                    yield { apiId, state: "rejected" as const, reason };
-                    if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
-                        return;
-                    }
+                const outcome = await refreshSingle(apiId);
+                if (!outcome) continue;
+                yield outcome;
+                if (outcome.state === "rejected" && refreshPolicy?.shouldAbortBulkRefresh?.(outcome.reason)) {
+                    return;
                 }
             }
             return;
         }
-
-        type RefreshOutcome =
-            | { apiId: number | string; state: "fulfilled"; reason: undefined }
-            | { apiId: number | string; state: "rejected"; reason: unknown };
 
         let nextIndex = 0;
         let aborted = false;
@@ -126,22 +133,11 @@ export const createMediaIngestionService = <TDetails>(params: {
         const runWorker = async () => {
             try {
                 while (!aborted && nextIndex < apiIds.length) {
-                    const apiId = apiIds[nextIndex++]!;
-                    try {
-                        const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
-                        if (aborted) return;
-                        updateDetails(details);
-                        ready.push({ apiId, state: "fulfilled", reason: undefined });
-                    }
-                    catch (reason) {
-                        if (reason instanceof RpcNotFoundError) {
-                            mutations.lockByApiId(apiId);
-                            continue;
-                        }
-                        ready.push({ apiId, state: "rejected", reason });
-                        if (refreshPolicy?.shouldAbortBulkRefresh?.(reason)) {
-                            aborted = true;
-                        }
+                    const outcome = await refreshSingle(apiIds[nextIndex++]!, () => aborted);
+                    if (!outcome) continue;
+                    ready.push(outcome);
+                    if (outcome.state === "rejected" && refreshPolicy?.shouldAbortBulkRefresh?.(outcome.reason)) {
+                        aborted = true;
                     }
                     notify();
                 }
@@ -237,7 +233,7 @@ export const createMediaIngestionService = <TDetails>(params: {
         },
 
         async* bulkRefresh(limit?: number) {
-            const apiIds = await refreshCandidates?.getCandidateApiIds() ?? [];
+            const apiIds = await getRefreshCandidates?.() ?? [];
 
             const chunkSize = provider.getDetailsBatch
                 ? refreshPolicy?.chunkSize ?? 100

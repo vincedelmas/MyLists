@@ -4,7 +4,7 @@ import {toItemKey} from "@/shared/utils/media/item-key";
 import {extractYear} from "@/shared/utils/formatting/date";
 import type {MediaOfYearItem} from "@/shared/types/media-of-year.types";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {bodyFont, displayFont, readMediaCoverBuffer, serifFont, yearRecapImageRenderer} from "@/server/domain/year-recap/year-recap-image";
+import {bodyFont, displayFont, getTakumiRenderer, readMediaCoverBuffer, serifFont} from "@/server/core/images/takumi-renderer";
 
 
 const WIDTH = 1080;
@@ -226,7 +226,7 @@ export const renderMediaOfYearImage = async ({ username, year, items }: {
             emoji: "from-font",
             height: layout.height,
             images: loadedImages,
-            renderer: await yearRecapImageRenderer,
+            renderer: await getTakumiRenderer(),
             jsx: { tailwindClassesProperty: "className" },
         },
     );

@@ -1,5 +1,5 @@
 import {ApiProviderType} from "@/shared/utils/enums";
-import {GBooksApi} from "@/server/api-providers/api";
+import type {GBooksApi} from "@/server/api-providers/api/gbooks.api";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertBooksWithDetails} from "@/server/domain/media/books/books.types";
 import {booksServerDefinition} from "@/server/media-definitions/books.definition";

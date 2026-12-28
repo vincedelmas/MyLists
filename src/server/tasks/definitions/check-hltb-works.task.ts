@@ -1,5 +1,5 @@
-import {getHltbApi} from "@/server/api-providers/api";
 import {defineTask} from "@/server/tasks/define-task";
+import {getHltbApi} from "@/server/api-providers/api/hltb.api";
 
 
 export const checkHltbWorksTask = defineTask({

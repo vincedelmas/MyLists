@@ -1,10 +1,11 @@
 import {pick} from "@/shared/utils/arrays-objects";
 import {ApiProviderType} from "@/shared/utils/enums";
-import {HltbApi, IgdbApi} from "@/server/api-providers/api";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import type {HltbApi} from "@/server/api-providers/api/hltb.api";
+import type {IgdbApi} from "@/server/api-providers/api/igdb.api";
+import type {GamesReads} from "@/server/domain/media/games/games.reads";
 import {GameHltbData, shouldCheckGameHltb} from "@/shared/utils/media/hltb";
 import {UpsertGameWithDetails} from "@/server/domain/media/games/games.types";
-import type {GamesReads} from "@/server/domain/media/games/games.reads";
 import type {GamesMutations} from "@/server/domain/media/games/games.mutations";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {igdbTransformer} from "@/server/api-providers/transformers/igdb.transformer";
@@ -50,12 +51,12 @@ export const createIgdbGamesProvider = (igdb: IgdbApi) => {
             return igdb.getAdvancedSearchOptions();
         },
 
-        async getDetails(apiId) {
+        async getDetails(apiId: number | string) {
             const raw = await igdb.getGameDetails(apiId);
             return igdbTransformer.transformDetailsResults(raw, transformOptions);
         },
 
-        async getDetailsBatch(apiIds) {
+        async getDetailsBatch(apiIds: (number | string)[]) {
             const rawItems = await igdb.getGamesDetails(apiIds.map(Number));
             const entries = await Promise.all(rawItems.map(async raw => [String(raw.id), await igdbTransformer.transformDetailsResults(raw, transformOptions)] as const));
             return new Map(entries);
@@ -65,8 +66,6 @@ export const createIgdbGamesProvider = (igdb: IgdbApi) => {
             const raw = await igdb.getTrendingGames();
             return igdbTransformer.transformGamesTrends(raw, transformOptions);
         },
-    } satisfies ExternalMediaProvider<UpsertGameWithDetails> & {
-        findGameIdsBySteamAppIds(steamAppIds: string[]): ReturnType<IgdbApi["findGameIdsBySteamAppIds"]>;
     };
 };
 
@@ -86,9 +85,7 @@ export const createGamesIngestionService = (
         reads,
         mutations,
         provider,
-        refreshCandidates: {
-            getCandidateApiIds: () => reads.getMediaIdsToBeRefreshed(),
-        },
+        getRefreshCandidates: () => reads.getMediaIdsToBeRefreshed(),
         refreshPolicy: {
             chunkSize,
         },

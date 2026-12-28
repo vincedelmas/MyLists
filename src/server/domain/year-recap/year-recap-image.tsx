@@ -1,26 +1,15 @@
-import path from "node:path";
-import {serverEnv} from "@/server/env";
-import {Renderer} from "takumi-js/node";
-import {createRequire} from "node:module";
+import {render} from "takumi-js";
 import {MediaType} from "@/shared/utils/enums";
-import {type FontDetails, render} from "takumi-js";
 import {capitalize} from "@/shared/utils/formatting/text";
-import {getImageFilename} from "@/server/core/images/image-url";
 import {fetchSafeImageBuffer} from "@/server/core/images/image-saver";
 import {type YearRecap, type YearRecapTitle} from "@/shared/types/year-recap.types";
 import {formatContinuousTime, formatHours, formatNumber, formatPercent, zeroPad} from "@/shared/utils/formatting/number";
-
-
-export const bodyFont = "Open Sans, Noto Sans JP, Noto Emoji";
-export const serifFont = `"Source Serif 4", ${bodyFont}`;
-export const displayFont = `Fira Sans Condensed, ${bodyFont}`;
+import {bodyFont, displayFont, getTakumiRenderer, readMediaCoverBuffer, serifFont} from "@/server/core/images/takumi-renderer";
 
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
-const fontWeights = [400, 700] as const;
 const eyebrow = "text-[23px] font-bold tracking-[2px]";
-const resolveDependency = createRequire(import.meta.url).resolve;
 
 
 const palettes = {
@@ -40,81 +29,8 @@ const mediaColors = {
 } as const;
 
 
-const fontSubsets = [
-    "latin", "latin-ext", "cyrillic", "cyrillic-ext", "greek",
-    "greek-ext", "hebrew", "vietnamese", "symbols", "math",
-] as const;
-
-
-const resolveFontFile = (file: string) => {
-    if (import.meta.url.startsWith("file:///$bunfs/")) {
-        return path.join(path.dirname(process.execPath), "fonts", file);
-    }
-
-    return resolveDependency(file);
-};
-
-
-const fontSources: (Omit<FontDetails, "data"> & { file: string })[] = [
-    {
-        weight: 400,
-        name: "Source Serif 4",
-        file: "@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff",
-    },
-    {
-        weight: 900,
-        name: "Fira Sans Condensed",
-        file: "@fontsource/fira-sans-condensed/files/fira-sans-condensed-latin-900-normal.woff",
-    },
-    ...fontSubsets.flatMap((subset, subsetRank) => fontWeights.map(weight => ({
-        weight,
-        subsetRank,
-        subsetOf: "Open Sans",
-        name: `Open Sans ${subset}`,
-        file: `@fontsource/open-sans/files/open-sans-${subset}-${weight}-normal.woff`,
-    }))),
-    ...Array.from({ length: 120 }, (_, subsetRank) => ({
-        subsetRank,
-        subsetOf: "Noto Sans JP",
-        name: `Noto Sans JP ${subsetRank}`,
-        file: `@fontsource-variable/noto-sans-jp/files/noto-sans-jp-${subsetRank}-wght-normal.woff2`,
-    })),
-    ...Array.from({ length: 10 }, (_, subsetRank) => ({
-        subsetRank,
-        weight: 400,
-        subsetOf: "Noto Emoji",
-        generic: "emoji" as const,
-        name: `Noto Emoji ${subsetRank}`,
-        file: `@fontsource-variable/noto-emoji/files/noto-emoji-${subsetRank}-wght-normal.woff2`,
-    })),
-];
-
-
-export const yearRecapImageRenderer = Promise.all(fontSources.map(async ({ file, ...font }) => {
-    return {
-        ...font,
-        data: await Bun.file(resolveFontFile(file)).arrayBuffer(),
-    };
-})).then(async (fonts) => {
-    const renderer = new Renderer();
-    await Promise.all(fonts.map(font => renderer.registerFont(font)));
-    return renderer;
-});
-
-
 export const isWideRecapScope = (scope: YearRecap["scope"]): scope is typeof MediaType.MOVIES | typeof MediaType.SERIES => {
     return scope === MediaType.MOVIES || scope === MediaType.SERIES;
-};
-
-
-export const readMediaCoverBuffer = async (mediaType: MediaType, imageCover: string, src: string) => {
-    const filename = getImageFilename(imageCover);
-    if (filename === "default.jpg") return null;
-
-    const cover = Bun.file(path.resolve(serverEnv.BASE_UPLOADS_LOCATION, `${mediaType}-covers`, filename));
-    if (!await cover.exists()) return null;
-
-    return { src, data: await cover.arrayBuffer() };
 };
 
 
@@ -553,7 +469,7 @@ export const renderYearRecapImage = async (recap: YearRecap, options?: { leadBac
             height: HEIGHT * pixelRatio,
             devicePixelRatio: pixelRatio,
             images: heroImage ? [heroImage] : [],
-            renderer: await yearRecapImageRenderer,
+            renderer: await getTakumiRenderer(),
             jsx: { tailwindClassesProperty: "className" },
         },
     );

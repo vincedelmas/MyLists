@@ -1,11 +1,11 @@
-import {TmdbApi} from "@/server/api-providers/api";
 import {ApiProviderType} from "@/shared/utils/enums";
+import type {TmdbApi} from "@/server/api-providers/api/tmdb.api";
 import type {AdvancedSearchFilters} from "@/shared/schemas/search.schema";
+import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertMovieWithDetails} from "@/server/domain/media/movies/movies.types";
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
-import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
 import type {MoviesMutations} from "@/server/domain/media/movies/movies.mutations";
+import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {TmdbMediaIdentities, tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
@@ -73,8 +73,6 @@ export const createMoviesIngestionService = (
         mutations,
         provider,
         refreshPolicy: { concurrency: 10 },
-        refreshCandidates: {
-            getCandidateApiIds: () => reads.getMediaIdsToBeRefreshed(),
-        },
+        getRefreshCandidates: () => reads.getMediaIdsToBeRefreshed(),
     });
 };

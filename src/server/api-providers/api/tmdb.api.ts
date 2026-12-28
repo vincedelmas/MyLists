@@ -1,10 +1,10 @@
 import {serverEnv} from "@/server/env";
 import {lazy} from "@/server/core/lazy";
 import {MediaType, type TvMediaType} from "@/shared/utils/enums";
-import {type CacheManager, getCacheManager} from "@/server/core/cache/cache-manager";
+import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import type {TmdbAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
+import {type CacheManager, getCacheManager} from "@/server/core/cache/cache-manager";
 import {classifyTmdbTvMediaType} from "@/server/api-providers/transformers/tmdb.transformer";
 import {
     SearchData,
@@ -21,15 +21,9 @@ import {
 } from "@/shared/types/provider.types";
 
 
-type TmdbApiConfig = ApiClientConfig & {
-    baseUrl: string;
-    tvChangedIdsTtl: number;
-    tvChangedIdsCacheKey: string;
-};
+const RESULTS_PER_PAGE = 20;
 
-
-const createConfig = (): TmdbApiConfig => ({
-    resultsPerPage: 20,
+const config = {
     consumeKey: "tmdb-API",
     tvChangedIdsTtl: 5 * 60 * 1000,
     baseUrl: "https://api.themoviedb.org/3",
@@ -39,7 +33,7 @@ const createConfig = (): TmdbApiConfig => ({
         duration: 1,
         keyPrefix: "tmdbAPI",
     }],
-});
+};
 
 
 const getApiKey = () => {
@@ -53,9 +47,7 @@ const getApiKey = () => {
 
 
 export const createTmdbApi = (cacheManager: CacheManager) => {
-    const config = createConfig();
     const http = createApiHttpClient(config);
-    const resultsPerPage = config.resultsPerPage ?? 20;
 
     const findByImdbId = async (imdbId: string): Promise<{ movie_results: { id: number }[]; tv_results?: TmdbTvSearchResult[] }> => {
         const apiKey = getApiKey();
@@ -94,7 +86,7 @@ export const createTmdbApi = (cacheManager: CacheManager) => {
             return {
                 page,
                 rawData,
-                resultsPerPage,
+                resultsPerPage: RESULTS_PER_PAGE,
             };
         },
 

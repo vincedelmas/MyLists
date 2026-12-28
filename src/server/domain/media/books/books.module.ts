@@ -1,5 +1,5 @@
 import {lazy} from "@/server/core/lazy";
-import {getGBooksApi} from "@/server/api-providers/api";
+import {getGBooksApi} from "@/server/api-providers/api/gbooks.api";
 import {createBooksReads} from "@/server/domain/media/books/books.reads";
 import {createBooksMutations} from "@/server/domain/media/books/books.mutations";
 import {booksServerDefinition} from "@/server/media-definitions/books.definition";

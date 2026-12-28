@@ -1,18 +1,14 @@
 import {serverEnv} from "@/server/env";
 import {lazy} from "@/server/core/lazy";
+import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import type {BookAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {ApiClientConfig, createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {GBooksDetails, GBooksSearchResults, SearchData} from "@/shared/types/provider.types";
 
 
-type GBooksApiConfig = ApiClientConfig & {
-    baseUrl: string;
-};
+const RESULTS_PER_PAGE = 20;
 
-
-const createConfig = (): GBooksApiConfig => ({
-    resultsPerPage: 20,
+const config = {
     consumeKey: "gBooks-API",
     baseUrl: "https://www.googleapis.com/books/v1/volumes",
     throttleOptions: [{
@@ -20,7 +16,7 @@ const createConfig = (): GBooksApiConfig => ({
         duration: 1,
         keyPrefix: "gBooksAPI",
     }],
-});
+};
 
 
 const getApiKey = () => {
@@ -34,9 +30,7 @@ const getApiKey = () => {
 
 
 export const createGBooksApi = () => {
-    const config = createConfig();
     const http = createApiHttpClient(config);
-    const resultsPerPage = config.resultsPerPage ?? 20;
 
     return {
         async search(query: string, page: number = 1, advancedFilters?: BookAdvancedSearchFilters): Promise<SearchData<GBooksSearchResults>> {
@@ -51,9 +45,9 @@ export const createGBooksApi = () => {
                 : [];
 
             const params = new URLSearchParams({
-                maxResults: resultsPerPage.toString(),
+                maxResults: RESULTS_PER_PAGE.toString(),
                 q: advancedQueryParts.join(" ") || query,
-                startIndex: ((page - 1) * resultsPerPage).toString(),
+                startIndex: ((page - 1) * RESULTS_PER_PAGE).toString(),
             });
 
             if (advancedFilters?.orderBy) params.set("orderBy", advancedFilters.orderBy);
@@ -66,8 +60,8 @@ export const createGBooksApi = () => {
             const response = await http.call(`${config.baseUrl}?${params.toString()}`);
             return {
                 page,
-                resultsPerPage,
                 rawData: await response.json(),
+                resultsPerPage: RESULTS_PER_PAGE,
             };
         },
 

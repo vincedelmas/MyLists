@@ -32,9 +32,7 @@ describe("createMediaIngestionService", () => {
             provider,
             reads: reads as any,
             mutations: mutations as any,
-            refreshCandidates: {
-                getCandidateApiIds: reads.getMediaIdsToBeRefreshed,
-            },
+            getRefreshCandidates: reads.getMediaIdsToBeRefreshed,
         });
 
         const results = [];
@@ -151,9 +149,7 @@ describe("createMediaIngestionService", () => {
             provider,
             reads: {} as any,
             mutations: mutations as any,
-            refreshCandidates: {
-                getCandidateApiIds: vi.fn().mockResolvedValue([1, 2, 3]),
-            },
+            getRefreshCandidates: vi.fn().mockResolvedValue([1, 2, 3]),
         });
 
         const results = [];

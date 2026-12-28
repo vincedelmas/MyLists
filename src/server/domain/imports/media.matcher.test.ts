@@ -36,8 +36,9 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
                 imageCover: "cover.jpg", publishers: null, releaseDate: null, language: null,
             })),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 10 }]),
-            bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
+            bulkInsertUserMedia: vi.fn().mockImplementation((rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
+        const mediaTarget = { reads: service, mutations: service };
         provider = {
             search: vi.fn().mockResolvedValue({ data: [], hasNextPage: false }),
             findTvByImdbId: vi.fn().mockResolvedValue([]),
@@ -77,13 +78,13 @@ describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {
         };
 
         switch (mediaType) {
-            case MediaType.BOOKS: matcher = createBooksMatcher(service, provider, ingestion); break;
-            case MediaType.GAMES: matcher = createGamesMatcher(service, provider, ingestion); break;
-            case MediaType.MANGA: matcher = createMangaMatcher(service, provider, ingestion); break;
-            case MediaType.MOVIES: matcher = createMoviesMatcher(service, provider, ingestion); break;
+            case MediaType.BOOKS: matcher = createBooksMatcher(mediaTarget, provider, ingestion); break;
+            case MediaType.GAMES: matcher = createGamesMatcher(mediaTarget, provider, ingestion); break;
+            case MediaType.MANGA: matcher = createMangaMatcher(mediaTarget, provider, ingestion); break;
+            case MediaType.MOVIES: matcher = createMoviesMatcher(mediaTarget, provider, ingestion); break;
             default: matcher = createTvMatcher(
                 mediaType,
-                { series: service, anime: service },
+                { series: mediaTarget, anime: mediaTarget },
                 provider,
                 { series: ingestion, anime: ingestion },
             );
@@ -373,13 +374,13 @@ describe("auto TV import matching", () => {
             findByApiIds: vi.fn().mockReturnValue([]),
             findByNames: vi.fn().mockReturnValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 7 }]),
-            bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
+            bulkInsertUserMedia: vi.fn().mockImplementation((rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
         const animeService = {
             findByApiIds: vi.fn().mockReturnValue([]),
             findByNames: vi.fn().mockReturnValue([]),
             getMediaEpsPerSeason: vi.fn().mockReturnValue([{ season: 1, episodes: 25 }]),
-            bulkInsertUserMedia: vi.fn().mockImplementation(async (rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
+            bulkInsertUserMedia: vi.fn().mockImplementation((rows: { mediaId: number }[]) => rows.map(({ mediaId }) => ({ mediaId }))),
         };
         const tvProvider = {
             search: vi.fn(),
@@ -393,7 +394,10 @@ describe("auto TV import matching", () => {
 
         const matcher = createTvMatcher(
             "tv",
-            { series: seriesService as any, anime: animeService as any },
+            {
+                series: { reads: seriesService as any, mutations: seriesService as any },
+                anime: { reads: animeService as any, mutations: animeService as any },
+            },
             tvProvider as any,
             { series: seriesIngestion as any, anime: animeIngestion as any },
         );
@@ -484,43 +488,37 @@ describe("external import batch resolution", () => {
 describe("import list batch writes", () => {
     const matches = [1, 2].map(id => ({ item: { id } as ImportItemsSelect, mediaId: id * 10 }));
 
-    it("does not insert an empty batch", async () => {
+    it("does not insert an empty batch", () => {
         const insertRows = vi.fn();
-        expect(await writeMatchedItems(42, [], (_userId, match) => match.mediaId, insertRows)).toEqual([]);
+        expect(writeMatchedItems(42, [], (_userId, match) => match.mediaId, insertRows)).toEqual([]);
         expect(insertRows).not.toHaveBeenCalled();
     });
 
-    it("validates the whole batch before writing any rows", async () => {
+    it("validates the whole batch before writing any rows", () => {
         const insertRows = vi.fn();
         const toRow = (_userId: number, match: { item: { id: number }; mediaId: number }) => {
             if (match.item.id === 2) throw new Error("Invalid row");
             return match.mediaId;
         };
 
-        await expect(writeMatchedItems(42, matches, toRow, insertRows)).rejects.toThrow("Invalid row");
+        expect(() => writeMatchedItems(42, matches, toRow, insertRows)).toThrow("Invalid row");
         expect(insertRows).not.toHaveBeenCalled();
     });
 
-    it("reports completion only after the batch has been persisted and marks skipped conflicts as existing", async () => {
-        let persist!: (rows: { mediaId: number }[]) => void;
-        const insertRows = vi.fn(() => new Promise<{ mediaId: number }[]>(resolve => { persist = resolve; }));
-        let completed = false;
-        const result = writeMatchedItems(42, matches, (userId, { mediaId }) => ({ userId, mediaId }), insertRows)
-            .then(outcomes => { completed = true; return outcomes; });
+    it("persists the batch and marks skipped conflicts as existing", () => {
+        const insertRows = vi.fn(() => [{ mediaId: 10 }]);
+        const result = writeMatchedItems(42, matches, (userId, { mediaId }) => ({ userId, mediaId }), insertRows);
 
-        await Promise.resolve();
-        expect(completed).toBe(false);
         expect(insertRows).toHaveBeenCalledWith([{ userId: 42, mediaId: 10 }, { userId: 42, mediaId: 20 }]);
-        persist([{ mediaId: 10 }]);
-        expect(await result).toEqual([
+        expect(result).toEqual([
             { itemId: 1, matchedMediaId: 10, status: ImportItemStatus.COMPLETED },
             { itemId: 2, matchedMediaId: 20, status: ImportItemStatus.EXISTING, statusReason: "Already in your list" },
         ]);
     });
 
-    it("propagates insertion failures without reporting successful outcomes", async () => {
+    it("propagates insertion failures without reporting successful outcomes", () => {
         const error = new Error("Insert failed");
-        await expect(writeMatchedItems(42, matches, (_userId, match) => match.mediaId, vi.fn().mockRejectedValue(error)))
-            .rejects.toBe(error);
+        expect(() => writeMatchedItems(42, matches, (_userId, match) => match.mediaId, vi.fn(() => { throw error; })))
+            .toThrow(error);
     });
 });

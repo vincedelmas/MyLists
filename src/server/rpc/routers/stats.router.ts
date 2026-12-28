@@ -110,7 +110,7 @@ export const statsRouter = {
 
             const lead = recap.topTitles[0];
             const leadBackdropUrl = lead && isWideRecapScope(recap.scope)
-                ? getTmdbBackdropUrl(getMediaModule(recap.scope).service.findById(lead.mediaId)?.backdropPath)
+                ? getTmdbBackdropUrl(getMediaModule(recap.scope).reads.findById(lead.mediaId)?.backdropPath)
                 : null;
 
             return renderYearRecapImage({

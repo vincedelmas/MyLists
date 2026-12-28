@@ -7,7 +7,7 @@ import {getServerMediaDefinition} from "@/server/media-definitions/definition.re
 
 
 export const getCoverFilenames = (mediaType: MediaType) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     const coverFilenames = getDbClient()
         .select({ imageCover: mediaTable.imageCover })
@@ -19,7 +19,7 @@ export const getCoverFilenames = (mediaType: MediaType) => {
 
 
 export const getCustomCoverFilenames = (mediaType: MediaType) => {
-    const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     const coverFilenames = getDbClient()
         .select({ customCover: listTable.customCover })
@@ -34,7 +34,7 @@ export const getCustomCoverFilenames = (mediaType: MediaType) => {
 
 
 export const getOrphanedMediaIds = (mediaType: MediaType) => {
-    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     const tx = getDbClient();
     const today = toDateInputValue(new Date(), { timeZone: "utc" });

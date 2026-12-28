@@ -5,8 +5,8 @@ import type {MyListsImportItemBase} from "@/server/domain/imports/mylists-format
 import {sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
 import type {MediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import type {MediaSortFieldFor} from "@/shared/media-definitions/definition.registry";
-import type {MediaSortColumns} from "@/server/domain/media/base/media-sorting.queries";
-import type {MediaFilterDefinitions} from "@/server/domain/media/base/media-filters.queries";
+import type {MediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
+import type {MediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
 import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/shared/utils/enums";
 import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat, SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
 
@@ -124,7 +124,7 @@ type MediaCategoryDefinition = {
 };
 
 
-interface MediaRepositoryDefinition<
+interface MediaPersistenceDefinition<
     TTables extends BaseMediaTables = BaseMediaTables,
     TSortColumns extends MediaSortColumns = MediaSortColumns,
     TSelection extends BaseSelection = BaseSelection,
@@ -215,14 +215,14 @@ interface ServerMediaDefinition<
     readonly identity: MediaIdentity<TMediaType>;
     readonly service: MediaServicePolicy<TTables, TMediaType>;
     readonly statistics: MediaStatisticsDefinition<TAffinityDefinitions>;
-    readonly repository: MediaRepositoryDefinition<TTables, TSortColumns, TSelection>;
+    readonly persistence: MediaPersistenceDefinition<TTables, TSortColumns, TSelection>;
     readonly listImport: {
         readonly itemSchema: TImportItemSchema;
     };
 }
 
 
-export type AnyMediaRepositoryDefinition = MediaRepositoryDefinition;
+export type AnyMediaPersistenceDefinition = MediaPersistenceDefinition;
 type AnyMediaStatisticsDefinition = MediaStatisticsDefinition;
 
 
@@ -230,7 +230,7 @@ export type AnyServerMediaDefinition = {
     readonly identity: MediaIdentity;
     readonly ingestion: MediaIngestionPolicy;
     readonly attribution: ProviderAttribution;
-    readonly repository: AnyMediaRepositoryDefinition;
+    readonly persistence: AnyMediaPersistenceDefinition;
     readonly statistics: AnyMediaStatisticsDefinition;
     readonly listImport: {
         readonly itemSchema: ImportItemSchema;
@@ -255,16 +255,16 @@ export const defineServerMediaDefinition = <
 >) => {
     return {
         ...definition,
-        repository: {
-            ...definition.repository,
+        persistence: {
+            ...definition.persistence,
             categories: {
                 [MediaCategory.GENRE]: {
                     matchExact: true,
-                    sourceTable: definition.repository.tables.genreTable,
-                    nameColumn: definition.repository.tables.genreTable.name,
-                    mediaIdColumn: definition.repository.tables.genreTable.mediaId,
+                    sourceTable: definition.persistence.tables.genreTable,
+                    nameColumn: definition.persistence.tables.genreTable.name,
+                    mediaIdColumn: definition.persistence.tables.genreTable.mediaId,
                 },
-                ...definition.repository.categories,
+                ...definition.persistence.categories,
             },
         },
     };

@@ -117,11 +117,11 @@ export const settingsRouter = {
     exportListCsv: authedProcedure
         .input(mediaTypeSchema)
         .handler(({ input: { mediaType }, context: { currentUser } }) => {
-            return getMediaModule(mediaType).service.exportMediaList(currentUser.id);
+            return getMediaModule(mediaType).reads.exportMediaList(currentUser.id);
         }),
 
     exportAllJson: authedProcedure.handler(({ context: { currentUser } }) => {
-        const lists = ALL_MEDIA_TYPES.map((mediaType) => getMediaModule(mediaType).service.exportMediaList(currentUser.id));
+        const lists = ALL_MEDIA_TYPES.map((mediaType) => getMediaModule(mediaType).reads.exportMediaList(currentUser.id));
 
         return formatMyListsJsonExport(lists.flat());
     }),

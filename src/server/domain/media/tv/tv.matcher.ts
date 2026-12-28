@@ -1,4 +1,5 @@
-import type {TvService} from "@/server/domain/media/tv/tv.service";
+import type {TvReads} from "@/server/domain/media/tv/tv.reads";
+import type {TvMutations} from "@/server/domain/media/tv/tv.mutations";
 import type {TmdbTvProvider} from "@/server/api-providers/tmdb-tv.provider";
 import {ApiProviderType, MediaType, Status, TvMediaType} from "@/shared/utils/enums";
 import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
@@ -19,9 +20,15 @@ import {
 type TypedMatch = MatchedImportItem & { mediaType: TvMediaType };
 
 
+type TvMatcherTarget = {
+    reads: Pick<TvReads, "findByApiIds" | "findByNames" | "getMediaEpsPerSeason">;
+    mutations: Pick<TvMutations, "bulkInsertUserMedia">;
+};
+
+
 export const createTvMatcher = (
     targetMediaType: TvMediaType | "tv",
-    services: Record<TvMediaType, TvService>,
+    tvModules: Record<TvMediaType, TvMatcherTarget>,
     tvProvider: Pick<TmdbTvProvider, "search" | "findTvByImdbId" | "classifyTvByApiId">,
     ingestions: Record<TvMediaType, MediaIngestionService>,
 ): MediaMatcher => {
@@ -30,12 +37,12 @@ export const createTvMatcher = (
         : [targetMediaType];
     const label = targetMediaType === "tv" ? "TV show" : targetMediaType;
 
-    const writeTypedMatches = async (userId: number, matches: TypedMatch[]) => {
+    const writeTypedMatches = (userId: number, matches: TypedMatch[]) => {
         const outcomes: ImportItemOutcome[] = [];
         for (const mediaType of targetTypes) {
             const group = matches.filter(match => match.mediaType === mediaType);
             if (group.length > 0) {
-                outcomes.push(...await writeTvMatches(services[mediaType], userId, group, mediaType));
+                outcomes.push(...writeTvMatches(tvModules[mediaType], userId, group, mediaType));
             }
         }
         return outcomes;
@@ -51,7 +58,7 @@ export const createTvMatcher = (
             const uniqueIds = [...new Set(apiIdCandidates.map(item => item.externalApiId!))];
             const rowsByType = targetTypes.map(mediaType => [
                 mediaType,
-                new Map(services[mediaType].findByApiIds(uniqueIds).map(row => [String(row.apiId), row.id])),
+                new Map(tvModules[mediaType].reads.findByApiIds(uniqueIds).map(row => [String(row.apiId), row.id])),
             ] as const);
 
             const next: ImportItemsSelect[] = [];
@@ -76,7 +83,7 @@ export const createTvMatcher = (
             const byName = new Map<string, { id: number; releaseDate: string | null; mediaType: TvMediaType }[]>();
 
             for (const mediaType of targetTypes) {
-                for (const row of services[mediaType].findByNames(uniqueNames)) {
+                for (const row of tvModules[mediaType].reads.findByNames(uniqueNames)) {
                     const key = row.name.trim().toLowerCase();
                     const list = byName.get(key) ?? [];
                     list.push({ id: row.id, releaseDate: row.releaseDate, mediaType });
@@ -139,9 +146,9 @@ export const createTvMatcher = (
     };
 
     return {
-        async writeMatched(userId, match, resolvedMediaType) {
+        writeMatched(userId, match, resolvedMediaType) {
             const tvType = (resolvedMediaType ?? (targetMediaType === "tv" ? MediaType.SERIES : targetMediaType)) as TvMediaType;
-            const [outcome] = await writeTvMatches(services[tvType], userId, [match], tvType);
+            const [outcome] = writeTvMatches(tvModules[tvType], userId, [match], tvType);
             return outcome;
         },
 
@@ -149,12 +156,12 @@ export const createTvMatcher = (
             if (items.length === 0) return;
 
             const { matched, unresolved } = matchLocally(items);
-            const internalOutcomes = await writeTypedMatches(context.userId, matched);
+            const internalOutcomes = writeTypedMatches(context.userId, matched);
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
             for await (const batch of resolveExternalBatches({ items: unresolved, mediaLabel: "TV", resolveItem: resolveExternal })) {
                 const outcomes = [
-                    ...await writeTypedMatches(context.userId, batch.matched),
+                    ...writeTypedMatches(context.userId, batch.matched),
                     ...batch.skipped,
                     ...batch.failed,
                 ];
@@ -166,7 +173,7 @@ export const createTvMatcher = (
 
 
 export const writeTvMatches = (
-    tvService: TvService,
+    tv: TvMatcherTarget,
     userId: number,
     matches: MatchedImportItem[],
     resolvedMediaType?: TvMediaType,
@@ -183,7 +190,7 @@ export const writeTvMatches = (
             ...listData
         } = tvImportPayloadSchemas[schemaMediaType].parse(item.payload);
 
-        const seasons = tvService.getMediaEpsPerSeason(mediaId);
+        const seasons = tv.reads.getMediaEpsPerSeason(mediaId);
         const totalEpsAvailable = seasons.reduce((sum, season) => sum + season.episodes, 0);
         const isUnstarted = listData.status === Status.PLANNED || listData.status === Status.RANDOM;
         const hasExplicitProgress = rawProgress !== undefined && rawProgress > 0;
@@ -235,6 +242,6 @@ export const writeTvMatches = (
             total: isUnstarted ? 0 : firstWatchProgress + totals.redoEpisodes,
         };
     },
-    tvService.bulkInsertUserMedia,
+    tv.mutations.bulkInsertUserMedia,
     resolvedMediaType,
 );

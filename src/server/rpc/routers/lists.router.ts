@@ -44,9 +44,8 @@ export const listsRouter = {
         .input(mediaListSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
-        .handler(async ({ input: { mediaType, args }, context: { currentUser, user } }) => {
-            const mediaService = getMediaModule(mediaType).service;
-            const results = await mediaService.getMediaList(currentUser?.id, user.id, args) as MediaListDataByType[typeof mediaType];
+        .handler(({ input: { mediaType, args }, context: { currentUser, user } }) => {
+            const results = getMediaModule(mediaType).reads.getMediaList(currentUser?.id, user.id, args) as MediaListDataByType[typeof mediaType];
 
             return {
                 results,
@@ -60,7 +59,7 @@ export const listsRouter = {
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
         .handler(({ input: { mediaType }, context: { user } }) => {
-            return getMediaModule(mediaType).service.getListFilters(user.id);
+            return getMediaModule(mediaType).reads.getListFilters(user.id);
         }),
 
     searchFilters: mediaPublicProcedure
@@ -68,7 +67,7 @@ export const listsRouter = {
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
         .handler(({ input: { mediaType, query, field }, context: { user } }) => {
-            return getMediaModule(mediaType).service.getSearchListFilters(user.id, query, field);
+            return getMediaModule(mediaType).reads.getSearchListFilters(user.id, query, field);
         }),
 
     searchScopedFilters: publicAuthProcedure

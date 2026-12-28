@@ -24,7 +24,7 @@ const PLAYTIME_HOUR_BINS = [
 
 
 export const createGamesStatistics = (definition: GamesServerDefinition = gamesServerDefinition) => {
-    const { mediaTable, listTable } = definition.repository.tables;
+    const { mediaTable, listTable } = definition.persistence.tables;
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
     const filters = [ne(listTable.status, Status.PLANNED), isNotNull(listTable.playtime)];
 

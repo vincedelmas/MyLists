@@ -65,7 +65,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
 
     const computeAllUsersStats = (userIds?: number[]) => {
         const { mediaType } = baseDefinition.identity;
-        const { listTable, mediaTable } = baseDefinition.repository.tables;
+        const { listTable, mediaTable } = baseDefinition.persistence.tables;
         const { timeSpent, totalSpecific, totalRedo } = baseDefinition.statistics.allUsers;
 
         const expectedStatuses = getMediaDefinition(mediaType).statuses;
@@ -153,7 +153,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeRatingStats = (userId?: number) => {
-        const { listTable } = baseDefinition.repository.tables;
+        const { listTable } = baseDefinition.persistence.tables;
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
 
         const rows = getDbClient()
@@ -183,7 +183,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeReleaseDateStats = (userId?: number) => {
-        const { mediaTable, listTable } = baseDefinition.repository.tables;
+        const { mediaTable, listTable } = baseDefinition.persistence.tables;
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
         const decadeExpression = sql<number>`(CAST(strftime('%Y', ${mediaTable.releaseDate}) AS INTEGER) / 10) * 10`;
 
@@ -202,7 +202,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeTopGenresStats = (mediaAvgRating: number | null, userId?: number) => {
-        const { genreTable, listTable } = baseDefinition.repository.tables;
+        const { genreTable, listTable } = baseDefinition.persistence.tables;
 
         const metricDefinition: TopAffinityDefinition = {
             metricTable: genreTable,
@@ -238,7 +238,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeTopAffinityStats = (affinityDefinition: TopAffinityDefinition, mediaAvgRating: number | null, userId?: number): TopAffinity => {
-        const { mediaTable, listTable } = baseDefinition.repository.tables;
+        const { mediaTable, listTable } = baseDefinition.persistence.tables;
 
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
         const { metricTable, metricIdCol, metricNameCol, mediaLinkCol, filters, limit = 10, minRatingCount = 3 } = affinityDefinition;
@@ -298,7 +298,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         extraFilters: SQL[],
         { joinMedia = true, userId }: { joinMedia?: boolean; userId?: number } = {},
     ) => {
-        const { mediaTable, listTable } = baseDefinition.repository.tables;
+        const { mediaTable, listTable } = baseDefinition.persistence.tables;
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
 
         const base = getDbClient()
@@ -326,7 +326,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         joinMedia?: boolean;
         userId?: number;
     }) => {
-        const { mediaTable, listTable } = baseDefinition.repository.tables;
+        const { mediaTable, listTable } = baseDefinition.persistence.tables;
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
 
         const base = getDbClient()

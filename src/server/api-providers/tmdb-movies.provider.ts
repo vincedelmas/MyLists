@@ -4,7 +4,8 @@ import type {AdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertMovieWithDetails} from "@/server/domain/media/movies/movies.types";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
-import type {MoviesRepository} from "@/server/domain/media/movies/movies.repository";
+import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
+import type {MoviesMutations} from "@/server/domain/media/movies/movies.mutations";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {TmdbMediaIdentities, tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
@@ -62,15 +63,18 @@ export const createTmdbMoviesProvider = (tmdb: TmdbApi) => {
 export type TmdbMoviesProvider = ReturnType<typeof createTmdbMoviesProvider>;
 
 
-export const createMoviesIngestionService = (repository: MoviesRepository, provider: ExternalMediaProvider<UpsertMovieWithDetails>) => {
+export const createMoviesIngestionService = (
+    reads: MoviesReads,
+    mutations: MoviesMutations,
+    provider: ExternalMediaProvider<UpsertMovieWithDetails>,
+) => {
     return createMediaIngestionService({
+        reads,
+        mutations,
         provider,
-        repository,
         refreshPolicy: { concurrency: 10 },
         refreshCandidates: {
-            getCandidateApiIds: () => {
-                return repository.getMediaIdsToBeRefreshed();
-            },
+            getCandidateApiIds: () => reads.getMediaIdsToBeRefreshed(),
         },
     });
-}
+};

@@ -13,7 +13,8 @@ const dbContext = vi.hoisted(() => ({ db: undefined as SQLiteBunDatabase | undef
 vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
 vi.mock("@/server/core/images/image-saver", () => ({ saveImageFromUrl: vi.fn().mockResolvedValue("game.jpg") }));
 
-const { createGamesRepository } = await import("@/server/domain/media/games/games.repository");
+const { createGamesReads } = await import("@/server/domain/media/games/games.reads");
+const { createGamesMutations } = await import("@/server/domain/media/games/games.mutations");
 const { createGamesIngestionService, createIgdbGamesProvider } = await import("./igdb-games.provider");
 const { saveImageFromUrl } = await import("@/server/core/images/image-saver");
 
@@ -26,7 +27,8 @@ const igdb = {
     getTrendingGames: vi.fn<IgdbApi["getTrendingGames"]>(),
 };
 const hltb = { search: vi.fn<HltbApi["search"]>() };
-const ingestion = createGamesIngestionService(hltb, createGamesRepository(), createIgdbGamesProvider(igdb));
+const gamesReads = createGamesReads();
+const ingestion = createGamesIngestionService(hltb, gamesReads, createGamesMutations(gamesReads), createIgdbGamesProvider(igdb));
 const gameDetails: IgdbGameDetails = {
     id: 123,
     name: "Updated game",
@@ -94,7 +96,7 @@ describe("IGDB game ingestion", () => {
 
         const game = db.select().from(schema.games).where(eq(schema.games.apiId, details.id)).get()!;
         expect(game.backdropImageId).toBe("landscape");
-        const media = await createGamesRepository().findAllAssociatedDetails(game.id);
+        const media = gamesReads.findAllAssociatedDetails(game.id);
         expect(media?.providerData?.backdropUrl).toBe("https://images.igdb.com/igdb/image/upload/t_1080p/landscape.jpg");
         expect(saveImageFromUrl).toHaveBeenCalledTimes(1);
     });
@@ -106,7 +108,7 @@ describe("IGDB game ingestion", () => {
 
         const game = db.select().from(schema.games).where(eq(schema.games.apiId, gameDetails.id)).get()!;
         expect(game.backdropImageId).toBeNull();
-        const media = await createGamesRepository().findAllAssociatedDetails(game.id);
+        const media = gamesReads.findAllAssociatedDetails(game.id);
         expect(media?.providerData?.backdropUrl).toBeNull();
     });
 

@@ -1,4 +1,4 @@
-import {createMediaQueries} from "@/server/domain/media/base/media.queries";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
 import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
@@ -11,10 +11,9 @@ import * as schema from "@/server/database/schema";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import {createMediaListQueries} from "@/server/domain/media/base/media-list.queries";
+import {createMediaListReads} from "@/server/domain/media/base/media-list.reads";
 import * as dynamicListReads from "./dynamic-lists.reads";
 import * as dynamicListMutations from "./dynamic-lists.mutations";
-import {createMediaTagQueries} from "@/server/domain/media/base/media-tag.queries";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -63,7 +62,7 @@ describe("dynamic list live queries", () => {
             addedAt: options.addedAt === undefined ? "2026-01-01 00:00:00" : options.addedAt,
             lastUpdated: options.lastUpdated, rating: options.rating, favorite: options.favorite, customCover: options.customCover, comment: options.comment,
         };
-        const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+        const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
         dbContext.db.insert(listTable).values({
             ...listData,
             currentSeason: 1,
@@ -330,7 +329,7 @@ describe("dynamic list live queries", () => {
         } }).total).toBe(0);
 
         for (const mediaType of ALL_MEDIA_TYPES) {
-            const list = await createMediaListQueries(getServerMediaDefinition(mediaType))
+            const list = createMediaListReads(getServerMediaDefinition(mediaType))
                 .getMediaList(undefined, 1, { mediaFilters: { [mediaType]: mediaFilters[mediaType]! } });
             expect(list.items.map(item => item.mediaId)).toEqual([1]);
         }
@@ -350,7 +349,7 @@ describe("dynamic list live queries", () => {
         const editorOptions = dynamicListReads.getEditorFilterOptions(1, [MediaType.MOVIES]);
         expect(editorOptions.mediaFilters.movies).not.toHaveProperty("actors");
         expect(editorOptions.mediaFilters.movies?.langs).toEqual(["en"]);
-        const listQueries = createMediaListQueries(getServerMediaDefinition(MediaType.MOVIES));
+        const listQueries = createMediaListReads(getServerMediaDefinition(MediaType.MOVIES));
         const ordinary = listQueries.getListFilters(1);
         expect(ordinary.mediaFilters.movies).not.toHaveProperty("actors");
         expect(ordinary.mediaFilters.movies?.langs).toEqual(["en"]);
@@ -412,21 +411,21 @@ describe("dynamic list live queries", () => {
             movies: { tags: ["Favorites", "Short"], tagsMatch: "all" },
         } } };
         const { id } = dynamicListMutations.create(1, savedSpec);
-        const tags = createMediaTagQueries(getServerMediaDefinition(MediaType.MOVIES));
+        const { mutations: movieMutations } = getMediaModule(MediaType.MOVIES);
 
-        tags.editUserTag(1, { oldName: "Favorites", name: "Loved" }, TagAction.RENAME);
+        movieMutations.editUserTag(1, { oldName: "Favorites", name: "Loved" }, TagAction.RENAME);
         expect(tagId(MediaType.MOVIES, "Loved")).toBe(favoriteId);
         const afterRename = dynamicListReads.get(1, id).spec;
         expect(afterRename.filters.mediaFilters?.movies).toEqual({ tags: ["Loved", "Short"], tagsMatch: "all" });
         expect(dynamicListReads.getResults(1, afterRename).items.map(item => item.mediaId)).toEqual([1, 3]);
         expect(tagId(MediaType.BOOKS, "Favorites")).not.toBe(favoriteId);
 
-        tags.editUserTag(1, { name: "Loved" }, TagAction.DELETE_ALL);
+        movieMutations.editUserTag(1, { name: "Loved" }, TagAction.DELETE_ALL);
         const afterFirstDeletion = dynamicListReads.get(1, id).spec;
         expect(afterFirstDeletion.filters.mediaFilters?.movies).toEqual({ tags: ["Short"], tagsMatch: "all" });
         expect(dynamicListReads.getResults(1, afterFirstDeletion).items.map(item => item.mediaId)).toEqual([1, 3]);
 
-        tags.editUserTag(1, { name: "Short" }, TagAction.DELETE_ALL);
+        movieMutations.editUserTag(1, { name: "Short" }, TagAction.DELETE_ALL);
         const afterAllDeletion = dynamicListReads.get(1, id).spec;
         expect(afterAllDeletion.filters.minRating).toBe(8);
         expect(afterAllDeletion.filters.mediaFilters).toBeUndefined();
@@ -441,18 +440,18 @@ describe("dynamic list live queries", () => {
         const list = dynamicListMutations.create(1, { ...spec, filters: {
             mediaFilters: { [mediaType]: { tags: ["Temporary"] } },
         } });
-        const tags = createMediaTagQueries(getServerMediaDefinition(mediaType));
-        tags.editUserTag(1, { name: "Temporary" }, TagAction.DELETE_ONE, 1);
+        const { reads, mutations } = getMediaModule(mediaType);
+        mutations.editUserTag(1, { name: "Temporary" }, TagAction.DELETE_ONE, 1);
         const saved = dynamicListReads.get(1, list.id);
         expect(saved.spec.filters.mediaFilters?.[mediaType]?.tags).toEqual(["Temporary"]);
         expect(tagId(mediaType, "Temporary")).toBe(id);
-        expect(tags.getTagNames(1)).toEqual([{ name: "Temporary" }]);
+        expect(reads.getTagNames(1)).toEqual([{ name: "Temporary" }]);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
-        expect(createMediaListQueries(getServerMediaDefinition(mediaType)).getListFilters(1).mediaFilters.movies?.tags)
+        expect(createMediaListReads(getServerMediaDefinition(mediaType)).getListFilters(1).mediaFilters.movies?.tags)
             .toEqual(["Temporary"]);
         expect(dynamicListReads.getResults(1, saved.spec).total).toBe(0);
 
-        tags.editUserTag(1, { name: "Temporary" }, TagAction.ADD, 1);
+        mutations.editUserTag(1, { name: "Temporary" }, TagAction.ADD, 1);
         expect(tagId(mediaType, "Temporary")).toBe(id);
         expect(dynamicListReads.getResults(1, saved.spec).items.map(item => item.mediaId)).toEqual([1]);
     });
@@ -460,14 +459,14 @@ describe("dynamic list live queries", () => {
     it("keeps saved tag rules when a tracked movie is removed", () => {
         const mediaType = MediaType.MOVIES;
         addEntry(mediaType, 1);
-        const tags = createMediaTagQueries(getServerMediaDefinition(mediaType));
-        tags.editUserTag(1, { name: "Temporary" }, TagAction.ADD, 1);
+        const { mutations } = getMediaModule(mediaType);
+        mutations.editUserTag(1, { name: "Temporary" }, TagAction.ADD, 1);
         const id = tagId(mediaType, "Temporary");
         const list = dynamicListMutations.create(1, { ...spec, filters: {
             mediaFilters: { [mediaType]: { tags: ["Temporary"] } },
         } });
 
-        createMediaQueries(getServerMediaDefinition(mediaType)).removeMediaFromUserList(1, 1);
+        mutations.removeMediaFromUserList(1, 1);
 
         expect(dynamicListReads.get(1, list.id).spec.filters.mediaFilters?.[mediaType]?.tags).toEqual(["Temporary"]);
         expect(tagId(mediaType, "Temporary")).toBe(id);
@@ -476,32 +475,31 @@ describe("dynamic list live queries", () => {
 
     it("keeps an explicitly created empty tag and its rules after removing its final media assignment", () => {
         addEntry(MediaType.MOVIES, 1);
-        const tags = createMediaTagQueries(getServerMediaDefinition(MediaType.MOVIES));
-        tags.editUserTag(1, { name: "Keep" }, TagAction.ADD);
+        const { reads, mutations } = getMediaModule(MediaType.MOVIES);
+        mutations.editUserTag(1, { name: "Keep" }, TagAction.ADD);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
-        expect(tags.getTagNames(1)).toEqual([{ name: "Keep" }]);
-        expect(tags.getTagNames(2)).toEqual([]);
-        expect(createMediaTagQueries(getServerMediaDefinition(MediaType.BOOKS)).getTagNames(1)).toEqual([]);
-        tags.editUserTag(1, { name: "Keep" }, TagAction.ADD, 1);
+        expect(reads.getTagNames(1)).toEqual([{ name: "Keep" }]);
+        expect(reads.getTagNames(2)).toEqual([]);
+        expect(getMediaModule(MediaType.BOOKS).reads.getTagNames(1)).toEqual([]);
+        mutations.editUserTag(1, { name: "Keep" }, TagAction.ADD, 1);
         const id = tagId(MediaType.MOVIES, "Keep");
         const saved = dynamicListMutations.create(1, { ...spec, filters: {
             mediaFilters: { movies: { tags: ["Keep"] } },
         } });
 
-        tags.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ONE, 1);
+        mutations.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ONE, 1);
 
         expect(dynamicListReads.get(1, saved.id).spec.filters.mediaFilters?.movies?.tags).toEqual(["Keep"]);
         expect(tagId(MediaType.MOVIES, "Keep")).toBe(id);
-        expect(tags.getTagNames(1)).toEqual([{ name: "Keep" }]);
+        expect(reads.getTagNames(1)).toEqual([{ name: "Keep" }]);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
         expect(dynamicListReads.getResults(1, dynamicListReads.get(1, saved.id).spec).total).toBe(0);
     });
 
     it("rolls back explicit tag deletion if cleaning saved rules fails", () => {
         addEntry(MediaType.MOVIES, 1);
-        const definition = getServerMediaDefinition(MediaType.MOVIES);
-        const tags = createMediaTagQueries(definition);
-        tags.editUserTag(1, { name: "Keep" }, TagAction.ADD, 1);
+        const { mutations } = getMediaModule(MediaType.MOVIES);
+        mutations.editUserTag(1, { name: "Keep" }, TagAction.ADD, 1);
         const id = tagId(MediaType.MOVIES, "Keep");
         const savedSpec: DynamicListSpec = { ...spec, filters: {
             mediaFilters: { movies: { tags: ["Keep"] } },
@@ -509,7 +507,7 @@ describe("dynamic list live queries", () => {
         const saved = dynamicListMutations.create(1, savedSpec);
         sqlite.run("CREATE TRIGGER fail_tag_rule_cleanup BEFORE UPDATE ON smart_views BEGIN SELECT RAISE(ABORT, 'cleanup failed'); END");
 
-        expect(() => tags.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ALL)).toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: "cleanup failed" }) }));
+        expect(() => mutations.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ALL)).toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: "cleanup failed" }) }));
         expect(tagId(MediaType.MOVIES, "Keep")).toBe(id);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toHaveLength(1);
         expect(dbContext.db.select().from(schema.moviesList).all()).toHaveLength(1);

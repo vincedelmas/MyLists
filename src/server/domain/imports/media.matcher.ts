@@ -1,7 +1,7 @@
 import {logger} from "@/server/core/logger";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
 import type {ProviderSearchResult} from "@/shared/types/provider.types";
-import type {MediaQueries} from "@/server/domain/media/base/media.queries";
+import type {MediaReads} from "@/server/domain/media/base/media.reads";
 import {ApiProviderType, ImportItemStatus, MediaType} from "@/shared/utils/enums";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/shared/types/imports.types";
@@ -9,7 +9,7 @@ import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/sh
 
 export interface MediaMatcher {
     match(context: { jobId: number; userId: number }, items: ImportItemsSelect[]): AsyncGenerator<ImportItemOutcome[], void, unknown>;
-    writeMatched(userId: number, match: MatchedImportItem, resolvedMediaType?: MediaType): Promise<ImportItemOutcome>;
+    writeMatched(userId: number, match: MatchedImportItem, resolvedMediaType?: MediaType): ImportItemOutcome;
 }
 
 
@@ -26,21 +26,22 @@ interface MediaMatcherParams<TRow> {
     apiProvider: ApiProviderType;
     toRow: (userId: number, match: MatchedImportItem) => TRow;
     resolveExternal: (item: ImportItemsSelect) => Promise<{ mediaId: number } | { statusReason: string }>;
-    mediaService: Pick<MediaQueries, "findByApiIds" | "findByNames"> & { bulkInsertUserMedia(rows: TRow[]): Promise<{ mediaId: number }[]> };
+    reads: Pick<MediaReads, "findByApiIds" | "findByNames">;
+    mutations: { bulkInsertUserMedia(rows: TRow[]): { mediaId: number }[] };
 }
 
 
-export async function writeMatchedItems<TRow>(
+export function writeMatchedItems<TRow>(
     userId: number,
     matches: MatchedImportItem[],
     toRow: (userId: number, match: MatchedImportItem) => TRow,
-    insertRows: (rows: TRow[]) => Promise<{ mediaId: number }[]>,
+    insertRows: (rows: TRow[]) => { mediaId: number }[],
     resolvedMediaType?: MediaType,
-): Promise<ImportItemOutcome[]> {
+): ImportItemOutcome[] {
     if (matches.length === 0) return [];
 
     const rows = matches.map(match => toRow(userId, match));
-    const inserted = await insertRows(rows);
+    const inserted = insertRows(rows);
     const insertedMediaIds = new Set(inserted.map(row => row.mediaId));
     const claimedMediaIds = new Set<number>();
 
@@ -155,12 +156,12 @@ export async function* resolveExternalBatches<TMatch extends { mediaId: number }
 }
 
 
-export const matchInternalByApiId = (items: ImportItemsSelect[], apiProviderType: ApiProviderType, mediaService: Pick<MediaQueries, "findByApiIds">) => {
+export const matchInternalByApiId = (items: ImportItemsSelect[], apiProviderType: ApiProviderType, reads: Pick<MediaReads, "findByApiIds">) => {
     const candidates = items.filter(item => item.externalApiSource === apiProviderType && item.externalApiId);
     if (candidates.length === 0) return { matched: [] as MatchedImportItem[], unresolved: items };
 
     const uniqueApiIds = [...new Set(candidates.map(item => item.externalApiId!))];
-    const mediaRows = mediaService.findByApiIds(uniqueApiIds);
+    const mediaRows = reads.findByApiIds(uniqueApiIds);
     const mediaIdByApiId = new Map(mediaRows.map(media => [String(media.apiId), media.id]));
 
     const matched: MatchedImportItem[] = [];
@@ -179,12 +180,12 @@ export const matchInternalByApiId = (items: ImportItemsSelect[], apiProviderType
 };
 
 
-export const matchInternalByNameDate = (items: ImportItemsSelect[], mediaService: Pick<MediaQueries, "findByNames">, apiProviderType?: ApiProviderType) => {
+export const matchInternalByNameDate = (items: ImportItemsSelect[], reads: Pick<MediaReads, "findByNames">, apiProviderType?: ApiProviderType) => {
     const candidates = items.filter(item => canMatchLocallyByName(item, apiProviderType));
     if (candidates.length === 0) return { matched: [] as MatchedImportItem[], unresolved: items };
 
     const uniqueNames = [...new Set(candidates.map(item => item.name!.trim().toLowerCase()))];
-    const mediaRows = mediaService.findByNames(uniqueNames);
+    const mediaRows = reads.findByNames(uniqueNames);
     const mediaByName = new Map<string, typeof mediaRows>();
 
     for (const media of mediaRows) {
@@ -233,26 +234,26 @@ export const filterImportCandidates = (candidates: ProviderSearchResult[], media
 
 
 export const createMediaMatcher = <TRow>(params: MediaMatcherParams<TRow>): MediaMatcher => {
-    const { mediaLabel, apiProvider, toRow, mediaService, resolveExternal } = params;
+    const { mediaLabel, apiProvider, toRow, reads, mutations, resolveExternal } = params;
 
     return {
-        async writeMatched(userId, match) {
-            const [outcome] = await writeMatchedItems(userId, [match], toRow, mediaService.bulkInsertUserMedia);
+        writeMatched(userId, match) {
+            const [outcome] = writeMatchedItems(userId, [match], toRow, mutations.bulkInsertUserMedia);
             return outcome;
         },
 
         async* match(context, items) {
             if (items.length === 0) return;
 
-            const byId = matchInternalByApiId(items, apiProvider, mediaService);
-            const byName = matchInternalByNameDate(byId.unresolved, mediaService, apiProvider);
-            const internalOutcomes = await writeMatchedItems(context.userId, [...byId.matched, ...byName.matched], toRow, mediaService.bulkInsertUserMedia);
+            const byId = matchInternalByApiId(items, apiProvider, reads);
+            const byName = matchInternalByNameDate(byId.unresolved, reads, apiProvider);
+            const internalOutcomes = writeMatchedItems(context.userId, [...byId.matched, ...byName.matched], toRow, mutations.bulkInsertUserMedia);
 
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
             for await (const batch of resolveExternalBatches({ items: byName.unresolved, mediaLabel, resolveItem: resolveExternal })) {
                 const outcomes = [
-                    ...await writeMatchedItems(context.userId, batch.matched, toRow, mediaService.bulkInsertUserMedia),
+                    ...writeMatchedItems(context.userId, batch.matched, toRow, mutations.bulkInsertUserMedia),
                     ...batch.skipped,
                     ...batch.failed,
                 ];

@@ -1,7 +1,7 @@
 import {ApiProviderType, MediaType, Status} from "@/shared/utils/enums";
-import type {BooksService} from "@/server/domain/media/books/books.service";
+import type {BooksReads} from "@/server/domain/media/books/books.reads";
 import {isManualBookId} from "@/server/media-definitions/books.definition";
-import {toBookEditionSnapshot} from "@/server/domain/media/books/books.repository";
+import {type BooksMutations, toBookEditionSnapshot} from "@/server/domain/media/books/books.mutations";
 import type {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {createMediaMatcher, filterImportCandidates} from "@/server/domain/imports/media.matcher";
@@ -9,10 +9,15 @@ import type {UpsertBooksWithDetails} from "@/server/domain/media/books/books.typ
 import {booksImportPayloadSchema} from "@/server/domain/imports/media-import.schemas";
 
 
-export const createBooksMatcher = (booksService: BooksService, booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>, booksIngestion: MediaIngestionService) => {
+export const createBooksMatcher = (
+    books: { reads: Pick<BooksReads, "findById" | "findByApiIds" | "findByNames">; mutations: Pick<BooksMutations, "bulkInsertUserMedia"> },
+    booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>,
+    booksIngestion: MediaIngestionService,
+) => {
     return createMediaMatcher({
         mediaLabel: "Book",
-        mediaService: booksService,
+        reads: books.reads,
+        mutations: books.mutations,
         apiProvider: ApiProviderType.BOOKS,
         resolveExternal: async (item) => {
             if (item.externalApiId && isManualBookId(item.externalApiId)) {
@@ -50,7 +55,7 @@ export const createBooksMatcher = (booksService: BooksService, booksProvider: Ex
         toRow: (userId, { item, mediaId }) => {
             const { isbn: _isbn, ...payload } = booksImportPayloadSchema.parse(item.payload);
 
-            const media = booksService.findById(mediaId);
+            const media = books.reads.findById(mediaId);
             if (!media) {
                 throw new Error(`Matched book media ${mediaId} does not exist`);
             }

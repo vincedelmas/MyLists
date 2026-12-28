@@ -101,7 +101,7 @@ const searchTrackedMedia = (userId: number, activeMediaTypes: MediaType[], token
     const db = getDbClient();
 
     const queries = activeMediaTypes.map(mediaType => {
-        const { repository: { tables: { mediaTable, listTable } } } = getServerMediaDefinition(mediaType);
+        const { persistence: { tables: { mediaTable, listTable } } } = getServerMediaDefinition(mediaType);
 
         const displayName = listTable.customTitle ?? mediaTable.name;
         const tokenConditions = tokens.map(token => {

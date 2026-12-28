@@ -5,7 +5,7 @@ import {getServerMediaDefinition} from "@/server/media-definitions/definition.re
 
 
 export const updateMissingCover = (mediaType: MediaType, mediaId: number, imageCover: string) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     return getDbClient()
         .update(mediaTable)

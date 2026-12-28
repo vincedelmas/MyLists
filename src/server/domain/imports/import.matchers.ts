@@ -24,9 +24,9 @@ const defaultMatcherDeps: ImportMatcherDeps = {
 
 
 export const createImportMatcherRegistry = (deps: ImportMatcherDeps = defaultMatcherDeps) => {
-    const getTvServices = lazy(() => ({
-        [MediaType.ANIME]: getMediaModule(MediaType.ANIME).service,
-        [MediaType.SERIES]: getMediaModule(MediaType.SERIES).service,
+    const getTvModules = lazy(() => ({
+        [MediaType.ANIME]: getMediaModule(MediaType.ANIME),
+        [MediaType.SERIES]: getMediaModule(MediaType.SERIES),
     }));
 
     const getTvIngestion = lazy(() => ({
@@ -35,26 +35,26 @@ export const createImportMatcherRegistry = (deps: ImportMatcherDeps = defaultMat
     }));
 
     const matchers: Record<ImportMediaType, () => MediaMatcher> = {
-        series: lazy(() => createTvMatcher(MediaType.SERIES, getTvServices(), deps.getExternalProvider(MediaType.SERIES), getTvIngestion())),
-        anime: lazy(() => createTvMatcher(MediaType.ANIME, getTvServices(), deps.getExternalProvider(MediaType.ANIME), getTvIngestion())),
-        tv: lazy(() => createTvMatcher("tv", getTvServices(), deps.getExternalProvider(MediaType.SERIES), getTvIngestion())),
+        series: lazy(() => createTvMatcher(MediaType.SERIES, getTvModules(), deps.getExternalProvider(MediaType.SERIES), getTvIngestion())),
+        anime: lazy(() => createTvMatcher(MediaType.ANIME, getTvModules(), deps.getExternalProvider(MediaType.ANIME), getTvIngestion())),
+        tv: lazy(() => createTvMatcher("tv", getTvModules(), deps.getExternalProvider(MediaType.SERIES), getTvIngestion())),
         movies: lazy(() => createMoviesMatcher(
-            getMediaModule(MediaType.MOVIES).service,
+            getMediaModule(MediaType.MOVIES),
             deps.getExternalProvider(MediaType.MOVIES),
             deps.getIngestionService(MediaType.MOVIES),
         )),
         games: lazy(() => createGamesMatcher(
-            getMediaModule(MediaType.GAMES).service,
+            getMediaModule(MediaType.GAMES),
             deps.getExternalProvider(MediaType.GAMES),
             deps.getIngestionService(MediaType.GAMES),
         )),
         books: lazy(() => createBooksMatcher(
-            getMediaModule(MediaType.BOOKS).service,
+            getMediaModule(MediaType.BOOKS),
             deps.getExternalProvider(MediaType.BOOKS),
             deps.getIngestionService(MediaType.BOOKS),
         )),
         manga: lazy(() => createMangaMatcher(
-            getMediaModule(MediaType.MANGA).service,
+            getMediaModule(MediaType.MANGA),
             deps.getExternalProvider(MediaType.MANGA),
             deps.getIngestionService(MediaType.MANGA),
         )),

@@ -1,9 +1,9 @@
 import {getTableColumns, ne, sql} from "drizzle-orm";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
 import {moviesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
-import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.queries";
+import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/shared/media-definitions/movies.definition";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.queries";
+import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
 import {movies, moviesActors, moviesGenre, moviesList, moviesTags} from "@/server/database/schema/media/movies.schema";
 import {
     createCommaSplitCategoryFilter,
@@ -33,7 +33,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
         mediaType: MediaType.MOVIES,
         coverDirectory: "movies-covers",
     },
-    repository: {
+    persistence: {
         sortColumns,
         filters: defineMediaFilterDefinitions(moviesDefinition, tables, {
             actors: {

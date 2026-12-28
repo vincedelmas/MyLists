@@ -10,7 +10,7 @@ type ActiveRun = NonNullable<ReturnType<typeof wcfReads.getActiveRun>>;
 
 
 const getMedia = (mediaType: MediaType, mediaId: number) => {
-    const mediaDetails = getMediaModule(mediaType).service.findById(mediaId);
+    const mediaDetails = getMediaModule(mediaType).reads.findById(mediaId);
     if (!mediaDetails) return undefined;
 
     return {

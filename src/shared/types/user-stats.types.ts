@@ -1,8 +1,8 @@
-import type {TvStatistics} from "@/server/domain/media/tv";
-import type {MangaStatistics} from "@/server/domain/media/manga";
-import type {GamesStatistics} from "@/server/domain/media/games";
-import type {BooksStatistics} from "@/server/domain/media/books";
-import type {MoviesStatistics} from "@/server/domain/media/movies";
+import type {TvStatistics} from "@/server/domain/media/tv/tv.statistics";
+import type {MangaStatistics} from "@/server/domain/media/manga/manga.statistics";
+import type {GamesStatistics} from "@/server/domain/media/games/games.statistics";
+import type {BooksStatistics} from "@/server/domain/media/books/books.statistics";
+import type {MoviesStatistics} from "@/server/domain/media/movies/movies.statistics";
 import type {MediaType, RatingSystemType} from "@/shared/utils/enums";
 import type {getAggregatedMediaStats, userAdvancedSummaryStats} from "@/server/domain/stats/stats.reads";
 import type {getMediaUpdateFingerprint} from "@/server/domain/tracking/update-history.reads";

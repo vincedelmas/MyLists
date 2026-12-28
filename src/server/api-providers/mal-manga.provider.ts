@@ -2,7 +2,8 @@ import {MalApi} from "@/server/api-providers/api";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";
-import type {MangaRepository} from "@/server/domain/media/manga/manga.repository";
+import type {MangaReads} from "@/server/domain/media/manga/manga.reads";
+import type {MangaMutations} from "@/server/domain/media/manga/manga.mutations";
 import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
 import {malTransformer} from "@/server/api-providers/transformers/mal.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
@@ -28,14 +29,17 @@ export const createMalMangaProvider = (mal: MalApi): ExternalMediaProvider<Upser
 };
 
 
-export const createMangaIngestionService = (repository: MangaRepository, provider: ExternalMediaProvider<UpsertMangaWithDetails>) => {
+export const createMangaIngestionService = (
+    reads: MangaReads,
+    mutations: MangaMutations,
+    provider: ExternalMediaProvider<UpsertMangaWithDetails>,
+) => {
     return createMediaIngestionService({
+        reads,
+        mutations,
         provider,
-        repository,
         refreshCandidates: {
-            getCandidateApiIds: () => {
-                return repository.getMediaIdsToBeRefreshed();
-            },
+            getCandidateApiIds: () => reads.getMediaIdsToBeRefreshed(),
         },
         refreshPolicy: {
             shouldAbortBulkRefresh: (reason) => {

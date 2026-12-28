@@ -146,14 +146,14 @@ export const getOwn = (userId: number) => {
 };
 
 
-export const getList = async (token: string, filters: SharedListSearch) => {
+export const getList = (token: string, filters: SharedListSearch) => {
     const resolved = resolveLink(token);
 
     if (resolved.kind === "tracking") {
         const { display: _display, mediaType: _mediaType, sorting, ...listArgs } = filters;
         const args: MediaListArgs = { ...listArgs, sorting: sorting === "default" ? undefined : sorting };
-        const results = await getMediaModule(resolved.mediaType)
-            .service
+        const results = getMediaModule(resolved.mediaType)
+            .reads
             .getMediaList(undefined, resolved.owner.id, args) as MediaListDataByType[typeof resolved.mediaType];
 
         return {
@@ -237,7 +237,7 @@ export const getList = async (token: string, filters: SharedListSearch) => {
 export const getFilters = (token: string) => {
     const resolved = resolveLink(token);
 
-    if (resolved.kind === "tracking") return getMediaModule(resolved.mediaType).service.getListFilters(resolved.owner.id);
+    if (resolved.kind === "tracking") return getMediaModule(resolved.mediaType).reads.getListFilters(resolved.owner.id);
     if (resolved.kind === "dynamic") return dynamicListReads.getFilterOptions(resolved.owner.id, resolved.view.spec);
 
     return collectionReads.getFilterOptionsForCollection(resolved.collection.id, resolved.collection.mediaTypes);
@@ -249,7 +249,7 @@ export const searchFilters = (params: SharedListFilterSearch) => {
 
     if (resolved.kind === "tracking") {
         if (params.mediaType !== resolved.mediaType) throw rpcErrors.NOT_FOUND();
-        return getMediaModule(resolved.mediaType).service.getSearchListFilters(resolved.owner.id, params.query, params.field);
+        return getMediaModule(resolved.mediaType).reads.getSearchListFilters(resolved.owner.id, params.query, params.field);
     }
 
     if (resolved.kind === "dynamic") {

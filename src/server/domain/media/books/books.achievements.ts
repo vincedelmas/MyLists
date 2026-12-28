@@ -11,8 +11,8 @@ const BOOKS_STATS_MEMO_KEY = Symbol("booksCompletedStats");
 
 
 export const createBooksAchievementCatalog = (definition: BookServerDefinition) => {
-    const { identity, repository } = definition;
-    const queries = createAchievementQueries(repository);
+    const { identity, persistence } = definition;
+    const queries = createAchievementQueries(persistence);
 
     const pickStat = (field: "completed" | "shortCount" | "longCount" | "classicCount" | "languageCount"): AchievementCalculation => {
         return (userId, scope) => {

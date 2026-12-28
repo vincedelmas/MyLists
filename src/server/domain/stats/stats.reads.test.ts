@@ -151,7 +151,7 @@ describe("precomputed media statistics", () => {
         }).run();
         const beforeOtherUser = settingsFor(2);
 
-        await getMediaModule(MediaType.MOVIES).service.updateMediaEditableFields(1, { duration: 360 });
+        await getMediaModule(MediaType.MOVIES).mutations.updateMediaEditableFields(1, { duration: 360 });
         expect(settingsFor().timeSpent).toBe(270);
 
         mediaTrackingService.removeMediaFromList(action);
@@ -241,7 +241,7 @@ describe("precomputed media statistics", () => {
 
         mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.COMMENT, comment: "Edited comment" } });
 
-        expect(getMediaModule(MediaType.MOVIES).repository.findUserMedia(1, 1)?.comment).toBe("Edited comment");
+        expect(getMediaModule(MediaType.MOVIES).reads.findUserMedia(1, 1)?.comment).toBe("Edited comment");
         expect(snapshot().settings).toEqual(before.settings);
         expect(snapshot().statsHistory).toEqual(before.statsHistory);
 
@@ -282,7 +282,7 @@ describe("precomputed media statistics", () => {
 
     it("rolls back the list change and clamp if saving the statistics snapshot fails", async () => {
         mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
-        await getMediaModule(MediaType.MOVIES).service.updateMediaEditableFields(1, { duration: 120 });
+        await getMediaModule(MediaType.MOVIES).mutations.updateMediaEditableFields(1, { duration: 120 });
         const before = snapshot();
         sqlite.run(`CREATE TRIGGER fail_stats BEFORE INSERT ON ${getTableName(schema.userMediaStatsHistory)}
             BEGIN SELECT RAISE(ABORT, 'statistics failure'); END`);

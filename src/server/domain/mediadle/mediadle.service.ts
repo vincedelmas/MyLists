@@ -12,7 +12,7 @@ export const getDailyData = async (userId?: number) => {
         dailyMediadle = withTransaction(() => mediadleReads.getTodayMoviedle() ?? mediadleMutations.createDailyMoviedle());
     }
 
-    const selectedMovie = getMediaModule(MediaType.MOVIES).service.findById(dailyMediadle.mediaId);
+    const selectedMovie = getMediaModule(MediaType.MOVIES).reads.findById(dailyMediadle.mediaId);
     if (!selectedMovie) {
         throw new Error("mediaId for mediadle not found");
     }

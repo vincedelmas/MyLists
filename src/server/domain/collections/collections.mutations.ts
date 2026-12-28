@@ -13,7 +13,7 @@ import {type Actor, type CollectionAction, collectionPolicy, decideCollection} f
 
 
 const assertMediaExists = (mediaType: MediaType, mediaIds: number[]) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     const result = getDbClient()
         .select({ count: count() })

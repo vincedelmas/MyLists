@@ -13,9 +13,9 @@ const GAMES_PERFECT_MEMO_KEY = Symbol("gamesPerfectGames");
 
 
 export const createGamesAchievementCatalog = (definition: GamesServerDefinition) => {
-    const { identity, repository } = definition;
+    const { identity, persistence } = definition;
     const { minutesPerInputUnit } = gamesDefinition.progress.timing;
-    const queries = createAchievementQueries(repository);
+    const queries = createAchievementQueries(persistence);
 
     const getGameStats = (userId?: number, scope?: AchievementEvaluationScope) => {
         return memoizeEvaluation(scope, GAMES_STATS_MEMO_KEY, () => {

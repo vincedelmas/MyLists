@@ -1,5 +1,6 @@
 import {ApiProviderType, MediaType, Status} from "@/shared/utils/enums";
-import type {MoviesService} from "@/server/domain/media/movies/movies.service";
+import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
+import type {MoviesMutations} from "@/server/domain/media/movies/movies.mutations";
 import type {TmdbMoviesProvider} from "@/server/api-providers/tmdb-movies.provider";
 import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {moviesImportPayloadSchema} from "@/server/domain/imports/media-import.schemas";
@@ -7,12 +8,13 @@ import {createMediaMatcher, filterImportCandidates, parseImportReleaseYear} from
 
 
 export const createMoviesMatcher = (
-    moviesService: MoviesService,
+    movies: { reads: Pick<MoviesReads, "findByApiIds" | "findByNames">; mutations: Pick<MoviesMutations, "bulkInsertUserMedia"> },
     moviesProvider: Pick<TmdbMoviesProvider, "search" | "findMovieIdsByImdbId">,
     moviesIngestion: MediaIngestionService,
 ) => createMediaMatcher({
     mediaLabel: "Movie",
-    mediaService: moviesService,
+    reads: movies.reads,
+    mutations: movies.mutations,
     apiProvider: ApiProviderType.TMDB,
     resolveExternal: async (item) => {
         if (item.externalApiSource === ApiProviderType.TMDB && item.externalApiId) {

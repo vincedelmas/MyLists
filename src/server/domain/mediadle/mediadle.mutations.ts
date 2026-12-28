@@ -71,7 +71,7 @@ export const addGuess = (userId: number, guess: string) => {
         if (!progress) throw rpcErrors.BAD_REQUEST({ message: "Progress not found" });
         if (progress.completed) throw rpcErrors.BAD_REQUEST({ message: "Mediadle already completed" });
 
-        const selectedMovie = getMediaModule(MediaType.MOVIES).service.findById(todayMediadle.mediaId);
+        const selectedMovie = getMediaModule(MediaType.MOVIES).reads.findById(todayMediadle.mediaId);
         if (!selectedMovie) throw new Error("mediaId for mediadle not found");
 
         const correct = selectedMovie.name.toLowerCase().trim() === guess.toLowerCase().trim();

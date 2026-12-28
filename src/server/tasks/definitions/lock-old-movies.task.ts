@@ -7,7 +7,7 @@ export const lockOldMoviesTask = defineTask({
     name: "lock-old-movies" as const,
     description: "Lock movies older than 6 months to prevent edits",
     handler: async (ctx) => {
-        const totalMoviesLocked = await getMediaModule(MediaType.MOVIES).service.lockOldMovies();
+        const totalMoviesLocked = getMediaModule(MediaType.MOVIES).mutations.lockOldMovies();
 
         ctx.metric("movies.locked", totalMoviesLocked);
 

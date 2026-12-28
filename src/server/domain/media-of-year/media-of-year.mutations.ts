@@ -62,7 +62,7 @@ export const saveYearPicks = (userId: number, year: number, items: MediaOfYearPi
             throw rpcErrors.BAD_REQUEST({ message: `You can only add picks from your active media types (${item.mediaType} is inactive).` });
         }
 
-        if (!getMediaModule(item.mediaType).service.findUserMedia(userId, item.mediaId)) {
+        if (!getMediaModule(item.mediaType).reads.findUserMedia(userId, item.mediaId)) {
             throw rpcErrors.BAD_REQUEST({ message: "Every picked item must be in your library." });
         }
     }

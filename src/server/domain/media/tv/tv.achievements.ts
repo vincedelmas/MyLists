@@ -10,9 +10,9 @@ type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
 
 
 export const createTvAchievementCatalog = (definition: TvDefinition) => {
-    const { identity, repository } = definition;
-    const { mediaTable, listTable, networkTable, seasonStateTable } = repository.tables;
-    const queries = createAchievementQueries(repository);
+    const { identity, persistence } = definition;
+    const { mediaTable, listTable, networkTable, seasonStateTable } = persistence.tables;
+    const queries = createAchievementQueries(persistence);
     const isAnime = identity.mediaType === MediaType.ANIME;
     const statsMemoKey = Symbol(`${identity.mediaType}CompletedStats`);
 

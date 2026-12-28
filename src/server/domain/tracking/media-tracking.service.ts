@@ -29,7 +29,7 @@ const toLoggedMedia = <TMedia extends { id: number; name: string }>(media: TMedi
 
 
 export const createManualBook = async (userId: number, payload: CreateBookPayload) => {
-    const store = await getMediaModule(MediaType.BOOKS).service.prepareManualBook(payload);
+    const store = await getMediaModule(MediaType.BOOKS).mutations.prepareManualBook(payload);
 
     return withTransaction(() => {
         const mediaId = store();
@@ -42,9 +42,7 @@ export const createManualBook = async (userId: number, payload: CreateBookPayloa
 
 export const addMediaToList = ({ userId, mediaType, mediaId, status }: MediaAction & { status?: Status }) => {
     return withTransaction(() => {
-        const mediaService = getMediaModule(mediaType).service;
-
-        const { newState, media, delta, logPayload } = mediaService.addMediaToUserList(userId, mediaId, status);
+        const { newState, media, delta, logPayload } = getMediaModule(mediaType).mutations.addMediaToUserList(userId, mediaId, status);
         statsMutations.updateUserPreComputedStatsWithDelta(userId, mediaType, mediaId, delta);
 
         monthlyActivityMutations.logActivityFromDelta({ userId, mediaType, mediaId, delta, updateType: UpdateType.STATUS });
@@ -63,8 +61,7 @@ export const addMediaToList = ({ userId, mediaType, mediaId, status }: MediaActi
 
 export const updateUserBookCustomDetails = (userId: number, payload: UpdateUserBookDetailsPayload) => {
     return withTransaction(() => {
-        const booksService = getMediaModule(MediaType.BOOKS).service;
-        const { newState, delta } = booksService.updateUserCustomDetails(userId, payload);
+        const { newState, delta } = getMediaModule(MediaType.BOOKS).mutations.updateUserCustomDetails(userId, payload);
         statsMutations.updateUserPreComputedStatsWithDelta(userId, MediaType.BOOKS, payload.mediaId, delta);
 
         return newState;
@@ -81,8 +78,7 @@ export const updateUserMedia = ({ userId, mediaType, mediaId, payload, activityC
             updateHistoryMutations.deleteRecentInitialAdd(userId, mediaType, mediaId);
         }
 
-        const mediaService = getMediaModule(mediaType).service;
-        const { newState, media, delta, logPayload, statusLogPayload } = mediaService.updateUserMediaDetails(userId, mediaId, payload);
+        const { newState, media, delta, logPayload, statusLogPayload } = getMediaModule(mediaType).mutations.updateUserMediaDetails(userId, mediaId, payload);
 
         // A preview request throws before committing, rolling back list and season updates too.
         const correction = monthlyActivityMutations.correctActivityFromDelta({
@@ -153,9 +149,7 @@ export const continueUserMedia = ({ userId, mediaType, mediaId }: MediaAction & 
 
 export const removeMediaFromList = ({ userId, mediaType, mediaId }: MediaAction) => {
     return withTransaction(() => {
-        const mediaService = getMediaModule(mediaType).service;
-
-        const delta = mediaService.removeMediaFromUserList(userId, mediaId);
+        const delta = getMediaModule(mediaType).mutations.removeMediaFromUserList(userId, mediaId);
         updateHistoryMutations.deleteMediaUpdatesForUser(userId, mediaType, mediaId);
         notificationMutations.deleteUserMedia(userId, mediaType, mediaId);
         statsMutations.updateUserPreComputedStatsWithDelta(userId, mediaType, mediaId, delta);

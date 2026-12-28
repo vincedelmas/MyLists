@@ -54,7 +54,7 @@ export const userMediaRouter = {
                 const saved = mediaTrackingService.updateUserMedia({ ...input, userId: currentUser.id });
 
                 const seasons = input.mediaType === MediaType.SERIES || input.mediaType === MediaType.ANIME
-                    ? getMediaModule(input.mediaType).service.getUserSeasons(currentUser.id, input.mediaId)
+                    ? getMediaModule(input.mediaType).reads.getUserSeasons(currentUser.id, input.mediaId)
                     : undefined;
 
                 const unlockedAchievements = await achievementService.evaluateEvent(currentUser.id, {
@@ -91,7 +91,7 @@ export const userMediaRouter = {
         .input(updateUserMediaNotificationsSchema)
         .handler(({ input, context: { currentUser } }) => {
             return getMediaModule(input.mediaType)
-                .service
+                .mutations
                 .updateUserMediaNotifications(currentUser.id, input.mediaId, input.releaseNotificationsEnabled);
         }),
 
@@ -99,8 +99,7 @@ export const userMediaRouter = {
         .input(mediaCoverUpdateSchema)
         .handler(async ({ input, context: { currentUser } }) => {
             const { mediaType } = input;
-            const mediaService = getMediaModule(mediaType).service;
-            const updated = await mediaService.updateUserCustomCover(currentUser.id, input);
+            const updated = await getMediaModule(mediaType).mutations.updateUserCustomCover(currentUser.id, input);
 
             const unlockedAchievements = updated.customCover
                 ? await achievementService.evaluateTriggers(
@@ -128,20 +127,20 @@ export const userMediaRouter = {
     getTagNames: mediaReadProcedure
         .input(mediaTypeSchema)
         .handler(({ input: { mediaType }, context: { currentUser } }) => {
-            return getMediaModule(mediaType).service.getTagNames(currentUser.id);
+            return getMediaModule(mediaType).reads.getTagNames(currentUser.id);
         }),
 
     editTag: mediaWriteProcedure
         .input(editUserTagSchema)
         .handler(async ({ input: { mediaType, mediaId, tag, action }, context: { currentUser } }) => {
-            const mediaService = getMediaModule(mediaType).service;
+            const { reads, mutations } = getMediaModule(mediaType);
 
-            const savedTag = mediaService.editUserTag(currentUser.id, tag, action, mediaId);
+            const savedTag = mutations.editUserTag(currentUser.id, tag, action, mediaId);
             const unlockedAchievements = action === TagAction.ADD || action === TagAction.RENAME
                 ? await achievementService.evaluateTriggers(currentUser.id, "tag")
                 : [];
 
-            return { tag: savedTag, tagNames: mediaService.getTagNames(currentUser.id), unlockedAchievements };
+            return { tag: savedTag, tagNames: reads.getTagNames(currentUser.id), unlockedAchievements };
         }),
 
     updateBookDetails: mediaWriteProcedure
@@ -170,6 +169,6 @@ export const userMediaRouter = {
                 if (!decision.allowed) throw errors.NOT_FOUND();
             }
 
-            return getMediaModule(mediaType).service.getUserSeasons(userId, mediaId);
+            return getMediaModule(mediaType).reads.getUserSeasons(userId, mediaId);
         }),
 };

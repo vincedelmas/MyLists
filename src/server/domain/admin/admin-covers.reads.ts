@@ -13,7 +13,7 @@ export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSea
     const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;
 
     const queries = mediaTypes.map(mt => {
-        const { mediaTable } = getServerMediaDefinition(mt).repository.tables;
+        const { mediaTable } = getServerMediaDefinition(mt).persistence.tables;
 
         return db
             .select({
@@ -85,7 +85,7 @@ export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSea
 
 
 export const hasMissingCover = (mediaType: MediaType, mediaId: number) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     return !!getDbClient()
         .select({ id: mediaTable.id })

@@ -9,17 +9,17 @@ import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 const dbContext = vi.hoisted(() => ({ db: undefined as SQLiteBunDatabase | undefined }));
 vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
 
-const { createMoviesRepository } = await import("./movies/movies.repository");
-const { createGamesRepository } = await import("./games/games.repository");
-const { createMangaRepository } = await import("./manga/manga.repository");
-const { createTvRepository } = await import("./tv/tv.repository");
+const { createMoviesReads } = await import("./movies/movies.reads");
+const { createGamesReads } = await import("./games/games.reads");
+const { createMangaReads } = await import("./manga/manga.reads");
+const { createTvReads } = await import("./tv/tv.reads");
 
-const repositories = {
-    movies: createMoviesRepository(),
-    games: createGamesRepository(),
-    manga: createMangaRepository(),
-    series: createTvRepository(seriesServerDefinition),
-    anime: createTvRepository(animeServerDefinition),
+const mediaReads = {
+    movies: createMoviesReads(),
+    games: createGamesReads(),
+    manga: createMangaReads(),
+    series: createTvReads(seriesServerDefinition),
+    anime: createTvReads(animeServerDefinition),
 };
 
 
@@ -44,7 +44,7 @@ describe("media lock defaults", () => {
         ["books", ", pages", ", 250"],
         ["series", ", duration, total_seasons, total_episodes", ", 45, 1, 10"],
         ["anime", ", duration, total_seasons, total_episodes", ", 24, 1, 12"],
-    ] as const)("defaults imported %s to unlocked", async (kind, columns, values) => {
+    ] as const)("defaults imported %s to unlocked", (kind, columns, values) => {
         // Provider imports omit lock_status. Once stale, these rows must be eligible for refresh.
         sqlite.run(`INSERT INTO ${kind} (id, api_id, name, image_cover, last_api_update${columns})
             VALUES (1, 1, 'Imported title', 'cover.jpg', '2000-01-01 00:00:00'${values}),
@@ -52,7 +52,7 @@ describe("media lock defaults", () => {
         expect(sqlite.query(`SELECT lock_status FROM ${kind} WHERE id = 1`).get()).toEqual({ lock_status: 0 });
         expect(() => sqlite.run(`UPDATE ${kind} SET lock_status = NULL WHERE id = 1`)).toThrow(/NOT NULL/);
         if (kind !== "books") {
-            const candidates = await repositories[kind].getMediaIdsToBeRefreshed([1, 2]);
+            const candidates = mediaReads[kind].getMediaIdsToBeRefreshed([1, 2]);
             expect(candidates).toEqual([1]);
         }
     });

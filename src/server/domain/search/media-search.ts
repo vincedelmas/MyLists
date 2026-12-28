@@ -15,10 +15,8 @@ export const searchBooksWithLocalFallback = async (
         return booksProvider.search(query, page, advancedFilters);
     }
 
-    const [apiResults, dbResults] = await Promise.all([
-        booksProvider.search(query, page, advancedFilters),
-        booksModule.service.searchByName(query),
-    ]);
+    const dbResults = booksModule.reads.searchByName(query);
+    const apiResults = await booksProvider.search(query, page, advancedFilters);
 
     const dbApiIds = new Set(dbResults.map((result) => String(result.id)));
     return {
@@ -41,9 +39,9 @@ export const enrichSearchResultsWithMembership = (userId: number, items: Provide
     const membershipByItem = new Map<string, { mediaId: number; inCurrentUserList: boolean }>();
 
     for (const [mediaType, mediaItems] of itemsByMediaType) {
-        const mediaService = getMediaModule(mediaType).service;
-        const storedMedia = mediaService.findByApiIds(mediaItems.map(({ id }) => id));
-        const userMediaIds = new Set(mediaService.findUserMediaIds(userId, storedMedia.map(({ id }) => id)));
+        const mediaReads = getMediaModule(mediaType).reads;
+        const storedMedia = mediaReads.findByApiIds(mediaItems.map(({ id }) => id));
+        const userMediaIds = new Set(mediaReads.findUserMediaIds(userId, storedMedia.map(({ id }) => id)));
 
         for (const { id, apiId } of storedMedia) {
             membershipByItem.set(`${mediaType}:${apiId}`, {

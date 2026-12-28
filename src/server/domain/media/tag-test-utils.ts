@@ -13,7 +13,7 @@ type TagSeed = {
 
 
 export const seedMediaTags = (db: SQLiteBunDatabase, mediaType: MediaType, rows: TagSeed | TagSeed[]) => {
-    const { listTable, tagTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { listTable, tagTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     for (const { name, userId, mediaId } of Array.isArray(rows) ? rows : [rows]) {
         const tag = db

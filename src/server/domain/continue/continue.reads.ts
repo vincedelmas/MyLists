@@ -4,7 +4,7 @@ import {getDbClient} from "@/server/database/async-storage";
 import type {ContinueSearch} from "@/shared/schemas/media-lists.schema";
 import {and, asc, count, eq, inArray, like, not, or, sql} from "drizzle-orm";
 import type {MediaListRowByType} from "@/server/domain/media/media-list.types";
-import {createMediaSortOrder} from "@/server/domain/media/base/media-sorting.queries";
+import {createMediaSortOrder} from "@/server/domain/media/base/media-sorting.reads";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 
 
@@ -30,7 +30,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
     const counts: Partial<Record<ContinueMediaType, number>> = {};
 
     const candidates = mediaTypes.map(mt => {
-        const { repository: { tables: { listTable, mediaTable }, continuePreviewCondition } } = getServerMediaDefinition(mt);
+        const { persistence: { tables: { listTable, mediaTable }, continuePreviewCondition } } = getServerMediaDefinition(mt);
 
         const titleColumn = listTable.customTitle ?? mediaTable.name;
         const conditions: (ReturnType<typeof eq> | undefined)[] = [eq(listTable.userId, userId), eq(listTable.status, Status.IN_PROGRESS)];
@@ -119,7 +119,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
         const mediaIds = refs.filter(ref => ref.mediaType === mediaType).map(ref => ref.mediaId);
         if (mediaIds.length === 0) return [];
 
-        const { repository: { listQuery, tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
+        const { persistence: { listQuery, tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
 
         const items = getDbClient()
             .select(listQuery.selection)
@@ -146,7 +146,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
 
 
 export const getItem = (userId: number, mediaType: ContinueMediaType, mediaId: number): ContinueItem | null => {
-    const { repository: { listQuery, tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
+    const { persistence: { listQuery, tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
 
     const item = getDbClient()
         .select(listQuery.selection)

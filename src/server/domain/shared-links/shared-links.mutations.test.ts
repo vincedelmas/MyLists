@@ -113,7 +113,7 @@ describe("shared links reads & mutations", () => {
         expect(sharedLinkReads.getOwn(1)).toHaveLength(1);
     });
 
-    it("resolves private tracking, dynamic, and collection links and blocks cross-type or inactive access", async () => {
+    it("resolves private tracking, dynamic, and collection links and blocks cross-type or inactive access", () => {
         const view = dynamicListMutations.create(1, dynamicSpec);
         const movie = dbContext.db.insert(schema.movies).values({
             apiId: 27205,
@@ -140,14 +140,14 @@ describe("shared links reads & mutations", () => {
         const dynamicLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: view.id });
         const collectionLink = sharedLinkMutations.enable(1, { targetKind: "collection", collectionId });
 
-        const trackingRes = await sharedLinkReads.getList(trackingLink.token, {});
+        const trackingRes = sharedLinkReads.getList(trackingLink.token, {});
         expect(trackingRes.kind).toBe("tracking");
         if (trackingRes.kind === "tracking") {
             expect(trackingRes.owner.username).toBe("alice");
             expect(trackingRes.mediaType).toBe(MediaType.GAMES);
         }
 
-        const dynamicRes = await sharedLinkReads.getList(dynamicLink.token, {});
+        const dynamicRes = sharedLinkReads.getList(dynamicLink.token, {});
         expect(dynamicRes.kind).toBe("dynamic");
         if (dynamicRes.kind === "dynamic") {
             expect(dynamicRes.view.spec.title).toBe("Favorite Movies");
@@ -155,7 +155,7 @@ describe("shared links reads & mutations", () => {
             expect(dynamicRes.view).not.toHaveProperty("profilePosition");
         }
 
-        const collectionRes = await sharedLinkReads.getList(collectionLink.token, {
+        const collectionRes = sharedLinkReads.getList(collectionLink.token, {
             mediaFilters: { [MediaType.MOVIES]: { tags: ["private-tag"], tagsMatch: "all" } },
         });
         expect(collectionRes.kind).toBe("collection");
@@ -183,11 +183,11 @@ describe("shared links reads & mutations", () => {
             .run();
 
         expect(sharedLinkReads.getOwn(1).find(link => link.id === trackingLink.id)?.isTargetActive).toBe(false);
-        await expect(sharedLinkReads.getList(trackingLink.token, {})).rejects.toBeInstanceOf(RpcNotFoundError);
+        expect(() => sharedLinkReads.getList(trackingLink.token, {})).toThrow(RpcNotFoundError);
         expect(() => sharedLinkReads.getFilters(trackingLink.token)).toThrow(RpcNotFoundError);
 
         // Unknown tokens return notFound
-        await expect(sharedLinkReads.getList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(RpcNotFoundError);
+        expect(() => sharedLinkReads.getList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).toThrow(RpcNotFoundError);
     });
 
     it("cascades deletion when target collection, dynamic list, or user is deleted", () => {
@@ -215,7 +215,7 @@ describe("shared links reads & mutations", () => {
         expect(findToken(trackingLink.token)).toBeUndefined();
     });
 
-    it("scopes active media types and redacts inactive list rules and tags on shared dynamic lists", async () => {
+    it("scopes active media types and redacts inactive list rules and tags on shared dynamic lists", () => {
         dbContext.db.insert(schema.mediaTags).values([
             { userId: 1, name: "Secret Backlog", mediaType: MediaType.GAMES },
             { userId: 1, name: "Sci-Fi Picks", mediaType: MediaType.MOVIES },
@@ -241,7 +241,7 @@ describe("shared links reads & mutations", () => {
         const mixedLink = sharedLinkMutations.enable(1, { targetKind: "dynamic", dynamicListId: mixedView.id });
 
         // Movies-only dynamic list must not reveal that Games is also active on the private profile
-        const moviesOnlyRes = await sharedLinkReads.getList(moviesOnlyLink.token, {});
+        const moviesOnlyRes = sharedLinkReads.getList(moviesOnlyLink.token, {});
         expect(moviesOnlyRes.kind).toBe("dynamic");
         if (moviesOnlyRes.kind === "dynamic") {
             expect(moviesOnlyRes.activeMediaTypes).toEqual([MediaType.MOVIES]);
@@ -262,7 +262,7 @@ describe("shared links reads & mutations", () => {
             .where(and(eq(schema.userMediaSettings.userId, 1), eq(schema.userMediaSettings.mediaType, MediaType.GAMES)))
             .run();
 
-        const mixedRes = await sharedLinkReads.getList(mixedLink.token, {});
+        const mixedRes = sharedLinkReads.getList(mixedLink.token, {});
         expect(mixedRes.kind).toBe("dynamic");
         if (mixedRes.kind === "dynamic") {
             expect(mixedRes.activeMediaTypes).toEqual([MediaType.MOVIES]);

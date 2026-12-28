@@ -34,7 +34,7 @@ db.transaction(() => {
 
     // Clear titles and their attached details between tests.
     for (const mediaType of Object.values(MediaType)) {
-        const { tables } = getServerMediaDefinition(mediaType).repository;
+        const { tables } = getServerMediaDefinition(mediaType).persistence;
         db.delete(tables.mediaTable).run();
     }
 

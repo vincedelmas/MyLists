@@ -33,16 +33,15 @@ import {
 export const mediaRouter = {
     getDetails: mediaPublicProcedure
         .input(mediaTypeMediaIdSchema)
-        .handler(async ({ input: { mediaType, mediaId }, context: { currentUser } }) => {
-            const mediaService = getMediaModule(mediaType).service;
-            const { media, userMedia, followsData, similarMedia } = await mediaService.getMediaAndUserDetails(currentUser?.id, mediaId);
+        .handler(({ input: { mediaType, mediaId }, context: { currentUser } }) => {
+            const { media, userMedia, followsData, similarMedia } = getMediaModule(mediaType).reads.getMediaAndUserDetails(currentUser?.id, mediaId);
             return { media, userMedia, followsData, similarMedia };
         }),
 
     getCommunityActivity: publicAuthProcedure
         .input(mediaCommunityActivitySchema)
         .handler(({ input: { mediaType, mediaId, search }, context: { currentUser } }) => {
-            return getMediaModule(mediaType).service.getMediaCommunityActivity(toActor(currentUser), mediaId, search);
+            return getMediaModule(mediaType).reads.getMediaCommunityActivity(toActor(currentUser), mediaId, search);
         }),
 
     resolveExternal: mediaWriteProcedure
@@ -55,14 +54,13 @@ export const mediaRouter = {
     getCategoryDetails: publicAuthProcedure
         .input(mediaCategoryDetailsSchema)
         .handler(({ input: { mediaType, category, name, filters }, context: { currentUser } }) => {
-            return getMediaModule(mediaType).service.getMediaCategoryDetails(category, name, filters, currentUser?.id);
+            return getMediaModule(mediaType).reads.getMediaCategoryDetails(category, name, filters, currentUser?.id);
         }),
 
     refreshDetails: authedProcedure
         .input(mediaTypeMediaIdSchema)
         .handler(async ({ input: { mediaType, mediaId }, context: { currentUser }, errors }) => {
             const mediaModule = getMediaModule(mediaType);
-            const mediaService = mediaModule.service;
             const ingestionService = mediaModule.getIngestionService();
             const isManagerOrAbove = hasRequiredRole(toActor(currentUser), RoleType.MANAGER);
 
@@ -70,7 +68,7 @@ export const mediaRouter = {
                 throw errors.BAD_REQUEST({ message: "Unauthorized to refresh book metadata." });
             }
 
-            const media = mediaService.findById(mediaId);
+            const media = mediaModule.reads.findById(mediaId);
             if (!media) {
                 throw errors.BAD_REQUEST({ message: "Media not found, cannot refresh metadata." });
             }
@@ -116,19 +114,19 @@ export const mediaRouter = {
                 throw errors.BAD_REQUEST({ message: "Platform lookup is only available for games ;)." });
             }
 
-            return getMediaModule(MediaType.GAMES).service.getCompatiblePlatforms(mediaId);
+            return getMediaModule(MediaType.GAMES).reads.getCompatiblePlatforms(mediaId);
         }),
 
     getEditableDetails: managerProcedure
         .input(mediaTypeMediaIdSchema)
-        .handler(async ({ input: { mediaType, mediaId } }) => {
-            return await getMediaModule(mediaType).service.getMediaEditableFields(mediaId);
+        .handler(({ input: { mediaType, mediaId } }) => {
+            return getMediaModule(mediaType).reads.getMediaEditableFields(mediaId);
         }),
 
     updateEditableDetails: managerProcedure
         .input(editMediaDetailsSchema)
         .handler(({ input: { mediaType, mediaId, payload } }) => {
-            return getMediaModule(mediaType).service.updateMediaEditableFields(mediaId, payload);
+            return getMediaModule(mediaType).mutations.updateMediaEditableFields(mediaId, payload);
         }),
 
     createBook: mediaWriteProcedure
@@ -170,7 +168,7 @@ export const mediaRouter = {
 
             const mediaTypes = RELEASE_CALENDAR_MEDIA_TYPES.filter(type => activeMediaTypes.has(type));
             const releases = mediaTypes.map(mediaType =>
-                getMediaModule(mediaType).service.getReleaseCalendarMedia(currentUser.id, input),
+                getMediaModule(mediaType).reads.getReleaseCalendarMedia(currentUser.id, input),
             );
 
             return {

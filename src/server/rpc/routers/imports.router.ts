@@ -151,7 +151,7 @@ export const importsRouter = {
             const matcher = getImportMatcher(item.mediaType);
             let outcome;
             try {
-                outcome = await matcher.writeMatched(currentUser.id, { item: item as ImportItemsSelect, mediaId }, resolvedMediaType);
+                outcome = matcher.writeMatched(currentUser.id, { item: item as ImportItemsSelect, mediaId }, resolvedMediaType);
             }
             catch (error) {
                 if (error instanceof z.ZodError) {

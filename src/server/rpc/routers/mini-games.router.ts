@@ -24,7 +24,7 @@ export const miniGamesRouter = {
         getSuggestions: authedProcedure
             .input(querySchema)
             .handler(({ input: { query } }) => {
-                return getMediaModule(MediaType.MOVIES).service.searchMediadleSuggestion(query);
+                return getMediaModule(MediaType.MOVIES).reads.searchMediadleSuggestion(query);
             }),
 
         guess: authedProcedure

@@ -27,7 +27,7 @@ vi.mock("@/server/domain/year-recap/year-recap.reads", () => ({
 }));
 vi.mock("@/server/domain/media/media.registries", () => ({
     getMediaModule: (mediaType: MediaType) => ({
-        service: {
+        reads: {
             findUserMedia: (_userId: number, mediaId: number) =>
                 state.ownedMedia.has(`${mediaType}:${mediaId}`) ? { status: Status.COMPLETED } : null,
         },

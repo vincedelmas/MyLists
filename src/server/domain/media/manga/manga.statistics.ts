@@ -5,7 +5,7 @@ import {mangaServerDefinition, MangaServerDefinition} from "@/server/media-defin
 
 
 export const createMangaStatistics = (definition: MangaServerDefinition = mangaServerDefinition) => {
-    const { mediaTable, listTable } = definition.repository.tables;
+    const { mediaTable, listTable } = definition.persistence.tables;
     const filters = [ne(listTable.status, Status.PLANNED), isNotNull(mediaTable.chapters)];
 
     return defineMediaStatistics({

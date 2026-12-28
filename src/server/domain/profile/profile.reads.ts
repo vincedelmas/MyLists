@@ -63,8 +63,7 @@ const resolveCuratedItems = (tab: HighlightedMediaTab, items: HighlightedMediaRe
     const lookupMap = new Map<string, Omit<HighlightedMediaResolvedItem, "mediaType">>();
 
     for (const [mediaType, mediaIds] of Object.entries(groupedByMediaType)) {
-        const mediaService = getMediaModule(mediaType as MediaType).service;
-        const mediaDetails = mediaService.getMediaDetailsByIds(mediaIds, userId);
+        const mediaDetails = getMediaModule(mediaType as MediaType).reads.getMediaDetailsByIds(mediaIds, userId);
         for (const md of mediaDetails) {
             lookupMap.set(`${mediaType}|${md.id}`, {
                 mediaId: md.id,
@@ -231,8 +230,7 @@ export const resolveHighlightedMedia = (userId: number) => {
             const needsRandomForOverview = (tabConfig.mode === "disabled" && settings.overview.mode === "random");
 
             if (needsRandomForTab || needsRandomForOverview) {
-                const mediaService = getMediaModule(mediaType).service;
-                const favorites = mediaService.getUserFavorites(userId, 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA);
+                const favorites = getMediaModule(mediaType).reads.getUserFavorites(userId, 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA);
                 const mapFavorites = favorites.map((fav) => ({
                     ...fav,
                     mediaType,
@@ -280,7 +278,7 @@ export const searchHighlightedMedia = (userId: number, tab: HighlightedMediaTab,
     const perTypeLimit = tab === "overview" ? Math.max(4, Math.ceil(12 / targetMediaTypes.length)) : 10;
 
     const results = targetMediaTypes.map((mediaType) => {
-        const mediaDetails = getMediaModule(mediaType).service.searchUserListByName(userId, query, perTypeLimit);
+        const mediaDetails = getMediaModule(mediaType).reads.searchUserListByName(userId, query, perTypeLimit);
 
         return mediaDetails.map((media) => ({
             ...media,

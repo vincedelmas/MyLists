@@ -21,16 +21,19 @@ describe("createMediaIngestionService", () => {
             getDetails: vi.fn().mockImplementation(async (apiId) => ({ apiId })),
         } as const;
 
-        const repository = {
-            getMediaIdsToBeRefreshed: vi.fn().mockResolvedValue([110492, 247718]),
+        const reads = {
+            getMediaIdsToBeRefreshed: vi.fn().mockReturnValue([110492, 247718]),
+        };
+        const mutations = {
             updateMediaWithDetails: vi.fn().mockReturnValue(true),
         };
 
         const service = createMediaIngestionService({
             provider,
-            repository: repository as any,
+            reads: reads as any,
+            mutations: mutations as any,
             refreshCandidates: {
-                getCandidateApiIds: repository.getMediaIdsToBeRefreshed,
+                getCandidateApiIds: reads.getMediaIdsToBeRefreshed,
             },
         });
 
@@ -44,7 +47,7 @@ describe("createMediaIngestionService", () => {
             { apiId: 247718, state: "fulfilled", reason: undefined },
         ]);
         expect(transactionMocks.withTransaction).toHaveBeenCalledTimes(2);
-        expect(repository.updateMediaWithDetails).toHaveBeenCalledTimes(2);
+        expect(mutations.updateMediaWithDetails).toHaveBeenCalledTimes(2);
     });
 
     it("opens a transaction only after external store details are prepared", async () => {
@@ -71,8 +74,10 @@ describe("createMediaIngestionService", () => {
             expect(transactionActive).toBe(false);
             return details;
         });
-        const repository = {
-            findByApiId: vi.fn().mockResolvedValue(undefined),
+        const reads = {
+            findByApiId: vi.fn().mockReturnValue(undefined),
+        };
+        const mutations = {
             storeMediaWithDetails: vi.fn().mockImplementation(() => {
                 expect(transactionActive).toBe(true);
                 return 42;
@@ -80,13 +85,14 @@ describe("createMediaIngestionService", () => {
         };
         const service = createMediaIngestionService({
             provider,
-            repository: repository as any,
+            reads: reads as any,
+            mutations: mutations as any,
             enrichers: [enricher],
         });
 
         await expect(service.storeFromExternal(123)).resolves.toBe(42);
         expect(transactionMocks.withTransaction).toHaveBeenCalledOnce();
-        expect(repository.storeMediaWithDetails).toHaveBeenCalledOnce();
+        expect(mutations.storeMediaWithDetails).toHaveBeenCalledOnce();
     });
 
     it("stores only unique missing ids through the provider batch capability", async () => {
@@ -97,24 +103,27 @@ describe("createMediaIngestionService", () => {
                 ["2", { apiId: 2 }],
             ])),
         };
-        const repository = {
+        const reads = {
             findByApiIds: vi.fn().mockReturnValue([{ id: 10, apiId: 1 }]),
+        };
+        const mutations = {
             storeMediaWithDetails: vi.fn().mockReturnValue(20),
         };
         const enricher = vi.fn().mockImplementation(async (details) => ({ ...details, enriched: true }));
         const service = createMediaIngestionService({
             provider,
-            repository: repository as any,
+            reads: reads as any,
+            mutations: mutations as any,
             enrichers: [enricher],
         });
 
         const result = await service.storeBatchFromExternal([1, "1", 2, 3]);
 
-        expect(repository.findByApiIds).toHaveBeenCalledWith(["1", 2, 3]);
+        expect(reads.findByApiIds).toHaveBeenCalledWith(["1", 2, 3]);
         expect(provider.getDetailsBatch).toHaveBeenCalledWith([2, 3]);
         expect(provider.getDetails).not.toHaveBeenCalled();
         expect(enricher).toHaveBeenCalledWith({ apiId: 2 }, { mode: "store", isBulk: true });
-        expect(repository.storeMediaWithDetails).toHaveBeenCalledWith({ apiId: 2, enriched: true });
+        expect(mutations.storeMediaWithDetails).toHaveBeenCalledWith({ apiId: 2, enriched: true });
         expect(transactionMocks.withTransaction).toHaveBeenCalledOnce();
         expect(result).toEqual(new Map([
             ["1", 10],
@@ -132,15 +141,16 @@ describe("createMediaIngestionService", () => {
                 ["3", { apiId: 3 }],
             ])),
         };
-        const repository = {
-            updateMediaWithDetails: vi.fn().mockImplementation(async ({ apiId }) => {
+        const mutations = {
+            updateMediaWithDetails: vi.fn().mockImplementation(({ apiId }) => {
                 if (apiId === 3) throw updateError;
                 return true;
             }),
         };
         const service = createMediaIngestionService({
             provider,
-            repository: repository as any,
+            reads: {} as any,
+            mutations: mutations as any,
             refreshCandidates: {
                 getCandidateApiIds: vi.fn().mockResolvedValue([1, 2, 3]),
             },
@@ -155,7 +165,7 @@ describe("createMediaIngestionService", () => {
         expect(results[1]).toMatchObject({ apiId: 2, state: "rejected" });
         expect(results[1].reason).toMatchObject({ message: "Missing bulk details response" });
         expect(results[2]).toEqual({ apiId: 3, state: "rejected", reason: updateError });
-        expect(repository.updateMediaWithDetails).toHaveBeenCalledTimes(2);
+        expect(mutations.updateMediaWithDetails).toHaveBeenCalledTimes(2);
         expect(transactionMocks.withTransaction).toHaveBeenCalledTimes(2);
     });
 

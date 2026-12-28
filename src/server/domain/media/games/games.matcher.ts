@@ -1,5 +1,6 @@
 import {ApiProviderType, ImportItemStatus, MediaType} from "@/shared/utils/enums";
-import type {GamesService} from "@/server/domain/media/games/games.service";
+import type {GamesReads} from "@/server/domain/media/games/games.reads";
+import type {GamesMutations} from "@/server/domain/media/games/games.mutations";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import type {IgdbGamesProvider} from "@/server/api-providers/igdb-games.provider";
 import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
@@ -30,7 +31,7 @@ const skippedOutcome = (item: ImportItemsSelect, statusReason: string): ImportIt
 
 
 export const createGamesMatcher = (
-    gamesService: GamesService,
+    games: { reads: Pick<GamesReads, "findByApiIds" | "findByNames" | "findBySteamApiIds">; mutations: Pick<GamesMutations, "bulkInsertUserMedia"> },
     gamesProvider: Pick<IgdbGamesProvider, "search" | "findGameIdsBySteamAppIds">,
     gamesIngestion: MediaIngestionService,
 ): MediaMatcher => {
@@ -42,9 +43,9 @@ export const createGamesMatcher = (
                 const { steamAppId: _steamAppId, ...payload } = gamesImportPayloadSchema.parse(item.payload);
                 return { userId: uid, mediaId, ...payload, playtime: payload.playtime ?? 0 };
             },
-            gamesService.bulkInsertUserMedia,
+            games.mutations.bulkInsertUserMedia,
         );
-    }
+    };
 
     async function* runChunked<TItem extends ImportItemsSelect>(
         userId: number,
@@ -69,14 +70,14 @@ export const createGamesMatcher = (
                 continue;
             }
 
-            const outcomes = [...await writeMatches(userId, result.matched), ...result.skipped];
+            const outcomes = [...writeMatches(userId, result.matched), ...result.skipped];
             if (outcomes.length > 0) yield outcomes;
         }
     }
 
     return {
-        async writeMatched(userId, match) {
-            const [outcome] = await writeMatches(userId, [match]);
+        writeMatched(userId, match) {
+            const [outcome] = writeMatches(userId, [match]);
             return outcome;
         },
 
@@ -84,7 +85,7 @@ export const createGamesMatcher = (
             if (items.length === 0) return;
 
             // 1. Local matching: IGDB ID -> Steam App ID -> Name + Date
-            const byApiId = matchInternalByApiId(items, ApiProviderType.IGDB, gamesService);
+            const byApiId = matchInternalByApiId(items, ApiProviderType.IGDB, games.reads);
 
             const steamMatched: MatchedImportItem[] = [];
             let afterSteam = byApiId.unresolved;
@@ -93,7 +94,7 @@ export const createGamesMatcher = (
             if (steamCandidates.length > 0) {
                 const uniqueSteamIds = [...new Set(steamCandidates.map(item => item.payload.steamAppId as string))];
                 const bySteamId = new Map<string, number[]>();
-                for (const row of gamesService.findBySteamApiIds(uniqueSteamIds)) {
+                for (const row of games.reads.findBySteamApiIds(uniqueSteamIds)) {
                     if (!row.steamApiId) continue;
                     const ids = bySteamId.get(row.steamApiId) ?? [];
                     ids.push(row.id);
@@ -109,8 +110,8 @@ export const createGamesMatcher = (
                 afterSteam = next;
             }
 
-            const byName = matchInternalByNameDate(afterSteam, gamesService, ApiProviderType.IGDB);
-            const internalOutcomes = await writeMatches(context.userId, [...byApiId.matched, ...steamMatched, ...byName.matched]);
+            const byName = matchInternalByNameDate(afterSteam, games.reads, ApiProviderType.IGDB);
+            const internalOutcomes = writeMatches(context.userId, [...byApiId.matched, ...steamMatched, ...byName.matched]);
             if (internalOutcomes.length > 0) yield internalOutcomes;
 
             // 2. Partition remaining unresolved items for external resolution
@@ -193,7 +194,7 @@ export const createGamesMatcher = (
                     return { mediaId: await gamesIngestion.storeFromExternal(candidates[0].id, true) };
                 },
             })) {
-                const outcomes = [...await writeMatches(context.userId, batch.matched), ...batch.skipped, ...batch.failed];
+                const outcomes = [...writeMatches(context.userId, batch.matched), ...batch.skipped, ...batch.failed];
                 if (outcomes.length > 0) yield outcomes;
             }
         },

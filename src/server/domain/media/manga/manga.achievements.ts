@@ -11,8 +11,8 @@ const MANGA_STATS_MEMO_KEY = Symbol("mangaCompletedStats");
 
 
 export const createMangaAchievementCatalog = (definition: MangaServerDefinition) => {
-    const { identity, repository } = definition;
-    const queries = createAchievementQueries(repository);
+    const { identity, persistence } = definition;
+    const queries = createAchievementQueries(persistence);
 
     const getCompletedStats = (userId?: number, scope?: AchievementEvaluationScope) => {
         return memoizeEvaluation(scope, MANGA_STATS_MEMO_KEY, () => {

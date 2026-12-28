@@ -3,7 +3,7 @@ import {GameAdvancedSearchOptions, ProviderSearchResults, TrendsMedia} from "@/s
 
 
 export type RefreshCandidateSource = {
-    getCandidateApiIds(): Promise<(number | string)[]>;
+    getCandidateApiIds(): (number | string)[] | Promise<(number | string)[]>;
 };
 
 

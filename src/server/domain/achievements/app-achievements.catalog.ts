@@ -37,7 +37,7 @@ const VETERAN_MIN_UPDATES_PER_YEAR = 12;
 const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
-const REDO_MEDIA_TYPES = ALL_MEDIA_TYPES.filter((mt) => Boolean(getServerMediaDefinition(mt).repository.tables.listTable.redo));
+const REDO_MEDIA_TYPES = ALL_MEDIA_TYPES.filter((mt) => Boolean(getServerMediaDefinition(mt).persistence.tables.listTable.redo));
 
 export const WCF_PHOTO_FINISH_MAX_DAYS = 180;
 
@@ -77,7 +77,7 @@ const buildActiveMediaBranch = (
     branchFilter?: ActiveMediaBranchFilter,
     excludeUserIds?: ReadonlySet<number>,
 ): SQL => {
-    const tables = getServerMediaDefinition(mediaType).repository.tables;
+    const tables = getServerMediaDefinition(mediaType).persistence.tables;
 
     const { mediaTable, listTable } = tables;
     const userClause = buildUserExclusionClause(listTable.userId, userId, excludeUserIds);
@@ -297,7 +297,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         if (mediaTypes.length === 0) return [];
 
         const branches = mediaTypes.map((mt) => {
-            const { mediaTable, listTable } = getServerMediaDefinition(mt).repository.tables;
+            const { mediaTable, listTable } = getServerMediaDefinition(mt).persistence.tables;
 
             const releaseDateExpr = getMediaReleaseDateExpr(mediaTable, listTable);
             const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
@@ -1054,7 +1054,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         const branches = targetTypes.map((mt) => {
             if (mt === MediaType.SERIES || mt === MediaType.ANIME) {
                 const { mediaTable, listTable, seasonStateTable } = (mt === MediaType.SERIES
-                    ? seriesServerDefinition : animeServerDefinition).repository.tables;
+                    ? seriesServerDefinition : animeServerDefinition).persistence.tables;
 
                 const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
@@ -1071,7 +1071,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 `;
             }
 
-            const { mediaTable, listTable } = getServerMediaDefinition(mt).repository.tables;
+            const { mediaTable, listTable } = getServerMediaDefinition(mt).persistence.tables;
 
             const titleExpr = getMediaTitleExpr(mediaTable, listTable);
             const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
@@ -1125,7 +1125,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             if (mt === MediaType.SERIES || mt === MediaType.ANIME) {
                 const { mediaTable, listTable, seasonStateTable, epsPerSeasonTable } = (
                     mt === MediaType.SERIES ? seriesServerDefinition : animeServerDefinition
-                ).repository.tables;
+                ).persistence.tables;
 
                 const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
@@ -1154,7 +1154,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             }
 
             if (mt === MediaType.BOOKS) {
-                const { mediaTable, listTable } = booksServerDefinition.repository.tables;
+                const { mediaTable, listTable } = booksServerDefinition.persistence.tables;
                 const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
@@ -1173,7 +1173,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             }
 
             if (mt === MediaType.MANGA) {
-                const { mediaTable, listTable } = mangaServerDefinition.repository.tables;
+                const { mediaTable, listTable } = mangaServerDefinition.persistence.tables;
                 const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
@@ -1273,7 +1273,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         if (mediaTypes.length === 0) return finishSingleTargetSecret([], userId, scope);
 
         const branches = mediaTypes.map((mt) => {
-            const { mediaTable, listTable, genreTable } = getServerMediaDefinition(mt).repository.tables;
+            const { mediaTable, listTable, genreTable } = getServerMediaDefinition(mt).persistence.tables;
 
             const titleExpr = getMediaTitleExpr(mediaTable, listTable);
             const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;

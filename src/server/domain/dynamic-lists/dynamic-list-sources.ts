@@ -5,7 +5,7 @@ import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import {getMediaCommonFilterConditions, getMediaScopedFilterConditions} from "@/server/domain/media/base/media-filters.queries";
+import {getMediaCommonFilterConditions, getMediaScopedFilterConditions} from "@/server/domain/media/base/media-filters.reads";
 
 
 export const createDynamicListSources = (userId: number, spec: DynamicListSpec, {
@@ -19,7 +19,7 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
     }
 
     return mediaTypes.map(mediaType => {
-        const definition = getServerMediaDefinition(mediaType).repository;
+        const definition = getServerMediaDefinition(mediaType).persistence;
         const { tables: { mediaTable, listTable }, sortColumns } = definition;
 
         const titleColumn = listTable.customTitle ?? mediaTable.name;

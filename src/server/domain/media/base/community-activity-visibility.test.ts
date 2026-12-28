@@ -15,8 +15,7 @@ vi.mock("@/server/database/async-storage", () => ({
 }));
 
 
-const { createTvRepository } = await import("@/server/domain/media/tv/tv.repository");
-const { createTvService } = await import("@/server/domain/media/tv/tv.service");
+const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
 const { animeServerDefinition } = await import("@/server/media-definitions/tv.definition");
 
 
@@ -129,9 +128,9 @@ describe("media community activity visibility", () => {
         ["unrelated manager", toActor({ id: 99, role: RoleType.MANAGER }), [2, 3], 6.5],
         ["private owner", toActor({ id: 4, role: RoleType.USER }), [2, 3, 4], 7],
         ["admin", toActor({ id: 99, role: RoleType.ADMIN }), [2, 3, 4, 5], 7.5],
-    ])("filters rows and aggregates for an %s actor", async (_label, actor, expectedIds, expectedAverage) => {
-        const service = createTvService(createTvRepository(animeServerDefinition), animeServerDefinition);
-        const result = await service.getMediaCommunityActivity(actor, 100, { perPage: 20 });
+    ])("filters rows and aggregates for an %s actor", (_label, actor, expectedIds, expectedAverage) => {
+        const reads = createTvReads(animeServerDefinition);
+        const result = reads.getMediaCommunityActivity(actor, 100, { perPage: 20 });
 
         expect(result.items.map(({ id }) => id)).toEqual(expectedIds);
         expect(result.total).toBe(expectedIds.length);
@@ -139,9 +138,9 @@ describe("media community activity visibility", () => {
         expect(result.stats.averageRating).toBe(expectedAverage);
     });
 
-    it("searches usernames before pagination and filters aggregates", async () => {
-        const service = createTvService(createTvRepository(animeServerDefinition), animeServerDefinition);
-        const result = await service.getMediaCommunityActivity(toActor({ id: 1, role: RoleType.USER }), 100, {
+    it("searches usernames before pagination and filters aggregates", () => {
+        const reads = createTvReads(animeServerDefinition);
+        const result = reads.getMediaCommunityActivity(toActor({ id: 1, role: RoleType.USER }), 100, {
             search: "USER",
             page: 2,
             perPage: 1,
@@ -153,16 +152,16 @@ describe("media community activity visibility", () => {
         expect(result.pages).toBe(3);
         expect(result.stats.averageRating).toBe(7);
 
-        const match = await service.getMediaCommunityActivity(toActor(), 100, { search: "PUBLIC" });
+        const match = reads.getMediaCommunityActivity(toActor(), 100, { search: "PUBLIC" });
         expect(match.items.map(({ id }) => id)).toEqual([2]);
         expect(match.total).toBe(1);
         expect(match.stats.total).toBe(1);
         expect(match.stats.averageRating).toBe(6);
     });
 
-    it("keeps private activity hidden when searching for its username", async () => {
-        const service = createTvService(createTvRepository(animeServerDefinition), animeServerDefinition);
-        const result = await service.getMediaCommunityActivity(toActor({ id: 1, role: RoleType.USER }), 100, {
+    it("keeps private activity hidden when searching for its username", () => {
+        const reads = createTvReads(animeServerDefinition);
+        const result = reads.getMediaCommunityActivity(toActor({ id: 1, role: RoleType.USER }), 100, {
             search: "requested-private",
         });
 

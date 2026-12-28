@@ -33,7 +33,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
     let matcherRegistry: ImportMatcherRegistry;
     let exported: Record<string, any>;
     let externalCall: ReturnType<typeof vi.fn>;
-    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).persistence.tables;
     const drain = () => drainImportJobs(() => processNextJob(matcherRegistry));
 
     beforeEach(() => {
@@ -85,7 +85,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             getExternalProvider: () => provider as any,
             getIngestionService: () => provider as any,
         });
-        [exported] = getMediaModule(mediaType).service.exportMediaList(42);
+        [exported] = getMediaModule(mediaType).reads.exportMediaList(42);
     });
 
     afterEach(() => {
@@ -102,7 +102,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
         const { job: finished } = importReads.getImportJob(43, job.id);
         expect(finished).toMatchObject({ status: ImportJobStatus.COMPLETED, completedCount: 1, existingCount: 1, processedCount: 2 });
 
-        const restored = getMediaModule(mediaType).service.exportMediaList(43);
+        const restored = getMediaModule(mediaType).reads.exportMediaList(43);
         expect(restored).toHaveLength(1);
         expect(restored[0]).toEqual(exported);
         expect(externalCall).not.toHaveBeenCalled();
@@ -113,8 +113,8 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
         expect(importReads.getImportJob(43, secondJob.id).job).toMatchObject({
             status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,
         });
-        expect(getMediaModule(mediaType).service.exportMediaList(43)).toEqual(restored);
-        expect(getMediaModule(mediaType).service.exportMediaList(42)[0]).toEqual(exported);
+        expect(getMediaModule(mediaType).reads.exportMediaList(43)).toEqual(restored);
+        expect(getMediaModule(mediaType).reads.exportMediaList(42)[0]).toEqual(exported);
     });
 
     if (mediaType === MediaType.MOVIES) {
@@ -141,9 +141,9 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             expect(importReads.getImportJob(43, job.id).job).toMatchObject({
                 status: ImportJobStatus.COMPLETED, completedCount: 3, processedCount: 3,
             });
-            expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)).toHaveLength(1);
-            expect(getMediaModule(MediaType.GAMES).service.exportMediaList(43)).toMatchObject([{ externalApiId: "900", playtime: 600, platform: "PC" }]);
-            expect(getMediaModule(MediaType.ANIME).service.exportMediaList(43)).toMatchObject([{
+            expect(getMediaModule(MediaType.MOVIES).reads.exportMediaList(43)).toHaveLength(1);
+            expect(getMediaModule(MediaType.GAMES).reads.exportMediaList(43)).toMatchObject([{ externalApiId: "900", playtime: 600, platform: "PC" }]);
+            expect(getMediaModule(MediaType.ANIME).reads.exportMediaList(43)).toMatchObject([{
                 externalApiId: "1429",
                 firstWatchProgress: 25,
                 seasons: [{ season: 1, redo: 0, rating: 9.5 }],
@@ -221,7 +221,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
                 const job = importMutations.createImportJob(43, toJson([exported]));
                 await drain();
                 expect(importReads.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.COMPLETED);
-                expect(getMediaModule(mediaType).service.exportMediaList(43)).toHaveLength(1);
+                expect(getMediaModule(mediaType).reads.exportMediaList(43)).toHaveLength(1);
                 expect(context.db.select().from(schema.userMediaMonthlyActivity).all()).toEqual(activitiesBefore);
                 expect(context.db.select().from(schema.userMediaUpdate).all()).toEqual(feedBefore);
             }
@@ -253,7 +253,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
                 expect(importReads.getImportJob(job.userId, job.id).job).toMatchObject({
                     status: ImportJobStatus.COMPLETED, completedCount: 1, processedCount: 1,
                 });
-                expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(job.userId)).toHaveLength(1);
+                expect(getMediaModule(MediaType.MOVIES).reads.exportMediaList(job.userId)).toHaveLength(1);
             }
         });
 
@@ -297,7 +297,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             vi.spyOn(importMutations, "applyItemOutcomes").mockImplementationOnce(() => { throw crash; });
             vi.spyOn(importMutations, "markProcessingJobFailed").mockImplementationOnce(() => { throw crash; });
             await expect(drain()).rejects.toBe(crash);
-            expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)).toHaveLength(1);
+            expect(getMediaModule(MediaType.MOVIES).reads.exportMediaList(43)).toHaveLength(1);
             expect(importReads.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.PROCESSING);
 
             importMutations.requeueInterruptedJobs();
@@ -305,7 +305,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             expect(importReads.getImportJob(43, job.id).job).toMatchObject({
                 status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,
             });
-            expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)[0]).toEqual(exported);
+            expect(getMediaModule(MediaType.MOVIES).reads.exportMediaList(43)[0]).toEqual(exported);
         });
     }
 });

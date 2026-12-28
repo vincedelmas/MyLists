@@ -8,12 +8,12 @@ import {dynamicLists, user, userMediaSettings} from "@/server/database/schema";
 import {assertDynamicListTagsOwned} from "./dynamic-list-tags";
 import {createDynamicListSources} from "./dynamic-list-sources";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
-import {getMediaListSelection} from "@/server/domain/media/base/media-list.queries";
+import {getMediaListSelection} from "@/server/domain/media/base/media-list.reads";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
-import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.queries";
+import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.reads";
 
 
 const viewSelection = {
@@ -222,14 +222,14 @@ export const getResults = (userId: number, spec: DynamicListSpec, options: Dynam
 
     for (const mediaType of new Set(rows.map(row => row.mediaType))) {
         const definition = getServerMediaDefinition(mediaType);
-        const { listTable, mediaTable } = definition.repository.tables;
+        const { listTable, mediaTable } = definition.persistence.tables;
 
         const mediaIds = rows.filter(row => row.mediaType === mediaType).map(row => row.mediaId);
 
         // Reuse each media's list projection so progress and rating presentation stay identical
         const selected = db.select({
-            ...getMediaListSelection(definition.repository),
-            providerRating: sql<number | null>`${definition.repository.sortColumns.providerRating ?? sql`NULL`}`,
+            ...getMediaListSelection(definition.persistence),
+            providerRating: sql<number | null>`${definition.persistence.sortColumns.providerRating ?? sql`NULL`}`,
         }).from(listTable)
             .innerJoin(user, eq(listTable.userId, user.id))
             .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
@@ -343,7 +343,7 @@ export const getEditorFilterOptions = (userId: number, selectedTypes: DynamicLis
         allUserTags: true,
         includeActivityYears: true,
         sources: mediaTypes.map(mediaType => {
-            const definition = getServerMediaDefinition(mediaType).repository;
+            const definition = getServerMediaDefinition(mediaType).persistence;
             const { listTable } = definition.tables;
             return {
                 mediaType,

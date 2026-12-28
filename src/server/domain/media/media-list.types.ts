@@ -5,7 +5,7 @@ import type {ServerMediaDefinitionFor} from "@/server/media-definitions/definiti
 
 
 export type MediaListRowByType = {
-    [T in MediaType]: SelectResultFields<ServerMediaDefinitionFor<T>["repository"]["listQuery"]["selection"]>;
+    [T in MediaType]: SelectResultFields<ServerMediaDefinitionFor<T>["persistence"]["listQuery"]["selection"]>;
 };
 
 

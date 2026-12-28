@@ -4,7 +4,8 @@ import {HltbApi, IgdbApi} from "@/server/api-providers/api";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {GameHltbData, shouldCheckGameHltb} from "@/shared/utils/media/hltb";
 import {UpsertGameWithDetails} from "@/server/domain/media/games/games.types";
-import type {GamesRepository} from "@/server/domain/media/games/games.repository";
+import type {GamesReads} from "@/server/domain/media/games/games.reads";
+import type {GamesMutations} from "@/server/domain/media/games/games.mutations";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {igdbTransformer} from "@/server/api-providers/transformers/igdb.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
@@ -73,16 +74,20 @@ export const createIgdbGamesProvider = (igdb: IgdbApi) => {
 export type IgdbGamesProvider = ReturnType<typeof createIgdbGamesProvider>;
 
 
-export const createGamesIngestionService = (hltbClient: HltbApi, repository: GamesRepository, provider: ExternalMediaProvider<UpsertGameWithDetails>) => {
+export const createGamesIngestionService = (
+    hltbClient: HltbApi,
+    reads: GamesReads,
+    mutations: GamesMutations,
+    provider: ExternalMediaProvider<UpsertGameWithDetails>,
+) => {
     const { chunkSize } = gamesServerDefinition.ingestion.refresh;
 
     const ingestion = createMediaIngestionService({
+        reads,
+        mutations,
         provider,
-        repository,
         refreshCandidates: {
-            getCandidateApiIds: () => {
-                return repository.getMediaIdsToBeRefreshed();
-            },
+            getCandidateApiIds: () => reads.getMediaIdsToBeRefreshed(),
         },
         refreshPolicy: {
             chunkSize,
@@ -96,22 +101,22 @@ export const createGamesIngestionService = (hltbClient: HltbApi, repository: Gam
         ...ingestion,
 
         async checkMissingHltb(mediaId: number): Promise<GameHltbData> {
-            const game = repository.findById(mediaId);
+            const game = reads.findById(mediaId);
             if (!game) throw rpcErrors.NOT_FOUND();
 
             const current = pick(game, ["hltbMainTime", "hltbMainAndExtraTime", "hltbTotalCompleteTime", "hltbLastCheckedAt"]);
             if (!shouldCheckGameHltb(current)) return current;
 
             const hltbData = await hltbClient.search(game.name);
-            const latestGame = repository.findById(mediaId)!;
+            const latestGame = reads.findById(mediaId)!;
             if (!shouldCheckGameHltb(latestGame)) {
                 return pick(latestGame, ["hltbMainTime", "hltbMainAndExtraTime", "hltbTotalCompleteTime", "hltbLastCheckedAt"]);
             }
 
             igdbTransformer.addHLTBDataToMainDetails(hltbData, current);
-            repository.updateHltbData(mediaId, current);
+            mutations.updateHltbData(mediaId, current);
 
             return current;
         },
     };
-}
+};

@@ -12,7 +12,7 @@ import {collectionItems, collections, dynamicLists, user, userMediaUpdate} from 
 
 const getMonthlyMediaAdded = (windowStart: string) => {
     return ALL_MEDIA_TYPES.flatMap((mediaType) => {
-        const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+        const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
         const monthExpr = sql<string>`strftime('%Y-%m', ${listTable.addedAt})`;
 
         return getDbClient()
@@ -49,7 +49,7 @@ const getMonthlyActiveMediaUsers = (windowStart: string) => {
             FROM ${userMediaUpdate}
             WHERE ${userMediaUpdate.timestamp} >= ${windowStart}`,
         ...ALL_MEDIA_TYPES.map((mediaType) => {
-            const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+            const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
             return sql`SELECT strftime('%Y-%m', ${listTable.addedAt}) AS month, ${listTable.userId} AS user_id
                 FROM ${listTable}
                 WHERE ${listTable.addedAt} >= ${windowStart}`;

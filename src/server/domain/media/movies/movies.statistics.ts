@@ -6,7 +6,7 @@ import {MovieServerDefinition, moviesServerDefinition} from "@/server/media-defi
 
 
 export const createMoviesStatistics = (definition: MovieServerDefinition = moviesServerDefinition) => {
-    const { mediaTable, listTable } = definition.repository.tables;
+    const { mediaTable, listTable } = definition.persistence.tables;
     const durationFilters = [ne(listTable.status, Status.PLANNED), isNotNull(mediaTable.duration)];
 
     const computeBudgetRevenue = (userId?: number) => {

@@ -78,7 +78,7 @@ export const curatePool = () => {
     const db = getDbClient();
 
     for (const mediaType of WCF_MEDIA_TYPES) {
-        const popularMediaRefs = getMediaModule(mediaType).service.getPopularMediaRefs();
+        const popularMediaRefs = getMediaModule(mediaType).reads.getPopularMediaRefs();
 
         db.delete(whichCameFirstMedia)
             .where(eq(whichCameFirstMedia.mediaType, mediaType))

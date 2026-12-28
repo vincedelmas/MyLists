@@ -1,10 +1,10 @@
 import {lazy} from "@/server/core/lazy";
 import {MediaType} from "@/shared/utils/enums";
-import {createTvModule} from "@/server/domain/media/tv";
-import {createBooksModule} from "@/server/domain/media/books";
-import {createGamesModule} from "@/server/domain/media/games";
-import {createMangaModule} from "@/server/domain/media/manga";
-import {createMoviesModule} from "@/server/domain/media/movies";
+import {createTvModule} from "@/server/domain/media/tv/tv.module";
+import {createBooksModule} from "@/server/domain/media/books/books.module";
+import {createGamesModule} from "@/server/domain/media/games/games.module";
+import {createMangaModule} from "@/server/domain/media/manga/manga.module";
+import {createMoviesModule} from "@/server/domain/media/movies/movies.module";
 import type {MonthlyActivityMediaRef} from "@/shared/types/activity.types";
 import type {MonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";

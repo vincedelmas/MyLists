@@ -5,7 +5,7 @@ import {BookServerDefinition, booksServerDefinition} from "@/server/media-defini
 
 
 export const createBooksStatistics = (definition: BookServerDefinition = booksServerDefinition) => {
-    const { listTable } = definition.repository.tables;
+    const { listTable } = definition.persistence.tables;
     const filters = [ne(listTable.status, Status.PLANNED)];
 
     return defineMediaStatistics({

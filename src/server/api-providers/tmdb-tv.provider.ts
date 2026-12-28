@@ -1,7 +1,8 @@
 import {logger} from "@/server/core/logger";
 import {MalApi, TmdbApi} from "@/server/api-providers/api";
 import {UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";
-import type {TvRepository} from "@/server/domain/media/tv/tv.repository";
+import type {TvReads} from "@/server/domain/media/tv/tv.reads";
+import type {TvMutations} from "@/server/domain/media/tv/tv.mutations";
 import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {createTmdbSearch, TMDB_IDENTITIES} from "@/server/api-providers/tmdb-movies.provider";
@@ -38,11 +39,11 @@ const createAnimeGenresEnricher = (mal: MalApi, maxGenres: number): MediaDetails
 };
 
 
-const createTvRefreshCandidates = (repository: TvRepository, provider: ExternalMediaProvider<UpsertTvWithDetails>) => {
+const createTvRefreshCandidates = (reads: TvReads, provider: ExternalMediaProvider<UpsertTvWithDetails>) => {
     return {
         async getCandidateApiIds() {
             const changedIds = await provider.getChangedIds?.() ?? [];
-            return repository.getMediaIdsToBeRefreshed(changedIds.map(Number));
+            return reads.getMediaIdsToBeRefreshed(changedIds.map(Number));
         },
     };
 };
@@ -95,22 +96,33 @@ export const createTmdbTvProvider = (tmdb: TmdbApi, definition: TvDefinition) =>
 export type TmdbTvProvider = ReturnType<typeof createTmdbTvProvider>;
 
 
-export const createSeriesIngestionService = (repository: TvRepository, provider: ExternalMediaProvider<UpsertTvWithDetails>) => {
+export const createSeriesIngestionService = (
+    reads: TvReads,
+    mutations: TvMutations,
+    provider: ExternalMediaProvider<UpsertTvWithDetails>,
+) => {
     return createMediaIngestionService({
+        reads,
+        mutations,
         provider,
-        repository,
         refreshPolicy: { concurrency: 10 },
-        refreshCandidates: createTvRefreshCandidates(repository, provider),
+        refreshCandidates: createTvRefreshCandidates(reads, provider),
     });
 };
 
 
-export const createAnimeIngestionService = (mal: MalApi, repository: TvRepository, provider: ExternalMediaProvider<UpsertTvWithDetails>) => {
+export const createAnimeIngestionService = (
+    mal: MalApi,
+    reads: TvReads,
+    mutations: TvMutations,
+    provider: ExternalMediaProvider<UpsertTvWithDetails>,
+) => {
     return createMediaIngestionService({
+        reads,
+        mutations,
         provider,
-        repository,
         refreshPolicy: { concurrency: 10 },
-        refreshCandidates: createTvRefreshCandidates(repository, provider),
+        refreshCandidates: createTvRefreshCandidates(reads, provider),
         enrichers: [
             createAnimeGenresEnricher(mal, animeServerDefinition.ingestion.limits.genres),
         ],

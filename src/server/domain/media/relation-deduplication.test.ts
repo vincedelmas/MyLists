@@ -27,11 +27,13 @@ vi.mock("@/server/database/async-storage", () => ({
 }));
 
 
-const { createGamesRepository } = await import("@/server/domain/media/games/games.repository");
-const { createTvRepository } = await import("@/server/domain/media/tv/tv.repository");
-const { createMoviesRepository } = await import("@/server/domain/media/movies/movies.repository");
-const { createBooksRepository } = await import("@/server/domain/media/books/books.repository");
-const { createMangaRepository } = await import("@/server/domain/media/manga/manga.repository");
+const { createGamesReads } = await import("@/server/domain/media/games/games.reads");
+const { createGamesMutations } = await import("@/server/domain/media/games/games.mutations");
+const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
+const { createTvMutations } = await import("@/server/domain/media/tv/tv.mutations");
+const { createMoviesReads } = await import("@/server/domain/media/movies/movies.reads");
+const { createBooksReads } = await import("@/server/domain/media/books/books.reads");
+const { createMangaReads } = await import("@/server/domain/media/manga/manga.reads");
 
 
 describe("media relation deduplication", () => {
@@ -73,26 +75,26 @@ describe("media relation deduplication", () => {
     });
 
     it.each([
-        { name: "games", create: createGamesRepository, id: 6651, fields: ["genres", "companies", "platforms", "collection"] },
-        { name: "series", create: () => createTvRepository(seriesServerDefinition), id: 6358, fields: ["actors", "genres", "networks", "epsPerSeason"] },
-        { name: "anime", create: () => createTvRepository(animeServerDefinition), id: 1, fields: ["actors", "genres", "networks", "epsPerSeason"] },
-        { name: "movies", create: createMoviesRepository, id: 1, fields: ["actors", "genres", "collection"] },
-        { name: "books", create: createBooksRepository, id: 1, fields: ["authors", "genres"] },
-        { name: "manga", create: createMangaRepository, id: 1, fields: ["authors", "genres"] },
-    ])("returns empty relation arrays and no phantom missing record for $name", async ({ create, id, fields }) => {
-        const repository = create();
-        expect(await repository.findAllAssociatedDetails(id))
+        { name: "games", create: createGamesReads, id: 6651, fields: ["genres", "companies", "platforms", "collection"] },
+        { name: "series", create: () => createTvReads(seriesServerDefinition), id: 6358, fields: ["actors", "genres", "networks", "epsPerSeason"] },
+        { name: "anime", create: () => createTvReads(animeServerDefinition), id: 1, fields: ["actors", "genres", "networks", "epsPerSeason"] },
+        { name: "movies", create: createMoviesReads, id: 1, fields: ["actors", "genres", "collection"] },
+        { name: "books", create: createBooksReads, id: 1, fields: ["authors", "genres"] },
+        { name: "manga", create: createMangaReads, id: 1, fields: ["authors", "genres"] },
+    ])("returns empty relation arrays and no phantom missing record for $name", ({ create, id, fields }) => {
+        const reads = create();
+        expect(reads.findAllAssociatedDetails(id))
             .toMatchObject(Object.fromEntries(fields.map(field => [field, []])));
-        expect(await repository.findAllAssociatedDetails(999999)).toBeUndefined();
+        expect(reads.findAllAssociatedDetails(999999)).toBeUndefined();
     });
 
-    it("returns independent TV relations and seasons in numeric order", async () => {
+    it("returns independent TV relations and seasons in numeric order", () => {
         db.insert(seriesActors).values([{ mediaId: 6358, name: "Actor A" }, { mediaId: 6358, name: "Actor B" }]).run();
         db.insert(seriesGenre).values([{ mediaId: 6358, name: "Drama" }, { mediaId: 6358, name: "Comedy" }]).run();
         db.insert(seriesNetwork).values([{ mediaId: 6358, name: "Network A" }, { mediaId: 6358, name: "Network B" }]).run();
         db.insert(seriesEpisodesPerSeason).values([{ mediaId: 6358, season: 2, episodes: 8 }, { mediaId: 6358, season: 1, episodes: 10 }]).run();
 
-        expect(await createTvRepository(seriesServerDefinition).findAllAssociatedDetails(6358)).toMatchObject({
+        expect(createTvReads(seriesServerDefinition).findAllAssociatedDetails(6358)).toMatchObject({
             actors: [{ name: "Actor A" }, { name: "Actor B" }],
             genres: [{ name: "Drama" }, { name: "Comedy" }],
             networks: [{ name: "Network A" }, { name: "Network B" }],
@@ -100,7 +102,7 @@ describe("media relation deduplication", () => {
         });
     });
 
-    it("preserves named relations across books, manga and movies", async () => {
+    it("preserves named relations across books, manga and movies", () => {
         db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Book Author" }).run();
         db.insert(schema.booksGenre).values({ mediaId: 1, name: "Fiction" }).run();
         db.insert(schema.mangaAuthors).values({ mediaId: 1, name: "Manga Author" }).run();
@@ -108,12 +110,12 @@ describe("media relation deduplication", () => {
         db.insert(schema.moviesActors).values({ mediaId: 1, name: "Movie Actor" }).run();
         db.insert(schema.moviesGenre).values({ mediaId: 1, name: "Thriller" }).run();
 
-        expect(await createBooksRepository().findAllAssociatedDetails(1)).toMatchObject({ authors: [{ name: "Book Author" }], genres: [{ name: "Fiction" }] });
-        expect(await createMangaRepository().findAllAssociatedDetails(1)).toMatchObject({ authors: [{ name: "Manga Author" }], genres: [{ name: "Adventure" }] });
-        expect(await createMoviesRepository().findAllAssociatedDetails(1)).toMatchObject({ actors: [{ name: "Movie Actor" }], genres: [{ name: "Thriller" }] });
+        expect(createBooksReads().findAllAssociatedDetails(1)).toMatchObject({ authors: [{ name: "Book Author" }], genres: [{ name: "Fiction" }] });
+        expect(createMangaReads().findAllAssociatedDetails(1)).toMatchObject({ authors: [{ name: "Manga Author" }], genres: [{ name: "Adventure" }] });
+        expect(createMoviesReads().findAllAssociatedDetails(1)).toMatchObject({ actors: [{ name: "Movie Actor" }], genres: [{ name: "Thriller" }] });
     });
 
-    it("keeps game and movie collections scoped, ordered and excluding the current media", async () => {
+    it("keeps game and movie collections scoped, ordered and excluding the current media", () => {
         db.update(games).set({ collectionId: 10 }).where(eq(games.id, 6651)).run();
         db.update(schema.movies).set({ collectionId: 10 }).where(eq(schema.movies.id, 1)).run();
         const related = [
@@ -124,8 +126,8 @@ describe("media relation deduplication", () => {
         db.insert(games).values(related).run();
         db.insert(schema.movies).values(related.map(item => ({ ...item, duration: 90 }))).run();
 
-        const game = await createGamesRepository().findAllAssociatedDetails(6651);
-        const movie = await createMoviesRepository().findAllAssociatedDetails(1);
+        const game = createGamesReads().findAllAssociatedDetails(6651);
+        const movie = createMoviesReads().findAllAssociatedDetails(1);
         for (const details of [game, movie]) {
             expect(details?.collection).toMatchObject([
                 { mediaId: 3, mediaName: "Earlier", mediaCover: expect.stringContaining("earlier.jpg") },
@@ -135,7 +137,8 @@ describe("media relation deduplication", () => {
     });
 
     it("refreshes a game when every relation payload contains duplicates", async () => {
-        const repository = createGamesRepository();
+        const reads = createGamesReads();
+        const mutations = createGamesMutations(reads);
         const duplicateCompany = { name: "Dry Cactus", developer: true, publisher: true };
         const details = {
             mediaData: {
@@ -148,8 +151,8 @@ describe("media relation deduplication", () => {
             genresData: [{ name: "Puzzle" }, { name: "Puzzle" }],
         };
 
-        repository.updateMediaWithDetails(details);
-        repository.storeMediaWithDetails(details);
+        mutations.updateMediaWithDetails(details);
+        mutations.storeMediaWithDetails(details);
 
         await expect(db.select().from(gamesCompanies).where(eq(gamesCompanies.mediaId, 6651)))
             .resolves.toHaveLength(1);
@@ -157,7 +160,7 @@ describe("media relation deduplication", () => {
             .resolves.toHaveLength(1);
         await expect(db.select().from(gamesGenre).where(eq(gamesGenre.mediaId, 6651)))
             .resolves.toHaveLength(1);
-        expect(await repository.findAllAssociatedDetails(6651)).toMatchObject({
+        expect(reads.findAllAssociatedDetails(6651)).toMatchObject({
             companies: [{ name: "Dry Cactus", developer: 1, publisher: 1 }],
             genres: [{ name: "Puzzle" }],
             platforms: [{ name: "PC" }],
@@ -165,7 +168,8 @@ describe("media relation deduplication", () => {
     });
 
     it("refreshes a series when actor and other relation payloads contain duplicates", async () => {
-        const repository = createTvRepository(seriesServerDefinition);
+        const reads = createTvReads(seriesServerDefinition);
+        const mutations = createTvMutations(reads, seriesServerDefinition);
         const details = {
             mediaData: {
                 apiId: 110492,
@@ -184,8 +188,8 @@ describe("media relation deduplication", () => {
             ],
         };
 
-        repository.updateMediaWithDetails(details);
-        repository.storeMediaWithDetails(details);
+        mutations.updateMediaWithDetails(details);
+        mutations.storeMediaWithDetails(details);
 
         await expect(db.select().from(seriesActors).where(eq(seriesActors.mediaId, 6358)))
             .resolves.toHaveLength(1);

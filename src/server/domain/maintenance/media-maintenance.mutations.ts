@@ -8,7 +8,7 @@ import {reconcileBookCurationOnBookRemoval} from "@/server/domain/maintenance/bo
 export const removeMediaByIds = (mediaType: MediaType, mediaIds: number[]) => {
     if (mediaIds.length === 0) return;
 
-    const { mediaTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     if (mediaType === MediaType.BOOKS) {
         reconcileBookCurationOnBookRemoval(mediaIds);

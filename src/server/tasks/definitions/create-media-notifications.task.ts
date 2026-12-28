@@ -10,7 +10,7 @@ export const createMediaNotificationsTask = defineTask({
     handler: async (ctx) => {
         for (const mediaType of RELEASE_NOTIFICATION_MEDIA_TYPES) {
             await ctx.step(`process-${mediaType}`, async () => {
-                const allMediaToNotify = await getMediaModule(mediaType).service.getUpcomingMedia(undefined, true);
+                const allMediaToNotify = getMediaModule(mediaType).reads.getUpcomingMedia(undefined, true);
 
                 ctx.metric(`${mediaType}.found`, allMediaToNotify.length);
                 if (allMediaToNotify.length === 0) {

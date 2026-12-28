@@ -1,6 +1,7 @@
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
-import type {MediaQueries} from "@/server/domain/media/base/media.queries";
+import type {MediaReads} from "@/server/domain/media/base/media.reads";
+import type {MediaMutations} from "@/server/domain/media/base/media.mutations";
 import {
     ExternalMediaProvider,
     IngestionContext,
@@ -15,12 +16,13 @@ export const createMediaIngestionService = <TDetails>(params: {
     provider: ExternalMediaProvider<TDetails>;
     refreshCandidates?: RefreshCandidateSource;
     enrichers?: MediaDetailsEnricher<TDetails>[];
-    repository: Pick<MediaQueries, "findByApiId" | "findByApiIds" | "lockByApiId"> & {
+    reads: Pick<MediaReads, "findByApiId" | "findByApiIds">;
+    mutations: Pick<MediaMutations, "lockByApiId"> & {
         storeMediaWithDetails(details: NoInfer<TDetails>): number;
         updateMediaWithDetails(details: NoInfer<TDetails>): boolean;
     };
 }) => {
-    const { repository, provider, refreshCandidates, refreshPolicy, enrichers = [] } = params;
+    const { reads, mutations, provider, refreshCandidates, refreshPolicy, enrichers = [] } = params;
 
     async function applyEnrichers(details: TDetails, context: IngestionContext) {
         let enriched = details;
@@ -37,17 +39,17 @@ export const createMediaIngestionService = <TDetails>(params: {
         return applyEnrichers(details, context);
     }
 
-    async function storeDetails(details: TDetails) {
-        return withTransaction(() => repository.storeMediaWithDetails(details));
+    function storeDetails(details: TDetails) {
+        return withTransaction(() => mutations.storeMediaWithDetails(details));
     }
 
-    async function updateDetails(details: TDetails) {
-        return withTransaction(() => repository.updateMediaWithDetails(details));
+    function updateDetails(details: TDetails) {
+        return withTransaction(() => mutations.updateMediaWithDetails(details));
     }
 
     async function storePreparedDetails(apiId: number | string, details: TDetails, context: IngestionContext) {
         const enriched = await applyEnrichers(details, context);
-        const mediaId = await storeDetails(enriched);
+        const mediaId = storeDetails(enriched);
         return [String(apiId), mediaId] as const;
     }
 
@@ -65,7 +67,7 @@ export const createMediaIngestionService = <TDetails>(params: {
 
                 try {
                     const enriched = await applyEnrichers(details, { mode: "refresh", isBulk: true });
-                    await updateDetails(enriched);
+                    updateDetails(enriched);
                     yield { apiId, state: "fulfilled" as const, reason: undefined };
                 }
                 catch (reason) {
@@ -87,12 +89,12 @@ export const createMediaIngestionService = <TDetails>(params: {
             for (const apiId of apiIds) {
                 try {
                     const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
-                    await updateDetails(details);
+                    updateDetails(details);
                     yield { apiId, state: "fulfilled" as const, reason: undefined };
                 }
                 catch (reason) {
                     if (reason instanceof RpcNotFoundError) {
-                        repository.lockByApiId(apiId);
+                        mutations.lockByApiId(apiId);
                         continue;
                     }
                     yield { apiId, state: "rejected" as const, reason };
@@ -128,12 +130,12 @@ export const createMediaIngestionService = <TDetails>(params: {
                     try {
                         const details = await fetchAndPrepareDetails(apiId, { mode: "refresh", isBulk: true });
                         if (aborted) return;
-                        await updateDetails(details);
+                        updateDetails(details);
                         ready.push({ apiId, state: "fulfilled", reason: undefined });
                     }
                     catch (reason) {
                         if (reason instanceof RpcNotFoundError) {
-                            repository.lockByApiId(apiId);
+                            mutations.lockByApiId(apiId);
                             continue;
                         }
                         ready.push({ apiId, state: "rejected", reason });
@@ -184,7 +186,7 @@ export const createMediaIngestionService = <TDetails>(params: {
     return {
         async storeFromExternal(apiId: number | string, checkInternalFirst: boolean = true, isBulk = false) {
             if (checkInternalFirst) {
-                const existingMedia = await repository.findByApiId(apiId);
+                const existingMedia = reads.findByApiId(apiId);
                 if (existingMedia) return existingMedia.id;
             }
 
@@ -198,7 +200,7 @@ export const createMediaIngestionService = <TDetails>(params: {
             if (uniqueApiIds.length === 0) return mediaIdByApiId;
 
             if (checkInternalFirst) {
-                const existingMedia = repository.findByApiIds(uniqueApiIds);
+                const existingMedia = reads.findByApiIds(uniqueApiIds);
                 for (const media of existingMedia) {
                     mediaIdByApiId.set(String(media.apiId), media.id);
                 }
@@ -222,7 +224,7 @@ export const createMediaIngestionService = <TDetails>(params: {
 
             for (const apiId of missingApiIds) {
                 const details = await fetchAndPrepareDetails(apiId, { mode: "store", isBulk: true });
-                const mediaId = await storeDetails(details);
+                const mediaId = storeDetails(details);
                 mediaIdByApiId.set(String(apiId), mediaId);
             }
 

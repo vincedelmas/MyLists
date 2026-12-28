@@ -2,8 +2,8 @@ import {getTableColumns, not, notInArray, sql} from "drizzle-orm";
 import type {EpsPerSeasonType} from "@/shared/types/media-common.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
 import {animeImportItemSchema, seriesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
-import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.queries";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.queries";
+import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
+import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
 import {
     ANIME_FALLBACK_DURATION,
     SERIES_FALLBACK_DURATION,
@@ -205,7 +205,7 @@ const animeParts = createTvSharedParts(MediaType.ANIME, animeTables, ANIME_FALLB
 export const animeServerDefinition = defineServerMediaDefinition({
     listImport: { itemSchema: animeImportItemSchema },
     identity: { mediaType: MediaType.ANIME, coverDirectory: "anime-covers" },
-    repository: {
+    persistence: {
         tables: animeTables,
         sortColumns: animeParts.sortColumns,
         popularity: animeParts.popularity,
@@ -232,7 +232,7 @@ const seriesParts = createTvSharedParts(MediaType.SERIES, seriesTables, SERIES_F
 export const seriesServerDefinition = defineServerMediaDefinition({
     listImport: { itemSchema: seriesImportItemSchema },
     identity: { mediaType: MediaType.SERIES, coverDirectory: "series-covers" },
-    repository: {
+    persistence: {
         tables: seriesTables,
         sortColumns: seriesParts.sortColumns,
         popularity: seriesParts.popularity,

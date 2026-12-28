@@ -9,7 +9,7 @@ type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;
 
 
 export const createTvStatistics = (definition: TvDefinition) => {
-    const { mediaTable, listTable } = definition.repository.tables;
+    const { mediaTable, listTable } = definition.persistence.tables;
     const durationFilters = [notInArray(listTable.status, [Status.RANDOM, Status.PLANNED])];
 
     const computeTotalSeasons = (userId?: number) => {

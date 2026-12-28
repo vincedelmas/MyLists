@@ -3,9 +3,9 @@ import {DeltaStats} from "@/shared/types/stats.types";
 import {AnySQLiteColumn} from "drizzle-orm/sqlite-core";
 import {getDbClient} from "@/server/database/async-storage";
 import {Status, UpdateType} from "@/shared/utils/enums";
-import type {MediaQueries} from "@/server/domain/media/base/media.queries";
+import type {MediaReads} from "@/server/domain/media/base/media.reads";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {createMediaListQueries} from "@/server/domain/media/base/media-list.queries";
+import {createMediaListReads} from "@/server/domain/media/base/media-list.reads";
 import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 
 
@@ -17,7 +17,7 @@ type Contributions = {
 
 type CreateMonthlyActivityOptions = {
     definition: AnyServerMediaDefinition;
-    repository: Pick<MediaQueries, "findById" | "findUserMedia">;
+    reads: Pick<MediaReads, "findById" | "findUserMedia">;
 };
 
 
@@ -32,13 +32,13 @@ export type MonthlyActivityMedia = {
 };
 
 
-export const createMediaMonthlyActivity = ({ definition, repository }: CreateMonthlyActivityOptions) => {
+export const createMediaMonthlyActivity = ({ definition, reads }: CreateMonthlyActivityOptions) => {
     const mediaType = definition.identity.mediaType;
     const progressDefinition = getMediaDefinition(mediaType).progress;
 
     const timing = progressDefinition.timing;
-    const listQueries = createMediaListQueries(definition);
-    const mediaTable = definition.repository.tables.mediaTable;
+    const listReads = createMediaListReads(definition);
+    const mediaTable = definition.persistence.tables.mediaTable;
     const durationColumn = "duration" in mediaTable
         ? mediaTable.duration as AnySQLiteColumn<{ data: number; notNull: true }>
         : undefined;
@@ -65,7 +65,7 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
         progressFromDelta,
 
         getMediaByIds(mediaIds: number[], userId?: number): MonthlyActivityMedia[] {
-            const { listTable, mediaTable } = definition.repository.tables;
+            const { listTable, mediaTable } = definition.persistence.tables;
 
             const uniqueMediaIds = [...new Set(mediaIds)];
             if (uniqueMediaIds.length === 0) return [];
@@ -117,8 +117,7 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
         },
 
         hasUserMedia(userId: number, mediaId: number) {
-            const [media, userMedia] = [repository.findById(mediaId),
-                repository.findUserMedia(userId, mediaId)];
+            const [media, userMedia] = [reads.findById(mediaId), reads.findUserMedia(userId, mediaId)];
 
             return {
                 mediaExists: !!media,
@@ -127,7 +126,7 @@ export const createMediaMonthlyActivity = ({ definition, repository }: CreateMon
         },
 
         searchUserMedia(userId: number, search: string, limit = 20) {
-            return listQueries.searchUserListByName(userId, search, limit);
+            return listReads.searchUserListByName(userId, search, limit);
         },
 
         createContribution(delta: DeltaStats, updateType: UpdateType) {

@@ -14,11 +14,11 @@ import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {createMediaBrowseQueryParts} from "@/server/domain/media/base/media-browse.queries";
+import {createMediaBrowseQueryParts} from "@/server/domain/media/base/media-browse.reads";
 import {collectionItems, collectionLikes, collections, user} from "@/server/database/schema";
 import type {CollectionFilterSearch, CommunitySearch} from "@/shared/schemas/collections.schema";
 import {and, asc, count, desc, eq, getTableColumns, isNotNull, isNull, like, max, or, sql, type SQL} from "drizzle-orm";
-import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.queries";
+import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.reads";
 import {
     type Actor,
     collectionPolicy,
@@ -54,7 +54,7 @@ const getCollectionFilterMediaIds = (collectionId: number, mediaType: MediaType,
         throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
     }
 
-    const { listTable } = getServerMediaDefinition(mediaType).repository.tables;
+    const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
 
     return getDbClient()
         .select({ mediaId: collectionItems.mediaId })
@@ -130,7 +130,7 @@ const getMediaLookup = (items: CollectionItemInput[], viewerId?: number) => {
 
     const mediaLookup = new Map<string, MediaInfo>();
     for (const [mediaType, ids] of idsByType) {
-        const mediaDetails = getMediaModule(mediaType).service.getMediaDetailsByIds([...ids], viewerId);
+        const mediaDetails = getMediaModule(mediaType).reads.getMediaDetailsByIds([...ids], viewerId);
         for (const media of mediaDetails) {
             mediaLookup.set(toItemKey({ mediaType, mediaId: media.id }), media);
         }
@@ -236,7 +236,7 @@ export const getPaginatedItems = (collectionId: number, mediaTypes: MediaType[],
     const db = getDbClient();
     const queries = selectedTypes.map(mediaType => {
         const definition = getServerMediaDefinition(mediaType);
-        const { mediaTable, listTable } = definition.repository.tables;
+        const { mediaTable, listTable } = definition.persistence.tables;
         const browse = createMediaBrowseQueryParts(definition, filters, viewerId);
 
         return db
@@ -247,7 +247,7 @@ export const getPaginatedItems = (collectionId: number, mediaTypes: MediaType[],
                 inUserList: browse.selection.inUserList.as("in_user_list"),
                 releaseDate: browse.selection.releaseDate.as("release_date"),
                 imageCover: sql<string>`COALESCE(${listTable.customCover}, ${mediaTable.imageCover})`.as("image_cover"),
-                sortValue: sql`${sort ? definition.repository.sortColumns[sort.field]! : collectionItems.orderIndex}`.as("sort_value"),
+                sortValue: sql`${sort ? definition.persistence.sortColumns[sort.field]! : collectionItems.orderIndex}`.as("sort_value"),
             })
             .from(collectionItems)
             .innerJoin(mediaTable, eq(mediaTable.id, collectionItems.mediaId))
@@ -359,7 +359,7 @@ export const getFilterOptionsForCollection = (collectionId: number, mediaTypes: 
         includePersonal: viewerId !== undefined && library !== "out",
         sources: mediaTypes.map(mediaType => ({
             mediaType,
-            definition: getServerMediaDefinition(mediaType).repository,
+            definition: getServerMediaDefinition(mediaType).persistence,
             mediaIds: getCollectionFilterMediaIds(collectionId, mediaType, viewerId, library).getSQL(),
         })),
     });
@@ -378,7 +378,7 @@ export const getFilterOptions = (collectionId: number, actor: Actor, library?: M
 
 
 export const searchFiltersForCollection = ({ collectionId, mediaType, field, query, library }: CollectionFilterSearch, viewerId?: number) => {
-    const definition = getServerMediaDefinition(mediaType).repository;
+    const definition = getServerMediaDefinition(mediaType).persistence;
     const mediaIds = getCollectionFilterMediaIds(collectionId, mediaType, viewerId, library).getSQL();
     return searchMediaMetadataFilterOptions(definition, { mediaIds, userId: viewerId }, field, query);
 };

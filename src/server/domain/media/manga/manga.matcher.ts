@@ -1,5 +1,6 @@
 import {ApiProviderType, MediaType, Status} from "@/shared/utils/enums";
-import type {MangaService} from "@/server/domain/media/manga/manga.service";
+import type {MangaReads} from "@/server/domain/media/manga/manga.reads";
+import type {MangaMutations} from "@/server/domain/media/manga/manga.mutations";
 import type {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {createMediaMatcher, filterImportCandidates} from "@/server/domain/imports/media.matcher";
@@ -8,12 +9,13 @@ import {mangaImportPayloadSchema} from "@/server/domain/imports/media-import.sch
 
 
 export const createMangaMatcher = (
-    mangaService: MangaService,
+    manga: { reads: Pick<MangaReads, "findById" | "findByApiIds" | "findByNames">; mutations: Pick<MangaMutations, "bulkInsertUserMedia"> },
     mangaProvider: ExternalMediaProvider<UpsertMangaWithDetails>,
     mangaIngestion: MediaIngestionService,
 ) => createMediaMatcher({
     mediaLabel: "Manga",
-    mediaService: mangaService,
+    reads: manga.reads,
+    mutations: manga.mutations,
     apiProvider: ApiProviderType.MANGA,
     resolveExternal: async (item) => {
         if (item.externalApiSource === ApiProviderType.MANGA && item.externalApiId) {
@@ -33,7 +35,7 @@ export const createMangaMatcher = (
     toRow: (userId, { item, mediaId }) => {
         const payload = mangaImportPayloadSchema.parse(item.payload);
 
-        const media = mangaService.findById(mediaId);
+        const media = manga.reads.findById(mediaId);
         if (!media) throw new Error(`Matched manga media ${mediaId} does not exist`);
 
         let total = payload.total;

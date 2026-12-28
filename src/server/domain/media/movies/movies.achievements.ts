@@ -12,8 +12,8 @@ const MOVIE_TARGET_META_MEMO_KEY = Symbol("movieTargetMeta");
 
 
 export const createMoviesAchievementCatalog = (definition: MovieServerDefinition) => {
-    const { identity, repository } = definition;
-    const queries = createAchievementQueries(repository);
+    const { identity, persistence } = definition;
+    const queries = createAchievementQueries(persistence);
 
     const getTargetMovieMeta = (scope?: AchievementEvaluationScope) => {
         if (scope?.mediaId === undefined) return null;

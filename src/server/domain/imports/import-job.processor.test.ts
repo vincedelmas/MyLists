@@ -6,7 +6,6 @@ import {ImportItemStatus, ImportJobStatus, MediaType, Status} from "@/shared/uti
 const mocks = vi.hoisted(() => ({
     applyItemOutcomes: vi.fn(),
     claimNextQueuedJob: vi.fn(),
-    requeueInterruptedJobs: vi.fn(),
     markProcessingJobFailed: vi.fn(),
     pauseProcessingJob: vi.fn(),
     markItemsProcessing: vi.fn(),
@@ -21,7 +20,6 @@ vi.mock("@/server/domain/imports/import.reads", () => ({
 vi.mock("@/server/domain/imports/import.mutations", () => ({
     applyItemOutcomes: mocks.applyItemOutcomes,
     claimNextQueuedJob: mocks.claimNextQueuedJob,
-    requeueInterruptedJobs: mocks.requeueInterruptedJobs,
     markProcessingJobFailed: mocks.markProcessingJobFailed,
     pauseProcessingJob: mocks.pauseProcessingJob,
     markItemsProcessing: mocks.markItemsProcessing,

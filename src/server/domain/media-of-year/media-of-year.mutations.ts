@@ -2,7 +2,7 @@ import {and, eq} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import {userMediaOfYear} from "@/server/database/schema";
-import * as mediaOfYearReads from "./media-of-year.reads";
+import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as profileReads from "@/server/domain/profile/profile.reads";

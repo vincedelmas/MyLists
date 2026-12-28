@@ -1,4 +1,4 @@
-import {getDbClient} from "@/server/database/async-storage";
+import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {RARITY_MIN_LEVEL} from "@/shared/utils/achievements";
 import {timeRequiredForLevel} from "@/shared/utils/media/level";
 import {and, count, eq, gte, inArray, isNull, notInArray, sql} from "drizzle-orm";
@@ -228,104 +228,106 @@ export const unlockEventAchievement = (userId: number, ach: Achievement, metadat
 
 
 export const calculateAllAchievementsRarity = () => {
-    const db = getDbClient();
-    const minTimeMinutes = timeRequiredForLevel(RARITY_MIN_LEVEL);
+    withTransaction(() => {
+        const db = getDbClient();
+        const minTimeMinutes = timeRequiredForLevel(RARITY_MIN_LEVEL);
 
-    const eligibleGlobalUsers = db
-        .select({ userId: user.id })
-        .from(user)
-        .innerJoin(userMediaSettings, and(
-            eq(userMediaSettings.userId, user.id),
-            eq(userMediaSettings.active, true),
-        ))
-        .where(eq(user.emailVerified, true))
-        .groupBy(user.id)
-        .having(sql`COALESCE(SUM(${userMediaSettings.timeSpent}), 0) >= ${minTimeMinutes}`)
-        .as("eligible_global_users");
+        const eligibleGlobalUsers = db
+            .select({ userId: user.id })
+            .from(user)
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, user.id),
+                eq(userMediaSettings.active, true),
+            ))
+            .where(eq(user.emailVerified, true))
+            .groupBy(user.id)
+            .having(sql`COALESCE(SUM(${userMediaSettings.timeSpent}), 0) >= ${minTimeMinutes}`)
+            .as("eligible_global_users");
 
-    const eligibleGlobalCount = db
-        .select({ count: count() })
-        .from(eligibleGlobalUsers)
-        .get()?.count ?? 0;
+        const eligibleGlobalCount = db
+            .select({ count: count() })
+            .from(eligibleGlobalUsers)
+            .get()?.count ?? 0;
 
-    const eligibleUsersByMedia = new Map(
-        db.select({
-            count: count(),
-            mediaType: userMediaSettings.mediaType,
-        })
-            .from(userMediaSettings)
-            .innerJoin(user, eq(userMediaSettings.userId, user.id))
-            .where(and(
+        const eligibleUsersByMedia = new Map(
+            db.select({
+                count: count(),
+                mediaType: userMediaSettings.mediaType,
+            })
+                .from(userMediaSettings)
+                .innerJoin(user, eq(userMediaSettings.userId, user.id))
+                .where(and(
+                    eq(userMediaSettings.active, true),
+                    gte(userMediaSettings.timeSpent, minTimeMinutes),
+                    eq(user.emailVerified, true),
+                ))
+                .groupBy(userMediaSettings.mediaType)
+                .all()
+                .map((row) => [row.mediaType, row.count]),
+        );
+
+        const unlockedByAchievement = new Map<number, number>();
+
+        const globalCompletedRows = db
+            .select({
+                count: count(),
+                achievementId: userAchievement.achievementId,
+            })
+            .from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .innerJoin(eligibleGlobalUsers, eq(userAchievement.userId, eligibleGlobalUsers.userId))
+            .where(and(eq(userAchievement.completed, true), isNull(achievement.mediaType)))
+            .groupBy(userAchievement.achievementId)
+            .all();
+
+        for (const row of globalCompletedRows) {
+            unlockedByAchievement.set(row.achievementId, row.count);
+        }
+
+        const mediaCompletedRows = db
+            .select({
+                count: count(),
+                achievementId: userAchievement.achievementId,
+            })
+            .from(userAchievement)
+            .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
+            .innerJoin(user, eq(userAchievement.userId, user.id))
+            .innerJoin(userMediaSettings, and(
+                eq(userMediaSettings.userId, userAchievement.userId),
+                eq(userMediaSettings.mediaType, achievement.mediaType),
                 eq(userMediaSettings.active, true),
                 gte(userMediaSettings.timeSpent, minTimeMinutes),
+            ))
+            .where(and(
+                eq(userAchievement.completed, true),
                 eq(user.emailVerified, true),
             ))
-            .groupBy(userMediaSettings.mediaType)
-            .all()
-            .map((row) => [row.mediaType, row.count]),
-    );
+            .groupBy(userAchievement.achievementId)
+            .all();
 
-    const unlockedByAchievement = new Map<number, number>();
+        for (const row of mediaCompletedRows) {
+            unlockedByAchievement.set(row.achievementId, row.count);
+        }
 
-    const globalCompletedRows = db
-        .select({
-            count: count(),
-            achievementId: userAchievement.achievementId,
-        })
-        .from(userAchievement)
-        .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
-        .innerJoin(eligibleGlobalUsers, eq(userAchievement.userId, eligibleGlobalUsers.userId))
-        .where(and(eq(userAchievement.completed, true), isNull(achievement.mediaType)))
-        .groupBy(userAchievement.achievementId)
-        .all();
+        const allAchievements = achievementReads.getAllAchievements();
+        for (const ach of allAchievements) {
+            const eligibleUsers = ach.mediaType
+                ? (eligibleUsersByMedia.get(ach.mediaType) ?? 0)
+                : eligibleGlobalCount;
 
-    for (const row of globalCompletedRows) {
-        unlockedByAchievement.set(row.achievementId, row.count);
-    }
+            const completedCount = unlockedByAchievement.get(ach.id) ?? 0;
+            const nextRarity = eligibleUsers === 0
+                ? null
+                : completedCount === 0
+                    ? 0
+                    : Math.max(0.01, Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2))));
 
-    const mediaCompletedRows = db
-        .select({
-            count: count(),
-            achievementId: userAchievement.achievementId,
-        })
-        .from(userAchievement)
-        .innerJoin(achievement, eq(userAchievement.achievementId, achievement.id))
-        .innerJoin(user, eq(userAchievement.userId, user.id))
-        .innerJoin(userMediaSettings, and(
-            eq(userMediaSettings.userId, userAchievement.userId),
-            eq(userMediaSettings.mediaType, achievement.mediaType),
-            eq(userMediaSettings.active, true),
-            gte(userMediaSettings.timeSpent, minTimeMinutes),
-        ))
-        .where(and(
-            eq(userAchievement.completed, true),
-            eq(user.emailVerified, true),
-        ))
-        .groupBy(userAchievement.achievementId)
-        .all();
+            if (ach.rarity === nextRarity) continue;
 
-    for (const row of mediaCompletedRows) {
-        unlockedByAchievement.set(row.achievementId, row.count);
-    }
-
-    const allAchievements = achievementReads.getAllAchievements();
-    for (const ach of allAchievements) {
-        const eligibleUsers = ach.mediaType
-            ? (eligibleUsersByMedia.get(ach.mediaType) ?? 0)
-            : eligibleGlobalCount;
-
-        const completedCount = unlockedByAchievement.get(ach.id) ?? 0;
-        const nextRarity = eligibleUsers === 0
-            ? null
-            : completedCount === 0
-                ? 0
-                : Math.max(0.01, Math.min(100, Number(((100 * completedCount) / eligibleUsers).toFixed(2))));
-
-        if (ach.rarity === nextRarity) continue;
-
-        db.update(achievement)
-            .set({ rarity: nextRarity })
-            .where(eq(achievement.id, ach.id))
-            .run();
-    }
+            db.update(achievement)
+                .set({ rarity: nextRarity })
+                .where(eq(achievement.id, ach.id))
+                .run();
+        }
+    });
 };

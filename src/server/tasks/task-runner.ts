@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {createTaskContext} from "@/server/tasks/task-context";
 import {TaskResult, TaskStatus, TaskTrigger} from "@/shared/types/tasks.types";
 import {getTask, TaskName, taskRegistry} from "@/server/tasks/registry";
-import {TaskHistoryRepository} from "@/server/tasks/task-history.repository";
+import * as taskHistoryMutations from "@/server/tasks/task-history.mutations";
 
 
 type RunTaskOptions<TName extends TaskName> = {
@@ -36,7 +36,7 @@ export const runTask = async <T extends TaskName>(options: RunTaskOptions<T>) =>
     }
     finally {
         result = finalize(status, errorMessage);
-        await TaskHistoryRepository.saveTaskToDb(result);
+        taskHistoryMutations.saveTaskToDb(result);
     }
 
     if (result.status !== "completed") {

@@ -17,9 +17,6 @@ const defaultMatcherRegistry: ImportMatcherRegistry = {
 };
 
 
-export const requeueInterruptedJobs = () => importMutations.requeueInterruptedJobs();
-
-
 export const processNextJob = async (matcherRegistry: ImportMatcherRegistry = defaultMatcherRegistry) => {
     const job = importMutations.claimNextQueuedJob();
     if (!job) return null;

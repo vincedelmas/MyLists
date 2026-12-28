@@ -1,6 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
-import * as mediadleReads from "./mediadle.reads";
-import * as mediadleMutations from "./mediadle.mutations";
+import * as mediadleReads from "@/server/domain/mediadle/mediadle.reads";
+import * as mediadleMutations from "@/server/domain/mediadle/mediadle.mutations";
 import {withTransaction} from "@/server/database/async-storage";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {pixelateImage} from "@/server/domain/mediadle/image-pixelation";

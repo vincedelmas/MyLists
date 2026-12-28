@@ -1,5 +1,5 @@
 import {uniqueBy} from "@/shared/utils/arrays-objects";
-import * as collectionReads from "./collections.reads";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import {and, count, eq, inArray, sql} from "drizzle-orm";
 import {MediaType, PrivacyType} from "@/shared/utils/enums";

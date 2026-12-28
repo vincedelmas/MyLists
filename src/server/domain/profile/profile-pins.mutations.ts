@@ -1,5 +1,5 @@
 import {and, eq} from "drizzle-orm";
-import * as profilePinReads from "./profile-pins.reads";
+import * as profilePinReads from "@/server/domain/profile/profile-pins.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";
 import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/shared/schemas/media-lists.schema";

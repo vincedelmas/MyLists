@@ -24,7 +24,7 @@ describe("inactive account lifecycle", () => {
     let sqlite: Database;
     let db: SQLiteBunDatabase;
 
-    beforeEach(async () => {
+    beforeEach(() => {
         sqlite = new Database(":memory:");
         db = createDrizzleClient(sqlite);
         dbContext.db = db;

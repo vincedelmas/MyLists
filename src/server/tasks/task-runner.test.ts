@@ -6,12 +6,12 @@ import {runTask} from "@/server/tasks/task-runner";
 
 const { handler, saveTaskToDb } = vi.hoisted(() => ({
     handler: vi.fn<(ctx: TaskContext, input: Record<string, never>) => Promise<void>>(),
-    saveTaskToDb: vi.fn<(data: TaskResult) => Promise<void>>(),
+    saveTaskToDb: vi.fn<(data: TaskResult) => void>(),
 }));
 
 vi.mock("@/server/tasks/registry", () => ({ getTask: () => ({ handler }) }));
-vi.mock("@/server/tasks/task-history.repository", () => ({
-    TaskHistoryRepository: { saveTaskToDb },
+vi.mock("@/server/tasks/task-history.mutations", () => ({
+    saveTaskToDb,
 }));
 vi.mock("@/server/core/logger", () => ({
     logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) },
@@ -26,30 +26,19 @@ describe("runTask", () => {
         vi.resetAllMocks();
     });
 
-    it("waits for the failed task to be saved before rejecting a swallowed step error", async () => {
+    it("saves the failed task before rejecting a swallowed step error", async () => {
         handler.mockImplementation(async (ctx) => {
             await ctx.step("refresh", async () => {
                 throw new Error("Provider unavailable");
             });
         });
 
-        let finishSaving!: () => void;
-        saveTaskToDb.mockImplementation(() => new Promise<void>((resolve) => { finishSaving = resolve; }));
-
-        let settled = false;
-        const execution = runTask(options).finally(() => { settled = true; });
-        const rejection = expect(execution).rejects.toThrow("Provider unavailable");
-
-        await vi.waitFor(() => expect(saveTaskToDb).toHaveBeenCalledOnce());
-        expect(settled).toBe(false);
-        expect(saveTaskToDb).toHaveBeenCalledWith(expect.objectContaining({
+        await expect(runTask(options)).rejects.toThrow("Provider unavailable");
+        expect(saveTaskToDb).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
             status: "failed",
             errorMessage: "Provider unavailable",
             steps: [expect.objectContaining({ name: "refresh", status: "failed" })],
         }));
-
-        finishSaving();
-        await rejection;
     });
 
     it("preserves an unhandled error after saving the failure", async () => {

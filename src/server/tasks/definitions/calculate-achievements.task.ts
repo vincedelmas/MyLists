@@ -4,6 +4,7 @@ import {AchievementCategory} from "@/shared/utils/enums";
 import {getCacheManager} from "@/server/core/cache/cache-manager";
 import {getPlatformStatsCacheKey} from "@/server/core/cache/cache-keys";
 import * as achievementService from "@/server/domain/achievements/achievements.service";
+import * as achievementMutations from "@/server/domain/achievements/achievements.mutations";
 
 
 export const calculateAchievementsTask = defineTask({
@@ -31,7 +32,7 @@ export const calculateAchievementsTask = defineTask({
         }
 
         await ctx.step("calculate-rarity", async () => {
-            achievementService.calculateAllAchievementsRarity();
+            achievementMutations.calculateAllAchievementsRarity();
             await getCacheManager().del(getPlatformStatsCacheKey("overview"));
         });
     },

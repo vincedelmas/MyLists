@@ -20,11 +20,12 @@ vi.mock("@/server/database/db", () => ({
 
 const adminBookCurationReads = await import("@/server/domain/admin/admin-book-curation.reads");
 const adminBookCurationMutations = await import("@/server/domain/admin/admin-book-curation.mutations");
-const { MediaMaintenanceRepository } = await import("@/server/domain/maintenance/media-maintenance.repository");
+const mediaMaintenanceReads = await import("@/server/domain/maintenance/media-maintenance.reads");
+const mediaMaintenanceMutations = await import("@/server/domain/maintenance/media-maintenance.mutations");
 const { withTransaction } = await import("@/server/database/async-storage");
 
 
-describe("MediaMaintenanceRepository", () => {
+describe("media maintenance", () => {
     let sqlite: Database;
     let db: SQLiteBunDatabase;
 
@@ -84,10 +85,10 @@ describe("MediaMaintenanceRepository", () => {
         await db.insert(moviesActors).values({ mediaId: 102, name: "Orphan actor" });
         const tag = db.insert(schema.mediaTags).values({ userId: 42, mediaType: MediaType.MOVIES, name: "Keep" }).returning().get()!;
         db.insert(schema.moviesTags).values({ listId: 1, tagId: tag.id }).run();
-        const orphanIds = MediaMaintenanceRepository.getOrphanedMediaIds(MediaType.MOVIES);
+        const orphanIds = mediaMaintenanceReads.getOrphanedMediaIds(MediaType.MOVIES);
         expect(orphanIds).toEqual([102]);
 
-        withTransaction(() => MediaMaintenanceRepository.removeMediaByIds(MediaType.MOVIES, orphanIds));
+        withTransaction(() => mediaMaintenanceMutations.removeMediaByIds(MediaType.MOVIES, orphanIds));
 
         expect(db.select({ id: movies.id }).from(movies).all()).toEqual([{ id: 100 }, { id: 101 }]);
         expect(db.select().from(moviesActors).all()).toEqual([]);
@@ -107,9 +108,9 @@ describe("MediaMaintenanceRepository", () => {
         db.insert(dailyMediadle).values({ mediaId: 100, mediaType, date }).run();
 
         withTransaction(() => {
-            const orphanIds = MediaMaintenanceRepository.getOrphanedMediaIds(MediaType.MOVIES);
+            const orphanIds = mediaMaintenanceReads.getOrphanedMediaIds(MediaType.MOVIES);
             expect(orphanIds).toEqual(isProtected ? [101] : [100, 101]);
-            MediaMaintenanceRepository.removeMediaByIds(MediaType.MOVIES, orphanIds);
+            mediaMaintenanceMutations.removeMediaByIds(MediaType.MOVIES, orphanIds);
         });
 
         expect(db.select({ id: movies.id }).from(movies).all()).toEqual(isProtected ? [{ id: 100 }] : []);
@@ -122,9 +123,9 @@ describe("MediaMaintenanceRepository", () => {
             { userId: 42, mediaId: 101, status: Status.COMPLETED },
         ]);
 
-        await expect(MediaMaintenanceRepository.getCoverFilenames(MediaType.MOVIES)).resolves.toEqual(["1.jpg", "2.jpg"]);
-        await expect(MediaMaintenanceRepository.getCustomCoverFilenames(MediaType.MOVIES)).resolves.toEqual(["custom.jpg"]);
-        await expect(MediaMaintenanceRepository.getCoverFilenames(MediaType.BOOKS)).resolves.toEqual([]);
+        expect(mediaMaintenanceReads.getCoverFilenames(MediaType.MOVIES)).toEqual(["1.jpg", "2.jpg"]);
+        expect(mediaMaintenanceReads.getCustomCoverFilenames(MediaType.MOVIES)).toEqual(["custom.jpg"]);
+        expect(mediaMaintenanceReads.getCoverFilenames(MediaType.BOOKS)).toEqual([]);
     });
 
     it("keeps the title and its details when deletion fails", () => {
@@ -133,14 +134,14 @@ describe("MediaMaintenanceRepository", () => {
             WHEN OLD.id = 100 BEGIN SELECT RAISE(ABORT, 'deletion failed'); END`);
 
         expect(() => withTransaction(() => {
-            MediaMaintenanceRepository.removeMediaByIds(MediaType.MOVIES, [100]);
+            mediaMaintenanceMutations.removeMediaByIds(MediaType.MOVIES, [100]);
         })).toThrow();
 
         expect(db.select().from(movies).where(eq(movies.id, 100)).get()).toBeDefined();
         expect(db.select().from(moviesActors).all()).toHaveLength(1);
     });
 
-    it("reconciles book curation suggestions when orphan cleanup deletes books", async () => {
+    it("reconciles book curation suggestions when orphan cleanup deletes books", () => {
         db.insert(schema.books).values([
             { id: 1, apiId: "b1", name: "Dune", pages: 412, imageCover: "1.jpg" },
             { id: 2, apiId: "b2", name: "Dune (Orphan)", pages: 420, imageCover: "default.jpg" },
@@ -162,7 +163,7 @@ describe("MediaMaintenanceRepository", () => {
             .get()!.id;
         adminBookCurationMutations.dismissSuggestion(dismissedId);
 
-        withTransaction(() => MediaMaintenanceRepository.removeMediaByIds(MediaType.BOOKS, [2]));
+        withTransaction(() => mediaMaintenanceMutations.removeMediaByIds(MediaType.BOOKS, [2]));
 
         const queue = adminBookCurationReads.getBookCurationInbox({ view: "book-merges" });
         expect(queue).toMatchObject({

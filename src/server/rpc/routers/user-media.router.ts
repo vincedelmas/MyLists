@@ -141,7 +141,7 @@ export const userMediaRouter = {
                 ? await achievementService.evaluateTriggers(currentUser.id, "tag")
                 : [];
 
-            return { tag: savedTag, tagNames: await mediaService.getTagNames(currentUser.id), unlockedAchievements };
+            return { tag: savedTag, tagNames: mediaService.getTagNames(currentUser.id), unlockedAchievements };
         }),
 
     updateBookDetails: mediaWriteProcedure

@@ -234,7 +234,7 @@ export const getList = async (token: string, filters: SharedListSearch) => {
 };
 
 
-export const getFilters = async (token: string) => {
+export const getFilters = (token: string) => {
     const resolved = resolveLink(token);
 
     if (resolved.kind === "tracking") return getMediaModule(resolved.mediaType).service.getListFilters(resolved.owner.id);
@@ -244,7 +244,7 @@ export const getFilters = async (token: string) => {
 };
 
 
-export const searchFilters = async (params: SharedListFilterSearch) => {
+export const searchFilters = (params: SharedListFilterSearch) => {
     const resolved = resolveLink(params.token);
 
     if (resolved.kind === "tracking") {

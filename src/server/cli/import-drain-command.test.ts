@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/server/core/logger", () => ({ logger: mocks.logger }));
 vi.mock("@/server/tasks/task-runner", () => ({ runTask: mocks.runTask }));
 vi.mock("@/server/domain/imports/import-drain", () => ({ drainImportJobs: mocks.drainImportJobs }));
-vi.mock("@/server/domain/imports/import-job.processor", () => ({ requeueInterruptedJobs: mocks.requeueInterruptedJobs }));
+vi.mock("@/server/domain/imports/import.mutations", () => ({ requeueInterruptedJobs: mocks.requeueInterruptedJobs }));
 vi.mock("@/server/domain/achievements/achievements.service", () => ({ evaluateUserAll: mocks.evaluateUserAll }));
 
 

@@ -40,7 +40,7 @@ describe("MoviesStatistics", () => {
         dbContext.db = undefined;
     });
 
-it("computes the pre-computed totals owned by the statistics component", async () => {
+    it("computes the pre-computed totals owned by the statistics component", () => {
         const stats = createMoviesStatistics().computeAllUsersStats()
             .find(({ userId }) => userId === 1);
 

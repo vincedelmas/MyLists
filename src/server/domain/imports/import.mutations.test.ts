@@ -197,6 +197,7 @@ describe("import reads & mutations", () => {
         const beforeJobs = db.select().from(importJobs).all();
         const beforeItems = db.select().from(importItems).all();
         expect(importMutations.deleteQueuedOrTerminalJob(job.id, 42)).toBeNull();
+        expect(() => importMutations.deleteImportJob(999, job.id)).toThrow(RpcNotFoundError);
         expect(() => importMutations.deleteImportJob(42, job.id)).toThrow("already started processing");
 
         expect(db.select().from(importJobs).all()).toEqual(beforeJobs);

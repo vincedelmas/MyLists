@@ -13,7 +13,7 @@ import {createImportMatcherRegistry} from "./import.matchers";
 import {drainImportJobs} from "./import-drain";
 import {formatMyListsJsonExport, MYLISTS_FORMAT_ERROR} from "./mylists-format";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {type ImportMatcherRegistry, processNextJob, requeueInterruptedJobs} from "./import-job.processor";
+import {type ImportMatcherRegistry, processNextJob} from "./import-job.processor";
 
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -193,7 +193,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
                 .toEqual([ImportItemStatus.COMPLETED, ImportItemStatus.QUEUED]);
 
             // Crash recovery must respect the persisted pause.
-            requeueInterruptedJobs();
+            importMutations.requeueInterruptedJobs();
             await expect(processNextJob(matcherRegistry)).resolves.toBeNull();
             context.db.update(schema.importJobs).set({ nextAttemptAt: "2000-01-01 00:00:00" }).where(eq(schema.importJobs.id, paused.id)).run();
             externalCall.mockResolvedValue(100);
@@ -300,7 +300,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
             expect(getMediaModule(MediaType.MOVIES).service.exportMediaList(43)).toHaveLength(1);
             expect(importReads.getImportJob(43, job.id).job.status).toBe(ImportJobStatus.PROCESSING);
 
-            requeueInterruptedJobs();
+            importMutations.requeueInterruptedJobs();
             await drain();
             expect(importReads.getImportJob(43, job.id).job).toMatchObject({
                 status: ImportJobStatus.COMPLETED, completedCount: 0, existingCount: 1, processedCount: 1,

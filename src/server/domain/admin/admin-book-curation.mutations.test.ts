@@ -84,7 +84,7 @@ describe("admin book curation", () => {
         }, sqlite)).rejects.toThrow(/no such table/i);
     });
 
-    it("directly updates book genres and synopses, and logs direct edits", async () => {
+    it("directly updates book genres and synopses, and logs direct edits", () => {
         dbContext.db.insert(schema.booksGenre).values({ mediaId: 10, name: "Classic" }).run();
 
         const updated = adminBookCurationMutations.updateBooksMetadata({
@@ -136,7 +136,7 @@ describe("admin book curation", () => {
         expect(duneFr.synopsis).toBeNull();
     });
 
-    it("stages book merges and author merges, enforces dismiss protection, and reconciles on merge", async () => {
+    it("stages book merges and author merges, enforces dismiss protection, and reconciles on merge", () => {
         dbContext.db.insert(schema.books).values([
             { id: 30, apiId: "work-c", name: "Dune Messiah", pages: 256, imageCover: "default.jpg" },
         ]).run();
@@ -537,7 +537,7 @@ describe("admin book curation", () => {
         });
     });
 
-    it("remaps overlapping book_merge suggestions for merged books", async () => {
+    it("remaps overlapping book_merge suggestions for merged books", () => {
         dbContext.db.insert(schema.books).values([
             { id: 30, apiId: "work-c", name: "Dune (Collector)", pages: 600, imageCover: "default.jpg" },
             { id: 40, apiId: "work-d", name: "Dune (Pocket)", pages: 500, imageCover: "default.jpg" },

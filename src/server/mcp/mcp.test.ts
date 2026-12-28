@@ -5,7 +5,8 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as schema from "@/server/database/schema";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
-import {getMcpAccess, revokeMcpConnection} from "./mcp.repository";
+import * as mcpReads from "./mcp.reads";
+import * as mcpMutations from "./mcp.mutations";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
@@ -50,7 +51,7 @@ describe("MCP live authorization", () => {
     it("intersects token scopes with current consent", () => {
         dbContext.db.update(schema.oauthConsent).set({ scopes: [MCP_READ_SCOPE] }).where(eq(schema.oauthConsent.userId, 1)).run();
 
-        expect(getMcpAccess(claims)).toEqual({ userId: 1, role: "user", username: "user1", scopes: new Set([MCP_READ_SCOPE]) });
+        expect(mcpReads.getMcpAccess(claims)).toEqual({ userId: 1, role: "user", username: "user1", scopes: new Set([MCP_READ_SCOPE]) });
     });
 
     it.each(["expired session", "wrong session owner", "disabled client", "different resource"])("rejects %s", reason => {
@@ -59,7 +60,7 @@ describe("MCP live authorization", () => {
         if (reason === "disabled client") dbContext.db.update(schema.oauthClient).set({ disabled: true }).run();
         if (reason === "different resource") dbContext.db.update(schema.oauthConsent).set({ resources: ["https://other.example.invalid/mcp"] }).run();
 
-        expect(getMcpAccess(claims)).toBeNull();
+        expect(mcpReads.getMcpAccess(claims)).toBeNull();
     });
 
     it("revokes only the chosen grant and prevents old JWTs from reviving after reconnect", () => {
@@ -70,16 +71,16 @@ describe("MCP live authorization", () => {
         }
         vi.spyOn(Date, "now").mockReturnValue(200);
 
-        revokeMcpConnection(1, "assistant");
+        mcpMutations.revokeMcpConnection(1, "assistant");
 
         expect(dbContext.db.select().from(schema.oauthAccessToken).all().map(row => row.token)).toEqual(["token1", "token2"]);
         expect(dbContext.db.select().from(schema.oauthRefreshToken).all().map(row => row.token)).toEqual(["token1", "token2"]);
         expect(dbContext.db.select().from(schema.oauthConsent).all()).toHaveLength(2);
-        expect(getMcpAccess(claims)).toBeNull();
+        expect(mcpReads.getMcpAccess(claims)).toBeNull();
         dbContext.db.insert(schema.oauthConsent).values({ userId: 1, clientId: "assistant", scopes, resources: [MCP_RESOURCE], createdAt: new Date(), updatedAt: new Date() }).run();
-        expect(getMcpAccess(claims)).toBeNull();
-        expect(getMcpAccess({ ...claims, mylistsIssuedAt: 200 })).toBeNull();
-        expect(getMcpAccess({ ...claims, mylistsIssuedAt: 201 })).not.toBeNull();
+        expect(mcpReads.getMcpAccess(claims)).toBeNull();
+        expect(mcpReads.getMcpAccess({ ...claims, mylistsIssuedAt: 200 })).toBeNull();
+        expect(mcpReads.getMcpAccess({ ...claims, mylistsIssuedAt: 201 })).not.toBeNull();
     });
 
     it("invalidates pending authorization codes without deleting another user's or client's codes or account verifications", () => {
@@ -97,7 +98,7 @@ describe("MCP live authorization", () => {
             expiresAt: new Date(Date.now() + 60_000),
         }))).run();
 
-        revokeMcpConnection(1, "assistant");
+        mcpMutations.revokeMcpConnection(1, "assistant");
 
         expect(dbContext.db.select().from(schema.verification).all().map(row => row.identifier))
             .toEqual(["verification2", "verification3", "verification4", "verification5"]);

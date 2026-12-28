@@ -4,7 +4,8 @@ import {withTransaction} from "@/server/database/async-storage";
 import * as wcfMutations from "@/server/domain/which-came-first/wcf.mutations";
 import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
 import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
-import {MediaMaintenanceRepository} from "@/server/domain/maintenance/media-maintenance.repository";
+import * as mediaMaintenanceReads from "@/server/domain/maintenance/media-maintenance.reads";
+import * as mediaMaintenanceMutations from "@/server/domain/maintenance/media-maintenance.mutations";
 
 
 export const removeAllOrphansMediaTask = defineTask({
@@ -17,7 +18,7 @@ export const removeAllOrphansMediaTask = defineTask({
             await ctx.step(`remove-${mediaType}`, async () => {
 
                 withTransaction((_tx) => {
-                    const mediaIdsToRemove = MediaMaintenanceRepository.getOrphanedMediaIds(mediaType);
+                    const mediaIdsToRemove = mediaMaintenanceReads.getOrphanedMediaIds(mediaType);
                     ctx.metric(`${mediaType}.removed`, mediaIdsToRemove.length);
 
                     // Remove in other domains
@@ -26,7 +27,7 @@ export const removeAllOrphansMediaTask = defineTask({
                     wcfMutations.deletePoolMedia(mediaType, mediaIdsToRemove);
 
                     // Remove main media and associated tables: actors, genres, companies, authors...
-                    MediaMaintenanceRepository.removeMediaByIds(mediaType, mediaIdsToRemove);
+                    mediaMaintenanceMutations.removeMediaByIds(mediaType, mediaIdsToRemove);
                 });
             });
         }

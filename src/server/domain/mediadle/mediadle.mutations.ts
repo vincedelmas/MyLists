@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import * as mediadleReads from "./mediadle.reads";
+import * as mediadleReads from "@/server/domain/mediadle/mediadle.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {toDateInputValue} from "@/shared/utils/formatting/date";
 import {and, desc, eq, gte, notInArray, sql} from "drizzle-orm";

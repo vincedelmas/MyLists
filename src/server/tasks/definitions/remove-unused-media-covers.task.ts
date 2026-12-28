@@ -3,7 +3,7 @@ import {serverEnv} from "@/server/env";
 import {MediaType} from "@/shared/utils/enums";
 import {defineTask} from "@/server/tasks/define-task";
 import {runImageCleanupStep} from "@/server/core/images/image-cleanup";
-import {MediaMaintenanceRepository} from "@/server/domain/maintenance/media-maintenance.repository";
+import * as mediaMaintenanceReads from "@/server/domain/maintenance/media-maintenance.reads";
 
 
 export const removeUnusedMediaCoversTask = defineTask({
@@ -23,9 +23,9 @@ export const removeUnusedMediaCoversTask = defineTask({
             dryRun: input.dryRun,
             baseUploadsLocation,
             dirName: `${mediaType}-covers`,
-            getDbFilenames: async () => [
-                ...await MediaMaintenanceRepository.getCoverFilenames(mediaType),
-                ...await MediaMaintenanceRepository.getCustomCoverFilenames(mediaType),
+            getDbFilenames: () => [
+                ...mediaMaintenanceReads.getCoverFilenames(mediaType),
+                ...mediaMaintenanceReads.getCustomCoverFilenames(mediaType),
             ],
         })));
     },

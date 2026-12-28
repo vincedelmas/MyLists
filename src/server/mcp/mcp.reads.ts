@@ -1,7 +1,7 @@
 import {and, asc, eq, gt, sql} from "drizzle-orm";
 import {MCP_RESOURCE} from "@/server/mcp/config";
-import {getDbClient, withTransaction} from "@/server/database/async-storage";
-import {mcpRevocation, oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, session, user, verification} from "@/server/database/schema";
+import {getDbClient} from "@/server/database/async-storage";
+import {mcpRevocation, oauthClient, oauthConsent, session, user} from "@/server/database/schema";
 
 
 // Signature, issuer, audience and expiry are checked by better-auth first
@@ -47,7 +47,7 @@ export const getMcpAccess = (accessTokenClaims: Record<string, unknown>) => {
     ) return null;
 
     const consentedScopes = new Set(grant.scopes);
-    const scopes = new Set(accessTokenClaims.scope.split(" ").filter(scope => consentedScopes.has(scope)));
+    const scopes = new Set(accessTokenClaims.scope.split(" ").filter((scope) => consentedScopes.has(scope)));
 
     return {
         userId,
@@ -89,48 +89,4 @@ export const getMcpConnections = (userId: number) => {
         .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
         .where(eq(oauthConsent.userId, userId))
         .all();
-}
-
-
-export const revokeMcpConnection = (userId: number, clientId: string) => {
-    withTransaction(() => {
-        const db = getDbClient();
-
-        const grant = db
-            .select({ id: oauthConsent.id })
-            .from(oauthConsent)
-            .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
-            .get();
-
-        if (!grant) return;
-
-        const revokedAt = Date.now();
-
-        db.insert(mcpRevocation)
-            .values({ userId, clientId, revokedAt })
-            .onConflictDoUpdate({
-                target: [mcpRevocation.userId, mcpRevocation.clientId],
-                set: { revokedAt },
-            }).run();
-
-        db.delete(oauthAccessToken)
-            .where(and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId)))
-            .run();
-
-        db.delete(oauthRefreshToken)
-            .where(and(eq(oauthRefreshToken.userId, userId), eq(oauthRefreshToken.clientId, clientId)))
-            .run();
-
-        const authorization = sql`CASE WHEN json_valid(${verification.value}) THEN ${verification.value} ELSE '{}' END`;
-        db.delete(verification)
-            .where(and(
-                sql`json_extract(${authorization}, '$.type') = 'authorization_code'`,
-                sql`CAST(json_extract(${authorization}, '$.userId') AS TEXT) = ${String(userId)}`,
-                sql`json_extract(${authorization}, '$.query.client_id') = ${clientId}`,
-            )).run();
-
-        db.delete(oauthConsent)
-            .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
-            .run();
-    });
 };

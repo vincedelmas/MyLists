@@ -69,9 +69,9 @@ const getCatalogIndex = lazy(() => {
 });
 
 
-const invalidateOverviewStatsCache = async (userId: number, cacheManager: Pick<CacheManager, "del"> = getCacheManager()) => {
+const invalidateOverviewStatsCache = async (userId: number, cacheManager?: Pick<CacheManager, "del">) => {
     try {
-        await cacheManager.del(getUserStatsCacheKey(userId, "overview"));
+        await (cacheManager ?? getCacheManager()).del(getUserStatsCacheKey(userId, "overview"));
     }
     catch (err) {
         logger.warn({ err, userId }, "Failed to invalidate user overview stats cache");
@@ -218,11 +218,6 @@ export const calculateCategory = (category: AchievementCategory) => {
     });
 
     return { processed, total: achievements.length };
-};
-
-
-export const calculateAllAchievementsRarity = () => {
-    withTransaction(() => achievementMutations.calculateAllAchievementsRarity());
 };
 
 

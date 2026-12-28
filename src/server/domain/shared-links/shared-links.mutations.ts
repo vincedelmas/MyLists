@@ -1,7 +1,7 @@
 import {and, eq} from "drizzle-orm";
 import {randomBytes} from "node:crypto";
 import {sharedLinks} from "@/server/database/schema";
-import * as sharedLinkReads from "./shared-links.reads";
+import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {SharedLinkTarget} from "@/shared/schemas/shared-links.schema";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";

@@ -1,4 +1,4 @@
-import * as wcfReads from "./wcf.reads";
+import * as wcfReads from "@/server/domain/which-came-first/wcf.reads";
 import {MediaType} from "@/shared/utils/enums";
 import {and, eq, inArray, isNull, sql} from "drizzle-orm";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";

@@ -7,7 +7,7 @@ import * as profileReads from "@/server/domain/profile/profile.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import type {ProviderSearchResults} from "@/shared/types/provider.types";
-import {searchCommandPalette} from "@/server/domain/search/command-palette.repository";
+import * as commandPaletteReads from "@/server/domain/search/command-palette.reads";
 import {authedProcedure, mediaPublicProcedure, publicProcedure} from "@/server/rpc/procedures";
 import {IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY, ONE_DAY_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
 import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/server/domain/search/media-search";
@@ -23,7 +23,7 @@ export const searchRouter = {
             const settings = accountReads.getMinimalUserSettings(currentUser.id);
             const activeMediaTypes = getActiveMediaTypes(settings);
 
-            return searchCommandPalette(currentUser.id, activeMediaTypes, query);
+            return commandPaletteReads.searchCommandPalette(currentUser.id, activeMediaTypes, query);
         }),
 
     gameAdvancedOptions: publicProcedure.handler(() => {

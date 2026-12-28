@@ -8,7 +8,8 @@ import {createRateLimiter} from "@/server/core/cache/rate-limiter";
 import {importJobItemsSchema} from "@/shared/schemas/imports.schema";
 import {getAllTasksMetadata, getTask} from "@/server/tasks/registry";
 import {adminProcedure, adminTokenProcedure} from "@/server/rpc/procedures";
-import {TaskHistoryRepository} from "@/server/tasks/task-history.repository";
+import * as taskHistoryReads from "@/server/tasks/task-history.reads";
+import * as taskHistoryMutations from "@/server/tasks/task-history.mutations";
 import * as adminService from "@/server/domain/admin/admin.service";
 import * as importReads from "@/server/domain/imports/import.reads";
 import * as adminUsersReads from "@/server/domain/admin/admin-users.reads";
@@ -184,13 +185,13 @@ export const adminRouter = {
         }),
 
     getArchivedTasks: adminTokenProcedure.handler(() => {
-        return TaskHistoryRepository.getArchivedTasks();
+        return taskHistoryReads.getArchivedTasks();
     }),
 
     deleteArchivedTask: adminTokenProcedure
         .input(adminDeleteArchivedTaskSchema)
         .handler(({ input: { taskId } }) => {
-            return TaskHistoryRepository.deleteArchivedTask(taskId);
+            return taskHistoryMutations.deleteArchivedTask(taskId);
         }),
 
     getMediaRefreshStats: adminTokenProcedure

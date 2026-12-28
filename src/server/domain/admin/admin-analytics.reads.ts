@@ -6,7 +6,7 @@ import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import type {AdminListsSearch, SearchType} from "@/shared/schemas/admin.schema";
 import {asc, count, countDistinct, desc, eq, gte, like, or, sql} from "drizzle-orm";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {getCollectionMediaTypesSelection} from "@/server/domain/collections/collections.reads";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
 import {collectionItems, collections, dynamicLists, user, userMediaUpdate} from "@/server/database/schema";
 
 
@@ -285,7 +285,7 @@ const getPaginatedCollections = (data: SearchType) => {
                     likeCount: collections.likeCount,
                     createdAt: collections.createdAt,
                     copiedCount: collections.copiedCount,
-                    mediaTypes: getCollectionMediaTypesSelection(),
+                    mediaTypes: collectionReads.getCollectionMediaTypesSelection(),
                     itemsCount: sql<number>`(
                         SELECT COUNT(*)
                         FROM collection_items

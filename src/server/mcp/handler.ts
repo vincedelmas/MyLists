@@ -1,7 +1,7 @@
 import {auth} from "@/server/core/auth/auth";
 import {RoleType} from "@/shared/utils/enums";
 import {requireMcpAuth} from "@better-auth/mcp";
-import {getMcpAccess} from "@/server/mcp/mcp.repository";
+import * as mcpReads from "@/server/mcp/mcp.reads";
 import {createToolContext} from "@/server/mcp/tool-context";
 import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {registerMediaTools} from "@/server/mcp/tools/media-tools";
@@ -13,7 +13,7 @@ import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sd
 
 
 export const handleMcpRequest = requireMcpAuth(auth, async (request, accessTokenClaims) => {
-    const access = getMcpAccess(accessTokenClaims);
+    const access = mcpReads.getMcpAccess(accessTokenClaims);
 
     if (!access || !access.scopes.has(MCP_READ_SCOPE)) {
         return Response.json({

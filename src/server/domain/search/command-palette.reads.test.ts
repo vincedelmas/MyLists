@@ -9,7 +9,7 @@ const dbContext = vi.hoisted(() => ({ db: undefined as any }));
 vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
 vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
 
-const { searchCommandPalette } = await import("./command-palette.repository");
+const commandPaletteReads = await import("./command-palette.reads");
 
 let sqlite: Database;
 
@@ -94,8 +94,8 @@ afterEach(() => {
 });
 
 
-it("searches only the user's tracked active media, collections, dynamic lists, and accepted follows", async () => {
-    const result = await searchCommandPalette(1, [MediaType.MOVIES, MediaType.BOOKS], "dune");
+it("searches only the user's tracked active media, collections, dynamic lists, and accepted follows", () => {
+    const result = commandPaletteReads.searchCommandPalette(1, [MediaType.MOVIES, MediaType.BOOKS], "dune");
 
     expect(result.media.map(item => `${item.mediaType}:${item.name}`)).toEqual([
         "books:Dune Messiah (Edition)",
@@ -108,20 +108,20 @@ it("searches only the user's tracked active media, collections, dynamic lists, a
 });
 
 
-it("matches original titles, respects active media types, and escapes LIKE wildcards", async () => {
-    const byOriginal = await searchCommandPalette(1, [MediaType.MOVIES], "Chihiro");
+it("matches original titles, respects active media types, and escapes LIKE wildcards", () => {
+    const byOriginal = commandPaletteReads.searchCommandPalette(1, [MediaType.MOVIES], "Chihiro");
     expect(byOriginal.media).toHaveLength(1);
     expect(byOriginal.media[0]).toMatchObject({ mediaId: 3, mediaType: MediaType.MOVIES, name: "Spirited Away" });
 
-    const withoutBooks = await searchCommandPalette(1, [MediaType.MOVIES], "dune");
+    const withoutBooks = commandPaletteReads.searchCommandPalette(1, [MediaType.MOVIES], "dune");
     expect(withoutBooks.media.every(item => item.mediaType === MediaType.MOVIES)).toBe(true);
 
-    const wildcard = await searchCommandPalette(1, [MediaType.MOVIES, MediaType.BOOKS], "%");
+    const wildcard = commandPaletteReads.searchCommandPalette(1, [MediaType.MOVIES, MediaType.BOOKS], "%");
     expect(wildcard).toEqual({ media: [], collections: [], dynamicLists: [], follows: [] });
 });
 
 
-it("matches multi-word queries across extra spaces and non-adjacent words", async () => {
+it("matches multi-word queries across extra spaces and non-adjacent words", () => {
     dbContext.db.insert(schema.dynamicLists).values({
         id: 3,
         userId: 1,
@@ -135,9 +135,9 @@ it("matches multi-word queries across extra spaces and non-adjacent words", asyn
         },
     }).run();
 
-    const byExtraSpaces = await searchCommandPalette(1, [MediaType.MOVIES], "all media");
+    const byExtraSpaces = commandPaletteReads.searchCommandPalette(1, [MediaType.MOVIES], "all media");
     expect(byExtraSpaces.dynamicLists).toEqual([{ id: 3, title: "All  Media On Hold" }]);
 
-    const nonAdjacent = await searchCommandPalette(1, [MediaType.MOVIES], "dune two");
+    const nonAdjacent = commandPaletteReads.searchCommandPalette(1, [MediaType.MOVIES], "dune two");
     expect(nonAdjacent.media.map(item => item.name)).toEqual(["Dune: Part Two"]);
 });

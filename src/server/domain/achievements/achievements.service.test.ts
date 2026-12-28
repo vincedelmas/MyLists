@@ -17,6 +17,9 @@ const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatab
 vi.mock("@/server/database/db", () => ({
     get db() { return dbContext.db; },
 }));
+vi.mock("@/server/core/cache/cache-manager", () => ({
+    getCacheManager: () => ({ del: vi.fn() }),
+}));
 
 
 describe("flat achievements & permanent unlocks", () => {
@@ -296,7 +299,7 @@ describe("flat achievements & permanent unlocks", () => {
         for (const category of achievementService.getAllCatalogCategories()) {
             achievementService.calculateCategory(category);
         }
-        achievementService.calculateAllAchievementsRarity();
+        achievementMutations.calculateAllAchievementsRarity();
 
         const pageData = achievementReads.getUserAchievementsPageData(1, 2);
         expect(pageData.summary.totalUnlocked).toBeGreaterThanOrEqual(2);

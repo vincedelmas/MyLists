@@ -25,7 +25,7 @@ const matchAllTokens = (expression: ReturnType<typeof sql> | typeof collections.
 };
 
 
-export const searchCommandPalette = async (userId: number, activeMediaTypes: MediaType[], rawQuery: string) => {
+export const searchCommandPalette = (userId: number, activeMediaTypes: MediaType[], rawQuery: string) => {
     const db = getDbClient();
     const query = rawQuery.trim();
 

@@ -1,5 +1,5 @@
 import {and, eq, sql} from "drizzle-orm";
-import * as profileReads from "./profile.reads";
+import * as profileReads from "@/server/domain/profile/profile.reads";
 import type {MediaType} from "@/shared/utils/enums";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {profileCustom, user, userMediaSettings} from "@/server/database/schema";

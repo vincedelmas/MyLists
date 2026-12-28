@@ -169,12 +169,12 @@ describe("shared links reads & mutations", () => {
         }
 
         // Cross-media-type filter search probing with a Games token must fail with notFound
-        await expect(sharedLinkReads.searchFilters({
+        expect(() => sharedLinkReads.searchFilters({
             token: trackingLink.token,
             mediaType: MediaType.MOVIES,
             field: "directors",
             query: "nolan",
-        })).rejects.toBeInstanceOf(RpcNotFoundError);
+        })).toThrow(RpcNotFoundError);
 
         // Deactivating a previously shared tracking list immediately hides it (publication boundary)
         dbContext.db.update(schema.userMediaSettings)
@@ -184,7 +184,7 @@ describe("shared links reads & mutations", () => {
 
         expect(sharedLinkReads.getOwn(1).find(link => link.id === trackingLink.id)?.isTargetActive).toBe(false);
         await expect(sharedLinkReads.getList(trackingLink.token, {})).rejects.toBeInstanceOf(RpcNotFoundError);
-        await expect(sharedLinkReads.getFilters(trackingLink.token)).rejects.toBeInstanceOf(RpcNotFoundError);
+        expect(() => sharedLinkReads.getFilters(trackingLink.token)).toThrow(RpcNotFoundError);
 
         // Unknown tokens return notFound
         await expect(sharedLinkReads.getList("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {})).rejects.toBeInstanceOf(RpcNotFoundError);
@@ -248,7 +248,7 @@ describe("shared links reads & mutations", () => {
         }
 
         // Probing a media type excluded from the dynamic list returns empty results
-        const excludedSearch = await sharedLinkReads.searchFilters({
+        const excludedSearch = sharedLinkReads.searchFilters({
             token: moviesOnlyLink.token,
             mediaType: MediaType.GAMES,
             field: "companies",

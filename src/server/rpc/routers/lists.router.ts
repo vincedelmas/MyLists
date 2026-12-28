@@ -73,7 +73,7 @@ export const listsRouter = {
 
     searchScopedFilters: publicAuthProcedure
         .input(mediaFilterSearchSchema)
-        .handler(async ({ input: { mediaType, field, query, source }, context: { currentUser, resHeaders }, errors }) => {
+        .handler(({ input: { mediaType, field, query, source }, context: { currentUser, resHeaders }, errors }) => {
             if (source.type === "shared") {
                 applySharedLinkHeaders(resHeaders);
                 return sharedLinkReads.searchFilters({ token: source.token, mediaType, field, query });

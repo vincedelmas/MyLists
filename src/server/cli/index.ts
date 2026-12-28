@@ -2,7 +2,7 @@ import Database from "bun:sqlite";
 
 
 if (process.argv.length === 3 && process.argv[2] === "migrate") {
-    // Keep startup migrations independent of Redis, app container, and drizzle-kit
+    // Keep startup migrations independent of Redis and drizzle-kit
     try {
         const databaseUrl = process.env.DATABASE_URL;
         if (!databaseUrl) {
@@ -23,7 +23,7 @@ if (process.argv.length === 3 && process.argv[2] === "migrate") {
 
 
 if (process.argv.length === 3 && process.argv[2] === "import-drain") {
-    // Keep import system independent of Redis, app container, and drizzle-kit
+    // Keep import system independent of Redis and drizzle-kit
     try {
         const databaseUrl = process.env.DATABASE_URL;
         if (!databaseUrl) {

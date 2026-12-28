@@ -22,7 +22,7 @@ export const createMediaTagQueries = (definition: AnyServerMediaDefinition) => {
     const { identity: { mediaType }, repository: { tables: { listTable, tagTable } } } = definition;
 
     return {
-        async getTagNames(userId: number) {
+        getTagNames(userId: number) {
             return getMediaTagNames(mediaType, userId);
         },
 

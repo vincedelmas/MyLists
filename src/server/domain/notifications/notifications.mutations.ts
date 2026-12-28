@@ -1,5 +1,5 @@
 import {and, eq, inArray, ne} from "drizzle-orm";
-import * as notificationReads from "./notifications.reads";
+import * as notificationReads from "@/server/domain/notifications/notifications.reads";
 import type {NotifTab} from "@/shared/schemas/social.schema";
 import {MediaType, SocialNotifType} from "@/shared/utils/enums";
 import {compareCalendarDates} from "@/shared/utils/formatting/date";

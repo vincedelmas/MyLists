@@ -169,7 +169,7 @@ export const importsRouter = {
                 ? "Matched manually"
                 : "Already in your list";
 
-            const updatedJob = importMutations.commitManualItemResolution({
+            const updatedJob = importMutations.resolveUnresolvedItem({
                 statusReason,
                 jobId: job.id,
                 previousStatus,

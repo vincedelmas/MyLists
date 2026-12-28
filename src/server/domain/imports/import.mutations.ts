@@ -464,59 +464,56 @@ export const resolveUnresolvedItem = (params: {
     previousStatus: typeof ImportItemStatus.SKIPPED | typeof ImportItemStatus.FAILED;
     nextStatus: typeof ImportItemStatus.COMPLETED | typeof ImportItemStatus.EXISTING;
 }) => {
-    const db = getDbClient();
-    const { jobId, itemId, previousStatus, nextStatus, matchedMediaId, resolvedMediaType, statusReason } = params;
+    return withTransaction(() => {
+        const db = getDbClient();
+        const { jobId, itemId, previousStatus, nextStatus, matchedMediaId, resolvedMediaType, statusReason } = params;
 
-    const updatedItem = db
-        .update(importItems)
-        .set({
-            matchedMediaId,
-            status: nextStatus,
-            mediaType: resolvedMediaType,
-            updatedAt: sql`datetime('now')`,
-            statusReason: statusReason.slice(0, 500),
-        })
-        .where(and(
-            eq(importItems.id, itemId),
-            eq(importItems.jobId, jobId),
-            eq(importItems.status, previousStatus),
-        ))
-        .returning({ id: importItems.id })
-        .get();
+        const updatedItem = db
+            .update(importItems)
+            .set({
+                matchedMediaId,
+                status: nextStatus,
+                mediaType: resolvedMediaType,
+                updatedAt: sql`datetime('now')`,
+                statusReason: statusReason.slice(0, 500),
+            })
+            .where(and(
+                eq(importItems.id, itemId),
+                eq(importItems.jobId, jobId),
+                eq(importItems.status, previousStatus),
+            ))
+            .returning({ id: importItems.id })
+            .get();
 
-    if (!updatedItem) return null;
+        if (!updatedItem) return null;
 
-    const existingDelta = nextStatus === ImportItemStatus.EXISTING ? 1 : 0;
-    const failedDelta = previousStatus === ImportItemStatus.FAILED ? -1 : 0;
-    const completedDelta = nextStatus === ImportItemStatus.COMPLETED ? 1 : 0;
-    const skippedDelta = previousStatus === ImportItemStatus.SKIPPED ? -1 : 0;
+        const existingDelta = nextStatus === ImportItemStatus.EXISTING ? 1 : 0;
+        const failedDelta = previousStatus === ImportItemStatus.FAILED ? -1 : 0;
+        const completedDelta = nextStatus === ImportItemStatus.COMPLETED ? 1 : 0;
+        const skippedDelta = previousStatus === ImportItemStatus.SKIPPED ? -1 : 0;
 
-    return db
-        .update(importJobs)
-        .set({
-            updatedAt: sql`datetime('now')`,
-            failedCount: sql`${importJobs.failedCount} + ${failedDelta}`,
-            skippedCount: sql`${importJobs.skippedCount} + ${skippedDelta}`,
-            existingCount: sql`${importJobs.existingCount} + ${existingDelta}`,
-            completedCount: sql`${importJobs.completedCount} + ${completedDelta}`,
-            status: sql`
-                CASE
-                    WHEN ${importJobs.status} = ${ImportJobStatus.COMPLETED_WITH_ERRORS}
-                        AND (${importJobs.failedCount} + ${failedDelta}) = 0
-                        AND (${importJobs.skippedCount} + ${skippedDelta}) = 0
-                    THEN ${ImportJobStatus.COMPLETED}
-                    ELSE ${importJobs.status}
-                END
-            `,
-        })
-        .where(and(eq(importJobs.id, jobId), inArray(importJobs.status, TERMINAL_IMPORT_JOB_STATUSES)))
-        .returning()
-        .get() ?? null;
-};
-
-
-export const commitManualItemResolution = (params: Parameters<typeof resolveUnresolvedItem>[0]) => {
-    return withTransaction(() => resolveUnresolvedItem(params));
+        return db
+            .update(importJobs)
+            .set({
+                updatedAt: sql`datetime('now')`,
+                failedCount: sql`${importJobs.failedCount} + ${failedDelta}`,
+                skippedCount: sql`${importJobs.skippedCount} + ${skippedDelta}`,
+                existingCount: sql`${importJobs.existingCount} + ${existingDelta}`,
+                completedCount: sql`${importJobs.completedCount} + ${completedDelta}`,
+                status: sql`
+                    CASE
+                        WHEN ${importJobs.status} = ${ImportJobStatus.COMPLETED_WITH_ERRORS}
+                            AND (${importJobs.failedCount} + ${failedDelta}) = 0
+                            AND (${importJobs.skippedCount} + ${skippedDelta}) = 0
+                        THEN ${ImportJobStatus.COMPLETED}
+                        ELSE ${importJobs.status}
+                    END
+                `,
+            })
+            .where(and(eq(importJobs.id, jobId), inArray(importJobs.status, TERMINAL_IMPORT_JOB_STATUSES)))
+            .returning()
+            .get() ?? null;
+    });
 };
 
 

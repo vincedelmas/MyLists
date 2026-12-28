@@ -40,7 +40,6 @@ vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
     getSummary: mocks.getSummary,
     getFilterOptions: mocks.getFilters,
     getEditorFilterOptions: mocks.getEditorFilters,
-    searchFilters: vi.fn(),
 }));
 
 

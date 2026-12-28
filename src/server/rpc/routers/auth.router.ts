@@ -7,7 +7,8 @@ import * as accountReads from "@/server/domain/account/account.reads";
 import {getGlobalCapabilities, toActor} from "@/server/authorization";
 import {authedProcedure, publicProcedure} from "@/server/rpc/procedures";
 import * as accountMutations from "@/server/domain/account/account.mutations";
-import {getMcpConnections, revokeMcpConnection} from "@/server/mcp/mcp.repository";
+import * as mcpReads from "@/server/mcp/mcp.reads";
+import * as mcpMutations from "@/server/mcp/mcp.mutations";
 import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
 
@@ -99,13 +100,13 @@ export const authRouter = {
         }),
 
     getConnectedApps: authedProcedure.handler(({ context: { currentUser } }) => {
-        return getMcpConnections(currentUser.id);
+        return mcpReads.getMcpConnections(currentUser.id);
     }),
 
     disconnectApp: authedProcedure
         .input(z.object({ clientId: z.string().min(1) }))
         .handler(({ input, context: { currentUser } }) => {
-            return revokeMcpConnection(currentUser.id, input.clientId);
+            return mcpMutations.revokeMcpConnection(currentUser.id, input.clientId);
         }),
 
     getMcpConsentRequest: authedProcedure

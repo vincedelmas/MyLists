@@ -44,7 +44,7 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
         .getSQL();
 
     return {
-        async getListFilters(userId: number): Promise<BrowseFilterOptions> {
+        getListFilters(userId: number): BrowseFilterOptions {
             return collectStaticMediaFilterOptions({
                 userId,
                 allUserTags: true,
@@ -57,7 +57,7 @@ export const createMediaListQueries = <TDef extends AnyServerMediaDefinition>(se
             });
         },
 
-        async getSearchListFilters(userId: number, query: string, field: MediaMetadataFilterKey) {
+        getSearchListFilters(userId: number, query: string, field: MediaMetadataFilterKey) {
             return searchMediaMetadataFilterOptions(definition, { mediaIds: getUserMediaIdsSql(userId), userId }, field, query);
         },
 

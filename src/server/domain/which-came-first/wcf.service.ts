@@ -1,5 +1,5 @@
-import * as wcfReads from "./wcf.reads";
-import * as wcfMutations from "./wcf.mutations";
+import * as wcfReads from "@/server/domain/which-came-first/wcf.reads";
+import * as wcfMutations from "@/server/domain/which-came-first/wcf.mutations";
 import type {MediaType} from "@/shared/utils/enums";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {withTransaction} from "@/server/database/async-storage";

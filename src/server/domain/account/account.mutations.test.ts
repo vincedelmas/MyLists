@@ -78,6 +78,9 @@ describe("collection likes after account deletion", () => {
         }
 
         expect(dbContext.db.select().from(schema.user).where(eq(schema.user.id, 1)).get()).toBeUndefined();
+        expect(snapshot().lifecycles).toEqual(
+            type === "manual" ? [] : [expect.objectContaining({ id: 1, status: "deleted", warningTokenHash: null })],
+        );
         expect(dbContext.db.select().from(schema.collectionLikes).where(eq(schema.collectionLikes.userId, 1)).all()).toEqual([]);
         expect(likeCounts()).toEqual([
             { id: 10, cached: 2, actual: 2 },

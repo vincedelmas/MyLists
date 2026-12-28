@@ -3,7 +3,7 @@ import {asc, count, desc, like, sql} from "drizzle-orm";
 import {getDbClient} from "@/server/database/async-storage";
 import type {SearchType} from "@/shared/schemas/admin.schema";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
-import {getMcpConnectedUsers} from "@/server/mcp/mcp.repository";
+import * as mcpReads from "@/server/mcp/mcp.reads";
 import {PrivacyType, RatingSystemType} from "@/shared/utils/enums";
 import {paginate, resolveSorting} from "@/server/database/pagination";
 
@@ -105,7 +105,7 @@ const getCumUsersPerMonth = () => {
 
 
 export const getUserOverview = () => {
-    const mcpConnectedUsers = getMcpConnectedUsers();
+    const mcpConnectedUsers = mcpReads.getMcpConnectedUsers();
     const userStats = getUserStats();
     const recentUsers = getActiveUsers(20);
     const usersPerPrivacy = getUsersPerPrivacyValue();

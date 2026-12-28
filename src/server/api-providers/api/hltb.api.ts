@@ -2,7 +2,7 @@ import {lazy} from "@/server/core/lazy";
 import {logger} from "@/server/core/logger";
 import {closest} from "@/shared/utils/levenshtein";
 import {createApiHttpClient} from "@/server/api-providers/api/http.base";
-import {HltbApiResponse, HltbGameEntry} from "@/shared/types/provider.types";
+import type {HltbApiResponse, HltbGameEntry} from "@/server/api-providers/api/provider.types";
 
 
 type HltbAuthData = {

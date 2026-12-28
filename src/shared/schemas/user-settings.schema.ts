@@ -1,20 +1,21 @@
 import * as z from "zod";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
-import {
-    HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
-    HIGHLIGHTED_MEDIA_TABS,
-    type HighlightedMediaTab,
-    PROFILE_MAX_HIGHLIGHTED_MEDIA,
-} from "@/shared/types/profile-custom.types";
 import {mediaCoverUpdateSchema, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
 
 
+export const PROFILE_MAX_HIGHLIGHTED_MEDIA = 6;
+export const HIGHLIGHTED_MEDIA_DEFAULT_TITLE = "Highlighted Media";
+export const HIGHLIGHTED_MEDIA_TABS = ["overview", ...ALL_MEDIA_TYPES] as const;
+
+
+export type HighlightedMediaTab = "overview" | MediaType;
 export type GeneralSettings = z.infer<typeof generalSettingsSchema>;
 export type DeleteAccountForm = z.infer<typeof deleteAccountSchema>;
+export type HighlightedMediaRef = HighlightedMediaTabConfig["items"][number];
+export type HighlightedMediaTabConfig = HighlightedMediaSettings["overview"];
 export type ProfileCustomizationSettings = z.infer<typeof profileCustomizationSettingsSchema>;
 export type HighlightedMediaSettings = Pick<ProfileCustomizationSettings, HighlightedMediaTab>;
-export type HighlightedMediaTabConfig = HighlightedMediaSettings["overview"];
-export type HighlightedMediaRef = HighlightedMediaTabConfig["items"][number];
 
 
 const highlightedTabFieldSchema = z.object({

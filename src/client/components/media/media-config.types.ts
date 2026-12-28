@@ -1,10 +1,10 @@
 import {Tags, type LucideIcon} from "lucide-react";
 import type {ComponentType, ReactNode} from "react";
-import type {ExtractStatsByType} from "@/shared/types/user-stats.types";
+import type {ExtractStatsByType} from "@/client/rpc/types";
 import type {MediaCommunityActivityStats} from "@/shared/types/user-media.types";
 import type {MediaFilterKeyFor} from "@/shared/media-definitions/definition.registry";
 import type {ContinueConfig} from "@/client/components/continue/continue.utils";
-import type {AdvancedSearchFilterDefinition} from "@/shared/types/advanced-search.types";
+import type {AdvancedSearchFilterDefinition} from "@/client/components/search/advanced-search.types";
 import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/shared/utils/enums";
 import type {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/client/rpc/types";

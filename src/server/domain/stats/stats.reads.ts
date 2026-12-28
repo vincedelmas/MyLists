@@ -2,7 +2,7 @@ import {getSqliteClient} from "@/server/database/sqlite";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
 import {getMediaModule} from "@/server/domain/media/media.registries";
-import type {AdvancedMediaStats} from "@/shared/types/user-stats.types";
+import type {AdvancedMediaStats} from "@/server/domain/stats/stats.types";
 import {resolvePagination, resolveSorting} from "@/server/database/pagination";
 import {getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
 import {and, count, eq, inArray, isNull, or, SQL, sql, sum} from "drizzle-orm";

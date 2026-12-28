@@ -1,10 +1,10 @@
 import {MAX_IMPORT_ROWS} from "@/shared/utils/constants";
 import {IMPORT_MEDIA_TYPES} from "@/shared/utils/imports";
-import {ParsedImport, ParsedImportItem} from "@/shared/types/imports.types";
 import {autoTvImportItemSchema} from "@/server/domain/imports/media-import.schemas";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {MYLISTS_FORMAT_ERROR, myListsImportEnvelopeSchema} from "@/server/domain/imports/mylists-format";
+import type {ParsedImport, ParsedImportItem} from "@/server/domain/imports/imports.types";
 import {ApiProviderType, ImportItemStatus, type ImportMediaType} from "@/shared/utils/enums";
+import {MYLISTS_FORMAT_ERROR, myListsImportEnvelopeSchema} from "@/server/domain/imports/mylists-format";
 
 
 const validImportMediaTypes = new Set<string>(IMPORT_MEDIA_TYPES);

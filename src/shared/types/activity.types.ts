@@ -2,7 +2,6 @@ import type {DeltaStats} from "@/shared/types/stats.types";
 import type {ActivitySort} from "@/shared/schemas/activity.schema";
 import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
 import type {ActivityKind, MediaType, UpdateType} from "@/shared/utils/enums";
-import type {HighlightedMediaRef} from "@/shared/schemas/user-settings.schema";
 import type {userMediaMonthlyActivity} from "@/server/database/schema/user.schema";
 import type {MediaCommonFilters, ScopedMediaFilters} from "@/shared/schemas/media-filters.schema";
 
@@ -11,6 +10,7 @@ export type MonthlyActivityOccurrence = Pick<
     typeof userMediaMonthlyActivity.$inferSelect,
     "id" | "hidden" | "redoGained" | "monthBucket" | "hadCompletion" | "lastActivityAt" | "progressGained"
 > & { timeGained: number };
+
 
 export type MonthlyActivityEditor = Omit<MonthlyActivityOccurrence, "monthBucket"> & {
     mediaId: number;
@@ -46,8 +46,6 @@ export type PaginatedMonthlyActivityFilter = Omit<MediaCommonFilters, "activity"
     activityKind?: ActivityKind;
     mediaFilters?: ScopedMediaFilters;
 };
-
-export type MonthlyActivityMediaRef = HighlightedMediaRef;
 
 export type MonthlyActivityChartDatum = {
     month: string;

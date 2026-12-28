@@ -3,7 +3,7 @@ import {lazy} from "@/server/core/lazy";
 import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import type {BookAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {GBooksDetails, GBooksSearchResults, SearchData} from "@/shared/types/provider.types";
+import type {GBooksDetails, GBooksSearchResults, SearchData} from "@/server/api-providers/api/provider.types";
 
 
 const RESULTS_PER_PAGE = 20;

@@ -1,9 +1,9 @@
 import {sql} from "drizzle-orm";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {Status, UpdateType} from "@/shared/utils/enums";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
-import {LogPayload} from "@/shared/types/user-updates.types";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import type {LogPayload} from "@/server/types/user-updates.types";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import type {BooksReads} from "@/server/domain/media/books/books.reads";
 import {books, booksAuthors, booksGenre, booksList} from "@/server/database/schema";

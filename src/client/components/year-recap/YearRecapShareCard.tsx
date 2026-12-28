@@ -1,6 +1,6 @@
 import {useQuery} from "@tanstack/react-query";
 import {toast} from "@/client/components/ui/toast";
-import {YearRecap} from "@/shared/types/year-recap.types";
+import type {YearRecap} from "@/client/rpc/types";
 import {Download, ImageDown, Share2} from "lucide-react";
 import {Button} from "@/client/components/ui/button";
 import {yearRecapImageOptions} from "@/client/rpc/queries";

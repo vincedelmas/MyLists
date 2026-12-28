@@ -1,9 +1,9 @@
 import type {DeltaStats} from "@/shared/types/stats.types";
 import type {NameObj} from "@/shared/types/media-common.types";
-import type {LogPayload} from "@/shared/types/user-updates.types";
+import type {LogPayload} from "@/server/types/user-updates.types";
 import type {RatingSystemType, UpdateType} from "@/shared/utils/enums";
-import type {userMediaSettings} from "@/server/database/schema/user.schema";
 import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
+import type {userMediaSettings} from "@/server/database/schema/user.schema";
 
 
 type UserMediaPayload = UpdateUserMedia["payload"];

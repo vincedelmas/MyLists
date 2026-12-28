@@ -20,7 +20,7 @@ import {
     IgdbTokenResponse,
     IgdbTrendingGame,
     SearchData
-} from "@/shared/types/provider.types";
+} from "@/server/api-providers/api/provider.types";
 
 
 const RESULTS_PER_PAGE = 20;

@@ -2,9 +2,10 @@ import {MediaType} from "@/shared/utils/enums";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {CoverType} from "@/shared/types/media-common.types";
-import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
-import {MalMangaDetails, MalMangaSearchResponse, ProviderSearchResult, SearchData} from "@/shared/types/provider.types";
+import {saveImageFromUrl} from "@/server/core/images/image-saver";
+import type {ProviderSearchResult} from "@/shared/types/provider.types";
+import type {MalMangaDetails, MalMangaSearchResponse, SearchData} from "@/server/api-providers/api/provider.types";
 
 
 type MalTransformOptions = {

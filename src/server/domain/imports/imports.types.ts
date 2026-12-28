@@ -5,6 +5,8 @@ import {ImportItemStatus, type ImportMediaType, type MediaType} from "@/shared/u
 export type ImportParser = (contents: string) => ParsedImport;
 export type ParsedImportItem = Omit<typeof importItems.$inferInsert, "jobId">;
 export type ImportItemsSelect = Omit<typeof importItems.$inferSelect, "mediaType"> & { mediaType: ImportMediaType };
+
+
 export type ImportJobCounterDelta = Pick<
     typeof importJobs.$inferSelect,
     "failedCount" | "skippedCount" | "existingCount" | "completedCount" | "processedCount"

@@ -1,11 +1,11 @@
 import type {TvReads} from "@/server/domain/media/tv/tv.reads";
 import type {TvMutations} from "@/server/domain/media/tv/tv.mutations";
 import type {TmdbTvProvider} from "@/server/api-providers/tmdb-tv.provider";
+import {tvImportPayloadSchemas} from "@/server/domain/imports/media-import.schemas";
 import {ApiProviderType, MediaType, Status, TvMediaType} from "@/shared/utils/enums";
 import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
-import {tvImportPayloadSchemas} from "@/server/domain/imports/media-import.schemas";
-import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/shared/types/imports.types";
+import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/server/domain/imports/imports.types";
 import {
     canMatchLocallyByName,
     filterImportCandidates,

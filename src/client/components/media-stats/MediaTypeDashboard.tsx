@@ -1,7 +1,7 @@
 import {getThemeColor} from "@/client/utils/theme";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {formatAvgRating} from "@/client/utils/ratings";
-import {ExtractStatsByType} from "@/shared/types/user-stats.types";
+import type {ExtractStatsByType} from "@/client/rpc/types";
 import {TasteShelf} from "@/client/components/media-stats/TasteShelf";
 import {getMediaConfig} from "@/client/components/media/media-config";
 import {UpdatesDial} from "@/client/components/media-stats/UpdatesDial";

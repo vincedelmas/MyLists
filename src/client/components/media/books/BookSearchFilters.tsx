@@ -2,7 +2,7 @@ import {ApiProviderType} from "@/shared/utils/enums";
 import {Input} from "@/client/components/ui/input";
 import {AppliedSearchFilterChip} from "@/client/components/search/AppliedSearchFilterChip";
 import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/client/components/ui/field";
-import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/shared/types/advanced-search.types";
+import type {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/client/components/search/advanced-search.types";
 import type {AdvancedSearchFilters, BookAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 
 

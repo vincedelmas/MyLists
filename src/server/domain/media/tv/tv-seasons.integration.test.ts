@@ -15,7 +15,7 @@ import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.s
 import {withTransaction} from "@/server/database/async-storage";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
 import {formatMyListsJsonExport} from "@/server/domain/imports/mylists-format";
-import type {MatchedImportItem} from "@/shared/types/imports.types";
+import type {MatchedImportItem} from "@/server/domain/imports/imports.types";
 
 const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
 vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));

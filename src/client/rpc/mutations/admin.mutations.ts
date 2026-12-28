@@ -1,6 +1,6 @@
 import {toast} from "@/client/components/ui/toast";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
-import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/shared/types/admin.types";
+import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/client/rpc/types";
 import {rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/client/rpc/queries/admin.options";

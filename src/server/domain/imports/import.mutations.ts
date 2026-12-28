@@ -8,7 +8,7 @@ import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {ImportItemStatus, ImportJobStatus, type MediaType} from "@/shared/utils/enums";
 import {and, asc, eq, exists, inArray, isNull, lte, notExists, or, sql} from "drizzle-orm";
-import type {ImportItemOutcome, ImportJobCounterDelta, ImportParser, ParsedImport, ParsedImportItem} from "@/shared/types/imports.types";
+import type {ImportItemOutcome, ImportJobCounterDelta, ImportParser, ParsedImport, ParsedImportItem} from "@/server/domain/imports/imports.types";
 
 
 const INSERT_BATCH_SIZE = 300;

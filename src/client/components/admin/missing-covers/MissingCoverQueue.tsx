@@ -1,6 +1,6 @@
 import {capitalize} from "@/shared/utils/formatting/text";
 import {Button} from "@/client/components/ui/button";
-import type {AdminMissingCoverMedia} from "@/shared/types/admin.types";
+import type {AdminMissingCoverMedia} from "@/client/rpc/types";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 
 

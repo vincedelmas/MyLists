@@ -24,6 +24,3 @@ export const createBooksStatistics = (definition: BookServerDefinition = booksSe
         },
     });
 };
-
-
-export type BooksStatistics = ReturnType<typeof createBooksStatistics>;

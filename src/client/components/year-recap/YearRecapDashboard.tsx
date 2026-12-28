@@ -1,7 +1,7 @@
 import {Link} from "@tanstack/react-router";
 import {getThemeColor} from "@/client/utils/theme";
 import {formatRating} from "@/client/utils/ratings";
-import {YearRecap} from "@/shared/types/year-recap.types";
+import type {YearRecap} from "@/client/rpc/types";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {buttonVariants} from "@/client/components/ui/button";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";

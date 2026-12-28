@@ -2,10 +2,10 @@ import {paginate} from "@/server/database/pagination";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {ACTIVE_IMPORT_JOB_STATUSES} from "@/shared/utils/imports";
-import type {ImportItemsSelect} from "@/shared/types/imports.types";
 import type {AdminImportsSearch} from "@/shared/schemas/admin.schema";
 import {importItems, importJobs, user} from "@/server/database/schema";
 import type {ImportItemsFilter} from "@/shared/schemas/imports.schema";
+import type {ImportItemsSelect} from "@/server/domain/imports/imports.types";
 import {ImportItemStatus, ImportJobStatus, type ImportMediaType} from "@/shared/utils/enums";
 import {and, asc, count, desc, eq, getTableColumns, inArray, isNull, like, lt, lte, or, sql} from "drizzle-orm";
 

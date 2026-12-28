@@ -1,6 +1,4 @@
-import type {MediaType, RatingSystemType} from "@/shared/utils/enums";
-import type {MediaOfYearItem} from "@/shared/types/media-of-year.types";
-import type {getYearRecap} from "@/server/domain/year-recap/year-recap.reads";
+import type {MediaType} from "@/shared/utils/enums";
 
 
 export const YEAR_RECAP_FIRST_YEAR = 2026;
@@ -27,12 +25,4 @@ export type YearRecapTitle = {
     mediaType: MediaType;
     rating: number | null;
     releaseDate: string | null;
-};
-
-export type YearRecap = ReturnType<typeof getYearRecap> & {
-    mediaOfYear: MediaOfYearItem[];
-    user: {
-        name: string;
-        ratingSystem: RatingSystemType;
-    };
 };

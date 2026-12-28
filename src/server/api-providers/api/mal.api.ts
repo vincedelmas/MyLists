@@ -2,7 +2,7 @@ import {serverEnv} from "@/server/env";
 import {lazy} from "@/server/core/lazy";
 import {createApiHttpClient} from "@/server/api-providers/api/http.base";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import {MalAnimeSearchResponse, MalMangaDetails, MalMangaSearchResponse, SearchData} from "@/shared/types/provider.types";
+import type {MalAnimeSearchResponse, MalMangaDetails, MalMangaSearchResponse, SearchData} from "@/server/api-providers/api/provider.types";
 
 
 const RESULTS_PER_PAGE = 20;

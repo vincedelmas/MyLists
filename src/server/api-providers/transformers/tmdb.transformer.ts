@@ -5,20 +5,19 @@ import {getImageUrl} from "@/server/core/images/image-url";
 import {CoverType} from "@/shared/types/media-common.types";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
 import {saveImageFromUrl} from "@/server/core/images/image-saver";
+import type {ProviderSearchResult, TrendsMedia} from "@/shared/types/provider.types";
 import {
-    MalAnimeSearchResponse,
-    ProviderSearchResult,
-    SearchData,
+    type MalAnimeSearchResponse,
+    type SearchData,
     TMDB_APPENDED_TV_SEASONS,
-    TmdbMovieDetails,
-    TmdbMovieSearchResult,
-    TmdbMultiSearchResponse,
-    TmdbTrendingMoviesResponse,
-    TmdbTrendingTvResponse,
-    TmdbTvDetails,
-    TmdbTvSearchResult,
-    TrendsMedia
-} from "@/shared/types/provider.types";
+    type TmdbMovieDetails,
+    type TmdbMovieSearchResult,
+    type TmdbMultiSearchResponse,
+    type TmdbTrendingMoviesResponse,
+    type TmdbTrendingTvResponse,
+    type TmdbTvDetails,
+    type TmdbTvSearchResult,
+} from "@/server/api-providers/api/provider.types";
 
 
 export type TmdbMediaIdentities = {
@@ -207,9 +206,9 @@ const transformMoviesDetailsResults = async (rawData: TmdbMovieDetails, options:
         originalName: rawData?.original_title,
         voteAverage: rawData?.vote_average ?? 0,
         originalLanguage: rawData?.original_language,
+        duration: rawData?.runtime || defaultDuration,
         collectionId: rawData?.belongs_to_collection?.id,
         releaseDate: formatDateForDb(rawData.release_date),
-        duration: rawData?.runtime || defaultDuration,
         directorName: rawData?.credits?.crew?.find((crew) => crew.job === "Director")?.name,
         compositorName: rawData?.credits?.crew?.find((crew) => crew.job === "Original Music Composer")?.name,
         imageCover: await saveImageFromUrl({

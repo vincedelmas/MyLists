@@ -1,7 +1,7 @@
-import {and, eq, exists, gt, inArray, isNotNull, isNull, lte, sql} from "drizzle-orm";
 import {getDbClient} from "@/server/database/async-storage";
 import {inactiveAccountDeletion, user} from "@/server/database/schema";
-import type {WarningFailedPayload, WarningSentPayload} from "@/shared/types/inactive.types";
+import {and, eq, exists, gt, inArray, isNotNull, isNull, lte, sql} from "drizzle-orm";
+import type {WarningFailedPayload, WarningSentPayload} from "@/server/types/inactive.types";
 
 
 export const warningSent = (payload: WarningSentPayload) => {

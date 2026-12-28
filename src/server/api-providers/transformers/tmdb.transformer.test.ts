@@ -1,4 +1,4 @@
-import {MalAnimeSearchResponse, TmdbMovieDetails, TmdbTvDetails} from "@/shared/types/provider.types";
+import type {MalAnimeSearchResponse, TmdbMovieDetails, TmdbTvDetails} from "@/server/api-providers/api/provider.types";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 

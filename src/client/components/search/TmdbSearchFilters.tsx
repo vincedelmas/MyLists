@@ -5,7 +5,7 @@ import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
 import {AppliedSearchFilterChip} from "@/client/components/search/AppliedSearchFilterChip";
 import {Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle} from "@/client/components/ui/field";
-import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/shared/types/advanced-search.types";
+import type {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/client/components/search/advanced-search.types";
 import type {AdvancedSearchFilters, TmdbAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 
 

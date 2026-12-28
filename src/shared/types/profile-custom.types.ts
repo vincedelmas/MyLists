@@ -1,22 +1,29 @@
-import {MediaType} from "@/shared/utils/enums";
-import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import type {
-    HighlightedMediaRef,
-    HighlightedMediaSettings,
-    HighlightedMediaTabConfig,
-    ProfileCustomizationSettings,
+import {
+    HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
+    HIGHLIGHTED_MEDIA_TABS,
+    type HighlightedMediaRef,
+    type HighlightedMediaSettings,
+    type HighlightedMediaTab,
+    type HighlightedMediaTabConfig,
+    PROFILE_MAX_HIGHLIGHTED_MEDIA,
+    type ProfileCustomizationSettings,
 } from "@/shared/schemas/user-settings.schema";
 
+
+export {
+    HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
+    HIGHLIGHTED_MEDIA_TABS,
+    PROFILE_MAX_HIGHLIGHTED_MEDIA,
+};
 
 export type {
     HighlightedMediaRef,
     HighlightedMediaSettings,
+    HighlightedMediaTab,
     ProfileCustomizationSettings,
 };
 
-export type HighlightedMediaTab = "overview" | MediaType;
 export type ProfileCustomKey = keyof ProfileCustomSettingsByKey;
-
 
 export type ProfileCustomSettingsByKey = {
     showContinue: boolean;
@@ -26,12 +33,7 @@ export type ProfileCustomSettingsByKey = {
 };
 
 
-export const PROFILE_MAX_HIGHLIGHTED_MEDIA = 6;
 export const PROFILE_MAX_PINNED_ACHIEVEMENTS = 6;
-
-export const HIGHLIGHTED_MEDIA_DEFAULT_TITLE = "Highlighted Media";
-
-export const HIGHLIGHTED_MEDIA_TABS = ["overview", ...ALL_MEDIA_TYPES] as const;
 
 
 export interface HighlightedMediaResolvedItem extends HighlightedMediaRef {

@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import type {ProviderSearchResult} from "@/shared/types/provider.types";
-import {ImportItemOutcome, ImportItemsSelect} from "@/shared/types/imports.types";
+import type {ImportItemOutcome, ImportItemsSelect} from "@/server/domain/imports/imports.types";
 import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/shared/utils/enums";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {

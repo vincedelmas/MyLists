@@ -6,7 +6,7 @@ import {AppliedSearchFilterChip} from "@/client/components/search/AppliedSearchF
 import {gameAdvancedSearchOptions} from "@/client/rpc/queries/search.options";
 import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
-import {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/shared/types/advanced-search.types";
+import type {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/client/components/search/advanced-search.types";
 import type {AdvancedSearchFilters, GameAdvancedSearchFilters} from "@/shared/schemas/search.schema";
 
 

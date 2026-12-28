@@ -2,7 +2,7 @@ import {eq, sql} from "drizzle-orm";
 import Database from "bun:sqlite";
 import {importItems, importJobs, user} from "@/server/database/schema";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {ParsedImportItem} from "@/shared/types/imports.types";
+import type {ParsedImportItem} from "@/server/domain/imports/imports.types";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";

@@ -5,7 +5,7 @@ import {createBooksModule} from "@/server/domain/media/books/books.module";
 import {createGamesModule} from "@/server/domain/media/games/games.module";
 import {createMangaModule} from "@/server/domain/media/manga/manga.module";
 import {createMoviesModule} from "@/server/domain/media/movies/movies.module";
-import type {MonthlyActivityMediaRef} from "@/shared/types/activity.types";
+import type {HighlightedMediaRef} from "@/shared/schemas/user-settings.schema";
 import type {MonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 
@@ -30,7 +30,7 @@ export function getMediaModule<T extends MediaType>(mediaType: T): MediaModuleBy
 }
 
 
-export function resolveMonthlyActivityMedia(activities: MonthlyActivityMediaRef[], userId?: number) {
+export function resolveMonthlyActivityMedia(activities: HighlightedMediaRef[], userId?: number) {
     const mediaTypes = [...new Set(activities.map((activity) => activity.mediaType))];
     const mediaDetailsByType = new Map<MediaType, Map<number, MonthlyActivityMedia>>();
 

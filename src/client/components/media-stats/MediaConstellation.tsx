@@ -1,7 +1,7 @@
 import {getThemeColor} from "@/client/utils/theme";
 import {formatAvgRating} from "@/client/utils/ratings";
 import {MediaType, RatingSystemType} from "@/shared/utils/enums";
-import {ExtractStatsByType} from "@/shared/types/user-stats.types";
+import type {ExtractStatsByType} from "@/client/rpc/types";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {formatHours, formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 

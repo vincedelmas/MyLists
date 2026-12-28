@@ -8,7 +8,7 @@ import {formatNumber} from "@/shared/utils/formatting/number";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {Pagination} from "@/client/components/general/Pagination";
 import {SearchInput} from "@/client/components/general/SearchInput";
-import type {AdminAuthorMergeSuggestion, AdminAuthorVariant} from "@/shared/types/admin.types";
+import type {AdminAuthorMergeSuggestion, AdminAuthorVariant} from "@/client/rpc/types";
 import {
     useAdminDismissBookCurationSuggestionMutation,
     useAdminMergeAuthorsMutation,

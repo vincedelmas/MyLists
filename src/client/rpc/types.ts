@@ -3,7 +3,7 @@ import type {AppRouter} from "@/server/rpc/router";
 import type {MediaType, TvMediaType} from "@/shared/utils/enums";
 
 
-type RouterOutputs = InferRouterOutputs<AppRouter>;
+export type RouterOutputs = InferRouterOutputs<AppRouter>;
 
 
 type ExtractEntryByMediaType<U, T extends MediaType> =
@@ -70,3 +70,21 @@ export type AchievementsType = ProfileOutput["achievements"];
 export type PerMediaSummaryType = ProfileSummaryOutput["perMediaSummary"];
 export type MediaGlobalSummaryType = ProfileSummaryOutput["mediaGlobalSummary"];
 export type UserUpdateType = RouterOutputs["profile"]["getRecentFeed"][number];
+
+
+// --- Stats & Recap Types --------------------------------------------------------------
+export type YearRecap = RouterOutputs["stats"]["getYearRecap"];
+export type UserStatsResult = RouterOutputs["stats"]["getUserStats"] | RouterOutputs["stats"]["getPlatformStats"];
+export type ExtractStatsByType<T extends MediaType | null> = Extract<UserStatsResult, { mediaType: T }>;
+
+
+// --- Admin Types ----------------------------------------------------------------------
+type BookCurationInbox = RouterOutputs["admin"]["getBookCurationInbox"];
+
+export type AdminMissingCoverMedia = RouterOutputs["admin"]["getMissingCovers"]["items"][number];
+export type AdminBookMergeResult = RouterOutputs["admin"]["mergeBooks"];
+export type AdminAuthorMergeResult = RouterOutputs["admin"]["mergeAuthors"];
+export type AdminBookMergeItem = Extract<BookCurationInbox, { kind: "catalog" }>["items"][number];
+export type AdminAuthorMergeSuggestion = Extract<BookCurationInbox, { kind: "author-merges" }>["items"][number];
+export type AdminAuthorVariant = AdminAuthorMergeSuggestion["sources"][number];
+export type AdminBookCurationEditItem = Extract<BookCurationInbox, { kind: "edits" }>["items"][number];

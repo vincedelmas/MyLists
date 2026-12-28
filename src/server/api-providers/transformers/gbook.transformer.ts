@@ -2,10 +2,11 @@ import {MediaType} from "@/shared/utils/enums";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {CoverType} from "@/shared/types/media-common.types";
-import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {formatHtmlText} from "@/shared/utils/formatting/text";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
-import {GBooksDetails, GBooksSearchResults, ProviderSearchResult, SearchData} from "@/shared/types/provider.types";
+import {saveImageFromUrl} from "@/server/core/images/image-saver";
+import type {ProviderSearchResult} from "@/shared/types/provider.types";
+import type {GBooksDetails, GBooksSearchResults, SearchData} from "@/server/api-providers/api/provider.types";
 
 
 type GBooksTransformOptions = {

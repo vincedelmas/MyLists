@@ -6,7 +6,7 @@ import {Badge} from "@/client/components/ui/badge";
 import {useConfirm} from "@/client/hooks/use-confirm";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {Separator} from "@/client/components/ui/separator";
-import type {AdminBookMergeItem} from "@/shared/types/admin.types";
+import type {AdminBookMergeItem} from "@/client/rpc/types";
 import {buttonVariants} from "@/client/components/ui/button";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {Pagination} from "@/client/components/general/Pagination";

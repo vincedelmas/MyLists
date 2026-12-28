@@ -2,10 +2,10 @@ import {isDeepStrictEqual} from "node:util";
 import {and, desc, eq, inArray} from "drizzle-orm";
 import {userMediaUpdate} from "@/server/database/schema";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
-import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
-import type {LogUpdateParams} from "@/shared/types/user-updates.types";
+import type {LogUpdateParams} from "@/server/types/user-updates.types";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 
 
 const UPDATE_THRESHOLD_SEC = 300;

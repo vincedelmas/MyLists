@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
-import type {ImportItemsSelect} from "@/shared/types/imports.types";
+import type {ImportItemsSelect} from "@/server/domain/imports/imports.types";
 import {ImportItemStatus, ImportJobStatus, MediaType, Status} from "@/shared/utils/enums";
 
 

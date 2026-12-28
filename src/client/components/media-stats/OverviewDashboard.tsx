@@ -2,7 +2,7 @@ import {MediaType} from "@/shared/utils/enums";
 import {formatAvgRating} from "@/client/utils/ratings";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
-import {ExtractStatsByType} from "@/shared/types/user-stats.types";
+import type {ExtractStatsByType} from "@/client/rpc/types";
 import {UpdatesDial} from "@/client/components/media-stats/UpdatesDial";
 import {StatsRecordList} from "@/client/components/media-stats/StatsRecordList";
 import {ActivityTapestry} from "@/client/components/media-stats/ActivityTapestry";

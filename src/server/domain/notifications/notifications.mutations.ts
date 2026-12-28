@@ -1,11 +1,11 @@
 import {and, eq, inArray, ne} from "drizzle-orm";
-import * as notificationReads from "@/server/domain/notifications/notifications.reads";
 import type {NotifTab} from "@/shared/schemas/social.schema";
 import {MediaType, SocialNotifType} from "@/shared/utils/enums";
 import {compareCalendarDates} from "@/shared/utils/formatting/date";
-import type {UpComingMedia} from "@/shared/types/notifications.types";
+import type {UpComingMedia} from "@/server/types/notifications.types";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {mediaNotifications, socialNotifications} from "@/server/database/schema";
+import * as notificationReads from "@/server/domain/notifications/notifications.reads";
 
 
 export const createSocial = (data: typeof socialNotifications.$inferInsert) => {

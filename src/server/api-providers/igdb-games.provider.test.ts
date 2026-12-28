@@ -6,7 +6,7 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import type {HltbApi} from "@/server/api-providers/api/hltb.api";
 import type {IgdbApi} from "@/server/api-providers/api/igdb.api";
-import type {IgdbGameDetails} from "@/shared/types/provider.types";
+import type {IgdbGameDetails} from "@/server/api-providers/api/provider.types";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as SQLiteBunDatabase | undefined }));

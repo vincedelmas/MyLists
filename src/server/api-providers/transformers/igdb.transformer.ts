@@ -2,10 +2,11 @@ import {MediaType} from "@/shared/utils/enums";
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {CoverType} from "@/shared/types/media-common.types";
-import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
+import {saveImageFromUrl} from "@/server/core/images/image-saver";
 import {UpsertGameWithDetails} from "@/server/domain/media/games/games.types";
-import {HltbGameEntry, IgdbGameDetails, IgdbSearchResponse, IgdbTrendingGame, ProviderSearchResult, SearchData, TrendsMedia} from "@/shared/types/provider.types";
+import type {ProviderSearchResult, TrendsMedia} from "@/shared/types/provider.types";
+import type {HltbGameEntry, IgdbGameDetails, IgdbSearchResponse, IgdbTrendingGame, SearchData} from "@/server/api-providers/api/provider.types";
 
 
 type IgdbTransformOptions = {

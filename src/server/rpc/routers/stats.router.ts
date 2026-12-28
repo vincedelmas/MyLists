@@ -1,12 +1,11 @@
 import {RatingSystemType} from "@/shared/utils/enums";
+import * as statsReads from "@/server/domain/stats/stats.reads";
 import {getCacheManager} from "@/server/core/cache/cache-manager";
 import {getTmdbBackdropUrl} from "@/server/core/images/image-url";
-import {AdvancedMediaStats} from "@/shared/types/user-stats.types";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
-import * as statsReads from "@/server/domain/stats/stats.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import type {AdvancedMediaStats} from "@/server/domain/stats/stats.types";
 import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
-import type {UserMediaOfYearData} from "@/shared/types/media-of-year.types";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
 import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
 import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
@@ -115,7 +114,6 @@ export const statsRouter = {
 
             return renderYearRecapImage({
                 ...recap,
-                mediaOfYear: [],
                 user: {
                     name: currentUser.name,
                     ratingSystem: currentUser.ratingSystem as RatingSystemType,
@@ -126,7 +124,7 @@ export const statsRouter = {
     getMediaOfYear: publicAuthProcedure
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
-        .handler(({ context: { user } }): UserMediaOfYearData => {
+        .handler(({ context: { user } }) => {
             const data = mediaOfYearReads.getUserYears(user.id);
             return {
                 ...data,

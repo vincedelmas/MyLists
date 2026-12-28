@@ -1,5 +1,5 @@
 import {formatNumber} from "@/shared/utils/formatting/number";
-import type {ImportJobCounterDelta} from "@/shared/types/imports.types";
+import type {RouterOutputs} from "@/client/rpc/types";
 import {Progress, ProgressLabel} from "@/client/components/ui/progress";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {AlertTriangle, CheckCircle2, CopyCheck, SearchX} from "lucide-react";
@@ -7,7 +7,10 @@ import {AlertTriangle, CheckCircle2, CopyCheck, SearchX} from "lucide-react";
 
 interface ImportJobProgressProps {
     jobId: number;
-    job: ImportJobCounterDelta & { totalCount: number };
+    job: Pick<
+        RouterOutputs["imports"]["getJob"],
+        "totalCount" | "processedCount" | "completedCount" | "existingCount" | "skippedCount" | "failedCount"
+    >;
 }
 
 

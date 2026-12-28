@@ -7,7 +7,7 @@ import {Card, CardContent} from "@/client/components/ui/card";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {Button, buttonVariants} from "@/client/components/ui/button";
 import {Pagination} from "@/client/components/general/Pagination";
-import type {AdminBookCurationEditItem} from "@/shared/types/admin.types";
+import type {AdminBookCurationEditItem} from "@/client/rpc/types";
 import {SearchInput} from "@/client/components/general/SearchInput";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {ChevronDown, FileText, History, Pencil, SearchX, Tag} from "lucide-react";

@@ -1,8 +1,8 @@
 import {uniqueBy} from "@/shared/utils/arrays-objects";
 import {Status, UpdateType} from "@/shared/utils/enums";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
-import {LogPayload} from "@/shared/types/user-updates.types";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import type {LogPayload} from "@/server/types/user-updates.types";
 import type {MangaReads} from "@/server/domain/media/manga/manga.reads";
 import {manga, mangaAuthors, mangaGenre, mangaList} from "@/server/database/schema";
 import {ChapterPayload, RedoPayload, StatusPayload} from "@/shared/types/user-media.types";

@@ -44,6 +44,3 @@ export const createTvStatistics = (definition: TvDefinition) => {
         },
     });
 };
-
-
-export type TvStatistics = ReturnType<typeof createTvStatistics>;

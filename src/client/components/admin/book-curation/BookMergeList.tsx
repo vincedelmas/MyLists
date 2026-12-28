@@ -3,7 +3,7 @@ import {cn} from "@/client/utils/classnames";
 import {Badge} from "@/client/components/ui/badge";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {formatLocaleName} from "@/shared/utils/formatting/text";
-import type {AdminBookMergeItem} from "@/shared/types/admin.types";
+import type {AdminBookMergeItem} from "@/client/rpc/types";
 import {MediaReleaseDate} from "@/client/components/media/base/MediaReleaseDate";
 import {BookTitleLink, getMergeRowClassName, MergeRowActions} from "@/client/components/admin/book-curation/MergePrimitives";
 

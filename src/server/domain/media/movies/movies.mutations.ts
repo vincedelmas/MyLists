@@ -1,10 +1,10 @@
 import {and, eq, lte, sql} from "drizzle-orm";
 import {Status, UpdateType} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
-import {LogPayload} from "@/shared/types/user-updates.types";
+import type {LogPayload} from "@/server/types/user-updates.types";
+import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
 import {RedoPayload, StatusPayload} from "@/shared/types/user-media.types";
 import {movies, moviesActors, moviesGenre, moviesList} from "@/server/database/schema";
-import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
 import {MovieServerDefinition, moviesServerDefinition} from "@/server/media-definitions/movies.definition";
 import {Movie, MoviesList, UpdateMovieWithDetails, UpsertMovieWithDetails} from "@/server/domain/media/movies/movies.types";
 import {

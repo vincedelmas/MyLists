@@ -1,8 +1,8 @@
 import {eq} from "drizzle-orm";
-import {Status, UpdateType} from "@/shared/utils/enums";
 import {GameHltbData} from "@/shared/utils/media/hltb";
+import {Status, UpdateType} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
-import {LogPayload} from "@/shared/types/user-updates.types";
+import type {LogPayload} from "@/server/types/user-updates.types";
 import type {GamesReads} from "@/server/domain/media/games/games.reads";
 import {AchievementsPayload, PlaytimePayload, StatusPayload} from "@/shared/types/user-media.types";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms} from "@/server/database/schema";

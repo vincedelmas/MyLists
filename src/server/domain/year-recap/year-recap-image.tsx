@@ -1,10 +1,19 @@
 import {render} from "takumi-js";
-import {MediaType} from "@/shared/utils/enums";
 import {capitalize} from "@/shared/utils/formatting/text";
+import type {YearRecapTitle} from "@/shared/types/year-recap.types";
 import {fetchSafeImageBuffer} from "@/server/core/images/image-saver";
-import {type YearRecap, type YearRecapTitle} from "@/shared/types/year-recap.types";
+import {MediaType, type RatingSystemType} from "@/shared/utils/enums";
+import type * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
 import {formatContinuousTime, formatHours, formatNumber, formatPercent, zeroPad} from "@/shared/utils/formatting/number";
 import {bodyFont, displayFont, getTakumiRenderer, readMediaCoverBuffer, serifFont} from "@/server/core/images/takumi-renderer";
+
+
+type YearRecap = ReturnType<typeof yearRecapReads.getYearRecap> & {
+    user: {
+        name: string;
+        ratingSystem: RatingSystemType;
+    };
+};
 
 
 const WIDTH = 1080;

@@ -1,6 +1,6 @@
 import {Status} from "@/shared/utils/enums";
-import {getDbClient} from "@/server/database/async-storage";
 import {and, eq, isNotNull, ne, sql} from "drizzle-orm";
+import {getDbClient} from "@/server/database/async-storage";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/server/domain/media/base/base.statistics";
 import {MovieServerDefinition, moviesServerDefinition} from "@/server/media-definitions/movies.definition";
 
@@ -44,6 +44,3 @@ export const createMoviesStatistics = (definition: MovieServerDefinition = movie
         },
     });
 };
-
-
-export type MoviesStatistics = ReturnType<typeof createMoviesStatistics>;

@@ -8,7 +8,7 @@ import {Separator} from "@/client/components/ui/separator";
 import {FormProvider, useForm, useWatch} from "react-hook-form";
 import {buttonVariants} from "@/client/components/ui/button";
 import {FormError} from "@/client/components/forms/FormError";
-import type {AdminMissingCoverMedia} from "@/shared/types/admin.types";
+import type {AdminMissingCoverMedia} from "@/client/rpc/types";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {FieldGroup, FieldLegend, FieldSet} from "@/client/components/ui/field";

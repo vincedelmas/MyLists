@@ -1,10 +1,10 @@
 import {logger} from "@/server/core/logger";
 import {formatDateForDb} from "@/shared/utils/formatting/date";
-import type {ProviderSearchResult} from "@/shared/types/provider.types";
 import type {MediaReads} from "@/server/domain/media/base/media.reads";
-import {ApiProviderType, ImportItemStatus, MediaType} from "@/shared/utils/enums";
+import type {ProviderSearchResult} from "@/shared/types/provider.types";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
-import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/shared/types/imports.types";
+import {ApiProviderType, ImportItemStatus, MediaType} from "@/shared/utils/enums";
+import type {ImportItemOutcome, ImportItemsSelect, MatchedImportItem} from "@/server/domain/imports/imports.types";
 
 
 export interface MediaMatcher {

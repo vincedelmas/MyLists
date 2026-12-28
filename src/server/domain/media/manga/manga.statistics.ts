@@ -23,6 +23,3 @@ export const createMangaStatistics = (definition: MangaServerDefinition = mangaS
         },
     });
 };
-
-
-export type MangaStatistics = ReturnType<typeof createMangaStatistics>;

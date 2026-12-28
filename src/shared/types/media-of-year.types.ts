@@ -1,4 +1,4 @@
-import type {MediaType, RatingSystemType} from "@/shared/utils/enums";
+import type {MediaType} from "@/shared/utils/enums";
 
 
 export const MEDIA_OF_YEAR_MAX_ITEMS = 6;
@@ -29,18 +29,4 @@ export interface MediaOfYearItem {
 export interface MediaOfYearGroup {
     year: number;
     items: MediaOfYearItem[];
-}
-
-
-export interface UserMediaOfYearData {
-    currentYear: number;
-    years: MediaOfYearGroup[];
-    activeMediaTypes: MediaType[];
-    isCurrentYearUnlocked: boolean;
-    currentYearAutomaticReleaseAt: string;
-    user: {
-        id: number;
-        name: string;
-        ratingSystem: RatingSystemType;
-    };
 }

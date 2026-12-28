@@ -1,6 +1,6 @@
 import {Status} from "@/shared/utils/enums";
-import type {HistogramBin} from "@/shared/types/stats.types";
 import {getDbClient} from "@/server/database/async-storage";
+import type {HistogramBin} from "@/shared/types/stats.types";
 import {and, asc, count, eq, isNotNull, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/server/domain/media/base/base.statistics";
@@ -73,6 +73,3 @@ export const createGamesStatistics = (definition: GamesServerDefinition = gamesS
         },
     });
 };
-
-
-export type GamesStatistics = ReturnType<typeof createGamesStatistics>;

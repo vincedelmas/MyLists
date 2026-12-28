@@ -1,4 +1,4 @@
-import type {ExtractStatsByType} from "@/shared/types/user-stats.types";
+import type {ExtractStatsByType} from "@/client/rpc/types";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {formatLocaleName} from "@/shared/utils/formatting/text";

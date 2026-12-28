@@ -13,7 +13,11 @@ import {MediaOfYearCard} from "@/client/components/media-of-year/MediaOfYearCard
 import {EditMediaOfYearDialog} from "@/client/components/media-of-year/EditMediaOfYearDialog";
 import {ShareMediaOfYearDialog} from "@/client/components/media-of-year/ShareMediaOfYearDialog";
 import {useGenerateMediaOfYearImageMutation} from "@/client/rpc/mutations/media-of-year.mutations";
-import {isMediaOfYearEditable, MEDIA_OF_YEAR_MAX_ITEMS, type MediaOfYearGroup, type UserMediaOfYearData} from "@/shared/types/media-of-year.types";
+import type {RouterOutputs} from "@/client/rpc/types";
+import {isMediaOfYearEditable, MEDIA_OF_YEAR_MAX_ITEMS, type MediaOfYearGroup} from "@/shared/types/media-of-year.types";
+
+
+type UserMediaOfYearData = RouterOutputs["stats"]["getMediaOfYear"];
 
 
 interface MediaOfYearTimelineProps {

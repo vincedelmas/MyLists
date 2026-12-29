@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_main/_viewer/stats/$username")({
                 });
             }
 
-            return { view: "recap" as const, releases };
+            return { view: "recap" as const, year: search.recap, releases };
         }
 
         try {
@@ -79,12 +79,12 @@ export const Route = createFileRoute("/_main/_viewer/stats/$username")({
 
 
 function UserStatsPage() {
-    const { view, releases } = Route.useLoaderData();
+    const loaderData = Route.useLoaderData();
 
     return (
-        view === "recap"
-            ? <RecapStatsPage releases={releases}/>
-            : <AllTimeStatsPage releases={releases}/>
+        loaderData.view === "recap"
+            ? <RecapStatsPage year={loaderData.year} releases={loaderData.releases}/>
+            : <AllTimeStatsPage releases={loaderData.releases}/>
     );
 }
 
@@ -136,12 +136,12 @@ function AllTimeStatsPage({ releases }: { releases: YearRecapReleaseStatus[] }) 
 }
 
 
-function RecapStatsPage({ releases }: { releases: YearRecapReleaseStatus[] }) {
+function RecapStatsPage({ year, releases }: { year: number; releases: YearRecapReleaseStatus[] }) {
     const { currentUser } = useAuth();
     const { username } = Route.useParams();
-    const { activeTab, recap: year } = Route.useSearch();
+    const { activeTab } = Route.useSearch();
     const recap = useSuspenseQuery(orpc.stats.getYearRecap.queryOptions({
-        input: { username, year: year!, mediaType: activeTab === "overview" ? undefined : activeTab },
+        input: { username, year, mediaType: activeTab === "overview" ? undefined : activeTab },
     })).data;
     const mediaTabs = createMediaTabItems(recap.availableMediaTypes, { leading: "overview" }) as TabItem<StatsActiveTab>[];
 

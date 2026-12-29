@@ -85,10 +85,9 @@ export const EditMediaOfYearDialog = (props: EditMediaOfYearDialogProps) => {
     const debouncedSearch = useDebounce(search, 350);
     const [searchTab, setSearchTab] = useState<HighlightedMediaTab>("overview");
 
-    const { data: searchResults = [], isFetching, error: searchError } = useQuery({
-        ...profileCustomSearchOptions(searchTab, debouncedSearch, true),
-        enabled: open && debouncedSearch.trim().length >= 2,
-    });
+    const { data: searchResults = [], isFetching, error: searchError } = useQuery(
+        profileCustomSearchOptions(searchTab, debouncedSearch, { activeOnly: true, enabled: open }),
+    );
 
     const parsedInputYear = parseStrictYear(yearInput);
     const yearIsValid = parsedInputYear !== null && isMediaOfYearEditable(parsedInputYear, currentYear, isCurrentYearUnlocked);

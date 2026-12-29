@@ -33,10 +33,16 @@ export const navSearchOptions = (
 };
 
 
-export const profileCustomSearchOptions = (tab: HighlightedMediaTab, query: string, activeOnly = false) => {
+export const profileCustomSearchOptions = (
+    tab: HighlightedMediaTab,
+    query: string,
+    options?: { activeOnly?: boolean; enabled?: boolean },
+) => {
+    const activeOnly = options?.activeOnly ?? false;
+    const enabled = options?.enabled ?? true;
     const parsedSearch = highlightedMediaSearchSchema.safeParse({ tab, query, activeOnly });
 
     return orpc.settings.searchProfileCustom.queryOptions({
-        input: parsedSearch.success ? parsedSearch.data : skipToken,
+        input: enabled && parsedSearch.success ? parsedSearch.data : skipToken,
     });
 };

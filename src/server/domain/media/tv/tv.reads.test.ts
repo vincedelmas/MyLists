@@ -1,40 +1,25 @@
-import Database from "bun:sqlite";
 import {eq, getTableName, sql} from "drizzle-orm";
 import {Status} from "@/shared/utils/enums";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
 import {shiftDateInputValue, toDateInputValue} from "@/shared/utils/formatting/date";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {series, seriesEpisodesPerSeason, seriesList, user} from "@/server/database/schema";
+import {createTvReads} from "@/server/domain/media/tv/tv.reads";
+import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";
+import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
-
-vi.mock("@/server/database/db", () => ({
-    get db() {
-        return dbContext.db;
-    },
-}));
-
-const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
-const { createTvMutations } = await import("@/server/domain/media/tv/tv.mutations");
-const { createMediaIngestionService } = await import("@/server/api-providers/media-ingestion.service");
 
 describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaType reads", definition => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const dbContext = setupTestDb();
     const reads = createTvReads(definition);
     const { mediaTable, listTable, epsPerSeasonTable } = definition.persistence.tables;
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(user).values({
             id: 1, name: "finale-user", email: "finale@example.com", emailVerified: true,
@@ -56,12 +41,8 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
         }).run();
     });
 
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
-    });
-
     it("filters next calendar episodes by range, owner and eligible status", () => {
+        const { db } = dbContext;
         const today = toDateInputValue(new Date(), { timeZone: "utc" });
         const yesterday = shiftDateInputValue(today, { days: -1 });
         const endDate = shiftDateInputValue(today, { days: 7 });
@@ -90,22 +71,14 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
 
 
 describe("TV season refresh", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
-    let reads: ReturnType<typeof createTvReads>;
-    let mutations: ReturnType<typeof createTvMutations>;
+    const dbContext = setupTestDb();
+    const reads = createTvReads(seriesServerDefinition);
+    const mutations = createTvMutations(reads, seriesServerDefinition);
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        reads = createTvReads(seriesServerDefinition);
-        mutations = createTvMutations(reads, seriesServerDefinition);
+    beforeEach(() => {
+        const { db } = dbContext;
 
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
-        await db.insert(series).values({
+        db.insert(series).values({
             id: 100,
             apiId: 1000,
             name: "Returning Series",
@@ -113,19 +86,15 @@ describe("TV season refresh", () => {
             totalSeasons: 2,
             totalEpisodes: 16,
             imageCover: "series.jpg",
-        });
-        await db.insert(seriesEpisodesPerSeason).values([
+        }).run();
+        db.insert(seriesEpisodesPerSeason).values([
             { mediaId: 100, season: 1, episodes: 8 },
             { mediaId: 100, season: 2, episodes: 8 },
-        ]);
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+        ]).run();
     });
 
     it("rolls back metadata, user progress, and season replacement when ingestion fails", async () => {
+        const { db, sqlite } = dbContext;
         db.insert(user).values({
             id: 42, name: "refresh-user", email: "refresh@example.com", emailVerified: true,
             createdAt: "2026-01-01 00:00:00", updatedAt: "2026-01-01 00:00:00",
@@ -160,7 +129,7 @@ describe("TV season refresh", () => {
             },
         });
 
-        await expect(ingestion.refreshFromExternal(1000)).rejects.toThrow();
+        await expect(ingestion.refreshFromExternal(1000)).rejects.toThrow(sqliteError("season failure"));
         expect(db.select().from(series).all()).toEqual(beforeMedia);
         expect(db.select().from(seriesList).all()).toEqual(beforeList);
         expect(db.select().from(seriesEpisodesPerSeason).all()).toEqual(beforeSeasons);

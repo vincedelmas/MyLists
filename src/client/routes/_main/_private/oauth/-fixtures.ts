@@ -1,11 +1,12 @@
 import {eq} from "drizzle-orm";
-import {db} from "@/server/database/db";
+import {getDb} from "@/server/database/db";
 import {movies, users} from "../../../../../../scripts/e2e/data";
 import {moviesList, followers, user} from "@/server/database/schema";
 
 
 if (!process.env.MYLISTS_E2E_DIR) throw new Error("Use bun run test:e2e.");
 
+const db = getDb();
 db.transaction(() => {
     db.update(user).set({ privacy: "private" }).where(eq(user.id, users.restricted.id)).run();
     db.insert(followers).values([

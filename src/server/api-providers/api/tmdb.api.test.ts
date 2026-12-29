@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 
 
 const envMocks = vi.hoisted(() => ({
@@ -8,7 +8,6 @@ const httpMocks = vi.hoisted(() => ({ call: vi.fn() }));
 
 
 vi.mock("@/server/env", () => envMocks);
-vi.mock("@/server/core/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@/server/api-providers/api/http.base", () => ({
     createApiHttpClient: vi.fn().mockReturnValue(httpMocks),
 }));

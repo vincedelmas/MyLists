@@ -1,38 +1,29 @@
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
+import {ZodError} from "zod";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MediaType} from "@/shared/utils/enums";
 import {createMediaEditPayloadSchema} from "@/shared/schemas/media-details.schema";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {booksServerDefinition} from "@/server/media-definitions/books.definition";
+import {saveImageFromUrl} from "@/server/core/images/image-saver";
+import {createMoviesReads} from "@/server/domain/media/movies/movies.reads";
+import {createMoviesMutations} from "@/server/domain/media/movies/movies.mutations";
+import {createGamesReads} from "@/server/domain/media/games/games.reads";
+import {createGamesMutations} from "@/server/domain/media/games/games.mutations";
+import {createBooksReads} from "@/server/domain/media/books/books.reads";
+import {createBooksMutations} from "@/server/domain/media/books/books.mutations";
+import {createMangaReads} from "@/server/domain/media/manga/manga.reads";
+import {createMangaMutations} from "@/server/domain/media/manga/manga.mutations";
+import {createTvReads} from "@/server/domain/media/tv/tv.reads";
+import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-vi.mock("@/server/database/db", () => ({
-    get db() {
-        return dbContext.db;
-    },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 vi.mock("@/server/core/images/image-saver", () => ({ saveImageFromUrl: vi.fn().mockResolvedValue("updated.jpg") }));
-
-const { createMoviesReads } = await import("@/server/domain/media/movies/movies.reads");
-const { createMoviesMutations } = await import("@/server/domain/media/movies/movies.mutations");
-const { createGamesReads } = await import("@/server/domain/media/games/games.reads");
-const { createGamesMutations } = await import("@/server/domain/media/games/games.mutations");
-const { createBooksReads } = await import("@/server/domain/media/books/books.reads");
-const { createBooksMutations } = await import("@/server/domain/media/books/books.mutations");
-const { createMangaReads } = await import("@/server/domain/media/manga/manga.reads");
-const { createMangaMutations } = await import("@/server/domain/media/manga/manga.mutations");
-const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
-const { createTvMutations } = await import("@/server/domain/media/tv/tv.mutations");
-const { saveImageFromUrl } = await import("@/server/core/images/image-saver");
-const { mangaServerDefinition } = await import("@/server/media-definitions/manga.definition");
-const { booksServerDefinition } = await import("@/server/media-definitions/books.definition");
 
 const buildPair = <TReads, TMutations>(reads: TReads, createMutations: (reads: TReads) => TMutations) => ({
     reads,
@@ -50,29 +41,19 @@ const modules = {
 
 
 describe("validated metadata edits", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const dbContext = setupTestDb();
 
-    beforeEach(async () => {
+    beforeEach(() => {
         vi.clearAllMocks();
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         const media = { id: 1, apiId: 100, name: "Original", imageCover: "original.jpg" };
-        await db.insert(schema.movies).values({ ...media, duration: 120 });
-        await db.insert(schema.games).values(media);
-        await db.insert(schema.books).values({ ...media, apiId: "book-100", pages: 250 });
-        await db.insert(schema.manga).values({ ...media, chapters: 50 });
-        await db.insert(schema.series).values({ ...media, duration: 45, totalSeasons: 1, totalEpisodes: 10 });
-        await db.insert(schema.anime).values({ ...media, duration: 24, totalSeasons: 1, totalEpisodes: 12 });
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+        db.insert(schema.movies).values({ ...media, duration: 120 }).run();
+        db.insert(schema.games).values(media).run();
+        db.insert(schema.books).values({ ...media, apiId: "book-100", pages: 250 }).run();
+        db.insert(schema.manga).values({ ...media, chapters: 50 }).run();
+        db.insert(schema.series).values({ ...media, duration: 45, totalSeasons: 1, totalEpisodes: 10 }).run();
+        db.insert(schema.anime).values({ ...media, duration: 24, totalSeasons: 1, totalEpisodes: 12 }).run();
     });
 
     it.each(Object.values(MediaType))("updates only submitted fields for %s", async (mediaType) => {
@@ -80,20 +61,21 @@ describe("validated metadata edits", () => {
         const before = mod.reads.findById(1)!;
         const payload = Object.freeze(getMediaDefinition(mediaType).metadataSchema.parse({ name: "Updated", lockStatus: "false" }));
 
-        await mod.mutations.updateMediaEditableFields(1, payload as any);
+        await mod.mutations.updateMediaEditableFields(1, payload as never);
 
         expect(mod.reads.findById(1)).toEqual({ ...before, name: "Updated", lockStatus: false, lastApiUpdate: expect.any(String) });
         expect(saveImageFromUrl).not.toHaveBeenCalled();
     });
 
     it("uses the definition for form order and rejects disabled scalar, cover and relation edits before side effects", async () => {
+        const { db } = dbContext;
         const definition = {
             ...mangaServerDefinition,
             policy: { ...mangaServerDefinition.policy, editableFields: ["publishers", "name"] as const },
         };
         const reads = createMangaReads(definition);
         const mutations = createMangaMutations(reads, definition);
-        await db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Drama" });
+        db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Drama" }).run();
         const before = reads.findById(1);
         const { fields, editableFields } = reads.getMediaEditableFields(1);
         expect(Object.keys(fields)).toEqual(["publishers", "name"]);
@@ -105,7 +87,7 @@ describe("validated metadata edits", () => {
             // The value is valid, but the definition no longer permits editing it.
             expect(getMediaDefinition(MediaType.MANGA).metadataSchema.safeParse(payload).success).toBe(true);
             expect(formSchema.safeParse(payload).success).toBe(false);
-            await expect(mutations.updateMediaEditableFields(1, { name: "Must not be saved", ...payload })).rejects.toThrow();
+            await expect(mutations.updateMediaEditableFields(1, { name: "Must not be saved", ...payload })).rejects.toThrow(ZodError);
         }
         expect(reads.findById(1)).toEqual(before);
         expect(db.select({ name: schema.mangaGenre.name }).from(schema.mangaGenre).all()).toEqual([{ name: "Drama" }]);
@@ -113,6 +95,7 @@ describe("validated metadata edits", () => {
     });
 
     it("does not expose or accept book authors when disabled in the definition", async () => {
+        const { db } = dbContext;
         const definition = {
             ...booksServerDefinition,
             policy: {
@@ -122,11 +105,11 @@ describe("validated metadata edits", () => {
         };
         const reads = createBooksReads(definition);
         const mutations = createBooksMutations(reads, definition);
-        await db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Original author" });
+        db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Original author" }).run();
         const { fields, editableFields } = reads.getMediaEditableFields(1);
         expect(fields).not.toHaveProperty("authors");
         expect(editableFields).not.toContain("authors");
-        await expect(mutations.updateMediaEditableFields(1, { authors: "" })).rejects.toThrow();
+        await expect(mutations.updateMediaEditableFields(1, { authors: "" })).rejects.toThrow(ZodError);
         expect(db.select({ name: schema.booksAuthors.name }).from(schema.booksAuthors).all()).toEqual([{ name: "Original author" }]);
     });
 
@@ -141,14 +124,15 @@ describe("validated metadata edits", () => {
         const reads = createTvReads(definition);
         const mutations = createTvMutations(reads, definition);
         expect(reads.getMediaEditableFields(1).fields).not.toHaveProperty("duration");
-        await expect(mutations.updateMediaEditableFields(1, { duration: 30 })).rejects.toThrow();
+        await expect(mutations.updateMediaEditableFields(1, { duration: 30 })).rejects.toThrow(ZodError);
         await modules[MediaType.SERIES].mutations.updateMediaEditableFields(1, { duration: 60 });
         expect(reads.findById(1)?.duration).toBe(24);
         expect(modules[MediaType.SERIES].reads.findById(1)?.duration).toBe(60);
     });
 
     it("preserves omitted book authors and replaces or clears explicit authors", async () => {
-        await db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Original author" });
+        const { db } = dbContext;
+        db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Original author" }).run();
         const books = modules[MediaType.BOOKS];
         await books.mutations.updateMediaEditableFields(1, { pages: 300 });
         expect(db.select().from(schema.booksAuthors).all()).toMatchObject([{ name: "Original author" }]);
@@ -162,7 +146,8 @@ describe("validated metadata edits", () => {
     });
 
     it("preserves omitted manga genres and deduplicates or clears explicit genres", async () => {
-        await db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Original genre" });
+        const { db } = dbContext;
+        db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Original genre" }).run();
         const manga = modules[MediaType.MANGA];
         await manga.mutations.updateMediaEditableFields(1, { chapters: 100 });
         expect(db.select().from(schema.mangaGenre).all()).toMatchObject([{ name: "Original genre" }]);

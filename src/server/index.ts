@@ -5,7 +5,7 @@
 
 import path from "node:path";
 import {serverEnv} from "@/server/env";
-import {db} from "@/server/database/db";
+import {closeDb} from "@/server/database/db";
 import {logger} from "@/server/core/logger";
 import {auth} from "@/server/core/auth/auth";
 import {rpcHandler} from "@/server/rpc/handler";
@@ -117,7 +117,7 @@ export const closeServerResources = async () => {
         await closeRedisConnection();
     }
     finally {
-        db.$client.close();
+        closeDb();
     }
 };
 

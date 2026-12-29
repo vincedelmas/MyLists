@@ -1,25 +1,20 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {beforeEach, expect, it, vi} from "bun:test";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {SocialState} from "@/shared/utils/enums";
+import * as socialReads from "./social.reads";
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-const socialReads = await import("./social.reads");
-let sqlite: Database;
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
+
+const dbContext = setupTestDb();
 
 beforeEach(() => {
-    sqlite = new Database(":memory:");
-    dbContext.db = createDrizzleClient(sqlite);
-    migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-    sqlite.run("PRAGMA foreign_keys = ON");
+    const { sqlite } = dbContext;
     sqlite.query(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x < 1001)
         INSERT INTO user(id,name,email,email_verified,created_at,updated_at)
         SELECT x,printf('reader%04d',x),printf('reader%d@example.invalid',x),1,'2026-01-01','2026-01-01' FROM n`).run();
     sqlite.query("INSERT INTO followers(follower_id,followed_id,status) SELECT id,1,? FROM user WHERE id > 1").run(SocialState.ACCEPTED);
     sqlite.query("INSERT INTO followers(follower_id,followed_id,status) SELECT 1,id,? FROM user WHERE id > 1").run(SocialState.ACCEPTED);
 });
-afterEach(() => { sqlite.close(); dbContext.db = undefined; });
 
 it("paginates accepted social lists in alphabetical order and preserves the viewer's follow status", () => {
     for (const fetch of [socialReads.getUserFollowers, socialReads.getUserFollows]) {
@@ -33,7 +28,7 @@ it("paginates accepted social lists in alphabetical order and preserves the view
         expect(firstItems[0].myFollowStatus).toBe(SocialState.ACCEPTED);
     }
     expect(socialReads.getFollowCount(1)).toEqual({ followersCount: 1000, followsCount: 1000 });
-    sqlite.query("UPDATE followers SET status = ? WHERE follower_id = 1001 AND followed_id = 1").run(SocialState.REQUESTED);
+    dbContext.sqlite.query("UPDATE followers SET status = ? WHERE follower_id = 1001 AND followed_id = 1").run(SocialState.REQUESTED);
     const last = socialReads.getUserFollowers(undefined, 1, 24, 984);
     expect(last.followers).toHaveLength(15);
     expect(last.followers.every(item => item.myFollowStatus === null)).toBe(true);

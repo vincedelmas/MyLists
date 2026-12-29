@@ -1,51 +1,30 @@
-import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
 import {achievement, anime, animeList, user, userAchievement, userMediaMonthlyActivity, userMediaSettings, userMediaUpdate} from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {createTvReads} from "@/server/domain/media/tv/tv.reads";
+import * as statsReads from "@/server/domain/stats/stats.reads";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
+import * as tasteSimilarityReads from "@/server/domain/social/taste-similarity.reads";
+import * as monthlyActivityReads from "@/server/domain/tracking/monthly-activity.reads";
+import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import * as achievementReads from "@/server/domain/achievements/achievements.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/async-storage", () => ({
-    getDbClient: () => dbContext.db,
-}));
-
-
-const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
-const statsReads = await import("@/server/domain/stats/stats.reads");
-const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
-const tasteSimilarityReads = await import("@/server/domain/social/taste-similarity.reads");
-const monthlyActivityReads = await import("@/server/domain/tracking/monthly-activity.reads");
-const { animeServerDefinition } = await import("@/server/media-definitions/tv.definition");
-const achievementReads = await import("@/server/domain/achievements/achievements.reads");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("disabled media visibility", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const testDb = setupTestDb();
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
-        await seedUserData(db);
+    beforeEach(() => {
+        seedUserData(testDb.db);
     });
 
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
-    });
-
-    it("hides disabled media everywhere without deleting it", async () => {
+    it("hides disabled media everywhere without deleting it", () => {
         const animeReads = createTvReads(animeServerDefinition);
 
         const disabledStats = statsReads.getPreComputedStatsSummary({ userId: 42 });
@@ -77,13 +56,14 @@ describe("disabled media visibility", () => {
         expect(disabledSharedFavorites).toEqual([]);
         expect(disabledCandidate.totalRatings).toBe(3);
 
-        await db
+        testDb.db
             .update(userMediaSettings)
             .set({ active: true })
             .where(and(
                 eq(userMediaSettings.userId, 42),
                 eq(userMediaSettings.mediaType, MediaType.ANIME),
-            ));
+            ))
+            .run();
 
         const enabledStats = statsReads.getPreComputedStatsSummary({ userId: 42 });
         const enabledUpdates = updateHistoryReads.getUserUpdates(42, 10);
@@ -121,11 +101,12 @@ describe("disabled media visibility", () => {
         expect(enabledCandidate.totalRatings).toBe(15);
     });
 
-    it("keeps every profile in the Hall of Fame while redacting inactive media time", async () => {
-        await db
+    it("keeps every profile in the Hall of Fame while redacting inactive media time", () => {
+        testDb.db
             .update(user)
             .set({ privacy: "private" })
-            .where(eq(user.id, 42));
+            .where(eq(user.id, 42))
+            .run();
 
         const hallOfFame = statsReads.queryHallOfFameData({});
         const privateUser = hallOfFame.rankedUsers.find(({ id }) => id === 42);
@@ -142,8 +123,8 @@ describe("disabled media visibility", () => {
 });
 
 
-async function seedUserData(db: SQLiteBunDatabase) {
-    await db.insert(user).values({
+function seedUserData(db: SQLiteBunDatabase) {
+    db.insert(user).values({
         id: 42,
         emailVerified: true,
         name: "visibility-user",
@@ -151,8 +132,8 @@ async function seedUserData(db: SQLiteBunDatabase) {
         email: "visibility@example.com",
         updatedAt: "2026-01-01 00:00:00",
         createdAt: "2026-01-01 00:00:00",
-    });
-    await db.insert(user).values({
+    }).run();
+    db.insert(user).values({
         id: 43,
         emailVerified: true,
         name: "taste-viewer",
@@ -160,15 +141,15 @@ async function seedUserData(db: SQLiteBunDatabase) {
         email: "taste-viewer@example.com",
         updatedAt: "2026-01-01 00:00:00",
         createdAt: "2026-01-01 00:00:00",
-    });
+    }).run();
 
-    await db.insert(userMediaSettings).values([
+    db.insert(userMediaSettings).values([
         { userId: 42, mediaType: MediaType.MOVIES, active: true, timeSpent: 480, entriesRated: 3 },
         { userId: 42, mediaType: MediaType.ANIME, active: false, timeSpent: 1226, entriesRated: 12 },
         { userId: 43, mediaType: MediaType.ANIME, active: true, entriesRated: 1 },
-    ]);
+    ]).run();
 
-    await db.insert(userMediaUpdate).values([
+    db.insert(userMediaUpdate).values([
         {
             id: 1,
             userId: 42,
@@ -187,14 +168,14 @@ async function seedUserData(db: SQLiteBunDatabase) {
             updateType: UpdateType.STATUS,
             timestamp: "2026-04-02 00:00:00",
         },
-    ]);
+    ]).run();
 
-    await db.insert(userMediaMonthlyActivity).values([
+    db.insert(userMediaMonthlyActivity).values([
         { id: 1, userId: 42, mediaId: 10, mediaType: MediaType.MOVIES, monthBucket: "2026-04", progressGained: 1 },
         { id: 2, userId: 42, mediaId: 100, mediaType: MediaType.ANIME, monthBucket: "2026-04", progressGained: 1 },
-    ]);
+    ]).run();
 
-    await db.insert(achievement).values([
+    db.insert(achievement).values([
         {
             id: 1,
             codeName: "movie-ach",
@@ -221,13 +202,13 @@ async function seedUserData(db: SQLiteBunDatabase) {
             target: 1,
             sortOrder: 1,
         },
-    ]);
-    await db.insert(userAchievement).values([
+    ]).run();
+    db.insert(userAchievement).values([
         { id: 1, userId: 42, achievementId: 1, count: 1, progress: 100, completed: true, completedAt: "2026-04-01 00:00:00" },
         { id: 2, userId: 42, achievementId: 2, count: 1, progress: 100, completed: true, completedAt: "2026-04-02 00:00:00" },
-    ]);
+    ]).run();
 
-    await db.insert(anime).values({
+    db.insert(anime).values({
         id: 100,
         apiId: 100,
         duration: 24,
@@ -235,8 +216,8 @@ async function seedUserData(db: SQLiteBunDatabase) {
         totalEpisodes: 12,
         name: "Hidden anime",
         imageCover: "anime.jpg",
-    });
-    await db.insert(animeList).values({
+    }).run();
+    db.insert(animeList).values({
         id: 1,
         userId: 42,
         mediaId: 100,
@@ -245,8 +226,8 @@ async function seedUserData(db: SQLiteBunDatabase) {
         currentSeason: 1,
         currentEpisode: 12,
         status: Status.COMPLETED,
-    });
-    await db.insert(animeList).values({
+    }).run();
+    db.insert(animeList).values({
         id: 2,
         userId: 43,
         mediaId: 100,
@@ -255,5 +236,5 @@ async function seedUserData(db: SQLiteBunDatabase) {
         currentSeason: 1,
         currentEpisode: 12,
         status: Status.COMPLETED,
-    });
+    }).run();
 }

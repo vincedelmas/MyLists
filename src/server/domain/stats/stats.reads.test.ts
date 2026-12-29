@@ -1,9 +1,7 @@
-import Database from "bun:sqlite";
 import {and, eq, getTableName} from "drizzle-orm";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import * as statsReads from "@/server/domain/stats/stats.reads";
 import * as statsMutations from "@/server/domain/stats/stats.mutations";
@@ -13,16 +11,11 @@ import {createMoviesStatistics} from "@/server/domain/media/movies/movies.statis
 import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("precomputed media statistics", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     const action = { userId: 1, mediaId: 1, mediaType: MediaType.MOVIES };
 
     const settingsFor = (userId = 1) => dbContext.db.select().from(schema.userMediaSettings).where(and(
@@ -39,11 +32,7 @@ describe("precomputed media statistics", () => {
     });
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(schema.user).values([1, 2, 3].map(id => ({
             id, name: `duration-user-${id}`, email: `duration-${id}@example.com`, emailVerified: true,
@@ -57,8 +46,6 @@ describe("precomputed media statistics", () => {
             { id: 2, apiId: 2, name: "Other movie", duration: 60, imageCover: "other.jpg" },
         ]).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it("ranks visible achievement totals and rarity counts before filtering and pagination", () => {
         const empty = statsReads.userHallOfFameData({ sorting: "achievements" });
@@ -275,7 +262,7 @@ describe("precomputed media statistics", () => {
         const before = snapshot();
         expect(() => withTransaction(() => statsMutations.updateUserPreComputedStatsWithDelta(1, MediaType.MOVIES, 1, {
             totalEntries: -1,
-        }))).toThrow();
+        }))).toThrow(sqliteError("CHECK constraint failed"));
 
         expect(snapshot()).toEqual(before);
     });
@@ -284,10 +271,10 @@ describe("precomputed media statistics", () => {
         mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
         await getMediaModule(MediaType.MOVIES).mutations.updateMediaEditableFields(1, { duration: 120 });
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_stats BEFORE INSERT ON ${getTableName(schema.userMediaStatsHistory)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_stats BEFORE INSERT ON ${getTableName(schema.userMediaStatsHistory)}
             BEGIN SELECT RAISE(ABORT, 'statistics failure'); END`);
 
-        expect(() => mediaTrackingService.removeMediaFromList(action)).toThrow();
+        expect(() => mediaTrackingService.removeMediaFromList(action)).toThrow(sqliteError("statistics failure"));
 
         expect(snapshot()).toEqual(before);
     });

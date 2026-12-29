@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {MAX_IMPORT_FILE_SIZE} from "@/shared/utils/constants";
 import {importUploadSchema} from "@/shared/schemas/imports.schema";
 

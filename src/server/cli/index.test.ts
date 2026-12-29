@@ -4,7 +4,7 @@ import {join, resolve} from "node:path";
 import {ImportJobStatus} from "@/shared/utils/enums";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from "node:fs";
-import {afterEach, beforeEach, describe, expect, it} from "vitest";
+import {afterEach, beforeEach, describe, expect, it} from "bun:test";
 
 
 describe("CLI entry point", () => {

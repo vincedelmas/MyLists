@@ -1,24 +1,17 @@
-import Database from "bun:sqlite";
 import {getTableName} from "drizzle-orm";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", (mediaType) => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     const action = { userId: 1, mediaId: 1, mediaType };
 
     const snapshot = () => ({
@@ -31,11 +24,7 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
     });
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(schema.user).values({
             id: 1, name: "transaction-user", email: "transaction@example.com", emailVerified: true,
@@ -46,8 +35,6 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
         db.insert(schema.series).values({ id: 1, apiId: 1, name: "Series", duration: 30, imageCover: "series.jpg", totalSeasons: 1, totalEpisodes: 8 }).run();
         db.insert(schema.seriesEpisodesPerSeason).values({ mediaId: 1, season: 1, episodes: 8 }).run();
     });
-
-    afterEach(() => sqlite.close());
 
     if (mediaType === MediaType.SERIES) {
         it("applies each quick increment to the latest saved progress and combines the full feed range", () => {
@@ -110,11 +97,11 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
             mediaTrackingService.addMediaToList({ ...action, status: Status.IN_PROGRESS });
             mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.TV, currentEpisode: 7 } });
             const before = snapshot();
-            sqlite.run(`CREATE TRIGGER fail_completion BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
+            dbContext.sqlite.run(`CREATE TRIGGER fail_completion BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
                 WHEN NEW.update_type = 'status'
                 BEGIN SELECT RAISE(ABORT, 'completion failure'); END`);
 
-            expect(() => mediaTrackingService.continueUserMedia({ ...action, mediaType: MediaType.SERIES })).toThrow();
+            expect(() => mediaTrackingService.continueUserMedia({ ...action, mediaType: MediaType.SERIES })).toThrow(sqliteError("completion failure"));
             expect(snapshot()).toEqual(before);
         });
 
@@ -141,30 +128,30 @@ describe.each([MediaType.MOVIES, MediaType.SERIES])("%s tracking transactions", 
 
     it("rolls back every earlier write when the final history insert fails", () => {
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_history BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_history BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
             BEGIN SELECT RAISE(ABORT, 'history failure'); END`);
 
-        expect(() => mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED })).toThrow();
+        expect(() => mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED })).toThrow(sqliteError("history failure"));
         expect(snapshot()).toEqual(before);
     });
 
     it("restores an existing list entry and all derived records after an update fails", () => {
         mediaTrackingService.addMediaToList({ ...action, status: Status.PLANNED });
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_history BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_history BEFORE INSERT ON ${getTableName(schema.userMediaUpdate)}
             BEGIN SELECT RAISE(ABORT, 'history failure'); END`);
 
-        expect(() => mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.COMPLETED } })).toThrow();
+        expect(() => mediaTrackingService.updateUserMedia({ ...action, payload: { type: UpdateType.STATUS, status: Status.COMPLETED } })).toThrow(sqliteError("history failure"));
         expect(snapshot()).toEqual(before);
     });
 
     it("restores the list and statistics when removing activity fails", () => {
         mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_activity BEFORE DELETE ON ${getTableName(schema.userMediaMonthlyActivity)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_activity BEFORE DELETE ON ${getTableName(schema.userMediaMonthlyActivity)}
             BEGIN SELECT RAISE(ABORT, 'activity failure'); END`);
 
-        expect(() => mediaTrackingService.removeMediaFromList(action)).toThrow();
+        expect(() => mediaTrackingService.removeMediaFromList(action)).toThrow(sqliteError("activity failure"));
         expect(snapshot()).toEqual(before);
     });
 });

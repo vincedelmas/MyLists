@@ -1,6 +1,6 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import {MutationObserver, type QueryClient, QueryObserver} from "@tanstack/react-query";
-import {MediaType, Status} from "@/shared/utils/enums";
+import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {orpc} from "@/client/rpc/client";
 import type {ContinueItem} from "@/client/rpc/types";
 import {createAppQueryClient} from "@/client/rpc/query-client";
@@ -84,10 +84,12 @@ describe("Continue quick updates", () => {
     });
 
     it("allows the next save while the feed is still loading and ignores an older Continue response", async () => {
+        const oldFeed = [{ id: 1, userId: 1, mediaId: 1, mediaName: "Manga", mediaType: MediaType.MANGA, updateType: UpdateType.CHAPTER, payload: { old_value: 6, new_value: 7 }, timestamp: "2026-01-01" }];
+        const updatedFeed = [{ id: 1, userId: 1, mediaId: 1, mediaName: "Manga", mediaType: MediaType.MANGA, updateType: UpdateType.CHAPTER, payload: { old_value: 7, new_value: 9 }, timestamp: "2026-01-02" }];
         const staleContinue = Promise.withResolvers<typeof initial>();
-        const slowFeed = Promise.withResolvers<string[]>();
+        const slowFeed = Promise.withResolvers<typeof updatedFeed>();
         const feedKey = orpc.profile.getRecentFeed.queryKey({ input: { username: "alice" } });
-        queryClient.setQueryData(feedKey, ["old feed"] as never);
+        queryClient.setQueryData(feedKey, oldFeed);
         const observer = new QueryObserver(queryClient, { queryKey: feedKey, queryFn: () => slowFeed.promise });
         const unsubscribe = observer.subscribe(() => {});
         const profileFetch = vi.fn().mockResolvedValue({ expensive: false });
@@ -116,8 +118,8 @@ describe("Continue quick updates", () => {
             staleContinue.resolve(initial);
             await staleFetch;
             expect(queryClient.getQueryData(queryKey)?.items[0]).toMatchObject({ currentChapter: 9 });
-            slowFeed.resolve(["7 → 9"]);
-            await vi.waitFor(() => expect(queryClient.getQueryData(feedKey)).toEqual(["7 → 9"]));
+            slowFeed.resolve(updatedFeed);
+            await vi.waitFor(() => expect(queryClient.getQueryData(feedKey)).toEqual(updatedFeed));
         }
         finally {
             stopProfile();

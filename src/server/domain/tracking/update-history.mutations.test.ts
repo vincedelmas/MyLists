@@ -1,28 +1,18 @@
-import Database from "bun:sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import * as updateHistoryReads from "./update-history.reads";
 import * as updateHistoryMutations from "./update-history.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 describe("update history", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(schema.user).values({
             id: 1, name: "activity-user", email: "activity@example.com", emailVerified: true,
@@ -30,8 +20,6 @@ describe("update history", () => {
         }).run();
         db.insert(schema.userMediaSettings).values({ userId: 1, mediaType: MediaType.MOVIES, active: true }).run();
     });
-
-    afterEach(() => sqlite.close());
 
     const logProgress = (oldValue: unknown, newValue: unknown, options: { timestamp?: string; mediaId?: number; updateType?: UpdateType } = {}) => {
         updateHistoryMutations.logUpdate({

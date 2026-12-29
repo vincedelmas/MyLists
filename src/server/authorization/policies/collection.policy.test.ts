@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {DenialReason, PrivacyType, RoleType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization/utils";
 import {canViewPrivateProfileCollections, collectionPolicy} from "@/server/authorization/policies/collection.policy";

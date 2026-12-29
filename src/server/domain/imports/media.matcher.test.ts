@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import type {ProviderSearchResult} from "@/shared/types/provider.types";
 import type {ImportItemOutcome, ImportItemsSelect} from "@/server/domain/imports/imports.types";
 import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/shared/utils/enums";
@@ -14,9 +14,6 @@ import {createBooksMatcher} from "@/server/domain/media/books/books.matcher";
 import {createGamesMatcher} from "@/server/domain/media/games/games.matcher";
 import {createMangaMatcher} from "@/server/domain/media/manga/manga.matcher";
 import {createMoviesMatcher} from "@/server/domain/media/movies/movies.matcher";
-
-
-vi.mock("@/server/core/logger", () => ({ logger: { warn: vi.fn() } }));
 
 
 describe.each(Object.values(MediaType))("%s import matching", (mediaType) => {

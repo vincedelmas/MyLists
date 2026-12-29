@@ -1,13 +1,11 @@
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
-import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {GamesPlatformsEnum, MediaType, Status, TagAction} from "@/shared/utils/enums";
 import type {ScopedMediaFilters} from "@/shared/schemas/media-filters.schema";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
@@ -16,9 +14,7 @@ import * as dynamicListReads from "./dynamic-lists.reads";
 import * as dynamicListMutations from "./dynamic-lists.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 const spec: DynamicListSpec = {
     version: 2, title: "My dynamic list", mediaTypes: "all", filters: {},
@@ -27,13 +23,9 @@ const spec: DynamicListSpec = {
 
 
 describe("dynamic list live queries", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user${id}`, email: `user${id}@example.invalid`, emailVerified: true,
             createdAt: "2026-01-01", updatedAt: "2026-01-01",
@@ -41,8 +33,6 @@ describe("dynamic list live queries", () => {
         dbContext.db.insert(schema.userMediaSettings).values([1, 2].flatMap(userId =>
             ALL_MEDIA_TYPES.map(mediaType => ({ userId, mediaType, active: true })))).run();
     });
-
-    afterEach(() => sqlite.close());
 
     function addEntry(mediaType: MediaType, mediaId: number, options: Partial<{
         userId: number; title: string; status: Status; addedAt: string | null; lastUpdated: string | null;
@@ -149,11 +139,15 @@ describe("dynamic list live queries", () => {
         expect(summaries.get(1)).toEqual(preview);
         expect(summaries.get(2)).toEqual(dynamicListReads.getSummary(1, planned));
         const query = vi.spyOn(dbContext.db, "all");
-        const counts = dynamicListReads.getSummaries(1, [{ id: 1, spec: completed }, { id: 2, spec: planned }], { includeCovers: false });
-        expect(counts.get(1)).toEqual({ ...summaries.get(1), covers: [] });
-        expect(counts.get(2)).toEqual({ ...summaries.get(2), covers: [] });
-        expect(query).toHaveBeenCalledTimes(1);
-        query.mockRestore();
+        try {
+            const counts = dynamicListReads.getSummaries(1, [{ id: 1, spec: completed }, { id: 2, spec: planned }], { includeCovers: false });
+            expect(counts.get(1)).toEqual({ ...summaries.get(1)!, covers: [] });
+            expect(counts.get(2)).toEqual({ ...summaries.get(2)!, covers: [] });
+            expect(query).toHaveBeenCalledTimes(1);
+        }
+        finally {
+            query.mockRestore();
+        }
     });
 
     it("filters the shared planned status across all six media types", () => {
@@ -505,7 +499,7 @@ describe("dynamic list live queries", () => {
             mediaFilters: { movies: { tags: ["Keep"] } },
         } };
         const saved = dynamicListMutations.create(1, savedSpec);
-        sqlite.run("CREATE TRIGGER fail_tag_rule_cleanup BEFORE UPDATE ON smart_views BEGIN SELECT RAISE(ABORT, 'cleanup failed'); END");
+        dbContext.sqlite.run("CREATE TRIGGER fail_tag_rule_cleanup BEFORE UPDATE ON smart_views BEGIN SELECT RAISE(ABORT, 'cleanup failed'); END");
 
         expect(() => mutations.editUserTag(1, { name: "Keep" }, TagAction.DELETE_ALL)).toThrow(expect.objectContaining({ cause: expect.objectContaining({ message: "cleanup failed" }) }));
         expect(tagId(MediaType.MOVIES, "Keep")).toBe(id);

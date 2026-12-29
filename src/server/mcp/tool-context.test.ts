@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "bun:test";
 import {createToolContext} from "./tool-context";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "./config";
 import {RoleType} from "@/shared/utils/enums";
@@ -8,13 +8,14 @@ import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {CallToolResult} from "@modelcontextprotocol/sdk/types.js";
 
 
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "http://localhost:3000" } }));
-vi.mock("@/server/core/logger", () => ({ logger: { error: vi.fn() } }));
-vi.mock("@/server/database/async-storage", () => ({ getDbClient: vi.fn() }));
+type RegisteredHandler = (input: Record<string, unknown>) => Promise<CallToolResult>;
 
 
 const createRegistry = (scopes = [MCP_READ_SCOPE, MCP_WRITE_SCOPE]) => {
-    const registerTool = vi.fn((_name: string, _config: unknown, action: (input: Record<string, unknown>) => Promise<CallToolResult>) => action);
+    const handlers = new Map<string, RegisteredHandler>();
+    const registerTool = vi.fn((name: string, _config: unknown, action: RegisteredHandler) => {
+        handlers.set(name, action);
+    });
     const context = createToolContext({ registerTool } as unknown as McpServer, {
         userId: 1,
         role: RoleType.USER,
@@ -22,7 +23,7 @@ const createRegistry = (scopes = [MCP_READ_SCOPE, MCP_WRITE_SCOPE]) => {
         scopes: new Set(scopes),
     });
 
-    return { context, registerTool };
+    return { context, registerTool, handlers };
 };
 
 
@@ -31,10 +32,10 @@ const toolOptions = { inputSchema: z.object({}), description: "Update the connec
 
 describe("MCP tool results", () => {
     it("returns a JSON-serializable success result for functions with no return value", async () => {
-        const { context, registerTool } = createRegistry();
+        const { context, handlers } = createRegistry();
         context.register("edit_media_tag", { ...toolOptions, write: true }, async () => {});
 
-        const result = await registerTool.mock.results[0].value({});
+        const result = await handlers.get("edit_media_tag")!({});
 
         expect(result).toEqual({
             structuredContent: { result: null },
@@ -44,12 +45,12 @@ describe("MCP tool results", () => {
     });
 
     it("returns actionable errors instead of reporting a successful update", async () => {
-        const { context, registerTool } = createRegistry();
+        const { context, handlers } = createRegistry();
         context.register("update_media", { ...toolOptions, write: true }, () => {
             throw rpcErrors.BAD_REQUEST({ message: "This movie is not in your list." });
         });
 
-        expect(await registerTool.mock.results[0].value({})).toEqual({
+        expect(await handlers.get("update_media")!({})).toEqual({
             isError: true,
             content: [{ type: "text", text: "This movie is not in your list." }],
         });

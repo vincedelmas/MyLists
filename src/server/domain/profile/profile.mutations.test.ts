@@ -1,21 +1,14 @@
-import Database from "bun:sqlite";
 import {MediaType} from "@/shared/utils/enums";
 import type {CacheManager} from "@/server/core/cache/cache-manager";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import {createDefaultHighlightedMediaSettings} from "@/shared/types/profile-custom.types";
 import * as profileReads from "./profile.reads";
 import * as profileMutations from "./profile.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 const createTestCache = (): CacheManager => {
@@ -49,13 +42,9 @@ const createTestCache = (): CacheManager => {
 
 
 describe("profile customization", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `profile-${id}`, email: `profile-${id}@example.com`, emailVerified: true,
             createdAt: "2025-01-01 00:00:00", updatedAt: "2025-01-01 00:00:00",
@@ -66,7 +55,6 @@ describe("profile customization", () => {
         vi.restoreAllMocks();
         vi.clearAllTimers();
         vi.useRealTimers();
-        sqlite.close();
     });
 
     it("deduplicates profile views per viewer and target until the five-minute window expires", async () => {
@@ -112,10 +100,10 @@ describe("profile customization", () => {
     it("does not suppress retries after a failed view update", async () => {
         vi.useFakeTimers();
         const cache = createTestCache();
-        sqlite.run("CREATE TRIGGER fail_view_once BEFORE UPDATE ON user BEGIN SELECT RAISE(ABORT, 'write failed'); END");
+        dbContext.sqlite.run("CREATE TRIGGER fail_view_once BEFORE UPDATE ON user BEGIN SELECT RAISE(ABORT, 'write failed'); END");
 
-        await expect(profileMutations.incrementProfileView(3, 1, cache)).rejects.toThrow();
-        sqlite.run("DROP TRIGGER fail_view_once");
+        await expect(profileMutations.incrementProfileView(3, 1, cache)).rejects.toThrow(sqliteError("write failed"));
+        dbContext.sqlite.run("DROP TRIGGER fail_view_once");
         await profileMutations.incrementProfileView(3, 1, cache);
         expect(dbContext.db.select().from(schema.user).all().map(user => user.profileViews)).toEqual([1, 0]);
     });
@@ -143,7 +131,7 @@ describe("profile customization", () => {
     it("preserves previous customization if either setting cannot be saved", () => {
         const highlights = createDefaultHighlightedMediaSettings();
         dbContext.db.insert(schema.profileCustom).values({ userId: 1, key: "highlightedMedia", value: highlights }).run();
-        sqlite.run(`CREATE TRIGGER fail_visibility BEFORE INSERT ON profile_custom
+        dbContext.sqlite.run(`CREATE TRIGGER fail_visibility BEFORE INSERT ON profile_custom
             WHEN NEW.key = 'showContinue'
             BEGIN SELECT RAISE(ABORT, 'visibility failure'); END`);
 
@@ -152,7 +140,7 @@ describe("profile customization", () => {
             overview: { ...highlights.overview, title: "Unsaved title" },
             showContinue: false,
             showMediaOfYear: false,
-        })).toThrow();
+        })).toThrow(sqliteError("visibility failure"));
         expect(profileReads.getHighlightedMediaSettings(1)).toEqual(highlights);
         expect(profileReads.getContinueVisibility(1)).toBe(true);
         expect(profileReads.getMediaOfYearVisibility(1)).toBe(true);

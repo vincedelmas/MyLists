@@ -1,17 +1,13 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import * as dynamicListReads from "./dynamic-lists.reads";
 import * as dynamicListMutations from "./dynamic-lists.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 const spec: DynamicListSpec = {
     version: 2, title: "Profile view", mediaTypes: "all", filters: {},
@@ -20,20 +16,14 @@ const spec: DynamicListSpec = {
 
 
 describe("dynamic list persistence", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user${id}`, email: `user${id}@example.invalid`, emailVerified: true,
             createdAt: "2026-01-01", updatedAt: "2026-01-01",
         }))).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it("creates, updates and deletes only the owner's views, newest first", () => {
         const first = dynamicListMutations.create(1, spec);

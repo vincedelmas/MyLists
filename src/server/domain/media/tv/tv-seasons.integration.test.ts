@@ -1,57 +1,48 @@
-import Database from "bun:sqlite";
 import {eq, getTableName} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
 import {Status, UpdateType} from "@/shared/utils/enums";
 import {createTvReads, type TvReads} from "./tv.reads";
 import {createTvMutations, type TvMutations} from "./tv.mutations";
-
 import {writeTvMatches} from "./tv.matcher";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import {withTransaction} from "@/server/database/async-storage";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
 import {formatMyListsJsonExport} from "@/server/domain/imports/mylists-format";
 import type {MatchedImportItem} from "@/server/domain/imports/imports.types";
 
-const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaType seasonal tracking", definition => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     let reads: TvReads;
     let mutations: TvMutations;
     const mediaType = definition.identity.mediaType;
     const { listTable, seasonStateTable, mediaTable, epsPerSeasonTable } = definition.persistence.tables;
     const action = { userId: 1, mediaId: 1, mediaType };
-    const read = () => context.db.select().from(listTable).where(eq(listTable.userId, 1)).get()!;
+    const read = () => dbContext.db.select().from(listTable).where(eq(listTable.userId, 1)).get()!;
     const seasons = () => reads.getUserSeasons(1, 1);
     const update = (payload: Parameters<typeof mediaTrackingService.updateUserMedia>[0]["payload"]) => mediaTrackingService.updateUserMedia({ ...action, payload });
-    const stats = () => context.db.select().from(schema.userMediaSettings).get()!;
+    const stats = () => dbContext.db.select().from(schema.userMediaSettings).get()!;
     const snapshot = () => ({
         parent: read(), seasons: seasons(), stats: stats(),
-        activities: context.db.select().from(schema.userMediaMonthlyActivity).all(),
-        history: context.db.select().from(schema.userMediaUpdate).all(),
-        statsHistory: context.db.select().from(schema.userMediaStatsHistory).all(),
+        activities: dbContext.db.select().from(schema.userMediaMonthlyActivity).all(),
+        history: dbContext.db.select().from(schema.userMediaUpdate).all(),
+        statsHistory: dbContext.db.select().from(schema.userMediaStatsHistory).all(),
     });
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        context.db = createDrizzleClient(sqlite);
-        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-        context.db.insert(schema.user).values({ id: 1, name: "season-user", email: "season@example.com", emailVerified: true, createdAt: "2025-01-01", updatedAt: "2025-01-01" }).run();
-        context.db.insert(schema.userMediaSettings).values({ userId: 1, mediaType, active: true }).run();
-        context.db.insert(mediaTable).values({ id: 1, apiId: 1, name: "Season show", duration: 30, imageCover: "show.jpg", totalSeasons: 3, totalEpisodes: 24 }).run();
-        context.db.insert(epsPerSeasonTable).values([1, 2, 3].map(season => ({ mediaId: 1, season, episodes: 8 }))).run();
+        const { db } = dbContext;
+        db.insert(schema.user).values({ id: 1, name: "season-user", email: "season@example.com", emailVerified: true, createdAt: "2025-01-01", updatedAt: "2025-01-01" }).run();
+        db.insert(schema.userMediaSettings).values({ userId: 1, mediaType, active: true }).run();
+        db.insert(mediaTable).values({ id: 1, apiId: 1, name: "Season show", duration: 30, imageCover: "show.jpg", totalSeasons: 3, totalEpisodes: 24 }).run();
+        db.insert(epsPerSeasonTable).values([1, 2, 3].map(season => ({ mediaId: 1, season, episodes: 8 }))).run();
         reads = createTvReads(definition);
         mutations = createTvMutations(reads, definition);
         mediaTrackingService.addMediaToList({ ...action, status: Status.COMPLETED });
     });
-    afterEach(() => sqlite.close());
 
     it("sets all seasons, averages individual edits to tenths, and can overwrite the same average", () => {
         const before = snapshot();
@@ -97,10 +88,10 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
 
     it("rolls back season writes and aggregates when statistics fail", () => {
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_stats BEFORE INSERT ON user_media_stats_history BEGIN SELECT RAISE(ABORT, 'stats failed'); END`);
-        expect(() => update({ type: UpdateType.RATING, rating: 9 })).toThrow();
+        dbContext.sqlite.run(`CREATE TRIGGER fail_stats BEFORE INSERT ON user_media_stats_history BEGIN SELECT RAISE(ABORT, 'stats failed'); END`);
+        expect(() => update({ type: UpdateType.RATING, rating: 9 })).toThrow(sqliteError("stats failed"));
         expect(snapshot()).toEqual(before);
-        expect(() => update({ type: UpdateType.REDO, seasonRedos: [{ season: 1, redo: 1 }] })).toThrow();
+        expect(() => update({ type: UpdateType.REDO, seasonRedos: [{ season: 1, redo: 1 }] })).toThrow(sqliteError("stats failed"));
         expect(snapshot()).toEqual(before);
     });
 
@@ -133,10 +124,10 @@ describe.each([seriesServerDefinition, animeServerDefinition])("$identity.mediaT
 
     it("rolls back the parent import when seasonal insertion fails", () => {
         mediaTrackingService.removeMediaFromList(action);
-        sqlite.run(`CREATE TRIGGER fail_season BEFORE INSERT ON ${getTableName(seasonStateTable)} BEGIN SELECT RAISE(ABORT, 'season failed'); END`);
+        dbContext.sqlite.run(`CREATE TRIGGER fail_season BEFORE INSERT ON ${getTableName(seasonStateTable)} BEGIN SELECT RAISE(ABORT, 'season failed'); END`);
         expect(() => mutations.bulkInsertUserMedia([{ userId: 1, mediaId: 1, status: Status.COMPLETED, currentSeason: 3, currentEpisode: 8,
             seasons: [1, 2, 3].map(season => ({ season, rating: 8, redo: 0 })),
-        }])).toThrow();
-        expect(context.db.select().from(listTable).all()).toEqual([]);
+        }])).toThrow(sqliteError("season failed"));
+        expect(dbContext.db.select().from(listTable).all()).toEqual([]);
     });
 });

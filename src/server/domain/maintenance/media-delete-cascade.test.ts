@@ -1,10 +1,10 @@
-import Database from "bun:sqlite";
-import {expect, it} from "vitest";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
+import {expect, it} from "bun:test";
+import {createTestDb} from "@/server/database/test-db";
 
 
 it("cascades detail deletion for untracked titles and preserves shared tags", () => {
-    const db = new Database(":memory:");
+    const testDb = createTestDb();
+    const db = testDb.sqlite;
     const details = {
         movies: ["genre", "actors"],
         series: ["genre", "actors", "network", "episodes_per_season"],
@@ -15,9 +15,6 @@ it("cascades detail deletion for untracked titles and preserves shared tags", ()
     };
 
     try {
-        const drizzleDb = createDrizzleClient(db);
-        migrateDatabase(drizzleDb, { migrationsFolder: "./drizzle" });
-        db.run("PRAGMA foreign_keys = ON");
         db.run(`INSERT INTO user (id, name, email, email_verified, created_at, updated_at)
             VALUES (1, 'owner', 'owner@example.invalid', 1, '2026-01-01', '2026-01-01')`);
 
@@ -64,10 +61,10 @@ it("cascades detail deletion for untracked titles and preserves shared tags", ()
 
         for (const [type, suffixes] of Object.entries(details)) {
             expect(() => db.run(`DELETE FROM ${type} WHERE id IN (1, 2)`)).toThrow("FOREIGN KEY constraint failed");
-            expect(db.query(`SELECT * FROM ${type} ORDER BY id`).all()).toEqual(before.get(type));
+            expect(db.query(`SELECT * FROM ${type} ORDER BY id`).all()).toEqual(before.get(type)!);
             for (const suffix of suffixes) {
                 const table = `${type}_${suffix}`;
-                expect(db.query(`SELECT * FROM ${table} ORDER BY id`).all()).toEqual(before.get(table));
+                expect(db.query(`SELECT * FROM ${table} ORDER BY id`).all()).toEqual(before.get(table)!);
             }
 
             db.run(`DELETE FROM ${type} WHERE id = 1`);
@@ -77,10 +74,10 @@ it("cascades detail deletion for untracked titles and preserves shared tags", ()
                 expect(db.query(`SELECT * FROM ${table} ORDER BY id`).all()).toEqual(before.get(table)!.filter(row => row.media_id === 2));
             }
             expect(db.query(`SELECT * FROM ${type} ORDER BY id`).all()).toEqual(before.get(type)!.filter(row => row.id === 2));
-            expect(db.query(`SELECT * FROM ${type}_list ORDER BY id`).all()).toEqual(before.get(`${type}_list`));
-            expect(db.query(`SELECT * FROM ${type}_tags ORDER BY list_id, tag_id`).all()).toEqual(before.get(`${type}_tags`));
+            expect(db.query(`SELECT * FROM ${type}_list ORDER BY id`).all()).toEqual(before.get(`${type}_list`)!);
+            expect(db.query(`SELECT * FROM ${type}_tags ORDER BY list_id, tag_id`).all()).toEqual(before.get(`${type}_tags`)!);
             if (type === "series" || type === "anime") {
-                expect(db.query(`SELECT * FROM ${type}_list_seasons ORDER BY list_id, season`).all()).toEqual(before.get(`${type}_list_seasons`));
+                expect(db.query(`SELECT * FROM ${type}_list_seasons ORDER BY list_id, season`).all()).toEqual(before.get(`${type}_list_seasons`)!);
             }
 
             db.run(`DELETE FROM ${type}_list WHERE id = 2`);
@@ -90,6 +87,6 @@ it("cascades detail deletion for untracked titles and preserves shared tags", ()
         expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     }
     finally {
-        db.close();
+        testDb.close();
     }
 });

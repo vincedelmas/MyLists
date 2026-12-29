@@ -1,25 +1,18 @@
-import Database from "bun:sqlite";
 import {eq, getTableName, sql} from "drizzle-orm";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
 import {PrivacyType} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
 import * as accountMutations from "@/server/domain/account/account.mutations";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("collection likes after account deletion", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     const snapshot = () => ({
         users: dbContext.db.select().from(schema.user).all(),
@@ -38,11 +31,7 @@ describe("collection likes after account deletion", () => {
         .orderBy(schema.collections.id).all();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(schema.user).values([1, 2, 3, 4, 5].map(id => ({
             id, name: `delete-user-${id}`, email: `delete-${id}@example.com`, emailVerified: true,
@@ -66,8 +55,6 @@ describe("collection likes after account deletion", () => {
             deletionScheduledAt: "2020-03-01 00:00:00",
         }).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it.each(["manual", "inactive"] as const)("updates surviving collection counts and rankings after %s deletion", type => {
         if (type === "inactive") {
@@ -119,12 +106,12 @@ describe("collection likes after account deletion", () => {
 
     it.each(["manual", "inactive"] as const)("rolls back count changes and lifecycle updates if %s deletion fails", type => {
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON ${getTableName(schema.user)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON ${getTableName(schema.user)}
             WHEN OLD.id = 1 BEGIN SELECT RAISE(ABORT, 'account deletion failure'); END`);
 
         expect(() => accountMutations.deleteUserAccount({
             type, userId: 1, lifecycleId: 1, username: "delete-user-1",
-        })).toThrow();
+        })).toThrow(sqliteError("account deletion failure"));
 
         expect(snapshot()).toEqual(before);
     });
@@ -152,10 +139,10 @@ describe("collection likes after account deletion", () => {
     it("rolls back the whole bulk cleanup if deleting one of its accounts fails", () => {
         dbContext.db.update(schema.user).set({ emailVerified: false }).where(sql`${schema.user.id} IN (1, 2)`).run();
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON ${getTableName(schema.user)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON ${getTableName(schema.user)}
             WHEN OLD.id = 2 BEGIN SELECT RAISE(ABORT, 'account deletion failure'); END`);
 
-        expect(() => accountMutations.deleteNonActivatedOldUsers()).toThrow();
+        expect(() => accountMutations.deleteNonActivatedOldUsers()).toThrow(sqliteError("account deletion failure"));
 
         expect(snapshot()).toEqual(before);
     });

@@ -1,7 +1,7 @@
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {mkdtemp, rm} from "node:fs/promises";
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from "bun:test";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import * as queryService from "@/server/mcp/sql-query/query.service";
 import {executeSnapshotQuery, type QueryResult} from "@/server/mcp/sql-query/query-executor";

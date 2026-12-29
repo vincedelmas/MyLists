@@ -1,4 +1,4 @@
-import {db} from "@/server/database/db";
+import {getDb} from "@/server/database/db";
 import {isAsyncFunction} from "node:util/types";
 import {AsyncLocalStorage} from "node:async_hooks";
 import type {SQLiteBunRunResult} from "drizzle-orm/bun-sqlite";
@@ -6,7 +6,7 @@ import type {SQLiteAsyncDatabase} from "drizzle-orm/sqlite-core";
 
 
 type DbClient = SQLiteAsyncDatabase<"sync", SQLiteBunRunResult>;
-type TransactionClient = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type TransactionClient = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 type ActionType<T> = (tx: TransactionClient) => T & (T extends PromiseLike<unknown> ? never : unknown);
 
 
@@ -15,7 +15,7 @@ const dbTransactionLocalStorage = new AsyncLocalStorage<TransactionClient>();
 
 export const getDbClient = (): DbClient => {
     const transactionalClient = dbTransactionLocalStorage.getStore();
-    return transactionalClient || db;
+    return transactionalClient || getDb();
 };
 
 
@@ -41,7 +41,7 @@ export const withTransaction = <T>(action: ActionType<T>) => {
     }
 
     // Acquire the write lock before reading to avoid snapshot upgrade failures.
-    return db
+    return getDb()
         .transaction((tx) => {
             return { value: dbTransactionLocalStorage.run(tx, () => run(tx)) };
         }, { behavior: "immediate" }).value;

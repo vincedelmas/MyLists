@@ -1,11 +1,15 @@
 import {eq} from "drizzle-orm";
-import Database from "bun:sqlite";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {createGamesReads} from "@/server/domain/media/games/games.reads";
+import {createGamesMutations} from "@/server/domain/media/games/games.mutations";
+import {createTvReads} from "@/server/domain/media/tv/tv.reads";
+import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";
+import {createMoviesReads} from "@/server/domain/media/movies/movies.reads";
+import {createBooksReads} from "@/server/domain/media/books/books.reads";
+import {createMangaReads} from "@/server/domain/media/manga/manga.reads";
 import {
     games,
     gamesCompanies,
@@ -19,42 +23,20 @@ import {
 } from "@/server/database/schema";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/async-storage", () => ({
-    getDbClient: () => dbContext.db,
-}));
-
-
-const { createGamesReads } = await import("@/server/domain/media/games/games.reads");
-const { createGamesMutations } = await import("@/server/domain/media/games/games.mutations");
-const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
-const { createTvMutations } = await import("@/server/domain/media/tv/tv.mutations");
-const { createMoviesReads } = await import("@/server/domain/media/movies/movies.reads");
-const { createBooksReads } = await import("@/server/domain/media/books/books.reads");
-const { createMangaReads } = await import("@/server/domain/media/manga/manga.reads");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("media relation deduplication", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const testDb = setupTestDb();
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
-        await db.insert(games).values({
+    beforeEach(() => {
+        testDb.db.insert(games).values({
             id: 6651,
             apiId: 11597,
             name: "Poly Bridge",
             imageCover: "poly-bridge.jpg",
-        });
-        await db.insert(series).values({
+        }).run();
+        testDb.db.insert(series).values({
             id: 6358,
             apiId: 110492,
             name: "Series",
@@ -62,16 +44,11 @@ describe("media relation deduplication", () => {
             totalSeasons: 2,
             totalEpisodes: 16,
             imageCover: "series.jpg",
-        });
-        db.insert(schema.anime).values({ id: 1, apiId: 1, name: "Anime", duration: 24, totalSeasons: 1, totalEpisodes: 12, imageCover: "anime.jpg" }).run();
-        db.insert(schema.movies).values({ id: 1, apiId: 1, name: "Movie", duration: 90, imageCover: "movie.jpg" }).run();
-        db.insert(schema.books).values({ id: 1, apiId: "book", name: "Book", pages: 100, imageCover: "book.jpg" }).run();
-        db.insert(schema.manga).values({ id: 1, apiId: 1, name: "Manga", imageCover: "manga.jpg" }).run();
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+        }).run();
+        testDb.db.insert(schema.anime).values({ id: 1, apiId: 1, name: "Anime", duration: 24, totalSeasons: 1, totalEpisodes: 12, imageCover: "anime.jpg" }).run();
+        testDb.db.insert(schema.movies).values({ id: 1, apiId: 1, name: "Movie", duration: 90, imageCover: "movie.jpg" }).run();
+        testDb.db.insert(schema.books).values({ id: 1, apiId: "book", name: "Book", pages: 100, imageCover: "book.jpg" }).run();
+        testDb.db.insert(schema.manga).values({ id: 1, apiId: 1, name: "Manga", imageCover: "manga.jpg" }).run();
     });
 
     it.each([
@@ -89,10 +66,10 @@ describe("media relation deduplication", () => {
     });
 
     it("returns independent TV relations and seasons in numeric order", () => {
-        db.insert(seriesActors).values([{ mediaId: 6358, name: "Actor A" }, { mediaId: 6358, name: "Actor B" }]).run();
-        db.insert(seriesGenre).values([{ mediaId: 6358, name: "Drama" }, { mediaId: 6358, name: "Comedy" }]).run();
-        db.insert(seriesNetwork).values([{ mediaId: 6358, name: "Network A" }, { mediaId: 6358, name: "Network B" }]).run();
-        db.insert(seriesEpisodesPerSeason).values([{ mediaId: 6358, season: 2, episodes: 8 }, { mediaId: 6358, season: 1, episodes: 10 }]).run();
+        testDb.db.insert(seriesActors).values([{ mediaId: 6358, name: "Actor A" }, { mediaId: 6358, name: "Actor B" }]).run();
+        testDb.db.insert(seriesGenre).values([{ mediaId: 6358, name: "Drama" }, { mediaId: 6358, name: "Comedy" }]).run();
+        testDb.db.insert(seriesNetwork).values([{ mediaId: 6358, name: "Network A" }, { mediaId: 6358, name: "Network B" }]).run();
+        testDb.db.insert(seriesEpisodesPerSeason).values([{ mediaId: 6358, season: 2, episodes: 8 }, { mediaId: 6358, season: 1, episodes: 10 }]).run();
 
         expect(createTvReads(seriesServerDefinition).findAllAssociatedDetails(6358)).toMatchObject({
             actors: [{ name: "Actor A" }, { name: "Actor B" }],
@@ -103,12 +80,12 @@ describe("media relation deduplication", () => {
     });
 
     it("preserves named relations across books, manga and movies", () => {
-        db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Book Author" }).run();
-        db.insert(schema.booksGenre).values({ mediaId: 1, name: "Fiction" }).run();
-        db.insert(schema.mangaAuthors).values({ mediaId: 1, name: "Manga Author" }).run();
-        db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Adventure" }).run();
-        db.insert(schema.moviesActors).values({ mediaId: 1, name: "Movie Actor" }).run();
-        db.insert(schema.moviesGenre).values({ mediaId: 1, name: "Thriller" }).run();
+        testDb.db.insert(schema.booksAuthors).values({ mediaId: 1, name: "Book Author" }).run();
+        testDb.db.insert(schema.booksGenre).values({ mediaId: 1, name: "Fiction" }).run();
+        testDb.db.insert(schema.mangaAuthors).values({ mediaId: 1, name: "Manga Author" }).run();
+        testDb.db.insert(schema.mangaGenre).values({ mediaId: 1, name: "Adventure" }).run();
+        testDb.db.insert(schema.moviesActors).values({ mediaId: 1, name: "Movie Actor" }).run();
+        testDb.db.insert(schema.moviesGenre).values({ mediaId: 1, name: "Thriller" }).run();
 
         expect(createBooksReads().findAllAssociatedDetails(1)).toMatchObject({ authors: [{ name: "Book Author" }], genres: [{ name: "Fiction" }] });
         expect(createMangaReads().findAllAssociatedDetails(1)).toMatchObject({ authors: [{ name: "Manga Author" }], genres: [{ name: "Adventure" }] });
@@ -116,15 +93,15 @@ describe("media relation deduplication", () => {
     });
 
     it("keeps game and movie collections scoped, ordered and excluding the current media", () => {
-        db.update(games).set({ collectionId: 10 }).where(eq(games.id, 6651)).run();
-        db.update(schema.movies).set({ collectionId: 10 }).where(eq(schema.movies.id, 1)).run();
+        testDb.db.update(games).set({ collectionId: 10 }).where(eq(games.id, 6651)).run();
+        testDb.db.update(schema.movies).set({ collectionId: 10 }).where(eq(schema.movies.id, 1)).run();
         const related = [
             { id: 2, apiId: 2, name: "Later", imageCover: "later.jpg", collectionId: 10, releaseDate: "2025-01-01" },
             { id: 3, apiId: 3, name: "Earlier", imageCover: "earlier.jpg", collectionId: 10, releaseDate: "2020-01-01" },
             { id: 4, apiId: 4, name: "Unrelated", imageCover: "other.jpg", collectionId: 20, releaseDate: "2010-01-01" },
         ];
-        db.insert(games).values(related).run();
-        db.insert(schema.movies).values(related.map(item => ({ ...item, duration: 90 }))).run();
+        testDb.db.insert(games).values(related).run();
+        testDb.db.insert(schema.movies).values(related.map(item => ({ ...item, duration: 90 }))).run();
 
         const game = createGamesReads().findAllAssociatedDetails(6651);
         const movie = createMoviesReads().findAllAssociatedDetails(1);
@@ -136,7 +113,7 @@ describe("media relation deduplication", () => {
         }
     });
 
-    it("refreshes a game when every relation payload contains duplicates", async () => {
+    it("refreshes a game when every relation payload contains duplicates", () => {
         const reads = createGamesReads();
         const mutations = createGamesMutations(reads);
         const duplicateCompany = { name: "Dry Cactus", developer: true, publisher: true };
@@ -154,12 +131,9 @@ describe("media relation deduplication", () => {
         mutations.updateMediaWithDetails(details);
         mutations.storeMediaWithDetails(details);
 
-        await expect(db.select().from(gamesCompanies).where(eq(gamesCompanies.mediaId, 6651)))
-            .resolves.toHaveLength(1);
-        await expect(db.select().from(gamesPlatforms).where(eq(gamesPlatforms.mediaId, 6651)))
-            .resolves.toHaveLength(1);
-        await expect(db.select().from(gamesGenre).where(eq(gamesGenre.mediaId, 6651)))
-            .resolves.toHaveLength(1);
+        expect(testDb.db.select().from(gamesCompanies).where(eq(gamesCompanies.mediaId, 6651)).all()).toHaveLength(1);
+        expect(testDb.db.select().from(gamesPlatforms).where(eq(gamesPlatforms.mediaId, 6651)).all()).toHaveLength(1);
+        expect(testDb.db.select().from(gamesGenre).where(eq(gamesGenre.mediaId, 6651)).all()).toHaveLength(1);
         expect(reads.findAllAssociatedDetails(6651)).toMatchObject({
             companies: [{ name: "Dry Cactus", developer: 1, publisher: 1 }],
             genres: [{ name: "Puzzle" }],
@@ -167,7 +141,7 @@ describe("media relation deduplication", () => {
         });
     });
 
-    it("refreshes a series when actor and other relation payloads contain duplicates", async () => {
+    it("refreshes a series when actor and other relation payloads contain duplicates", () => {
         const reads = createTvReads(seriesServerDefinition);
         const mutations = createTvMutations(reads, seriesServerDefinition);
         const details = {
@@ -191,13 +165,9 @@ describe("media relation deduplication", () => {
         mutations.updateMediaWithDetails(details);
         mutations.storeMediaWithDetails(details);
 
-        await expect(db.select().from(seriesActors).where(eq(seriesActors.mediaId, 6358)))
-            .resolves.toHaveLength(1);
-        await expect(db.select().from(seriesGenre).where(eq(seriesGenre.mediaId, 6358)))
-            .resolves.toHaveLength(1);
-        await expect(db.select().from(seriesNetwork).where(eq(seriesNetwork.mediaId, 6358)))
-            .resolves.toHaveLength(1);
-        await expect(db.select().from(seriesEpisodesPerSeason).where(eq(seriesEpisodesPerSeason.mediaId, 6358)))
-            .resolves.toHaveLength(1);
+        expect(testDb.db.select().from(seriesActors).where(eq(seriesActors.mediaId, 6358)).all()).toHaveLength(1);
+        expect(testDb.db.select().from(seriesGenre).where(eq(seriesGenre.mediaId, 6358)).all()).toHaveLength(1);
+        expect(testDb.db.select().from(seriesNetwork).where(eq(seriesNetwork.mediaId, 6358)).all()).toHaveLength(1);
+        expect(testDb.db.select().from(seriesEpisodesPerSeason).where(eq(seriesEpisodesPerSeason.mediaId, 6358)).all()).toHaveLength(1);
     });
 });

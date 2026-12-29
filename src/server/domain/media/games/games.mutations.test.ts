@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import type {Game, GamesList} from "./games.types";
 import {RatingSystemType, Status} from "@/shared/utils/enums";
 import {getGameAchievementPercent} from "@/shared/utils/media/game-achievements";

@@ -1,5 +1,5 @@
 import Database from "bun:sqlite";
-import {afterEach, beforeEach, describe, expect, it} from "vitest";
+import {afterEach, beforeEach, describe, expect, it} from "bun:test";
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {createQueryTestSource} from "@/server/mcp/sql-query/query-snapshot.fixture";
 import {QUERY_SCHEMA} from "@/server/mcp/sql-query/query-schema";

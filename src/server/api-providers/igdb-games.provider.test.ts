@@ -1,22 +1,18 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import type {HltbApi} from "@/server/api-providers/api/hltb.api";
 import type {IgdbApi} from "@/server/api-providers/api/igdb.api";
 import type {IgdbGameDetails} from "@/server/api-providers/api/provider.types";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {createGamesReads} from "@/server/domain/media/games/games.reads";
+import {createGamesMutations} from "@/server/domain/media/games/games.mutations";
+import {createGamesIngestionService, createIgdbGamesProvider} from "./igdb-games.provider";
+import {saveImageFromUrl} from "@/server/core/images/image-saver";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as SQLiteBunDatabase | undefined }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 vi.mock("@/server/core/images/image-saver", () => ({ saveImageFromUrl: vi.fn().mockResolvedValue("game.jpg") }));
-
-const { createGamesReads } = await import("@/server/domain/media/games/games.reads");
-const { createGamesMutations } = await import("@/server/domain/media/games/games.mutations");
-const { createGamesIngestionService, createIgdbGamesProvider } = await import("./igdb-games.provider");
-const { saveImageFromUrl } = await import("@/server/core/images/image-saver");
 
 const igdb = {
     search: vi.fn<IgdbApi["search"]>(),
@@ -39,8 +35,7 @@ const gameDetails: IgdbGameDetails = {
 
 
 describe("IGDB game ingestion", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const testDb = setupTestDb();
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -48,12 +43,7 @@ describe("IGDB game ingestion", () => {
         igdb.getGamesDetails.mockResolvedValue([gameDetails]);
         hltb.search.mockResolvedValue({ name: gameDetails.name, mainStory: "12.5", mainExtra: "24", completionist: "36" });
 
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-        db.insert(schema.games).values({
+        testDb.db.insert(schema.games).values({
             apiId: 123,
             name: "Original game",
             imageCover: "original.jpg",
@@ -62,11 +52,6 @@ describe("IGDB game ingestion", () => {
             hltbMainAndExtraTime: 20,
             hltbTotalCompleteTime: 30,
         }).run();
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
     });
 
     it.each(["import", "individual refresh", "bulk refresh"])("saves landscape artwork and exposes its CDN URL during %s", async (mode) => {
@@ -94,28 +79,31 @@ describe("IGDB game ingestion", () => {
             }
         }
 
-        const game = db.select().from(schema.games).where(eq(schema.games.apiId, details.id)).get()!;
+        const game = testDb.db.select().from(schema.games).where(eq(schema.games.apiId, details.id)).get()!;
         expect(game.backdropImageId).toBe("landscape");
         const media = gamesReads.findAllAssociatedDetails(game.id);
         expect(media?.providerData?.backdropUrl).toBe("https://images.igdb.com/igdb/image/upload/t_1080p/landscape.jpg");
         expect(saveImageFromUrl).toHaveBeenCalledTimes(1);
     });
 
-    it.each([undefined, [{ image_id: "portrait", width: 600, height: 900 }]])("keeps the backdrop unavailable without landscape artwork (%j)", async (artworks) => {
+    it.each<{ label: string; artworks?: { image_id: string; width: number; height: number }[] }>([
+        { label: "missing", artworks: undefined },
+        { label: "portrait-only", artworks: [{ image_id: "portrait", width: 600, height: 900 }] },
+    ])("keeps the backdrop unavailable without landscape artwork ($label)", async ({ artworks }) => {
         igdb.getGameDetails.mockResolvedValueOnce({ ...gameDetails, artworks });
 
         await ingestion.refreshFromExternal(gameDetails.id);
 
-        const game = db.select().from(schema.games).where(eq(schema.games.apiId, gameDetails.id)).get()!;
+        const game = testDb.db.select().from(schema.games).where(eq(schema.games.apiId, gameDetails.id)).get()!;
         expect(game.backdropImageId).toBeNull();
         const media = gamesReads.findAllAssociatedDetails(game.id);
         expect(media?.providerData?.backdropUrl).toBeNull();
     });
 
     it.each(["refresh", "edit"])("preserves HLTB changes saved by a %s while a background lookup is pending", async (mode) => {
-        db.update(schema.games).set({ hltbMainTime: null, hltbMainAndExtraTime: null, hltbTotalCompleteTime: null })
+        testDb.db.update(schema.games).set({ hltbMainTime: null, hltbMainAndExtraTime: null, hltbTotalCompleteTime: null })
             .where(eq(schema.games.apiId, 123)).run();
-        const game = db.select().from(schema.games).where(eq(schema.games.apiId, 123)).get()!;
+        const game = testDb.db.select().from(schema.games).where(eq(schema.games.apiId, 123)).get()!;
         let finishLookup!: (data: Awaited<ReturnType<HltbApi["search"]>>) => void;
         hltb.search.mockImplementationOnce(() => new Promise(resolve => { finishLookup = resolve; }));
         const lookup = ingestion.checkMissingHltb(game.id);
@@ -124,16 +112,16 @@ describe("IGDB game ingestion", () => {
             await ingestion.refreshFromExternal(123);
         }
         else {
-            db.update(schema.games).set({ hltbMainTime: 42 }).where(eq(schema.games.id, game.id)).run();
+            testDb.db.update(schema.games).set({ hltbMainTime: 42 }).where(eq(schema.games.id, game.id)).run();
         }
-        const before = db.select().from(schema.games).where(eq(schema.games.id, game.id)).get()!;
+        const before = testDb.db.select().from(schema.games).where(eq(schema.games.id, game.id)).get()!;
         finishLookup({ name: game.name, mainStory: null, mainExtra: null, completionist: null });
 
         await expect(lookup).resolves.toMatchObject({
             hltbMainTime: before.hltbMainTime,
             hltbLastCheckedAt: before.hltbLastCheckedAt,
         });
-        expect(db.select().from(schema.games).where(eq(schema.games.id, game.id)).get()).toEqual(before);
+        expect(testDb.db.select().from(schema.games).where(eq(schema.games.id, game.id)).get()).toEqual(before);
     });
 
     it("preserves completion times while bulk refreshing IGDB metadata", async () => {
@@ -143,7 +131,7 @@ describe("IGDB game ingestion", () => {
         expect(results).toEqual([{ apiId: 123, state: "fulfilled", reason: undefined }]);
         expect(igdb.getGamesDetails).toHaveBeenCalledWith([123]);
         expect(hltb.search).not.toHaveBeenCalled();
-        const updated = db.select().from(schema.games).where(eq(schema.games.apiId, 123)).get();
+        const updated = testDb.db.select().from(schema.games).where(eq(schema.games.apiId, 123)).get();
         expect(updated).toMatchObject({
             name: "Updated game",
             synopsis: "Updated synopsis",
@@ -166,7 +154,7 @@ describe("IGDB game ingestion", () => {
             await expect(ingestion.refreshFromExternal(123)).resolves.toBe(true);
         }
 
-        expect(db.select().from(schema.games).where(eq(schema.games.apiId, 123)).get()).toMatchObject({
+        expect(testDb.db.select().from(schema.games).where(eq(schema.games.apiId, 123)).get()).toMatchObject({
             name: "Updated game",
             synopsis: "Updated synopsis",
             imageCover: expect.stringMatching(/\/original\.jpg$/),

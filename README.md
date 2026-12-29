@@ -311,7 +311,7 @@ Email, social OAuth, external media providers, and Redis are disabled. Use `bun 
 `--grep 'signs in'` to run one journey. Failed runs keep traces and screenshots in `test-results/`, with an HTML report in
 `playwright-report/`.
 
-Browser tests live with the routes as `-*.e2e.ts`. The prefix keeps them out of the generated route tree. Vitest only discovers
+Browser tests live with the routes as `-*.e2e.ts`. The prefix keeps them out of the generated route tree. Bun test only discovers
 `src/**/*.test.{ts,tsx}`.
 
 Feature tests use `signIn(page, account)` from `scripts/e2e/fixtures.ts` to authenticate through the API, then navigate directly to

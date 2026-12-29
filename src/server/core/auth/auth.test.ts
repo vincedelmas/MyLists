@@ -1,21 +1,17 @@
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {eq, ne} from "drizzle-orm";
-import Database from "bun:sqlite";
 import {Readable} from "node:stream";
 import {EventEmitter} from "node:events";
 import {mkdtemp, readFile, rm} from "node:fs/promises";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
 import {RoleType} from "@/shared/utils/enums";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import {createTestDb, getActiveTestDb, setActiveTestDb, type TestDb} from "@/server/database/test-db";
 
 
 const mailMocks = vi.hoisted(() => ({ sendEmail: vi.fn().mockResolvedValue(undefined) }));
-
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
 const imageMocks = vi.hoisted(() => ({
     lookup: vi.fn(),
     httpsGet: vi.fn(),
@@ -24,9 +20,7 @@ const imageMocks = vi.hoisted(() => ({
 
 
 vi.mock("@/server/core/mail/mail-sender", () => ({ sendEmail: mailMocks.sendEmail }));
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 vi.mock("@/server/env", () => ({
     serverEnv: {
         VITE_BASE_URL: "http://localhost:3000",
@@ -46,17 +40,15 @@ vi.mock("node:https", () => ({ get: imageMocks.httpsGet }));
 
 
 describe("authentication", () => {
-    let sqlite: Database;
+    let testDb: TestDb;
     let auth: typeof import("./auth").auth;
     let cookie: string;
     let userId: number;
 
     beforeAll(async () => {
         imageMocks.env.BASE_UPLOADS_LOCATION = await mkdtemp(path.join(tmpdir(), "mylists-auth-avatar-test-"));
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        testDb = createTestDb();
+        setActiveTestDb(testDb.db);
 
         ({ auth } = await import("./auth"));
         const context = await auth.$context;
@@ -81,12 +73,11 @@ describe("authentication", () => {
     });
 
     beforeEach(() => {
-        vi.restoreAllMocks();
         mailMocks.sendEmail.mockClear();
-        dbContext.db.update(schema.user).set({ email: "review@example.com", emailVerified: true })
+        testDb.db.update(schema.user).set({ email: "review@example.com", emailVerified: true })
             .where(eq(schema.user.id, userId)).run();
-        dbContext.db.delete(schema.user).where(ne(schema.user.email, "review@example.com")).run();
-        dbContext.db.update(schema.user).set({ name: "reviewuser", role: RoleType.USER }).run();
+        testDb.db.delete(schema.user).where(ne(schema.user.email, "review@example.com")).run();
+        testDb.db.update(schema.user).set({ name: "reviewuser", role: RoleType.USER }).run();
         imageMocks.lookup.mockReset().mockResolvedValue([{ address: "93.184.215.14", family: 4 }]);
         imageMocks.httpsGet.mockReset().mockImplementation((_options, callback) => {
             const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQAAAABJRU5ErkJggg==", "base64");
@@ -96,8 +87,13 @@ describe("authentication", () => {
         });
     });
 
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     afterAll(async () => {
-        sqlite.close();
+        testDb.close();
+        setActiveTestDb(undefined);
         await rm(imageMocks.env.BASE_UPLOADS_LOCATION, { recursive: true, force: true });
     });
 
@@ -130,7 +126,7 @@ describe("authentication", () => {
 
         expect(response.status).toBe(302);
         expect(response.headers.get("location")).toBe("http://localhost:3000/");
-        return dbContext.db.select().from(schema.user).where(ne(schema.user.email, "review@example.com")).get()!;
+        return testDb.db.select().from(schema.user).where(ne(schema.user.email, "review@example.com")).get()!;
     };
 
     it("requires approval at the current address before verifying the new address", async () => {
@@ -146,24 +142,24 @@ describe("authentication", () => {
             newEmail: "new@example.com",
             template: "changeEmail",
         }));
-        expect(dbContext.db.select().from(schema.user).where(eq(schema.user.id, userId)).get()?.email)
+        expect(testDb.db.select().from(schema.user).where(eq(schema.user.id, userId)).get()?.email)
             .toBe("review@example.com");
 
         const approval = await auth.handler(new Request(mailMocks.sendEmail.mock.calls[0][0].link));
         expect(approval.status).toBe(302);
         expect(mailMocks.sendEmail).toHaveBeenCalledTimes(2);
         expect(mailMocks.sendEmail.mock.calls[1][0]).toMatchObject({ to: "new@example.com", template: "register" });
-        expect(dbContext.db.select().from(schema.user).where(eq(schema.user.id, userId)).get()?.email)
+        expect(testDb.db.select().from(schema.user).where(eq(schema.user.id, userId)).get()?.email)
             .toBe("review@example.com");
 
         const verification = await auth.handler(new Request(mailMocks.sendEmail.mock.calls[1][0].link));
         expect(verification.status).toBe(302);
-        expect(dbContext.db.select().from(schema.user).where(eq(schema.user.id, userId)).get())
+        expect(testDb.db.select().from(schema.user).where(eq(schema.user.id, userId)).get())
             .toMatchObject({ email: "new@example.com", emailVerified: true });
     });
 
     it("prevents unverified accounts from bypassing current-address approval", async () => {
-        dbContext.db.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, userId)).run();
+        testDb.db.update(schema.user).set({ emailVerified: false }).where(eq(schema.user.id, userId)).run();
 
         const response = await auth.handler(new Request("http://localhost:3000/api/auth/change-email", {
             method: "POST",
@@ -174,7 +170,7 @@ describe("authentication", () => {
         expect(response.status).toBe(403);
         expect(await response.json()).toMatchObject({ code: "EMAIL_NOT_VERIFIED" });
         expect(mailMocks.sendEmail).not.toHaveBeenCalled();
-        expect(dbContext.db.select().from(schema.user).where(eq(schema.user.id, userId)).get()?.email)
+        expect(testDb.db.select().from(schema.user).where(eq(schema.user.id, userId)).get()?.email)
             .toBe("review@example.com");
     });
 
@@ -183,21 +179,21 @@ describe("authentication", () => {
 
         expect(response.status).toBe(400);
         expect(await response.json()).toMatchObject({ code: "INVALID_USERNAME" });
-        expect(dbContext.db.select({ name: schema.user.name }).from(schema.user).get()?.name).toBe("reviewuser");
+        expect(testDb.db.select({ name: schema.user.name }).from(schema.user).get()?.name).toBe("reviewuser");
     });
 
     it("trims and saves a valid username", async () => {
         const response = await updateUser({ name: "  Valid_Name-1  " });
 
         expect(response.status).toBe(200);
-        expect(dbContext.db.select({ name: schema.user.name }).from(schema.user).get()?.name).toBe("Valid_Name-1");
+        expect(testDb.db.select({ name: schema.user.name }).from(schema.user).get()?.name).toBe("Valid_Name-1");
     });
 
     it("allows updates that omit the username", async () => {
         const response = await updateUser({ image: "avatar.jpg" });
 
         expect(response.status).toBe(200);
-        expect(dbContext.db.select({ name: schema.user.name }).from(schema.user).get()?.name).toBe("reviewuser");
+        expect(testDb.db.select({ name: schema.user.name }).from(schema.user).get()?.name).toBe("reviewuser");
         expect(imageMocks.httpsGet).not.toHaveBeenCalled();
     });
 
@@ -206,12 +202,12 @@ describe("authentication", () => {
 
         expect(response.status).toBe(400);
         expect(await response.json()).toMatchObject({ code: "FIELD_NOT_ALLOWED" });
-        expect(dbContext.db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).get()?.role)
+        expect(testDb.db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).get()?.role)
             .toBe(RoleType.USER);
     });
 
     it.each([RoleType.USER, RoleType.MANAGER, RoleType.ADMIN])("does not accept an MCP bearer token as a browser session for a %s", async (role) => {
-        dbContext.db.update(schema.user).set({ role }).where(eq(schema.user.id, userId)).run();
+        testDb.db.update(schema.user).set({ role }).where(eq(schema.user.id, userId)).run();
         const { token } = await auth.api.signJWT({ body: { payload: {
             sub: String(userId),
             aud: MCP_RESOURCE,
@@ -229,7 +225,7 @@ describe("authentication", () => {
             body: JSON.stringify({ name: "reviewuser", role: RoleType.ADMIN }),
         }));
         expect(response.status).toBe(401);
-        expect(dbContext.db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).get()?.role)
+        expect(testDb.db.select({ role: schema.user.role }).from(schema.user).where(eq(schema.user.id, userId)).get()?.role)
             .toBe(role);
     });
 
@@ -238,7 +234,7 @@ describe("authentication", () => {
         ["google", "https://lh3.googleusercontent.com/a/avatar=s96-c"],
     ] as const)("downloads the %s avatar before storing its local filename", async (provider, imageUrl) => {
         const user = await signInOAuth(provider, imageUrl);
-        const stored = sqlite.query<{ image: string }, [number]>("SELECT image FROM user WHERE id = ?").get(user.id)!;
+        const stored = testDb.sqlite.query<{ image: string }, [number]>("SELECT image FROM user WHERE id = ?").get(user.id)!;
 
         expect(stored.image).toMatch(/^[a-f0-9]{32}\.webp$/);
         expect(user.image).toBe(`http://localhost:3000/static/profile-covers/${stored.image}`);

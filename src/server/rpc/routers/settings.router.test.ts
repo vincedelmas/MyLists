@@ -1,8 +1,9 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {call} from "@orpc/server";
 import {APIError} from "better-auth/api";
 import {RoleType} from "@/shared/utils/enums";
 import {DEFAULT_ERROR_MESSAGE} from "@/shared/utils/constants";
+import {settingsRouter} from "@/server/rpc/routers/settings.router";
 
 
 const mocks = vi.hoisted(() => ({
@@ -12,15 +13,13 @@ const mocks = vi.hoisted(() => ({
     getAccountSecurity: vi.fn(),
     deleteUserAccount: vi.fn(),
     clearAdminCookie: vi.fn(),
-    reqHeaders: new Headers({ cookie: "session=test" }),
-    resHeaders: new Headers(),
 }));
+
+const reqHeaders = new Headers({ cookie: "session=test" });
+let resHeaders = new Headers();
 
 vi.mock("@/server/core/auth/auth", () => ({
     auth: { api: { getSession: mocks.getSession, verifyPassword: mocks.verifyPassword } },
-}));
-vi.mock("@/server/core/logger", () => ({
-    logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/domain/account/account.reads", () => ({
     getAccountSecurity: mocks.getAccountSecurity,
@@ -31,19 +30,14 @@ vi.mock("@/server/domain/account/account.mutations", () => ({
 }));
 vi.mock("@/server/core/auth/admin-auth", () => ({
     clearAdminCookie: mocks.clearAdminCookie,
-    isAdminAuthenticated: vi.fn(),
 }));
-vi.mock("@/server/core/images/image-saver", () => ({ saveUploadedImage: vi.fn() }));
 
-
-const { settingsRouter } = await import("@/server/rpc/routers/settings.router");
-
-const authedContext = () => ({ reqHeaders: mocks.reqHeaders, resHeaders: mocks.resHeaders });
+const authedContext = () => ({ reqHeaders, resHeaders });
 
 
 beforeEach(() => {
     vi.resetAllMocks();
-    mocks.resHeaders = new Headers();
+    resHeaders = new Headers();
     mocks.updateUserLastSeen.mockResolvedValue(undefined);
     mocks.getSession.mockResolvedValue({
         user: { id: "42", name: "alice", role: RoleType.USER, ratingSystem: "score" },
@@ -86,7 +80,7 @@ describe("account deletion password verification", () => {
         const deletion = call(settingsRouter.deleteAccount, { currentPassword: " password " }, { context: authedContext() });
         await vi.waitFor(() => {
             expect(mocks.verifyPassword).toHaveBeenCalledWith({
-                headers: mocks.reqHeaders,
+                headers: reqHeaders,
                 body: { password: " password " },
             });
         });
@@ -95,7 +89,7 @@ describe("account deletion password verification", () => {
         verification.resolve({ status: true });
         await expect(deletion).resolves.toBe(true);
         expect(mocks.deleteUserAccount).toHaveBeenCalledExactlyOnceWith({ userId: 42, type: "manual" });
-        expect(mocks.clearAdminCookie).toHaveBeenCalledExactlyOnceWith(mocks.resHeaders);
+        expect(mocks.clearAdminCookie).toHaveBeenCalledExactlyOnceWith(resHeaders);
     });
 });
 

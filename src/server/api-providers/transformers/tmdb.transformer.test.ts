@@ -1,5 +1,5 @@
 import type {MalAnimeSearchResponse, TmdbMovieDetails, TmdbTvDetails} from "@/server/api-providers/api/provider.types";
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 
 import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";

@@ -6,14 +6,14 @@ import {eq} from "drizzle-orm";
 import {integer, sqliteTable} from "drizzle-orm/sqlite-core";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 
 
 const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
 
 
 vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
+    getDb: () => dbContext.db,
 }));
 
 
@@ -115,7 +115,6 @@ describe("withTransaction with Bun SQLite", () => {
         }
         finally {
             other.close();
-            sqlite.close();
             rmSync(directory, { recursive: true, force: true });
         }
     });

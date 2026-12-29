@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import {MediaType} from "@/shared/utils/enums";
 
 
@@ -19,6 +19,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
 });
@@ -53,6 +54,5 @@ describe("analytics", () => {
         captureEvent("media_added", { media_type: MediaType.BOOKS, source: "details" });
         await vi.waitFor(() => expect(warn).toHaveBeenCalled());
         expect(sdk.capture).not.toHaveBeenCalled();
-        warn.mockRestore();
     });
 });

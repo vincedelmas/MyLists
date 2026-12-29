@@ -1,5 +1,6 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {MediaType, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
+import {getTasteMatches} from "@/server/domain/social/taste-similarity.service";
 
 
 const mocks = vi.hoisted(() => ({
@@ -14,9 +15,6 @@ vi.mock("@/server/domain/social/taste-similarity.reads", () => ({
     getCandidateProfiles: mocks.getCandidateProfiles,
     findCandidateAggregates: mocks.findCandidateAggregates,
 }));
-
-
-const { getTasteMatches } = await import("@/server/domain/social/taste-similarity.service");
 
 
 const aggregate = {

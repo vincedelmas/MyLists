@@ -1,38 +1,28 @@
-import Database from "bun:sqlite";
 import {getTableName} from "drizzle-orm";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
 import {PrivacyType, SocialNotifType, SocialState} from "@/shared/utils/enums";
 import * as socialMutations from "@/server/domain/social/social.mutations";
 import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
 
 
-const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 describe("social relationship and notification transactions", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     const snapshot = () => ({
-        followers: context.db.select().from(schema.followers).all(),
-        notifications: context.db.select().from(schema.socialNotifications).all(),
+        followers: dbContext.db.select().from(schema.followers).all(),
+        notifications: dbContext.db.select().from(schema.socialNotifications).all(),
     });
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        context.db = createDrizzleClient(sqlite);
-        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-        context.db.insert(schema.user).values([1, 2].map(id => ({
+        dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user-${id}`, email: `user-${id}@example.com`, emailVerified: true,
             privacy: PrivacyType.PRIVATE, createdAt: "2025-01-01 00:00:00", updatedAt: "2025-01-01 00:00:00",
         }))).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it("commits a follow request and acceptance with their notifications", () => {
         expect(socialMutations.follow(1, 2, true)).toBe(SocialState.REQUESTED);
@@ -70,32 +60,32 @@ describe("social relationship and notification transactions", () => {
     });
 
     it("rolls back a new follow and notification deletion if the replacement notification fails", () => {
-        context.db.insert(schema.socialNotifications).values({ userId: 1, actorId: 2, type: SocialNotifType.FOLLOW_DECLINED }).run();
+        dbContext.db.insert(schema.socialNotifications).values({ userId: 1, actorId: 2, type: SocialNotifType.FOLLOW_DECLINED }).run();
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_notification BEFORE INSERT ON ${getTableName(schema.socialNotifications)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_notification BEFORE INSERT ON ${getTableName(schema.socialNotifications)}
             BEGIN SELECT RAISE(ABORT, 'notification failed'); END`);
 
-        expect(() => socialMutations.follow(1, 2, true)).toThrow();
+        expect(() => socialMutations.follow(1, 2, true)).toThrow(sqliteError("notification failed"));
         expect(snapshot()).toEqual(before);
     });
 
     it.each(["accept", "decline"])("rolls back %s if its notification fails", (action) => {
         socialMutations.follow(1, 2, true);
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_notification BEFORE INSERT ON ${getTableName(schema.socialNotifications)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_notification BEFORE INSERT ON ${getTableName(schema.socialNotifications)}
             BEGIN SELECT RAISE(ABORT, 'notification failed'); END`);
 
-        expect(() => action === "accept" ? socialMutations.acceptFollowRequest(1, 2) : socialMutations.declineFollowRequest(1, 2)).toThrow();
+        expect(() => action === "accept" ? socialMutations.acceptFollowRequest(1, 2) : socialMutations.declineFollowRequest(1, 2)).toThrow(sqliteError("notification failed"));
         expect(snapshot()).toEqual(before);
     });
 
     it.each(["unfollow", "remove"])("rolls back %s if notification cleanup fails", (action) => {
         socialMutations.follow(1, 2, true);
         const before = snapshot();
-        sqlite.run(`CREATE TRIGGER fail_notification BEFORE DELETE ON ${getTableName(schema.socialNotifications)}
+        dbContext.sqlite.run(`CREATE TRIGGER fail_notification BEFORE DELETE ON ${getTableName(schema.socialNotifications)}
             BEGIN SELECT RAISE(ABORT, 'notification failed'); END`);
 
-        expect(() => action === "unfollow" ? socialMutations.unfollow(1, 2) : socialMutations.removeFollower(1, 2)).toThrow();
+        expect(() => action === "unfollow" ? socialMutations.unfollow(1, 2) : socialMutations.removeFollower(1, 2)).toThrow(sqliteError("notification failed"));
         expect(snapshot()).toEqual(before);
     });
 });

@@ -1,52 +1,19 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
 import {toActor} from "@/server/authorization";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {DenialReason, MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
 import {BadRequestError, ProfileAccessDeniedError} from "@/shared/schemas/rpc-errors.schema";
 import * as collectionReads from "./collections.reads";
 import * as collectionMutations from "./collections.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-const authMocks = vi.hoisted(() => ({
-    decideCollection: vi.fn(),
-    getCollectionCapabilities: vi.fn(),
-}));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
-vi.mock("@/server/env", () => ({
-    serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" },
-}));
-vi.mock("@/server/authorization/authorization.service", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("@/server/authorization/authorization.service")>();
-    return {
-        ...actual,
-        decideCollection: (...args: Parameters<typeof actual.decideCollection>) => authMocks.decideCollection(...args),
-        getCollectionCapabilities: (...args: Parameters<typeof actual.getCollectionCapabilities>) => authMocks.getCollectionCapabilities(...args),
-    };
-});
-
-
-const defaultCapabilities = {
-    read: true,
-    edit: false,
-    like: true,
-    copy: true,
-    delete: false,
-    addItem: false,
-    removeItem: false,
-};
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("collections reads & authorization", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     const seedExtraMovies = (count: number) => {
         const extraIds = Array.from({ length: count }, (_, index) => index + 3);
@@ -66,11 +33,6 @@ describe("collections reads & authorization", () => {
     };
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
         dbContext.db.insert(schema.user).values([10, 20, 30].map(id => ({
             id,
             name: `user-${id}`,
@@ -102,19 +64,12 @@ describe("collections reads & authorization", () => {
             { collectionId: 7, mediaId: 1, mediaType: MediaType.MOVIES, orderIndex: 1 },
             { collectionId: 7, mediaId: 2, mediaType: MediaType.MOVIES, orderIndex: 2 },
         ]).run();
-
-        authMocks.decideCollection.mockReset().mockReturnValue({ allowed: true });
-        authMocks.getCollectionCapabilities.mockReset().mockReturnValue(defaultCapabilities);
     });
-
-    afterEach(() => sqlite.close());
 
     it("stops collection-detail loading when access is denied and preserves restricted errors", () => {
         const actor = toActor();
-        authMocks.decideCollection.mockReturnValue({
-            allowed: false,
-            reason: DenialReason.PROFILE_RESTRICTED,
-        });
+        dbContext.db.update(schema.user).set({ privacy: PrivacyType.RESTRICTED }).where(eq(schema.user.id, 10)).run();
+        dbContext.db.update(schema.collections).set({ privacy: PrivacyType.RESTRICTED }).where(eq(schema.collections.id, 7)).run();
 
         expect(() => collectionReads.getDetails(7, "read", actor))
             .toThrow(expect.objectContaining({
@@ -127,7 +82,6 @@ describe("collections reads & authorization", () => {
             collectionId: 7, mediaType: MediaType.MOVIES, field: "actors", query: "Actor",
         }, actor)).toThrow(ProfileAccessDeniedError);
 
-        expect(authMocks.getCollectionCapabilities).not.toHaveBeenCalled();
         expect(collectionReads.getById(7)!.viewCount).toBe(0);
     });
 
@@ -150,9 +104,11 @@ describe("collections reads & authorization", () => {
 
         const options = collectionReads.getFilterOptions(7, actor);
 
-        expect(authMocks.decideCollection).toHaveBeenCalledWith(actor, "read", expect.objectContaining({ id: 7 }));
         expect(options.mediaTypes).toEqual([MediaType.MOVIES]);
         expect(collectionReads.getById(7)!.viewCount).toBe(0);
+
+        dbContext.db.update(schema.collections).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.collections.id, 7)).run();
+        expect(() => collectionReads.getFilterOptions(7, actor)).toThrow(ProfileAccessDeniedError);
     });
 
     it("keeps all items available in edit mode without counting a page view", () => {
@@ -233,10 +189,7 @@ describe("collections reads & authorization", () => {
 
     it("does not alter likes when the interaction policy denies access", () => {
         const actor = toActor({ id: 20, role: RoleType.USER });
-        authMocks.decideCollection.mockReturnValue({
-            allowed: false,
-            reason: DenialReason.RESOURCE_PRIVATE,
-        });
+        dbContext.db.update(schema.collections).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.collections.id, 7)).run();
 
         expect(() => collectionMutations.toggleLike(7, actor)).toThrow(ProfileAccessDeniedError);
 
@@ -246,10 +199,7 @@ describe("collections reads & authorization", () => {
 
     it("does not copy collection data when the interaction policy denies access", () => {
         const actor = toActor({ id: 20, role: RoleType.USER });
-        authMocks.decideCollection.mockReturnValue({
-            allowed: false,
-            reason: DenialReason.RESOURCE_PRIVATE,
-        });
+        dbContext.db.update(schema.collections).set({ privacy: PrivacyType.PRIVATE }).where(eq(schema.collections.id, 7)).run();
 
         expect(() => collectionMutations.copy(7, actor)).toThrow(ProfileAccessDeniedError);
 

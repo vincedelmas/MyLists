@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {UserMediaWithTags} from "@/shared/types/user-media.types";
 import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";
 import type {TvReads} from "@/server/domain/media/tv/tv.reads";

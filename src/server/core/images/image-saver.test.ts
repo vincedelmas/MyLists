@@ -4,7 +4,7 @@ import {Readable} from "node:stream";
 import {EventEmitter} from "node:events";
 import {mkdtemp, readFile, rm} from "node:fs/promises";
 import type {IncomingMessage} from "node:http";
-import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "bun:test";
 import {MAX_IMAGE_BYTES} from "@/shared/utils/constants";
 import {saveImageFromUrl, saveUploadedImage} from "@/server/core/images/image-saver";
 
@@ -45,10 +45,13 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-    vi.restoreAllMocks();
     mocks.lookup.mockReset().mockResolvedValue([{ address: "93.184.215.14", family: 4 }]);
     mocks.httpGet.mockReset();
     mocks.httpsGet.mockReset().mockImplementation(respond().get);
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
 });
 
 

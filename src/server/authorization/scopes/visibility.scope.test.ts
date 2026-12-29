@@ -1,39 +1,22 @@
-import Database from "bun:sqlite";
 import {collections, followers, user, userMediaSettings, userMediaUpdate} from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {toActor} from "@/server/authorization/utils";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {MediaType, PrivacyType, RoleType, SocialState, UpdateType} from "@/shared/utils/enums";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {profileCollectionVisibilityCondition} from "@/server/authorization/scopes/collection.scope";
+import {profileVisibilityCondition} from "@/server/authorization/scopes/profile.scope";
+import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/async-storage", () => ({
-    getDbClient: () => dbContext.db,
-}));
-
-
-const { profileCollectionVisibilityCondition } = await import("@/server/authorization/scopes/collection.scope");
-const { profileVisibilityCondition } = await import("@/server/authorization/scopes/profile.scope");
-const updateHistoryReads = await import("@/server/domain/tracking/update-history.reads");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("authorization visibility scopes", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const testDb = setupTestDb();
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
+    beforeEach(() => {
         const timestamp = "2026-01-01 00:00:00";
-        await db.insert(user).values([
+        testDb.db.insert(user).values([
             {
                 id: 1,
                 name: "visitor",
@@ -79,8 +62,8 @@ describe("authorization visibility scopes", () => {
                 name: "requested-private-user",
                 email: "requested-private@example.com",
             },
-        ]);
-        await db
+        ]).run();
+        testDb.db
             .insert(followers)
             .values([
                 {
@@ -93,8 +76,8 @@ describe("authorization visibility scopes", () => {
                     followedId: 5,
                     status: SocialState.REQUESTED,
                 },
-            ]);
-        await db
+            ]).run();
+        testDb.db
             .insert(collections)
             .values([
                 {
@@ -112,12 +95,7 @@ describe("authorization visibility scopes", () => {
                     title: "Private",
                     privacy: PrivacyType.PRIVATE,
                 },
-            ]);
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+            ]).run();
     });
 
     it.each([
@@ -127,27 +105,28 @@ describe("authorization visibility scopes", () => {
         ["unrelated manager", toActor({ id: 99, role: RoleType.MANAGER }), [1, 2, 3]],
         ["private profile owner", toActor({ id: 4, role: RoleType.USER }), [1, 2, 3, 4]],
         ["admin", toActor({ id: 99, role: RoleType.ADMIN }), [1, 2, 3, 4, 5]],
-    ])("filters visible profiles for %s", async (_label, actor, expectedIds) => {
-        const rows = await db
+    ])("filters visible profiles for %s", (_label, actor, expectedIds) => {
+        const rows = testDb.db
             .select({ id: user.id })
             .from(user)
             .where(profileVisibilityCondition(actor))
-            .orderBy(user.id);
+            .orderBy(user.id)
+            .all();
 
         expect(rows.map(({ id }) => id)).toEqual(expectedIds);
     });
 
-    it("lets admins see private authors in another user's follows feed", async () => {
-        await db.insert(followers).values([
+    it("lets admins see private authors in another user's follows feed", () => {
+        testDb.db.insert(followers).values([
             { followerId: 1, followedId: 2, status: SocialState.ACCEPTED },
             { followerId: 1, followedId: 3, status: SocialState.ACCEPTED },
-        ]);
-        await db.insert(userMediaSettings).values([2, 3, 4, 5].map((userId) => ({
+        ]).run();
+        testDb.db.insert(userMediaSettings).values([2, 3, 4, 5].map((userId) => ({
             userId,
             active: true,
             mediaType: MediaType.MOVIES,
-        })));
-        await db.insert(userMediaUpdate).values([2, 3, 4, 5].map((userId) => ({
+        }))).run();
+        testDb.db.insert(userMediaUpdate).values([2, 3, 4, 5].map((userId) => ({
             userId,
             mediaId: userId,
             id: userId,
@@ -155,7 +134,7 @@ describe("authorization visibility scopes", () => {
             mediaType: MediaType.MOVIES,
             updateType: UpdateType.STATUS,
             timestamp: `2026-01-0${userId} 00:00:00`,
-        })));
+        }))).run();
 
         const ownerRows = updateHistoryReads.getFollowsUpdates(
             1,
@@ -181,12 +160,12 @@ describe("authorization visibility scopes", () => {
         ["manager", toActor({ id: 1, role: RoleType.MANAGER }), [1, 2]],
         ["owner", toActor({ id: 2, role: RoleType.USER }), [1, 2, 3]],
         ["admin", toActor({ id: 1, role: RoleType.ADMIN }), [1, 2, 3]],
-    ])("filters profile collections for %s", async (_label, actor, expectedIds) => {
+    ])("filters profile collections for %s", (_label, actor, expectedIds) => {
         const condition = profileCollectionVisibilityCondition(actor, 2);
 
         const rows = condition
-            ? await db.select({ id: collections.id }).from(collections).where(condition).orderBy(collections.id)
-            : await db.select({ id: collections.id }).from(collections).orderBy(collections.id);
+            ? testDb.db.select({ id: collections.id }).from(collections).where(condition).orderBy(collections.id).all()
+            : testDb.db.select({ id: collections.id }).from(collections).orderBy(collections.id).all();
 
         expect(rows.map(({ id }) => id)).toEqual(expectedIds);
     });

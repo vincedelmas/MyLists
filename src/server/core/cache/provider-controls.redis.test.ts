@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {afterAll, describe, expect, it, vi} from "vitest";
+import {afterAll, describe, expect, it, vi} from "bun:test";
 import {getRedisConnection} from "./redis-client";
 import {createRateLimiter} from "./rate-limiter";
 import {checkProviderCooldown, setProviderCooldown} from "@/server/api-providers/api/provider-cooldown";

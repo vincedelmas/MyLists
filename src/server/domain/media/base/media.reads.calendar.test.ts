@@ -1,21 +1,18 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {Status} from "@/shared/utils/enums";
 import {shiftDateInputValue, toDateInputValue} from "@/shared/utils/formatting/date";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {createMediaReads} from "./media.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-
-const { createMediaReads } = await import("./media.reads");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe.each([moviesServerDefinition, gamesServerDefinition])("$identity.mediaType release calendar", definition => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     const mediaType = definition.identity.mediaType;
     const today = toDateInputValue(new Date(), { timeZone: "utc" });
     const yesterday = shiftDateInputValue(today, { days: -1 });
@@ -24,11 +21,7 @@ describe.each([moviesServerDefinition, gamesServerDefinition])("$identity.mediaT
     const reads = createMediaReads(definition);
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
         db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `calendar-${id}`, email: `calendar-${id}@example.com`, emailVerified: true,
             createdAt: "2026-01-01 00:00:00", updatedAt: "2026-01-01 00:00:00",
@@ -44,11 +37,6 @@ describe.each([moviesServerDefinition, gamesServerDefinition])("$identity.mediaT
             mediaId,
             status: mediaId === 6 ? Status.DROPPED : mediaId === 9 ? Status.ON_HOLD : Status.COMPLETED,
         }))).run();
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
     });
 
     it("limits results to the requested range and owner, with known dates and eligible statuses", () => {

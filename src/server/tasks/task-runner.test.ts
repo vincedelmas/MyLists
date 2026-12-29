@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import type {TaskResult} from "@/shared/types/tasks.types";
 import type {TaskContext} from "@/server/tasks/task-context";
 import {runTask} from "@/server/tasks/task-runner";
@@ -12,9 +12,6 @@ const { handler, saveTaskToDb } = vi.hoisted(() => ({
 vi.mock("@/server/tasks/registry", () => ({ getTask: () => ({ handler }) }));
 vi.mock("@/server/tasks/task-history.mutations", () => ({
     saveTaskToDb,
-}));
-vi.mock("@/server/core/logger", () => ({
-    logger: { child: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) },
 }));
 
 

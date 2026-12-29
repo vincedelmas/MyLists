@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {validateQuerySql} from "@/server/mcp/sql-query/query-validation";
 import {MAX_QUERY_SQL_LENGTH} from "@/server/mcp/sql-query/query-limits";

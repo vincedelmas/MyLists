@@ -1,16 +1,13 @@
-import Database from "bun:sqlite";
 import {and, eq, ne, sql} from "drizzle-orm";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {createMediaReads} from "./media.reads";
 import {createTvReads} from "@/server/domain/media/tv/tv.reads";
 import {createGamesReads} from "@/server/domain/media/games/games.reads";
 import {createGamesMutations} from "@/server/domain/media/games/games.mutations";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
@@ -19,14 +16,11 @@ import {createMediaNotificationsTask} from "@/server/tasks/definitions/create-me
 import type {TaskContext} from "@/server/tasks/task-context";
 
 
-const context = vi.hoisted(() => ({
-    db: undefined as unknown as SQLiteBunDatabase,
-}));
-vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GAMES])("%s release notification preferences", mediaType => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     const definition = mediaType === MediaType.SERIES ? seriesServerDefinition : animeServerDefinition;
     const { mediaTable, listTable } = mediaType === MediaType.GAMES ? gamesServerDefinition.persistence.tables
         : mediaType === MediaType.MOVIES ? moviesServerDefinition.persistence.tables : definition.persistence.tables;
@@ -34,40 +28,35 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
         : mediaType === MediaType.MOVIES ? createMediaReads(moviesServerDefinition) : createTvReads(definition);
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        context.db = createDrizzleClient(sqlite);
-        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
         for (const id of [1, 2]) {
-            context.db.insert(schema.user).values({
+            db.insert(schema.user).values({
                 id, name: `user${id}`, email: `user${id}@example.com`, emailVerified: true,
                 createdAt: "2025-01-01", updatedAt: "2025-01-01",
             }).run();
-            context.db.insert(schema.userMediaSettings).values(ALL_MEDIA_TYPES.map(mediaType => ({
-                userId: id, mediaType, active: true,
+            db.insert(schema.userMediaSettings).values(ALL_MEDIA_TYPES.map(type => ({
+                userId: id, mediaType: type, active: true,
             }))).run();
         }
         const date = sql<string>`date('now', '+1 day')`;
         if (mediaType === MediaType.GAMES) {
-            context.db.insert(schema.games).values({ id: 1, apiId: 1, name: "Game", imageCover: "game.jpg", releaseDate: date }).run();
-            context.db.insert(schema.gamesList).values([1, 2].map(userId => ({ userId, mediaId: 1, status: Status.PLANNED }))).run();
+            db.insert(schema.games).values({ id: 1, apiId: 1, name: "Game", imageCover: "game.jpg", releaseDate: date }).run();
+            db.insert(schema.gamesList).values([1, 2].map(userId => ({ userId, mediaId: 1, status: Status.PLANNED }))).run();
         }
         else if (mediaType === MediaType.MOVIES) {
-            context.db.insert(schema.movies).values({ id: 1, apiId: 1, name: "Movie", imageCover: "movie.jpg", duration: 90, releaseDate: date }).run();
-            context.db.insert(schema.moviesList).values([1, 2].map(userId => ({ userId, mediaId: 1, status: Status.PLANNED }))).run();
+            db.insert(schema.movies).values({ id: 1, apiId: 1, name: "Movie", imageCover: "movie.jpg", duration: 90, releaseDate: date }).run();
+            db.insert(schema.moviesList).values([1, 2].map(userId => ({ userId, mediaId: 1, status: Status.PLANNED }))).run();
         }
         else {
-            context.db.insert(definition.persistence.tables.mediaTable).values({
+            db.insert(definition.persistence.tables.mediaTable).values({
                 id: 1, apiId: 1, name: "Show", imageCover: "show.jpg", duration: 30,
                 totalSeasons: 1, totalEpisodes: 10, seasonToAir: 1, episodeToAir: 1, nextEpisodeToAir: date,
             }).run();
-            context.db.insert(definition.persistence.tables.listTable).values([1, 2].map(userId => ({
+            db.insert(definition.persistence.tables.listTable).values([1, 2].map(userId => ({
                 userId, mediaId: 1, status: Status.PLANNED, currentSeason: 1, currentEpisode: 0,
             }))).run();
         }
     });
-
-    afterEach(() => sqlite.close());
 
     if (mediaType === MediaType.SERIES) {
         it("creates release notifications through the notification task without duplicates", async () => {
@@ -77,7 +66,7 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
             };
             await createMediaNotificationsTask.handler(taskContext, {});
             await createMediaNotificationsTask.handler(taskContext, {});
-            const notifications = context.db.select().from(schema.mediaNotifications).all();
+            const notifications = dbContext.db.select().from(schema.mediaNotifications).all();
             expect(notifications).toHaveLength(2);
             expect(notifications.map(notification => notification.mediaType)).toEqual([mediaType, mediaType]);
         });
@@ -85,7 +74,7 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
         it("saves independent media-type preferences for the authenticated user", () => {
             const notifications = Object.fromEntries(ALL_MEDIA_TYPES.map(type => [type, type !== mediaType])) as Record<MediaType, boolean>;
             statsMutations.updateUserMediaListSettings(1, { [MediaType.ANIME]: false }, notifications);
-            const settings = context.db.select().from(schema.userMediaSettings).where(eq(schema.userMediaSettings.userId, 1)).all();
+            const settings = dbContext.db.select().from(schema.userMediaSettings).where(eq(schema.userMediaSettings.userId, 1)).all();
             for (const setting of settings) {
                 expect(setting.releaseNotificationsEnabled).toBe(setting.mediaType !== mediaType);
                 expect(setting.active).toBe(setting.mediaType !== MediaType.ANIME);
@@ -95,17 +84,17 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
     }
 
     it("does not generate notifications for inactive media types", () => {
-        context.db.update(schema.userMediaSettings).set({ active: false }).where(eq(schema.userMediaSettings.mediaType, mediaType)).run();
+        dbContext.db.update(schema.userMediaSettings).set({ active: false }).where(eq(schema.userMediaSettings.mediaType, mediaType)).run();
         expect(reads.getUpcomingMedia(undefined, true)).toHaveLength(0);
         expect(reads.getUpcomingMedia(1)).toHaveLength(1);
     });
 
     it.runIf(mediaType === MediaType.GAMES || mediaType === MediaType.MOVIES)("requires a release date within the next seven days", () => {
         for (const releaseDate of [null, sql<string>`date('now', '-1 day')`, sql<string>`date('now', '+8 days')`]) {
-            context.db.update(mediaTable).set({ releaseDate }).run();
+            dbContext.db.update(mediaTable).set({ releaseDate }).run();
             expect(reads.getUpcomingMedia(undefined, true)).toHaveLength(0);
         }
-        context.db.update(mediaTable).set({ releaseDate: sql<string>`date('now', '+7 days')` }).run();
+        dbContext.db.update(mediaTable).set({ releaseDate: sql<string>`date('now', '+7 days')` }).run();
         expect(reads.getUpcomingMedia(undefined, true)).toHaveLength(2);
     });
 
@@ -119,23 +108,24 @@ describe.each([MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GA
     });
 
     it("defaults to enabled and combines per-type and per-title preferences without hiding calendar entries", () => {
+        const { db } = dbContext;
         expect(reads.getUpcomingMedia(undefined, true)).toHaveLength(2);
-        context.db.update(listTable).set({ releaseNotificationsEnabled: false }).where(eq(listTable.userId, 1)).run();
+        db.update(listTable).set({ releaseNotificationsEnabled: false }).where(eq(listTable.userId, 1)).run();
         expect(reads.getUpcomingMedia(undefined, true).map(item => item.userId)).toEqual([2]);
-        context.db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: false }).where(and(
+        db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: false }).where(and(
             eq(schema.userMediaSettings.userId, 2), ne(schema.userMediaSettings.mediaType, mediaType),
         )).run();
         expect(reads.getUpcomingMedia(undefined, true).map(item => item.userId)).toEqual([2]);
-        context.db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: false }).where(and(
+        db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: false }).where(and(
             eq(schema.userMediaSettings.userId, 2), eq(schema.userMediaSettings.mediaType, mediaType),
         )).run();
         expect(reads.getUpcomingMedia(undefined, true)).toHaveLength(0);
         expect(reads.getUpcomingMedia(1)).toHaveLength(1);
-        const tomorrow = context.db.select({ date: sql<string>`date('now', '+1 day')` }).from(mediaTable).get()!.date;
+        const tomorrow = db.select({ date: sql<string>`date('now', '+1 day')` }).from(mediaTable).get()!.date;
         expect(reads.getReleaseCalendarMedia(1, { startDate: tomorrow, endDate: tomorrow })).toHaveLength(1);
-        context.db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: true }).run();
+        db.update(schema.userMediaSettings).set({ releaseNotificationsEnabled: true }).run();
         expect(reads.getUpcomingMedia(undefined, true).map(item => item.userId)).toEqual([2]);
-        context.db.update(listTable).set({ releaseNotificationsEnabled: true }).where(eq(listTable.userId, 1)).run();
+        db.update(listTable).set({ releaseNotificationsEnabled: true }).where(eq(listTable.userId, 1)).run();
         expect(reads.getUpcomingMedia(undefined, true)).toHaveLength(2);
     });
 });

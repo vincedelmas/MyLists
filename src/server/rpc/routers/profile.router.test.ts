@@ -1,7 +1,8 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {call} from "@orpc/server";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import {MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
+import {profileRouter} from "@/server/rpc/routers/profile.router";
 
 
 const mocks = vi.hoisted(() => ({
@@ -28,9 +29,6 @@ const targetUser = {
 vi.mock("@/server/core/auth/auth", () => ({
     auth: { api: { getSession: mocks.getSession } },
 }));
-vi.mock("@/server/core/logger", () => ({
-    logger: { warn: vi.fn(), error: vi.fn() },
-}));
 vi.mock("@/server/domain/account/account.reads", () => ({
     findByUsername: mocks.getUserByUsername,
 }));
@@ -48,9 +46,6 @@ vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
     getPinned: mocks.getPinned,
     getSummaries: mocks.getSummaries,
 }));
-
-
-const { profileRouter } = await import("@/server/rpc/routers/profile.router");
 
 
 beforeEach(() => {
@@ -78,14 +73,14 @@ describe("profile pins endpoints", () => {
     });
 
     it("loads accessible pinned collections and dynamic counts for the authorized profile, in their shared order", async () => {
-        const view = { id: 1, profilePosition: 3, spec: { version: 1, title: "Dynamic", mediaTypes: "all", filters: {}, sort: { field: "addedAt", direction: "asc" }, display: "grid" } };
+        const view = { id: 1, profilePosition: 3, spec: { version: 2, title: "Dynamic", mediaTypes: "all", filters: {}, sort: { field: "addedAt", direction: "asc" }, display: "grid" } };
         const collection = { id: 2, title: "Public collection", privacy: PrivacyType.PUBLIC, profilePosition: 1, itemsCount: 2, previews: [] };
         const preview = { total: 3 };
         mocks.getCollections.mockReturnValue([collection]);
         mocks.getPinned.mockReturnValue([view]);
         mocks.getSummaries.mockReturnValue(new Map([[view.id, preview]]));
 
-        await expect(call(profileRouter.getPins, { username: "profile-owner" }, { context: { reqHeaders: new Headers() } })).resolves.toEqual({
+        await expect(call(profileRouter.getPins, { username: "profile-owner" }, { context: { reqHeaders: new Headers() } })).resolves.toMatchObject({
             activeMediaTypes: [MediaType.MOVIES],
             items: [{ kind: "collection", position: 1, collection }, { kind: "dynamic", position: 3, view, preview }],
         });

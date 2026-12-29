@@ -1,22 +1,18 @@
-import Database from "bun:sqlite";
 import {MediaType, Status} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
+import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
 
 
 const state = vi.hoisted(() => ({
-    db: undefined as unknown as SQLiteBunDatabase,
     releaseAvailable: true,
     ownedMedia: new Set<string>(),
     mediaCatalog: new Map<string, { id: number; name: string; imageCover: string; rating: number | null; duration: number | null; favorite: boolean | null; releaseDate: string | null }>(),
 }));
 
-vi.mock("@/server/database/db", () => ({
-    get db() { return state.db; },
-}));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "http://localhost:3000", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 vi.mock("@/server/domain/year-recap/year-recap.reads", () => ({
     getReleaseStatus: (year: number) => ({
         year,
@@ -46,20 +42,11 @@ vi.mock("@/server/domain/media/media.registries", () => ({
 }));
 
 
-const mediaOfYearReads = await import("@/server/domain/media-of-year/media-of-year.reads");
-const mediaOfYearMutations = await import("@/server/domain/media-of-year/media-of-year.mutations");
-
-
 describe("media of the year", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        state.db = createDrizzleClient(sqlite);
-        migrateDatabase(state.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
-        state.db.insert(schema.user).values({
+        dbContext.db.insert(schema.user).values({
             id: 1,
             name: "alice",
             email: "alice@example.com",
@@ -68,7 +55,7 @@ describe("media of the year", () => {
             updatedAt: "2025-01-01 00:00:00",
         }).run();
 
-        state.db.insert(schema.userMediaSettings).values([
+        dbContext.db.insert(schema.userMediaSettings).values([
             { userId: 1, mediaType: MediaType.MOVIES, active: true },
             { userId: 1, mediaType: MediaType.SERIES, active: true },
             { userId: 1, mediaType: MediaType.GAMES, active: false },
@@ -82,10 +69,6 @@ describe("media of the year", () => {
             ["series:10", { id: 10, name: "11.22.63", imageCover: "/112263.jpg", rating: 9.0, duration: 50, favorite: true, releaseDate: "2016-02-15" }],
             ["games:99", { id: 99, name: "Sephiria", imageCover: "/sephiria.webp", rating: 8.5, duration: null, favorite: false, releaseDate: "2026-03-01" }],
         ]);
-    });
-
-    afterEach(() => {
-        sqlite.close();
     });
 
     it("gates the current year on Year Recap release status while allowing past-year backfill", () => {

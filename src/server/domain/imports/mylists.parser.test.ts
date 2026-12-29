@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {MAX_IMPORT_ROWS} from "@/shared/utils/constants";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";
 import {ApiProviderType, ImportItemStatus, MediaType, Status} from "@/shared/utils/enums";

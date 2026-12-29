@@ -1,19 +1,13 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {call} from "@orpc/server";
 import type {McpAccess} from "@/server/mcp/tool-context";
 import {MCP_READ_SCOPE} from "@/server/mcp/config";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {MediaType, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
+import {listsRouter} from "@/server/rpc/routers/lists.router";
 
 
 const mocks = vi.hoisted(() => ({
-    sessionUser: undefined as { id: number; role: RoleType } | undefined,
-    owner: {
-        id: 10,
-        name: "list-owner",
-        privacy: "public" as PrivacyType,
-        userMediaSettings: [] as { mediaType: MediaType; active: boolean; totalEntries: number }[],
-    },
     getSession: vi.fn(),
     updateUserLastSeen: vi.fn(),
     getUserByUsername: vi.fn(),
@@ -24,11 +18,16 @@ const mocks = vi.hoisted(() => ({
     getFollowingStatus: vi.fn(),
 }));
 
+let sessionUser: { id: number; role: RoleType } | undefined;
+let owner: {
+    id: number;
+    name: string;
+    privacy: PrivacyType;
+    userMediaSettings: { mediaType: MediaType; active: boolean; totalEntries: number }[];
+};
+
 vi.mock("@/server/core/auth/auth", () => ({
     auth: { api: { getSession: mocks.getSession } },
-}));
-vi.mock("@/server/core/logger", () => ({
-    logger: { warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/server/domain/account/account.reads", () => ({
     findByUsername: mocks.getUserByUsername,
@@ -44,7 +43,6 @@ vi.mock("@/server/domain/collections/collections.reads", () => ({
 }));
 vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
     getAll: mocks.getAllViews,
-    searchFilters: vi.fn(),
     getSummaries: (userId: number, views: { id: number; spec: DynamicListSpec }[], options: { includeCovers?: boolean } = {}) => {
         mocks.getSummaries(userId, views, options);
         return new Map(views.map(view => {
@@ -53,9 +51,6 @@ vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
         }));
     },
 }));
-
-
-const { listsRouter } = await import("@/server/rpc/routers/lists.router");
 
 const view = {
     id: 30,
@@ -74,8 +69,8 @@ const browserContext = () => ({ reqHeaders: new Headers() });
 
 beforeEach(() => {
     vi.resetAllMocks();
-    mocks.sessionUser = undefined;
-    mocks.owner = {
+    sessionUser = undefined;
+    owner = {
         id: 10,
         name: "list-owner",
         privacy: PrivacyType.PUBLIC,
@@ -86,11 +81,11 @@ beforeEach(() => {
         ],
     };
     mocks.updateUserLastSeen.mockResolvedValue(undefined);
-    mocks.getSession.mockImplementation(async () => mocks.sessionUser
-        ? { user: { id: String(mocks.sessionUser.id), name: "viewer", role: mocks.sessionUser.role, ratingSystem: "score" } }
+    mocks.getSession.mockImplementation(async () => sessionUser
+        ? { user: { id: String(sessionUser.id), name: "viewer", role: sessionUser.role, ratingSystem: "score" } }
         : null,
     );
-    mocks.getUserByUsername.mockImplementation(() => mocks.owner);
+    mocks.getUserByUsername.mockImplementation(() => owner);
     mocks.getAllViews.mockReturnValue([view]);
     mocks.getSummary.mockReturnValue(preview);
     mocks.getCollections.mockReturnValue(collectionResults);
@@ -110,8 +105,8 @@ describe("lists hub privacy", () => {
         ["private administrator", PrivacyType.PRIVATE, { id: 20, role: RoleType.ADMIN }, undefined, true],
         ["private manager", PrivacyType.PRIVATE, { id: 20, role: RoleType.MANAGER }, undefined, false],
     ] as const)("returns only authorized tracking views and collections for %s", async (_label, privacy, currentUser, following, allowed) => {
-        mocks.owner.privacy = privacy;
-        mocks.sessionUser = currentUser;
+        owner.privacy = privacy;
+        sessionUser = currentUser;
         mocks.getFollowingStatus.mockReturnValue(following ? { status: following } : null);
 
         const result = await call(listsRouter.getViews, { username: "list-owner" }, { context: browserContext() });
@@ -151,7 +146,7 @@ describe("lists hub privacy", () => {
     });
 
     it("loads every saved view from the target owner's library without requiring a profile pin", async () => {
-        mocks.sessionUser = { id: 20, role: RoleType.USER };
+        sessionUser = { id: 20, role: RoleType.USER };
         const pinned = { ...view, id: 31, profilePosition: 1 };
         mocks.getAllViews.mockReturnValue([view, pinned]);
 

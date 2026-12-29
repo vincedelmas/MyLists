@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 
 const transactionMocks = vi.hoisted(() => ({
@@ -7,6 +7,18 @@ const transactionMocks = vi.hoisted(() => ({
 
 
 vi.mock("@/server/database/async-storage", () => transactionMocks);
+
+
+const createReadsStub = () => ({
+    findByApiId: vi.fn(),
+    findByApiIds: vi.fn(),
+});
+
+const createMutationsStub = () => ({
+    lockByApiId: vi.fn(),
+    storeMediaWithDetails: vi.fn(),
+    updateMediaWithDetails: vi.fn(),
+});
 
 
 describe("createMediaIngestionService", () => {
@@ -21,18 +33,15 @@ describe("createMediaIngestionService", () => {
             getDetails: vi.fn().mockImplementation(async (apiId) => ({ apiId })),
         } as const;
 
-        const reads = {
-            getMediaIdsToBeRefreshed: vi.fn().mockReturnValue([110492, 247718]),
-        };
-        const mutations = {
-            updateMediaWithDetails: vi.fn().mockReturnValue(true),
-        };
+        const getRefreshCandidates = vi.fn().mockReturnValue([110492, 247718]);
+        const mutations = createMutationsStub();
+        mutations.updateMediaWithDetails.mockReturnValue(true);
 
         const service = createMediaIngestionService({
             provider,
-            reads: reads as any,
-            mutations: mutations as any,
-            getRefreshCandidates: reads.getMediaIdsToBeRefreshed,
+            reads: createReadsStub(),
+            mutations,
+            getRefreshCandidates,
         });
 
         const results = [];
@@ -72,19 +81,17 @@ describe("createMediaIngestionService", () => {
             expect(transactionActive).toBe(false);
             return details;
         });
-        const reads = {
-            findByApiId: vi.fn().mockReturnValue(undefined),
-        };
-        const mutations = {
-            storeMediaWithDetails: vi.fn().mockImplementation(() => {
-                expect(transactionActive).toBe(true);
-                return 42;
-            }),
-        };
+        const reads = createReadsStub();
+        reads.findByApiId.mockReturnValue(undefined);
+        const mutations = createMutationsStub();
+        mutations.storeMediaWithDetails.mockImplementation(() => {
+            expect(transactionActive).toBe(true);
+            return 42;
+        });
         const service = createMediaIngestionService({
             provider,
-            reads: reads as any,
-            mutations: mutations as any,
+            reads,
+            mutations,
             enrichers: [enricher],
         });
 
@@ -101,17 +108,15 @@ describe("createMediaIngestionService", () => {
                 ["2", { apiId: 2 }],
             ])),
         };
-        const reads = {
-            findByApiIds: vi.fn().mockReturnValue([{ id: 10, apiId: 1 }]),
-        };
-        const mutations = {
-            storeMediaWithDetails: vi.fn().mockReturnValue(20),
-        };
+        const reads = createReadsStub();
+        reads.findByApiIds.mockReturnValue([{ id: 10, apiId: 1 }]);
+        const mutations = createMutationsStub();
+        mutations.storeMediaWithDetails.mockReturnValue(20);
         const enricher = vi.fn().mockImplementation(async (details) => ({ ...details, enriched: true }));
         const service = createMediaIngestionService({
             provider,
-            reads: reads as any,
-            mutations: mutations as any,
+            reads,
+            mutations,
             enrichers: [enricher],
         });
 
@@ -139,16 +144,15 @@ describe("createMediaIngestionService", () => {
                 ["3", { apiId: 3 }],
             ])),
         };
-        const mutations = {
-            updateMediaWithDetails: vi.fn().mockImplementation(({ apiId }) => {
-                if (apiId === 3) throw updateError;
-                return true;
-            }),
-        };
+        const mutations = createMutationsStub();
+        mutations.updateMediaWithDetails.mockImplementation(({ apiId }) => {
+            if (apiId === 3) throw updateError;
+            return true;
+        });
         const service = createMediaIngestionService({
             provider,
-            reads: {} as any,
-            mutations: mutations as any,
+            reads: createReadsStub(),
+            mutations,
             getRefreshCandidates: vi.fn().mockResolvedValue([1, 2, 3]),
         });
 

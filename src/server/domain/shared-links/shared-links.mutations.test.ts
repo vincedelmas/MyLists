@@ -1,12 +1,10 @@
-import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {toActor} from "@/server/authorization";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import * as collectionMutations from "@/server/domain/collections/collections.mutations";
 import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
@@ -14,9 +12,7 @@ import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.read
 import * as sharedLinkMutations from "@/server/domain/shared-links/shared-links.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 const dynamicSpec: DynamicListSpec = {
@@ -30,16 +26,11 @@ const dynamicSpec: DynamicListSpec = {
 
 
 describe("shared links reads & mutations", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     const findToken = (token: string) => dbContext.db.select().from(schema.sharedLinks).where(eq(schema.sharedLinks.token, token)).get();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
         dbContext.db.insert(schema.user).values([
             {
                 id: 1,
@@ -67,8 +58,6 @@ describe("shared links reads & mutations", () => {
             { id: 3, userId: 1, mediaType: MediaType.GAMES, active: true, timeSpent: 300 },
         ]).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it("creates idempotently, revokes, re-enables with a new token, and enforces ownership", () => {
         const view = dynamicListMutations.create(1, dynamicSpec);

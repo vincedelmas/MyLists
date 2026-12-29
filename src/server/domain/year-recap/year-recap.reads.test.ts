@@ -1,6 +1,7 @@
-import {describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "bun:test";
 import {MediaType} from "@/shared/utils/enums";
 import {YEAR_RECAP_FIRST_YEAR} from "@/shared/types/year-recap.types";
+import {getYearRecap} from "@/server/domain/year-recap/year-recap.reads";
 
 
 const year = YEAR_RECAP_FIRST_YEAR;
@@ -67,9 +68,6 @@ vi.mock("@/server/domain/media/media.registries", () => ({
         return result;
     },
 }));
-
-
-const { getYearRecap } = await import("@/server/domain/year-recap/year-recap.reads");
 
 
 describe("year recap reads", () => {

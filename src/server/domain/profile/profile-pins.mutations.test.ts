@@ -1,20 +1,16 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {PrivacyType, RoleType} from "@/shared/utils/enums";
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MAX_PROFILE_PINS, profilePinSchema} from "@/shared/schemas/media-lists.schema";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as profilePinReads from "./profile-pins.reads";
 import * as profilePinMutations from "./profile-pins.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 const spec = {
     version: 2 as const, title: "Dynamic list", mediaTypes: "all" as const, filters: {},
@@ -23,13 +19,9 @@ const spec = {
 
 
 describe("shared profile pins", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user${id}`, email: `user${id}@example.invalid`, emailVerified: true,
             createdAt: "2026-01-01", updatedAt: "2026-01-01",
@@ -39,8 +31,6 @@ describe("shared profile pins", () => {
         dbContext.db.insert(schema.dynamicLists).values({ id: 10, userId: 2, spec, profilePosition: 1 }).run();
         dbContext.db.insert(schema.collections).values({ id: 10, ownerId: 2, title: "Other collection", profilePosition: 2 }).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it("shares the configured limit across kinds, distinguishes overlapping IDs and keeps rejected changes atomic", () => {
         const items = [{ kind: "dynamic" as const, id: 1 }, { kind: "collection" as const, id: 1 }, { kind: "dynamic" as const, id: 2 }, { kind: "collection" as const, id: 2 }];

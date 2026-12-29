@@ -1,33 +1,20 @@
-import Database from "bun:sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {books, booksGenre, booksList, user, userMediaMonthlyActivity, userMediaSettings} from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
 import {ActivityKind, MediaType, Status} from "@/shared/utils/enums";
 import * as monthlyActivityReads from "@/server/domain/tracking/monthly-activity.reads";
 import * as monthlyActivityMutations from "@/server/domain/tracking/monthly-activity.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("monthly activity reads & mutations", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(user).values({
             id: 1,
@@ -42,10 +29,6 @@ describe("monthly activity reads & mutations", () => {
             active: true,
             mediaType: MediaType.BOOKS,
         }).run();
-    });
-
-    afterEach(() => {
-        sqlite.close();
     });
 
     it("aggregates progress, completion, and multiple redo contributions in one month", () => {
@@ -76,7 +59,7 @@ describe("monthly activity reads & mutations", () => {
             redoGained: 0,
         });
 
-        const [row] = db.select().from(userMediaMonthlyActivity).all();
+        const [row] = dbContext.db.select().from(userMediaMonthlyActivity).all();
         expect(row).toMatchObject({
             monthBucket: "2026-06",
             progressGained: 75,
@@ -87,6 +70,7 @@ describe("monthly activity reads & mutations", () => {
     });
 
     it("consolidates yearly summaries before pagination, converts occurrences, and enforces hidden visibility", () => {
+        const { db } = dbContext;
         db.insert(books).values([
             { id: 10, apiId: "b10", name: "Yearly book", pages: 200, imageCover: "cover.jpg" },
             { id: 11, apiId: "b11", name: "Other book", pages: 150, imageCover: "other.jpg" },
@@ -189,6 +173,7 @@ describe("monthly activity reads & mutations", () => {
     });
 
     it("merges every contribution when moving activity to another month", () => {
+        const { db } = dbContext;
         const [june] = db.insert(userMediaMonthlyActivity).values({
             userId: 1,
             mediaId: 10,
@@ -223,6 +208,7 @@ describe("monthly activity reads & mutations", () => {
     });
 
     it("excludes inactive media lists from recap activity and media types", () => {
+        const { db } = dbContext;
         db.insert(userMediaMonthlyActivity).values([
             {
                 userId: 1,
@@ -273,6 +259,7 @@ describe("monthly activity reads & mutations", () => {
     });
 
     it("filters monthly activity by shared browse filters and exposes static filter options", () => {
+        const { db } = dbContext;
         db.insert(books).values([
             { id: 10, apiId: "b10", name: "Incremental Book", pages: 200, imageCover: "10.jpg" },
             { id: 11, apiId: "b11", name: "Other Book", pages: 150, imageCover: "11.jpg" },

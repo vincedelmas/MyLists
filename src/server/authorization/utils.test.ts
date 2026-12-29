@@ -1,5 +1,5 @@
 import {RoleType} from "@/shared/utils/enums";
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {getGlobalCapabilities, hasRequiredRole, toActor,} from "@/server/authorization/utils";
 
 

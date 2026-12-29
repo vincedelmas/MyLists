@@ -1,5 +1,5 @@
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {MediaType} from "@/shared/utils/enums";
 import {editMediaDetailsSchema} from "./media-details.schema";
 

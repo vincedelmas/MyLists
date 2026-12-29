@@ -1,18 +1,13 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {describe, expect, it, vi} from "bun:test";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {createMoviesReads} from "./movies/movies.reads";
+import {createGamesReads} from "./games/games.reads";
+import {createMangaReads} from "./manga/manga.reads";
+import {createTvReads} from "./tv/tv.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as SQLiteBunDatabase | undefined }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-
-const { createMoviesReads } = await import("./movies/movies.reads");
-const { createGamesReads } = await import("./games/games.reads");
-const { createMangaReads } = await import("./manga/manga.reads");
-const { createTvReads } = await import("./tv/tv.reads");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 const mediaReads = {
     movies: createMoviesReads(),
@@ -24,18 +19,7 @@ const mediaReads = {
 
 
 describe("media lock defaults", () => {
-    let sqlite: Database;
-
-    beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
-    });
+    const dbContext = setupTestDb();
 
     it.each([
         ["movies", ", duration", ", 120"],
@@ -46,11 +30,11 @@ describe("media lock defaults", () => {
         ["anime", ", duration, total_seasons, total_episodes", ", 24, 1, 12"],
     ] as const)("defaults imported %s to unlocked", (kind, columns, values) => {
         // Provider imports omit lock_status. Once stale, these rows must be eligible for refresh.
-        sqlite.run(`INSERT INTO ${kind} (id, api_id, name, image_cover, last_api_update${columns})
+        dbContext.sqlite.run(`INSERT INTO ${kind} (id, api_id, name, image_cover, last_api_update${columns})
             VALUES (1, 1, 'Imported title', 'cover.jpg', '2000-01-01 00:00:00'${values}),
                    (2, 2, 'Fresh title', 'cover.jpg', CURRENT_TIMESTAMP${values})`);
-        expect(sqlite.query(`SELECT lock_status FROM ${kind} WHERE id = 1`).get()).toEqual({ lock_status: 0 });
-        expect(() => sqlite.run(`UPDATE ${kind} SET lock_status = NULL WHERE id = 1`)).toThrow(/NOT NULL/);
+        expect(dbContext.sqlite.query(`SELECT lock_status FROM ${kind} WHERE id = 1`).get()).toEqual({ lock_status: 0 });
+        expect(() => dbContext.sqlite.run(`UPDATE ${kind} SET lock_status = NULL WHERE id = 1`)).toThrow(/NOT NULL/);
         if (kind !== "books") {
             const candidates = mediaReads[kind].getMediaIdsToBeRefreshed([1, 2]);
             expect(candidates).toEqual([1]);

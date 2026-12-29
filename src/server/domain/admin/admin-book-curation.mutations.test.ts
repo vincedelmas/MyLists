@@ -1,30 +1,22 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import * as schema from "@/server/database/schema";
 import {createDrizzleClient} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {runAdminBooksQuery} from "@/server/mcp/sql-query/admin-books-query";
 import {MediaType, PrivacyType, Status, UpdateType} from "@/shared/utils/enums";
 import {createQueryTestSource} from "@/server/mcp/sql-query/query-snapshot.fixture";
+import {getActiveTestDb, setActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import * as adminBookCurationReads from "@/server/domain/admin/admin-book-curation.reads";
 import * as adminBookCurationMutations from "@/server/domain/admin/admin-book-curation.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as ReturnType<typeof createDrizzleClient> }));
-vi.mock("@/server/database/db", () => ({
-    get db() {
-        return dbContext.db;
-    },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("admin book curation", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = createQueryTestSource();
-        dbContext.db = createDrizzleClient(sqlite);
-
         dbContext.db.insert(schema.user).values([
             { id: 1, name: "alice", email: "alice@example.invalid", emailVerified: true, createdAt: "2026-01-01", updatedAt: "2026-01-01" },
             { id: 2, name: "bob", email: "bob@example.invalid", emailVerified: true, createdAt: "2026-01-01", updatedAt: "2026-01-01" },
@@ -45,42 +37,53 @@ describe("admin book curation", () => {
         ]).run();
     });
 
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined as unknown as ReturnType<typeof createDrizzleClient>;
-    });
-
     it("queries only book catalog and curation tables via isolated read-only SQL", async () => {
-        dbContext.db.insert(schema.booksAuthors).values({ mediaId: 10, name: "Frank Herbert" }).run();
-        dbContext.db.insert(schema.booksList).values({
-            userId: 1,
-            mediaId: 10,
-            status: Status.COMPLETED,
-            customTitle: "Dune",
-            customPages: 412,
-        }).run();
+        const fileSqlite = createQueryTestSource();
+        const fileDb = createDrizzleClient(fileSqlite);
+        setActiveTestDb(fileDb);
+        try {
+            fileDb.insert(schema.user).values([
+                { id: 1, name: "alice", email: "alice@example.invalid", emailVerified: true, createdAt: "2026-01-01", updatedAt: "2026-01-01" },
+            ]).run();
+            fileDb.insert(schema.books).values([
+                { id: 10, apiId: "work-a", name: "Dune", imageCover: "dune-en.jpg", pages: 412, language: "en", publishers: "Chilton", releaseDate: "1965-08-01" },
+                { id: 20, apiId: "work-b", name: "Dune (Edition Française)", imageCover: "dune-fr.jpg", pages: 720, language: "fr", publishers: "Robert Laffont", releaseDate: "2020-01-01" },
+            ]).run();
+            fileDb.insert(schema.booksAuthors).values({ mediaId: 10, name: "Frank Herbert" }).run();
+            fileDb.insert(schema.booksList).values({
+                userId: 1,
+                mediaId: 10,
+                status: Status.COMPLETED,
+                customTitle: "Dune",
+                customPages: 412,
+            }).run();
 
-        const res = await runAdminBooksQuery({
-            userId: 1,
-            maxRows: 50,
-            sql: `SELECT b.id, b.name, b.users_count, a.name AS author
+            const res = await runAdminBooksQuery({
+                userId: 1,
+                maxRows: 50,
+                sql: `SELECT b.id, b.name, b.users_count, a.name AS author
                   FROM books b
                   LEFT JOIN books_authors a ON a.media_id = b.id
                   ORDER BY b.id`,
-        }, sqlite);
+            }, fileSqlite);
 
-        expect(res.columns).toEqual(["id", "name", "users_count", "author"]);
-        expect(res.rows).toEqual([
-            [10, "Dune", 1, "Frank Herbert"],
-            [20, "Dune (Edition Française)", 0, null],
-        ]);
+            expect(res.columns).toEqual(["id", "name", "users_count", "author"]);
+            expect(res.rows).toEqual([
+                [10, "Dune", 1, "Frank Herbert"],
+                [20, "Dune (Edition Française)", 0, null],
+            ]);
 
-        // Auth/user tables are excluded from the catalog snapshot
-        await expect(runAdminBooksQuery({
-            userId: 1,
-            maxRows: 10,
-            sql: "SELECT * FROM user",
-        }, sqlite)).rejects.toThrow(/no such table/i);
+            // Auth/user tables are excluded from the catalog snapshot
+            await expect(runAdminBooksQuery({
+                userId: 1,
+                maxRows: 10,
+                sql: "SELECT * FROM user",
+            }, fileSqlite)).rejects.toThrow(/no such table/i);
+        }
+        finally {
+            fileSqlite.close();
+            setActiveTestDb(dbContext.db);
+        }
     });
 
     it("directly updates book genres and synopses, and logs direct edits", () => {

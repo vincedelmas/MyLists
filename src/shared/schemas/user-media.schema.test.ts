@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {MediaType, Status, TagAction, UpdateType} from "@/shared/utils/enums";
 import {mediaCoverUpdateSchema} from "@/shared/schemas/common.schema";
 import {addMediaToListSchema, editUserTagSchema, updateUserMediaSchema} from "@/shared/schemas/user-media.schema";

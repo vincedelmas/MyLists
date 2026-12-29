@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {DYNAMIC_LIST_PRESETS} from "@/shared/utils/dynamic-lists-presets";
 import {dynamicListPreviewSchema, dynamicListSpecSchema} from "./dynamic-lists.schema";
 

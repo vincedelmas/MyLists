@@ -377,9 +377,9 @@ export function createMediaReads<
             .get()?.value ?? 0;
 
         const items = db.select({
-            mediaId: mediaTable.id,
-            mediaName: mediaTable.name,
-            releaseDate: mediaTable.releaseDate,
+            mediaId: sql<number>`${mediaTable.id}`,
+            mediaName: sql<string>`${mediaTable.name}`,
+            releaseDate: sql<string | null>`${mediaTable.releaseDate}`,
             inUserList: isNotNull(listTable.userId).mapWith(Boolean),
             imageCover: sql<string>`${mediaTable.imageCover}`.mapWith(value => getImageUrl(identity.coverDirectory, value)),
         })

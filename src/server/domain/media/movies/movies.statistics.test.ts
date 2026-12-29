@@ -1,43 +1,22 @@
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
 import {MediaType, Status} from "@/shared/utils/enums";
 import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {movies, moviesActors, moviesGenre, moviesList, user, userMediaSettings} from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {createMoviesStatistics} from "@/server/domain/media/movies/movies.statistics";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/async-storage", () => ({
-    getDbClient: () => dbContext.db,
-}));
-
-
-const { createMoviesStatistics } = await import("@/server/domain/media/movies/movies.statistics");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("MoviesStatistics", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const testDb = setupTestDb();
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
-        await seedStatisticsData(db);
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+    beforeEach(() => {
+        seedStatisticsData(testDb.db);
     });
 
     it("computes the pre-computed totals owned by the statistics component", () => {
@@ -63,45 +42,45 @@ describe("MoviesStatistics", () => {
     it("recomputes only the requested user with the same totals as the full query", () => {
         const statistics = createMoviesStatistics();
         const allStats = statistics.computeAllUsersStats();
-        const otherUserBefore = db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 2)).get();
+        const otherUserBefore = testDb.db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 2)).get();
         const userStats = statistics.computeAllUsersStats([1]);
 
         expect(userStats).toEqual(allStats.filter(stats => stats.userId === 1));
         statsMutations.updateAllUsersPreComputedStats(MediaType.MOVIES, userStats);
-        expect(db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 1)).get())
+        expect(testDb.db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 1)).get())
             .toMatchObject({ totalEntries: 3, timeSpent: 480 });
-        expect(db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 2)).get()).toEqual(otherUserBefore);
+        expect(testDb.db.select().from(userMediaSettings).where(eq(userMediaSettings.userId, 2)).get()).toEqual(otherUserBefore);
         expect(statistics.computeAllUsersStats([999])).toEqual([]);
         expect(statistics.computeAllUsersStats([])).toEqual([]);
         expect(statistics.computeAllUsersStats([1, 2])).toEqual(allStats);
     });
 
     it("counts every allowed status in the main aggregation without including another user's list", () => {
-        db.update(moviesList).set({ status: Status.PLANNED }).where(eq(moviesList.id, 2)).run();
+        testDb.db.update(moviesList).set({ status: Status.PLANNED }).where(eq(moviesList.id, 2)).run();
 
         expect(createMoviesStatistics().computeAllUsersStats().map(({ userId, statusCounts }) => ({ userId, statusCounts })))
             .toEqual([
-                { userId: 1, statusCounts: { [Status.COMPLETED]: 2, [Status.PLANNED]: 1 } },
-                { userId: 2, statusCounts: { [Status.COMPLETED]: 1, [Status.PLANNED]: 0 } },
+                { userId: 1, statusCounts: { [Status.COMPLETED]: 2, [Status.PLANNED]: 1 } as Record<Status, number> },
+                { userId: 2, statusCounts: { [Status.COMPLETED]: 1, [Status.PLANNED]: 0 } as Record<Status, number> },
             ]);
     });
 
     it("recomputes empty lists while preserving preferences, views, and other media statistics", () => {
-        db.delete(moviesList).where(eq(moviesList.userId, 2)).run();
-        db.update(userMediaSettings).set({
+        testDb.db.delete(moviesList).where(eq(moviesList.userId, 2)).run();
+        testDb.db.update(userMediaSettings).set({
             timeSpent: 30, totalEntries: 1, totalRedo: 2, totalSpecific: 3,
             entriesRated: 1, sumEntriesRated: 8,
             entriesFavorites: 1, entriesCommented: 1, views: 12,
             statusCounts: { [Status.COMPLETED]: 1 } as Record<Status, number>,
         }).where(eq(userMediaSettings.userId, 2)).run();
-        db.insert(userMediaSettings).values({
+        testDb.db.insert(userMediaSettings).values({
             userId: 2, mediaType: MediaType.BOOKS, active: true, timeSpent: 170, totalEntries: 1,
         }).run();
-        const beforeBooks = db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.BOOKS)).get();
+        const beforeBooks = testDb.db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.BOOKS)).get();
 
         statsMutations.updateAllUsersPreComputedStats(MediaType.MOVIES, createMoviesStatistics().computeAllUsersStats());
 
-        const settings = db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.MOVIES))
+        const settings = testDb.db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.MOVIES))
             .orderBy(userMediaSettings.userId).all();
         expect(settings[0]).toMatchObject({ userId: 1, timeSpent: 480, totalEntries: 3 });
         expect(settings[1]).toMatchObject({
@@ -110,15 +89,15 @@ describe("MoviesStatistics", () => {
             entriesFavorites: 0, entriesCommented: 0,
             statusCounts: { [Status.COMPLETED]: 0, [Status.PLANNED]: 0 },
         });
-        expect(db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.BOOKS)).get()).toEqual(beforeBooks);
+        expect(testDb.db.select().from(userMediaSettings).where(eq(userMediaSettings.mediaType, MediaType.BOOKS)).get()).toEqual(beforeBooks);
     });
 
     it("counts empty tags while keeping user, media type, and active-list boundaries", () => {
-        seedMediaTags(db, MediaType.MOVIES, [
+        seedMediaTags(testDb.db, MediaType.MOVIES, [
             { userId: 1, name: "Empty" },
             { userId: 2, name: "Inactive empty" },
         ]);
-        seedMediaTags(db, MediaType.BOOKS, { userId: 1, name: "Book tag" });
+        seedMediaTags(testDb.db, MediaType.BOOKS, { userId: 1, name: "Book tag" });
 
         const statistics = createMoviesStatistics();
         expect(statistics.computeTotalTags(1)).toBe(2);
@@ -151,29 +130,29 @@ describe("MoviesStatistics", () => {
 });
 
 
-async function seedStatisticsData(db: SQLiteBunDatabase) {
-    await db.insert(user).values({
+function seedStatisticsData(db: SQLiteBunDatabase) {
+    db.insert(user).values({
         id: 1,
         name: "stats-user",
         email: "stats@example.com",
         emailVerified: true,
         createdAt: "2026-01-01 00:00:00",
         updatedAt: "2026-01-01 00:00:00",
-    });
-    await db.insert(user).values({
+    }).run();
+    db.insert(user).values({
         id: 2,
         name: "inactive-stats-user",
         email: "inactive-stats@example.com",
         emailVerified: true,
         createdAt: "2026-01-01 00:00:00",
         updatedAt: "2026-01-01 00:00:00",
-    });
-    await db.insert(userMediaSettings).values([
+    }).run();
+    db.insert(userMediaSettings).values([
         { userId: 1, mediaType: MediaType.MOVIES, active: true },
         { userId: 2, mediaType: MediaType.MOVIES, active: false },
-    ]);
+    ]).run();
 
-    await db.insert(movies).values([
+    db.insert(movies).values([
         movieRow(1, "First", "1999-01-01", 120, 10, 20),
         movieRow(2, "Second", "2005-01-01", 90, 20, 40),
         movieRow(3, "Third", "2008-01-01", 150, 30, 60),
@@ -182,23 +161,23 @@ async function seedStatisticsData(db: SQLiteBunDatabase) {
             originalLanguage: "fr",
             directorName: "Hidden Director",
         },
-    ]);
+    ]).run();
 
-    await db.insert(moviesList).values([
+    db.insert(moviesList).values([
         { id: 1, userId: 1, mediaId: 1, status: Status.COMPLETED, total: 2, redo: 1, rating: 8, favorite: true, comment: "Great" },
         { id: 2, userId: 1, mediaId: 2, status: Status.COMPLETED, total: 1, redo: 0, rating: 6 },
         { id: 3, userId: 1, mediaId: 3, status: Status.COMPLETED, total: 1, redo: 0 },
         { id: 4, userId: 2, mediaId: 4, status: Status.COMPLETED, total: 1, redo: 0, rating: 10 },
-    ]);
+    ]).run();
 
-    await db.insert(moviesGenre).values([
+    db.insert(moviesGenre).values([
         ...[1, 2, 3].map((mediaId) => ({ id: mediaId, mediaId, name: "Drama" })),
         { id: 4, mediaId: 4, name: "Hidden Genre" },
-    ]);
-    await db.insert(moviesActors).values([
+    ]).run();
+    db.insert(moviesActors).values([
         ...[1, 2, 3].map((mediaId) => ({ id: mediaId, mediaId, name: "Shared Actor" })),
         { id: 4, mediaId: 4, name: "Hidden Actor" },
-    ]);
+    ]).run();
     seedMediaTags(db, MediaType.MOVIES, [
         { userId: 1, mediaId: 1, name: "favorite" },
         { userId: 1, mediaId: 2, name: "favorite" },

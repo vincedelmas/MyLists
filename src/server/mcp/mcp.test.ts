@@ -1,30 +1,21 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import * as mcpReads from "./mcp.reads";
 import * as mcpMutations from "./mcp.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "http://localhost:3000", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("MCP live authorization", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     const scopes = [MCP_READ_SCOPE, MCP_WRITE_SCOPE, "offline_access"];
     const claims = { sub: "1", sid: "1", client_id: "assistant", scope: scopes.join(" "), mylistsIssuedAt: 100 };
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `user${id}`, email: `user${id}@example.invalid`, emailVerified: true,
             createdAt: "2026-01-01", updatedAt: "2026-01-01",
@@ -45,7 +36,6 @@ describe("MCP live authorization", () => {
 
     afterEach(() => {
         vi.restoreAllMocks();
-        sqlite.close();
     });
 
     it("intersects token scopes with current consent", () => {

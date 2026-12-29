@@ -1,37 +1,23 @@
 import {eq, sql} from "drizzle-orm";
-import Database from "bun:sqlite";
 import {importItems, importJobs, user} from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 import type {ParsedImportItem} from "@/server/domain/imports/imports.types";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
 import {ImportItemStatus, ImportJobStatus, MediaType} from "@/shared/utils/enums";
 import * as importReads from "@/server/domain/imports/import.reads";
 import * as importMutations from "@/server/domain/imports/import.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("import reads & mutations", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         for (const id of [42, 43, 44, 45]) {
-            db.insert(user).values({
+            dbContext.db.insert(user).values({
                 id,
                 emailVerified: true,
                 name: `import-user-${id}`,
@@ -40,10 +26,6 @@ describe("import reads & mutations", () => {
                 email: `import-user-${id}@example.com`,
             }).run();
         }
-    });
-
-    afterEach(() => {
-        sqlite.close();
     });
 
     it("allows only one active job per user", () => {
@@ -79,7 +61,7 @@ describe("import reads & mutations", () => {
         expect(claimedJob?.startedAt).toBeTruthy();
         expect(importMutations.claimNextQueuedJob()).toBeNull();
 
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ status: ImportJobStatus.COMPLETED })
             .where(eq(importJobs.id, firstJob.id))
             .run();
@@ -111,7 +93,7 @@ describe("import reads & mutations", () => {
             processedCount: 1,
         });
 
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({
                 error: "Worker stopped",
                 updatedAt: sql`datetime('now')`,
@@ -131,7 +113,7 @@ describe("import reads & mutations", () => {
             processedCount: 1,
         });
 
-        const storedItems = db
+        const storedItems = dbContext.db
             .select()
             .from(importItems)
             .where(eq(importItems.jobId, job.id))
@@ -154,7 +136,7 @@ describe("import reads & mutations", () => {
         importMutations.markJobQueued(earlierQueuedJob.id, 0, 0);
 
         const queuedTarget = importMutations.markJobQueued(targetJob.id, 0, 0)!;
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ status: ImportJobStatus.PROCESSING })
             .where(eq(importJobs.id, processingJob.id))
             .run();
@@ -177,11 +159,11 @@ describe("import reads & mutations", () => {
         else importMutations.markJobFailed(job.id, "Invalid file");
 
         expect(() => importMutations.deleteImportJob(999, job.id)).toThrow(RpcNotFoundError);
-        expect(db.select().from(importItems).where(eq(importItems.jobId, job.id)).all()).toHaveLength(1);
+        expect(dbContext.db.select().from(importItems).where(eq(importItems.jobId, job.id)).all()).toHaveLength(1);
         expect(importMutations.deleteImportJob(42, job.id)).toEqual({ id: job.id });
 
-        expect(db.select().from(importJobs).where(eq(importJobs.id, job.id)).all()).toHaveLength(0);
-        expect(db.select().from(importItems).where(eq(importItems.jobId, job.id)).all()).toHaveLength(0);
+        expect(dbContext.db.select().from(importJobs).where(eq(importJobs.id, job.id)).all()).toHaveLength(0);
+        expect(dbContext.db.select().from(importItems).where(eq(importItems.jobId, job.id)).all()).toHaveLength(0);
         expect(importMutations.claimNextQueuedJob()).toBeNull();
         expect(importReads.findActiveJobForUser(42)).toBeUndefined();
         expect(importMutations.createJob(42, "mylists")).toMatchObject({ status: ImportJobStatus.PARSING });
@@ -194,14 +176,14 @@ describe("import reads & mutations", () => {
         expect(importReads.findJobForUser(job.id, 42)).toMatchObject({ status: ImportJobStatus.QUEUED });
 
         importMutations.claimNextQueuedJob();
-        const beforeJobs = db.select().from(importJobs).all();
-        const beforeItems = db.select().from(importItems).all();
+        const beforeJobs = dbContext.db.select().from(importJobs).all();
+        const beforeItems = dbContext.db.select().from(importItems).all();
         expect(importMutations.deleteQueuedOrTerminalJob(job.id, 42)).toBeNull();
         expect(() => importMutations.deleteImportJob(999, job.id)).toThrow(RpcNotFoundError);
         expect(() => importMutations.deleteImportJob(42, job.id)).toThrow("already started processing");
 
-        expect(db.select().from(importJobs).all()).toEqual(beforeJobs);
-        expect(db.select().from(importItems).all()).toEqual(beforeItems);
+        expect(dbContext.db.select().from(importJobs).all()).toEqual(beforeJobs);
+        expect(dbContext.db.select().from(importItems).all()).toEqual(beforeItems);
         expect(importReads.findJobForUser(job.id, 42)).toMatchObject({ status: ImportJobStatus.PROCESSING });
     });
 
@@ -218,27 +200,27 @@ describe("import reads & mutations", () => {
         importMutations.markJobFailed(expiredFailed.id, "Invalid file");
         importMutations.markJobQueued(oldQueued.id, 1, 0);
 
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ status: ImportJobStatus.COMPLETED, finishedAt: sql`datetime('now', '-31 days')` })
             .where(eq(importJobs.id, expiredCompleted.id))
             .run();
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ finishedAt: sql`datetime('now', '-45 days')` })
             .where(eq(importJobs.id, expiredFailed.id))
             .run();
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ status: ImportJobStatus.COMPLETED, finishedAt: sql`datetime('now', '-5 days')` })
             .where(eq(importJobs.id, recentCompleted.id))
             .run();
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ createdAt: sql`datetime('now', '-40 days')`, updatedAt: sql`datetime('now', '-40 days')` })
             .where(eq(importJobs.id, oldQueued.id))
             .run();
 
         expect(importMutations.deleteExpiredFinishedJobs(30)).toBe(2);
 
-        const remainingJobIds = db.select({ id: importJobs.id }).from(importJobs).all().map((job) => job.id);
-        const remainingItemJobIds = db.select({ jobId: importItems.jobId }).from(importItems).all().map((item) => item.jobId);
+        const remainingJobIds = dbContext.db.select({ id: importJobs.id }).from(importJobs).all().map((job) => job.id);
+        const remainingItemJobIds = dbContext.db.select({ jobId: importItems.jobId }).from(importItems).all().map((item) => item.jobId);
 
         expect(remainingJobIds).toEqual([recentCompleted.id, oldQueued.id]);
         expect(remainingItemJobIds).toEqual([recentCompleted.id, oldQueued.id]);
@@ -250,12 +232,12 @@ describe("import reads & mutations", () => {
             createItem(1, { mediaType: "tv", status: ImportItemStatus.SKIPPED, statusReason: "TV API match is ambiguous" }),
         ]);
         importMutations.markJobQueued(job.id, 1, 0, 1);
-        db.update(importJobs)
+        dbContext.db.update(importJobs)
             .set({ status: ImportJobStatus.COMPLETED_WITH_ERRORS, finishedAt: sql`datetime('now')` })
             .where(eq(importJobs.id, job.id))
             .run();
 
-        const [item] = db.select().from(importItems).where(eq(importItems.jobId, job.id)).all();
+        const [item] = dbContext.db.select().from(importItems).where(eq(importItems.jobId, job.id)).all();
         const updatedJob = importMutations.resolveUnresolvedItem({
             jobId: job.id,
             itemId: item.id,
@@ -274,7 +256,7 @@ describe("import reads & mutations", () => {
             failedCount: 0,
         });
 
-        const [resolvedItem] = db.select().from(importItems).where(eq(importItems.id, item.id)).all();
+        const [resolvedItem] = dbContext.db.select().from(importItems).where(eq(importItems.id, item.id)).all();
         expect(resolvedItem).toMatchObject({
             matchedMediaId: 555,
             mediaType: MediaType.ANIME,

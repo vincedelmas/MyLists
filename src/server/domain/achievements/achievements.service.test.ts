@@ -1,29 +1,19 @@
-import Database from "bun:sqlite";
 import {and, eq, sql} from "drizzle-orm";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {AchievementCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import * as achievementReads from "./achievements.reads";
 import * as achievementMutations from "./achievements.mutations";
 import * as achievementService from "./achievements.service";
 import {formatAchievementCount, formatAchievementRemaining} from "@/shared/utils/achievements";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
-vi.mock("@/server/core/cache/cache-manager", () => ({
-    getCacheManager: () => ({ del: vi.fn() }),
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("flat achievements & permanent unlocks", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     const progressFor = (achievementId: number, userId = 1) => dbContext.db
         .select()
@@ -35,11 +25,7 @@ describe("flat achievements & permanent unlocks", () => {
         .get();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(schema.user).values([1, 2, 3, 4].map((id) => ({
             id,
@@ -90,8 +76,6 @@ describe("flat achievements & permanent unlocks", () => {
             },
         ]);
     });
-
-    afterEach(() => sqlite.close());
 
     it("tracks progress while locked, unlocks permanently with frozen metadata, and resets dropped locked rows", () => {
         const ach = achievementReads.getAchievementByCodeName("movies_director_4")!;
@@ -148,7 +132,7 @@ describe("flat achievements & permanent unlocks", () => {
             completedAt: originalCompletedAt,
             metadata: { label: "Christopher Nolan" },
         });
-        expect(sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
+        expect(dbContext.sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
     });
 
     it("unlocks event achievements idempotently and computes rarity against eligible active users", () => {

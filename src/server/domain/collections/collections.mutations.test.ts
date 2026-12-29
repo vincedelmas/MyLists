@@ -1,28 +1,21 @@
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
-
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {BadRequestError} from "@/shared/schemas/rpc-errors.schema";
 import {MediaType, PrivacyType, RatingSystemType, RoleType, Status} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
 import * as collectionReads from "./collections.reads";
 import * as collectionMutations from "./collections.mutations";
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
 
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
 
 
 describe("collection media references", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     const actor = toActor({ id: 1, role: RoleType.USER });
     const collectionData = {
         ownerId: 1,
@@ -38,11 +31,7 @@ describe("collection media references", () => {
     });
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        const db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
+        const { db } = dbContext;
 
         db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `collection-user-${id}`, email: `collection-${id}@example.com`, emailVerified: true,
@@ -58,8 +47,6 @@ describe("collection media references", () => {
         db.insert(schema.manga).values({ ...media, name: "Manga 1", chapters: 10 }).run();
         db.insert(schema.games).values([{ ...media, name: "Game 1" }, { ...media, id: 77, apiId: 177 }]).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it("rejects copying legacy invalid references without creating a copy or incrementing its counter", () => {
         const collectionId = collectionMutations.create({ ...collectionData, items: [{ mediaType: MediaType.MOVIES, mediaId: 1 }] });

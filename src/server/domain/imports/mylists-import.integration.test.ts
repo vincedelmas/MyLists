@@ -1,9 +1,7 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {ImportItemStatus, ImportJobStatus, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
@@ -16,10 +14,8 @@ import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {type ImportMatcherRegistry, processNextJob} from "./import-job.processor";
 
 
-const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
 // Exercise the real transaction implementation against a disposable database.
-vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 const toJson = (items: Record<string, unknown>[], source?: string) => JSON.stringify({
@@ -29,19 +25,14 @@ const toJson = (items: Record<string, unknown>[], source?: string) => JSON.strin
 
 
 describe.each(Object.values(MediaType))("current MyLists %s JSON export/import", mediaType => {
-    let sqlite: Database;
+    const context = setupTestDb();
     let matcherRegistry: ImportMatcherRegistry;
-    let exported: Record<string, any>;
+    let exported: ReturnType<ReturnType<typeof getMediaModule>["reads"]["exportMediaList"]>[number];
     let externalCall: ReturnType<typeof vi.fn>;
     const { mediaTable, listTable } = getServerMediaDefinition(mediaType).persistence.tables;
     const drain = () => drainImportJobs(() => processNextJob(matcherRegistry));
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        context.db = createDrizzleClient(sqlite);
-        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
         context.db.insert(schema.user).values([42, 43, 44].map(id => ({
             id, name: `import-user-${id}`, email: `import-${id}@example.com`, emailVerified: true,
             createdAt: "2024-01-01 00:00:00", updatedAt: "2024-01-01 00:00:00",
@@ -90,7 +81,6 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
 
     afterEach(() => {
         vi.restoreAllMocks();
-        sqlite.close();
     });
 
     it("exports, uploads, processes and re-exports list data without overwriting existing entries", async () => {
@@ -228,7 +218,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
         });
 
         it("rolls back the whole upload if saving its rows fails", () => {
-            sqlite.run("CREATE TRIGGER fail_import_items AFTER INSERT ON import_items BEGIN SELECT RAISE(ABORT, 'Simulated database failure after insert'); END");
+            context.sqlite.run("CREATE TRIGGER fail_import_items AFTER INSERT ON import_items BEGIN SELECT RAISE(ABORT, 'Simulated database failure after insert'); END");
             expect(() => importMutations.createImportJob(43, toJson([exported])))
                 .toThrow("The import could not be saved. Please try again.");
             expect(context.db.select().from(schema.importJobs).all()).toEqual([]);

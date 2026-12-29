@@ -1,8 +1,16 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {call} from "@orpc/server";
 import {mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
 import {DenialReason, MediaType, PrivacyType, RoleType} from "@/shared/utils/enums";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import {
+    activeMediaListMiddleware,
+    mediaPublicProcedure,
+    mediaWriteProcedure,
+    profileAuthMiddleware,
+    profilePreviewMiddleware,
+    publicAuthProcedure,
+} from "@/server/rpc/procedures";
 
 
 const mocks = vi.hoisted(() => ({
@@ -25,19 +33,6 @@ vi.mock("@/server/authorization/authorization.service", () => ({
 vi.mock("@/server/core/auth/auth", () => ({
     auth: { api: { getSession: mocks.getSession } },
 }));
-vi.mock("@/server/core/logger", () => ({
-    logger: { warn: vi.fn(), error: vi.fn() },
-}));
-
-
-const {
-    activeMediaListMiddleware,
-    mediaPublicProcedure,
-    mediaWriteProcedure,
-    profileAuthMiddleware,
-    profilePreviewMiddleware,
-    publicAuthProcedure,
-} = await import("@/server/rpc/procedures");
 
 
 describe("media authentication across transports", () => {

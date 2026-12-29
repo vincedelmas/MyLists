@@ -1,14 +1,9 @@
-import {describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "bun:test";
 import {RoleType} from "@/shared/utils/enums";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import {createToolContext} from "@/server/mcp/tool-context";
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {registerAdminBookCurationTools} from "./admin-book-curation-tools";
-
-
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "http://localhost:3000", UPLOADS_DIR_NAME: "static" } }));
-vi.mock("@/server/core/logger", () => ({ logger: { error: vi.fn() } }));
-vi.mock("@/server/database/async-storage", () => ({ getDbClient: vi.fn() }));
 
 
 const registerFor = (role: RoleType, scopes = [MCP_READ_SCOPE, MCP_WRITE_SCOPE]) => {

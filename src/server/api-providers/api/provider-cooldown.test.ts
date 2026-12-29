@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, describe, expect, it, vi} from "bun:test";
 import {ProviderRequestError} from "./provider-error";
 import {checkProviderCooldown, setProviderCooldown} from "./provider-cooldown";
 

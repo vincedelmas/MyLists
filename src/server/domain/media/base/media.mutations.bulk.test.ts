@@ -1,63 +1,38 @@
-import {MediaType} from "@/shared/utils/enums";
+import {MediaType, Status} from "@/shared/utils/enums";
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
 import {eq} from "drizzle-orm";
-import Database from "bun:sqlite";
-import {Status} from "@/shared/utils/enums";
 import {movies, moviesList, user} from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
+import {createMoviesReads} from "@/server/domain/media/movies/movies.reads";
+import {createMoviesMutations} from "@/server/domain/media/movies/movies.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
-
-
-const { createMoviesReads } = await import("@/server/domain/media/movies/movies.reads");
-const { createMoviesMutations } = await import("@/server/domain/media/movies/movies.mutations");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("Shared media reads and mutations", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
-    let reads: ReturnType<typeof createMoviesReads>;
-    let mutations: ReturnType<typeof createMoviesMutations>;
+    const testDb = setupTestDb();
+    const reads = createMoviesReads();
+    const mutations = createMoviesMutations(reads);
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-        reads = createMoviesReads();
-        mutations = createMoviesMutations(reads);
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
-        await db.insert(user).values({
+    beforeEach(() => {
+        testDb.db.insert(user).values({
             id: 42,
             emailVerified: true,
             name: "import-user",
             email: "import-user@example.com",
             createdAt: "2024-01-01 00:00:00",
             updatedAt: "2024-01-01 00:00:00",
-        });
-        await db.insert(movies).values([
+        }).run();
+        testDb.db.insert(movies).values([
             { id: 100, apiId: 1000, duration: 120, name: "Movie 1", originalName: "Original One", imageCover: "1.jpg" },
             { id: 101, apiId: 1001, duration: 90, name: "Movie 2", originalName: "Original Two", imageCover: "2.jpg" },
-        ]);
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+        ]).run();
     });
 
     it("returns only preview fields while preserving null dates, membership and custom covers", () => {
-        db.insert(moviesList).values({ userId: 42, mediaId: 100, status: Status.COMPLETED, customCover: "custom.jpg" }).run();
+        testDb.db.insert(moviesList).values({ userId: 42, mediaId: 100, status: Status.COMPLETED, customCover: "custom.jpg" }).run();
 
         const [media] = reads.getMediaDetailsByIds([100, 100], 42);
         expect(media).toEqual({
@@ -89,7 +64,7 @@ describe("Shared media reads and mutations", () => {
 
         const inserted = mutations.bulkInsertUserMedia(rows);
         const duplicateInsert = mutations.bulkInsertUserMedia(rows);
-        const storedRows = db.select().from(moviesList).where(eq(moviesList.userId, 42)).all();
+        const storedRows = testDb.db.select().from(moviesList).where(eq(moviesList.userId, 42)).all();
 
         expect(inserted.map(row => row.mediaId)).toEqual([100, 101]);
         expect(duplicateInsert).toEqual([]);
@@ -97,25 +72,25 @@ describe("Shared media reads and mutations", () => {
     });
 
     it("rolls back earlier insert batches if a later batch fails", () => {
-        const media = Array.from({ length: 201 }, (_,index) => ({
+        const media = Array.from({ length: 201 }, (_, index) => ({
             id: 1000 + index, apiId: 10000 + index, name: `Batch movie ${index}`, imageCover: "movie.jpg", duration: 120,
         }));
-        db.insert(movies).values(media).run();
-        sqlite.run(`CREATE TRIGGER fail_later_batch BEFORE INSERT ON movies_list
+        testDb.db.insert(movies).values(media).run();
+        testDb.sqlite.run(`CREATE TRIGGER fail_later_batch BEFORE INSERT ON movies_list
             WHEN NEW.media_id = 1200 BEGIN SELECT RAISE(ABORT, 'later batch failed'); END`);
 
         expect(() => mutations.bulkInsertUserMedia(media.map(({ id }) => ({
             userId: 42, mediaId: id, status: Status.COMPLETED,
-        })))).toThrow();
+        })))).toThrow(sqliteError("later batch failed"));
 
-        expect(db.select().from(moviesList).all()).toEqual([]);
+        expect(testDb.db.select().from(moviesList).all()).toEqual([]);
     });
 
-    it("searches a user list by both localized and original media names", async () => {
-        await db.insert(moviesList).values([
+    it("searches a user list by both localized and original media names", () => {
+        testDb.db.insert(moviesList).values([
             { userId: 42, mediaId: 100, status: Status.COMPLETED },
             { userId: 42, mediaId: 101, status: Status.COMPLETED },
-        ]);
+        ]).run();
 
         const localizedNameResult = reads.getMediaList(undefined, 42, { search: "Movie 1" });
         const originalNameResult = reads.getMediaList(undefined, 42, { search: "Original Two" });
@@ -124,21 +99,21 @@ describe("Shared media reads and mutations", () => {
         expect(originalNameResult.items.map(item => item.mediaId)).toEqual([101]);
     });
 
-    it("scopes tag filters to the owner of the requested list", async () => {
-        await db.insert(user).values({
+    it("scopes tag filters to the owner of the requested list", () => {
+        testDb.db.insert(user).values({
             id: 43,
             emailVerified: true,
             name: "other-user",
             email: "other-user@example.com",
             createdAt: "2024-01-01 00:00:00",
             updatedAt: "2024-01-01 00:00:00",
-        });
-        await db.insert(moviesList).values([
+        }).run();
+        testDb.db.insert(moviesList).values([
             { userId: 42, mediaId: 100, status: Status.COMPLETED },
             { userId: 42, mediaId: 101, status: Status.COMPLETED },
             { userId: 43, mediaId: 100, status: Status.COMPLETED },
-        ]);
-        seedMediaTags(db, MediaType.MOVIES, [
+        ]).run();
+        seedMediaTags(testDb.db, MediaType.MOVIES, [
             { userId: 43, mediaId: 100, name: "private-tag" },
             { userId: 42, mediaId: 101, name: "private-tag" },
         ]);

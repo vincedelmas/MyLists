@@ -1,23 +1,15 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {beforeEach, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {MediaType, PrivacyType, SocialState, Status} from "@/shared/utils/enums";
+import * as commandPaletteReads from "./command-palette.reads";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
-const commandPaletteReads = await import("./command-palette.reads");
-
-let sqlite: Database;
+const dbContext = setupTestDb();
 
 beforeEach(() => {
-    sqlite = new Database(":memory:");
-    dbContext.db = createDrizzleClient(sqlite);
-    migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-    sqlite.run("PRAGMA foreign_keys = ON");
 
     dbContext.db.insert(schema.user).values([
         { id: 1, name: "alice", email: "alice@example.invalid", emailVerified: true, createdAt: "2026-01-01", updatedAt: "2026-01-01" },
@@ -86,11 +78,6 @@ beforeEach(() => {
         { followerId: 1, followedId: 2, status: SocialState.ACCEPTED },
         { followerId: 1, followedId: 3, status: SocialState.REQUESTED },
     ]).run();
-});
-
-afterEach(() => {
-    sqlite.close();
-    dbContext.db = undefined;
 });
 
 

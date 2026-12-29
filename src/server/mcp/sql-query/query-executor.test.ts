@@ -1,6 +1,6 @@
 import Database from "bun:sqlite";
 import {fileURLToPath} from "node:url";
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {validateQuerySql} from "@/server/mcp/sql-query/query-validation";
 import {executeSnapshotQuery} from "@/server/mcp/sql-query/query-executor";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";

@@ -1,7 +1,7 @@
 import path from "node:path";
 import {tmpdir} from "node:os";
 import {mkdir, mkdtemp, rm, utimes, writeFile} from "node:fs/promises";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import {getUnusedImageFiles} from "@/server/core/images/image-cleanup";
 
 

@@ -1,6 +1,7 @@
-import {beforeEach, afterEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, afterEach, describe, expect, it, vi} from "bun:test";
 import {MutationObserver, type QueryClient, QueryObserver} from "@tanstack/react-query";
-import {ApiProviderType, MediaType, Status, TagAction, UpdateType} from "@/shared/utils/enums";
+import {ActivityKind, ApiProviderType, MediaType, Status, TagAction, UpdateType} from "@/shared/utils/enums";
+import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
 import {orpc} from "@/client/rpc/client";
 import {createAppQueryClient} from "@/client/rpc/query-client";
 import {createUserMediaCache} from "@/client/rpc/mutations/user-media-cache";
@@ -94,23 +95,27 @@ vi.mock("@orpc/client", async (importOriginal) => ({
         },
     }),
 }));
-vi.mock("@/client/components/media/base/UserMediaDetails", () => ({ UserMediaDetails: () => null }));
-vi.mock("@/client/components/ui/dialog", () => ({
-    Dialog: () => null,
-    DialogContent: () => null,
-    DialogDescription: () => null,
-    DialogHeader: () => null,
-    DialogTitle: () => null,
-}));
 
 const seedQuery = (options: { queryKey: readonly unknown[]; meta?: Record<string, unknown> }, data: unknown) => {
     queryClient.getQueryCache().build(queryClient, options as never).setData(data as never);
 };
+const setCache = (key: readonly unknown[], data: unknown) => {
+    queryClient.setQueryData(key, data as never);
+};
+const readCache = <T = unknown>(key: readonly unknown[]): T | undefined =>
+    queryClient.getQueryData(key) as T | undefined;
 
 const queryKey = orpc.lists.getMediaList.queryKey({
     input: { mediaType: MediaType.SERIES, username: "alice", args: { status: [Status.IN_PROGRESS] as Status[] } },
 });
-const item = { currentEpisode: 0, mediaId: 1, status: Status.IN_PROGRESS, rating: null, comment: "Review", customCover: null };
+const item: {
+    currentEpisode: number;
+    mediaId: number;
+    status: Status;
+    rating: number | null;
+    comment: string;
+    customCover: string | null;
+} = { currentEpisode: 0, mediaId: 1, status: Status.IN_PROGRESS, rating: null, comment: "Review", customCover: null };
 const initialList = {
     results: {
         items: [item],
@@ -135,7 +140,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     queryClient = createAppQueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     editing = createUserMediaCache(queryClient, "alice", MediaType.SERIES, 1).startEditing();
-    queryClient.setQueryData(queryKey, initialList as never);
+    setCache(queryKey, initialList);
     fetchList = vi.fn().mockResolvedValue(refreshedList);
     const observer = new QueryObserver(queryClient, { queryKey, queryFn: fetchList });
     unsubscribe = observer.subscribe(() => {});
@@ -152,8 +157,8 @@ describe("list filter freshness", () => {
         const namesOptions = orpc.userMedia.getTagNames.queryOptions({ input: { mediaType: MediaType.MOVIES } });
         const listFiltersKey = orpc.lists.getFilters.queryKey({ input: { mediaType: MediaType.MOVIES, username: "alice" } });
         const excludedOptions = orpc.auth.getCurrentUser.queryOptions();
-        queryClient.setQueryData(namesOptions.queryKey, [{ name: "Favorites" }] as never);
-        queryClient.setQueryData(listFiltersKey, { activityYears: [], mediaFilters: { movies: { tags: [{ name: "Favorites" }] } } } as never);
+        setCache(namesOptions.queryKey, [{ name: "Favorites" }]);
+        setCache(listFiltersKey, { activityYears: [], mediaFilters: { movies: { tags: [{ name: "Favorites" }] } } });
         seedQuery(excludedOptions, { id: 1, name: "alice" });
         const fetchFilters = vi.fn().mockResolvedValue({ activityYears: [], mediaFilters: { movies: { tags: [] } } });
 
@@ -178,10 +183,10 @@ describe("list filter freshness", () => {
         const excludedOptions = orpc.search.query.queryOptions({ input: { query: "test", page: 1, apiProvider: ApiProviderType.TMDB } });
         const previous = [{ name: "Old name" }, { name: "Keep" }];
         const tags = action === TagAction.RENAME ? [{ name: "New name" }, { name: "Keep" }] : [{ name: "Keep" }];
-        queryClient.setQueryData(namesKey, previous as never);
-        queryClient.setQueryData(pinsKey, { items: [], activeMediaTypes: [] } as never);
+        setCache(namesKey, previous);
+        setCache(pinsKey, { items: [], activeMediaTypes: [] });
         seedQuery(excludedOptions, { data: [] });
-        for (const key of [listKey, detailsKey]) queryClient.setQueryData(key, { tags: previous } as never);
+        for (const key of [listKey, detailsKey]) setCache(key, { tags: previous });
         const fetchMoviesList = vi.fn().mockResolvedValue({ tags });
         const stopMoviesList = new QueryObserver(queryClient, { queryKey: listKey, queryFn: fetchMoviesList }).subscribe(() => {});
         server.editTag.mockResolvedValueOnce({ tagNames: tags });
@@ -192,7 +197,7 @@ describe("list filter freshness", () => {
                 tag: action === TagAction.RENAME ? { name: "New name", oldName: "Old name" } : { name: "Old name" },
             });
 
-            expect(queryClient.getQueryData(namesKey)).toEqual(tags);
+            expect(readCache(namesKey)).toEqual(tags);
             expect(queryClient.getQueryState(namesKey)?.isInvalidated).toBe(false);
             expect(server.tagNames).not.toHaveBeenCalled();
             expect(fetchMoviesList).toHaveBeenCalledTimes(1);
@@ -239,17 +244,17 @@ describe("profile progress refresh", () => {
             await useUpdateUserMediaMutation(MediaType.SERIES, 1)
                 .mutateAsync({ payload: { type: UpdateType.TV, currentEpisode: 10 } });
 
-            await vi.waitFor(() => expect(queryClient.getQueryData(feedOptions.queryKey)).toEqual({ version: "after" }));
+            await vi.waitFor(() => expect(readCache(feedOptions.queryKey)).toEqual({ version: "after" }));
 
             for (const query of queries.slice(1, 1 + backgroundOptions.length)) {
                 expect(query.fetch).not.toHaveBeenCalled();
                 expect(queryClient.getQueryState(query.key)?.isInvalidated).toBe(true);
-                expect(queryClient.getQueryData(query.key)).toEqual({ version: "before" });
+                expect(readCache(query.key)).toEqual({ version: "before" });
             }
             for (const query of queries.slice(1 + backgroundOptions.length)) {
                 expect(query.fetch).not.toHaveBeenCalled();
                 expect(queryClient.getQueryState(query.key)?.isInvalidated).toBe(false);
-                expect(queryClient.getQueryData(query.key)).toEqual({ version: "before" });
+                expect(readCache(query.key)).toEqual({ version: "before" });
             }
         }
         finally { queries.forEach(query => query.unsubscribe()); }
@@ -264,9 +269,9 @@ describe("activity correction choices", () => {
 
     it("submits the chosen month, refreshes activity, and reports the applied correction", async () => {
         const activityKey = orpc.activity.get.queryKey({
-            input: { username: "alice", year: "2026", month: "08", view: "month", activeTab: "all", sorting: "latest", page: 1, hiddenOnly: false, activityKind: "all" } as never,
+            input: { username: "alice", year: "2026", month: "08", view: "month", activeTab: "all", sorting: "latest", page: 1, hiddenOnly: false, activityKind: ActivityKind.ALL },
         });
-        queryClient.setQueryData(activityKey, { total: 120 } as never);
+        setCache(activityKey, { total: 120 });
         const choice = { version: preview.version, startMonth: "2026-08" };
         server.update.mockResolvedValueOnce({ kind: "correction-required", preview })
             .mockResolvedValueOnce({ kind: "saved", userMedia: { ...item, currentEpisode: 3 },
@@ -277,7 +282,7 @@ describe("activity correction choices", () => {
 
         expect(server.update).toHaveBeenLastCalledWith({ mediaType: MediaType.SERIES, mediaId: 1, payload, activityCorrection: choice });
         expect(queryClient.getQueryState(activityKey)?.isInvalidated).toBe(true);
-        expect((queryClient.getQueryData(queryKey) as typeof initialList | undefined)?.results.items[0]).toMatchObject({ currentEpisode: 3 });
+        expect(readCache<typeof initialList>(queryKey)?.results.items[0]).toMatchObject({ currentEpisode: 3 });
         expect(server.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Progress and activity corrected." }));
     });
 
@@ -290,7 +295,7 @@ describe("activity correction choices", () => {
         await useUpdateUserMediaMutation(MediaType.SERIES, 1).mutateAsync({ payload });
 
         expect(server.correction).toHaveBeenNthCalledWith(2, MediaType.SERIES, changedPreview);
-        expect(queryClient.getQueryData(queryKey)).toEqual(initialList);
+        expect(readCache(queryKey)).toEqual(initialList);
         expect(server.toast).not.toHaveBeenCalled();
     });
 });
@@ -306,13 +311,13 @@ describe("list editing refresh timing", () => {
         await mutation.mutateAsync({ payload: { type: UpdateType.RATING, rating: 8 } });
 
         expect(fetchList).not.toHaveBeenCalled();
-        expect((queryClient.getQueryData(queryKey) as typeof initialList | undefined)?.results.items).toEqual([
+        expect(readCache<typeof initialList>(queryKey)?.results.items).toEqual([
             { ...item, status: Status.COMPLETED, rating: 8 },
         ]);
 
         await closeDialog();
         expect(fetchList).toHaveBeenCalledTimes(1);
-        expect(queryClient.getQueryData(queryKey)).toEqual(refreshedList);
+        expect(readCache(queryKey)).toEqual(refreshedList);
     });
 
 });
@@ -323,7 +328,7 @@ describe("immediate saved media feedback", () => {
         const slowFeed = Promise.withResolvers<string[]>();
         const staleList = Promise.withResolvers<typeof initialList>();
         const feedKey = orpc.profile.getRecentFeed.queryKey({ input: { username: "alice" } });
-        queryClient.setQueryData(feedKey, ["before"] as never);
+        setCache(feedKey, ["before"]);
         const observer = new QueryObserver(queryClient, { queryKey: feedKey, queryFn: () => slowFeed.promise });
         const stopFeed = observer.subscribe(() => {});
         fetchList.mockReturnValueOnce(staleList.promise);
@@ -333,12 +338,12 @@ describe("immediate saved media feedback", () => {
             for (const rating of [7, 8]) {
                 server.update.mockResolvedValueOnce({ kind: "saved", userMedia: { ...item, rating } });
                 await mutation.mutateAsync({ payload: { type: UpdateType.RATING, rating } });
-                expect((queryClient.getQueryData(queryKey) as typeof initialList | undefined)?.results.items[0].rating).toBe(rating);
+                expect(readCache<typeof initialList>(queryKey)?.results.items[0].rating).toBe(rating);
                 expect(queryClient.getQueryState(feedKey)?.fetchStatus).toBe("fetching");
             }
             staleList.resolve(initialList);
             await staleFetch;
-            expect((queryClient.getQueryData(queryKey) as typeof initialList | undefined)?.results.items[0].rating).toBe(8);
+            expect(readCache<typeof initialList>(queryKey)?.results.items[0].rating).toBe(8);
         }
         finally {
             slowFeed.resolve(["after"]);
@@ -394,20 +399,20 @@ describe("media identity cache synchronization", () => {
         const otherMedia = orpc.lists.getMediaList.queryKey({ input: { mediaType: MediaType.BOOKS, username: "alice", args: {} } });
         const detailsKey = orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.SERIES, mediaId: 1 } });
         const details = { media: { name: "Title" }, userMedia: { ...item, tags: [{ name: "Keep" }] } };
-        for (const key of [secondPage, otherUser, otherMedia]) queryClient.setQueryData(key, initialList as never);
-        queryClient.setQueryData(detailsKey, details as never);
+        for (const key of [secondPage, otherUser, otherMedia]) setCache(key, initialList);
+        setCache(detailsKey, details);
         server.update.mockResolvedValueOnce({ kind: "saved", userMedia: { ...item, rating: 8 } });
 
         await useUpdateUserMediaMutation(MediaType.SERIES, 1)
             .mutateAsync({ payload: { type: UpdateType.RATING, rating: 8 } });
 
         for (const key of [queryKey, secondPage]) {
-            expect((queryClient.getQueryData(key) as typeof initialList | undefined)?.results.items[0].rating).toBe(8);
+            expect(readCache<typeof initialList>(key)?.results.items[0].rating).toBe(8);
         }
-        expect(queryClient.getQueryData(detailsKey)).toEqual({
+        expect(readCache(detailsKey)).toEqual({
             ...details, userMedia: { ...details.userMedia, rating: 8 },
         });
-        for (const key of [otherUser, otherMedia]) expect(queryClient.getQueryData(key)).toEqual(initialList);
+        for (const key of [otherUser, otherMedia]) expect(readCache(key)).toEqual(initialList);
         expect(fetchList).not.toHaveBeenCalled();
     });
 
@@ -445,13 +450,13 @@ describe("media identity cache synchronization", () => {
         const otherUser = orpc.lists.getMediaList.queryKey({ input: { mediaType: MediaType.SERIES, username: "bob", args: {} } });
         const otherList = { results: { ...initialList.results, items: [{ ...item, rating: 4, common: false }] } };
         const detailsKey = orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.SERIES, mediaId: 1 } });
-        queryClient.setQueryData(otherUser, otherList as never);
-        queryClient.setQueryData(detailsKey, { media: {}, userMedia: null } as never);
+        setCache(otherUser, otherList);
+        setCache(detailsKey, { media: {}, userMedia: null });
         server.add.mockResolvedValueOnce(item);
 
         await useAddMediaToListMutation().mutateAsync({ mediaType: MediaType.SERIES, mediaId: 1 });
 
-        expect((queryClient.getQueryData(otherUser) as typeof otherList | undefined)?.results.items[0]).toMatchObject({ rating: 4, common: true });
+        expect(readCache<typeof otherList>(otherUser)?.results.items[0]).toMatchObject({ rating: 4, common: true });
         expect(queryClient.getQueryState(detailsKey)?.isInvalidated).toBe(true);
         expect(fetchList).toHaveBeenCalledTimes(1);
     });
@@ -462,21 +467,21 @@ describe("media identity cache synchronization", () => {
         const otherUser = orpc.lists.getMediaList.queryKey({ input: { mediaType: MediaType.SERIES, username: "bob", args: {} } });
         const otherList = { results: { ...initialList.results, items: [{ ...item, rating: 4, common: true }] } };
         const detailsKey = orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.SERIES, mediaId: 1 } });
-        queryClient.setQueryData(otherUser, otherList as never);
-        queryClient.setQueryData(detailsKey, { media: {}, userMedia: item } as never);
+        setCache(otherUser, otherList);
+        setCache(detailsKey, { media: {}, userMedia: item });
         server.remove.mockResolvedValueOnce(undefined);
 
         await useRemoveMediaFromListMutation(MediaType.SERIES, 1)
             .mutateAsync({ mediaType: MediaType.SERIES, mediaId: 1 });
 
-        expect((queryClient.getQueryData(queryKey) as typeof initialList | undefined)?.results.items).toEqual([]);
-        expect((queryClient.getQueryData(otherUser) as typeof otherList | undefined)?.results.items).toEqual([{ ...item, rating: 4, common: false }]);
-        expect(queryClient.getQueryData(detailsKey)).toEqual({ media: {}, userMedia: null });
+        expect(readCache<typeof initialList>(queryKey)?.results.items).toEqual([]);
+        expect(readCache<typeof otherList>(otherUser)?.results.items).toEqual([{ ...item, rating: 4, common: false }]);
+        expect(readCache(detailsKey)).toEqual({ media: {}, userMedia: null });
     });
 
     it("refetches a mounted tracking list and its header after removal so pagination and level stay fresh", async () => {
         const headerKey = orpc.lists.getHeader.queryKey({ input: { mediaType: MediaType.SERIES, username: "alice" } });
-        queryClient.setQueryData(headerKey, { timeSpent: 120 } as never);
+        setCache(headerKey, { timeSpent: 120 });
         const fetchHeader = vi.fn().mockResolvedValue({ timeSpent: 60 });
         const stopHeader = new QueryObserver(queryClient, { queryKey: headerKey, queryFn: fetchHeader }).subscribe(() => {});
         server.remove.mockResolvedValueOnce(undefined);
@@ -487,8 +492,8 @@ describe("media identity cache synchronization", () => {
 
             expect(fetchList).toHaveBeenCalledTimes(1);
             expect(fetchHeader).toHaveBeenCalledTimes(1);
-            expect(queryClient.getQueryData(queryKey)).toEqual(refreshedList);
-            expect(queryClient.getQueryData(headerKey)).toEqual({ timeSpent: 60 });
+            expect(readCache(queryKey)).toEqual(refreshedList);
+            expect(readCache(headerKey)).toEqual({ timeSpent: 60 });
         }
         finally { stopHeader(); }
     });
@@ -498,15 +503,15 @@ describe("media identity cache synchronization", () => {
         const tag = { name: "Favorites" };
         const details = { media: {}, userMedia: { ...item, tags: action === TagAction.ADD ? [] : [tag] } };
         const list = { results: { ...initialList.results, items: [{ ...item, tags: [{ id: 7, name: "Keep" }] }] } };
-        queryClient.setQueryData(detailsKey, details as never);
-        queryClient.setQueryData(queryKey, list as never);
+        setCache(detailsKey, details);
+        setCache(queryKey, list);
         server.editTag.mockResolvedValueOnce({ tag, tagNames: [tag] });
 
         await useEditTagMutation(MediaType.SERIES, 1).mutateAsync({ tag, action });
 
-        expect((queryClient.getQueryData(detailsKey) as typeof details | undefined)?.userMedia.tags).toEqual(action === TagAction.ADD ? [tag] : []);
-        expect(queryClient.getQueryData(orpc.userMedia.getTagNames.queryKey({ input: { mediaType: MediaType.SERIES } }))).toEqual([tag]);
-        expect((queryClient.getQueryData(queryKey) as typeof list | undefined)?.results.items[0].tags).toEqual([{ id: 7, name: "Keep" }]);
+        expect(readCache<typeof details>(detailsKey)?.userMedia.tags).toEqual(action === TagAction.ADD ? [tag] : []);
+        expect(readCache(orpc.userMedia.getTagNames.queryKey({ input: { mediaType: MediaType.SERIES } }))).toEqual([tag]);
+        expect(readCache<typeof list>(queryKey)?.results.items[0].tags).toEqual([{ id: 7, name: "Keep" }]);
         expect(fetchList).not.toHaveBeenCalled();
         await closeDialog();
         expect(fetchList).toHaveBeenCalledTimes(1);
@@ -515,7 +520,7 @@ describe("media identity cache synchronization", () => {
     it("updates custom cover and notification preferences in details and cached lists", async () => {
         const detailsKey = orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.SERIES, mediaId: 1 } });
         const details = { media: {}, userMedia: { ...item, releaseNotificationsEnabled: true } };
-        queryClient.setQueryData(detailsKey, details as never);
+        setCache(detailsKey, details);
         server.cover.mockResolvedValueOnce({ mediaId: 1, customCover: "new-cover.jpg" });
         server.notifications.mockResolvedValueOnce(undefined);
 
@@ -524,9 +529,9 @@ describe("media identity cache synchronization", () => {
         await useUpdateUserMediaNotificationsMutation(MediaType.SERIES, 1)
             .mutateAsync({ mediaType: MediaType.SERIES, mediaId: 1, releaseNotificationsEnabled: false });
 
-        expect((queryClient.getQueryData(detailsKey) as typeof details | undefined)?.userMedia)
+        expect(readCache<typeof details>(detailsKey)?.userMedia)
             .toMatchObject({ customCover: "new-cover.jpg", releaseNotificationsEnabled: false });
-        const listItem = (queryClient.getQueryData(queryKey) as typeof initialList | undefined)?.results.items[0];
+        const listItem = readCache<typeof initialList>(queryKey)?.results.items[0];
         expect(listItem).toMatchObject({ customCover: "new-cover.jpg" });
         expect(listItem).not.toHaveProperty("releaseNotificationsEnabled");
         expect(fetchList).not.toHaveBeenCalled();
@@ -553,7 +558,7 @@ describe("editor refresh decisions", () => {
 
     it("does not refresh or invalidate after a cancelled correction", async () => {
         const summaryKey = orpc.profile.getSummary.queryKey({ input: { username: "alice" } });
-        queryClient.setQueryData(summaryKey, { average: 4 } as never);
+        setCache(summaryKey, { average: 4 });
         server.update.mockResolvedValueOnce({ kind: "correction-required", preview: { version: "a".repeat(64) } });
         server.correction.mockResolvedValueOnce(null);
         await useUpdateUserMediaMutation(MediaType.SERIES, 1)
@@ -579,7 +584,7 @@ describe("media edit analytics", () => {
 
 
 describe("authoritative editor caches", () => {
-    it.each([
+    it.each<UpdateUserMedia["payload"]>([
         { type: UpdateType.RATING, seasonRating: { season: 1, rating: 8.5 } },
         { type: UpdateType.RATING, rating: 8.5 },
         { type: UpdateType.REDO, seasonRedos: [{ season: 1, redo: 2 }] },
@@ -591,8 +596,8 @@ describe("authoritative editor caches", () => {
         const oldSeasons = [{ season: 1, rating: 2.5, redo: 0, episodes: 8 }];
         const savedSeasons = [{ season: 1, rating: 8.5, redo: 2, episodes: 8 }];
         const history = [{ id: 7 }];
-        for (const key of [seasonsKey, otherUserKey]) queryClient.setQueryData(key, oldSeasons as never);
-        queryClient.setQueryData(historyKey, [] as never);
+        for (const key of [seasonsKey, otherUserKey]) setCache(key, oldSeasons);
+        setCache(historyKey, []);
         const fetchSeasons = vi.fn();
         const fetchHistory = vi.fn();
         const stopSeasons = new QueryObserver(queryClient, { queryKey: seasonsKey, queryFn: fetchSeasons }).subscribe(() => {});
@@ -600,9 +605,9 @@ describe("authoritative editor caches", () => {
         try {
             server.update.mockResolvedValueOnce({ kind: "saved", userMedia: item, seasons: savedSeasons, history });
             await useUpdateUserMediaMutation(MediaType.SERIES, 1).mutateAsync({ payload });
-            expect(queryClient.getQueryData(seasonsKey)).toEqual(savedSeasons);
-            expect(queryClient.getQueryData(historyKey)).toEqual(history);
-            expect(queryClient.getQueryData(otherUserKey)).toEqual(oldSeasons);
+            expect(readCache(seasonsKey)).toEqual(savedSeasons);
+            expect(readCache(historyKey)).toEqual(history);
+            expect(readCache(otherUserKey)).toEqual(oldSeasons);
             expect(fetchSeasons).not.toHaveBeenCalled();
             expect(fetchHistory).not.toHaveBeenCalled();
         }
@@ -614,7 +619,7 @@ describe("authoritative editor caches", () => {
         const before = [{ season: 1, rating: 2.5, redo: 0, episodes: 8 }];
         const after = [{ ...before[0], rating: 8.5 }];
         const oldRead = Promise.withResolvers<typeof before>();
-        queryClient.setQueryData(key, before as never);
+        setCache(key, before);
         const stop = new QueryObserver(queryClient, { queryKey: key, queryFn: () => oldRead.promise }).subscribe(() => {});
         const fetching = queryClient.refetchQueries({ queryKey: key });
         try {
@@ -623,7 +628,7 @@ describe("authoritative editor caches", () => {
                 .mutateAsync({ payload: { type: UpdateType.RATING, seasonRating: { season: 1, rating: 8.5 } } });
             oldRead.resolve(before);
             await fetching;
-            expect(queryClient.getQueryData(key)).toEqual(after);
+            expect(readCache(key)).toEqual(after);
         }
         finally { oldRead.resolve(before); stop(); }
     });
@@ -633,9 +638,9 @@ describe("authoritative editor caches", () => {
         const listFiltersKey = orpc.lists.getFilters.queryKey({ input: { mediaType: MediaType.SERIES, username: "alice" } });
         const detailsKey = orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.SERIES, mediaId: 1 } });
         const tag = { name: "Favorites" };
-        queryClient.setQueryData(namesKey, [tag] as never);
-        queryClient.setQueryData(listFiltersKey, { activityYears: [], mediaFilters: { series: { tags: [tag] } } } as never);
-        queryClient.setQueryData(detailsKey, { media: {}, userMedia: { ...item, tags: [tag] } } as never);
+        setCache(namesKey, [tag]);
+        setCache(listFiltersKey, { activityYears: [], mediaFilters: { series: { tags: [tag] } } });
+        setCache(detailsKey, { media: {}, userMedia: { ...item, tags: [tag] } });
         const fetchNames = vi.fn();
         const fetchFilters = vi.fn();
         const stopNames = new QueryObserver(queryClient, { queryKey: namesKey, queryFn: fetchNames }).subscribe(() => {});
@@ -643,8 +648,8 @@ describe("authoritative editor caches", () => {
         try {
             server.editTag.mockResolvedValueOnce({ tagNames: [tag] });
             await useEditTagMutation(MediaType.SERIES, 1).mutateAsync({ tag, action: TagAction.DELETE_ONE });
-            expect(queryClient.getQueryData(namesKey)).toEqual([tag]);
-            expect((queryClient.getQueryData(detailsKey) as { userMedia: { tags: unknown[] } } | undefined)?.userMedia.tags).toEqual([]);
+            expect(readCache(namesKey)).toEqual([tag]);
+            expect(readCache<{ userMedia: { tags: unknown[] } }>(detailsKey)?.userMedia.tags).toEqual([]);
             expect(queryClient.getQueryState(listFiltersKey)?.isInvalidated).toBe(true);
             expect(fetchNames).not.toHaveBeenCalled();
             expect(fetchFilters).not.toHaveBeenCalled();

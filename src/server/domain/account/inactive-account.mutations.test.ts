@@ -1,53 +1,29 @@
 import {eq} from "drizzle-orm";
-import Database from "bun:sqlite";
 import {inactiveAccountDeletion, user} from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "bun:test";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import * as accountMutations from "@/server/domain/account/account.mutations";
+import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
+import * as inactiveAccountMutations from "@/server/domain/account/inactive-account.mutations";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
-
-
-const accountMutations = await import("@/server/domain/account/account.mutations");
-const inactiveAccountReads = await import("@/server/domain/account/inactive-account.reads");
-const inactiveAccountMutations = await import("@/server/domain/account/inactive-account.mutations");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("inactive account lifecycle", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
-
-    beforeEach(() => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
-    });
+    const dbContext = setupTestDb();
 
     it.each([
         { deadline: "expired", offset: "-1 day" },
         { deadline: "less than 30 days away", offset: "+5 days" },
         { deadline: "more than 30 days away", offset: "+40 days" },
-    ])("preserves a full grace period when retrying a warning with a deadline $deadline", async ({ offset }) => {
-        const userId = await insertUser({ updatedAt: "2020-01-01 00:00:00" });
-        const originalDeadline = sqlite.query<{ deadline: string }, [string]>(
+    ])("preserves a full grace period when retrying a warning with a deadline $deadline", ({ offset }) => {
+        const userId = insertUser({ updatedAt: "2020-01-01 00:00:00" });
+        const originalDeadline = dbContext.sqlite.query<{ deadline: string }, [string]>(
             "SELECT datetime('now', ?) AS deadline",
         ).get(offset)!.deadline;
-        const lifecycleId = await insertLifecycle({
+        const lifecycleId = insertLifecycle({
             userId,
             emailRetryCount: 1,
             warningSentAt: null,
@@ -70,12 +46,12 @@ describe("inactive account lifecycle", () => {
             accountMutations.deleteUserAccount({ ...deletionTarget, type: "inactive" });
         }
 
-        expect(await getUser(userId)).toBeDefined();
+        expect(getUser(userId)).toBeDefined();
         expect(deletionTargets).toEqual([]);
         expect(accountMutations.deleteUserAccount({ type: "inactive", userId, lifecycleId, username: target.username })).toBe(false);
         expect(dateFromUTCInput(target.deletionScheduledAt).getTime()).toBeGreaterThanOrEqual(minimumDeadline);
         expect(dateFromUTCInput(target.deletionScheduledAt).getTime()).toBeGreaterThanOrEqual(dateFromUTCInput(originalDeadline).getTime());
-        expect(await getLifecycle(lifecycleId)).toMatchObject({
+        expect(getLifecycle(lifecycleId)).toMatchObject({
             status: "warned",
             deletedAt: null,
             warningTokenHash: "retry-token",
@@ -84,9 +60,9 @@ describe("inactive account lifecycle", () => {
         expect(inactiveAccountReads.getWarningTargets(100, 3)).toEqual([]);
     });
 
-    it("marks a due inactive lifecycle row as deleted", async () => {
-        const userId = await insertUser({ updatedAt: "2024-01-01 00:00:00" });
-        const lifecycleId = await insertLifecycle({
+    it("marks a due inactive lifecycle row as deleted", () => {
+        const userId = insertUser({ updatedAt: "2024-01-01 00:00:00" });
+        const lifecycleId = insertLifecycle({
             userId,
             status: "warned",
             lastSeenAt: "2024-01-01 00:00:00",
@@ -94,7 +70,7 @@ describe("inactive account lifecycle", () => {
         });
 
         const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "renamed-user");
-        const lifecycle = await getLifecycle(lifecycleId);
+        const lifecycle = getLifecycle(lifecycleId);
 
         expect(marked).toBe(true);
         expect(lifecycle?.deletedAt).toBeTruthy();
@@ -104,9 +80,9 @@ describe("inactive account lifecycle", () => {
         expect(lifecycle?.username).toBe("renamed-user");
     });
 
-    it("does not mark as deleted when the user was seen after the lifecycle snapshot", async () => {
-        const userId = await insertUser({ updatedAt: "2024-01-02 00:00:00" });
-        const lifecycleId = await insertLifecycle({
+    it("does not mark as deleted when the user was seen after the lifecycle snapshot", () => {
+        const userId = insertUser({ updatedAt: "2024-01-02 00:00:00" });
+        const lifecycleId = insertLifecycle({
             userId,
             status: "warned",
             lastSeenAt: "2024-01-01 00:00:00",
@@ -114,16 +90,16 @@ describe("inactive account lifecycle", () => {
         });
 
         const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "active-user");
-        const lifecycle = await getLifecycle(lifecycleId);
+        const lifecycle = getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
         expect(lifecycle?.deletedAt).toBeNull();
         expect(lifecycle?.status).toBe("warned");
     });
 
-    it("does not mark as deleted before the scheduled deletion date", async () => {
-        const userId = await insertUser({ updatedAt: "2024-01-01 00:00:00" });
-        const lifecycleId = await insertLifecycle({
+    it("does not mark as deleted before the scheduled deletion date", () => {
+        const userId = insertUser({ updatedAt: "2024-01-01 00:00:00" });
+        const lifecycleId = insertLifecycle({
             userId,
             status: "warned",
             lastSeenAt: "2024-01-01 00:00:00",
@@ -131,16 +107,16 @@ describe("inactive account lifecycle", () => {
         });
 
         const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "future-user");
-        const lifecycle = await getLifecycle(lifecycleId);
+        const lifecycle = getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
         expect(lifecycle?.deletedAt).toBeNull();
         expect(lifecycle?.status).toBe("warned");
     });
 
-    it("does not mark as deleted when the warning email was never sent", async () => {
-        const userId = await insertUser({ updatedAt: "2024-01-01 00:00:00" });
-        const lifecycleId = await insertLifecycle({
+    it("does not mark as deleted when the warning email was never sent", () => {
+        const userId = insertUser({ updatedAt: "2024-01-01 00:00:00" });
+        const lifecycleId = insertLifecycle({
             userId,
             emailRetryCount: 3,
             warningSentAt: null,
@@ -151,7 +127,7 @@ describe("inactive account lifecycle", () => {
 
         const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "unwarned-user");
         const deletionTargets = inactiveAccountReads.getDeletionTargets(3);
-        const lifecycle = await getLifecycle(lifecycleId);
+        const lifecycle = getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
         expect(deletionTargets).toEqual([]);
@@ -159,9 +135,9 @@ describe("inactive account lifecycle", () => {
         expect(lifecycle?.status).toBe("mail_failed");
     });
 
-    it("does not mark resurrected lifecycle rows as deleted", async () => {
-        const userId = await insertUser({ updatedAt: "2024-01-01 00:00:00" });
-        const lifecycleId = await insertLifecycle({
+    it("does not mark resurrected lifecycle rows as deleted", () => {
+        const userId = insertUser({ updatedAt: "2024-01-01 00:00:00" });
+        const lifecycleId = insertLifecycle({
             userId,
             status: "resurrected",
             lastSeenAt: "2024-01-01 00:00:00",
@@ -170,16 +146,16 @@ describe("inactive account lifecycle", () => {
         });
 
         const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "resurrected-user");
-        const lifecycle = await getLifecycle(lifecycleId);
+        const lifecycle = getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
         expect(lifecycle?.deletedAt).toBeNull();
         expect(lifecycle?.status).toBe("resurrected");
     });
 
-    it("does not mark already deleted lifecycle rows again", async () => {
-        const userId = await insertUser({ updatedAt: "2024-01-01 00:00:00" });
-        const lifecycleId = await insertLifecycle({
+    it("does not mark already deleted lifecycle rows again", () => {
+        const userId = insertUser({ updatedAt: "2024-01-01 00:00:00" });
+        const lifecycleId = insertLifecycle({
             userId,
             status: "deleted",
             deletedAt: "2024-02-01 00:00:00",
@@ -188,24 +164,24 @@ describe("inactive account lifecycle", () => {
         });
 
         const marked = inactiveAccountMutations.markAsDeleted(lifecycleId, userId, "deleted-user");
-        const lifecycle = await getLifecycle(lifecycleId);
+        const lifecycle = getLifecycle(lifecycleId);
 
         expect(marked).toBe(false);
         expect(lifecycle?.status).toBe("deleted");
         expect(lifecycle?.deletedAt).toBe("2024-02-01 00:00:00");
     });
 
-    it("deletes users through the mutation only when the inactive lifecycle guard passes", async () => {
-        const inactiveUserId = await insertUser({ id: 42, updatedAt: "2024-01-01 00:00:00" });
-        const inactiveLifecycleId = await insertLifecycle({
+    it("deletes users through the mutation only when the inactive lifecycle guard passes", () => {
+        const inactiveUserId = insertUser({ id: 42, updatedAt: "2024-01-01 00:00:00" });
+        const inactiveLifecycleId = insertLifecycle({
             status: "warned",
             userId: inactiveUserId,
             lastSeenAt: "2024-01-01 00:00:00",
             deletionScheduledAt: "2024-02-01 00:00:00",
         });
 
-        const activeAgainUserId = await insertUser({ id: 43, updatedAt: "2024-01-02 00:00:00" });
-        const activeAgainLifecycleId = await insertLifecycle({
+        const activeAgainUserId = insertUser({ id: 43, updatedAt: "2024-01-02 00:00:00" });
+        const activeAgainLifecycleId = insertLifecycle({
             status: "warned",
             userId: activeAgainUserId,
             lastSeenAt: "2024-01-01 00:00:00",
@@ -226,78 +202,71 @@ describe("inactive account lifecycle", () => {
             lifecycleId: activeAgainLifecycleId,
         })).toBe(false);
 
-        expect(await getUser(inactiveUserId)).toBeUndefined();
-        expect(await getUser(activeAgainUserId)).toBeDefined();
-        expect((await getLifecycle(inactiveLifecycleId))?.status).toBe("deleted");
-        expect((await getLifecycle(activeAgainLifecycleId))?.status).toBe("warned");
+        expect(getUser(inactiveUserId)).toBeUndefined();
+        expect(getUser(activeAgainUserId)).toBeDefined();
+        expect(getLifecycle(inactiveLifecycleId)?.status).toBe("deleted");
+        expect(getLifecycle(activeAgainLifecycleId)?.status).toBe("warned");
     });
+
+    function insertUser({ id = 42, updatedAt }: { id?: number; updatedAt: string }) {
+        const userId = id;
+
+        dbContext.db.insert(user).values({
+            updatedAt,
+            id: userId,
+            emailVerified: true,
+            name: `test-user-${userId}`,
+            createdAt: "2020-01-01 00:00:00",
+            email: `test-user-${userId}@example.com`,
+        }).run();
+
+        return userId;
+    }
+
+    function insertLifecycle(values: {
+        userId: number;
+        lastSeenAt: string;
+        deletedAt?: string;
+        resurrectedAt?: string;
+        emailRetryCount?: number;
+        warningSentAt?: string | null;
+        deletionScheduledAt: string;
+        status: "warned" | "resurrected" | "deleted" | "mail_failed";
+    }) {
+        const row = dbContext.db
+            .insert(inactiveAccountDeletion)
+            .values({
+                userId: values.userId,
+                status: values.status,
+                emailRetryCount: values.emailRetryCount,
+                username: "test-user",
+                deletedAt: values.deletedAt,
+                lastSeenAt: values.lastSeenAt,
+                lastEmailError: "previous-error",
+                resurrectedAt: values.resurrectedAt,
+                warningSentAt: values.warningSentAt === undefined ? "2024-01-01 00:00:00" : values.warningSentAt,
+                warningTokenHash: `token-hash-${values.userId}`,
+                deletionScheduledAt: values.deletionScheduledAt,
+            })
+            .returning({ id: inactiveAccountDeletion.id })
+            .get()!;
+
+        return row.id;
+    }
+
+    function getLifecycle(lifecycleId: number) {
+        return dbContext.db
+            .select()
+            .from(inactiveAccountDeletion)
+            .where(eq(inactiveAccountDeletion.id, lifecycleId))
+            .get();
+    }
+
+    function getUser(userId: number) {
+        return dbContext.db
+            .select()
+            .from(user)
+            .where(eq(user.id, userId))
+            .get();
+    }
 });
-
-
-async function insertUser({ id = 42, updatedAt }: { id?: number; updatedAt: string }) {
-    const userId = id;
-
-    await dbContext.db.insert(user).values({
-        updatedAt,
-        id: userId,
-        emailVerified: true,
-        name: `test-user-${userId}`,
-        createdAt: "2020-01-01 00:00:00",
-        email: `test-user-${userId}@example.com`,
-    });
-
-    return userId;
-}
-
-
-async function insertLifecycle(values: {
-    userId: number;
-    lastSeenAt: string;
-    deletedAt?: string;
-    resurrectedAt?: string;
-    emailRetryCount?: number;
-    warningSentAt?: string | null;
-    deletionScheduledAt: string;
-    status: "warned" | "resurrected" | "deleted" | "mail_failed";
-}) {
-    const rows = await dbContext.db
-        .insert(inactiveAccountDeletion)
-        .values({
-            userId: values.userId,
-            status: values.status,
-            emailRetryCount: values.emailRetryCount,
-            username: "test-user",
-            deletedAt: values.deletedAt,
-            lastSeenAt: values.lastSeenAt,
-            lastEmailError: "previous-error",
-            resurrectedAt: values.resurrectedAt,
-            warningSentAt: values.warningSentAt === undefined ? "2024-01-01 00:00:00" : values.warningSentAt,
-            warningTokenHash: `token-hash-${values.userId}`,
-            deletionScheduledAt: values.deletionScheduledAt,
-        })
-        .returning({ id: inactiveAccountDeletion.id });
-
-    return rows[0].id;
-}
-
-
-async function getLifecycle(lifecycleId: number) {
-    const rows = await dbContext.db
-        .select()
-        .from(inactiveAccountDeletion)
-        .where(eq(inactiveAccountDeletion.id, lifecycleId))
-        .limit(1);
-
-    return rows[0];
-}
-
-
-async function getUser(userId: number) {
-    const rows = await dbContext.db
-        .select()
-        .from(user)
-        .where(eq(user.id, userId))
-        .limit(1);
-
-    return rows[0];
-}

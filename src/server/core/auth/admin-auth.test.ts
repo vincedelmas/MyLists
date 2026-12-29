@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import {ADMIN_COOKIE_NAME, isAdminAuthenticated, setAdminCookie, verifyAdminPassword} from "./admin-auth";
 
 

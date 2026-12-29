@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {mediaStatusSchema} from "@/shared/schemas/user-media.schema";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {ALL_MEDIA_TYPES, getMediaDefinition} from "./definition.registry";

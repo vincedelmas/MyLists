@@ -1,20 +1,14 @@
-import Database from "bun:sqlite";
 import {eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
+import {createTestDb, getActiveTestDb, setActiveTestDb} from "@/server/database/test-db";
 import type {Book, BooksList} from "./books.types";
 import {RatingSystemType, Status} from "@/shared/utils/enums";
 import type {UserMediaWithTags} from "@/shared/types/user-media.types";
 import {createBooksReads, type BooksReads} from "@/server/domain/media/books/books.reads";
 import {createBooksMutations} from "@/server/domain/media/books/books.mutations";
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-
-vi.mock("@/server/database/db", () => ({
-    get db() { return dbContext.db; },
-}));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("books mutations", () => {
@@ -157,20 +151,17 @@ describe("books mutations", () => {
         });
 
         it("recalculates actualPage, total, and stats delta when changing customPages on a completed book", () => {
-            const sqlite = new Database(":memory:");
+            const testDb = createTestDb();
+            setActiveTestDb(testDb.db);
             try {
-                dbContext.db = createDrizzleClient(sqlite);
-                migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-                sqlite.run("PRAGMA foreign_keys = ON");
-
-                dbContext.db.insert(schema.user).values({
+                testDb.db.insert(schema.user).values({
                     id: 1, name: "reader", email: "reader@example.com", emailVerified: true,
                     createdAt: "2025-01-01", updatedAt: "2025-01-01",
                 }).run();
-                dbContext.db.insert(schema.books).values({
+                testDb.db.insert(schema.books).values({
                     id: 1, apiId: "123", name: "Test Book", imageCover: "test.jpg", pages: 100,
                 }).run();
-                dbContext.db.insert(schema.booksList).values({
+                testDb.db.insert(schema.booksList).values({
                     userId: 1, mediaId: 1, status: Status.COMPLETED,
                     actualPage: 100, customTitle: "Test Book", customPages: 100, redo: 1, total: 200,
                 }).run();
@@ -185,7 +176,7 @@ describe("books mutations", () => {
                     customLanguage: "fr",
                 });
 
-                const stored = dbContext.db.select().from(schema.booksList).where(eq(schema.booksList.mediaId, 1)).get();
+                const stored = testDb.db.select().from(schema.booksList).where(eq(schema.booksList.mediaId, 1)).get();
                 expect(stored).toMatchObject({
                     customTitle: "French Edition",
                     customPages: 150,
@@ -198,8 +189,8 @@ describe("books mutations", () => {
                 expect(result.delta.timeSpent).toBeCloseTo(100 * TIME_PER_PAGE);
             }
             finally {
-                sqlite.close();
-                dbContext.db = undefined as unknown as SQLiteBunDatabase;
+                testDb.close();
+                setActiveTestDb(undefined);
             }
         });
     });

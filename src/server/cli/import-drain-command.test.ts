@@ -1,7 +1,8 @@
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {mkdtempSync, rmSync, writeFileSync} from "node:fs";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
+import {runImportDrainCommand} from "@/server/cli/import-drain-command";
 
 
 const mocks = vi.hoisted(() => ({
@@ -9,18 +10,13 @@ const mocks = vi.hoisted(() => ({
     drainImportJobs: vi.fn(),
     requeueInterruptedJobs: vi.fn(),
     evaluateUserAll: vi.fn(),
-    logger: { info: vi.fn() },
 }));
 
 
-vi.mock("@/server/core/logger", () => ({ logger: mocks.logger }));
 vi.mock("@/server/tasks/task-runner", () => ({ runTask: mocks.runTask }));
 vi.mock("@/server/domain/imports/import-drain", () => ({ drainImportJobs: mocks.drainImportJobs }));
 vi.mock("@/server/domain/imports/import.mutations", () => ({ requeueInterruptedJobs: mocks.requeueInterruptedJobs }));
 vi.mock("@/server/domain/achievements/achievements.service", () => ({ evaluateUserAll: mocks.evaluateUserAll }));
-
-
-const { runImportDrainCommand } = await import("@/server/cli/import-drain-command");
 
 
 describe("runImportDrainCommand", () => {

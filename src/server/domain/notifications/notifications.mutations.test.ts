@@ -1,30 +1,21 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {MediaType, Status} from "@/shared/utils/enums";
 import * as notificationMutations from "./notifications.mutations";
 
 
-const context = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({ get db() { return context.db; } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 describe("notifications", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        context.db = createDrizzleClient(sqlite);
-        migrateDatabase(context.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-        context.db.insert(schema.user).values({
+        dbContext.db.insert(schema.user).values({
             id: 1, name: "user", email: "user@example.com", emailVerified: true,
             createdAt: "2025-01-01 00:00:00", updatedAt: "2025-01-01 00:00:00",
         }).run();
     });
-
-    afterEach(() => sqlite.close());
 
     it.each([MediaType.MOVIES, MediaType.SERIES, MediaType.GAMES])("avoids duplicates from overlapping %s runs and preserves new releases", (mediaType) => {
         const release = {
@@ -34,14 +25,14 @@ describe("notifications", () => {
 
         notificationMutations.createMediaNotifications(mediaType, [release]);
         notificationMutations.createMediaNotifications(mediaType, [release]);
-        expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(1);
+        expect(dbContext.db.select().from(schema.mediaNotifications).all()).toHaveLength(1);
 
         notificationMutations.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
-        expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
+        expect(dbContext.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
 
         // SQLite timestamps have second precision; multiple releases can share a timestamp.
-        context.db.update(schema.mediaNotifications).set({ createdAt: "2026-09-07 12:00:00" }).run();
+        dbContext.db.update(schema.mediaNotifications).set({ createdAt: "2026-09-07 12:00:00" }).run();
         notificationMutations.createMediaNotifications(mediaType, [{ ...release, date: "2026-09-17", episodeToAir: 2 }]);
-        expect(context.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
+        expect(dbContext.db.select().from(schema.mediaNotifications).all()).toHaveLength(2);
     });
 });

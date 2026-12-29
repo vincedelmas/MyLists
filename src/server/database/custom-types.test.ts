@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {sqliteTable} from "drizzle-orm/sqlite-core";
 import {customJson} from "./custom-types";
 

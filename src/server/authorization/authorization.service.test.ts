@@ -1,6 +1,11 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {toActor} from "@/server/authorization/utils";
 import {DenialReason, PrivacyType, RoleType, SocialState} from "@/shared/utils/enums";
+import {
+    decideProfile,
+    decideCollection,
+    getCollectionCapabilities,
+} from "@/server/authorization/authorization.service";
 
 
 const mocks = vi.hoisted(() => ({
@@ -11,13 +16,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/server/domain/social/social.reads", () => ({
     getFollowingStatus: mocks.getFollowingStatus,
 }));
-
-
-const {
-    decideProfile,
-    decideCollection,
-    getCollectionCapabilities,
-} = await import("@/server/authorization/authorization.service");
 
 
 describe("authorization service", () => {

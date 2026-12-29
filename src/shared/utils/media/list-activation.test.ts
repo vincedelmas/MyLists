@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {getActiveMediaSettings, getActiveMediaTypes, getPublishedMediaSettings, resolveMediaTypeActive,} from "@/shared/utils/media/list-activation";
 
 
@@ -17,10 +17,14 @@ describe("media-list activation helpers", () => {
         expect(resolveMediaTypeActive(settings, MediaType.ANIME)).toBe(false);
     });
 
-    it.each([undefined, null, []])("treats missing settings as inactive", (missingSettings) => {
-        expect(getActiveMediaSettings(missingSettings)).toEqual([]);
-        expect(getActiveMediaTypes(missingSettings)).toEqual([]);
-        expect(resolveMediaTypeActive(missingSettings, MediaType.MOVIES)).toBe(false);
+    it.each([
+        { label: "undefined", value: undefined },
+        { label: "null", value: null },
+        { label: "empty array", value: [] },
+    ])("treats missing settings ($label) as inactive", ({ value }) => {
+        expect(getActiveMediaSettings(value)).toEqual([]);
+        expect(getActiveMediaTypes(value)).toEqual([]);
+        expect(resolveMediaTypeActive(value, MediaType.MOVIES)).toBe(false);
     });
 
     it("treats an absent media type as inactive", () => {

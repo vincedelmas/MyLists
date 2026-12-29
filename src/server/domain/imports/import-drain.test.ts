@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "bun:test";
 import {ImportJobStatus} from "@/shared/utils/enums";
 import {drainImportJobs} from "@/server/domain/imports/import-drain";
 

@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import type {Manga, MangaList} from "./manga.types";
 import {RatingSystemType, Status} from "@/shared/utils/enums";
 import type {UserMediaWithTags} from "@/shared/types/user-media.types";

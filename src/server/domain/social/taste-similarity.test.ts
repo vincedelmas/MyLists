@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {calculateTasteSimilarity, emptyRatingAggregate, mergeRatingAggregates} from "@/server/domain/social/taste-similarity";
 
 

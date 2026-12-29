@@ -1,38 +1,21 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {anime, animeList, followers, user, userMediaSettings} from "@/server/database/schema";
 import {MediaType, PrivacyType, RoleType, SocialState, Status} from "@/shared/utils/enums";
 import {toActor} from "@/server/authorization";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
+import {createTvReads} from "@/server/domain/media/tv/tv.reads";
+import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
 
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-
-
-vi.mock("@/server/database/async-storage", () => ({
-    getDbClient: () => dbContext.db,
-}));
-
-
-const { createTvReads } = await import("@/server/domain/media/tv/tv.reads");
-const { animeServerDefinition } = await import("@/server/media-definitions/tv.definition");
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("media community activity visibility", () => {
-    let sqlite: Database;
-    let db: SQLiteBunDatabase;
+    const testDb = setupTestDb();
 
-    beforeEach(async () => {
-        sqlite = new Database(":memory:");
-        db = createDrizzleClient(sqlite);
-        dbContext.db = db;
-
-        migrateDatabase(db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
-
+    beforeEach(() => {
         const timestamp = "2026-01-01 00:00:00";
-        await db.insert(user).values([
+        testDb.db.insert(user).values([
             {
                 id: 1,
                 name: "viewer",
@@ -78,8 +61,8 @@ describe("media community activity visibility", () => {
                 privacy: PrivacyType.PRIVATE,
                 email: "requested-private@example.com",
             },
-        ]);
-        await db.insert(followers).values([
+        ]).run();
+        testDb.db.insert(followers).values([
             {
                 followerId: 1,
                 followedId: 4,
@@ -90,13 +73,13 @@ describe("media community activity visibility", () => {
                 followedId: 5,
                 status: SocialState.REQUESTED,
             },
-        ]);
-        await db.insert(userMediaSettings).values([2, 3, 4, 5].map((userId) => ({
+        ]).run();
+        testDb.db.insert(userMediaSettings).values([2, 3, 4, 5].map((userId) => ({
             userId,
             active: true,
             mediaType: MediaType.ANIME,
-        })));
-        await db.insert(anime).values({
+        }))).run();
+        testDb.db.insert(anime).values({
             id: 100,
             apiId: 100,
             duration: 24,
@@ -104,8 +87,8 @@ describe("media community activity visibility", () => {
             totalEpisodes: 12,
             name: "Community anime",
             imageCover: "anime.jpg",
-        });
-        await db.insert(animeList).values([2, 3, 4, 5].map((userId, index) => ({
+        }).run();
+        testDb.db.insert(animeList).values([2, 3, 4, 5].map((userId, index) => ({
             userId,
             mediaId: 100,
             id: userId,
@@ -113,12 +96,7 @@ describe("media community activity visibility", () => {
             currentSeason: 1,
             currentEpisode: 12,
             status: Status.COMPLETED,
-        })));
-    });
-
-    afterEach(() => {
-        sqlite.close();
-        dbContext.db = undefined;
+        }))).run();
     });
 
     it.each([

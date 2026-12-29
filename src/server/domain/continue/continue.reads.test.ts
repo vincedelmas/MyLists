@@ -1,27 +1,20 @@
-import Database from "bun:sqlite";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {beforeEach, expect, it, vi} from "bun:test";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import {getItems} from "./continue.reads";
 
-const dbContext = vi.hoisted(() => ({ db: undefined as any }));
-vi.mock("@/server/database/db", () => ({ get db() { return dbContext.db; } }));
-const {getItems} = await import("./continue.reads");
-let sqlite: Database;
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
+const dbContext = setupTestDb();
 
 beforeEach(() => {
-    sqlite = new Database(":memory:");
-    dbContext.db = createDrizzleClient(sqlite);
-    migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-    sqlite.run("PRAGMA foreign_keys = ON");
     dbContext.db.insert(schema.user).values({ id: 1, name: "reader", email: "reader@example.invalid", emailVerified: true,
         createdAt: "2026-01-01", updatedAt: "2026-01-01" }).run();
-    sqlite.query(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x < 1000)
+    dbContext.sqlite.query(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x < 1000)
         INSERT INTO games(id,api_id,name,image_cover) SELECT x,x,printf('Game %04d',x),'cover.jpg' FROM n`).run();
-    sqlite.query("INSERT INTO games_list(user_id,media_id,status,playtime) SELECT 1,id,?,120 FROM games").run(Status.IN_PROGRESS);
+    dbContext.sqlite.query("INSERT INTO games_list(user_id,media_id,status,playtime) SELECT 1,id,?,120 FROM games").run(Status.IN_PROGRESS);
 });
-afterEach(() => { sqlite.close(); dbContext.db = undefined; });
 
 it("bounds the preview and page response while retaining totals and non-overlapping pages", () => {
     const first = getItems({ userId: 1, mediaTypes: [MediaType.GAMES], data: {} });
@@ -109,10 +102,10 @@ it("searches and sorts before pagination, treating search wildcards as literal t
 
 
 it("orders mixed SQLite and ISO timestamps chronologically in both directions", () => {
-    sqlite.query("UPDATE games_list SET last_updated = NULL, added_at = NULL").run();
-    sqlite.query("UPDATE games_list SET last_updated = ?, added_at = ? WHERE media_id = 1")
+    dbContext.sqlite.query("UPDATE games_list SET last_updated = NULL, added_at = NULL").run();
+    dbContext.sqlite.query("UPDATE games_list SET last_updated = ?, added_at = ? WHERE media_id = 1")
         .run("2026-01-01 12:00:00", "2026-01-01 12:00:00");
-    sqlite.query("UPDATE games_list SET last_updated = ?, added_at = ? WHERE media_id = 2")
+    dbContext.sqlite.query("UPDATE games_list SET last_updated = ?, added_at = ? WHERE media_id = 2")
         .run("2026-01-01T09:00:00Z", "2026-01-01T09:00:00Z");
 
     for (const sorting of ["modified_newest", "added_newest", "modified_oldest", "added_oldest"] as const) {

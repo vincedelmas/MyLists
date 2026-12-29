@@ -1,13 +1,11 @@
 import {seedMediaTags} from "@/server/domain/media/tag-test-utils";
-import Database from "bun:sqlite";
 import {and, eq} from "drizzle-orm";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {RpcNotFoundError} from "@/shared/schemas/rpc-errors.schema";
-import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "bun:test";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
 import {GamesPlatformsEnum, MediaCategory, MediaType, PrivacyType, RoleType, Status} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
+import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {toActor} from "@/server/authorization";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as collectionMutations from "@/server/domain/collections/collections.mutations";
@@ -18,26 +16,16 @@ import {createMediaReads} from "./media.reads";
 import {createMediaListReads} from "./media-list.reads";
 import {createMediaBrowseQueryParts} from "./media-browse.reads";
 
-const dbContext = vi.hoisted(() => ({ db: undefined as unknown as SQLiteBunDatabase }));
-vi.mock("@/server/database/db", () => ({
-    get db() {
-        return dbContext.db;
-    }
-}));
-vi.mock("@/server/env", () => ({ serverEnv: { VITE_BASE_URL: "https://mylists.example.invalid", UPLOADS_DIR_NAME: "static" } }));
+vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));
 
 
 describe("collection and category media browsing", () => {
-    let sqlite: Database;
+    const dbContext = setupTestDb();
     let collectionId: number;
     const viewer = toActor({ id: 2, role: RoleType.USER });
     const movies = createMediaReads(moviesServerDefinition);
 
     beforeEach(() => {
-        sqlite = new Database(":memory:");
-        dbContext.db = createDrizzleClient(sqlite);
-        migrateDatabase(dbContext.db, { migrationsFolder: "./drizzle" });
-        sqlite.run("PRAGMA foreign_keys = ON");
         dbContext.db.insert(schema.user).values([1, 2].map(id => ({
             id, name: `browse-user-${id}`, email: `browse-${id}@example.invalid`, emailVerified: true,
             privacy: PrivacyType.PRIVATE, createdAt: "2026-01-01", updatedAt: "2026-01-01",
@@ -74,8 +62,6 @@ describe("collection and category media browsing", () => {
             items: Array.from({ length: 55 }, (_, index) => ({ mediaType: MediaType.MOVIES, mediaId: index + 1, annotation: index === 54 ? "Keep original rank" : null })),
         });
     });
-
-    afterEach(() => sqlite.close());
 
     it.each(Object.values(MediaType))("supports every stats category for %s", (mediaType) => {
         const definition = getServerMediaDefinition(mediaType);

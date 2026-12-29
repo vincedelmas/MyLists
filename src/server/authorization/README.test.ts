@@ -1,5 +1,5 @@
 import {readFileSync} from "node:fs";
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "bun:test";
 import {PrivacyType, RoleType} from "@/shared/utils/enums";
 import {profilePolicy} from "@/server/authorization/policies/profile.policy";
 import {collectionPolicy} from "@/server/authorization/policies/collection.policy";

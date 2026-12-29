@@ -2,7 +2,7 @@ import {eq} from "drizzle-orm";
 import {mcp} from "@better-auth/mcp";
 import {serverEnv} from "@/server/env";
 import {jwt} from "better-auth/plugins";
-import {db} from "@/server/database/db";
+import {getDb} from "@/server/database/db";
 import {randomBytes} from "node:crypto";
 import {logger} from "@/server/core/logger";
 import {betterAuth} from "better-auth/minimal";
@@ -56,7 +56,7 @@ export const auth = betterAuth({
     appName: "MyLists",
     baseURL: serverEnv.VITE_BASE_URL,
     secret: serverEnv.BETTER_AUTH_SECRET,
-    database: drizzleAdapter(db, { schema, provider: "sqlite" }),
+    database: drizzleAdapter(getDb(), { schema, provider: "sqlite" }),
     telemetry: { enabled: false },
     onAPIError: {
         errorURL: new URL("/login", serverEnv.VITE_BASE_URL).toString(),

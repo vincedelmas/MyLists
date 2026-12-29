@@ -11,8 +11,9 @@ import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} f
 
 
 export const Route = createFileRoute("/_main/_private/oauth/consent")({
-    beforeLoad: ({ location }) => ({
-        oauthQuery: location.searchStr.slice(1),
+    // Preserve the raw query string: TanStack Router re-serializes repeated `ba_param` keys, breaking Better Auth's HMAC signature.
+    beforeLoad: () => ({
+        oauthQuery: window.location.search.slice(1),
     }),
     loader: async ({ context }) => ({
         oauthQuery: context.oauthQuery,

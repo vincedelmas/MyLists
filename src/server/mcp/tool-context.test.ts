@@ -4,8 +4,7 @@ import {createToolContext} from "./tool-context";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "./config";
 import {RoleType} from "@/shared/utils/enums";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
-import type {CallToolResult} from "@modelcontextprotocol/sdk/types.js";
+import type {CallToolResult, McpServer} from "@modelcontextprotocol/server";
 
 
 type RegisteredHandler = (input: Record<string, unknown>) => Promise<CallToolResult>;

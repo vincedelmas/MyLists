@@ -71,7 +71,9 @@ test("queries owner-only snapshots with read-only consent and revokes access on 
     const deniedWrite = await rpc(request, token, "tools/call", {
         name: "add_media", arguments: { mediaType: "movies", mediaId: movies.editable.id },
     });
-    expect((await deniedWrite.json()).result.isError).toBe(true);
+    expect(await deniedWrite.json()).toMatchObject({
+        error: { code: -32602, message: expect.stringContaining("Tool add_media not found") },
+    });
 
     const visible = await callTool(request, token, "query_mylists", {
         action: "sql",

@@ -2,9 +2,9 @@ import * as z from "zod";
 import {serverEnv} from "@/server/env";
 import {RoleType} from "@/shared/utils/enums";
 import type {ToolContext} from "@/server/mcp/tool-context";
+import type {McpServer} from "@modelcontextprotocol/server";
 import {QUERY_LIMITS} from "@/server/mcp/sql-query/query-limits";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
-import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as adminBookCurationMutations from "@/server/domain/admin/admin-book-curation.mutations";
 import {ADMIN_BOOKS_QUERY_SCHEMA, runAdminBooksQuery} from "@/server/mcp/sql-query/admin-books-query";
 import {adminProposeBookCurationInputSchema, adminUpdateBooksInputSchema, myListsQueryInputSchema} from "@/server/mcp/tools/tool-schemas";
@@ -67,9 +67,9 @@ export const registerAdminBookCurationTools = (context: ToolContext, server: Mcp
         server.registerPrompt("curate_books", {
             title: "Curate book catalog",
             description: "Inspect MyLists catalog books via SQL, directly fix genres and synopses, and stage duplicate book and author merges for admin review.",
-            argsSchema: {
+            argsSchema: z.object({
                 focus: z.string().trim().max(200).optional().describe("Optional focus (e.g. 'genres', 'synopses', 'authors', 'merges', or an author/title)."),
-            },
+            }),
         }, ({ focus }) => ({
             messages: [{
                 role: "user",

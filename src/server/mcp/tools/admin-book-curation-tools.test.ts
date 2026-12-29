@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from "bun:test";
 import {RoleType} from "@/shared/utils/enums";
 import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
 import {createToolContext} from "@/server/mcp/tool-context";
-import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+import type {McpServer} from "@modelcontextprotocol/server";
 import {registerAdminBookCurationTools} from "./admin-book-curation-tools";
 
 

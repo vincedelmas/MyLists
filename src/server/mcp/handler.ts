@@ -3,13 +3,12 @@ import {RoleType} from "@/shared/utils/enums";
 import {requireMcpAuth} from "@better-auth/mcp";
 import * as mcpReads from "@/server/mcp/mcp.reads";
 import {createToolContext} from "@/server/mcp/tool-context";
-import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import {registerMediaTools} from "@/server/mcp/tools/media-tools";
 import {registerQueryTools} from "@/server/mcp/tools/query-tools";
 import {MCP_READ_SCOPE, MCP_RESOURCE, MCP_SCOPES} from "@/server/mcp/config";
 import {registerDynamicListTools} from "@/server/mcp/tools/dynamic-list-tools";
 import {registerAdminBookCurationTools} from "@/server/mcp/tools/admin-book-curation-tools";
-import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {McpServer, WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/server";
 
 
 export const handleMcpRequest = requireMcpAuth(auth, async (request, accessTokenClaims) => {

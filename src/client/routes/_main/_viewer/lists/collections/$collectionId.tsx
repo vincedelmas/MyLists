@@ -10,7 +10,7 @@ import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/client/components/general/QuickActions";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {orpc, rpc} from "@/client/rpc/client";
+import {orpc} from "@/client/rpc/client";
 import {CollectionView} from "@/client/components/collections/CollectionView";
 import {CollectionStats} from "@/client/components/collections/CollectionStats";
 import {useMutation, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
@@ -47,10 +47,9 @@ function CollectionViewer() {
 
     const [shareOpen, setShareOpen] = useState(false);
     const countedCollection = useRef<number | null>(null);
-    const { mutate: recordView } = useMutation({
-        mutationFn: (input: { id: number }) => rpc.collections.recordView(input),
+    const { mutate: recordView } = useMutation(orpc.collections.recordView.mutationOptions({
         meta: { noErrorToast: true, invalidation: "none" },
-    });
+    }));
 
     useEffect(() => {
         if (countedCollection.current === collectionId) return;

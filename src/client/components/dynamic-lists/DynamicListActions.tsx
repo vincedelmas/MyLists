@@ -57,7 +57,7 @@ export const DynamicListActions = ({ view, search = {}, isShared, onShare, onDel
                         variant: "destructive",
                         confirmLabel: "Delete list",
                         title: "Delete this dynamic list?",
-                        onConfirm: () => deleteMutation.mutateAsync(view.id),
+                        onConfirm: () => deleteMutation.mutateAsync({ id: view.id }),
                         description: "This dynamic list will be deleted. The titles in your tracking lists stay as they are.",
                     })) return;
 

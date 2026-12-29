@@ -14,10 +14,7 @@ export const useSaveDynamicListMutation = (listId?: number) => {
 };
 
 
-export const useDeleteDynamicListMutation = createMutationHook(
-    (listId: number) => rpc.dynamicLists.delete({ id: listId }),
-    {
-        successToastMessage: "Dynamic list deleted.",
-        invalidateKeys: [orpc.profile.getPins.key(), orpc.profile.getOwnPins.key(), orpc.lists.getViews.key()],
-    },
-);
+export const useDeleteDynamicListMutation = createMutationHook(orpc.dynamicLists.delete, {
+    successToastMessage: "Dynamic list deleted.",
+    invalidateKeys: [orpc.profile.getPins.key(), orpc.profile.getOwnPins.key(), orpc.lists.getViews.key()],
+});

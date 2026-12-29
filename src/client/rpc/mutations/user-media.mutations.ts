@@ -26,8 +26,7 @@ type UpdateUserMediaMutationOptions = {
 export const useDeleteProfileUpdateMutation = (username: string) => {
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.userMedia.deleteUpdates>[0]) => rpc.userMedia.deleteUpdates(input),
+    return useMutation(orpc.userMedia.deleteUpdates.mutationOptions({
         onSuccess: (data, variables) => {
             queryClient.setQueryData(orpc.profile.getRecentFeed.queryKey({ input: { username } }), (oldData) => {
                 if (!oldData) return;
@@ -40,30 +39,28 @@ export const useDeleteProfileUpdateMutation = (username: string) => {
                 return userUpdates;
             });
         },
-    });
+    }));
 };
 
 
 export const useDeleteAllUpdatesMutation = () => {
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.userMedia.deleteUpdates>[0]) => rpc.userMedia.deleteUpdates(input),
+    return useMutation(orpc.userMedia.deleteUpdates.mutationOptions({
         meta: { invalidation: "active" },
-    });
+    }));
 };
 
 
 export const useDeleteHistoryUpdatesMutation = (mediaType: MediaType, mediaId: number) => {
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.userMedia.deleteUpdates>[0]) => rpc.userMedia.deleteUpdates(input),
+    return useMutation(orpc.userMedia.deleteUpdates.mutationOptions({
         onSuccess: (_data, variables) => {
             queryClient.setQueryData(orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId } }), (oldData) => {
                 if (!oldData) return;
                 return oldData.filter((history) => history.id !== variables.updateIds[0]);
             });
         },
-    });
+    }));
 };
 
 
@@ -71,15 +68,14 @@ export const useAddMediaToListMutation = (source: "details" | "quick_add" = "det
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.userMedia.add>[0]) => rpc.userMedia.add(input),
+    return useMutation(orpc.userMedia.add.mutationOptions({
         meta: { successToastMessage: "Media added to your list!" },
         onSuccess: async (data, variables) => {
             captureEvent("media_added", { media_type: variables.mediaType, source });
             maybeTriggerNightOwl(queryClient, currentUser?.id);
             await createUserMediaCache(queryClient, currentUser!.name, variables.mediaType, data.mediaId).add();
         },
-    });
+    }));
 };
 
 
@@ -87,16 +83,15 @@ export const useRemoveMediaFromListMutation = (mediaType: MediaType, mediaId: nu
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
 
-    return useMutation({
+    return useMutation(orpc.userMedia.remove.mutationOptions({
         mutationKey: userMediaEditKey(mediaType, mediaId),
-        mutationFn: (input: Parameters<typeof rpc.userMedia.remove>[0]) => rpc.userMedia.remove(input),
         meta: {
             successToastMessage: "Media removed from your list!",
         },
         onSuccess: async () => {
             await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).remove();
         },
-    });
+    }));
 };
 
 
@@ -197,13 +192,12 @@ export const useUpdateUserMediaNotificationsMutation = (mediaType: MediaType, me
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
 
-    return useMutation({
+    return useMutation(orpc.userMedia.updateNotifications.mutationOptions({
         mutationKey: userMediaEditKey(mediaType, mediaId),
-        mutationFn: (input: Parameters<typeof rpc.userMedia.updateNotifications>[0]) => rpc.userMedia.updateNotifications(input),
         onSuccess: async (_data, { releaseNotificationsEnabled }) => {
             await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).update({ releaseNotificationsEnabled });
         },
-    });
+    }));
 };
 
 
@@ -211,9 +205,8 @@ export const useUpdateCustomCoverMutation = (mediaType: MediaType, mediaId: numb
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
 
-    return useMutation({
+    return useMutation(orpc.userMedia.updateCustomCover.mutationOptions({
         mutationKey: userMediaEditKey(mediaType, mediaId),
-        mutationFn: (input: Parameters<typeof rpc.userMedia.updateCustomCover>[0]) => rpc.userMedia.updateCustomCover(input),
         meta: {
             successToastMessage: "Custom cover updated!",
             ...meta,
@@ -228,7 +221,7 @@ export const useUpdateCustomCoverMutation = (mediaType: MediaType, mediaId: numb
                 await queryClient.invalidateQueries({ queryKey: orpc.lists.getMediaList.key({ input: { mediaType, username: currentUser!.name } }) });
             }
         },
-    });
+    }));
 };
 
 
@@ -236,9 +229,8 @@ export const useUpdateUserBookDetailsMutation = (mediaId: number, meta?: Mutatio
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
 
-    return useMutation({
+    return useMutation(orpc.userMedia.updateBookDetails.mutationOptions({
         mutationKey: userMediaEditKey(MediaType.BOOKS, mediaId),
-        mutationFn: (input: Parameters<typeof rpc.userMedia.updateBookDetails>[0]) => rpc.userMedia.updateBookDetails(input),
         meta: {
             successToastMessage: "Edition details saved!",
             ...meta,
@@ -257,7 +249,7 @@ export const useUpdateUserBookDetailsMutation = (mediaId: number, meta?: Mutatio
                 customReleaseDate: data.customReleaseDate,
             });
         },
-    });
+    }));
 };
 
 

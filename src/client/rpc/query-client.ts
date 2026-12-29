@@ -4,8 +4,8 @@ import {captureEvent} from "@/client/utils/analytics";
 import type {ApiProviderType} from "@/shared/utils/enums";
 import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
-import {MutationCache, QueryCache, QueryClient, type QueryClientConfig} from "@tanstack/react-query";
 import {enqueueAchievementToasts, invalidateAchievementQueries} from "@/client/utils/achievement-toasts";
+import {MutationCache, QueryCache, QueryClient, type QueryClientConfig, type QueryKey} from "@tanstack/react-query";
 import {
     AdminAuthRequiredError,
     AuthRequiredError,
@@ -97,6 +97,12 @@ export const createAppQueryClient = (options?: AppQueryClientOptions) => {
                 if (mode !== "none") {
                     await invalidateAppQueries(queryClient, { refetchType: mode === "active" ? "active" : "none" });
                 }
+
+                if (mutation.meta?.invalidateKeys?.length) {
+                    await Promise.all(
+                        mutation.meta.invalidateKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+                    );
+                }
             },
         }),
         defaultOptions: {
@@ -124,6 +130,7 @@ declare module "@tanstack/react-query" {
         mutationMeta: {
             noErrorToast?: boolean;
             successToastMessage?: string;
+            invalidateKeys?: readonly QueryKey[];
             invalidation?: MutationInvalidationMode;
         };
     }

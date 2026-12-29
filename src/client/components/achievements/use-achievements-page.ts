@@ -407,7 +407,7 @@ export function useAchievementsPage({ apiData, activeTab, toolbarRef, onNavigate
     };
 
     const handleTogglePin = (codeName: string) => {
-        togglePin.mutate(codeName);
+        togglePin.mutate({ codeName });
     };
 
     const handleMovePin = (codeName: string, direction: "prev" | "next") => {
@@ -420,7 +420,7 @@ export function useAchievementsPage({ apiData, activeTab, toolbarRef, onNavigate
         const nextOrder = [...apiData.pinnedCodeNames];
         [nextOrder[currentIndex], nextOrder[targetIndex]] = [nextOrder[targetIndex], nextOrder[currentIndex]];
 
-        reorderPins.mutate(nextOrder);
+        reorderPins.mutate({ codeNames: nextOrder });
     };
 
     const tabs = {

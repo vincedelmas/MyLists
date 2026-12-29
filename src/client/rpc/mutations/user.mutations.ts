@@ -1,9 +1,9 @@
+import {orpc} from "@/client/rpc/client";
 import {useAuth} from "@/client/hooks/use-auth";
 import {toast} from "@/client/components/ui/toast";
 import {ApiProviderType, SocialState} from "@/shared/utils/enums";
-import {ProviderSearchResults} from "@/shared/types/provider.types";
-import {QueryClient, useMutation, useQueryClient} from "@tanstack/react-query";
-import {orpc, rpc} from "@/client/rpc/client";
+import type {ProviderSearchResults} from "@/shared/types/provider.types";
+import {type QueryClient, useMutation, useQueryClient} from "@tanstack/react-query";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
@@ -36,141 +36,109 @@ const updateNavbarFollowStatus = (queryClient: QueryClient, targetUserId: number
 export const useFollowMutation = (profileUsername: string) => {
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.social.follow>[0]) => rpc.social.follow(input),
+    return useMutation(orpc.social.follow.mutationOptions({
         onSuccess: ({ status }, variables) => {
             updateNavbarFollowStatus(queryClient, Number(variables.id), status);
             return invalidateSocialQueries(queryClient, profileUsername);
         },
-    });
+    }));
 };
 
 
 export const useUnfollowMutation = (profileUsername: string) => {
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.social.unfollow>[0]) => rpc.social.unfollow(input),
+    return useMutation(orpc.social.unfollow.mutationOptions({
         onSuccess: (_data, variables) => {
             updateNavbarFollowStatus(queryClient, Number(variables.id), null);
             return invalidateSocialQueries(queryClient, profileUsername);
         },
-    });
+    }));
 };
 
 
-export const useRespondFollowRequest = createMutationHook(
-    rpc.social.respondToFollowRequest,
-    {
-        invalidateKeys: [
-            orpc.social.getNotificationsCount.queryKey(),
-            orpc.social.getNotifications.queryKey({ input: { type: "social" } }),
-        ],
-    },
-);
+export const useRespondFollowRequest = createMutationHook(orpc.social.respondToFollowRequest, {
+    invalidateKeys: [
+        orpc.social.getNotificationsCount.queryKey(),
+        orpc.social.getNotifications.queryKey({ input: { type: "social" } }),
+    ],
+});
 
 
-export const useDeleteSocialNotif = createMutationHook(
-    rpc.social.deleteSocialNotification,
-    {
-        invalidation: "none",
-        invalidateKeys: [orpc.social.getNotifications.queryKey({ input: { type: "social" } })],
-    },
-);
+export const useDeleteSocialNotif = createMutationHook(orpc.social.deleteSocialNotification, {
+    invalidation: "none",
+    invalidateKeys: [orpc.social.getNotifications.queryKey({ input: { type: "social" } })],
+});
 
 
-export const useMarkAllNotifAsRead = createMutationHook(
-    rpc.social.markNotificationsRead,
-    {
-        invalidation: "none",
-        invalidateKeys: [orpc.social.getNotificationsCount.queryKey()],
-    },
-);
+export const useMarkAllNotifAsRead = createMutationHook(orpc.social.markNotificationsRead, {
+    invalidation: "none",
+    invalidateKeys: [orpc.social.getNotificationsCount.queryKey()],
+});
 
 
 export const useRemoveFollowerMutation = (profileUsername: string) => {
     const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: (input: Parameters<typeof rpc.social.removeFollower>[0]) => rpc.social.removeFollower(input),
+    return useMutation(orpc.social.removeFollower.mutationOptions({
         onSuccess: () => invalidateSocialQueries(queryClient, profileUsername),
-    });
+    }));
 };
 
 
-export const useGeneralSettingsMutation = createMutationHook(
-    rpc.settings.updateGeneral,
-    { successToastMessage: "Your settings have been updated." },
-);
+export const useGeneralSettingsMutation = createMutationHook(orpc.settings.updateGeneral, {
+    successToastMessage: "Your settings have been updated.",
+});
 
 
-export const useListSettingsMutation = createMutationHook(
-    rpc.settings.updateMediaLists,
-    { successToastMessage: "Your list settings have been updated." },
-);
+export const useListSettingsMutation = createMutationHook(orpc.settings.updateMediaLists, {
+    successToastMessage: "Your list settings have been updated.",
+});
 
 
-export const useProfileCustomMutation = createMutationHook(
-    rpc.settings.updateProfileCustom,
-    { invalidation: "active" },
-);
+export const useProfileCustomMutation = createMutationHook(orpc.settings.updateProfileCustom, { invalidation: "active" });
 
 
-export const useDownloadListAsCSVMutation = createMutationHook(
-    rpc.settings.exportListCsv,
-    { invalidation: "none" },
-);
+export const useDownloadListAsCSVMutation = createMutationHook(orpc.settings.exportListCsv, { invalidation: "none" });
 
 
-export const useExportAllListsAsJsonMutation = createMutationHook(
-    () => rpc.settings.exportAllJson(),
-    { invalidation: "none" },
-);
+export const useExportAllListsAsJsonMutation = createMutationHook(orpc.settings.exportAllJson, { invalidation: "none" });
 
 
-export const usePasswordSettingsMutation = createMutationHook(
-    rpc.settings.changePassword,
-    {
-        invalidation: "none",
-        successToastMessage: "Your password has been updated.",
-    },
-);
+export const usePasswordSettingsMutation = createMutationHook(orpc.settings.changePassword, {
+    invalidation: "none",
+    successToastMessage: "Your password has been updated.",
+});
 
 
-export const useDeleteAccountMutation = createMutationHook(
-    rpc.settings.deleteAccount,
-    {
-        invalidation: "none",
-        successToastMessage: "Your account has been deleted.",
-    },
-);
+export const useDeleteAccountMutation = createMutationHook(orpc.settings.deleteAccount, {
+    invalidation: "none",
+    successToastMessage: "Your account has been deleted.",
+});
 
 
 export const useFeatureFlagMutation = () => {
     const { refreshCurrentUser } = useAuth();
 
-    return useMutation({
-        mutationFn: () => rpc.settings.toggleFeatureFlag(),
+    return useMutation(orpc.settings.toggleFeatureFlag.mutationOptions({
         meta: { invalidation: "none" },
         onSuccess: () => refreshCurrentUser(),
-    });
+    }));
 };
 
 
 export const useUpdateOnboardingMutation = () => {
     const { refreshCurrentUser } = useAuth();
 
-    return useMutation({
-        mutationFn: () => rpc.profile.completeOnboarding(),
+    return useMutation(orpc.profile.completeOnboarding.mutationOptions({
         meta: { invalidation: "none" },
         onSuccess: () => refreshCurrentUser(),
-    });
+    }));
 };
 
 
 export const useTogglePinnedAchievementMutation = () => {
-    return useMutation({
-        mutationFn: (codeName: string) => rpc.achievements.togglePin({ codeName }),
+    return useMutation(orpc.achievements.togglePin.mutationOptions({
         meta: { invalidation: "active" },
         onSuccess: ({ pinned }) => {
             toast.add({
@@ -178,11 +146,8 @@ export const useTogglePinnedAchievementMutation = () => {
                 title: pinned ? "Pinned to your profile showcase" : "Removed from profile showcase",
             });
         },
-    });
+    }));
 };
 
 
-export const useReorderPinnedAchievementsMutation = createMutationHook(
-    (codeNames: string[]) => rpc.achievements.reorderPins({ codeNames }),
-    { invalidation: "active" },
-);
+export const useReorderPinnedAchievementsMutation = createMutationHook(orpc.achievements.reorderPins, { invalidation: "active" });

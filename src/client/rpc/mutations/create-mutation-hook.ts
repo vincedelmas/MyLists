@@ -1,39 +1,18 @@
-import {MutationKey, MutationMeta, QueryKey, useMutation, useQueryClient} from "@tanstack/react-query";
+import {type MutationMeta, type UseMutationOptions, useMutation} from "@tanstack/react-query";
 
 
-type CreateMutationHookOptions = MutationMeta & {
-    mutationKey?: MutationKey;
-    invalidateKeys?: readonly QueryKey[];
+type MutationProcedure<TInput, TOutput, TError> = {
+    mutationOptions: (options?: { meta?: MutationMeta }) => UseMutationOptions<TOutput, TError, TInput, unknown>;
 };
 
 
-export const createMutationHook = <TData, TVariables = void>(
-    fn: (variables: TVariables) => Promise<TData>,
-    options?: CreateMutationHookOptions,
+export const createMutationHook = <TInput, TOutput, TError>(
+    procedure: MutationProcedure<TInput, TOutput, TError>,
+    defaultMeta?: MutationMeta,
 ) => {
-    const { mutationKey, invalidateKeys, ...defaultMeta } = options ?? {};
-    const mutationFn = (variables: TVariables) => fn(variables);
-
-    if (!invalidateKeys?.length) {
-        return function useConfiguredMutation(meta?: MutationMeta) {
-            return useMutation({
-                mutationFn,
-                mutationKey,
-                meta: { ...defaultMeta, ...meta },
-            });
-        };
-    }
-
     return function useConfiguredMutation(meta?: MutationMeta) {
-        const queryClient = useQueryClient();
-
-        return useMutation({
-            mutationFn,
-            mutationKey,
+        return useMutation(procedure.mutationOptions({
             meta: { ...defaultMeta, ...meta },
-            onSuccess: () => Promise.all(
-                invalidateKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-            ),
-        });
+        }));
     };
 };

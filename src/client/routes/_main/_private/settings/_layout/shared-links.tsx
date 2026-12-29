@@ -44,7 +44,7 @@ function SharedLinksSettingsPage() {
             variant: "destructive",
             confirmLabel: "Revoke link",
             title: "Revoke this share link?",
-            onConfirm: () => revokeMutation.mutateAsync(link.id),
+            onConfirm: () => revokeMutation.mutateAsync({ id: link.id }),
             description: `People using this link will immediately lose access to "${link.title}".`,
         });
     };
@@ -147,7 +147,7 @@ function SharedLinksSettingsPage() {
                                             icon={<Trash2 className="size-3.5"/>}
                                             onClick={() => void handleRevoke(link)}
                                             aria-label={`Revoke share link for ${link.title}`}
-                                            isLoading={revokeMutation.isPending && revokeMutation.variables === link.id}
+                                            isLoading={revokeMutation.isPending && revokeMutation.variables?.id === link.id}
                                         />
                                     </div>
                                 </div>

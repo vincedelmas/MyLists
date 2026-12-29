@@ -1,14 +1,14 @@
 import {clientEnv} from "@/client/env";
+import {orpc} from "@/client/rpc/client";
 import {Copy, Plug, Unplug} from "lucide-react";
 import {Badge} from "@/client/components/ui/badge";
 import {toast} from "@/client/components/ui/toast";
+import {Button} from "@/client/components/ui/button";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
-import {Button} from "@/client/components/ui/button";
 import {Separator} from "@/client/components/ui/separator";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {orpc} from "@/client/rpc/client";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {useDisconnectAppMutation} from "@/client/rpc/mutations/auth.mutations";
 
@@ -112,8 +112,8 @@ function ConnectedAppsPage() {
                                         variant="outline"
                                         disabled={mutation.isPending}
                                         icon={<Unplug data-icon="inline-start"/>}
-                                        onClick={() => mutation.mutate(connection.clientId)}
-                                        isLoading={mutation.isPending && mutation.variables === connection.clientId}
+                                        onClick={() => mutation.mutate({ clientId: connection.clientId })}
+                                        isLoading={mutation.isPending && mutation.variables?.clientId === connection.clientId}
                                     >
                                         Disconnect
                                     </LoadingButton>

@@ -1,6 +1,6 @@
 import authClient from "@/client/utils/auth-client";
 import {useMutation} from "@tanstack/react-query";
-import {rpc} from "@/client/rpc/client";
+import {orpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
@@ -11,10 +11,10 @@ type ForgotPassword = { email: string };
 type Register = { username: string; email: string; password: string; confirmPassword: string };
 
 
-export const useDisconnectAppMutation = createMutationHook(
-    (clientId: string) => rpc.auth.disconnectApp({ clientId }),
-    { invalidation: "active", successToastMessage: "App disconnected." },
-);
+export const useDisconnectAppMutation = createMutationHook(orpc.auth.disconnectApp, {
+    invalidation: "active",
+    successToastMessage: "App disconnected.",
+});
 
 
 export const useEmailLoginMutation = () => {

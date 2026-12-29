@@ -187,7 +187,7 @@ export const ShareListDialog = ({ open, onOpenChange, target, title, collectionP
                                                 variant="outline"
                                                 isLoading={revokeMutation.isPending}
                                                 icon={<Trash2 data-icon="inline-start"/>}
-                                                onClick={() => revokeMutation.mutate(activeLink.id)}
+                                                onClick={() => revokeMutation.mutate({ id: activeLink.id })}
                                             >
                                                 Revoke secret link
                                             </LoadingButton>
@@ -218,7 +218,7 @@ export const ShareListDialog = ({ open, onOpenChange, target, title, collectionP
                                         aria-describedby={`${toggleId}-description`}
                                         onCheckedChange={(checked) => {
                                             if (checked) enableMutation.mutate(target);
-                                            else if (activeLink) revokeMutation.mutate(activeLink.id);
+                                            else if (activeLink) revokeMutation.mutate({ id: activeLink.id });
                                         }}
                                     />
                                 </Field>

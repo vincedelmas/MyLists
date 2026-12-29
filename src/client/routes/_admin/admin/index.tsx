@@ -4,7 +4,7 @@ import {handleServerFormErrors} from "@/client/utils/forms";
 import {createFileRoute, redirect} from "@tanstack/react-router";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
-import {orpc, rpc} from "@/client/rpc/client";
+import {orpc} from "@/client/rpc/client";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
@@ -32,10 +32,9 @@ type AdminAuthForm = {
 
 function AdminStepUpPage() {
     const navigate = Route.useNavigate();
-    const adminAuthMutation = useMutation({
-        mutationFn: (input: { password: string }) => rpc.admin.authenticate(input),
+    const adminAuthMutation = useMutation(orpc.admin.authenticate.mutationOptions({
         meta: { noErrorToast: true, invalidation: "none" },
-    });
+    }));
     const form = useForm<AdminAuthForm>({
         defaultValues: {
             password: "",

@@ -115,9 +115,9 @@ describe("collections reads & authorization", () => {
         const actor = toActor({ id: 10, role: RoleType.USER });
         seedExtraMovies(28);
 
-        const result = collectionReads.getDetails(7, "edit", actor);
+        const result = collectionReads.getEditDetails(7, actor);
 
-        expect(result).toMatchObject({ page: 1, pages: 1, total: 30, perPage: 30 });
+        expect(result.collection).toMatchObject({ title: "Favorites", ordered: false, privacy: PrivacyType.PUBLIC, description: null });
         expect(result.items).toHaveLength(30);
         expect(collectionReads.getById(7)!.viewCount).toBe(0);
     });

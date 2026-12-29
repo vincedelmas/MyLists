@@ -121,7 +121,12 @@ export const updateUserMedia = ({ userId, mediaType, mediaId, payload, activityC
             });
         }
 
-        return { userMedia: newState, activityCorrection: correction, statusChanged: Boolean(statusLogPayload) };
+        return {
+            userMedia: newState,
+            activityCorrection: correction,
+            statusChanged: Boolean(statusLogPayload),
+            historyChanged: Boolean(logPayload || statusLogPayload || timestamp),
+        };
     });
 };
 
@@ -132,7 +137,7 @@ export const continueUserMedia = ({ userId, mediaType, mediaId }: MediaAction & 
         const definition = getMediaDefinition(mediaType).continue;
 
         // Stale card must not restart title that was completed, paused, or removed elsewhere
-        if (!item || item.status !== Status.IN_PROGRESS) {
+        if (!item) {
             return { item: null, completed: false };
         }
 

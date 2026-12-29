@@ -1,16 +1,16 @@
 import React from "react";
 import {MoveRight} from "lucide-react";
 import {Link} from "@tanstack/react-router";
+import {UserUpdateType} from "@/client/rpc/types";
 import {zeroPad} from "@/shared/utils/formatting/number";
 import {MediaType, UpdateType} from "@/shared/utils/enums";
-import {UserUpdateType} from "@/client/rpc/types";
 import {toActivityDisplayValue} from "@/shared/utils/media/activity";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 
 
 interface PayloadProps {
-    update: UserUpdateType;
     username?: string | null;
+    update: Pick<UserUpdateType, "payload" | "mediaType" | "updateType">;
 }
 
 

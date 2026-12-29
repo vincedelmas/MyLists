@@ -1,23 +1,23 @@
 import {useState} from "react";
+import {orpc} from "@/client/rpc/client";
 import {cn} from "@/client/utils/classnames";
 import {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
+import type {RouterOutputs} from "@/client/rpc/types";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useDebounce} from "@/client/hooks/use-debounce";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {orpc} from "@/client/rpc/client";
-import type {RouterOutputs} from "@/client/rpc/types";
-import {skipToken, useQuery, useSuspenseQuery} from "@tanstack/react-query";
-import {displayContainerError} from "@/client/utils/error-display";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {EmptyState} from "@/client/components/general/EmptyState";
+import {displayContainerError} from "@/client/utils/error-display";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
-import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {Leaderboard} from "@/client/components/mini-games/Leaderboard";
 import {LockedContent} from "@/client/components/general/LockedContent";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {skipToken, useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {CountdownTimer} from "@/client/components/mini-games/CountdownTimer";
+import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {useMoviedleGuessMutation} from "@/client/rpc/mutations/mediadle.mutations";
 import {Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxStatus} from "@/client/components/ui/combobox";
@@ -58,7 +58,9 @@ function MediadlePage() {
 
     const isSearching = search.trim() !== debouncedSearch.trim() || isFetching;
     const availableSuggestions = isSearching || error ? [] : suggestions;
-    const coverSrc = mediadleData.result?.nonPixelatedCover ?? `data:image/png;base64,${mediadleData.pixelatedCover}`;
+
+    const coverSrc = mediadleData.result?.nonPixelatedCover
+        ?? (mediadleData.pixelatedCover ? `data:image/png;base64,${mediadleData.pixelatedCover}` : "");
 
     const handleMutation = (guessValue: string) => {
         if (pending) return;
@@ -323,11 +325,7 @@ interface UserStatsProps {
 
 
 function UserStats({ userData, isAnonymous }: UserStatsProps) {
-    const attemptsData = userData?.stats?.attempts ?? [];
-    const frequencyMap = attemptsData.reduce<Record<number, number>>((acc, curr) => {
-        acc[curr.attempts] = (acc[curr.attempts] || 0) + 1;
-        return acc;
-    }, {});
+    const frequencyMap = userData?.stats?.attemptCounts ?? {};
 
     const frequencies = Object.values(frequencyMap);
     const maxFreq = frequencies.length > 0 ? Math.max(...frequencies) : 0;

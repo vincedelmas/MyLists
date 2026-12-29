@@ -94,8 +94,8 @@ export const settingsRouter = {
         }),
 
     getProfileCustom: authedProcedure.handler(({ context: { currentUser } }) => {
-        const previews = profileReads.resolveHighlightedMedia(currentUser.id);
         const settings = profileReads.getHighlightedMediaSettings(currentUser.id);
+        const previews = profileReads.resolveCuratedMediaPreviews(currentUser.id, settings);
         const showContinue = profileReads.getContinueVisibility(currentUser.id);
         const showMediaOfYear = profileReads.getMediaOfYearVisibility(currentUser.id);
 

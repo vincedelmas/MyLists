@@ -23,9 +23,26 @@ export type MediaFilterSearchSource =
 
 
 export type MediaListData<TList> = {
-    items: (Omit<TList, "id" | "addedAt" | "lastUpdated" | "total" | "releaseNotificationsEnabled" | "platform"> & {
+    items: (Omit<
+        TList,
+        | "id"
+        | "total"
+        | "addedAt"
+        | "duration"
+        | "platform"
+        | "lastUpdated"
+        | "customCover"
+        | "customTitle"
+        | "customPages"
+        | "epsPerSeason"
+        | "hltbMainTime"
+        | "customLanguage"
+        | "customPublisher"
+        | "customReleaseDate"
+        | "releaseNotificationsEnabled"
+    > & {
         pages?: number;
-        common: boolean;
+        common?: boolean;
         mediaName: string;
         imageCover: string;
         chapters?: number | null;

@@ -317,19 +317,29 @@ export const getProfileShowcase = (userId: number, pinnedCodeNames: string[] = [
     const allItems = getUserAchievements(userId);
     const perfectCategories = computePerfectCategories(allItems);
 
-    const unlockedItems: ProfileAchievementItem[] = allItems
-        .filter((item): item is UserAchievementItem & { completedAt: string } => item.completed && item.completedAt !== null)
-        .map(({ target: _target, sortOrder: _sortOrder, count: _count, progress: _progress, completed: _completed, ...item }) => item);
+    const unlockedItems = allItems
+        .filter((item): item is UserAchievementItem & { completedAt: string } => item.completed && item.completedAt !== null);
+
+    const toShowcaseItem = (props: UserAchievementItem & { completedAt: string }): ProfileAchievementItem => {
+        const {
+            count: _c, target: _t, sortOrder: _so, progress: _p, completed: _co, mediaType: _mt, secret: _s, completedAt: _coa,
+            ...item
+        } = props;
+
+        return item;
+    }
 
     const unlockedByCode = new Map(unlockedItems.map((item) => [item.codeName, item]));
     const pinnedItems = pinnedCodeNames
         .map((code) => unlockedByCode.get(code))
         .filter((item): item is NonNullable<typeof item> => item !== undefined)
-        .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
+        .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS)
+        .map(toShowcaseItem);
 
     const rarestItems = [...unlockedItems]
         .sort((a, b) => getRaritySortValue(a.rarity) - getRaritySortValue(b.rarity) || b.completedAt.localeCompare(a.completedAt))
-        .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS);
+        .slice(0, PROFILE_MAX_PINNED_ACHIEVEMENTS)
+        .map(toShowcaseItem);
 
     return {
         perfectCategories,

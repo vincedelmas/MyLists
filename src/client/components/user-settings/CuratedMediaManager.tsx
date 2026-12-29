@@ -1,21 +1,21 @@
 import {useQuery} from "@tanstack/react-query";
-import {toItemKey} from "@/shared/utils/media/item-key";
-import {ArrowDown, ArrowUp, Trash2} from "lucide-react";
 import {Button} from "@/client/components/ui/button";
+import {toItemKey} from "@/shared/utils/media/item-key";
 import {useDebounce} from "@/client/hooks/use-debounce";
+import {ArrowDown, ArrowUp, Trash2} from "lucide-react";
 import {useFieldArray, useFormContext} from "react-hook-form";
-import {Dispatch, SetStateAction, useId, useState} from "react";
 import {ButtonGroup} from "@/client/components/ui/button-group";
-import {SearchSelect} from "@/client/components/general/SearchSelect";
 import {profileCustomSearchOptions} from "@/client/rpc/queries";
+import {Dispatch, SetStateAction, useId, useState} from "react";
+import {SearchSelect} from "@/client/components/general/SearchSelect";
 import {Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet} from "@/client/components/ui/field";
-import {HighlightedMediaRef, HighlightedMediaResolvedItem, HighlightedMediaSettings, HighlightedMediaTab, PROFILE_MAX_HIGHLIGHTED_MEDIA} from "@/shared/types/profile-custom.types";
+import {HighlightedMediaPreview, HighlightedMediaRef, HighlightedMediaSettings, HighlightedMediaTab, PROFILE_MAX_HIGHLIGHTED_MEDIA} from "@/shared/types/profile-custom.types";
 
 
 interface CuratedMediaManagerProps {
     activeTab: HighlightedMediaTab;
-    previewCache: Record<string, HighlightedMediaResolvedItem>;
-    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaResolvedItem>>>;
+    previewCache: Record<string, HighlightedMediaPreview>;
+    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaPreview>>>;
 }
 
 
@@ -30,7 +30,7 @@ export const CuratedMediaManager = ({ activeTab, previewCache, setPreviewCache }
     const selectedKeys = new Set(fields.map((f) => toItemKey(f)));
     const { data: searchResults, isFetching, error } = useQuery(profileCustomSearchOptions(activeTab, debouncedSearch));
 
-    const handleAddItem = (item: HighlightedMediaResolvedItem) => {
+    const handleAddItem = (item: HighlightedMediaPreview) => {
         if (selectedKeys.has(toItemKey(item)) || fields.length >= PROFILE_MAX_HIGHLIGHTED_MEDIA) {
             return;
         }
@@ -135,7 +135,7 @@ interface CuratedItemRowProps {
     total: number;
     item: HighlightedMediaRef;
     onRemove: (idx: number) => void;
-    preview?: HighlightedMediaResolvedItem;
+    preview?: HighlightedMediaPreview;
     onMove: (idxA: number, idxB: number) => void;
 }
 

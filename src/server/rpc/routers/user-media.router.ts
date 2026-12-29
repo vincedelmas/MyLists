@@ -1,7 +1,7 @@
-import {MediaType, TagAction} from "@/shared/utils/enums";
 import {decideProfile, toActor} from "@/server/authorization";
 import * as accountReads from "@/server/domain/account/account.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import {MediaType, TagAction, UpdateType} from "@/shared/utils/enums";
 import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
@@ -10,6 +10,7 @@ import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.s
 import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
 import {ActivityCorrectionRequired} from "@/server/domain/tracking/monthly-activity.mutations";
 import {mediaCoverUpdateSchema, mediaTypeMediaIdSchema, mediaTypeSchema} from "@/shared/schemas/common.schema";
+import {authedProcedure, mediaPublicProcedure, mediaReadProcedure, mediaWriteProcedure} from "@/server/rpc/procedures";
 import {
     addMediaToListSchema,
     deleteUserUpdatesSchema,
@@ -18,12 +19,6 @@ import {
     updateUserMediaNotificationsSchema,
     updateUserMediaSchema,
 } from "@/shared/schemas/user-media.schema";
-import {
-    authedProcedure,
-    mediaPublicProcedure,
-    mediaReadProcedure,
-    mediaWriteProcedure,
-} from "@/server/rpc/procedures";
 
 
 export const userMediaRouter = {
@@ -51,28 +46,59 @@ export const userMediaRouter = {
         .input(updateUserMediaSchema)
         .handler(async ({ input, context: { currentUser } }) => {
             try {
-                const saved = mediaTrackingService.updateUserMedia({ ...input, userId: currentUser.id });
+                const {
+                    userMedia: rawUserMedia,
+                    activityCorrection,
+                    statusChanged,
+                    historyChanged
+                } = mediaTrackingService.updateUserMedia({ ...input, userId: currentUser.id });
 
-                const seasons = input.mediaType === MediaType.SERIES || input.mediaType === MediaType.ANIME
+                const seasonsChanged = input.payload.type === UpdateType.RATING
+                    || input.payload.type === UpdateType.REDO
+                    || input.payload.type === UpdateType.STATUS;
+
+                const seasons = seasonsChanged && (input.mediaType === MediaType.SERIES || input.mediaType === MediaType.ANIME)
                     ? getMediaModule(input.mediaType).reads.getUserSeasons(currentUser.id, input.mediaId)
                     : undefined;
 
                 const unlockedAchievements = await achievementService.evaluateEvent(currentUser.id, {
+                    statusChanged,
                     type: "media-updated",
                     mediaId: input.mediaId,
                     mediaType: input.mediaType,
+                    status: rawUserMedia.status,
                     updateType: input.payload.type,
-                    status: saved.userMedia.status,
                     loggedAt: "loggedAt" in input.payload ? input.payload.loggedAt : undefined,
-                    statusChanged: saved.statusChanged,
                 });
+
+                const {
+                    id: _i, userId: _u, mediaId: _m, addedAt: _a, lastUpdated: _l, customCover: _c, releaseNotificationsEnabled: _n,
+                    comment,
+                    ...mutableUserMedia
+                } = rawUserMedia;
+
+                const userMedia = input.payload.type === UpdateType.COMMENT
+                    ? { ...mutableUserMedia, comment }
+                    : mutableUserMedia;
 
                 return {
                     kind: "saved" as const,
-                    ...saved,
+                    userMedia,
+                    activityCorrection: activityCorrection
+                        ? {
+                            keptHistory: activityCorrection.keptHistory,
+                            changes: activityCorrection.changes.map(({ monthBucket, progressRemoved, redoRemoved }) => ({
+                                monthBucket,
+                                redoRemoved,
+                                progressRemoved,
+                            })),
+                        }
+                        : null,
                     seasons,
                     unlockedAchievements,
-                    history: updateHistoryReads.getUserMediaHistory(currentUser.id, input.mediaType, input.mediaId),
+                    history: historyChanged
+                        ? updateHistoryReads.getUserMediaHistory(currentUser.id, input.mediaType, input.mediaId)
+                        : undefined,
                 };
             }
             catch (error) {

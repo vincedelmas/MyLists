@@ -136,15 +136,21 @@ export const getUserStatsWithAttempts = (userId: number) => {
     const stats = getUserStats(userId);
     if (!stats) return null;
 
-    const attempts = getDbClient()
+    const { id: _id, ...publicStats } = stats;
+
+    const rows = getDbClient()
         .select({
+            count: count(),
             attempts: userMediadleProgress.attempts,
-            completionTime: sql<string>`strftime('%d-%m-%Y', ${userMediadleProgress.completionTime})`,
-        })
-        .from(userMediadleProgress)
+        }).from(userMediadleProgress)
         .where(and(eq(userMediadleProgress.userId, userId), isNotNull(userMediadleProgress.completionTime)))
-        .orderBy(userMediadleProgress.completionTime)
+        .groupBy(userMediadleProgress.attempts)
         .all();
 
-    return { ...stats, attempts };
+    const attemptCounts: Record<number, number> = {};
+    for (const row of rows) {
+        attemptCounts[row.attempts] = row.count;
+    }
+
+    return { ...publicStats, attemptCounts };
 };

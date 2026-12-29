@@ -228,12 +228,12 @@ const transformMoviesTrends = (
     rawData: TmdbTrendingMoviesResponse,
     identity: { mediaType: typeof MediaType.MOVIES; coverDirectory: CoverType },
 ): TrendsMedia[] => {
-    return (rawData?.results ?? []).slice(0, 18).map((result) => ({
+    return (rawData?.results ?? []).slice(0, 18).map((result, idx) => ({
         apiId: result.id,
-        overview: result?.overview,
         displayName: result?.title,
         mediaType: identity.mediaType,
         releaseDate: result?.release_date,
+        ...(idx === 0 ? { overview: result?.overview } : {}),
         posterPath: result?.poster_path ? `${IMAGE_BASE_URL}${result.poster_path}` : getImageUrl(identity.coverDirectory),
     }));
 };
@@ -243,15 +243,15 @@ const transformTvTrends = (
     rawData: TmdbTrendingTvResponse,
     identities: TmdbMediaIdentities,
 ): TrendsMedia[] => {
-    return (rawData?.results ?? []).slice(0, 18).map((result) => {
+    return (rawData?.results ?? []).slice(0, 18).map((result, idx) => {
         const identity = identities[classifyTmdbTvMediaType(result)];
 
         return {
             apiId: result.id,
             displayName: result?.name,
-            overview: result?.overview,
             mediaType: identity.mediaType,
             releaseDate: result?.first_air_date,
+            ...(idx === 0 ? { overview: result?.overview } : {}),
             posterPath: result?.poster_path ? `${IMAGE_BASE_URL}${result.poster_path}` : getImageUrl(identity.coverDirectory),
         };
     });

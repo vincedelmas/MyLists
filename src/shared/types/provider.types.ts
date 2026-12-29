@@ -22,7 +22,7 @@ export interface ProviderSearchResult {
 
 export interface TrendsMedia {
     apiId: number;
-    overview: string;
+    overview?: string;
     posterPath: string;
     displayName: string;
     mediaType: MediaType;

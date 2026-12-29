@@ -112,10 +112,10 @@ function ProfileOnboarding() {
                                     showContinue={true}
                                     inProgressMedia={[]}
                                     showMediaOfYear={false}
+                                    profilePins={{ items: [] }}
                                     perMedia={apiData.perMediaSummary}
                                     globalStats={apiData.mediaGlobalSummary}
                                     ratingSystem={apiData.userData.ratingSystem}
-                                    profilePins={{ items: [], activeMediaTypes: [] }}
                                     highlightedMedia={apiData.highlightedMedia.overview}
                                 />
                             </TabsContent>

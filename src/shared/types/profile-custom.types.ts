@@ -36,9 +36,13 @@ export type ProfileCustomSettingsByKey = {
 export const PROFILE_MAX_PINNED_ACHIEVEMENTS = 6;
 
 
-export interface HighlightedMediaResolvedItem extends HighlightedMediaRef {
+export interface HighlightedMediaPreview extends HighlightedMediaRef {
     mediaName: string;
     mediaCover: string;
+}
+
+
+export interface HighlightedMediaResolvedItem extends HighlightedMediaPreview {
     releaseDate: string | null;
 }
 

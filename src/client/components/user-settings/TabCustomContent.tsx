@@ -1,19 +1,19 @@
 import {EyeOff, ListOrdered, Shuffle} from "lucide-react";
-import {type Dispatch, type SetStateAction, useId} from "react";
 import {RadioGroup} from "@/client/components/ui/radio-group";
+import {type Dispatch, type SetStateAction, useId} from "react";
 import {Controller, useFormContext, useWatch} from "react-hook-form";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {RadioOptionCard} from "@/client/components/forms/RadioOptionCard";
 import {CuratedMediaManager} from "@/client/components/user-settings/CuratedMediaManager";
 import {Field, FieldError, FieldGroup, FieldLegend, FieldSet} from "@/client/components/ui/field";
-import type {HighlightedMediaResolvedItem, HighlightedMediaSettings, HighlightedMediaTab} from "@/shared/types/profile-custom.types";
+import type {HighlightedMediaPreview, HighlightedMediaSettings, HighlightedMediaTab} from "@/shared/types/profile-custom.types";
 
 
 interface TabCustomContentProps {
     disabled?: boolean;
     activeTab: HighlightedMediaTab;
-    previewCache: Record<string, HighlightedMediaResolvedItem>;
-    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaResolvedItem>>>;
+    previewCache: Record<string, HighlightedMediaPreview>;
+    setPreviewCache: Dispatch<SetStateAction<Record<string, HighlightedMediaPreview>>>;
 }
 
 

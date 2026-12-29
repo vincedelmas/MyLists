@@ -65,7 +65,7 @@ export const UserUpdates = ({ username, updates }: UserUpdatesProps) => {
 };
 
 
-export const FollowsUpdates = ({ updates }: Pick<UserUpdatesProps, "updates">) => {
+export const FollowsUpdates = ({ updates }: { updates: (Omit<UserUpdateType, "userId"> & { username?: string | null })[] }) => {
     return (
         <Card className={cn("h-120", updates.length === 0 && "h-fit")}>
             <CardHeader>

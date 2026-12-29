@@ -74,7 +74,7 @@ describe("canonical dynamic list access", () => {
         owner.privacy = PrivacyType.PRIVATE;
         view.profilePosition = null;
         await expect(call(dynamicListsRouter.get, { id: 30 }, { context: browserContext() })).resolves.toMatchObject({
-            view, isOwner: true, owner: { username: "view-owner" },
+            view: { id: view.id, spec: view.spec, profilePosition: null }, isOwner: true, owner: { username: "view-owner" },
         });
         expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, { page: 1, filters: undefined, viewerId: 10 });
     });
@@ -133,7 +133,7 @@ describe("canonical dynamic list access", () => {
     it.each([null, 1])("lets anonymous visitors read a public view with pin position %s from the owner's lists", async profilePosition => {
         view.profilePosition = profilePosition;
         await expect(call(dynamicListsRouter.get, { id: 30, page: 2 }, { context: browserContext() })).resolves.toMatchObject({
-            view, isOwner: false, owner: { username: "view-owner" },
+            view: { id: view.id, spec: view.spec, profilePosition }, isOwner: false, owner: { username: "view-owner" },
         });
         expect(mocks.getView).toHaveBeenCalledWith(10, 30);
         expect(mocks.getResults).toHaveBeenCalledWith(10, view.spec, { page: 2, filters: undefined, viewerId: undefined });
@@ -174,7 +174,9 @@ describe("canonical dynamic list access", () => {
         view.profilePosition = null;
         owner.privacy = PrivacyType.PRIVATE;
         sessionUser = { id: 20, role: RoleType.ADMIN };
-        await expect(call(dynamicListsRouter.get, { id: 30 }, { context: browserContext() })).resolves.toMatchObject({ isOwner: false, view });
+        await expect(call(dynamicListsRouter.get, { id: 30 }, { context: browserContext() })).resolves.toMatchObject({
+            isOwner: false, view: { id: view.id, spec: view.spec, profilePosition: null },
+        });
     });
 
     it("rejects a forged owner without querying any saved view", async () => {

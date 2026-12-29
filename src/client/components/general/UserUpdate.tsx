@@ -1,7 +1,7 @@
 import {Trash} from "lucide-react";
 import {Link} from "@tanstack/react-router";
-import {requestConfirm} from "@/client/hooks/use-confirm";
 import {UserUpdateType} from "@/client/rpc/types";
+import {requestConfirm} from "@/client/hooks/use-confirm";
 import {Payload} from "@/client/components/general/Payload";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
@@ -11,10 +11,10 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 interface UserUpdateProps {
     canDelete: boolean;
     isPending?: boolean;
-    update: UserUpdateType;
     username?: string | null;
     mediaIdBeingDeleted?: number;
     onDelete?: (updateId: number) => void;
+    update: Omit<UserUpdateType, "userId">;
 }
 
 

@@ -44,26 +44,26 @@ export const ProfilePinnedItems = ({ pins, isCurrent }: ProfilePinnedItemsProps)
             </div>
             <div className="grid grid-cols-2 gap-2">
                 {pins.items.map(item => {
-                    const title = item.kind === "dynamic" ? item.view.spec.title : item.collection.title;
-                    const count = item.kind === "dynamic" ? item.preview.total : item.collection.itemsCount;
                     const Icon = item.kind === "dynamic" ? Layers3 : LibraryBig;
+                    const count = item.kind === "dynamic" ? item.total : item.itemsCount;
+
                     const target = item.kind === "dynamic"
-                        ? { to: "/lists/dynamic/$listId" as const, params: { listId: item.view.id } }
-                        : { to: "/lists/collections/$collectionId" as const, params: { collectionId: item.collection.id } };
+                        ? { to: "/lists/dynamic/$listId" as const, params: { listId: item.id } }
+                        : { to: "/lists/collections/$collectionId" as const, params: { collectionId: item.id } };
 
                     return (
-                        <article key={`${item.kind}:${item.kind === "dynamic" ? item.view.id : item.collection.id}`} className="min-w-0">
+                        <article key={`${item.kind}:${item.id}`} className="min-w-0">
                             <Link
                                 {...target}
-                                title={title}
-                                aria-label={title}
+                                title={item.title}
+                                aria-label={item.title}
                                 className={cn(navigationCardClassName, "flex min-w-0 flex-col gap-1 rounded-lg border border-border/70 " +
                                     "p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
                             >
                                 <div className="flex min-w-0 items-center gap-2">
                                     <Icon className="size-3.5 shrink-0 text-brand" aria-hidden="true"/>
                                     <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
-                                        {title}
+                                        {item.title}
                                     </h3>
                                     <NavigationArrow className="size-3"/>
                                 </div>
@@ -77,12 +77,12 @@ export const ProfilePinnedItems = ({ pins, isCurrent }: ProfilePinnedItemsProps)
                                     </span>
                                     {item.kind === "collection" &&
                                         <span
+                                            title={`${item.privacy} collection`}
                                             className="ml-auto shrink-0" role="img"
-                                            title={`${item.collection.privacy} collection`}
-                                            aria-label={`${item.collection.privacy} collection`}
+                                            aria-label={`${item.privacy} collection`}
                                         >
                                             <PrivacyIcon
-                                                type={item.collection.privacy}
+                                                type={item.privacy}
                                             />
                                         </span>
                                     }

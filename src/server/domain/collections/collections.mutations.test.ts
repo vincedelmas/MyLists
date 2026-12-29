@@ -71,9 +71,10 @@ describe("collection media references", () => {
         });
         expect(collectionReads.getById(collectionId)).toMatchObject({ itemsCount: 6 });
         expect(collectionReads.getById(collectionId)!.mediaTypes).toEqual(expect.arrayContaining(types));
-        for (const mode of ["read", "edit"] as const) {
-            const result = collectionReads.getDetails(collectionId, mode, actor);
-            expect(result.total).toBe(6);
+        const readResult = collectionReads.getDetails(collectionId, "read", actor);
+        const editResult = collectionReads.getEditDetails(collectionId, actor);
+        expect(readResult.total).toBe(6);
+        for (const result of [readResult, editResult]) {
             expect(result.items.map(item => [item.mediaType, item.mediaId, item.annotation])).toEqual(
                 types.map(type => [type, 1, `Original ${type}`]),
             );

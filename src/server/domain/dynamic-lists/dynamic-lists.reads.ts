@@ -91,10 +91,7 @@ type DynamicListListItem = MediaListDataByType[MediaType]["items"][number];
 
 
 type DynamicListItem = DynamicListListItem & {
-    title: string;
     mediaType: MediaType;
-    releaseDate: string | null;
-    providerRating: number | null;
 };
 
 
@@ -149,7 +146,7 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
     const direction = sort.direction === "asc" ? sql`ASC` : sql`DESC`;
 
     let total = 0;
-    let rows: { mediaType: MediaType; mediaId: number; title: string; imageCover: string; releaseDate: string | null }[] = [];
+    let rows: { mediaType: MediaType; mediaId: number }[] = [];
 
     if (activeSources.length > 0) {
         const union = sql.join(activeSources.map(source => sql`
@@ -162,10 +159,8 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
             FROM (${sql.join(activeSources.map(source => sql`SELECT COUNT(*) AS "total" ${source.from}`), sql` UNION ALL `)})
         `);
 
-        // Preserve nullable response fields; each media's list projection fills the applicable values.
-        rows = db.all<{ mediaType: MediaType; mediaId: number; title: string; imageCover: string; releaseDate: string | null }>(sql`
-            SELECT "mediaType", "mediaId", "title", "imageCover", "releaseDate",
-                NULL AS "redo", NULL AS "pages", NULL AS "chapters", NULL AS "playtime"
+        rows = db.all<{ mediaType: MediaType; mediaId: number }>(sql`
+            SELECT "mediaType", "mediaId"
             FROM (${union})
             ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC
             LIMIT ${perPage} OFFSET ${(page - 1) * perPage}`);
@@ -176,9 +171,9 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
         total,
         perPage,
         items: rows,
-        sorting: sortKey ?? ("default" as const),
         mediaTypes: availableMediaTypes,
         pages: Math.ceil(total / perPage),
+        sorting: sortKey ?? ("default" as const),
     };
 };
 
@@ -218,7 +213,7 @@ export const getResults = (userId: number, spec: DynamicListSpec, options: Dynam
     const results = getDynamicListResultPage(userId, spec, options);
 
     const rows = results.items;
-    const listItems = new Map<string, DynamicListListItem & { providerRating: number | null }>();
+    const listItems = new Map<string, DynamicListItem>();
 
     for (const mediaType of new Set(rows.map(row => row.mediaType))) {
         const definition = getServerMediaDefinition(mediaType);
@@ -227,29 +222,23 @@ export const getResults = (userId: number, spec: DynamicListSpec, options: Dynam
         const mediaIds = rows.filter(row => row.mediaType === mediaType).map(row => row.mediaId);
 
         // Reuse each media's list projection so progress and rating presentation stay identical
-        const selected = db.select({
-            ...getMediaListSelection(definition.persistence),
-            providerRating: sql<number | null>`${definition.persistence.sortColumns.providerRating ?? sql`NULL`}`,
-        }).from(listTable)
+        const selected = db.select(getMediaListSelection(definition.persistence))
+            .from(listTable)
             .innerJoin(user, eq(listTable.userId, user.id))
             .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
             .where(and(eq(listTable.userId, userId), inArray(listTable.mediaId, mediaIds)))
             .all();
 
-        for (const item of selected) {
-            const listItem = { ...item, common: false } as DynamicListListItem & { providerRating: number | null };
-            listItems.set(`${mediaType}-${item.mediaId}`, listItem);
+        for (const { customCover, ...item } of selected) {
+            listItems.set(`${mediaType}-${item.mediaId}`, {
+                ...item,
+                mediaType,
+                imageCover: getImageUrl(definition.identity.coverDirectory, customCover ?? item.imageCover),
+            } as DynamicListItem);
         }
     }
 
-    const items: DynamicListItem[] = rows.map(row => {
-        const item = listItems.get(`${row.mediaType}-${row.mediaId}`)!;
-        return {
-            ...row,
-            ...item,
-            imageCover: getImageUrl(getServerMediaDefinition(row.mediaType).identity.coverDirectory, item.customCover ?? item.imageCover),
-        };
-    });
+    const items: DynamicListItem[] = rows.map(row => listItems.get(`${row.mediaType}-${row.mediaId}`)!);
 
     return { ...results, items };
 };

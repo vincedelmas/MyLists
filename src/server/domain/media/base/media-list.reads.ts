@@ -1,12 +1,12 @@
 import {user} from "@/server/database/schema";
 import type {InferSelectModel} from "drizzle-orm";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
 import {and, asc, count, eq, inArray, notInArray, sql} from "drizzle-orm";
 import {resolvePagination, resolveSorting} from "@/server/database/pagination";
-import type {BrowseFilterOptions, MediaListData} from "@/shared/types/media-list.types";
 import {createMediaSortOrder} from "@/server/domain/media/base/media-sorting.reads";
+import type {BrowseFilterOptions, MediaListData} from "@/shared/types/media-list.types";
 import {getMediaDefinition, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
 import type {AnyMediaPersistenceDefinition, AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import {
@@ -22,8 +22,9 @@ export const getMediaListSelection = <TPersistenceDef extends AnyMediaPersistenc
     const { listQuery } = definition;
 
     const {
-        id: _id, addedAt: _addedAt, lastUpdated: _lastUpdated, total: _total, releaseNotificationsEnabled: _notifications,
-        platform: _platform, epsPerSeason: _seasons, ...selection
+        id: _id, addedAt: _aa, lastUpdated: _lu, total: _t, releaseNotificationsEnabled: _rne, platform: _p, epsPerSeason: _s,
+        duration: _dn, hltbMainTime: _hmt, customTitle: _ct, customPages: _cp, customLanguage: _cl, customPublisher: _cpu,
+        customReleaseDate: _crd, ...selection
     } = listQuery.selection;
 
     return {
@@ -156,10 +157,10 @@ export const createMediaListReads = <TDef extends AnyServerMediaDefinition>(serv
                 commonIdsSet = new Set(commonMediaIdsResult.map(m => m.mediaId));
             }
 
-            const processedResults = results.map(item => ({
+            const processedResults = results.map(({ customCover, ...item }) => ({
                 ...item,
                 common: commonIdsSet.has(item.mediaId),
-                imageCover: item.customCover ?? item.imageCover,
+                imageCover: customCover ?? item.imageCover,
             }));
 
             return {

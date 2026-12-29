@@ -2,18 +2,18 @@ import {getThemeColor} from "@/client/utils/theme";
 import {RatingSystemType} from "@/shared/utils/enums";
 import {formatAvgRating} from "@/client/utils/ratings";
 import {EmptyState} from "@/client/components/general/EmptyState";
-import type {MediaOfYearGroup} from "@/shared/types/media-of-year.types";
-import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {ContinuePreview} from "@/client/components/continue/ContinuePreview";
-import {ResolvedHighlightedMediaTabConfig} from "@/shared/types/profile-custom.types";
+import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {ProfilePinnedItems} from "@/client/components/lists/ProfilePinnedItems";
-import {ChartNoAxesColumn, Clock, ClockAlert, LibraryBig, Star} from "lucide-react";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {HighlightedMedia} from "@/client/components/user-profile/HighlightedMedia";
 import {MediaOfYearStrip} from "@/client/components/media-of-year/MediaOfYearStrip";
+import {ChartNoAxesColumn, Clock, ClockAlert, LibraryBig, Star} from "lucide-react";
+import {ResolvedHighlightedMediaTabConfig} from "@/shared/types/profile-custom.types";
 import {DistributionContainer} from "@/client/components/general/DistributionContainer";
-import type {ContinueItem, MediaGlobalSummaryType, PerMediaSummaryType, ProfilePinsData} from "@/client/rpc/types";
+import type {MediaOfYearCardItem} from "@/client/components/media-of-year/MediaOfYearCard";
 import {SegmentedDistributionBar} from "@/client/components/general/SegmentedDistributionBar";
+import type {ContinueItem, MediaGlobalSummaryType, PerMediaSummaryType, ProfilePinsData} from "@/client/rpc/types";
 
 
 interface OverviewTabProps {
@@ -26,8 +26,8 @@ interface OverviewTabProps {
     ratingSystem: RatingSystemType,
     inProgressMedia: ContinueItem[],
     globalStats: MediaGlobalSummaryType,
-    mediaOfYear: MediaOfYearGroup | null,
     highlightedMedia: ResolvedHighlightedMediaTabConfig,
+    mediaOfYear: { year: number; items: MediaOfYearCardItem[] } | null,
 }
 
 

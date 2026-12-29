@@ -39,7 +39,7 @@ vi.mock("@/server/authorization/authorization.service", () => ({
     decideProfile: mocks.decideProfile,
 }));
 vi.mock("@/server/domain/collections/collections.reads", () => ({
-    getUserCollections: mocks.getCollections,
+    getPinnedCollections: mocks.getCollections,
 }));
 vi.mock("@/server/domain/profile/profile-pins.mutations", () => ({ set: mocks.setPin }));
 vi.mock("@/server/domain/dynamic-lists/dynamic-lists.reads", () => ({
@@ -65,26 +65,27 @@ beforeEach(() => {
 describe("profile pins endpoints", () => {
     it("loads pins for an existing username containing spaces and emoji", async () => {
         await expect(call(profileRouter.getPins, { username: "k 🍿" }, { context: { reqHeaders: new Headers() } })).resolves.toEqual({
-            activeMediaTypes: [MediaType.MOVIES],
             items: [],
         });
-        expect(mocks.getCollections).toHaveBeenCalledWith(10, { kind: "user", id: 20, role: RoleType.USER }, undefined, true);
+        expect(mocks.getCollections).toHaveBeenCalledWith(10, { kind: "user", id: 20, role: RoleType.USER });
         expect(mocks.getPinned).toHaveBeenCalledWith(10);
     });
 
     it("loads accessible pinned collections and dynamic counts for the authorized profile, in their shared order", async () => {
         const view = { id: 1, profilePosition: 3, spec: { version: 2, title: "Dynamic", mediaTypes: "all", filters: {}, sort: { field: "addedAt", direction: "asc" }, display: "grid" } };
-        const collection = { id: 2, title: "Public collection", privacy: PrivacyType.PUBLIC, profilePosition: 1, itemsCount: 2, previews: [] };
+        const collection = { id: 2, title: "Public collection", privacy: PrivacyType.PUBLIC, profilePosition: 1, itemsCount: 2 };
         const preview = { total: 3 };
         mocks.getCollections.mockReturnValue([collection]);
         mocks.getPinned.mockReturnValue([view]);
         mocks.getSummaries.mockReturnValue(new Map([[view.id, preview]]));
 
-        await expect(call(profileRouter.getPins, { username: "profile-owner" }, { context: { reqHeaders: new Headers() } })).resolves.toMatchObject({
-            activeMediaTypes: [MediaType.MOVIES],
-            items: [{ kind: "collection", position: 1, collection }, { kind: "dynamic", position: 3, view, preview }],
+        await expect(call(profileRouter.getPins, { username: "profile-owner" }, { context: { reqHeaders: new Headers() } })).resolves.toEqual({
+            items: [
+                { kind: "collection", id: 2, title: "Public collection", privacy: PrivacyType.PUBLIC, itemsCount: 2 },
+                { kind: "dynamic", id: 1, title: "Dynamic", total: 3 },
+            ],
         });
-        expect(mocks.getCollections).toHaveBeenCalledWith(10, { kind: "user", id: 20, role: RoleType.USER }, undefined, true);
+        expect(mocks.getCollections).toHaveBeenCalledWith(10, { kind: "user", id: 20, role: RoleType.USER });
         expect(mocks.getPinned).toHaveBeenCalledWith(10);
         expect(mocks.getSummaries).toHaveBeenCalledWith(10, [view], { includeCovers: false });
     });

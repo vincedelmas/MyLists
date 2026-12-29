@@ -145,8 +145,9 @@ const enrichWithPreviews = (rows: ReturnType<typeof getCollectionPage>, actor: A
 
     const mediaLookup = getMediaLookup(rows.flatMap(collection => collection.previewItems));
 
-    return rows.map(({ previewItems, ...collection }) => {
-        const policyCapabilities = collectionPolicy.capabilities(actor, collection);
+    return rows.map(row => {
+        const { ownerPrivacy, previewItems, viewCount: _vc, createdAt: _ca, updatedAt: _ua, ...collection } = row;
+        const policyCapabilities = collectionPolicy.capabilities(actor, { ...collection, ownerPrivacy });
 
         return {
             ...collection,
@@ -160,9 +161,7 @@ const enrichWithPreviews = (rows: ReturnType<typeof getCollectionPage>, actor: A
 
                 return {
                     mediaId: media.id,
-                    mediaName: media.name,
                     mediaType: item.mediaType,
-                    releaseDate: media.releaseDate,
                     mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, media.imageCover),
                 };
             }).filter((item): item is NonNullable<typeof item> => item !== null),
@@ -303,51 +302,71 @@ export const getPaginatedItems = (collectionId: number, mediaTypes: MediaType[],
 };
 
 
-export const getDetails = (collectionId: number, mode: "read" | "edit", actor: Actor, filters: MediaBrowseFilters = { page: 1 }) => {
+export const getDetails = (collectionId: number, mode: "read", actor: Actor, filters: MediaBrowseFilters = { page: 1 }) => {
     const collection = getAuthorized(collectionId, mode, actor);
 
     const viewerId = actor.kind === "user" ? actor.id : undefined;
     const isLiked = actor.kind === "user" ? findLiked(actor.id, collectionId) : null;
+
     const capabilities = getCollectionCapabilities(actor, collection);
-
-    if (mode === "read") {
-        const results = getPaginatedItems(collectionId, collection.mediaTypes, filters, viewerId);
-
-        return {
-            ...results,
-            collection,
-            capabilities,
-            isLiked: !!isLiked,
-        };
-    }
-
-    const items = getItems(collectionId);
-    const mediaMap = getMediaLookup(items, viewerId);
-
-    const detailedItems = items.map((item) => {
-        const media = mediaMap.get(toItemKey(item))!;
-
-        return {
-            mediaId: item.mediaId,
-            mediaName: media.name,
-            mediaType: item.mediaType,
-            orderIndex: item.orderIndex,
-            annotation: item.annotation,
-            inUserList: media.inUserList,
-            releaseDate: media.releaseDate,
-            mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, media.customCover ?? media.imageCover),
-        };
-    });
+    const results = getPaginatedItems(collectionId, collection.mediaTypes, filters, viewerId);
 
     return {
-        page: 1,
+        ...results,
         collection,
         capabilities,
         isLiked: !!isLiked,
-        total: items.length,
-        items: detailedItems,
-        pages: items.length > 0 ? 1 : 0,
-        perPage: Math.max(items.length, 1),
+    };
+};
+
+
+export const getEditDetails = (collectionId: number, actor: Actor) => {
+    const collection = getDbClient()
+        .select({
+            id: collections.id,
+            title: collections.title,
+            ownerPrivacy: user.privacy,
+            ownerId: collections.ownerId,
+            ordered: collections.ordered,
+            privacy: collections.privacy,
+            description: collections.description,
+        }).from(collections)
+        .innerJoin(user, eq(collections.ownerId, user.id))
+        .where(eq(collections.id, collectionId))
+        .get();
+
+    if (!collection) throw rpcErrors.NOT_FOUND();
+
+    const decision = decideCollection(actor, "edit", collection);
+    if (!decision.allowed) {
+        throw rpcErrors.PROFILE_ACCESS_DENIED({
+            data: { visibility: decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private" },
+        });
+    }
+
+    const items = getItems(collectionId);
+    const viewerId = actor.kind === "user" ? actor.id : undefined;
+
+    const mediaMap = getMediaLookup(items, viewerId);
+
+    return {
+        collection: {
+            title: collection.title,
+            ordered: collection.ordered,
+            privacy: collection.privacy,
+            description: collection.description,
+        },
+        items: items.map((item) => {
+            const media = mediaMap.get(toItemKey(item))!;
+
+            return {
+                mediaId: item.mediaId,
+                mediaName: media.name,
+                mediaType: item.mediaType,
+                annotation: item.annotation,
+                mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, media.customCover ?? media.imageCover),
+            };
+        }),
     };
 };
 
@@ -390,24 +409,21 @@ export const searchFilters = (search: CollectionFilterSearch, actor: Actor) => {
 };
 
 
-export const getUserCollections = (targetUserId: number, actor: Actor, mediaType?: MediaType, pinnedOnly = false) => {
-    const rows = getDbClient()
+export const getPinnedCollections = (targetUserId: number, actor: Actor) => {
+    return getDbClient()
         .select({
-            ...collectionSelection,
-            previewItems: previewItemsSelection,
-        })
-        .from(collections)
-        .innerJoin(user, eq(collections.ownerId, user.id))
+            id: collections.id,
+            title: collections.title,
+            privacy: collections.privacy,
+            itemsCount: collectionSelection.itemsCount,
+            profilePosition: collections.profilePosition,
+        }).from(collections)
         .where(and(
             eq(collections.ownerId, targetUserId),
-            mediaType ? collectionContainsMediaType(mediaType) : undefined,
-            pinnedOnly ? isNotNull(collections.profilePosition) : undefined,
+            isNotNull(collections.profilePosition),
             profileCollectionVisibilityCondition(actor, targetUserId),
-        ))
-        .orderBy(desc(collections.likeCount))
+        )).orderBy(asc(collections.profilePosition))
         .all();
-
-    return enrichWithPreviews(rows, actor);
 };
 
 
@@ -486,7 +502,8 @@ export const getPublicCollections = (params: CommunitySearch, actor: Actor) => {
     });
 
     return {
-        ...paginated,
+        total: paginated.total,
+        pages: paginated.pages,
         items: enrichWithPreviews(paginated.items, actor),
     };
 };

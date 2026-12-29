@@ -6,34 +6,24 @@ import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as profilePinReads from "@/server/domain/profile/profile-pins.reads";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import * as accountMutations from "@/server/domain/account/account.mutations";
-import * as achievementReads from "@/server/domain/achievements/achievements.reads";
+import {getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
+import * as achievementReads from "@/server/domain/achievements/achievements.reads";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
 import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
 import * as profilePinMutations from "@/server/domain/profile/profile-pins.mutations";
 import {simpleSearchSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
-import {getActiveMediaTypes, getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
-import {
-    authedProcedure,
-    profileAuthMiddleware,
-    profilePreviewMiddleware,
-    publicAuthProcedure,
-    publicProcedure,
-} from "@/server/rpc/procedures";
+import {authedProcedure, profileAuthMiddleware, profilePreviewMiddleware, publicAuthProcedure, publicProcedure} from "@/server/rpc/procedures";
 
 
-const getPaginatedSocialList = (
-    kind: "followers" | "follows",
-    currentUserId: number | undefined,
-    userId: number,
-    requestedPage?: number,
-) => {
+const getPaginatedSocialList = (kind: "followers" | "follows", currentUserId: number | undefined, userId: number, requestedPage?: number) => {
     const counts = socialReads.getFollowCount(userId);
     const totalItems = kind === "followers" ? counts.followersCount : counts.followsCount;
 
     const perPage = 24;
     const totalPages = Math.ceil(totalItems / perPage);
+
     const page = Math.min(requestedPage ?? 1, Math.max(1, totalPages));
     const offset = (page - 1) * perPage;
 
@@ -64,11 +54,12 @@ export const profileRouter = {
                     privacy: targetUser.privacy,
                     createdAt: targetUser.createdAt,
                     backgroundImage: targetUser.backgroundImage,
-                    userMediaSettings: getPublishedMediaSettings(targetUser.userMediaSettings).map(({ timeSpent, active, mediaType }) => ({
-                        active,
-                        mediaType,
-                        timeSpent,
-                    })),
+                    userMediaSettings: getPublishedMediaSettings(targetUser.userMediaSettings)
+                        .map(({ timeSpent, active, mediaType }) => ({
+                            active,
+                            mediaType,
+                            timeSpent,
+                        })),
                 },
                 social: {
                     followsCount,
@@ -98,31 +89,34 @@ export const profileRouter = {
             const { followsCount } = socialReads.getFollowCount(targetUserId);
             const userFollows = socialReads.getUserFollows(undefined, targetUserId);
             const followsUpdates = updateHistoryReads.getFollowsUpdates(targetUserId, toActor(currentUser));
-            const highlightedMedia = profileReads.resolveHighlightedMedia(targetUserId);
-            const showContinue = profileReads.getContinueVisibility(targetUserId);
-            const mediaOfYear = showMediaOfYear ? mediaOfYearReads.getLatestYearForProfile(targetUserId) : null;
-            const pinnedAchievements = profileReads.getPinnedAchievements(targetUserId);
 
+            const showContinue = profileReads.getContinueVisibility(targetUserId);
+            const highlightedMedia = profileReads.resolveHighlightedMedia(targetUserId);
+
+            const pinnedAchievements = profileReads.getPinnedAchievements(targetUserId);
             const achievements = achievementReads.getProfileShowcase(targetUserId, pinnedAchievements);
+            const mediaOfYear = showMediaOfYear ? mediaOfYearReads.getLatestYearForProfile(targetUserId) : null;
 
             return {
-                userFollows,
-                mediaOfYear,
                 achievements,
                 followsCount,
                 showContinue,
-                followsUpdates,
                 showMediaOfYear,
                 highlightedMedia,
+                followsUpdates: followsUpdates.map(({ userId: _userId, ...update }) => update),
                 userData: {
                     id: user.id,
-                    name: user.name,
-                    image: user.image,
-                    privacy: user.privacy,
-                    createdAt: user.createdAt,
                     ratingSystem: user.ratingSystem,
-                    backgroundImage: user.backgroundImage,
                 },
+                userFollows: {
+                    follows: userFollows.follows.map(({ id, username, image }) => ({ id, username, image })),
+                },
+                mediaOfYear: mediaOfYear
+                    ? {
+                        year: mediaOfYear.year,
+                        items: mediaOfYear.items.map(({ blurb: _blurb, position: _position, ...item }) => item),
+                    }
+                    : null,
             };
         }),
 
@@ -191,25 +185,33 @@ export const profileRouter = {
         .input(usernameParamSchema)
         .use(profileAuthMiddleware)
         .handler(({ context: { user, currentUser } }) => {
-            const collections = collectionReads.getUserCollections(user.id, toActor(currentUser), undefined, true);
+            const collections = collectionReads.getPinnedCollections(user.id, toActor(currentUser));
 
             const views = dynamicListReads.getPinned(user.id);
             const summaries = dynamicListReads.getSummaries(user.id, views, { includeCovers: false });
 
             const dynamic = views.map(view => ({
-                view,
+                id: view.id,
+                title: view.spec.title,
                 kind: "dynamic" as const,
                 position: view.profilePosition!,
-                preview: { total: summaries.get(view.id)!.total },
+                total: summaries.get(view.id)!.total,
             }));
 
             return {
-                activeMediaTypes: getActiveMediaTypes(user.userMediaSettings),
-                items: [...dynamic, ...collections.map(collection => ({
-                    kind: "collection" as const,
-                    position: collection.profilePosition!,
-                    collection,
-                }))].sort((a, b) => a.position - b.position),
+                items: [
+                    ...dynamic,
+                    ...collections.map(collection => ({
+                        id: collection.id,
+                        title: collection.title,
+                        privacy: collection.privacy,
+                        kind: "collection" as const,
+                        itemsCount: collection.itemsCount,
+                        position: collection.profilePosition!,
+                    })),
+                ]
+                    .sort((a, b) => a.position - b.position)
+                    .map(({ position: _position, ...item }) => item),
             };
         }),
 };

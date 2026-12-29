@@ -18,9 +18,14 @@ import {
 } from "@/client/components/media/base/MediaCard";
 
 
+export type MediaOfYearCardItem = Omit<MediaOfYearItem, "blurb" | "position"> & {
+    blurb?: string | null;
+};
+
+
 interface MediaOfYearCardProps {
     showBlurb?: boolean;
-    item: MediaOfYearItem;
+    item: MediaOfYearCardItem;
     ratingSystem: RatingSystemType;
 }
 

@@ -53,7 +53,7 @@ export const collectionsRouter = {
     getEditDetails: authedProcedure
         .input(strictIdSchema)
         .handler(({ input: { id }, context: { currentUser } }) => {
-            return collectionReads.getDetails(id, "edit", toActor(currentUser));
+            return collectionReads.getEditDetails(id, toActor(currentUser));
         }),
 
     create: authedProcedure

@@ -22,25 +22,23 @@ it("bounds the preview and page response while retaining totals and non-overlapp
     const preview = getItems({ userId: 1, mediaTypes: [MediaType.GAMES], data: { preview: true } });
     expect(first.items).toHaveLength(12);
     expect(preview.items).toHaveLength(5);
-    expect(first.pagination).toEqual({ page: 1, perPage: 12, totalItems: 1000, totalPages: 84 });
+    expect(first.pagination).toEqual({ page: 1, totalItems: 1000, totalPages: 84 });
     expect(second.items[0].mediaId).toBe(13);
     expect(second.items.some(item => first.items.some(previous => previous.mediaId === item.mediaId))).toBe(false);
-    expect(first.counts).toEqual({ games: 1000 });
     expect(getItems({ userId: 1, mediaTypes: [MediaType.GAMES], data: { page: 999 } }).items).toHaveLength(4);
     expect(getItems({ userId: 1, mediaTypes: [], data: {} })).toMatchObject({ items: [], pagination: { totalItems: 0 } });
 });
 
-it("sorts across media types before limiting and keeps tab counts independent of the selected tab", () => {
+it("sorts across media types before limiting and scopes totals to the selected tab", () => {
     dbContext.db.insert(schema.books).values({ id: 1, apiId: "book", name: "Most recent", imageCover: "book.jpg", pages: 100 }).run();
     dbContext.db.insert(schema.booksList).values({ userId: 1, mediaId: 1, status: Status.IN_PROGRESS, lastUpdated: "2099-01-01", customTitle: "Most recent", customPages: 100 }).run();
     const mixed = getItems({ userId: 1, mediaTypes: [MediaType.GAMES, MediaType.BOOKS], data: {} });
     expect(mixed.items).toHaveLength(12);
     expect(mixed.items[0]).toMatchObject({ mediaId: 1, mediaType: MediaType.BOOKS });
-    expect(mixed.counts).toEqual({ games: 1000, books: 1 });
+    expect(mixed.pagination.totalItems).toBe(1001);
     const books = getItems({ userId: 1, mediaTypes: [MediaType.GAMES, MediaType.BOOKS], data: { activeTab: MediaType.BOOKS } });
     expect(books.items).toHaveLength(1);
     expect(books.pagination.totalItems).toBe(1);
-    expect(books.counts).toEqual(mixed.counts);
 });
 
 it("filters finished books, manga, and TV using the shared completion rules before limiting the preview", () => {

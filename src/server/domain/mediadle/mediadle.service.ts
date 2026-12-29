@@ -40,7 +40,7 @@ export const getDailyData = async (userId?: number) => {
     const isCompleted = userData ? userData.completed : false;
 
     const pixelationLevel = Math.min(dailyMediadle.pixelationLevels, currentAttempts + 1);
-    const pixelatedCover = await pixelateImage(selectedMovie.imageCover, pixelationLevel);
+    const pixelatedCover = isCompleted ? null : await pixelateImage(selectedMovie.imageCover, pixelationLevel);
 
     const result = isCompleted
         ? { mediaId: dailyMediadle.mediaId, nonPixelatedCover: selectedMovie.imageCover }

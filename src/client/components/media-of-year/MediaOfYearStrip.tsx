@@ -3,10 +3,10 @@ import {ArrowUpRight, Crown} from "lucide-react";
 import {RatingSystemType} from "@/shared/utils/enums";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import {buttonVariants} from "@/client/components/ui/button";
-import {MEDIA_OF_YEAR_MAX_ITEMS, type MediaOfYearItem} from "@/shared/types/media-of-year.types";
 import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
-import {MediaOfYearCard} from "@/client/components/media-of-year/MediaOfYearCard";
+import {MEDIA_OF_YEAR_MAX_ITEMS} from "@/shared/types/media-of-year.types";
 import {StatsSectionHeader} from "@/client/components/media-stats/StatsSectionHeader";
+import {MediaOfYearCard, type MediaOfYearCardItem} from "@/client/components/media-of-year/MediaOfYearCard";
 
 
 interface MediaOfYearStripProps {
@@ -15,7 +15,7 @@ interface MediaOfYearStripProps {
     isCurrent?: boolean;
     accentColor?: string;
     sectionIndex?: string;
-    items: MediaOfYearItem[];
+    items: MediaOfYearCardItem[];
     variant?: "profile" | "recap";
     ratingSystem: RatingSystemType;
 }

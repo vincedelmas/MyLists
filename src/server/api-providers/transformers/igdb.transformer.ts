@@ -115,12 +115,12 @@ const addHLTBDataToMainDetails = <T extends Partial<UpsertGameWithDetails["media
 
 
 const transformGamesTrends = (rawData: IgdbTrendingGame[], options: IgdbTransformOptions): TrendsMedia[] => {
-    return rawData.map((item) => ({
+    return rawData.map((item, idx) => ({
         apiId: item.id,
         displayName: item.name,
         mediaType: options.mediaType,
-        overview: item.summary ?? "",
         releaseDate: item.first_release_date,
+        ...(idx === 0 ? { overview: item.summary ?? "" } : {}),
         posterPath: item.cover?.image_id ? `${imageBaseUrl}${item.cover.image_id}.jpg` : "",
     }));
 };

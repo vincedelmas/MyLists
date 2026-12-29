@@ -1,15 +1,15 @@
 import {useState} from "react";
 import {ImageOff, X} from "lucide-react";
+import {UserMedia} from "@/client/rpc/types";
 import {MediaType} from "@/shared/utils/enums";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {FormProvider, useForm} from "react-hook-form";
 import {handleServerFormErrors} from "@/client/utils/forms";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
-import {UserMedia, UserMediaItem} from "@/client/rpc/types";
+import {mediaCoverUpdateSchema} from "@/shared/schemas/common.schema";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
-import {mediaCoverUpdateSchema} from "@/shared/schemas/common.schema";
 import {CoverSourceFields} from "@/client/components/media/base/CoverSourceFields";
 import {GoogleCoverSearch} from "@/client/components/media/base/GoogleCoverSearch";
 import {useUpdateCustomCoverMutation} from "@/client/rpc/mutations/user-media.mutations";
@@ -19,8 +19,8 @@ interface CustomCoverTabProps {
     disabled?: boolean;
     mediaName?: string;
     mediaType: MediaType;
+    userMedia: UserMedia;
     authors?: string | null;
-    userMedia: UserMedia | UserMediaItem;
     onUpdateMutation: ReturnType<typeof useUpdateCustomCoverMutation>;
 }
 

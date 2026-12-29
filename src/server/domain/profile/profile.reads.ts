@@ -8,6 +8,7 @@ import {followers, profileCustom, user, userMediaSettings} from "@/server/databa
 import {
     createDefaultHighlightedMediaSettings,
     HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
+    HighlightedMediaPreview,
     HighlightedMediaRef,
     HighlightedMediaResolvedItem,
     HighlightedMediaResolvedSettings,
@@ -203,13 +204,46 @@ export const getPinnedAchievements = (userId: number): string[] => {
 };
 
 
-export const resolveHighlightedMedia = (userId: number) => {
-    const settings = getHighlightedMediaSettings(userId);
+export const resolveCuratedMediaPreviews = (userId: number, settings: HighlightedMediaSettings): HighlightedMediaPreview[] => {
+    const idsByType = new Map<MediaType, Set<number>>();
 
+    for (const tabConfig of Object.values(settings)) {
+        for (const item of tabConfig.items) {
+            const ids = idsByType.get(item.mediaType) ?? new Set<number>();
+            ids.add(item.mediaId);
+            idsByType.set(item.mediaType, ids);
+        }
+    }
+
+    const previews: HighlightedMediaPreview[] = [];
+
+    for (const [mediaType, ids] of idsByType) {
+        const mediaDetails = getMediaModule(mediaType).reads.getMediaDetailsByIds([...ids], userId);
+        for (const md of mediaDetails) {
+            previews.push({
+                mediaType,
+                mediaId: md.id,
+                mediaName: md.name,
+                mediaCover: md.customCover ?? md.imageCover,
+            });
+        }
+    }
+
+    return previews;
+};
+
+
+export const resolveHighlightedMedia = (userId: number) => {
     const mediaTypes = Object.values(MediaType);
-    const activeMediaTypes = new Set(getActiveMediaTypes(userId));
+    const settings = getHighlightedMediaSettings(userId);
     const overviewPool: HighlightedMediaResolvedItem[] = [];
+
+    const activeMediaTypes = new Set(getActiveMediaTypes(userId));
     const resolvedTabs: Partial<HighlightedMediaResolvedSettings> = {};
+
+    const randomLimit = settings.overview.mode === "random"
+        ? 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA
+        : PROFILE_MAX_HIGHLIGHTED_MEDIA;
 
     for (const mediaType of mediaTypes) {
         const tabConfig = settings[mediaType];
@@ -230,15 +264,17 @@ export const resolveHighlightedMedia = (userId: number) => {
             const needsRandomForOverview = (tabConfig.mode === "disabled" && settings.overview.mode === "random");
 
             if (needsRandomForTab || needsRandomForOverview) {
-                const favorites = getMediaModule(mediaType).reads.getUserFavorites(userId, 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA);
-                const mapFavorites = favorites.map((fav) => ({
-                    ...fav,
+                const favorites = getMediaModule(mediaType).reads.getUserFavorites(userId, randomLimit);
+                const mapFavorites: HighlightedMediaResolvedItem[] = favorites.map((fav) => ({
                     mediaType,
+                    mediaId: fav.mediaId,
+                    mediaName: fav.mediaName,
+                    releaseDate: fav.releaseDate,
                     mediaCover: fav.customCover ?? fav.mediaCover,
                 }));
 
                 poolItems = mapFavorites;
-                if (needsRandomForTab) tabItems = mapFavorites;
+                if (needsRandomForTab) tabItems = shuffle(mapFavorites).slice(0, PROFILE_MAX_HIGHLIGHTED_MEDIA);
             }
         }
 
@@ -281,8 +317,10 @@ export const searchHighlightedMedia = (userId: number, tab: HighlightedMediaTab,
         const mediaDetails = getMediaModule(mediaType).reads.searchUserListByName(userId, query, perTypeLimit);
 
         return mediaDetails.map((media) => ({
-            ...media,
             mediaType,
+            mediaId: media.mediaId,
+            mediaName: media.mediaName,
+            releaseDate: media.releaseDate,
             mediaCover: media.customCover ?? media.mediaCover,
         }));
     });

@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "bun:test";
 import {MutationObserver, type QueryClient, QueryObserver} from "@tanstack/react-query";
-import {MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import {MediaType, UpdateType} from "@/shared/utils/enums";
 import {orpc} from "@/client/rpc/client";
 import type {ContinueItem} from "@/client/rpc/types";
 import {createAppQueryClient} from "@/client/rpc/query-client";
@@ -40,10 +40,9 @@ vi.mock("@orpc/client", async (importOriginal) => ({
 }));
 
 const item = {
-    mediaType: MediaType.MANGA, mediaId: 1, mediaName: "Manga", status: Status.IN_PROGRESS, currentChapter: 7, chapters: 100,
+    mediaType: MediaType.MANGA, mediaId: 1, mediaName: "Manga", currentChapter: 7, chapters: 100,
 } as ContinueItem;
-const initial = { mediaTypes: [MediaType.MANGA], items: [item], counts: { [MediaType.MANGA]: 1 },
-    pagination: { page: 1, perPage: 12, totalItems: 1, totalPages: 1 } };
+const initial = { mediaTypes: [MediaType.MANGA], items: [item], pagination: { page: 1, totalItems: 1, totalPages: 1 } };
 const queryKey = orpc.lists.getContinue.queryKey({ input: { username: "alice" } });
 const profileKey = orpc.profile.get.queryKey({ input: { username: "alice" } });
 const authOptions = orpc.auth.getCurrentUser.queryOptions();

@@ -1,6 +1,6 @@
 import type {AchievementCategory} from "@/shared/utils/enums";
-import type {achievement, userAchievement} from "@/server/database/schema/achievements.schema";
 import type {ACHIEVEMENT_ICON_MAP} from "@/client/components/achievements/achievement-icons";
+import type {achievement, userAchievement} from "@/server/database/schema/achievements.schema";
 
 
 export type AchievementBadgePattern = "rings" | "rays" | "dots";
@@ -39,8 +39,7 @@ export type UserAchievementItem = Achievement & Pick<
     "count" | "progress" | "completed" | "completedAt" | "metadata"
 >;
 
-export type ProfileAchievementItem = Omit<Achievement, "target" | "sortOrder"> & {
-    completedAt: string;
+export type ProfileAchievementItem = Omit<Achievement, "target" | "sortOrder" | "mediaType" | "secret"> & {
     metadata: AchievementMetadata;
 };
 

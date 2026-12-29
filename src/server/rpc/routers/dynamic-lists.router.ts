@@ -38,13 +38,18 @@ export const dynamicListsRouter = {
         .input(dynamicListDetailsSchema)
         .handler(({ input: { id, page, filters }, context: { currentUser, mcpAccess } }) => {
             const { isOwner, ownerId, viewerId, owner, activeMediaTypes, view } = resolveDynamicListAccess(id, currentUser, mcpAccess);
+            const { perPage: _p, ...results } = dynamicListReads.getResults(ownerId, view.spec, { page, filters, viewerId });
 
             return {
-                view,
                 owner,
                 isOwner,
+                results,
                 activeMediaTypes,
-                results: dynamicListReads.getResults(ownerId, view.spec, { page, filters, viewerId }),
+                view: {
+                    id: view.id,
+                    spec: view.spec,
+                    profilePosition: view.profilePosition,
+                },
             };
         }),
 

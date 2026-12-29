@@ -175,7 +175,9 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
             ]);
 
             await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).update(data.userMedia);
-            queryClient.setQueryData(historyKey, data.history);
+            if (data.history) {
+                queryClient.setQueryData(historyKey, data.history);
+            }
 
             if (tvSeasonsKey && data.seasons) {
                 queryClient.setQueryData(tvSeasonsKey, data.seasons);

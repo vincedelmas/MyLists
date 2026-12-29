@@ -1,30 +1,30 @@
 import {useState} from "react";
+import {orpc} from "@/client/rpc/client";
 import {cn} from "@/client/utils/classnames";
 import {useAuth} from "@/client/hooks/use-auth";
-import {zodResolver} from "@hookform/resolvers/zod";
-import {toItemKey} from "@/shared/utils/media/item-key";
 import {toast} from "@/client/components/ui/toast";
 import {Badge} from "@/client/components/ui/badge";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {FieldSet} from "@/client/components/ui/field";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
-import {handleServerFormErrors} from "@/client/utils/forms";
-import {FieldSet} from "@/client/components/ui/field";
+import {toItemKey} from "@/shared/utils/media/item-key";
 import {TabNav} from "@/client/components/general/TabNav";
 import {Separator} from "@/client/components/ui/separator";
-import {profileCustomizationSettingsSchema} from "@/shared/schemas/user-settings.schema";
+import {handleServerFormErrors} from "@/client/utils/forms";
 import {FormError} from "@/client/components/forms/FormError";
-import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import {orpc} from "@/client/rpc/client";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {FormSwitchField} from "@/client/components/forms/FormSwitchField";
+import {useProfileCustomMutation} from "@/client/rpc/mutations/user.mutations";
 import {type FieldErrors, FormProvider, useForm, useWatch} from "react-hook-form";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
 import {TabCustomContent} from "@/client/components/user-settings/TabCustomContent";
 import {SettingsUnsavedBar} from "@/client/components/user-settings/SettingsUnsavedBar";
-import {useProfileCustomMutation} from "@/client/rpc/mutations/user.mutations";
+import {profileCustomizationSettingsSchema} from "@/shared/schemas/user-settings.schema";
 import {
     HIGHLIGHTED_MEDIA_TABS,
-    HighlightedMediaResolvedItem,
+    HighlightedMediaPreview,
     HighlightedMediaTab,
     PROFILE_MAX_HIGHLIGHTED_MEDIA,
     ProfileCustomizationSettings,
@@ -42,9 +42,10 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/showcase"
 function ProfileShowcasePage() {
     const { currentUser } = useAuth();
     const apiData = useSuspenseQuery(orpc.settings.getProfileCustom.queryOptions()).data;
+
     const mutation = useProfileCustomMutation({ noErrorToast: true });
     const [activeTab, setActiveTab] = useState<HighlightedMediaTab>("overview");
-    const [localPreviewCache, setLocalPreviewCache] = useState<Record<string, HighlightedMediaResolvedItem>>({});
+    const [localPreviewCache, setLocalPreviewCache] = useState<Record<string, HighlightedMediaPreview>>({});
 
     const activeMediaTypes = getActiveMediaTypes(currentUser!.settings);
     const mediaTabs = createMediaTabItems(activeMediaTypes, { leading: "overview", size: 15 });
@@ -56,9 +57,7 @@ function ProfileShowcasePage() {
 
     const allFormValues = useWatch({ control: form.control });
     const combinedPreviewCache = {
-        ...Object.fromEntries(Object.values(apiData.previews)
-            .flatMap(({ items }) => items.map(item => [toItemKey(item), item])),
-        ),
+        ...Object.fromEntries(apiData.previews.map(item => [toItemKey(item), item])),
         ...localPreviewCache,
     };
 

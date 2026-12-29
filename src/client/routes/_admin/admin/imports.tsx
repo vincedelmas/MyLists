@@ -1,3 +1,4 @@
+import {orpc} from "@/client/rpc/client";
 import {Upload} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -5,17 +6,13 @@ import {formatNumber} from "@/shared/utils/formatting/number";
 import {adminSearchSchema} from "@/shared/schemas/admin.schema";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {ImportDirectory} from "@/client/components/admin/imports/ImportDirectory";
-import {adminImportsOptions} from "@/client/rpc/queries/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/imports")({
     validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        importsQueryOptions: adminImportsOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.importsQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getImports.queryOptions({ input: search }), staleTime: "static" });
     },
     component: AdminImportsPage,
 });
@@ -23,8 +20,7 @@ export const Route = createFileRoute("/_admin/admin/imports")({
 
 function AdminImportsPage() {
     const filters = Route.useSearch();
-    const { importsQueryOptions } = Route.useRouteContext();
-    const history = useSuspenseQuery(importsQueryOptions);
+    const history = useSuspenseQuery(orpc.admin.getImports.queryOptions({ input: filters }));
 
     return (
         <>

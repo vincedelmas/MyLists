@@ -13,8 +13,8 @@ import {Separator} from "@/client/components/ui/separator";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
 import {FormTextField} from "@/client/components/forms/FormTextField";
+import {orpc} from "@/client/rpc/client";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
-import {accountSecurityOptions} from "@/client/rpc/queries";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {DeleteAccountForm, passwordSettingsSchema} from "@/shared/schemas/user-settings.schema";
 import {Card, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
@@ -23,8 +23,8 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/security")({
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...accountSecurityOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.settings.getAccountSecurity.queryOptions(), staleTime: "static" });
     },
     component: SecurityAccountPage,
 });
@@ -37,7 +37,7 @@ function SecurityAccountPage() {
 
     const [changeEmailSuccess, setChangeEmailSuccess] = useState(false);
     const deleteAccountMutation = useDeleteAccountMutation({ noErrorToast: true });
-    const { hasPassword, providers } = useSuspenseQuery(accountSecurityOptions).data;
+    const { hasPassword, providers } = useSuspenseQuery(orpc.settings.getAccountSecurity.queryOptions()).data;
 
     const emailForm = useForm<{ email: string }>({
         defaultValues: { email: "" },

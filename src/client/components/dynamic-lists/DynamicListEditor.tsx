@@ -23,8 +23,8 @@ import {ViewModeToggle} from "@/client/components/media/browse/MediaBrowseToolba
 import {DynamicListPreview} from "@/client/components/dynamic-lists/DynamicListPreview";
 import {dynamicListSpecSchema, type DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {DYNAMIC_LIST_SORT_OPTIONS} from "@/client/components/dynamic-lists/dynamic-list.config";
+import {orpc} from "@/client/rpc/client";
 import {useSaveDynamicListMutation} from "@/client/rpc/mutations/dynamic-lists.mutations";
-import {dynamicListEditorFiltersOptions} from "@/client/rpc/queries/dynamic-lists.options";
 import {Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet} from "@/client/components/ui/field";
 import {MediaBrowseFilterMenu, type FilterMenuView} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {pruneFiltersForMediaTypes} from "@/client/components/media/browse/media-filter.utils";
@@ -56,10 +56,10 @@ export const DynamicListEditor = ({ listId, initialSpec, onSaved, onCancel, star
         when: JSON.stringify(spec) !== JSON.stringify(initialSpec) && !saveMutation.isPending && !saveMutation.isSuccess,
     });
 
-    const filterOptions = useQuery({
-        ...dynamicListEditorFiltersOptions(spec.mediaTypes),
+    const filterOptions = useQuery(orpc.dynamicLists.getEditorFilters.queryOptions({
+        input: { mediaTypes: spec.mediaTypes },
         enabled: spec.mediaTypes === "all" || spec.mediaTypes.length > 0,
-    });
+    }));
 
     const activeMediaTypes = getActiveMediaTypes(currentUser!.settings);
     const filterMediaTypes = spec.mediaTypes === "all" ? activeMediaTypes : spec.mediaTypes;

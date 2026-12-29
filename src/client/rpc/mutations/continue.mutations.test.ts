@@ -1,9 +1,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {MutationObserver, type QueryClient, QueryObserver} from "@tanstack/react-query";
 import {MediaType, Status} from "@/shared/utils/enums";
+import {orpc} from "@/client/rpc/client";
+import type {ContinueItem} from "@/client/rpc/types";
 import {createAppQueryClient} from "@/client/rpc/query-client";
-import {ContinueItem, continueOptions} from "@/client/rpc/queries/continue.options";
 import {useContinueMediaMutation} from "./continue.mutations";
+
 
 const mocks = vi.hoisted(() => ({ capture: vi.fn(), save: vi.fn(), toast: vi.fn(), navigate: vi.fn() }));
 vi.mock("@/client/utils/analytics", () => ({ captureEvent: mocks.capture }));
@@ -28,23 +30,13 @@ vi.mock("@/client/utils/achievement-toasts", () => ({
     enqueueAchievementToasts: vi.fn(),
     invalidateAchievementQueries: vi.fn(),
 }));
-vi.mock("@/client/rpc/queries/auth.options", () => ({
-    authOptions: { queryKey: ["currentUser"] },
-}));
-vi.mock("@/client/rpc/queries/media.options", () => ({
-    mediaDetailsOptions: (type: MediaType, id: number) => ({ queryKey: ["details", type, id] }),
-}));
-vi.mock("@/client/rpc/client", () => ({
-    rpc: {
-        lists: {
-            continueMedia: mocks.save,
-            getContinue: vi.fn(),
-        },
-    },
-}));
-vi.mock("@/client/rpc/queries", async () => ({
-    ...await import("@/client/rpc/queries/continue.options"),
-    profileRecentFeedOptions: (name: string) => ({ queryKey: ["profile", "recent-feed", name] }),
+vi.mock("@orpc/client", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@orpc/client")>(),
+    createORPCClient: () => ({
+        auth: { getCurrentUser: vi.fn() },
+        lists: { continueMedia: mocks.save, getContinue: vi.fn() },
+        profile: { get: vi.fn(), getRecentFeed: vi.fn() },
+    }),
 }));
 
 const item = {
@@ -52,21 +44,23 @@ const item = {
 } as ContinueItem;
 const initial = { mediaTypes: [MediaType.MANGA], items: [item], counts: { [MediaType.MANGA]: 1 },
     pagination: { page: 1, perPage: 12, totalItems: 1, totalPages: 1 } };
-const queryKey = continueOptions("alice").queryKey;
+const queryKey = orpc.lists.getContinue.queryKey({ input: { username: "alice" } });
+const profileKey = orpc.profile.get.queryKey({ input: { username: "alice" } });
+const authOptions = orpc.auth.getCurrentUser.queryOptions();
 
 beforeEach(() => {
     vi.clearAllMocks();
     queryClient = createAppQueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     queryClient.setQueryData(queryKey, initial);
-    queryClient.setQueryData(["profile", "alice"], { expensive: true });
-    queryClient.setQueryData(["currentUser"], { id: 1, name: "alice" });
+    queryClient.setQueryData(profileKey, { expensive: true } as never);
+    queryClient.getQueryCache().build(queryClient, authOptions).setData({ id: 1, name: "alice" } as never);
 });
 afterEach(() => queryClient.clear());
 
 describe("Continue quick updates", () => {
 
     it("keeps the current sorted page until navigation after a progress update", async () => {
-        const options = continueOptions("alice", { sorting: "modified_oldest", page: 2 });
+        const options = orpc.lists.getContinue.queryOptions({ input: { username: "alice", sorting: "modified_oldest", page: 2 } });
         const refresh = vi.fn().mockResolvedValue({ ...initial, items: [] });
         queryClient.setQueryData(options.queryKey, initial);
         const observer = new QueryObserver(queryClient, { queryKey: options.queryKey, queryFn: refresh });
@@ -92,12 +86,12 @@ describe("Continue quick updates", () => {
     it("allows the next save while the feed is still loading and ignores an older Continue response", async () => {
         const staleContinue = Promise.withResolvers<typeof initial>();
         const slowFeed = Promise.withResolvers<string[]>();
-        const feedKey = ["profile", "recent-feed", "alice"];
-        queryClient.setQueryData(feedKey, ["old feed"]);
+        const feedKey = orpc.profile.getRecentFeed.queryKey({ input: { username: "alice" } });
+        queryClient.setQueryData(feedKey, ["old feed"] as never);
         const observer = new QueryObserver(queryClient, { queryKey: feedKey, queryFn: () => slowFeed.promise });
         const unsubscribe = observer.subscribe(() => {});
         const profileFetch = vi.fn().mockResolvedValue({ expensive: false });
-        const stopProfile = new QueryObserver(queryClient, { queryKey: ["profile", "alice"], queryFn: profileFetch }).subscribe(() => {});
+        const stopProfile = new QueryObserver(queryClient, { queryKey: profileKey, queryFn: profileFetch }).subscribe(() => {});
         const staleFetch = queryClient.query({ queryKey, queryFn: () => staleContinue.promise, staleTime: 0 }).catch(() => {});
         const mutation = useContinueMediaMutation(item);
 
@@ -115,8 +109,8 @@ describe("Continue quick updates", () => {
             expect(mocks.save).toHaveBeenCalledTimes(2);
             expect(mocks.save).toHaveBeenLastCalledWith({ mediaType: MediaType.MANGA, mediaId: 1 });
             expect(profileFetch).not.toHaveBeenCalled();
-            expect(queryClient.getQueryState(["profile", "alice"])?.isInvalidated).toBe(true);
-            expect(queryClient.getQueryState(["currentUser"])?.isInvalidated).toBe(false);
+            expect(queryClient.getQueryState(profileKey)?.isInvalidated).toBe(true);
+            expect(queryClient.getQueryState(authOptions.queryKey)?.isInvalidated).toBe(false);
             expect(mocks.toast).not.toHaveBeenCalled();
 
             staleContinue.resolve(initial);
@@ -132,21 +126,22 @@ describe("Continue quick updates", () => {
     });
 
     it("removes a completed card and offers its details without changing another user's preview", async () => {
-        queryClient.setQueryData(continueOptions("bob").queryKey, initial);
+        const bobKey = orpc.lists.getContinue.queryKey({ input: { username: "bob" } });
+        queryClient.setQueryData(bobKey, initial);
         mocks.save.mockResolvedValueOnce({ item: null, completed: true });
         await useContinueMediaMutation(item).mutateAsync();
 
         expect(queryClient.getQueryData(queryKey)?.items).toEqual([]);
-        expect(queryClient.getQueryData(continueOptions("bob").queryKey)).toEqual(initial);
+        expect(queryClient.getQueryData(bobKey)).toEqual(initial);
         expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Marked completed", description: "Manga" }));
         mocks.toast.mock.calls[0][0].actionProps.onClick();
         expect(mocks.navigate).toHaveBeenCalledWith({ to: "/details/$mediaType/$mediaId", params: { mediaType: MediaType.MANGA, mediaId: 1 } });
     });
 
     it("keeps ready titles on the current page while refilling the preview and removing them from active views", async () => {
-        const pageKey = continueOptions("alice", { activeTab: MediaType.MANGA, page: 2 }).queryKey;
-        const previewKey = continueOptions("alice", { preview: true }).queryKey;
-        const activeKey = continueOptions("alice", { progress: "active" }).queryKey;
+        const pageKey = orpc.lists.getContinue.queryKey({ input: { username: "alice", activeTab: MediaType.MANGA, page: 2 } });
+        const previewKey = orpc.lists.getContinue.queryKey({ input: { username: "alice", preview: true } });
+        const activeKey = orpc.lists.getContinue.queryKey({ input: { username: "alice", progress: "active" } });
         queryClient.setQueryData(pageKey, initial);
         queryClient.setQueryData(previewKey, initial);
         queryClient.setQueryData(activeKey, initial);
@@ -181,7 +176,7 @@ describe("Continue quick updates", () => {
         await expect(useContinueMediaMutation(item).mutateAsync()).rejects.toThrow("Save failed");
         expect(mocks.capture).not.toHaveBeenCalled();
         expect(queryClient.getQueryData(queryKey)).toEqual(initial);
-        expect(queryClient.getQueryState(["profile", "alice"])?.isInvalidated).toBe(false);
+        expect(queryClient.getQueryState(profileKey)?.isInvalidated).toBe(false);
         expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Save failed", type: "error" }));
     });
 });

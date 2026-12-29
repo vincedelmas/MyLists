@@ -1,4 +1,5 @@
-import {useQuery} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import {skipToken, useQuery} from "@tanstack/react-query";
 import type {MediaType} from "@/shared/utils/enums";
 import {Button} from "@/client/components/ui/button";
 import {useDebounce} from "@/client/hooks/use-debounce";
@@ -10,7 +11,6 @@ import {DynamicListBadges} from "@/client/components/dynamic-lists/DynamicListBa
 import type {FilterMenuView} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {dynamicListSpecSchema, type DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {dynamicListSummaryOptions} from "@/client/rpc/queries/dynamic-lists.options";
 import {buildBrowseFilterPills, CompoundPill} from "@/client/components/media/browse/AppliedFilters";
 import type {BrowseFilterPatch} from "@/client/components/media/browse/media-filter.utils";
 
@@ -40,8 +40,9 @@ export const DynamicListPreview = ({ spec, activeMediaTypes, activeView, onEditV
     };
     const countValidation = dynamicListSpecSchema.safeParse(debouncedCountSpec);
     const countIsCurrent = countSpecKey === debouncedKey && countValidation.success;
-    const summarySpec = countValidation.success ? countValidation.data : debouncedCountSpec;
-    const countQuery = useQuery({ ...dynamicListSummaryOptions(summarySpec), enabled: countValidation.success });
+    const countQuery = useQuery(orpc.dynamicLists.previewSummary.queryOptions({
+        input: countValidation.success ? countValidation.data : skipToken,
+    }));
 
     const preview = countIsCurrent ? countQuery.data : undefined;
     const totalLabel = preview ? formatNumber(preview.total) : DEFAULT_DASH_FALLBACK;

@@ -20,8 +20,9 @@ import {MediaCardTitle} from "@/client/components/media/base/MediaCard";
 import {MediaTypeIcon} from "@/client/components/media/base/MediaTypeIndicator";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
 import {extractDate, formatDate, formatMonthYear} from "@/shared/utils/formatting/date";
+import {orpc} from "@/client/rpc/client";
+import type {RouterOutputs} from "@/client/rpc/types";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
-import {whichCameFirstOptions} from "@/client/rpc/queries/wcf.options";
 import {useAbandonWCFRunMutation, useAnswerWCFRoundMutation, useResetWCFStatsMutation, useStartWCFRunMutation} from "@/client/rpc/mutations/wcf.mutations";
 import {
     ArrowRight, CalendarClock, ChartNoAxesColumnIncreasing, Check, ChevronRight,
@@ -30,11 +31,8 @@ import {
 
 
 export const Route = createFileRoute("/_main/_viewer/which-came-first")({
-    context: () => ({
-        whichCameFirstQueryOptions: whichCameFirstOptions,
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.whichCameFirstQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.miniGames.whichCameFirst.getGame.queryOptions(), staleTime: "static" });
     },
     component: WhichCameFirstPage,
     head: () => ({ meta: [{ title: "Which Came First? - MyLists" }] }),
@@ -42,7 +40,7 @@ export const Route = createFileRoute("/_main/_viewer/which-came-first")({
 
 
 type AnswerResult = NonNullable<ReturnType<typeof useAnswerWCFRoundMutation>["data"]>;
-type ActiveRunData = NonNullable<NonNullable<Awaited<ReturnType<NonNullable<typeof whichCameFirstOptions.queryFn>>>>["activeRun"]>;
+type ActiveRunData = NonNullable<RouterOutputs["miniGames"]["whichCameFirst"]["getGame"]["activeRun"]>;
 type RoundPhase =
     | { phase: "playing" }
     | { phase: "revealing"; result: AnswerResult }
@@ -54,10 +52,9 @@ function WhichCameFirstPage() {
     const startMutation = useStartWCFRunMutation();
     const answerMutation = useAnswerWCFRoundMutation();
     const abandonMutation = useAbandonWCFRunMutation();
-    const { whichCameFirstQueryOptions } = Route.useRouteContext();
 
     const [roundPhase, setRoundPhase] = useState<RoundPhase>({ phase: "playing" });
-    const { activeRun, leaderboard, stats } = useSuspenseQuery(whichCameFirstQueryOptions).data;
+    const { activeRun, leaderboard, stats } = useSuspenseQuery(orpc.miniGames.whichCameFirst.getGame.queryOptions()).data;
     const [selectedTypes, setSelectedTypes] = useState<WcfMediaType[]>(activeRun?.selectedMediaTypes ?? [...WCF_MEDIA_TYPES]);
 
     const submitAnswer = (selectedSide: "left" | "right") => {
@@ -71,7 +68,7 @@ function WhichCameFirstPage() {
     const continueGame = async () => {
         setRoundPhase((curr) => (curr.phase === "gameOver" ? { ...curr, returningToMenu: true } : curr));
         try {
-            await queryClient.refetchQueries({ queryKey: whichCameFirstQueryOptions.queryKey }, { throwOnError: true });
+            await queryClient.refetchQueries({ queryKey: orpc.miniGames.whichCameFirst.getGame.queryKey() }, { throwOnError: true });
             setRoundPhase({ phase: "playing" });
         }
         catch {
@@ -102,7 +99,7 @@ function WhichCameFirstPage() {
                 setRoundPhase({ phase: "gameOver", result, returningToMenu: false });
             }
             else {
-                void queryClient.invalidateQueries({ queryKey: whichCameFirstQueryOptions.queryKey }).then(() => {
+                void queryClient.invalidateQueries({ queryKey: orpc.miniGames.whichCameFirst.getGame.queryKey() }).then(() => {
                     if (!cancelled) setRoundPhase({ phase: "playing" });
                 });
             }
@@ -112,7 +109,7 @@ function WhichCameFirstPage() {
             cancelled = true;
             window.clearTimeout(timeout);
         };
-    }, [roundPhase, queryClient, whichCameFirstQueryOptions]);
+    }, [roundPhase, queryClient]);
 
     return (
         <div className="mb-8 flex flex-col pt-8">
@@ -607,7 +604,7 @@ const formatComparisonDate = (date: string, otherDate: string) => {
 
 interface StatsProps {
     canReset: boolean;
-    stats: Awaited<ReturnType<NonNullable<typeof whichCameFirstOptions.queryFn>>>["stats"];
+    stats: RouterOutputs["miniGames"]["whichCameFirst"]["getGame"]["stats"];
 }
 
 

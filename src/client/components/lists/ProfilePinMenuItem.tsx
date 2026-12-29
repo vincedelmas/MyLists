@@ -4,8 +4,8 @@ import {Spinner} from "@/client/components/ui/spinner";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
 import {MAX_PROFILE_PINS, type ProfilePinItem} from "@/shared/schemas/media-lists.schema";
+import {orpc} from "@/client/rpc/client";
 import {useSetProfilePinMutation} from "@/client/rpc/mutations/profile-pins.mutations";
-import {ownProfilePinsOptions} from "@/client/rpc/queries/profile-pins.options";
 
 
 interface ProfilePinMenuItemProps {
@@ -15,7 +15,7 @@ interface ProfilePinMenuItemProps {
 
 export const ProfilePinMenuItem = ({ item }: ProfilePinMenuItemProps) => {
     const mutation = useSetProfilePinMutation();
-    const pins = useQuery(ownProfilePinsOptions);
+    const pins = useQuery(orpc.profile.getOwnPins.queryOptions());
     const loading = useDelayedLoading(pins.isFetching || mutation.isPending);
     const pending = useIsMutating({ mutationKey: ["profile-pins"] }) > 0;
     const pinned = pins.data?.some(pin => pin.kind === item.kind && pin.id === item.id) ?? false;

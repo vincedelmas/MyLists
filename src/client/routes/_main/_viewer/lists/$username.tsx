@@ -16,16 +16,16 @@ import {CollectionCard} from "@/client/components/collections/CollectionCard";
 import {DynamicListCard} from "@/client/components/dynamic-lists/DynamicListCard";
 import {TrackingListsSection} from "@/client/components/lists/TrackingListsSection";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
+import {orpc} from "@/client/rpc/client";
 import {Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
-import {listsCollectionsOptions, userListViewsOptions} from "@/client/rpc/queries/lists.options";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/$username")({
     validateSearch: listsSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ params: { username }, deps: { search: { kind, dynamicPage, page, perPage, ...filters } } }) => ({
-        viewsQueryOptions: userListViewsOptions({ username, ...filters, dynamicPage, pinnedOnly: kind === "pinned" }),
-        collectionsQueryOptions: listsCollectionsOptions({ username, ...filters, page, perPage, pinnedOnly: kind === "pinned" }),
+        viewsQueryOptions: orpc.lists.getViews.queryOptions({ input: { username, ...filters, dynamicPage, pinnedOnly: kind === "pinned" } }),
+        collectionsQueryOptions: orpc.lists.getCollections.queryOptions({ input: { username, ...filters, page, perPage, pinnedOnly: kind === "pinned" } }),
     }),
     loader: async ({ context }) => {
         const [views] = await Promise.all([

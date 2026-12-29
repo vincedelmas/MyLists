@@ -44,7 +44,7 @@ interface CollectionViewItem {
 }
 
 
-interface CollectionViewProps<TQueryKey extends QueryKey> {
+interface CollectionViewProps<TQueryKey extends QueryKey, TError extends Error = Error> {
     isGrid: boolean;
     header: ReactNode;
     isConnected: boolean;
@@ -58,7 +58,7 @@ interface CollectionViewProps<TQueryKey extends QueryKey> {
     onPageChange: (page: number) => void;
     searchSource: MediaFilterSearchSource;
     activeMediaTypes?: readonly MediaType[];
-    filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, Error, BrowseFilterOptions, TQueryKey>;
+    filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, TError, BrowseFilterOptions, TQueryKey>;
     collection: {
         title: string;
         ordered: boolean;
@@ -75,7 +75,7 @@ interface CollectionViewProps<TQueryKey extends QueryKey> {
 }
 
 
-export const CollectionView = <TQueryKey extends QueryKey>(props: CollectionViewProps<TQueryKey>) => {
+export const CollectionView = <TQueryKey extends QueryKey, TError extends Error = Error>(props: CollectionViewProps<TQueryKey, TError>) => {
     const {
         isGrid, header, isConnected, trailing, children, metaBadges, metaActions, onToggleGrid,
         onEdited, onPageChange, filters, activeMediaTypes, searchSource, filterOptionsQuery, collection, results,

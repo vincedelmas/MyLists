@@ -8,7 +8,8 @@ import {Button} from "@/client/components/ui/button";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useCurrentDate} from "@/client/hooks/use-dates";
 import {useDebounce} from "@/client/hooks/use-debounce";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import {skipToken, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useEffect, useEffectEvent, useRef, useState} from "react";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {getMediaConfig} from "@/client/components/media/media-config";
@@ -17,7 +18,6 @@ import {MediaTypeIcon} from "@/client/components/media/base/MediaTypeIndicator";
 import {getSearchProviderItems} from "@/client/components/navbar/navbar-search";
 import {triggerClientAchievement} from "@/client/utils/achievement-toasts";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/client/components/ui/tooltip";
-import {commandPaletteOptions, continueOptions} from "@/client/rpc/queries";
 import {ArrowUpRight, Command as CommandIcon, Heart, ListFilter, ListOrdered} from "lucide-react";
 import {getCommandPaletteNavItems, matchesPaletteTokens, type PaletteNavItem} from "@/client/components/navbar/command-palette-items";
 import {Command, CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator} from "@/client/components/ui/command";
@@ -39,12 +39,13 @@ export const CommandPalette = () => {
 
     const trimmedQuery = query.trim();
     const debouncedQuery = useDebounce(trimmedQuery, 150);
-    const { data: paletteData, isFetching, isError } = useQuery(commandPaletteOptions(debouncedQuery, open && Boolean(currentUser)));
+    const { data: paletteData, isFetching, isError } = useQuery(orpc.search.commandPalette.queryOptions({
+        input: open && currentUser && debouncedQuery.length >= 2 ? { query: debouncedQuery } : skipToken,
+    }));
 
-    const { data: continueData } = useQuery({
-        ...continueOptions(currentUser?.name ?? "", { preview: true }),
-        enabled: open && Boolean(currentUser) && trimmedQuery.length === 0,
-    });
+    const { data: continueData } = useQuery(orpc.lists.getContinue.queryOptions({
+        input: open && currentUser && trimmedQuery.length === 0 ? { username: currentUser.name, preview: true } : skipToken,
+    }));
 
     const setPaletteOpen = (nextOpen: boolean, trigger?: "button" | "shortcut_k" | "double_shift") => {
         if (nextOpen && !open && trigger) {

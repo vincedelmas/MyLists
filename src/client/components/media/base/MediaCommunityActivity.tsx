@@ -5,7 +5,8 @@ import {getThemeColor} from "@/client/utils/theme";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {useBreakpoint} from "@/client/hooks/use-breakpoint";
 import {buttonVariants} from "@/client/components/ui/button";
-import {ExtractFollowByType} from "@/client/rpc/types";
+import {orpc} from "@/client/rpc/client";
+import {ExtractFollowByType, type RouterOutputs} from "@/client/rpc/types";
 import {mediaConfig} from "@/client/components/media/media-config";
 import {InfoPopover} from "@/client/components/general/InfoPopover";
 import {MediaCommunityActivityStats} from "@/shared/types/user-media.types";
@@ -13,25 +14,25 @@ import {formatMinutes, formatNumber} from "@/shared/utils/formatting/number";
 import {ArrowUpRight, Clock, Eye, Heart, RotateCcw, Star} from "lucide-react";
 import {AggregateRating} from "@/client/components/media/base/AggregateRating";
 import {MediaFollowCard} from "@/client/components/media/base/MediaFollowCard";
-import {mediaCommunityActivityOptions} from "@/client/rpc/queries";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {MediaSectionTitle} from "@/client/components/media/base/MediaDetailsComps";
 
 
+type MediaCommunityActivityQuery = RouterOutputs["media"]["getCommunityActivity"];
 type CommunityActivityItem = MediaCommunityActivityQuery["items"][number];
-type MediaCommunityActivityQuery = Awaited<ReturnType<NonNullable<ReturnType<typeof mediaCommunityActivityOptions>["queryFn"]>>>;
 
 
 interface CommunityActivityProps {
     mediaId: number;
     mediaType: MediaType;
-    queryOptions: ReturnType<typeof mediaCommunityActivityOptions>;
 }
 
 
-export const MediaCommunityActivity = ({ mediaId, mediaType, queryOptions }: CommunityActivityProps) => {
+export const MediaCommunityActivity = ({ mediaId, mediaType }: CommunityActivityProps) => {
     const isBelowSm = useBreakpoint("sm");
-    const apiData = useSuspenseQuery(queryOptions).data;
+    const apiData = useSuspenseQuery(orpc.media.getCommunityActivity.queryOptions({
+        input: { mediaId, mediaType, search: { page: 1, perPage: 8 } },
+    })).data;
 
     if (!apiData.total) {
         return null;

@@ -12,24 +12,20 @@ import {ChartCard} from "@/client/components/media-stats/ChartCard";
 import {DataBarChart} from "@/client/components/charts/DataBarChart";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {BadgePlus, BarChart3, LibraryBig, ListChecks, Users} from "lucide-react";
+import {orpc} from "@/client/rpc/client";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
-import {adminMediaOverviewOptions} from "@/client/rpc/queries/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/media-overview")({
-    context: () => ({
-        mediaOverviewQueryOptions: adminMediaOverviewOptions,
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.mediaOverviewQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.admin.getMediaOverview.queryOptions(), staleTime: "static" });
     },
     component: MediaDashboardPage,
 });
 
 
 function MediaDashboardPage() {
-    const { mediaOverviewQueryOptions } = Route.useRouteContext();
-    const data = useSuspenseQuery(mediaOverviewQueryOptions).data;
+    const data = useSuspenseQuery(orpc.admin.getMediaOverview.queryOptions()).data;
     const [isolatedType, setIsolatedType] = useState<MediaType | null>(null);
 
     const { summary, previousMonthLabel } = data;

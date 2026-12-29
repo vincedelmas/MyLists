@@ -1,4 +1,4 @@
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {useAuth} from "@/client/hooks/use-auth";
 import {useEffect, useSyncExternalStore} from "react";
 import {useQueryClient, type QueryClient} from "@tanstack/react-query";
@@ -46,12 +46,10 @@ export const resetAchievementSession = () => {
 
 
 export const invalidateAchievementQueries = (queryClient: QueryClient) => {
-    void queryClient.invalidateQueries({ queryKey: ["achievementPage"] });
-    void queryClient.invalidateQueries({ queryKey: ["hof"] });
-    void queryClient.invalidateQueries({ queryKey: ["userStats"] });
-    void queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] === "profile" && query.queryKey.length === 2 && query.queryKey[1] !== "random-public",
-    });
+    void queryClient.invalidateQueries({ queryKey: orpc.achievements.getUserPage.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.stats.getHallOfFame.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.stats.getUserStats.key() });
+    void queryClient.invalidateQueries({ queryKey: orpc.profile.get.key() });
 };
 
 

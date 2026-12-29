@@ -10,8 +10,8 @@ import {PageHeader} from "@/client/components/general/PageHeader";
 import {Pagination} from "@/client/components/general/Pagination";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {SearchInput} from "@/client/components/general/SearchInput";
+import {orpc} from "@/client/rpc/client";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
-import {hallOfFameOptions} from "@/client/rpc/queries";
 import {HofRanking} from "@/client/components/hall-of-fame/HofRanking";
 import {LockedContent} from "@/client/components/general/LockedContent";
 import type {MediaType} from "@/shared/utils/enums";
@@ -23,11 +23,8 @@ import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVal
 export const Route = createFileRoute("/_main/_viewer/hall-of-fame")({
     validateSearch: hallOfFameSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        hallOfFameQueryOptions: hallOfFameOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.hallOfFameQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.stats.getHallOfFame.queryOptions({ input: search }), staleTime: "static" });
     },
     component: HallOfFamePage,
     head: () => ({ meta: [{ title: "Hall of Fame - MyLists" }] }),
@@ -70,8 +67,7 @@ const sortingItems = HALL_OF_FAME_SORT_KEYS.map((value) => {
 function HallOfFamePage() {
     const { isAnonymous } = useAuth();
     const filters = Route.useSearch();
-    const { hallOfFameQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(hallOfFameQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.stats.getHallOfFame.queryOptions({ input: filters })).data;
     const { page = 1, sorting = "normalized", search = "" } = filters;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
 

@@ -1,22 +1,22 @@
 import {useState} from "react";
+import {orpc} from "@/client/rpc/client";
 import {useAuth} from "@/client/hooks/use-auth";
 import {Label} from "@/client/components/ui/label";
 import {Switch} from "@/client/components/ui/switch";
 import {Button} from "@/client/components/ui/button";
 import {ActivityKind, MediaType} from "@/shared/utils/enums";
-import {CalendarDays, History, LayoutGrid, Plus} from "lucide-react";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {Pagination} from "@/client/components/general/Pagination";
-import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import type {ActivitySort, MonthlyActivitySearch} from "@/shared/schemas/activity.schema";
 import {CalendarNav} from "@/client/components/activity/CalendarNav";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
-import {formatMonth, formatMonthYear} from "@/shared/utils/formatting/date";
+import {CalendarDays, History, LayoutGrid, Plus} from "lucide-react";
 import {QuickActions} from "@/client/components/general/QuickActions";
-import {formatMinutes, formatNumber} from "@/shared/utils/formatting/number";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
+import {formatMonth, formatMonthYear} from "@/shared/utils/formatting/date";
+import {formatMinutes, formatNumber} from "@/shared/utils/formatting/number";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
 import {BrowseAppliedFilters} from "@/client/components/media/browse/AppliedFilters";
@@ -24,14 +24,14 @@ import {MediaCardEditAction} from "@/client/components/media/base/MediaCardEditA
 import {MonthlyActivityStats} from "@/client/components/activity/MonthlyActivityStats";
 import {MonthlyActivityTable} from "@/client/components/activity/MonthlyActivityTable";
 import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";
-import type {MonthlyActivityEditor, MonthlyActivityOccurrence} from "@/shared/types/activity.types";
+import type {ActivitySort, MonthlyActivitySearch} from "@/shared/schemas/activity.schema";
 import {MonthlyActivityAddDialog} from "@/client/components/activity/MonthlyActivityAddDialog";
 import {MonthlyActivityEditDialog} from "@/client/components/activity/MonthlyActivityEditDialog";
 import {MonthlyActivityStatusIcons} from "@/client/components/activity/MonthlyActivityStatusIcons";
+import type {MonthlyActivityEditor, MonthlyActivityOccurrence} from "@/shared/types/activity.types";
 import {YearlyActivityOccurrencesDialog} from "@/client/components/activity/YearlyActivityOccurrencesDialog";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {ACTIVITY_KIND_OPTIONS, createToolbarMediaTypeSelect} from "@/client/components/media/browse/media-browse.config";
-import {monthlyActivityFilterOptionsQuery, monthlyActivityOptions, monthlyActivityStatsOptions} from "@/client/rpc/queries";
 import {
     EMPTY_ADVANCED_FILTERS,
     pickAdvancedBrowseFilters,
@@ -64,25 +64,24 @@ const activitySortItems: { label: string; value: ActivitySort }[] = [
 interface MonthlyActivityContentProps {
     username: string;
     filters: MonthlyActivitySearch;
-    activityQueryOptions: ReturnType<typeof monthlyActivityOptions>;
-    activityStatsQueryOptions: ReturnType<typeof monthlyActivityStatsOptions>;
 }
 
 
-export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
-    const { username, filters, activityQueryOptions, activityStatsQueryOptions } = props;
-
+export function MonthlyActivityContent({ username, filters }: MonthlyActivityContentProps) {
     const { currentUser } = useAuth();
     const canEdit = currentUser?.name === username;
     const [addActivity, setAddActivity] = useState(false);
     const [editActivity, setEditActivity] = useState<MonthlyActivityEditor | null>(null);
-    const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
     const [occurrencesActivity, setOccurrencesActivity] = useState<MonthlyActivityEditor | null>(null);
+    const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
 
-    const apiData = useSuspenseQuery(activityQueryOptions).data;
-    const activityStats = useSuspenseQuery(activityStatsQueryOptions).data;
+    const { display, ...activityFilters } = filters;
+    const apiData = useSuspenseQuery(orpc.activity.get.queryOptions({ input: { username, ...activityFilters } })).data;
+    const activityStats = useSuspenseQuery(orpc.activity.getStats.queryOptions({
+        input: { username, year: filters.year, month: filters.month, view: filters.view },
+    })).data;
 
-    const { page, view, display, sorting, activeTab, hiddenOnly, activityKind, year, month, search = "" } = filters;
+    const { page, view, sorting, activeTab, hiddenOnly, activityKind, year, month, search = "" } = filters;
     const trimmedSearch = search.trim() || undefined;
 
     const sheetMediaTypes = activeTab === "all"
@@ -101,10 +100,10 @@ export function MonthlyActivityContent(props: MonthlyActivityContentProps) {
         },
     });
 
-    const filterOptionsQuery = useQuery({
-        ...monthlyActivityFilterOptionsQuery(username, { year, month, view, hiddenOnly }),
+    const filterOptionsQuery = useQuery(orpc.activity.getFilters.queryOptions({
+        input: { username, year, month, view, hiddenOnly },
         enabled: browse.open && canFilter,
-    });
+    }));
 
     const activeMediaTypes = currentUser
         ? getActiveMediaTypes(currentUser.settings)

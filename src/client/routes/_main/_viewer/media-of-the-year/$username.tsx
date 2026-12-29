@@ -1,9 +1,9 @@
+import {orpc} from "@/client/rpc/client";
 import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
 import {searchValidator} from "@/shared/schemas/common.schema";
 import {yearRecapInputSchema} from "@/shared/schemas/stats.schema";
-import {userMediaOfYearOptions} from "@/client/rpc/queries";
 import {MediaOfYearTimeline} from "@/client/components/media-of-year/MediaOfYearTimeline";
 
 
@@ -12,10 +12,9 @@ export const Route = createFileRoute("/_main/_viewer/media-of-the-year/$username
         const parsed = yearRecapInputSchema.shape.year.safeParse(raw.editYear);
         return { editYear: parsed.success ? parsed.data : undefined };
     }),
-    context: ({ params: { username } }) => ({
-        mediaOfYearQueryOptions: userMediaOfYearOptions(username),
-    }),
-    loader: ({ context }) => context.queryClient.query({ ...context.mediaOfYearQueryOptions, staleTime: "static" }),
+    loader: ({ context: { queryClient }, params: { username } }) => {
+        return queryClient.query({ ...orpc.stats.getMediaOfYear.queryOptions({ input: { username } }), staleTime: "static" });
+    },
     component: UserMediaOfYearPage,
     head: ({ params: { username } }) => ({
         meta: [{ title: `${username} Media of the Year - MyLists` }],
@@ -26,8 +25,8 @@ export const Route = createFileRoute("/_main/_viewer/media-of-the-year/$username
 function UserMediaOfYearPage() {
     const { currentUser } = useAuth();
     const { editYear } = Route.useSearch();
-    const { mediaOfYearQueryOptions } = Route.useRouteContext();
-    const data = useSuspenseQuery(mediaOfYearQueryOptions).data;
+    const { username } = Route.useParams();
+    const data = useSuspenseQuery(orpc.stats.getMediaOfYear.queryOptions({ input: { username } })).data;
 
     return (
         <MediaOfYearTimeline

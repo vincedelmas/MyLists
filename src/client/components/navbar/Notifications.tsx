@@ -15,14 +15,15 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {Bell, MessageCircleOff, MoveRight, Play, Users, X} from "lucide-react";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
 import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
+import {orpc} from "@/client/rpc/client";
+import type {RouterOutputs} from "@/client/rpc/types";
 import {formatCalendarRelativeDate, formatDate, formatRelativeTime} from "@/shared/utils/formatting/date";
-import {notificationsCountOptions, notificationsOptions} from "@/client/rpc/queries";
 import {useDeleteSocialNotif, useMarkAllNotifAsRead, useRespondFollowRequest} from "@/client/rpc/mutations/user.mutations";
 
 
+type NotificationUnion = RouterOutputs["social"]["getNotifications"];
 type MediaNotif = Exclude<NotificationUnion[number], { actor: any }>;
 type SocialNotif = Extract<NotificationUnion[number], { actor: any }>;
-type NotificationUnion = Awaited<ReturnType<NonNullable<ReturnType<typeof notificationsOptions>["queryFn"]>>>;
 
 
 const SOCIAL_NOTIF_MESSAGES: Record<SocialNotifType, string> = {
@@ -39,9 +40,12 @@ export const Notifications = () => {
     const isBelowLg = useBreakpoint("lg");
     const [open, setOpen] = useState(false);
     const mutation = useMarkAllNotifAsRead();
-    const { data: counts } = useQuery(notificationsCountOptions);
+    const { data: counts } = useQuery(orpc.social.getNotificationsCount.queryOptions());
     const [activeTab, setActiveTab] = useState<NotifTab>("media");
-    const { data: notifications, isLoading } = useQuery(notificationsOptions(open, activeTab));
+    const { data: notifications, isLoading } = useQuery(orpc.social.getNotifications.queryOptions({
+        input: { type: activeTab },
+        enabled: open,
+    }));
 
     const handleMarkAsRead = async (type: NotifTab) => {
         const unreadCount = (type === "social") ? counts?.social : counts?.media;

@@ -9,8 +9,8 @@ import {formatNumber} from "@/shared/utils/formatting/number";
 import {getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import {RatingSelect} from "@/client/components/media/base/RatingSelect";
+import {orpc} from "@/client/rpc/client";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
-import {tvSeasonsOptions} from "@/client/rpc/queries/tv-seasons.options";
 import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
@@ -29,7 +29,10 @@ interface TvSeasonEditorProps {
 
 export const TvSeasonEditor = ({ open, onOpenChange, mode, mediaType, mediaId, userId, mutation }: TvSeasonEditorProps) => {
     const fieldId = useId();
-    const query = useQuery({ ...tvSeasonsOptions(mediaType, mediaId, userId), enabled: open });
+    const query = useQuery(orpc.userMedia.getTvSeasons.queryOptions({
+        input: { mediaType, mediaId, userId },
+        enabled: open,
+    }));
 
     const seasons = query.data ?? [];
     const unavailable = query.isPending || query.isError;

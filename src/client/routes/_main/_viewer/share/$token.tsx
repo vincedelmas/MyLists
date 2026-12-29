@@ -7,8 +7,9 @@ import {PageHeader} from "@/client/components/general/PageHeader";
 import {TrackingListView} from "@/client/components/lists/TrackingListView";
 import {CollectionView} from "@/client/components/collections/CollectionView";
 import {DynamicListView} from "@/client/components/dynamic-lists/DynamicListView";
+import {orpc} from "@/client/rpc/client";
+import type {SharedListData} from "@/client/rpc/types";
 import {parseSharedLinkTokenParam, validateSharedListSearch} from "@/shared/schemas/shared-links.schema";
-import {sharedListFiltersOptions, sharedListOptions, type SharedListData} from "@/client/rpc/queries/shared-links.options";
 
 
 const getSharedPageTitle = (data: SharedListData | undefined) => {
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/_main/_viewer/share/$token")({
     validateSearch: validateSharedListSearch,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
     context: ({ params: { token }, deps: { filters } }) => ({
-        sharedListQueryOptions: sharedListOptions(token, filters),
+        sharedListQueryOptions: orpc.sharedLinks.getList.queryOptions({ input: { token, filters } }),
     }),
     loader: ({ context }) => {
         return context.queryClient.query({ ...context.sharedListQueryOptions, staleTime: "static" });
@@ -48,7 +49,7 @@ function SharedListPage() {
     const data = useSuspenseQuery(sharedListQueryOptions).data;
 
     const searchSource = { type: "shared" as const, token };
-    const filterOptionsQuery = sharedListFiltersOptions(token);
+    const filterOptionsQuery = orpc.sharedLinks.getFilters.queryOptions({ input: { token } });
 
     const toggleDisplay = (currentlyGrid: boolean) => {
         void navigate({ replace: true, search: prev => ({ ...prev, display: currentlyGrid ? "table" : "grid" }) });

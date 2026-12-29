@@ -1,5 +1,6 @@
 import type * as z from "zod";
-import {useQuery} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import {skipToken, useQuery} from "@tanstack/react-query";
 import {type ReactNode, useId, useState} from "react";
 import {getThemeColor} from "@/client/utils/theme";
 import type {MediaType, Status} from "@/shared/utils/enums";
@@ -14,7 +15,6 @@ import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group"
 import type {MediaFilterSearchSource} from "@/shared/types/media-list.types";
 import type {MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
 import {searchMediaFilterOptions} from "@/client/components/media/browse/filter-search";
-import {mediaFilterSearchOptions} from "@/client/rpc/queries/media.options";
 import {getAvailableMediaStatuses, PERSONAL_FLAG_FILTERS, ROLLING_DATE_FILTERS} from "@/client/components/media/browse/media-browse.config";
 import {
     DYNAMIC_LIST_MAX_RELATIVE_MONTHS,
@@ -280,10 +280,14 @@ export const SearchFacetView = ({ mediaType, field, source, ...rest }: SearchFac
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search.trim(), 300);
 
-    const { data, isFetching, error } = useQuery({
-        ...mediaFilterSearchOptions(source, mediaType, field, debouncedSearch),
-        enabled: debouncedSearch.length >= 2,
-    });
+    const searchEnabled = debouncedSearch.length >= 2;
+    const { data, isFetching, error } = useQuery(source.type === "tracking"
+        ? orpc.lists.searchFilters.queryOptions({
+            input: searchEnabled ? { mediaType, field, query: debouncedSearch, username: source.username } : skipToken,
+        })
+        : orpc.lists.searchScopedFilters.queryOptions({
+            input: searchEnabled ? { mediaType, field, query: debouncedSearch, source } : skipToken,
+        }));
 
     const isSearching = search.trim().length >= 2 && (isFetching || search.trim() !== debouncedSearch);
     const results = debouncedSearch.length >= 2 ? [...new Set(data ?? [])] : [];

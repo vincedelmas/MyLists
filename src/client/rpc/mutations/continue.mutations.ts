@@ -5,11 +5,10 @@ import {captureEvent} from "@/client/utils/analytics";
 import {toast} from "@/client/components/ui/toast";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {profileRecentFeedOptions} from "@/client/rpc/queries";
 import {maybeTriggerNightOwl} from "@/client/utils/achievement-toasts";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
+import type {ContinueData, ContinueItem} from "@/client/rpc/types";
 import {userMediaEditKey} from "@/client/rpc/mutations/user-media-cache";
-import type {ContinueData, ContinueItem, continueOptions} from "@/client/rpc/queries/continue.options";
 
 
 export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: ContinueItem) => {
@@ -21,22 +20,22 @@ export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: Cont
         mutationKey: userMediaEditKey(mediaType, mediaId),
         mutationFn: () => rpc.lists.continueMedia({ mediaType, mediaId }),
         onMutate: () => {
-            return queryClient.cancelQueries({ queryKey: ["continue", currentUser!.name] });
+            return queryClient.cancelQueries({ queryKey: orpc.lists.getContinue.key({ input: { username: currentUser!.name } }) });
         },
         onSuccess: async ({ item, completed }) => {
             captureEvent("media_updated", { media_type: mediaType, source: "continue" });
             if (item || completed) {
                 maybeTriggerNightOwl(queryClient, currentUser?.id);
             }
-            const queryKey = ["continue", currentUser!.name];
+            const queryKey = orpc.lists.getContinue.key({ input: { username: currentUser!.name } });
 
             // Refetching started during save must not overwrite result
             await queryClient.cancelQueries({ queryKey });
             const readyToComplete = item !== null && getMediaDefinition(mediaType).continue.getUpdate(item)?.type === UpdateType.STATUS;
 
             for (const [key] of queryClient.getQueriesData({ queryKey })) {
-                const filters = key[2] as ReturnType<typeof continueOptions>["queryKey"][2] | undefined;
-                const hideItem = !item || ((filters?.preview || filters?.progress === "active") && readyToComplete);
+                const input = (key[1] as { input?: { preview?: boolean; progress?: string } } | undefined)?.input;
+                const hideItem = !item || ((input?.preview || input?.progress === "active") && readyToComplete);
 
                 queryClient.setQueryData<ContinueData>(key, oldData => {
                     if (!oldData) return;
@@ -52,8 +51,8 @@ export const useContinueMediaMutation = ({ mediaType, mediaId, mediaName }: Cont
             // Keep current page in place while clicking, nav reloads its stale ordering
             void Promise.all([
                 queryClient.invalidateQueries({ queryKey, refetchType: completed ? "active" : "none" }),
-                ...(readyToComplete ? [queryClient.invalidateQueries({ queryKey: [...queryKey, { preview: true }] })] : []),
-                queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(currentUser!.name).queryKey }),
+                ...(readyToComplete ? [queryClient.invalidateQueries({ queryKey: orpc.lists.getContinue.key({ input: { username: currentUser!.name, preview: true } }) })] : []),
+                queryClient.invalidateQueries({ queryKey: orpc.profile.getRecentFeed.queryKey({ input: { username: currentUser!.name } }) }),
             ]);
 
             if (completed) {

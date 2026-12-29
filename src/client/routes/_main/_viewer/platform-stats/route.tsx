@@ -6,8 +6,8 @@ import {createFileRoute, Link} from "@tanstack/react-router";
 import {ChartNoAxesColumnIncreasing, Clock3} from "lucide-react";
 import {StatsActiveTab, statsActiveTabSchema} from "@/shared/schemas/stats.schema";
 import {TabNav} from "@/client/components/general/TabNav";
+import {orpc} from "@/client/rpc/client";
 import {PageHeader} from "@/client/components/general/PageHeader";
-import {platformStatsOptions} from "@/client/rpc/queries";
 import {DashboardContent} from "@/client/components/media-stats/DashboardContent";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
 
@@ -15,11 +15,8 @@ import {createMediaTabItems} from "@/client/components/general/media-type-option
 export const Route = createFileRoute("/_main/_viewer/platform-stats")({
     validateSearch: statsActiveTabSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        platformStatsQueryOptions: platformStatsOptions(search.activeTab),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.platformStatsQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.stats.getPlatformStats.queryOptions({ input: { activeTab: search.activeTab } }), staleTime: "static" });
     },
     component: PlatformStatsPage,
     head: () => ({ meta: [{ title: "Platform statistics - MyLists" }] }),
@@ -29,8 +26,7 @@ export const Route = createFileRoute("/_main/_viewer/platform-stats")({
 function PlatformStatsPage() {
     const navigate = Route.useNavigate();
     const { activeTab } = Route.useSearch();
-    const { platformStatsQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(platformStatsQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.stats.getPlatformStats.queryOptions({ input: { activeTab } })).data;
     const mediaTabs = createMediaTabItems(ALL_MEDIA_TYPES, { leading: "overview" });
 
     const handleTabChange = async (value: StatsActiveTab) => {

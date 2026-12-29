@@ -11,8 +11,9 @@ import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/client/compo
 import {navigationCardClassName} from "@/client/components/general/NavigationArrow";
 import {DynamicListBadges} from "@/client/components/dynamic-lists/DynamicListBadges";
 import {DynamicListActions} from "@/client/components/dynamic-lists/DynamicListActions";
+import {orpc} from "@/client/rpc/client";
+import type {DynamicListRecord, DynamicListSummary} from "@/client/rpc/types";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {dynamicListSummaryOptions, type DynamicListRecord, type DynamicListSummary} from "@/client/rpc/queries/dynamic-lists.options";
 
 
 type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonly MediaType[] }
@@ -22,7 +23,10 @@ type DynamicListCardProps = { view: DynamicListRecord; activeMediaTypes: readonl
 export const DynamicListCard = ({ view, activeMediaTypes, isOwner = true, preview: suppliedPreview }: DynamicListCardProps) => {
     const [shareOpen, setShareOpen] = useState(false);
     const isShared = useIsTargetShared({ targetKind: "dynamic", dynamicListId: view.id }, isOwner);
-    const previewQuery = useQuery({ ...dynamicListSummaryOptions(view.spec), enabled: isOwner && suppliedPreview === undefined });
+    const previewQuery = useQuery(orpc.dynamicLists.previewSummary.queryOptions({
+        input: view.spec,
+        enabled: isOwner && suppliedPreview === undefined,
+    }));
 
     const preview = suppliedPreview ?? previewQuery.data;
 

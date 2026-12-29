@@ -25,8 +25,8 @@ import {Field, FieldError, FieldSet} from "@/client/components/ui/field";
 import {RadioOptionCard} from "@/client/components/forms/RadioOptionCard";
 import {ImageCropperDialog} from "@/client/components/user-settings/ImageCropper";
 import {SettingsUnsavedBar} from "@/client/components/user-settings/SettingsUnsavedBar";
+import {orpc} from "@/client/rpc/client";
 import {useGeneralSettingsMutation} from "@/client/rpc/mutations/user.mutations";
-import {ownSharedLinksOptions} from "@/client/rpc/queries/shared-links.options";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/profile")({
@@ -103,7 +103,7 @@ function ProfileSettingsPage() {
     const watchedBackgroundImage = useWatch({ control: form.control, name: "backgroundImage" });
     const avatarPreviewUrl = useObjectUrl(watchedProfileImage);
     const coverPreviewUrl = useObjectUrl(watchedBackgroundImage);
-    const sharedLinksCount = useQuery(ownSharedLinksOptions).data?.length ?? 0;
+    const sharedLinksCount = useQuery(orpc.sharedLinks.getOwn.queryOptions()).data?.length ?? 0;
 
     const handleCropApplied = (kind: "avatar" | "cover", file: File) => {
         const fieldName = kind === "avatar" ? "profileImage" : "backgroundImage";

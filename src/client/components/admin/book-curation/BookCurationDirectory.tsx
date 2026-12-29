@@ -1,12 +1,13 @@
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/shared/utils/enums";
 import {useId, useRef, useState} from "react";
-import {useQuery} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import {skipToken, useQuery} from "@tanstack/react-query";
 import {Badge} from "@/client/components/ui/badge";
 import {requestConfirm} from "@/client/hooks/use-confirm";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {Separator} from "@/client/components/ui/separator";
-import type {AdminBookMergeItem} from "@/client/rpc/types";
+import type {AdminBookCurationData, AdminBookMergeItem} from "@/client/rpc/types";
 import {buttonVariants} from "@/client/components/ui/button";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {Pagination} from "@/client/components/general/Pagination";
@@ -21,7 +22,6 @@ import {InlineErrorContainer} from "@/client/components/general/InlineErrorConta
 import {DirectEditsView} from "@/client/components/admin/book-curation/DirectEditsView";
 import {AuthorCurationView} from "@/client/components/admin/book-curation/AuthorCurationView";
 import {AlertTriangle, BookOpen, GitMerge, History, Pencil, RefreshCw, SearchX, Users} from "lucide-react";
-import {adminBookMergePreviewOptions, type AdminBookCurationData} from "@/client/rpc/queries/admin.options";
 import {CurationEmptyState, MergePlanCard, MergePlanSourceActions, MergeSuggestionCard} from "@/client/components/admin/book-curation/MergePrimitives";
 import {
     useAdminDismissBookCurationSuggestionMutation,
@@ -60,10 +60,11 @@ export function BookCurationDirectory({ data, filters, isRefreshing, isRefreshEr
     const canPreview = targetBook !== null && sourceBookIds.length > 0;
     const isBookMergeView = data.kind === "book-merges" || data.kind === "catalog";
 
-    const previewQuery = useQuery({
-        ...adminBookMergePreviewOptions(targetBook?.id ?? 0, sourceBookIds),
-        enabled: canPreview && isBookMergeView,
-    });
+    const previewQuery = useQuery(orpc.admin.getBookMergePreview.queryOptions({
+        input: canPreview && isBookMergeView
+            ? { targetBookId: targetBook.id, sourceBookIds: [...sourceBookIds].sort((a, b) => a - b) }
+            : skipToken,
+    }));
 
     const mergeMutation = useAdminMergeBooksMutation(({ targetBookId, movedListEntries }) => {
         setSourceBooks([]);

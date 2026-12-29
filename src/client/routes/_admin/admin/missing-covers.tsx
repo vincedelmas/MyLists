@@ -1,21 +1,18 @@
+import {orpc} from "@/client/rpc/client";
 import {ImageOff} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {simpleSearchSchema} from "@/shared/schemas/common.schema";
 import {PageHeader} from "@/client/components/general/PageHeader";
-import {adminMissingCoversOptions} from "@/client/rpc/queries/admin.options";
 import {MissingCoverDirectory} from "@/client/components/admin/missing-covers/MissingCoverDirectory";
 
 
 export const Route = createFileRoute("/_admin/admin/missing-covers")({
     validateSearch: simpleSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        missingCoversQueryOptions: adminMissingCoversOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.missingCoversQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getMissingCovers.queryOptions({ input: search }), staleTime: "static" });
     },
     component: MissingCoversPage,
 });
@@ -23,8 +20,7 @@ export const Route = createFileRoute("/_admin/admin/missing-covers")({
 
 function MissingCoversPage() {
     const filters = Route.useSearch();
-    const { missingCoversQueryOptions } = Route.useRouteContext();
-    const coversQuery = useSuspenseQuery(missingCoversQueryOptions);
+    const coversQuery = useSuspenseQuery(orpc.admin.getMissingCovers.queryOptions({ input: filters }));
 
     return (
         <>

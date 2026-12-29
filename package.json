@@ -37,6 +37,7 @@
         "@orpc/client": "2.0.0-beta.55",
         "@orpc/contract": "2.0.0-beta.55",
         "@orpc/server": "2.0.0-beta.55",
+        "@orpc/tanstack-query": "2.0.0-beta.55",
         "@t3-oss/env-core": "^0.13.11",
         "@tanstack/charts": "^1.5.1",
         "@tanstack/react-query": "^5.108.7",

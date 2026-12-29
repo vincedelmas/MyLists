@@ -1,21 +1,18 @@
+import {orpc} from "@/client/rpc/client";
 import {History} from "lucide-react";
 import {adminSearchSchema} from "@/shared/schemas/admin.schema";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {PageHeader} from "@/client/components/general/PageHeader";
-import {adminAllUpdatesOptions} from "@/client/rpc/queries/admin.options";
 import {UpdateHistoryTable} from "@/client/components/admin/update-history/UpdateHistoryTable";
 
 
 export const Route = createFileRoute("/_admin/admin/history")({
     validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        adminHistoryQueryOptions: adminAllUpdatesOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.adminHistoryQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getAllUpdatesHistory.queryOptions({ input: search }), staleTime: "static" });
     },
     component: AdminGlobalHistory,
 });
@@ -23,8 +20,7 @@ export const Route = createFileRoute("/_admin/admin/history")({
 
 function AdminGlobalHistory() {
     const filters = Route.useSearch();
-    const { adminHistoryQueryOptions } = Route.useRouteContext();
-    const history = useSuspenseQuery(adminHistoryQueryOptions).data;
+    const history = useSuspenseQuery(orpc.admin.getAllUpdatesHistory.queryOptions({ input: filters })).data;
 
     return (
         <>

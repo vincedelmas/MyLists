@@ -1,9 +1,9 @@
 import {ImportJobStatus} from "@/shared/utils/enums";
 import {requestConfirm} from "@/client/hooks/use-confirm";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
+import type {UserImportJob} from "@/client/rpc/types";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
-import {importJobItemsQueryKey, importJobQueryKey, importJobsQueryKey, UserImportJob} from "@/client/rpc/queries/imports.options";
 
 
 export const useCreateImportJobMutation = createMutationHook(
@@ -11,7 +11,7 @@ export const useCreateImportJobMutation = createMutationHook(
     {
         invalidation: "none",
         mutationKey: ["imports", "create"],
-        invalidateKeys: [importJobsQueryKey],
+        invalidateKeys: [orpc.imports.getAll.queryKey()],
     },
 );
 
@@ -23,16 +23,17 @@ export const useConfirmDeleteImportJob = () => {
         mutationFn: (input: Parameters<typeof rpc.imports.delete>[0]) => rpc.imports.delete(input),
         meta: { invalidation: "none", successToastMessage: "Import removed." },
         onError: async () => {
-            await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });
+            await queryClient.invalidateQueries({ queryKey: orpc.imports.getAll.queryKey() });
         },
         onSuccess: async (deletedJob) => {
-            queryClient.setQueryData<UserImportJob[]>(
-                importJobsQueryKey,
+            const jobKey = orpc.imports.getJob.queryKey({ input: { id: deletedJob.id } });
+            queryClient.setQueryData(
+                orpc.imports.getAll.queryKey(),
                 (jobs) => jobs?.filter((job) => job.jobId !== deletedJob.id),
             );
-            await queryClient.cancelQueries({ queryKey: importJobQueryKey(deletedJob.id) });
-            queryClient.removeQueries({ queryKey: importJobQueryKey(deletedJob.id), type: "inactive" });
-            await queryClient.invalidateQueries({ queryKey: importJobsQueryKey });
+            await queryClient.cancelQueries({ queryKey: jobKey });
+            queryClient.removeQueries({ queryKey: jobKey, type: "inactive" });
+            await queryClient.invalidateQueries({ queryKey: orpc.imports.getAll.queryKey() });
         },
     });
 
@@ -60,9 +61,9 @@ export const useResolveImportItemMutation = () => {
         mutationFn: (input: Parameters<typeof rpc.imports.resolveItem>[0]) => rpc.imports.resolveItem(input),
         onSuccess: async (result) => {
             await Promise.all([
-                queryClient.invalidateQueries({ queryKey: importJobQueryKey(result.jobId) }),
-                queryClient.invalidateQueries({ queryKey: importJobItemsQueryKey(result.jobId) }),
-                queryClient.invalidateQueries({ queryKey: importJobsQueryKey }),
+                queryClient.invalidateQueries({ queryKey: orpc.imports.getJob.queryKey({ input: { id: result.jobId } }) }),
+                queryClient.invalidateQueries({ queryKey: orpc.imports.getItems.key({ input: { jobId: result.jobId } }) }),
+                queryClient.invalidateQueries({ queryKey: orpc.imports.getAll.queryKey() }),
             ]);
         },
     });

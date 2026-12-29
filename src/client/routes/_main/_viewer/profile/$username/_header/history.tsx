@@ -8,8 +8,8 @@ import {Payload} from "@/client/components/general/Payload";
 import {DataTable} from "@/client/components/general/DataTable";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {SearchInput} from "@/client/components/general/SearchInput";
+import {orpc} from "@/client/rpc/client";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
-import {allUpdatesOptions} from "@/client/rpc/queries";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {TablePagination} from "@/client/components/general/TablePagination";
@@ -20,11 +20,8 @@ import {ColumnDef, rowSelectionFeature, RowSelectionState, tableFeatures, useTab
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/history")({
     validateSearch: simpleSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ params: { username }, deps: { search } }) => ({
-        allUpdatesQueryOptions: allUpdatesOptions(username, search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.allUpdatesQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, params: { username }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.profile.getAllUpdates.queryOptions({ input: { ...search, username } }), staleTime: "static" });
     },
     component: AllUpdates,
     head: () => ({ meta: [{ title: "History - MyLists" }] }),
@@ -39,8 +36,7 @@ function AllUpdates() {
     const filters = Route.useSearch();
     const { username } = Route.useParams();
     const deleteUpdateMutation = useDeleteAllUpdatesMutation();
-    const { allUpdatesQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(allUpdatesQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.profile.getAllUpdates.queryOptions({ input: { ...filters, username } })).data;
     const [rowSelected, setRowSelected] = useState<RowSelectionState>({});
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
 

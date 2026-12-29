@@ -11,8 +11,8 @@ import {Checkbox} from "@/client/components/ui/checkbox";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
 import {Dialog, DialogTrigger} from "@/client/components/ui/dialog";
+import {orpc} from "@/client/rpc/client";
 import {useMutationFeedback} from "@/client/hooks/use-mutation-feedback";
-import {userCollectionMembershipsOptions} from "@/client/rpc/queries";
 import {SaveFeedbackIndicator} from "@/client/components/general/SaveFeedbackIndicator";
 import {MembershipSearchInput} from "@/client/components/media/base/MembershipSearchInput";
 import {MembershipDialogContent} from "@/client/components/media/base/MembershipDialogContent";
@@ -39,7 +39,9 @@ export const CollectionsDialog = ({ mediaType, mediaId }: CollectionsDialogProps
 
     const feedback = useMutationFeedback(latestMutation, true);
     const isPending = feedback.pending;
-    const { data: collections = [], isLoading, error: collectionsError } = useQuery(userCollectionMembershipsOptions(mediaId, mediaType, isOpen));
+    const { data: collections = [], isLoading, error: collectionsError } = useQuery(
+        orpc.collections.getMemberships.queryOptions({ input: { mediaId, mediaType }, enabled: isOpen }),
+    );
 
     const query = searchQuery.trim().toLowerCase();
     const waiting = isPending && !feedback.loading && !collectionsError;

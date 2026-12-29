@@ -1,21 +1,20 @@
+import {orpc} from "@/client/rpc/client";
 import {createFileRoute} from "@tanstack/react-router";
 import {formatMonth} from "@/shared/utils/formatting/date";
 import {validateMonthlyActivitySearch} from "@/shared/schemas/activity.schema";
 import {MonthlyActivityContent} from "@/client/components/activity/MonthlyActivityContent";
-import {monthlyActivityOptions, monthlyActivityStatsOptions} from "@/client/rpc/queries";
 
 
 export const Route = createFileRoute("/_main/_viewer/activity/$username")({
     validateSearch: validateMonthlyActivitySearch,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
-    context: ({ params: { username }, deps: { filters } }) => ({
-        activityQueryOptions: monthlyActivityOptions(username, filters),
-        activityStatsQueryOptions: monthlyActivityStatsOptions(username, { year: filters.year, month: filters.month, view: filters.view }),
-    }),
-    loader: async ({ context }) => {
+    loader: async ({ context: { queryClient }, params: { username }, deps: { filters } }) => {
         await Promise.all([
-            context.queryClient.query({ ...context.activityQueryOptions, staleTime: "static" }),
-            context.queryClient.query({ ...context.activityStatsQueryOptions, staleTime: "static" }),
+            queryClient.query({ ...orpc.activity.get.queryOptions({ input: { username, ...filters } }), staleTime: "static" }),
+            queryClient.query({
+                ...orpc.activity.getStats.queryOptions({ input: { username, year: filters.year, month: filters.month, view: filters.view } }),
+                staleTime: "static",
+            }),
         ]);
     },
     component: MonthlyActivityPage,
@@ -29,14 +28,11 @@ export const Route = createFileRoute("/_main/_viewer/activity/$username")({
 function MonthlyActivityPage() {
     const filters = Route.useSearch();
     const { username } = Route.useParams();
-    const { activityQueryOptions, activityStatsQueryOptions } = Route.useRouteContext();
 
     return (
         <MonthlyActivityContent
             filters={filters}
             username={username}
-            activityQueryOptions={activityQueryOptions}
-            activityStatsQueryOptions={activityStatsQueryOptions}
         />
     );
 }

@@ -1,6 +1,8 @@
 import {useState} from "react";
 import {Search, SearchX} from "lucide-react";
-import {useQuery} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import type {ImportJobItem} from "@/client/rpc/types";
+import {skipToken, useQuery} from "@tanstack/react-query";
 import {ImportItemStatus} from "@/shared/utils/enums";
 import {Badge} from "@/client/components/ui/badge";
 import {toast} from "@/client/components/ui/toast";
@@ -17,7 +19,6 @@ import {MediaListIndicator} from "@/client/components/media/base/MediaListIndica
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {useResolveImportItemMutation} from "@/client/rpc/mutations/imports.mutations";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {importCandidateSearchOptions, type ImportJobItem} from "@/client/rpc/queries/imports.options";
 
 
 interface ImportMatchDialogProps {
@@ -32,7 +33,10 @@ function ImportMatchDialogBody({ jobId, item, onClose }: { jobId: number; item: 
     const resolveMutation = useResolveImportItemMutation();
     const [inputValue, setInputValue] = useState(initialQuery);
     const [submittedQuery, setSubmittedQuery] = useState(initialQuery);
-    const searchQuery = useQuery(importCandidateSearchOptions(jobId, item.id, submittedQuery));
+    const trimmedQuery = submittedQuery.trim();
+    const searchQuery = useQuery(orpc.imports.searchCandidates.queryOptions({
+        input: trimmedQuery.length > 0 ? { jobId, itemId: item.id, query: trimmedQuery } : skipToken,
+    }));
 
     const payloadSummary = formatImportedPayloadSummary(item.payload);
     const resolvingKey = resolveMutation.isPending

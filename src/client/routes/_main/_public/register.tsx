@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {orpc} from "@/client/rpc/client";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {MailCheck, ShieldCheck, UserPlus} from "lucide-react";
 import {PageHeader} from "@/client/components/general/PageHeader";
@@ -6,7 +7,7 @@ import {RegisterForm} from "@/client/components/auth/RegisterForm";
 import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
 import {getOAuthErrorMessage, isVerificationError} from "@/shared/utils/auth";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
-import {createFileRoute, Link, useRouteContext, useSearch} from "@tanstack/react-router";
+import {createFileRoute, Link, useSearch} from "@tanstack/react-router";
 import {EmailVerificationPanel, VerificationStatus} from "@/client/components/auth/EmailVerificationPanel";
 
 
@@ -22,10 +23,9 @@ function RegisterPage() {
     const navigate = Route.useNavigate();
     const [verificationEmail, setVerificationEmail] = useState<string>();
     const { redirect, error, step } = useSearch({ from: "/_main/_public" });
-    const { authMethodsQueryOptions } = useRouteContext({ from: "__root__" });
 
     const oauthErrorMessage = getOAuthErrorMessage(error);
-    const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
+    const authMethods = useSuspenseQuery(orpc.auth.getMethods.queryOptions()).data;
     const verificationError = isVerificationError(error) ? error : undefined;
 
     const verificationStatus: VerificationStatus | null = verificationError === "TOKEN_EXPIRED"

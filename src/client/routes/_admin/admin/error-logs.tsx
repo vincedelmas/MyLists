@@ -1,25 +1,21 @@
+import {orpc} from "@/client/rpc/client";
 import {Terminal} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/client/components/general/PageHeader";
-import {adminLogFilesOptions} from "@/client/rpc/queries/admin.options";
 import {RuntimeLogBrowser} from "@/client/components/admin/runtime-logs/RuntimeLogBrowser";
 
 
 export const Route = createFileRoute("/_admin/admin/error-logs")({
-    context: () => ({
-        logFilesQueryOptions: adminLogFilesOptions,
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.logFilesQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.admin.listLogFiles.queryOptions(), staleTime: "static" });
     },
     component: AdminRuntimeLogsPage,
 });
 
 
 function AdminRuntimeLogsPage() {
-    const { logFilesQueryOptions } = Route.useRouteContext();
-    const filesQuery = useSuspenseQuery(logFilesQueryOptions);
+    const filesQuery = useSuspenseQuery(orpc.admin.listLogFiles.queryOptions());
 
     return (
         <>

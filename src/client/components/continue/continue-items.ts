@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {toItemKey} from "@/shared/utils/media/item-key";
-import type {ContinueItem} from "@/client/rpc/queries/continue.options";
+import type {ContinueItem} from "@/client/rpc/types";
 
 
 export const useContinueOrder = (items: ContinueItem[], scope?: string) => {

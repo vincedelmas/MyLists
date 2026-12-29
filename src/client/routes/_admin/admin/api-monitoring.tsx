@@ -1,9 +1,9 @@
+import {orpc} from "@/client/rpc/client";
 import {Radio} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {adminStatsRangeSchema, type AdminStatsRange} from "@/shared/schemas/admin.schema";
 import {PageHeader} from "@/client/components/general/PageHeader";
-import {adminApiMonitoringOptions} from "@/client/rpc/queries/admin.options";
 import {ApiRequestTraffic} from "@/client/components/admin/api-requests/ApiRequestTraffic";
 import {ApiRequestOverview} from "@/client/components/admin/api-requests/ApiRequestOverview";
 import {ApiRequestProviders} from "@/client/components/admin/api-requests/ApiRequestProviders";
@@ -12,11 +12,8 @@ import {ApiRequestProviders} from "@/client/components/admin/api-requests/ApiReq
 export const Route = createFileRoute("/_admin/admin/api-monitoring")({
     validateSearch: adminStatsRangeSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        apiMonitoringQueryOptions: adminApiMonitoringOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.apiMonitoringQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getApiMonitoringStats.queryOptions({ input: search }), staleTime: "static" });
     },
     component: ApiMonitoringPage,
 });
@@ -35,9 +32,9 @@ const providerColors = [
 
 
 function ApiMonitoringPage() {
+    const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    const { apiMonitoringQueryOptions } = Route.useRouteContext();
-    const data = useSuspenseQuery(apiMonitoringQueryOptions).data;
+    const data = useSuspenseQuery(orpc.admin.getApiMonitoringStats.queryOptions({ input: search })).data;
 
     const colors = new Map(data.providers.map((provider, index) => [
         provider,

@@ -13,8 +13,8 @@ import {handleServerFormErrors} from "@/client/utils/forms";
 import {Textarea} from "@/client/components/ui/textarea";
 import {FormError} from "@/client/components/forms/FormError";
 import {createFileRoute, useRouter} from "@tanstack/react-router";
+import {orpc} from "@/client/rpc/client";
 import {PageHeader} from "@/client/components/general/PageHeader";
-import {editMediaDetailsOptions} from "@/client/rpc/queries";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {mediaTypeMediaIdSchema, parseRouteParams} from "@/shared/schemas/common.schema";
 import {
@@ -31,11 +31,8 @@ import {Field, FieldDescription, FieldError, FieldLabel, FieldSet} from "@/clien
 
 export const Route = createFileRoute("/_main/_private/details/edit/$mediaType/$mediaId")({
     params: parseRouteParams(mediaTypeMediaIdSchema),
-    context: ({ params: { mediaType, mediaId } }) => ({
-        editMediaDetailsQueryOptions: editMediaDetailsOptions(mediaType, mediaId),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.editMediaDetailsQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, params: { mediaType, mediaId } }) => {
+        return queryClient.query({ ...orpc.media.getEditableDetails.queryOptions({ input: { mediaType, mediaId } }), staleTime: "static" });
     },
     component: MediaEditPage,
     head: ({ loaderData, params: { mediaType } }) => ({
@@ -48,8 +45,7 @@ function MediaEditPage() {
     const fieldId = useId();
     const { history } = useRouter();
     const { mediaType, mediaId } = Route.useParams();
-    const { editMediaDetailsQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(editMediaDetailsQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.media.getEditableDetails.queryOptions({ input: { mediaType, mediaId } })).data;
     const editMediaMutation = useEditMediaMutation({ noErrorToast: true });
 
     const payloadSchema: zodCore.$ZodType<EditMediaDetailsPayload, EditMediaDetailsInput> = createMediaEditPayloadSchema(mediaType, apiData.editableFields);

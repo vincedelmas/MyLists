@@ -1,7 +1,7 @@
+import {orpc} from "@/client/rpc/client";
 import {routeTree} from "@/client/routeTree.gen";
 import {createRouter} from "@tanstack/react-router";
 import {QueryClientProvider} from "@tanstack/react-query";
-import {authOptions} from "@/client/rpc/queries/auth.options";
 import {NavLoader} from "@/client/components/general/NavLoader";
 import {TooltipProvider} from "@/client/components/ui/tooltip";
 import {createAppQueryClient} from "@/client/rpc/query-client";
@@ -13,7 +13,7 @@ export function getRouter() {
     const queryClient = createAppQueryClient({
         onAuthError: (error) => {
             if (error instanceof SessionExpiredError) {
-                queryClient.setQueryData(authOptions.queryKey, null);
+                queryClient.setQueryData(orpc.auth.getCurrentUser.queryKey(), null);
                 const { pathname, href } = router.state.location;
                 if (pathname !== "/login") {
                     void router.navigate({ to: "/login", replace: true, search: { authExpired: true, redirect: href } });
@@ -21,7 +21,7 @@ export function getRouter() {
                 return;
             }
 
-            queryClient.removeQueries({ queryKey: ["admin"], exact: false });
+            queryClient.removeQueries({ queryKey: orpc.admin.key(), exact: false });
             if (router.state.location.pathname !== "/admin") {
                 void router.navigate({ to: "/admin", replace: true });
             }

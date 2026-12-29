@@ -1,7 +1,7 @@
 import {useAuth} from "@/client/hooks/use-auth";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {maybeTriggerNightOwl} from "@/client/utils/achievement-toasts";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
@@ -38,7 +38,7 @@ export const useCreateBookMutation = () => {
         },
         onSuccess: () => {
             maybeTriggerNightOwl(queryClient, currentUser?.id);
-            return queryClient.invalidateQueries({ queryKey: ["navSearch"] });
+            return queryClient.invalidateQueries({ queryKey: orpc.search.query.key() });
         },
     });
 };

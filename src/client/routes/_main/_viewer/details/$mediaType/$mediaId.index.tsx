@@ -21,23 +21,25 @@ import {MediaFollowsSection} from "@/client/components/media/base/MediaFollowsSe
 import {MediaCommunityActivity} from "@/client/components/media/base/MediaCommunityActivity";
 import {DisabledMediaListNotice} from "@/client/components/media/base/DisabledMediaListNotice";
 import {MediaCommunityCollections} from "@/client/components/media/base/MediaCommunityCollections";
+import {orpc} from "@/client/rpc/client";
 import {useAddMediaToListMutation} from "@/client/rpc/mutations/user-media.mutations";
-import {mediaCommunityActivityOptions, mediaCommunityCollectionsOptions, mediaDetailsOptions} from "@/client/rpc/queries";
 
 
 export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$mediaId/")({
     params: parseRouteParams(mediaTypeMediaIdSchema),
-    context: ({ params: { mediaType, mediaId } }) => ({
-        mediaDetailsQueryOptions: mediaDetailsOptions(mediaType, mediaId),
-        communityCollectionsQueryOptions: mediaCommunityCollectionsOptions(mediaId, mediaType),
-        communityActivityQueryOptions: mediaCommunityActivityOptions(mediaId, mediaType, { page: 1, perPage: 8 }),
-    }),
-    loader: async ({ context }) => {
-        void context.queryClient.query(context.communityActivityQueryOptions).catch(() => {
+    loader: async ({ context: { queryClient }, params: { mediaType, mediaId } }) => {
+        void queryClient.query(orpc.media.getCommunityActivity.queryOptions({
+            input: { mediaId, mediaType, search: { page: 1, perPage: 8 } },
+        })).catch(() => {
         });
-        void context.queryClient.query(context.communityCollectionsQueryOptions).catch(() => {
+        void queryClient.query(orpc.collections.getMediaCommunity.queryOptions({
+            input: { mediaId, mediaType },
+        })).catch(() => {
         });
-        const { media } = await context.queryClient.query({ ...context.mediaDetailsQueryOptions, staleTime: "static" });
+        const { media } = await queryClient.query({
+            ...orpc.media.getDetails.queryOptions({ input: { mediaType, mediaId } }),
+            staleTime: "static",
+        });
         return { title: media.name };
     },
     component: MediaDetailsPage,
@@ -51,10 +53,11 @@ function MediaDetailsPage() {
     const { currentUser, isAnonymous } = useAuth();
     const { mediaType, mediaId } = Route.useParams();
     const addMediaToListMutation = useAddMediaToListMutation();
-    const { mediaDetailsQueryOptions, communityCollectionsQueryOptions, communityActivityQueryOptions } = Route.useRouteContext();
 
     const isMediaTypeActive = resolveMediaTypeActive(currentUser?.settings, mediaType);
-    const { media, userMedia, followsData, similarMedia } = useSuspenseQuery(mediaDetailsQueryOptions).data;
+    const { media, userMedia, followsData, similarMedia } = useSuspenseQuery(
+        orpc.media.getDetails.queryOptions({ input: { mediaType, mediaId } }),
+    ).data;
 
     const mediaKey = `${mediaType}-${media.id}`;
 
@@ -102,13 +105,13 @@ function MediaDetailsPage() {
                         <MediaCommunityActivity
                             mediaId={mediaId}
                             mediaType={mediaType}
-                            queryOptions={communityActivityQueryOptions}
                         />
                     </Suspense>
 
                     <Suspense>
                         <MediaCommunityCollections
-                            queryOptions={communityCollectionsQueryOptions}
+                            mediaId={mediaId}
+                            mediaType={mediaType}
                         />
                     </Suspense>
                 </div>

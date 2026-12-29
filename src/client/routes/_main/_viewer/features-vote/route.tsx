@@ -16,8 +16,8 @@ import {EmptyState} from "@/client/components/general/EmptyState";
 import {TabNav, TabItem} from "@/client/components/general/TabNav";
 import {SearchInput} from "@/client/components/general/SearchInput";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
+import {orpc} from "@/client/rpc/client";
 import {FormTextField} from "@/client/components/forms/FormTextField";
-import {featureVotesOptions} from "@/client/rpc/queries";
 import {LockedContent} from "@/client/components/general/LockedContent";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
@@ -31,11 +31,8 @@ import {useCreateFeatureRequestMutation, useToggleFeatureVoteMutation} from "@/c
 
 export const Route = createFileRoute("/_main/_viewer/features-vote")({
     validateSearch: activeTabSearch(["active", ...Object.values(FeatureStatus)] as const, "active"),
-    context: () => ({
-        featureVotesQueryOptions: featureVotesOptions,
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.featureVotesQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.featureVotes.getAll.queryOptions(), staleTime: "static" });
     },
     component: FeatureVotesPage,
     head: () => ({ meta: [{ title: "Feature Voting Hub - MyLists" }] }),
@@ -64,8 +61,7 @@ function FeatureVotesPage() {
     const { currentUser, isAnonymous } = useAuth();
     const toggleVoteMutation = useToggleFeatureVoteMutation();
     const [searchQuery, setSearchQuery] = useState("");
-    const { featureVotesQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(featureVotesQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.featureVotes.getAll.queryOptions()).data;
     const isAdmin = currentUser?.capabilities.manageFeatureRequests ?? false;
     const createFeatureMutation = useCreateFeatureRequestMutation({ noErrorToast: true });
     const form = useForm({

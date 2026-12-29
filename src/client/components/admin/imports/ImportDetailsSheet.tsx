@@ -9,8 +9,9 @@ import {ImportStatusBadge} from "@/client/components/imports/ImportStatusBadge";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {ImportJobIssuesTable} from "@/client/components/imports/ImportJobIssuesTable";
 import {formatImportProcessingTime} from "@/shared/utils/imports";
+import {orpc} from "@/client/rpc/client";
+import type {AdminImportJob} from "@/client/rpc/types";
 import {Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle} from "@/client/components/ui/sheet";
-import {adminImportIssuesOptions, type AdminImportJob} from "@/client/rpc/queries/admin.options";
 
 
 interface ImportDetailsSheetProps {
@@ -25,7 +26,10 @@ interface ImportDetailsSheetProps {
 export function ImportDetailsSheet({ job, isRefreshing, isRefreshError, onClose, onRefresh }: ImportDetailsSheetProps) {
     const [issuePage, setIssuePage] = useState(1);
     const hasIssues = job.failedCount + job.skippedCount > 0;
-    const issues = useQuery(adminImportIssuesOptions(job.id, issuePage, hasIssues));
+    const issues = useQuery(orpc.admin.getImportIssues.queryOptions({
+        input: { jobId: job.id, page: issuePage, perPage: 25 },
+        enabled: hasIssues,
+    }));
 
     const refresh = () => {
         void onRefresh();

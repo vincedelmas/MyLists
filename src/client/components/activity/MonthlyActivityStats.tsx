@@ -1,13 +1,13 @@
 import {Clock3} from "lucide-react";
+import type {RouterOutputs} from "@/client/rpc/types";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {formatMinutes} from "@/shared/utils/formatting/number";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {getMonthlyActivityStatSummary} from "@/shared/utils/media/activity";
-import {monthlyActivityStatsOptions} from "@/client/rpc/queries";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 
 
-type ActivityStats = Awaited<ReturnType<NonNullable<ReturnType<typeof monthlyActivityStatsOptions>["queryFn"]>>>;
+type ActivityStats = RouterOutputs["activity"]["getStats"];
 
 
 interface MonthlyActivityStatsProps {

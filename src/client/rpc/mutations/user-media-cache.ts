@@ -1,7 +1,7 @@
+import {orpc} from "@/client/rpc/client";
 import type {Tag} from "@/shared/types/media-common.types";
 import {type MediaType, TagAction} from "@/shared/utils/enums";
 import {hashKey, Mutation, QueryClient, QueryFilters} from "@tanstack/react-query";
-import {mediaDetailsOptions} from "@/client/rpc/queries/media.options";
 import type {ListPagination, UserMedia, UserMediaItem} from "@/client/rpc/types";
 
 
@@ -19,13 +19,14 @@ export const userMediaEditKey = (mediaType: MediaType, mediaId?: number) => {
 
 
 export const createUserMediaCache = (queryClient: QueryClient, username: string, mediaType: MediaType, mediaId: number) => {
-    const listsKey = ["userList", mediaType, username] as const;
-    const headerKey = ["userList", "header", username, mediaType] as const;
-    const detailsKey = mediaDetailsOptions(mediaType, mediaId).queryKey;
+    const allListsKey = orpc.lists.getMediaList.key({ input: { mediaType } });
+    const listsKey = orpc.lists.getMediaList.key({ input: { mediaType, username } });
+    const headerKey = orpc.lists.getHeader.queryKey({ input: { mediaType, username } });
+    const detailsKey = orpc.media.getDetails.queryKey({ input: { mediaType, mediaId } });
 
     const cancel = (allLists = false) => Promise.all([
         queryClient.cancelQueries({ queryKey: detailsKey, exact: true }),
-        queryClient.cancelQueries({ queryKey: allLists ? ["userList", mediaType] : listsKey }),
+        queryClient.cancelQueries({ queryKey: allLists ? allListsKey : listsKey }),
     ]);
 
     const updateDetailsUserMedia = (updater: (userMedia: UserMedia) => UserMedia) => {
@@ -42,7 +43,10 @@ export const createUserMediaCache = (queryClient: QueryClient, username: string,
     };
 
     const setOtherUsersCommon = (common: boolean) => updateLists(
-        { queryKey: ["userList", mediaType], predicate: (query) => query.queryKey[2] !== username },
+        {
+            queryKey: allListsKey,
+            predicate: (query) => (query.queryKey[1] as { input?: { username?: string } } | undefined)?.input?.username !== username,
+        },
         (items) => items.map(i => i.mediaId === mediaId ? { ...i, common } : i),
     );
 

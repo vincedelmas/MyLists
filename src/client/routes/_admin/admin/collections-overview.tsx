@@ -16,22 +16,18 @@ import {TablePagination} from "@/client/components/general/TablePagination";
 import {MainThemeIcon, PrivacyIcon} from "@/client/components/general/MainIcons";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {adminSearchSchema, type AdminListsSearch} from "@/shared/schemas/admin.schema";
+import {orpc} from "@/client/rpc/client";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {adminListsOptions, adminListsOverviewOptions} from "@/client/rpc/queries/admin.options";
 import {ColumnDef, OnChangeFn, rowSortingFeature, SortingState, tableFeatures, useTable} from "@tanstack/react-table";
 
 
 export const Route = createFileRoute("/_admin/admin/collections-overview")({
     validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        listsQueryOptions: adminListsOptions(search),
-        listsOverviewQueryOptions: adminListsOverviewOptions,
-    }),
-    loader: async ({ context }) => {
+    loader: async ({ context: { queryClient }, deps: { search } }) => {
         await Promise.all([
-            context.queryClient.query({ ...context.listsOverviewQueryOptions, staleTime: "static" }),
-            context.queryClient.query({ ...context.listsQueryOptions, staleTime: "static" }),
+            queryClient.query({ ...orpc.admin.getListsOverview.queryOptions(), staleTime: "static" }),
+            queryClient.query({ ...orpc.admin.getLists.queryOptions({ input: search }), staleTime: "static" }),
         ]);
     },
     component: AdminListsActivityPage,
@@ -43,11 +39,9 @@ const DEFAULT = { search: "", page: 1, sorting: "createdAt" } satisfies Partial<
 
 
 function AdminListsActivityPage() {
-    const { listsOverviewQueryOptions, listsQueryOptions } = Route.useRouteContext();
-
     const filters = Route.useSearch();
-    const apiData = useSuspenseQuery(listsQueryOptions).data;
-    const stats = useSuspenseQuery(listsOverviewQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.admin.getLists.queryOptions({ input: filters })).data;
+    const stats = useSuspenseQuery(orpc.admin.getListsOverview.queryOptions()).data;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
 
     const isDynamic = filters.listType === "dynamic";

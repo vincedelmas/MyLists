@@ -1,8 +1,8 @@
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
-import {GamesPlatformsEnum, UpdateType} from "@/shared/utils/enums";
-import {gameCompatiblePlatformsOptions} from "@/client/rpc/queries";
+import {orpc} from "@/client/rpc/client";
+import {GamesPlatformsEnum, MediaType, UpdateType} from "@/shared/utils/enums";
 import {MediaSaveFeedback} from "@/client/components/media/base/MediaSaveFeedback";
 import {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
@@ -18,7 +18,10 @@ interface UpdatePlatformProps {
 
 export const UpdatePlatform = ({ platform, mediaId, updatePlatform, disabled = false }: UpdatePlatformProps) => {
     const [open, setOpen] = useState(false);
-    const { data, isLoading } = useQuery(gameCompatiblePlatformsOptions(mediaId, open));
+    const { data, isLoading } = useQuery(orpc.media.getGamePlatforms.queryOptions({
+        input: { mediaType: MediaType.GAMES, mediaId },
+        enabled: open,
+    }));
 
     const compatiblePlatforms = data?.map((p) => p.name) ?? [];
     const availablePlatforms = compatiblePlatforms.length > 0 ? compatiblePlatforms : isLoading ? [] : Object.values(GamesPlatformsEnum);

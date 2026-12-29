@@ -1,4 +1,5 @@
 import React from "react";
+import {orpc} from "@/client/rpc/client";
 import {Navbar} from "@/client/components/navbar/Navbar";
 import {Footer} from "@/client/components/general/Footer";
 import {createFileRoute, Outlet} from "@tanstack/react-router";
@@ -13,10 +14,10 @@ import {YearRecapReleaseRibbon} from "@/client/components/year-recap/YearRecapRe
 
 
 export const Route = createFileRoute("/_main")({
-    beforeLoad: async ({ context }) => {
+    beforeLoad: async ({ context: { queryClient } }) => {
         await Promise.all([
-            context.queryClient.query({ ...context.authQueryOptions, staleTime: "static" }),
-            context.queryClient.query({ ...context.authMethodsQueryOptions, staleTime: "static" }),
+            queryClient.query({ ...orpc.auth.getCurrentUser.queryOptions(), staleTime: "static" }),
+            queryClient.query({ ...orpc.auth.getMethods.queryOptions(), staleTime: "static" }),
         ]);
     },
     component: MainLayout,

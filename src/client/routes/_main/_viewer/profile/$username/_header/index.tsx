@@ -11,22 +11,20 @@ import {MediaStatsTab} from "@/client/components/user-profile/MediaStatsTab";
 import {ProfileFollows} from "@/client/components/user-profile/ProfileFollows";
 import {OnboardingModal} from "@/client/components/user-profile/OnboardingModal";
 import {AchievementsCard} from "@/client/components/user-profile/AchievementCard";
+import {orpc} from "@/client/rpc/client";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
-import {continueOptions} from "@/client/rpc/queries/continue.options";
 import {ProfilePortalGrid} from "@/client/components/user-profile/ProfilePortalGrid";
 import {FollowsUpdates, UserUpdates} from "@/client/components/user-profile/UserUpdates";
-import {profilePinsOptions} from "@/client/rpc/queries/profile-pins.options";
-import {profileOptions, profileRecentFeedOptions, profileSummaryOptions} from "@/client/rpc/queries";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/")({
     validateSearch: activeTabSearch(["overview", ...ALL_MEDIA_TYPES] as const, "overview"),
     context: ({ params: { username } }) => ({
-        profileQueryOptions: profileOptions(username),
-        pinsQueryOptions: profilePinsOptions(username),
-        summaryQueryOptions: profileSummaryOptions(username),
-        recentFeedQueryOptions: profileRecentFeedOptions(username),
-        continueQueryOptions: continueOptions(username, { preview: true }),
+        profileQueryOptions: orpc.profile.get.queryOptions({ input: { username } }),
+        pinsQueryOptions: orpc.profile.getPins.queryOptions({ input: { username } }),
+        summaryQueryOptions: orpc.profile.getSummary.queryOptions({ input: { username } }),
+        recentFeedQueryOptions: orpc.profile.getRecentFeed.queryOptions({ input: { username } }),
+        continueQueryOptions: orpc.lists.getContinue.queryOptions({ input: { username, preview: true } }),
     }),
     loader: async ({ context }) => {
         await Promise.all([

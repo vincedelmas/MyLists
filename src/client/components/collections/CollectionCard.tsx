@@ -10,7 +10,7 @@ import {ActionsMenu} from "@/client/components/general/ActionsMenu";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {ListCoverStrip} from "@/client/components/lists/ListCoverStrip";
 import {OverflowBadges} from "@/client/components/general/OverflowBadges";
-import type {CollectionSummaryData} from "@/client/rpc/queries";
+import type {CollectionSummaryData} from "@/client/rpc/types";
 import {CollectionStats} from "@/client/components/collections/CollectionStats";
 import {createMediaTypeBadges} from "@/client/components/lists/MediaTypeBadges";
 import {CollectionActions} from "@/client/components/collections/CollectionActions";

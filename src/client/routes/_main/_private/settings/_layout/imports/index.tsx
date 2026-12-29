@@ -12,23 +12,23 @@ import {formatImportSource, isImportJobActive} from "@/shared/utils/imports";
 import {Progress, ProgressLabel} from "@/client/components/ui/progress";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {ImportUploadForm} from "@/client/components/imports/ImportUploadForm";
+import {orpc} from "@/client/rpc/client";
 import {ImportStatusBadge} from "@/client/components/imports/ImportStatusBadge";
-import {allUserJobsOptions} from "@/client/rpc/queries/imports.options";
 import {useConfirmDeleteImportJob} from "@/client/rpc/mutations/imports.mutations";
 import {IMPORT_CONVERTER_ISSUES_URL, IMPORT_CONVERTER_URL, IMPORT_RETENTION_DAYS} from "@/shared/utils/constants";
 import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports/")({
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...allUserJobsOptions(), staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.imports.getAll.queryOptions(), staleTime: "static" });
     },
     component: SettingsImportsPage,
 });
 
 
 function SettingsImportsPage() {
-    const { data: jobs } = useSuspenseQuery(allUserJobsOptions());
+    const { data: jobs } = useSuspenseQuery(orpc.imports.getAll.queryOptions());
     const { confirmDelete, isPending: isDeleting } = useConfirmDeleteImportJob();
 
     const activeJob = jobs.find((job) => isImportJobActive(job.status));

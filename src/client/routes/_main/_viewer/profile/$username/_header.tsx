@@ -1,7 +1,7 @@
+import {orpc} from "@/client/rpc/client";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {searchValidator} from "@/shared/schemas/common.schema";
 import {createFileRoute, Outlet} from "@tanstack/react-router";
-import {profileHeaderOptions} from "@/client/rpc/queries";
 import {ProfileHeader} from "@/client/components/user-profile/ProfileHeader";
 
 
@@ -9,10 +9,7 @@ export const Route = createFileRoute("/_main/_viewer/profile/$username/_header")
     validateSearch: searchValidator((raw) => ({
         usernameNotice: raw.usernameNotice === "assigned" ? "assigned" as const : undefined,
     })),
-    context: ({ params: { username } }) => ({
-        profileHeaderQueryOptions: profileHeaderOptions(username),
-    }),
-    loader: ({ context }) => context.queryClient.query(context.profileHeaderQueryOptions),
+    loader: ({ context: { queryClient }, params: { username } }) => queryClient.query(orpc.profile.getHeader.queryOptions({ input: { username } })),
     component: ProfileTop,
     head: ({ params: { username } }) => ({
         meta: [{ title: `${username} Profile - MyLists` }],
@@ -22,9 +19,9 @@ export const Route = createFileRoute("/_main/_viewer/profile/$username/_header")
 
 function ProfileTop() {
     const navigate = Route.useNavigate();
+    const { username } = Route.useParams();
     const { usernameNotice } = Route.useSearch();
-    const { profileHeaderQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(profileHeaderQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.profile.getHeader.queryOptions({ input: { username } })).data;
 
     const onDismissNameNotice = () => {
         return navigate({ search: (prev) => ({ ...prev, usernameNotice: undefined }), replace: true });

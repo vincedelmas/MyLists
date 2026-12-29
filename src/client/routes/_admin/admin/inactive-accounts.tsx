@@ -1,3 +1,4 @@
+import {orpc} from "@/client/rpc/client";
 import {History} from "lucide-react";
 import {adminSearchSchema} from "@/shared/schemas/admin.schema";
 import {createFileRoute} from "@tanstack/react-router";
@@ -5,18 +6,14 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {InactiveAccountStats} from "@/client/components/admin/inactive-accounts/InactiveAccountStats";
-import {inactiveAccountDeletionsAdminOptions} from "@/client/rpc/queries/admin.options";
 import {InactiveAccountsTable} from "@/client/components/admin/inactive-accounts/InactiveAccountsTable";
 
 
 export const Route = createFileRoute("/_admin/admin/inactive-accounts")({
     validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        inactiveAccountsQueryOptions: inactiveAccountDeletionsAdminOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.inactiveAccountsQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getInactiveAccountDeletions.queryOptions({ input: search }), staleTime: "static" });
     },
     component: InactiveAccountsPage,
 });
@@ -24,8 +21,7 @@ export const Route = createFileRoute("/_admin/admin/inactive-accounts")({
 
 function InactiveAccountsPage() {
     const filters = Route.useSearch();
-    const { inactiveAccountsQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(inactiveAccountsQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.admin.getInactiveAccountDeletions.queryOptions({ input: filters })).data;
 
     return (
         <>

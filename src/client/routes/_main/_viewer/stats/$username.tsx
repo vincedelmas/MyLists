@@ -14,25 +14,16 @@ import {TabNav, TabItem} from "@/client/components/general/TabNav";
 import {CalendarRange, ChartNoAxesColumnIncreasing, Clock3} from "lucide-react";
 import {DashboardContent} from "@/client/components/media-stats/DashboardContent";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
+import {orpc} from "@/client/rpc/client";
 import {YearRecapDashboard} from "@/client/components/year-recap/YearRecapDashboard";
-import {userStatsOptions, yearRecapOptions, yearRecapReleasesOptions} from "@/client/rpc/queries";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
 
 export const Route = createFileRoute("/_main/_viewer/stats/$username")({
     validateSearch: statsActiveTabSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ params: { username }, deps: { search } }) => ({
-        yearRecapReleasesQueryOptions: yearRecapReleasesOptions,
-        userStatsQueryOptions: search.recap
-            ? undefined
-            : userStatsOptions(username, search.activeTab),
-        yearRecapQueryOptions: search.recap
-            ? yearRecapOptions(username, search.recap, search.activeTab === "overview" ? undefined : search.activeTab)
-            : undefined,
-    }),
-    loader: async ({ context, params: { username }, deps: { search } }) => {
-        const releases = await context.queryClient.query({ ...context.yearRecapReleasesQueryOptions, staleTime: "static" });
+    loader: async ({ context: { queryClient }, params: { username }, deps: { search } }) => {
+        const releases = await queryClient.query({ ...orpc.stats.getYearRecapReleases.queryOptions(), staleTime: "static" });
 
         if (search.recap) {
             if (!releases.some(({ year, isAvailable }) => year === search.recap && isAvailable)) {
@@ -43,7 +34,12 @@ export const Route = createFileRoute("/_main/_viewer/stats/$username")({
                 });
             }
 
-            const recap = await context.queryClient.query({ ...context.yearRecapQueryOptions!, staleTime: "static" });
+            const recap = await queryClient.query({
+                ...orpc.stats.getYearRecap.queryOptions({
+                    input: { username, year: search.recap, mediaType: search.activeTab === "overview" ? undefined : search.activeTab },
+                }),
+                staleTime: "static",
+            });
 
             if (search.activeTab !== "overview" && !recap.availableMediaTypes.includes(search.activeTab)) {
                 throw redirect({
@@ -57,7 +53,10 @@ export const Route = createFileRoute("/_main/_viewer/stats/$username")({
         }
 
         try {
-            await context.queryClient.query({ ...context.userStatsQueryOptions!, staleTime: "static" });
+            await queryClient.query({
+                ...orpc.stats.getUserStats.queryOptions({ input: { username, activeTab: search.activeTab } }),
+                staleTime: "static",
+            });
         }
         catch (error) {
             if (search.activeTab !== "overview" && error instanceof InactiveMediaTypeRpcError) {
@@ -81,24 +80,21 @@ export const Route = createFileRoute("/_main/_viewer/stats/$username")({
 
 function UserStatsPage() {
     const { view, releases } = Route.useLoaderData();
-    const { userStatsQueryOptions, yearRecapQueryOptions } = Route.useRouteContext();
 
     return (
         view === "recap"
-            ? <RecapStatsPage releases={releases} queryOptions={yearRecapQueryOptions!}/>
-            : <AllTimeStatsPage releases={releases} queryOptions={userStatsQueryOptions!}/>
+            ? <RecapStatsPage releases={releases}/>
+            : <AllTimeStatsPage releases={releases}/>
     );
 }
 
 
-function AllTimeStatsPage({ releases, queryOptions }: {
-    releases: YearRecapReleaseStatus[],
-    queryOptions: ReturnType<typeof userStatsOptions>,
-}) {
+function AllTimeStatsPage({ releases }: { releases: YearRecapReleaseStatus[] }) {
     const navigate = Route.useNavigate();
     const { username } = Route.useParams();
+    const { activeTab } = Route.useSearch();
 
-    const apiData = useSuspenseQuery(queryOptions).data;
+    const apiData = useSuspenseQuery(orpc.stats.getUserStats.queryOptions({ input: { username, activeTab } })).data;
     const mediaTabs = createMediaTabItems(apiData.activatedMediaTypes, { leading: "overview" }) as TabItem<StatsActiveTab>[];
     const isOverview = apiData.kind === "overview";
     const trackedHours = isOverview ? apiData.totalHours : apiData.timeSpentHours;
@@ -140,14 +136,13 @@ function AllTimeStatsPage({ releases, queryOptions }: {
 }
 
 
-function RecapStatsPage({ releases, queryOptions }: {
-    releases: YearRecapReleaseStatus[],
-    queryOptions: ReturnType<typeof yearRecapOptions>,
-}) {
+function RecapStatsPage({ releases }: { releases: YearRecapReleaseStatus[] }) {
     const { currentUser } = useAuth();
     const { username } = Route.useParams();
-    const { recap: year } = Route.useSearch();
-    const recap = useSuspenseQuery(queryOptions).data;
+    const { activeTab, recap: year } = Route.useSearch();
+    const recap = useSuspenseQuery(orpc.stats.getYearRecap.queryOptions({
+        input: { username, year: year!, mediaType: activeTab === "overview" ? undefined : activeTab },
+    })).data;
     const mediaTabs = createMediaTabItems(recap.availableMediaTypes, { leading: "overview" }) as TabItem<StatsActiveTab>[];
 
     return (

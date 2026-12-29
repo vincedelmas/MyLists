@@ -1,21 +1,21 @@
 import {useId, useState} from "react";
+import {orpc} from "@/client/rpc/client";
 import {MediaType} from "@/shared/utils/enums";
-import {useQuery} from "@tanstack/react-query";
 import {zodResolver} from "@hookform/resolvers/zod";
-import {capitalize} from "@/shared/utils/formatting/text";
 import {Button} from "@/client/components/ui/button";
-import {handleServerFormErrors} from "@/client/utils/forms";
 import {useDebounce} from "@/client/hooks/use-debounce";
+import {skipToken, useQuery} from "@tanstack/react-query";
+import {capitalize} from "@/shared/utils/formatting/text";
+import {handleServerFormErrors} from "@/client/utils/forms";
 import {FormError} from "@/client/components/forms/FormError";
 import {Controller, FormProvider, useForm} from "react-hook-form";
 import {SearchSelect} from "@/client/components/general/SearchSelect";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
-import {monthlyActivityMediaSearchOptions} from "@/client/rpc/queries";
-import {getDefaultActivityDate, toActivityStoredValue} from "@/shared/utils/media/activity";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
-import {type AddMonthlyActivity, addMonthlyActivitySchema} from "@/shared/schemas/activity.schema";
-import {MonthlyActivityFormFields} from "@/client/components/activity/MonthlyActivityFormFields";
 import {useAddMonthlyActivityMutation} from "@/client/rpc/mutations/activity.mutations";
+import {getDefaultActivityDate, toActivityStoredValue} from "@/shared/utils/media/activity";
+import {MonthlyActivityFormFields} from "@/client/components/activity/MonthlyActivityFormFields";
+import {type AddMonthlyActivity, addMonthlyActivitySchema} from "@/shared/schemas/activity.schema";
 import {Field, FieldError, FieldGroup, FieldLabel, FieldSet, FieldTitle} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
@@ -52,7 +52,9 @@ export const MonthlyActivityAddDialog = ({ open, year, month, mediaTypes, onOpen
     });
 
     const selectedType = form.watch("mediaType");
-    const { data: searchResults = [], isFetching, error } = useQuery(monthlyActivityMediaSearchOptions(selectedType, debouncedSearch));
+    const { data: searchResults = [], isFetching, error } = useQuery(orpc.activity.searchUserMedia.queryOptions({
+        input: debouncedSearch.trim().length >= 2 ? { mediaType: selectedType, query: debouncedSearch } : skipToken,
+    }));
 
 
     const handleTypeChange = (value: MediaType | null) => {

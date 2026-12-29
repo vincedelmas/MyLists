@@ -14,19 +14,16 @@ import {SearchInput} from "@/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {orpc} from "@/client/rpc/client";
 import {CollectionCard} from "@/client/components/collections/CollectionCard";
-import {communityCollectionsOptions} from "@/client/rpc/queries";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 
 
 export const Route = createFileRoute("/_main/_viewer/collections/discover")({
     validateSearch: simpleSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        communityCollectionsQueryOptions: communityCollectionsOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.communityCollectionsQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.collections.getCommunity.queryOptions({ input: search }), staleTime: "static" });
     },
     component: CollectionsDiscoverPage,
     head: () => ({ meta: [{ title: "Community collections - MyLists" }] }),
@@ -37,8 +34,7 @@ function CollectionsDiscoverPage() {
     const { isAnonymous } = useAuth();
     const filters = Route.useSearch();
     const { page = 1, search = "", mediaType } = filters;
-    const { communityCollectionsQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(communityCollectionsQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.collections.getCommunity.queryOptions({ input: filters })).data;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters);
 
     const hasFilters = Boolean(search || mediaType);

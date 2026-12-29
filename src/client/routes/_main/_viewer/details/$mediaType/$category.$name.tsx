@@ -10,8 +10,8 @@ import {Pagination} from "@/client/components/general/Pagination";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
 import {getMediaConfig} from "@/client/components/media/media-config";
 import {capitalize, formatMediaCategoryName} from "@/shared/utils/formatting/text";
+import {orpc} from "@/client/rpc/client";
 import type {MediaCatalogBrowseFilters} from "@/shared/schemas/media-filters.schema";
-import {mediaCategoryDetailsOptions} from "@/client/rpc/queries";
 import {BrowseAppliedFilters} from "@/client/components/media/browse/AppliedFilters";
 import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";
 import {MediaBrowseResults} from "@/client/components/media/browse/MediaBrowseResults";
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$categor
     validateSearch: validateMediaCatalogBrowseSearch,
     loaderDeps: ({ search: { display: _display, ...filters } }) => ({ filters }),
     context: ({ params: { mediaType, category, name }, deps: { filters } }) => ({
-        mediaCategoryDetailsQueryOptions: mediaCategoryDetailsOptions(mediaType, category, name, filters),
+        mediaCategoryDetailsQueryOptions: orpc.media.getCategoryDetails.queryOptions({ input: { mediaType, category, name, filters } }),
     }),
     loader: ({ context }) => {
         return context.queryClient.query({ ...context.mediaCategoryDetailsQueryOptions, staleTime: "static" });

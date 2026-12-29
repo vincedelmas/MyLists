@@ -19,9 +19,20 @@ import {InlineErrorContainer} from "@/client/components/general/InlineErrorConta
 import type {SharedLinkTarget, SharedLinkTargetKind} from "@/shared/schemas/shared-links.schema";
 import {Field, FieldContent, FieldDescription, FieldLabel} from "@/client/components/ui/field";
 import {InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput} from "@/client/components/ui/input-group";
+import {orpc} from "@/client/rpc/client";
+import type {OwnSharedLinkItem} from "@/client/rpc/types";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
-import {findMatchingSharedLink, ownSharedLinksOptions} from "@/client/rpc/queries/shared-links.options";
 import {useEnableSharedLinkMutation, useRevokeSharedLinkMutation} from "@/client/rpc/mutations/shared-links.mutations";
+
+
+const findMatchingSharedLink = (links: readonly OwnSharedLinkItem[] | undefined, target: SharedLinkTarget) => {
+    return links?.find((link) => {
+        if (link.targetKind !== target.targetKind) return false;
+        if (target.targetKind === "tracking") return link.mediaType === target.mediaType;
+        if (target.targetKind === "dynamic") return link.dynamicListId === target.dynamicListId;
+        return link.collectionId === target.collectionId;
+    });
+};
 
 
 export const buildShareUrl = (token: string) => new URL(`/share/${token}`, clientEnv.VITE_BASE_URL).href;
@@ -48,7 +59,7 @@ export const isSharedTargetPublic = (targetKind: SharedLinkTargetKind, accountPr
 
 
 export const useIsTargetShared = (target: SharedLinkTarget, enabled: boolean) => {
-    const links = useQuery({ ...ownSharedLinksOptions, enabled }).data;
+    const links = useQuery(orpc.sharedLinks.getOwn.queryOptions({ enabled })).data;
     return Boolean(findMatchingSharedLink(links, target));
 };
 
@@ -118,7 +129,7 @@ interface ShareListDialogProps {
 export const ShareListDialog = ({ open, onOpenChange, target, title, collectionPrivacy }: ShareListDialogProps) => {
     const toggleId = useId();
     const { currentUser } = useAuth();
-    const linksQuery = useQuery({ ...ownSharedLinksOptions, enabled: open && Boolean(currentUser) });
+    const linksQuery = useQuery(orpc.sharedLinks.getOwn.queryOptions({ enabled: open && Boolean(currentUser) }));
     const enableMutation = useEnableSharedLinkMutation();
     const revokeMutation = useRevokeSharedLinkMutation();
 

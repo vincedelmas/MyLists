@@ -6,8 +6,8 @@ import {Pagination} from "@/client/components/general/Pagination";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {SearchInput} from "@/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {orpc} from "@/client/rpc/client";
 import {mediaTypeMediaIdSchema, parseRouteParams, simpleSearchSchema} from "@/shared/schemas/common.schema";
-import {mediaCommunityActivityOptions} from "@/client/rpc/queries";
 import {CommunityActivityList, CommunityActivityStats} from "@/client/components/media/base/MediaCommunityActivity";
 
 
@@ -16,7 +16,9 @@ export const Route = createFileRoute("/_main/_viewer/details/$mediaType/$mediaId
     validateSearch: simpleSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
     context: ({ params: { mediaType, mediaId }, deps: { search } }) => ({
-        communityActivityQueryOptions: mediaCommunityActivityOptions(mediaId, mediaType, { ...search, page: search.page ?? 1, perPage: 24 }),
+        communityActivityQueryOptions: orpc.media.getCommunityActivity.queryOptions({
+            input: { mediaId, mediaType, search: { ...search, page: search.page ?? 1, perPage: 24 } },
+        }),
     }),
     loader: ({ context }) => {
         return context.queryClient.query({ ...context.communityActivityQueryOptions, staleTime: "static" });

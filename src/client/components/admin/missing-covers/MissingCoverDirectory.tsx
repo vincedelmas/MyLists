@@ -14,8 +14,9 @@ import {Field, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {MissingCoverQueue} from "@/client/components/admin/missing-covers/MissingCoverQueue";
+import {orpc} from "@/client/rpc/client";
+import type {AdminMissingCoversData} from "@/client/rpc/types";
 import {MissingCoverEditor} from "@/client/components/admin/missing-covers/MissingCoverEditor";
-import {adminMissingCoversOptions, type AdminMissingCoversData} from "@/client/rpc/queries/admin.options";
 
 
 interface MissingCoverDirectoryProps {
@@ -43,7 +44,7 @@ export function MissingCoverDirectory({ data, filters, isRefreshing, isRefreshEr
     const selected = data.items.find(item => `${item.mediaType}:${item.mediaId}` === selectedKey) ?? data.items[0];
 
     const onCoverUpdated = () => {
-        const updated = queryClient.getQueryData(adminMissingCoversOptions(filters).queryKey)!;
+        const updated = queryClient.getQueryData(orpc.admin.getMissingCovers.queryKey({ input: filters }))!;
         const lastPage = Math.max(updated.pages, 1);
 
         if (updated.page > lastPage) {

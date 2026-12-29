@@ -1,10 +1,11 @@
+import {orpc} from "@/client/rpc/client";
 import {LogIn, ShieldCheck} from "lucide-react";
 import {getOAuthErrorMessage} from "@/shared/utils/auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {LoginForm} from "@/client/components/auth/LoginForm";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
-import {createFileRoute, Link, useRouteContext, useSearch} from "@tanstack/react-router";
+import {createFileRoute, Link, useSearch} from "@tanstack/react-router";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 
 
@@ -17,11 +18,10 @@ export const Route = createFileRoute("/_main/_public/login")({
 function LoginPage() {
     const navigate = Route.useNavigate();
     const { error, redirect } = useSearch({ from: "/_main/_public" });
-    const { authMethodsQueryOptions } = useRouteContext({ from: "__root__" });
 
     const redirectTarget = redirect || "/";
     const oauthErrorMessage = getOAuthErrorMessage(error);
-    const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
+    const authMethods = useSuspenseQuery(orpc.auth.getMethods.queryOptions()).data;
 
     return (
         <div className="mb-8 flex flex-col pt-8">

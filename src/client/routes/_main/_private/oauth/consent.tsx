@@ -4,8 +4,8 @@ import {Link, createFileRoute} from "@tanstack/react-router";
 import {BookOpen, Pencil, Plug, ShieldCheck} from "lucide-react";
 import {Field, FieldLabel} from "@/client/components/ui/field";
 import {Alert, AlertDescription} from "@/client/components/ui/alert";
+import {orpc} from "@/client/rpc/client";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {mcpConsentRequestOptions} from "@/client/rpc/queries/auth.options";
 import {useMcpConsentMutation} from "@/client/rpc/mutations/auth.mutations";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_main/_private/oauth/consent")({
     }),
     loader: async ({ context }) => ({
         oauthQuery: context.oauthQuery,
-        request: await context.queryClient.query(mcpConsentRequestOptions(context.oauthQuery)),
+        request: await context.queryClient.query(orpc.auth.getMcpConsentRequest.queryOptions({ input: { oauthQuery: context.oauthQuery } })),
     }),
     component: McpConsentPage,
     head: () => ({ meta: [{ title: "Authorize connection - MyLists" }] }),

@@ -18,7 +18,7 @@ import {MediaBrowseFilterMenu, useBrowseFilters} from "@/client/components/media
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 
 
-interface TrackingListViewProps<TQueryKey extends QueryKey> {
+interface TrackingListViewProps<TQueryKey extends QueryKey, TError extends Error = Error> {
     isGrid: boolean;
     header: ReactNode;
     isCurrent: boolean;
@@ -30,7 +30,7 @@ interface TrackingListViewProps<TQueryKey extends QueryKey> {
     allowHideCommon: boolean;
     onToggleGrid: () => void;
     searchSource: MediaFilterSearchSource;
-    filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, Error, BrowseFilterOptions, TQueryKey>;
+    filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, TError, BrowseFilterOptions, TQueryKey>;
     results: {
         items: UserMediaItem[];
         pagination: ListPagination;
@@ -38,7 +38,7 @@ interface TrackingListViewProps<TQueryKey extends QueryKey> {
 }
 
 
-export const TrackingListView = <TQueryKey extends QueryKey>(props: TrackingListViewProps<TQueryKey>) => {
+export const TrackingListView = <TQueryKey extends QueryKey, TError extends Error = Error>(props: TrackingListViewProps<TQueryKey, TError>) => {
     const {
         header, trailing, children, mediaType, isGrid, isCurrent, isConnected,
         allowHideCommon, filters, results, filterOptionsQuery, searchSource, onToggleGrid,

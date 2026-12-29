@@ -1,7 +1,7 @@
+import {orpc} from "@/client/rpc/client";
 import {ArrowLeft} from "lucide-react";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute, Link, useRouter} from "@tanstack/react-router";
-import {collectionDetailsEditOptions} from "@/client/rpc/queries";
 import {CollectionEditor} from "@/client/components/collections/CollectionEditor";
 import {validateCollectionNavigation} from "@/shared/schemas/collections.schema";
 import {parseIntParam} from "@/shared/schemas/common.schema";
@@ -11,11 +11,8 @@ import {useUpdateCollectionMutation} from "@/client/rpc/mutations/collections.mu
 export const Route = createFileRoute("/_main/_private/lists/collections/$collectionId/edit")({
     validateSearch: validateCollectionNavigation,
     params: parseIntParam("collectionId"),
-    context: ({ params: { collectionId } }) => ({
-        collectionDetailsQueryOptions: collectionDetailsEditOptions(collectionId),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.collectionDetailsQueryOptions, staleTime: 0 });
+    loader: ({ context: { queryClient }, params: { collectionId } }) => {
+        return queryClient.query({ ...orpc.collections.getEditDetails.queryOptions({ input: { id: collectionId } }), staleTime: 0 });
     },
     component: CollectionEditPage,
     head: ({ loaderData }) => ({
@@ -29,8 +26,7 @@ function CollectionEditPage() {
     const navigate = Route.useNavigate();
     const { collectionId } = Route.useParams();
     const { fromCommunity } = Route.useSearch();
-    const { collectionDetailsQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(collectionDetailsQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.collections.getEditDetails.queryOptions({ input: { id: collectionId } })).data;
     const updateMutation = useUpdateCollectionMutation({ noErrorToast: true });
 
     return (

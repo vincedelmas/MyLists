@@ -1,3 +1,4 @@
+import {orpc} from "@/client/rpc/client";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {BookCheck, FileText, Image, Tag} from "lucide-react";
@@ -5,18 +6,14 @@ import {PageHeader} from "@/client/components/general/PageHeader";
 import {adminSearchSchema} from "@/shared/schemas/admin.schema";
 import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
-import {adminBookCurationOptions} from "@/client/rpc/queries/admin.options";
 import {BookCurationDirectory} from "@/client/components/admin/book-curation/BookCurationDirectory";
 
 
 export const Route = createFileRoute("/_admin/admin/book-curation")({
     validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        bookCurationQueryOptions: adminBookCurationOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.bookCurationQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getBookCurationInbox.queryOptions({ input: search }), staleTime: "static" });
     },
     component: BookCurationPage,
 });
@@ -24,8 +21,7 @@ export const Route = createFileRoute("/_admin/admin/book-curation")({
 
 function BookCurationPage() {
     const filters = Route.useSearch();
-    const { bookCurationQueryOptions } = Route.useRouteContext();
-    const curationQuery = useSuspenseQuery(bookCurationQueryOptions);
+    const curationQuery = useSuspenseQuery(orpc.admin.getBookCurationInbox.queryOptions({ input: filters }));
 
     const { data } = curationQuery;
     const { totalBooks, booksWithCovers, booksWithGenres, booksWithSynopsis } = data.catalogHealth;

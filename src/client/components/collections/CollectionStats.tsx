@@ -1,6 +1,6 @@
 import {Copy, Heart} from "lucide-react";
 import {formatNumber} from "@/shared/utils/formatting/number";
-import type {CollectionSummaryData} from "@/client/rpc/queries";
+import type {CollectionSummaryData} from "@/client/rpc/types";
 
 
 interface CollectionStatsProps {

@@ -4,8 +4,8 @@ import {useAuth} from "@/client/hooks/use-auth";
 import {Button} from "@/client/components/ui/button";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
 import {UserMediaDetails} from "@/client/components/media/base/UserMediaDetails";
-import {historyOptions, mediaDetailsOptions} from "@/client/rpc/queries";
 import {createUserMediaCache} from "@/client/rpc/mutations/user-media-cache";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/client/components/ui/dialog";
 
@@ -68,9 +68,8 @@ export const UserMediaEditDialog = ({ dialogOpen, mediaId, mediaName, mediaType,
 
 
 const MediaDetailsEditor = ({ mediaType, mediaId, enabled }: { mediaType: MediaType; mediaId: number; enabled: boolean }) => {
-    const queryOption = mediaDetailsOptions(mediaType, mediaId);
-    const details = useQuery({ ...queryOption, enabled });
-    useQuery({ ...historyOptions(mediaType, mediaId), enabled });
+    const details = useQuery(orpc.media.getDetails.queryOptions({ input: { mediaType, mediaId }, enabled }));
+    useQuery(orpc.userMedia.getHistory.queryOptions({ input: { mediaType, mediaId }, enabled }));
 
     if (details.isPending) {
         return <Spinner aria-label="Loading media editor" className="size-10"/>;

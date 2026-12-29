@@ -14,19 +14,15 @@ import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
 import {CalendarRange, Plug, Smile, Star, UserCheck, UserPlus, Users} from "lucide-react";
 import {YearRecapReleaseCard} from "@/client/components/admin/year-recaps/YearRecapReleaseCard";
+import {orpc} from "@/client/rpc/client";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
-import {adminOverviewOptions, adminYearRecapReleasesOptions} from "@/client/rpc/queries/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/overview")({
-    context: () => ({
-        overviewQueryOptions: adminOverviewOptions,
-        yearRecapReleasesQueryOptions: adminYearRecapReleasesOptions,
-    }),
-    loader: async ({ context }) => {
+    loader: async ({ context: { queryClient } }) => {
         await Promise.all([
-            context.queryClient.query({ ...context.overviewQueryOptions, staleTime: "static" }),
-            context.queryClient.query({ ...context.yearRecapReleasesQueryOptions, staleTime: "static" }),
+            queryClient.query({ ...orpc.admin.getOverview.queryOptions(), staleTime: "static" }),
+            queryClient.query({ ...orpc.admin.getYearRecapReleases.queryOptions(), staleTime: "static" }),
         ]);
     },
     component: OverviewPage,
@@ -34,10 +30,8 @@ export const Route = createFileRoute("/_admin/admin/overview")({
 
 
 function OverviewPage() {
-    const { overviewQueryOptions, yearRecapReleasesQueryOptions } = Route.useRouteContext();
-
-    const apiData = useSuspenseQuery(overviewQueryOptions).data;
-    const releases = useSuspenseQuery(yearRecapReleasesQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.admin.getOverview.queryOptions()).data;
+    const releases = useSuspenseQuery(orpc.admin.getYearRecapReleases.queryOptions()).data;
     const availableRecapsCount = releases.filter(release => release.isAvailable).length;
 
     return (

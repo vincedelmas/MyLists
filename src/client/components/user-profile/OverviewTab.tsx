@@ -8,13 +8,11 @@ import {ContinuePreview} from "@/client/components/continue/ContinuePreview";
 import {ResolvedHighlightedMediaTabConfig} from "@/shared/types/profile-custom.types";
 import {ProfilePinnedItems} from "@/client/components/lists/ProfilePinnedItems";
 import {ChartNoAxesColumn, Clock, ClockAlert, LibraryBig, Star} from "lucide-react";
-import {ContinueItem} from "@/client/rpc/queries/continue.options";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {HighlightedMedia} from "@/client/components/user-profile/HighlightedMedia";
 import {MediaOfYearStrip} from "@/client/components/media-of-year/MediaOfYearStrip";
 import {DistributionContainer} from "@/client/components/general/DistributionContainer";
-import {MediaGlobalSummaryType, PerMediaSummaryType} from "@/client/rpc/types";
-import type {ProfilePinsData} from "@/client/rpc/queries/profile-pins.options";
+import type {ContinueItem, MediaGlobalSummaryType, PerMediaSummaryType, ProfilePinsData} from "@/client/rpc/types";
 import {SegmentedDistributionBar} from "@/client/components/general/SegmentedDistributionBar";
 
 

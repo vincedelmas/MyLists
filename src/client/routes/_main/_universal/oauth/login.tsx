@@ -1,6 +1,7 @@
+import {orpc} from "@/client/rpc/client";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {LoginForm} from "@/client/components/auth/LoginForm";
-import {createFileRoute, useRouteContext} from "@tanstack/react-router";
+import {createFileRoute} from "@tanstack/react-router";
 import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 
@@ -12,8 +13,7 @@ export const Route = createFileRoute("/_main/_universal/oauth/login")({
 
 
 function McpLoginPage() {
-    const { authMethodsQueryOptions } = useRouteContext({ from: "__root__" });
-    const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
+    const authMethods = useSuspenseQuery(orpc.auth.getMethods.queryOptions()).data;
 
     return (
         <div className="mx-auto my-12 w-full max-w-sm">

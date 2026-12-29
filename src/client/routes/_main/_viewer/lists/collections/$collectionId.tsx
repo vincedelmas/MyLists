@@ -10,7 +10,7 @@ import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
 import {QuickActions} from "@/client/components/general/QuickActions";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {CollectionView} from "@/client/components/collections/CollectionView";
 import {CollectionStats} from "@/client/components/collections/CollectionStats";
 import {useMutation, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
@@ -19,12 +19,6 @@ import {validateCollectionBrowseSearch} from "@/shared/schemas/collections.schem
 import {parseIntParam} from "@/shared/schemas/common.schema";
 import {SharedLinkIcon, ShareListDialog, useIsTargetShared} from "@/client/components/lists/ShareListDialog";
 import {useCopyCollectionMutation, useToggleCollectionLikeMutation} from "@/client/rpc/mutations/collections.mutations";
-import {
-    collectionDetailsReadOptions,
-    collectionDetailsReadQueryKey,
-    collectionFilterOptionsQuery,
-    collectionFilterOptionsQueryKey,
-} from "@/client/rpc/queries";
 
 
 export const Route = createFileRoute("/_main/_viewer/lists/collections/$collectionId")({
@@ -32,7 +26,7 @@ export const Route = createFileRoute("/_main/_viewer/lists/collections/$collecti
     loaderDeps: ({ search: { display: _display, fromCommunity: _fromCommunity, ...filters } }) => ({ filters }),
     params: parseIntParam("collectionId"),
     context: ({ params: { collectionId }, deps: { filters } }) => ({
-        collectionDetailsQueryOptions: collectionDetailsReadOptions(collectionId, filters),
+        collectionDetailsQueryOptions: orpc.collections.getDetails.queryOptions({ input: { collectionId, ...filters } }),
     }),
     loader: ({ context }) => {
         return context.queryClient.query({ ...context.collectionDetailsQueryOptions, staleTime: "static" });
@@ -77,8 +71,8 @@ function CollectionViewer() {
 
     const handleEdited = async () => {
         await Promise.all([
-            queryClient.invalidateQueries({ queryKey: collectionDetailsReadQueryKey(collectionId) }),
-            queryClient.invalidateQueries({ queryKey: collectionFilterOptionsQueryKey(collectionId) }),
+            queryClient.invalidateQueries({ queryKey: orpc.collections.getDetails.key({ input: { collectionId } }) }),
+            queryClient.invalidateQueries({ queryKey: orpc.collections.getFilters.key({ input: { collectionId } }) }),
         ]);
     };
 
@@ -97,7 +91,7 @@ function CollectionViewer() {
             results={{ items, page, pages, total }}
             activeMediaTypes={getActiveMediaTypes(currentUser?.settings)}
             searchSource={{ type: "collection", collectionId, library: filters.library }}
-            filterOptionsQuery={collectionFilterOptionsQuery(collectionId, filters.library)}
+            filterOptionsQuery={orpc.collections.getFilters.queryOptions({ input: { collectionId, library: filters.library } })}
             onPageChange={nextPage => void navigate({ search: prev => ({ ...prev, page: nextPage }) })}
             onToggleGrid={() => void navigate({ replace: true, search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }) })}
             header={

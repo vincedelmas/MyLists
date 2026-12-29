@@ -8,7 +8,7 @@ import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {type ColumnDef, tableFeatures, useTable} from "@tanstack/react-table";
 import {mediaRefreshRangeOptions} from "@/client/components/admin/monitoring-options";
-import type {AdminMediaRefreshData} from "@/client/rpc/queries/admin.options";
+import type {AdminMediaRefreshData} from "@/client/rpc/types";
 
 
 const features = tableFeatures({});

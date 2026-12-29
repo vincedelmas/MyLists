@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {useEffect} from "react";
-import {authOptions} from "@/client/rpc/queries";
+import {orpc} from "@/client/rpc/client";
 import {toast} from "@/client/components/ui/toast";
 import {AUTH_REQUIRED_MESSAGE} from "@/shared/utils/auth";
 import {getSafeRedirectPath} from "@/shared/utils/redirects";
@@ -20,10 +20,11 @@ const publicSearchSchema = z.object({
 export const Route = createFileRoute("/_main/_public")({
     validateSearch: publicSearchSchema,
     beforeLoad: async ({ context: { queryClient }, search }) => {
-        const currentUser = queryClient.getQueryData(authOptions.queryKey);
+        const authKey = orpc.auth.getCurrentUser.queryKey();
+        const currentUser = queryClient.getQueryData(authKey);
 
         if (search.authExpired) {
-            await queryClient.invalidateQueries({ queryKey: authOptions.queryKey });
+            await queryClient.invalidateQueries({ queryKey: authKey });
             queryClient.clear();
 
             throw redirect({

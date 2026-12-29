@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {useAuth} from "@/client/hooks/use-auth";
+import {orpc} from "@/client/rpc/client";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Input} from "@/client/components/ui/input";
@@ -8,12 +8,10 @@ import {PageHeader} from "@/client/components/general/PageHeader";
 import {InfoPopover} from "@/client/components/general/InfoPopover";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
 import {Field, FieldGroup, FieldLabel} from "@/client/components/ui/field";
-import {authOptions} from "@/client/rpc/queries/auth.options";
 import {CalendarClock, CalendarDays, ChevronLeft, ChevronRight} from "lucide-react";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
-import {releaseCalendarOptions} from "@/client/rpc/queries/media.options";
 import {ReleaseCalendarGrid} from "@/client/components/release-calendar/ReleaseCalendarGrid";
 import {getReleaseCalendarPeriod} from "@/client/components/release-calendar/release-calendar.utils";
 import {ReleaseCalendarSearch, releaseCalendarSearchSchema} from "@/shared/schemas/release-calendar.schema";
@@ -26,9 +24,8 @@ export const Route = createFileRoute("/_main/_private/release-calendar")({
         date: date ?? toDateInputValue(new Date()), view: view ?? "month",
     }),
     loader: ({ context: { queryClient }, deps: { date, view } }) => {
-        const currentUser = queryClient.getQueryData(authOptions.queryKey)!;
         const { startDate, endDate } = getReleaseCalendarPeriod(date, view);
-        return queryClient.query({ ...releaseCalendarOptions(currentUser.name, { startDate, endDate }), staleTime: "static" });
+        return queryClient.query({ ...orpc.media.getReleaseCalendar.queryOptions({ input: { startDate, endDate } }), staleTime: "static" });
     },
     component: ReleaseCalendarPage,
     head: () => ({ meta: [{ title: "Release Calendar - MyLists" }] }),
@@ -36,13 +33,12 @@ export const Route = createFileRoute("/_main/_private/release-calendar")({
 
 
 function ReleaseCalendarPage() {
-    const { currentUser } = useAuth();
     const navigate = Route.useNavigate();
     const { mediaType } = Route.useSearch();
     const { date, view } = Route.useLoaderDeps();
     const [pickerOpen, setPickerOpen] = useState(false);
     const { startDate, endDate, days } = getReleaseCalendarPeriod(date, view);
-    const { data } = useSuspenseQuery(releaseCalendarOptions(currentUser!.name, { startDate, endDate }));
+    const { data } = useSuspenseQuery(orpc.media.getReleaseCalendar.queryOptions({ input: { startDate, endDate } }));
 
     const currentMediaType = data.mediaTypes.find(type => type === mediaType) ?? "all";
     const mediaItems = createMediaSelectItems(data.mediaTypes, { leading: "all", leadingLabel: "All media" });

@@ -1,7 +1,7 @@
+import {orpc} from "@/client/rpc/client";
 import {toast} from "@/client/components/ui/toast";
 import {captureEvent} from "@/client/utils/analytics";
 import type {ApiProviderType} from "@/shared/utils/enums";
-import {authOptions} from "@/client/rpc/queries/auth.options";
 import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import {DEFAULT_ERROR_MESSAGE, DEFAULT_NOT_FOUND_MESSAGE} from "@/shared/utils/constants";
 import {MutationCache, QueryCache, QueryClient, type QueryClientConfig} from "@tanstack/react-query";
@@ -28,36 +28,10 @@ interface AppQueryClientOptions {
 const DEFAULT_STALE_TIME_MS = 2 * 60 * 1000;
 
 
-const EXCLUDED_INVALIDATION_ROOTS = new Set([
-    "currentUser",
-    "authMethods",
-    "notification-counts",
-    "navSearch",
-    "commandPalette",
-    "advancedSearchOptions",
-    "gameHltb",
-    "gameCompatiblePlatforms",
-    "activity-user-media-search",
-    "mediadleSuggestions",
-    "mediaFilterSearch",
-    "mcp-consent",
-    "editDetails",
-    "media-details",
-    "year-recap-image",
-]);
-
-
 export const invalidateAppQueries = (queryClient: QueryClient, options?: { refetchType?: "active" | "none" }) => {
     return queryClient.invalidateQueries({
         refetchType: options?.refetchType ?? "active",
-        predicate: (query) => {
-            const root = String(query.queryKey[0]);
-
-            if (EXCLUDED_INVALIDATION_ROOTS.has(root)) return false;
-            if (root === "admin" && query.queryKey[1] === "tasks" && query.queryKey.length === 2) return false;
-
-            return !(root === "profile" && query.queryKey[1] === "random-public");
-        },
+        predicate: (query) => !query.meta?.skipGlobalInvalidation,
     });
 };
 
@@ -113,7 +87,7 @@ export const createAppQueryClient = (options?: AppQueryClientOptions) => {
                     && Array.isArray(data.unlockedAchievements)
                     && data.unlockedAchievements.length > 0
                 ) {
-                    const currentUserId = queryClient.getQueryData(authOptions.queryKey)?.id;
+                    const currentUserId = queryClient.getQueryData(orpc.auth.getCurrentUser.queryKey())?.id;
                     enqueueAchievementToasts(data.unlockedAchievements as UnlockedAchievementToast[], 0, currentUserId);
                     if (mode !== "active") {
                         invalidateAchievementQueries(queryClient);
@@ -143,8 +117,9 @@ export const createAppQueryClient = (options?: AppQueryClientOptions) => {
 declare module "@tanstack/react-query" {
     interface Register {
         queryMeta: {
-            searchAnalytics?: { provider: ApiProviderType; page: number; advanced_filter_count: number };
             errorToastMessage?: string;
+            skipGlobalInvalidation?: boolean;
+            searchAnalytics?: { provider: ApiProviderType; page: number; advanced_filter_count: number };
         };
         mutationMeta: {
             noErrorToast?: boolean;

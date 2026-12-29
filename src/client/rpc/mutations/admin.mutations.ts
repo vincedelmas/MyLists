@@ -1,9 +1,8 @@
+import {orpc, rpc} from "@/client/rpc/client";
 import {toast} from "@/client/components/ui/toast";
+import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import type {AdminAuthorMergeResult, AdminBookMergeResult} from "@/client/rpc/types";
-import {rpc} from "@/client/rpc/client";
-import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
-import {adminArchivedTasksOptions, adminYearRecapReleasesOptions} from "@/client/rpc/queries/admin.options";
 
 
 export const useAdminImpersonateUserMutation = createMutationHook(
@@ -22,7 +21,7 @@ export const useAdminUpdateYearRecapReleaseMutation = createMutationHook(
     rpc.admin.updateYearRecapRelease,
     {
         successToastMessage: "Year recap release updated.",
-        invalidateKeys: [adminYearRecapReleasesOptions.queryKey],
+        invalidateKeys: [orpc.admin.getYearRecapReleases.queryKey()],
     },
 );
 
@@ -31,7 +30,7 @@ export const useAdminDismissBookCurationSuggestionMutation = createMutationHook(
     rpc.admin.dismissBookCurationSuggestion,
     {
         successToastMessage: "Suggestion dismissed.",
-        invalidateKeys: [["admin", "book-curation"]],
+        invalidateKeys: [orpc.admin.getBookCurationInbox.key()],
     },
 );
 
@@ -67,7 +66,7 @@ export const useAdminTriggerTaskMutation = (meta?: MutationMeta) => {
             toast.add({ title: `Task ${taskName} completed`, type: "success" });
         },
         onSettled: async () => {
-            await queryClient.invalidateQueries({ queryKey: adminArchivedTasksOptions.queryKey });
+            await queryClient.invalidateQueries({ queryKey: orpc.admin.getArchivedTasks.queryKey() });
         },
     });
 };
@@ -106,7 +105,7 @@ export const useAdminMergeBooksMutation = (onSuccess?: (result: AdminBookMergeRe
 
             // Clear selected sources before refreshing so the merge preview doesn't re-query deleted IDs.
             onSuccess?.(result);
-            await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
+            await queryClient.invalidateQueries({ queryKey: orpc.admin.getBookCurationInbox.key() });
         },
     });
 };
@@ -128,7 +127,7 @@ export const useAdminMergeAuthorsMutation = (onSuccess?: (result: AdminAuthorMer
             });
 
             onSuccess?.(result);
-            await queryClient.invalidateQueries({ queryKey: ["admin", "book-curation"] });
+            await queryClient.invalidateQueries({ queryKey: orpc.admin.getBookCurationInbox.key() });
         },
     });
 };

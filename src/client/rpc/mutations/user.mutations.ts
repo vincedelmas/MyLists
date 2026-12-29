@@ -3,23 +3,22 @@ import {toast} from "@/client/components/ui/toast";
 import {ApiProviderType, SocialState} from "@/shared/utils/enums";
 import {ProviderSearchResults} from "@/shared/types/provider.types";
 import {QueryClient, useMutation, useQueryClient} from "@tanstack/react-query";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
-import {notificationsCountOptions, notificationsOptions, profileHeaderOptions} from "@/client/rpc/queries";
 
 
 const invalidateSocialQueries = async (queryClient: QueryClient, username: string) => {
     await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["tasteMatches"] }),
-        queryClient.invalidateQueries({ queryKey: ["follows", username] }),
-        queryClient.invalidateQueries({ queryKey: ["followers", username] }),
-        queryClient.invalidateQueries({ queryKey: profileHeaderOptions(username).queryKey }),
+        queryClient.invalidateQueries({ queryKey: orpc.social.getTasteMatches.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.profile.getFollows.key({ input: { username } }) }),
+        queryClient.invalidateQueries({ queryKey: orpc.profile.getFollowers.key({ input: { username } }) }),
+        queryClient.invalidateQueries({ queryKey: orpc.profile.getHeader.queryKey({ input: { username } }) }),
     ]);
 };
 
 
 const updateNavbarFollowStatus = (queryClient: QueryClient, targetUserId: number, followStatus: SocialState | null) => {
-    queryClient.setQueriesData<ProviderSearchResults>({ queryKey: ["navSearch"] }, (oldData) => {
+    queryClient.setQueriesData<ProviderSearchResults>({ queryKey: orpc.search.query.key() }, (oldData) => {
         if (!oldData) return oldData;
 
         return {
@@ -63,7 +62,10 @@ export const useUnfollowMutation = (profileUsername: string) => {
 export const useRespondFollowRequest = createMutationHook(
     rpc.social.respondToFollowRequest,
     {
-        invalidateKeys: [notificationsCountOptions.queryKey, notificationsOptions(false, "social").queryKey],
+        invalidateKeys: [
+            orpc.social.getNotificationsCount.queryKey(),
+            orpc.social.getNotifications.queryKey({ input: { type: "social" } }),
+        ],
     },
 );
 
@@ -72,7 +74,7 @@ export const useDeleteSocialNotif = createMutationHook(
     rpc.social.deleteSocialNotification,
     {
         invalidation: "none",
-        invalidateKeys: [notificationsOptions(false, "social").queryKey],
+        invalidateKeys: [orpc.social.getNotifications.queryKey({ input: { type: "social" } })],
     },
 );
 
@@ -81,7 +83,7 @@ export const useMarkAllNotifAsRead = createMutationHook(
     rpc.social.markNotificationsRead,
     {
         invalidation: "none",
-        invalidateKeys: [notificationsCountOptions.queryKey],
+        invalidateKeys: [orpc.social.getNotificationsCount.queryKey()],
     },
 );
 

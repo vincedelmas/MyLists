@@ -7,15 +7,14 @@ import {IMPORT_CONVERTER_URL} from "@/shared/utils/constants";
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {Separator} from "@/client/components/ui/separator";
 import {buttonVariants} from "@/client/components/ui/button";
+import {orpc} from "@/client/rpc/client";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
-import {randomPublicProfile} from "@/client/rpc/queries";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
 import {ArrowRight, ArrowUpRight, Check, ChevronDown, CircleDollarSign, Code, Download, Import, LayoutGrid, ListPlus, Popcorn, Shield, Trophy, UserRoundPlus, Users} from "lucide-react";
 
 
 export const Route = createFileRoute("/_main/_public/")({
-    context: () => ({ randomProfileQueryOptions: randomPublicProfile }),
-    loader: ({ context }) => context.queryClient.query({ ...context.randomProfileQueryOptions, staleTime: "static" }),
+    loader: ({ context: { queryClient } }) => queryClient.query({ ...orpc.profile.getRandomPublic.queryOptions(), staleTime: "static" }),
     component: HomePage,
     head: () => ({
         links: addSeoLinks({ canonical: "/" }),
@@ -118,8 +117,7 @@ const trustPrinciples = [
 
 
 function HomePage() {
-    const { randomProfileQueryOptions } = Route.useRouteContext();
-    const randomProfile = useSuspenseQuery(randomProfileQueryOptions).data;
+    const randomProfile = useSuspenseQuery(orpc.profile.getRandomPublic.queryOptions()).data;
 
     return (
         <>

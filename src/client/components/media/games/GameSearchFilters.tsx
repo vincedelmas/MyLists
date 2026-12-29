@@ -2,8 +2,8 @@ import {useQuery} from "@tanstack/react-query";
 import {ApiProviderType} from "@/shared/utils/enums";
 import {Input} from "@/client/components/ui/input";
 import {toOptionalNumber} from "@/shared/utils/media/advanced-search";
+import {orpc} from "@/client/rpc/client";
 import {AppliedSearchFilterChip} from "@/client/components/search/AppliedSearchFilterChip";
-import {gameAdvancedSearchOptions} from "@/client/rpc/queries/search.options";
 import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 import type {AdvancedSearchFilterDefinition, ProviderSearchFilterProps} from "@/client/components/search/advanced-search.types";
@@ -18,7 +18,7 @@ const createGameFilters = (applied?: AdvancedSearchFilters): GameAdvancedSearchF
 
 const GameFilterPanel = ({ filters, onChange }: ProviderSearchFilterProps) => {
     const gameFilters = createGameFilters(filters);
-    const { data, isPending, error } = useQuery(gameAdvancedSearchOptions());
+    const { data, isPending, error } = useQuery(orpc.search.gameAdvancedOptions.queryOptions());
 
     const platformOptions = [
         { label: isPending ? "Loading platforms…" : "Any platform", value: null },
@@ -126,7 +126,7 @@ const GameFilterPanel = ({ filters, onChange }: ProviderSearchFilterProps) => {
 
 const GameAppliedFilters = ({ filters, onChange }: ProviderSearchFilterProps) => {
     const gameFilters = createGameFilters(filters);
-    const { data } = useQuery(gameAdvancedSearchOptions());
+    const { data } = useQuery(orpc.search.gameAdvancedOptions.queryOptions());
 
     const platformName = data?.platforms.find((option) => option.id === gameFilters.platformId)?.name;
     const genreName = data?.genres.find((option) => option.id === gameFilters.genreId)?.name;

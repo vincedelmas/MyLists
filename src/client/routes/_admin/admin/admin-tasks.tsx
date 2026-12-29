@@ -1,26 +1,22 @@
+import {orpc} from "@/client/rpc/client";
 import {ListTodo} from "lucide-react";
 import {createFileRoute} from "@tanstack/react-router";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {TaskDirectory} from "@/client/components/admin/tasks/TaskDirectory";
-import {adminTasksOptions} from "@/client/rpc/queries/admin.options";
 
 
 export const Route = createFileRoute("/_admin/admin/admin-tasks")({
-    context: () => ({
-        tasksQueryOptions: adminTasksOptions,
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.tasksQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.admin.getTasks.queryOptions(), staleTime: "static" });
     },
     component: AdminTasksPage,
 });
 
 
 function AdminTasksPage() {
-    const { tasksQueryOptions } = Route.useRouteContext();
-    const tasks = useSuspenseQuery(tasksQueryOptions).data;
+    const tasks = useSuspenseQuery(orpc.admin.getTasks.queryOptions()).data;
 
     return (
         <>

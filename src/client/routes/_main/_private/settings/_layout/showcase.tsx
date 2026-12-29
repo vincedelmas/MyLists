@@ -14,8 +14,8 @@ import {Separator} from "@/client/components/ui/separator";
 import {profileCustomizationSettingsSchema} from "@/shared/schemas/user-settings.schema";
 import {FormError} from "@/client/components/forms/FormError";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
+import {orpc} from "@/client/rpc/client";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
-import {profileCustomOptions} from "@/client/rpc/queries";
 import {FormSwitchField} from "@/client/components/forms/FormSwitchField";
 import {type FieldErrors, FormProvider, useForm, useWatch} from "react-hook-form";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
@@ -32,8 +32,8 @@ import {
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/showcase")({
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...profileCustomOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.settings.getProfileCustom.queryOptions(), staleTime: "static" });
     },
     component: ProfileShowcasePage,
 });
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/showcase"
 
 function ProfileShowcasePage() {
     const { currentUser } = useAuth();
-    const apiData = useSuspenseQuery(profileCustomOptions).data;
+    const apiData = useSuspenseQuery(orpc.settings.getProfileCustom.queryOptions()).data;
     const mutation = useProfileCustomMutation({ noErrorToast: true });
     const [activeTab, setActiveTab] = useState<HighlightedMediaTab>("overview");
     const [localPreviewCache, setLocalPreviewCache] = useState<Record<string, HighlightedMediaResolvedItem>>({});

@@ -4,8 +4,8 @@ import {MediaType} from "@/shared/utils/enums";
 import {useQuery} from "@tanstack/react-query";
 import {Card} from "@/client/components/ui/card";
 import {PrivacyIcon} from "@/client/components/general/MainIcons";
+import {orpc} from "@/client/rpc/client";
 import {CollectionsDialog} from "@/client/components/media/base/CollectionsDialog";
-import {userCollectionMembershipsOptions} from "@/client/rpc/queries";
 
 
 interface CollectionsListsProps {
@@ -16,7 +16,9 @@ interface CollectionsListsProps {
 
 
 export const CollectionsLists = ({ mediaType, mediaId, isAnonymous }: CollectionsListsProps) => {
-    const { data: collections = [] } = useQuery(userCollectionMembershipsOptions(mediaId, mediaType, !isAnonymous));
+    const { data: collections = [] } = useQuery(
+        orpc.collections.getMemberships.queryOptions({ input: { mediaId, mediaType }, enabled: !isAnonymous }),
+    );
     const activeCollections = collections.filter((collection) => collection.hasMedia);
 
     return (

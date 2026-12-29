@@ -1,7 +1,7 @@
 import {ArrowUp} from "lucide-react";
 import {getMediaConfig} from "@/client/components/media/media-config";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
-import type {ContinueItem} from "@/client/rpc/queries/continue.options";
+import type {ContinueItem} from "@/client/rpc/types";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/client/components/ui/tooltip";
 import {useContinueMediaMutation} from "@/client/rpc/mutations/continue.mutations";
 

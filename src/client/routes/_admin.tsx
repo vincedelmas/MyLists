@@ -1,3 +1,4 @@
+import {orpc} from "@/client/rpc/client";
 import {PanelLeftIcon} from "lucide-react";
 import {Button} from "@/client/components/ui/button";
 import {useEffect, useEffectEvent, useState} from "react";
@@ -8,8 +9,8 @@ import {AuthSessionSync} from "@/client/components/general/AuthSessionSync";
 
 
 export const Route = createFileRoute("/_admin")({
-    beforeLoad: async ({ context }) => {
-        const currentUser = await context.queryClient.query({ ...context.authQueryOptions, staleTime: "static" });
+    beforeLoad: async ({ context: { queryClient } }) => {
+        const currentUser = await queryClient.query({ ...orpc.auth.getCurrentUser.queryOptions(), staleTime: "static" });
         if (!currentUser?.capabilities.enterAdminDashboard) {
             throw notFound();
         }

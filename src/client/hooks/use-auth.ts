@@ -1,13 +1,15 @@
+import {orpc} from "@/client/rpc/client";
 import authClient from "@/client/utils/auth-client";
-import {useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
-import {useNavigate, useRouteContext, useRouter} from "@tanstack/react-router";
+import {useNavigate, useRouter} from "@tanstack/react-router";
+import {hashKey, useQueryClient, useSuspenseQuery} from "@tanstack/react-query";
 
 
 export const useAuth = () => {
     const router = useRouter();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const { authQueryOptions } = useRouteContext({ from: "__root__" });
+    const authQueryOptions = orpc.auth.getCurrentUser.queryOptions();
+    const authQueryHash = hashKey(authQueryOptions.queryKey);
 
     const currentUser = useSuspenseQuery(authQueryOptions).data;
 
@@ -16,8 +18,8 @@ export const useAuth = () => {
     };
 
     const clearApplicationData = async () => {
-        await queryClient.cancelQueries({ predicate: (query) => query.queryKey[0] !== authQueryOptions.queryKey[0] });
-        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authQueryOptions.queryKey[0] });
+        await queryClient.cancelQueries({ predicate: (query) => query.queryHash !== authQueryHash });
+        queryClient.removeQueries({ predicate: (query) => query.queryHash !== authQueryHash });
     };
 
     const completeSignIn = async (redirectTo: string) => {

@@ -8,8 +8,8 @@ import {Input} from "@/client/components/ui/input";
 import {Button} from "@/client/components/ui/button";
 import {DialogRootChangeEventDetails} from "@base-ui/react";
 import {requestConfirm} from "@/client/hooks/use-confirm";
+import {orpc} from "@/client/rpc/client";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/shared/utils/constants";
-import {tagNamesOptions} from "@/client/rpc/queries";
 import {Dialog, DialogTrigger} from "@/client/components/ui/dialog";
 import {ActionsMenu} from "@/client/components/general/ActionsMenu";
 import type {ScopedMediaFilters} from "@/shared/schemas/media-filters.schema";
@@ -50,7 +50,9 @@ export const TagsDialog = ({ mediaType, mediaId, tags = [], trigger, open: contr
 
     const mutation = useEditTagMutation(mediaType, mediaId, { noErrorToast: true });
     const feedback = useMutationFeedback(mutation, true);
-    const { data: allTags = [], isLoading, error } = useQuery(tagNamesOptions(mediaType, isOpen));
+    const { data: allTags = [], isLoading, error } = useQuery(
+        orpc.userMedia.getTagNames.queryOptions({ input: { mediaType }, enabled: isOpen }),
+    );
 
     const waiting = !error && feedback.pending && !feedback.loading;
     const isBusy = !!error || feedback.pending;

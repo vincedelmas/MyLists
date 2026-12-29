@@ -11,8 +11,8 @@ import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
 import {ContinueGrid} from "@/client/components/continue/ContinueGrid";
 import {ContinueTable} from "@/client/components/continue/ContinueTable";
 import {useContinueOrder} from "@/client/components/continue/continue-items";
+import {orpc} from "@/client/rpc/client";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
-import {continueOptions} from "@/client/rpc/queries/continue.options";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
 import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";
 import {CONTINUE_SORT_KEYS, continueSearchSchema, type ContinueSearch} from "@/shared/schemas/media-lists.schema";
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_main/_viewer/lists/continue/$username")(
     validateSearch: continueSearchSchema,
     loaderDeps: ({ search: { display: _display, ...filters } }) => filters,
     loader: ({ params: { username }, deps, context: { queryClient } }) => {
-        return queryClient.query({ ...continueOptions(username, deps), staleTime: Infinity });
+        return queryClient.query({ ...orpc.lists.getContinue.queryOptions({ input: { username, ...deps } }), staleTime: Infinity });
     },
     component: ContinuePage,
     head: () => ({ meta: [{ title: "Continue - MyLists" }] }),
@@ -36,7 +36,7 @@ function ContinuePage() {
     const navigate = Route.useNavigate();
     const { username } = Route.useParams();
     const { display, ...filters } = search;
-    const options = continueOptions(username, filters);
+    const options = orpc.lists.getContinue.queryOptions({ input: { username, ...filters } });
     const { data } = useSuspenseQuery(options);
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(search);
 

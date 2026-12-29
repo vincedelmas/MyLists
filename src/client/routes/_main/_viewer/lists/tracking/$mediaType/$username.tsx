@@ -13,8 +13,8 @@ import {validateMediaListSearch} from "@/shared/schemas/media-lists.schema";
 import {QuickActions} from "@/client/components/general/QuickActions";
 import {ListsBackLink} from "@/client/components/lists/ListsBackLink";
 import {TrackingListView} from "@/client/components/lists/TrackingListView";
+import {orpc} from "@/client/rpc/client";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
-import {listFiltersOptions, mediaListOptions, userListHeaderOption} from "@/client/rpc/queries";
 import {SharedLinkIcon, ShareListDialog, ShareMenuItem, useIsTargetShared} from "@/client/components/lists/ShareListDialog";
 
 
@@ -29,8 +29,8 @@ export const Route = createFileRoute("/_main/_viewer/lists/tracking/$mediaType/$
     validateSearch: validateMediaListSearch,
     loaderDeps: ({ search: { display: _display, ...search } }) => ({ search }),
     context: ({ params: { mediaType, username }, deps: { search } }) => ({
-        mediaListQueryOptions: mediaListOptions(mediaType, username, search),
-        userListHeaderQueryOptions: userListHeaderOption(mediaType, username),
+        mediaListQueryOptions: orpc.lists.getMediaList.queryOptions({ input: { mediaType, username, args: search } }),
+        userListHeaderQueryOptions: orpc.lists.getHeader.queryOptions({ input: { mediaType, username } }),
     }),
     loader: async ({ context }) => {
         await Promise.all([
@@ -80,7 +80,7 @@ function TrackingListPage() {
             isConnected={!!currentUser}
             allowHideCommon={!isCurrent && !!currentUser}
             searchSource={{ type: "tracking", username }}
-            filterOptionsQuery={listFiltersOptions(mediaType, username)}
+            filterOptionsQuery={orpc.lists.getFilters.queryOptions({ input: { mediaType, username } })}
             onToggleGrid={() => void navigate({ search: prev => ({ ...prev, display: isGrid ? "table" : "grid" }), replace: true })}
             header={
                 <PageHeader

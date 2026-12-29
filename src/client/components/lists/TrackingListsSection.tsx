@@ -6,8 +6,8 @@ import {useQuery} from "@tanstack/react-query";
 import {capitalize} from "@/shared/utils/formatting/text";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
+import {orpc} from "@/client/rpc/client";
 import {SharedLinkIcon} from "@/client/components/lists/ShareListDialog";
-import {ownSharedLinksOptions} from "@/client/rpc/queries/shared-links.options";
 import {NavigationArrow, navigationCardClassName} from "@/client/components/general/NavigationArrow";
 import {Card, CardAction, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
 
@@ -22,7 +22,7 @@ interface TrackingListsSectionProps {
 
 
 export const TrackingListsSection = ({ isOwner = false, username, mediaType, presets, showContinue }: TrackingListsSectionProps) => {
-    const ownSharedLinks = useQuery({ ...ownSharedLinksOptions, enabled: isOwner }).data;
+    const ownSharedLinks = useQuery(orpc.sharedLinks.getOwn.queryOptions({ enabled: isOwner })).data;
     const sharedMediaTypes = new Set(ownSharedLinks?.flatMap(link => (link.targetKind === "tracking" && link.mediaType ? [link.mediaType] : [])));
 
     return (

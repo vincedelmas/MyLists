@@ -19,10 +19,20 @@ import {ImportItemStatus, ImportJobStatus, type MediaType} from "@/shared/utils/
 import {useConfirmDeleteImportJob} from "@/client/rpc/mutations/imports.mutations";
 import {ImportItemStatusBadge, ImportStatusBadge} from "@/client/components/imports/ImportStatusBadge";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/client/components/ui/table";
+import {orpc} from "@/client/rpc/client";
+import type {ImportJobItem} from "@/client/rpc/types";
 import {parseIntParam} from "@/shared/schemas/common.schema";
 import {type ImportItemsFilter, validateImportReportSearch} from "@/shared/schemas/imports.schema";
 import {formatImportedPayloadSummary, formatImportMediaType, formatImportSource, isImportJobActive} from "@/shared/utils/imports";
-import {ImportJobItem, importJobItemsOptions, importJobOptions, importJobQueryKey} from "@/client/rpc/queries/imports.options";
+
+
+const getImportItemsInput = (jobId: number, params: { page?: number; filter?: ImportItemsFilter; search?: string }) => ({
+    jobId,
+    perPage: 25,
+    page: params.page ?? 1,
+    filter: params.filter ?? "issues",
+    search: params.search?.trim() || undefined,
+});
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/imports/$jobId")({
@@ -30,11 +40,13 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/imports/$
     validateSearch: validateImportReportSearch,
     loaderDeps: ({ search: { page, filter, search } }) => ({ page, filter, search }),
     loader: async ({ params: { jobId }, deps, context: { queryClient } }) => {
-        const job = await queryClient.query({ ...importJobOptions(jobId), staleTime: "static" });
+        const job = await queryClient.query({ ...orpc.imports.getJob.queryOptions({ input: { id: jobId } }), staleTime: "static" });
         const activeFilter: ImportItemsFilter = deps.filter ?? (job.skippedCount + job.failedCount > 0 ? "issues" : "completed");
 
         await queryClient.query({
-            ...importJobItemsOptions(jobId, { page: deps.page, filter: activeFilter, search: deps.search }),
+            ...orpc.imports.getItems.queryOptions({
+                input: getImportItemsInput(jobId, { page: deps.page, filter: activeFilter, search: deps.search }),
+            }),
             staleTime: "static",
         });
 
@@ -53,7 +65,7 @@ function ImportReportPage() {
     const navigate = Route.useNavigate();
     const queryClient = useQueryClient();
     const { activeFilter } = Route.useLoaderData();
-    const { data: job } = useSuspenseQuery(importJobOptions(jobId));
+    const { data: job } = useSuspenseQuery(orpc.imports.getJob.queryOptions({ input: { id: jobId } }));
     const { confirmDelete, isPending: isDeleting } = useConfirmDeleteImportJob();
     const [matchingItem, setMatchingItem] = useState<ImportJobItem | null>(null);
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters, { resetScroll: false });
@@ -75,8 +87,8 @@ function ImportReportPage() {
                     ? job.skippedCount : activeFilter === "failed"
                         ? job.failedCount : job.totalCount;
 
-    const { data: itemsData } = useSuspenseQuery({
-        ...importJobItemsOptions(jobId, { page: filters.page, filter: activeFilter, search: filters.search }),
+    const { data: itemsData } = useSuspenseQuery(orpc.imports.getItems.queryOptions({
+        input: getImportItemsInput(jobId, { page: filters.page, filter: activeFilter, search: filters.search }),
         refetchInterval: (query) => {
             if (isActive) return 5_000;
             const data = query.state.data;
@@ -89,12 +101,12 @@ function ImportReportPage() {
             const countMismatch = !filters.search && data.total !== expectedFilterCount;
             return hasStaleActiveRows || countMismatch ? 500 : false;
         },
-    });
+    }));
 
     const handleDelete = async () => {
         if (!await confirmDelete(job)) return;
         await navigate({ to: "/settings/imports", replace: true });
-        queryClient.removeQueries({ queryKey: importJobQueryKey(job.jobId) });
+        queryClient.removeQueries({ queryKey: orpc.imports.getJob.queryKey({ input: { id: job.jobId } }) });
     };
 
     const statusLine = isPaused

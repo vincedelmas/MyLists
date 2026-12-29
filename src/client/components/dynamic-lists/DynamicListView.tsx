@@ -12,8 +12,9 @@ import {DynamicListBadges} from "@/client/components/dynamic-lists/DynamicListBa
 import {MediaBrowseToolbar} from "@/client/components/media/browse/MediaBrowseToolbar";
 import type {BrowseFilterOptions, MediaFilterSearchSource} from "@/shared/types/media-list.types";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
+import {orpc} from "@/client/rpc/client";
+import type {RouterOutputs} from "@/client/rpc/types";
 import {useQuery, useQueryClient, type QueryKey, type UseQueryOptions} from "@tanstack/react-query";
-import type {dynamicListOptions} from "@/client/rpc/queries/dynamic-lists.options";
 import {MediaBrowseFilterMenu, useBrowseFilters} from "@/client/components/media/browse/MediaBrowseFilterMenu";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 import {createToolbarMediaTypeSelect, createToolbarStatusSelect, getAvailableMediaStatuses} from "@/client/components/media/browse/media-browse.config";
@@ -23,10 +24,10 @@ import {
 } from "@/client/components/media/browse/media-filter.utils";
 
 
-type DynamicResults = Awaited<ReturnType<NonNullable<ReturnType<typeof dynamicListOptions>["queryFn"]>>>["results"];
+type DynamicResults = RouterOutputs["dynamicLists"]["get"]["results"];
 
 
-interface DynamicListViewProps<TQueryKey extends QueryKey> {
+interface DynamicListViewProps<TQueryKey extends QueryKey, TError extends Error = Error> {
     page: number;
     isGrid: boolean;
     isOwner: boolean;
@@ -43,11 +44,11 @@ interface DynamicListViewProps<TQueryKey extends QueryKey> {
     searchSource: MediaFilterSearchSource;
     activeMediaTypes: readonly MediaType[];
     view: { spec: DynamicListSpec };
-    filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, Error, BrowseFilterOptions, TQueryKey>;
+    filterOptionsQuery: UseQueryOptions<BrowseFilterOptions, TError, BrowseFilterOptions, TQueryKey>;
 }
 
 
-export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListViewProps<TQueryKey>) => {
+export const DynamicListView = <TQueryKey extends QueryKey, TError extends Error = Error>(props: DynamicListViewProps<TQueryKey, TError>) => {
     const {
         page, isGrid, isOwner, header, trailing, children, emptyAction, allowHideCommon, emptyDescription,
         onToggleGrid, onPageChange, results, filters, activeMediaTypes, searchSource, view, filterOptionsQuery,
@@ -178,7 +179,12 @@ export const DynamicListView = <TQueryKey extends QueryKey>(props: DynamicListVi
                     items={results.items}
                     isConnected={isOwner}
                     display={isGrid ? "grid" : "table"}
-                    onEdited={() => queryClient.invalidateQueries({ queryKey: ["dynamic-lists"] })}
+                    onEdited={async () => {
+                        await Promise.all([
+                            queryClient.invalidateQueries({ queryKey: orpc.dynamicLists.key() }),
+                            queryClient.invalidateQueries({ queryKey: orpc.lists.getViews.key() }),
+                        ]);
+                    }}
                 />
                 :
                 <Empty className="border py-16">

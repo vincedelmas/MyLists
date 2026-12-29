@@ -3,7 +3,9 @@ import {Button} from "@/client/components/ui/button";
 import {formatBytes} from "@/shared/utils/formatting/number";
 import {Spinner} from "@/client/components/ui/spinner";
 import {formatDateTime} from "@/shared/utils/formatting/date";
-import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import type {AdminLogFilesData} from "@/client/rpc/types";
+import {skipToken, useQuery, useQueryClient} from "@tanstack/react-query";
 import {FileIcon, FileX, RefreshCw, ServerCrash} from "lucide-react";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
@@ -11,7 +13,6 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {VirtualLogViewer} from "@/client/components/admin/runtime-logs/VirtualLogViewer";
-import {adminLogFileOptions, type AdminLogFilesData} from "@/client/rpc/queries/admin.options";
 import {formatLogLines, logLevels, type LogLevel} from "@/client/components/admin/runtime-logs/log-formatting";
 
 
@@ -33,9 +34,8 @@ export function RuntimeLogBrowser({ files, onRefreshFiles, isRefreshingFiles, is
 
     const selectedFile = files.find(file => file.fileName === requestedFileName) ?? files[0];
     const selectedFileName = selectedFile?.fileName;
-    const fileQuery = useQuery({
-        ...adminLogFileOptions(selectedFileName ?? ""),
-        enabled: Boolean(selectedFile?.canRead),
+    const fileQuery = useQuery(orpc.admin.readLogFile.queryOptions({
+        input: selectedFile?.canRead && selectedFileName ? { fileName: selectedFileName } : skipToken,
         select: (data) => {
             const entries = formatLogLines(data.lines);
             const levelCounts = new Map<LogLevel, number>();
@@ -44,7 +44,7 @@ export function RuntimeLogBrowser({ files, onRefreshFiles, isRefreshingFiles, is
             }
             return { file: data.file, entries, levelCounts };
         },
-    });
+    }));
 
     const entries = fileQuery.data?.entries ?? [];
     const levelCounts = fileQuery.data?.levelCounts;
@@ -54,7 +54,7 @@ export function RuntimeLogBrowser({ files, onRefreshFiles, isRefreshingFiles, is
 
     const refreshLogs = async () => {
         await onRefreshFiles();
-        await queryClient.invalidateQueries({ queryKey: ["admin", "logs", "file"] });
+        await queryClient.invalidateQueries({ queryKey: orpc.admin.readLogFile.key() });
     };
 
     return (

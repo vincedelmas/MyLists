@@ -11,8 +11,8 @@ import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {Separator} from "@/client/components/ui/separator";
 import type {UserMedia} from "@/client/rpc/types";
+import {orpc} from "@/client/rpc/client";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {historyOptions} from "@/client/rpc/queries";
 import {mediaConfig} from "@/client/components/media/media-config";
 import {TagsLists} from "@/client/components/media/base/TagsLists";
 import {UpdateStatus} from "@/client/components/media/base/UpdateStatus";
@@ -62,7 +62,10 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
 
     const removeMediaFromListMutation = useRemoveMediaFromListMutation(mediaType, userMedia.mediaId);
     const notificationsMutation = useUpdateUserMediaNotificationsMutation(mediaType, userMedia.mediaId);
-    const history = useQuery({ ...historyOptions(mediaType, userMedia.mediaId), enabled: !preview }).data;
+    const history = useQuery(orpc.userMedia.getHistory.queryOptions({
+        input: { mediaType, mediaId: userMedia.mediaId },
+        enabled: !preview,
+    })).data;
     const updateCustomCoverMutation = useUpdateCustomCoverMutation(mediaType, userMedia.mediaId, { noErrorToast: true });
 
     const updateUserMediaMutation = useUpdateUserMediaMutation(mediaType, userMedia.mediaId, {
@@ -81,7 +84,7 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
 
         removeMediaFromListMutation.mutate({ mediaType, mediaId: userMedia.mediaId }, {
             onSuccess: () => {
-                queryClient.removeQueries({ queryKey: historyOptions(mediaType, userMedia.mediaId).queryKey });
+                queryClient.removeQueries({ queryKey: orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId: userMedia.mediaId } }) });
             },
         });
     };

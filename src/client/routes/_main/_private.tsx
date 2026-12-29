@@ -1,12 +1,12 @@
+import {orpc} from "@/client/rpc/client";
 import {useAuth} from "@/client/hooks/use-auth";
-import {authOptions} from "@/client/rpc/queries";
 import {AUTH_REQUIRED_MESSAGE} from "@/shared/utils/auth";
 import {createFileRoute, Outlet, redirect} from "@tanstack/react-router";
 
 
 export const Route = createFileRoute("/_main/_private")({
     beforeLoad: async ({ context: { queryClient }, location }) => {
-        const currentUser = queryClient.getQueryData(authOptions.queryKey);
+        const currentUser = queryClient.getQueryData(orpc.auth.getCurrentUser.queryKey());
 
         if (!currentUser) {
             throw redirect({

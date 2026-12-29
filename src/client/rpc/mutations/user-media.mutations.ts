@@ -6,16 +6,14 @@ import {MediaType, TagAction} from "@/shared/utils/enums";
 import {UpdatePayload} from "@/shared/types/user-media.types";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
 import {toActivityDisplayValue} from "@/shared/utils/media/activity";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {invalidateAppQueries} from "@/client/rpc/query-client";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {loggedActivityUpdateTypes, updateUserMediaSchema} from "@/shared/schemas/user-media.schema";
 import {MutationMeta, useMutation, useQueryClient} from "@tanstack/react-query";
 import {maybeTriggerNightOwl} from "@/client/utils/achievement-toasts";
-import {tvSeasonsOptions} from "@/client/rpc/queries/tv-seasons.options";
 import {requestActivityCorrection} from "@/client/components/activity/MonthlyActivityCorrection";
 import {createUserMediaCache, userMediaEditKey} from "@/client/rpc/mutations/user-media-cache";
-import {historyOptions, profileRecentFeedOptions, tagNamesOptions} from "@/client/rpc/queries";
 
 
 type UpdateUserMediaMutationOptions = {
@@ -31,7 +29,7 @@ export const useDeleteProfileUpdateMutation = (username: string) => {
     return useMutation({
         mutationFn: (input: Parameters<typeof rpc.userMedia.deleteUpdates>[0]) => rpc.userMedia.deleteUpdates(input),
         onSuccess: (data, variables) => {
-            queryClient.setQueryData(profileRecentFeedOptions(username).queryKey, (oldData) => {
+            queryClient.setQueryData(orpc.profile.getRecentFeed.queryKey({ input: { username } }), (oldData) => {
                 if (!oldData) return;
 
                 const userUpdates = oldData.filter((up) => !variables.updateIds.includes(up.id));
@@ -60,7 +58,7 @@ export const useDeleteHistoryUpdatesMutation = (mediaType: MediaType, mediaId: n
     return useMutation({
         mutationFn: (input: Parameters<typeof rpc.userMedia.deleteUpdates>[0]) => rpc.userMedia.deleteUpdates(input),
         onSuccess: (_data, variables) => {
-            queryClient.setQueryData(historyOptions(mediaType, mediaId).queryKey, (oldData) => {
+            queryClient.setQueryData(orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId } }), (oldData) => {
                 if (!oldData) return;
                 return oldData.filter((history) => history.id !== variables.updateIds[0]);
             });
@@ -158,8 +156,10 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
         },
         onMutate: () => Promise.all([
             createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).cancel(),
-            queryClient.cancelQueries({ queryKey: historyOptions(mediaType, mediaId).queryKey }),
-            queryClient.cancelQueries({ queryKey: ["tvSeasons", mediaType, mediaId, currentUser!.id] }),
+            queryClient.cancelQueries({ queryKey: orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId } }) }),
+            ...(mediaType === MediaType.SERIES || mediaType === MediaType.ANIME
+                ? [queryClient.cancelQueries({ queryKey: orpc.userMedia.getTvSeasons.queryKey({ input: { mediaType, mediaId, userId: currentUser!.id } }) })]
+                : []),
         ]),
         onSuccess: async (data) => {
             if (!data) return;
@@ -167,22 +167,27 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
             captureEvent("media_updated", { media_type: mediaType, source: options.source ?? "details" });
             maybeTriggerNightOwl(queryClient, currentUser?.id);
 
+            const historyKey = orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId } });
+            const tvSeasonsKey = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME
+                ? orpc.userMedia.getTvSeasons.queryKey({ input: { mediaType, mediaId, userId: currentUser!.id } })
+                : null;
+
             // Mark derived screens stale first, then install authoritative editor caches as fresh.
             await Promise.all([
                 invalidateAppQueries(queryClient, { refetchType: "none" }),
-                queryClient.cancelQueries({ queryKey: historyOptions(mediaType, mediaId).queryKey }),
-                queryClient.cancelQueries({ queryKey: ["tvSeasons", mediaType, mediaId, currentUser!.id] }),
+                queryClient.cancelQueries({ queryKey: historyKey }),
+                ...(tvSeasonsKey ? [queryClient.cancelQueries({ queryKey: tvSeasonsKey })] : []),
             ]);
 
             await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).update(data.userMedia);
-            queryClient.setQueryData(historyOptions(mediaType, mediaId).queryKey, data.history);
+            queryClient.setQueryData(historyKey, data.history);
 
-            if ((mediaType === MediaType.SERIES || mediaType === MediaType.ANIME) && data.seasons) {
-                queryClient.setQueryData(tvSeasonsOptions(mediaType, mediaId, currentUser!.id).queryKey, data.seasons);
+            if (tvSeasonsKey && data.seasons) {
+                queryClient.setQueryData(tvSeasonsKey, data.seasons);
             }
 
             // Visible feed on profile updates in background without blocking consecutive edits.
-            void queryClient.invalidateQueries({ queryKey: profileRecentFeedOptions(currentUser!.name).queryKey });
+            void queryClient.invalidateQueries({ queryKey: orpc.profile.getRecentFeed.queryKey({ input: { username: currentUser!.name } }) });
         },
     });
 };
@@ -220,7 +225,7 @@ export const useUpdateCustomCoverMutation = (mediaType: MediaType, mediaId: numb
             });
 
             if (!data.customCover) {
-                await queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] });
+                await queryClient.invalidateQueries({ queryKey: orpc.lists.getMediaList.key({ input: { mediaType, username: currentUser!.name } }) });
             }
         },
     });
@@ -266,22 +271,24 @@ export const useEditTagMutation = (mediaType: MediaType, mediaId?: number, meta?
             return rpc.userMedia.editTag({ mediaType, mediaId, tag, action });
         },
         meta: { ...meta },
-        onMutate: () => queryClient.cancelQueries({ queryKey: tagNamesOptions(mediaType, false).queryKey }),
+        onMutate: () => queryClient.cancelQueries({ queryKey: orpc.userMedia.getTagNames.queryKey({ input: { mediaType } }) }),
         onSuccess: async (data, { action, tag }) => {
-            await queryClient.cancelQueries({ queryKey: tagNamesOptions(mediaType, false).queryKey });
-            queryClient.setQueryData(tagNamesOptions(mediaType, false).queryKey, data.tagNames);
+            const tagNamesKey = orpc.userMedia.getTagNames.queryKey({ input: { mediaType } });
+            await queryClient.cancelQueries({ queryKey: tagNamesKey });
+            queryClient.setQueryData(tagNamesKey, data.tagNames);
 
             if (mediaId !== undefined && (action === TagAction.ADD || action === TagAction.DELETE_ONE)) {
                 await createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).editTag(tag, action);
             }
             else {
                 await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: ["listFilters", mediaType, currentUser!.name] }),
+                    queryClient.invalidateQueries({ queryKey: orpc.lists.getFilters.queryKey({ input: { mediaType, username: currentUser!.name } }) }),
                     ...(action === TagAction.RENAME || action === TagAction.DELETE_ALL
                         ? [
-                            queryClient.invalidateQueries({ queryKey: ["userList", mediaType, currentUser!.name] }),
-                            queryClient.invalidateQueries({ queryKey: ["details", mediaType] }),
-                            queryClient.invalidateQueries({ queryKey: ["dynamic-lists"] }),
+                            queryClient.invalidateQueries({ queryKey: orpc.lists.getMediaList.key({ input: { mediaType, username: currentUser!.name } }) }),
+                            queryClient.invalidateQueries({ queryKey: orpc.media.getDetails.key({ input: { mediaType } }) }),
+                            queryClient.invalidateQueries({ queryKey: orpc.dynamicLists.key() }),
+                            queryClient.invalidateQueries({ queryKey: orpc.lists.getViews.key() }),
                         ]
                         : []),
                 ]);

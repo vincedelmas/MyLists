@@ -3,13 +3,13 @@ import {useQuery} from "@tanstack/react-query";
 import {useAuth} from "@/client/hooks/use-auth";
 import {ArrowRight, CalendarRange, X} from "lucide-react";
 import {Button, buttonVariants} from "@/client/components/ui/button";
+import {orpc} from "@/client/rpc/client";
 import {useDismissedNotice} from "@/client/hooks/use-dismissed-notice";
-import {yearRecapReleasesOptions} from "@/client/rpc/queries";
 
 
 export function YearRecapReleaseRibbon() {
     const { currentUser } = useAuth();
-    const { data: releases = [] } = useQuery({ ...yearRecapReleasesOptions, enabled: Boolean(currentUser) });
+    const { data: releases = [] } = useQuery(orpc.stats.getYearRecapReleases.queryOptions({ enabled: Boolean(currentUser) }));
 
     const release = releases.find(({ isAvailable }) => isAvailable);
     const ribbon = useDismissedNotice(

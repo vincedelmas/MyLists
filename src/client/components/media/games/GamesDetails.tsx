@@ -7,8 +7,8 @@ import {Spinner} from "@/client/components/ui/spinner";
 import {shouldCheckGameHltb} from "@/shared/utils/media/hltb";
 import {formatMinutes} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
+import {orpc, rpc} from "@/client/rpc/client";
 import {extractYear, formatDate} from "@/shared/utils/formatting/date";
-import {gameHltbOptions} from "@/client/rpc/queries";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import type {MediaDetailsProps} from "@/client/components/media/media-config.types";
 import {MediaUnderItem, MediaUnderRating, MediaInfoGridItem, UpComingAlert} from "@/client/components/media/base/MediaDetailsComps";
@@ -57,7 +57,22 @@ export const GamesUnderTitle = ({ media }: GamesDetailsProps) => {
 
 
 export const GamesInfoGrid = ({ mediaType, media }: GamesDetailsProps) => {
-    const { isFetching } = useQuery(gameHltbOptions(media.id, media.hltbLastCheckedAt, shouldCheckGameHltb(media)));
+    const { isFetching } = useQuery(orpc.media.checkGameHltb.queryOptions({
+        input: { mediaType: MediaType.GAMES, mediaId: media.id },
+        enabled: shouldCheckGameHltb(media),
+        queryKey: [
+            ...orpc.media.checkGameHltb.queryKey({ input: { mediaType: MediaType.GAMES, mediaId: media.id } }),
+            media.hltbLastCheckedAt,
+        ],
+        queryFn: async ({ client, signal }) => {
+            const data = await rpc.media.checkGameHltb({ mediaType: MediaType.GAMES, mediaId: media.id }, { signal });
+            client.setQueryData(
+                orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.GAMES, mediaId: media.id } }),
+                (oldData) => (oldData ? { ...oldData, media: { ...oldData.media, ...data } } : oldData),
+            );
+            return data;
+        },
+    }));
 
     const publishers = media.companies ? media.companies.filter((c) => c.publisher) : [];
     const developers = media.companies ? media.companies.filter((c) => c.developer) : [];

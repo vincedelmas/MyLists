@@ -1,6 +1,6 @@
 import {useMutation} from "@tanstack/react-query";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
 
 
@@ -18,6 +18,6 @@ export const useDeleteDynamicListMutation = createMutationHook(
     (listId: number) => rpc.dynamicLists.delete({ id: listId }),
     {
         successToastMessage: "Dynamic list deleted.",
-        invalidateKeys: [["profile-pins"], ["dynamic-lists", "user"]],
+        invalidateKeys: [orpc.profile.getPins.key(), orpc.profile.getOwnPins.key(), orpc.lists.getViews.key()],
     },
 );

@@ -7,19 +7,17 @@ import {requestConfirm} from "@/client/hooks/use-confirm";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {UserPrompts} from "@/client/components/admin/users/UserPrompts";
+import {orpc} from "@/client/rpc/client";
+import type {AdminUser} from "@/client/rpc/types";
 import {UserDirectory} from "@/client/components/admin/users/UserDirectory";
-import {userAdminOptions, type AdminUser} from "@/client/rpc/queries/admin.options";
 import {useAdminImpersonateUserMutation, useAdminUpdateUserMutation} from "@/client/rpc/mutations/admin.mutations";
 
 
 export const Route = createFileRoute("/_admin/admin/users")({
     validateSearch: adminSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        usersQueryOptions: userAdminOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.usersQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getUsers.queryOptions({ input: search }), staleTime: "static" });
     },
     component: UserManagementPage,
 });
@@ -29,10 +27,9 @@ function UserManagementPage() {
     const filters = Route.useSearch();
     const navigate = Route.useNavigate();
     const { completeSignIn } = useAuth();
-    const { usersQueryOptions } = Route.useRouteContext();
 
     const updateUserMutation = useAdminUpdateUserMutation();
-    const apiData = useSuspenseQuery(usersQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.admin.getUsers.queryOptions({ input: filters })).data;
     const impersonateMutation = useAdminImpersonateUserMutation();
 
     const isPending = updateUserMutation.isPending || impersonateMutation.isPending;

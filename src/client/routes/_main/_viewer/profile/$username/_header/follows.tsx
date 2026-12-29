@@ -1,18 +1,15 @@
+import {orpc} from "@/client/rpc/client";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {createFileRoute} from "@tanstack/react-router";
 import {simpleSearchSchema} from "@/shared/schemas/common.schema";
-import {followsOptions} from "@/client/rpc/queries";
 import {SocialConnectionsList} from "@/client/components/user-profile/SocialConnectionsList";
 
 
 export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/follows")({
     validateSearch: simpleSearchSchema,
     loaderDeps: ({ search: { page } }) => ({ page }),
-    context: ({ params: { username }, deps: { page } }) => ({
-        followsQueryOptions: followsOptions(username, page),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.followsQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, params: { username }, deps: { page } }) => {
+        return queryClient.query({ ...orpc.profile.getFollows.queryOptions({ input: { username, page: page ?? 1 } }), staleTime: "static" });
     },
     component: ProfileFollows,
     head: () => ({ meta: [{ title: "Follows - MyLists" }] }),
@@ -22,8 +19,8 @@ export const Route = createFileRoute("/_main/_viewer/profile/$username/_header/f
 function ProfileFollows() {
     const navigate = Route.useNavigate();
     const { username } = Route.useParams();
-    const { followsQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(followsQueryOptions).data;
+    const { page } = Route.useSearch();
+    const apiData = useSuspenseQuery(orpc.profile.getFollows.queryOptions({ input: { username, page: page ?? 1 } })).data;
 
     return (
         <SocialConnectionsList

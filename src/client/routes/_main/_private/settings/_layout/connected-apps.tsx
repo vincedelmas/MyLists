@@ -8,8 +8,8 @@ import {Button} from "@/client/components/ui/button";
 import {Separator} from "@/client/components/ui/separator";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {orpc} from "@/client/rpc/client";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
-import {connectedAppsOptions} from "@/client/rpc/queries/auth.options";
 import {useDisconnectAppMutation} from "@/client/rpc/mutations/auth.mutations";
 
 
@@ -17,8 +17,8 @@ const endpoint = new URL("/api/mcp", clientEnv.VITE_BASE_URL).href;
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/connected-apps")({
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...connectedAppsOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.auth.getConnectedApps.queryOptions(), staleTime: "static" });
     },
     component: ConnectedAppsPage,
 });
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/connected
 
 function ConnectedAppsPage() {
     const mutation = useDisconnectAppMutation();
-    const connections = useSuspenseQuery(connectedAppsOptions).data;
+    const connections = useSuspenseQuery(orpc.auth.getConnectedApps.queryOptions()).data;
 
     const copyEndpoint = async () => {
         try {

@@ -4,7 +4,7 @@ import {handleServerFormErrors} from "@/client/utils/forms";
 import {createFileRoute, redirect} from "@tanstack/react-router";
 import {FormError} from "@/client/components/forms/FormError";
 import {FieldGroup, FieldSet} from "@/client/components/ui/field";
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {FormTextField} from "@/client/components/forms/FormTextField";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/client/components/ui/card";
@@ -12,18 +12,13 @@ import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} f
 
 export const Route = createFileRoute("/_admin/admin/")({
     beforeLoad: async ({ context: { queryClient } }) => {
-        const isAuthenticated = await queryClient.query({
-            queryKey: ["admin", "check-auth"],
-            queryFn: () => rpc.admin.checkAuth(),
-            staleTime: 0,
-            gcTime: 0,
-        });
+        const isAuthenticated = await queryClient.query(orpc.admin.checkAuth.queryOptions());
 
         if (isAuthenticated) {
             throw redirect({ to: "/admin/overview" });
         }
         else {
-            queryClient.removeQueries({ queryKey: ["admin"], exact: false });
+            queryClient.removeQueries({ queryKey: orpc.admin.key(), exact: false });
         }
     },
     component: AdminStepUpPage,

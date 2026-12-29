@@ -5,7 +5,9 @@ import {useAuth} from "@/client/hooks/use-auth";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useDebounce} from "@/client/hooks/use-debounce";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
+import {orpc} from "@/client/rpc/client";
+import type {RouterOutputs} from "@/client/rpc/types";
+import {skipToken, useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {displayContainerError} from "@/client/utils/error-display";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {EmptyState} from "@/client/components/general/EmptyState";
@@ -18,7 +20,6 @@ import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {CountdownTimer} from "@/client/components/mini-games/CountdownTimer";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
 import {useMoviedleGuessMutation} from "@/client/rpc/mutations/mediadle.mutations";
-import {dailyMediadleOptions, mediadleLeaderboardOptions, mediadleSuggestionsOptions} from "@/client/rpc/queries";
 import {Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxStatus} from "@/client/components/ui/combobox";
 import {Award, ChartNoAxesColumnIncreasing, Check, Clapperboard, Clock3, Flame, Gauge, PartyPopper, SearchX, SkipForward, Target, ThumbsDown, Trophy} from "lucide-react";
 
@@ -28,13 +29,9 @@ const SKIP_VAL = "rtehsqqt";
 
 
 export const Route = createFileRoute("/_main/_viewer/moviedle")({
-    context: () => ({
-        dailyMediadleQueryOptions: dailyMediadleOptions,
-        mediadleLeaderboardQueryOptions: mediadleLeaderboardOptions,
-    }),
-    loader: ({ context }) => Promise.all([
-        context.queryClient.query({ ...context.dailyMediadleQueryOptions, staleTime: "static" }),
-        context.queryClient.query({ ...context.mediadleLeaderboardQueryOptions, staleTime: "static" }),
+    loader: ({ context: { queryClient } }) => Promise.all([
+        queryClient.query({ ...orpc.miniGames.moviedle.getDaily.queryOptions(), staleTime: "static" }),
+        queryClient.query({ ...orpc.miniGames.moviedle.getLeaderboard.queryOptions(), staleTime: "static" }),
     ]),
     component: MediadlePage,
     head: () => ({ meta: [{ title: "Moviedle - MyLists" }] }),
@@ -42,18 +39,19 @@ export const Route = createFileRoute("/_main/_viewer/moviedle")({
 
 
 function MediadlePage() {
-    const { dailyMediadleQueryOptions, mediadleLeaderboardQueryOptions } = Route.useRouteContext();
-
     const { currentUser, isAnonymous } = useAuth();
     const [search, setSearch] = useState("");
     const makeGuessMutation = useMoviedleGuessMutation();
     const debouncedSearch = useDebounce(search, 400);
+    const trimmedDebouncedSearch = debouncedSearch.trim();
     const [searchOpen, setSearchOpen] = useState(false);
     const saving = useDelayedLoading(makeGuessMutation.isPending);
 
-    const leaderboard = useSuspenseQuery(mediadleLeaderboardQueryOptions).data;
-    const { userData, ...mediadleData } = useSuspenseQuery(dailyMediadleQueryOptions).data;
-    const { data: suggestions = [], isFetching, error } = useQuery(mediadleSuggestionsOptions(debouncedSearch));
+    const leaderboard = useSuspenseQuery(orpc.miniGames.moviedle.getLeaderboard.queryOptions()).data;
+    const { userData, ...mediadleData } = useSuspenseQuery(orpc.miniGames.moviedle.getDaily.queryOptions()).data;
+    const { data: suggestions = [], isFetching, error } = useQuery(orpc.miniGames.moviedle.getSuggestions.queryOptions({
+        input: trimmedDebouncedSearch.length >= 1 ? { query: trimmedDebouncedSearch } : skipToken,
+    }));
 
     const pending = makeGuessMutation.isPending || saving;
     const skipping = makeGuessMutation.variables?.query === SKIP_VAL;
@@ -320,7 +318,7 @@ function MediadlePage() {
 
 interface UserStatsProps {
     isAnonymous: boolean;
-    userData: Awaited<ReturnType<typeof dailyMediadleOptions.queryFn & {}>>["userData"];
+    userData: RouterOutputs["miniGames"]["moviedle"]["getDaily"]["userData"];
 }
 
 

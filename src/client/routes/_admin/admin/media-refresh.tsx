@@ -6,8 +6,8 @@ import {formatNumber} from "@/shared/utils/formatting/number";
 import {adminStatsRangeSchema, type AdminStatsRange} from "@/shared/schemas/admin.schema";
 import {BarChart3, Flame, RefreshCw, Users} from "lucide-react";
 import {PageHeader} from "@/client/components/general/PageHeader";
+import {orpc} from "@/client/rpc/client";
 import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
-import {adminMediaRefreshOptions} from "@/client/rpc/queries/admin.options";
 import {MediaRefreshUsers} from "@/client/components/admin/media-refresh/MediaRefreshUsers";
 import {MediaRefreshCharts} from "@/client/components/admin/media-refresh/MediaRefreshCharts";
 import {MediaRefreshHistory} from "@/client/components/admin/media-refresh/MediaRefreshHistory";
@@ -16,20 +16,17 @@ import {MediaRefreshHistory} from "@/client/components/admin/media-refresh/Media
 export const Route = createFileRoute("/_admin/admin/media-refresh")({
     validateSearch: adminStatsRangeSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        mediaRefreshQueryOptions: adminMediaRefreshOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.mediaRefreshQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.admin.getMediaRefreshStats.queryOptions({ input: search }), staleTime: "static" });
     },
     component: MediaRefreshPage,
 });
 
 
 function MediaRefreshPage() {
+    const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    const { mediaRefreshQueryOptions } = Route.useRouteContext();
-    const data = useSuspenseQuery(mediaRefreshQueryOptions).data;
+    const data = useSuspenseQuery(orpc.admin.getMediaRefreshStats.queryOptions({ input: search })).data;
 
     const updateFilters = (params: AdminStatsRange) => {
         void navigate({ search: prev => ({ ...prev, ...params }), resetScroll: false });

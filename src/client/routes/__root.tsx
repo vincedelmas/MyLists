@@ -9,15 +9,10 @@ import {ReactQueryDevtools} from "@tanstack/react-query-devtools";
 import {MobileNavigation} from "@/client/components/navbar/MobileNavigation";
 import {AppShellSkeleton} from "@/client/components/general/AppShellSkeleton";
 import {ConfirmDialogHost} from "@/client/components/general/ConfirmDialogHost";
-import {authMethodsOptions, authOptions} from "@/client/rpc/queries";
 import {createRootRouteWithContext, HeadContent, Outlet} from "@tanstack/react-router";
 
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-    context: () => ({
-        authQueryOptions: authOptions,
-        authMethodsQueryOptions: authMethodsOptions,
-    }),
     head: () => ({
         links: addSeoLinks({ canonical: "/" }),
         meta: addSeo({

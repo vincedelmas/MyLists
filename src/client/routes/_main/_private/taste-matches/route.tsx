@@ -14,8 +14,8 @@ import {Pagination} from "@/client/components/general/Pagination";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {SearchInput} from "@/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
+import {orpc} from "@/client/rpc/client";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
-import {tasteMatchesOptions} from "@/client/rpc/queries";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
 import {FeaturedTasteMatch, TasteMatchCard} from "@/client/components/taste-matches/TasteMatchCard";
 
@@ -23,11 +23,8 @@ import {FeaturedTasteMatch, TasteMatchCard} from "@/client/components/taste-matc
 export const Route = createFileRoute("/_main/_private/taste-matches")({
     validateSearch: tasteMatchesSearchSchema,
     loaderDeps: ({ search }) => ({ search }),
-    context: ({ deps: { search } }) => ({
-        tasteMatchesQueryOptions: tasteMatchesOptions(search),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.tasteMatchesQueryOptions, staleTime: "static" });
+    loader: ({ context: { queryClient }, deps: { search } }) => {
+        return queryClient.query({ ...orpc.social.getTasteMatches.queryOptions({ input: search }), staleTime: "static" });
     },
     component: TasteMatchesPage,
     head: () => ({ meta: [{ title: "Taste matches - MyLists" }] }),
@@ -43,8 +40,7 @@ const sortingItems = [
 function TasteMatchesPage() {
     const { currentUser } = useAuth();
     const filters = Route.useSearch();
-    const { tasteMatchesQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(tasteMatchesQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.social.getTasteMatches.queryOptions({ input: filters })).data;
     const { localSearch, handleInputChange, updateFilters } = useSearchNavigate(filters);
     const { page = 1, search = "", activeTab = "all", hideFollowed = false, sorting = "match" } = filters;
 

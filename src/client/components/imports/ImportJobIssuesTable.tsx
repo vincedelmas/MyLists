@@ -5,7 +5,7 @@ import {Spinner} from "@/client/components/ui/spinner";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {EmptyState} from "@/client/components/general/EmptyState";
 import {Pagination} from "@/client/components/general/Pagination";
-import type {ImportJobItemsData} from "@/client/rpc/queries/imports.options";
+import type {ImportJobItemsData} from "@/client/rpc/types";
 import {ImportItemStatusBadge} from "@/client/components/imports/ImportStatusBadge";
 import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/client/components/ui/table";

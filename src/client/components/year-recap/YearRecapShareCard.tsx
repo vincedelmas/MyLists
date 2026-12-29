@@ -3,8 +3,8 @@ import {toast} from "@/client/components/ui/toast";
 import type {YearRecap} from "@/client/rpc/types";
 import {Download, ImageDown, Share2} from "lucide-react";
 import {Button} from "@/client/components/ui/button";
+import {orpc} from "@/client/rpc/client";
 import {useObjectUrl} from "@/client/hooks/use-object-url";
-import {yearRecapImageOptions} from "@/client/rpc/queries";
 import {
     canShareYearRecapImage,
     downloadYearRecapImage,
@@ -19,11 +19,12 @@ interface YearRecapShareCardProps {
 
 
 export function YearRecapShareCard({ recap, color }: YearRecapShareCardProps) {
-    const imageQuery = useQuery(yearRecapImageOptions(
-        recap.user.name,
-        recap.year,
-        recap.scope === "all" ? undefined : recap.scope,
-    ));
+    const imageQuery = useQuery(orpc.stats.generateYearRecapImage.queryOptions({
+        input: {
+            year: recap.year,
+            mediaType: recap.scope === "all" ? undefined : recap.scope,
+        },
+    }));
 
     const generating = imageQuery.isFetching;
     const generatedImage = imageQuery.data ?? null;

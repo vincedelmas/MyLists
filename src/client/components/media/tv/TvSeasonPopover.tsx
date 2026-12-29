@@ -5,8 +5,8 @@ import {formatRating} from "@/client/utils/ratings";
 import {Button} from "@/client/components/ui/button";
 import {Spinner} from "@/client/components/ui/spinner";
 import {FieldError} from "@/client/components/ui/field";
+import {orpc} from "@/client/rpc/client";
 import {RatingSystemType, TvMediaType} from "@/shared/utils/enums";
-import {tvSeasonsOptions} from "@/client/rpc/queries/tv-seasons.options";
 import {Popover, PopoverContent, PopoverTitle, PopoverTrigger} from "@/client/components/ui/popover";
 
 
@@ -23,7 +23,10 @@ interface TvSeasonPopoverProps {
 
 export const TvSeasonPopover = ({ kind, value, mediaType, mediaId, userId, ratingSystem, compact = false }: TvSeasonPopoverProps) => {
     const [open, setOpen] = useState(false);
-    const query = useQuery({ ...tvSeasonsOptions(mediaType, mediaId, userId), enabled: open });
+    const query = useQuery(orpc.userMedia.getTvSeasons.queryOptions({
+        input: { mediaType, mediaId, userId },
+        enabled: open,
+    }));
 
     if (value === null || (kind === "redo" && value === 0)) {
         return null;

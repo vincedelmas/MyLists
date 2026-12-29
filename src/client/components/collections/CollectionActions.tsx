@@ -6,7 +6,7 @@ import {requestConfirm} from "@/client/hooks/use-confirm";
 import {Spinner} from "@/client/components/ui/spinner";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {ShareMenuItem} from "@/client/components/lists/ShareListDialog";
-import type {CollectionSummaryData} from "@/client/rpc/queries";
+import type {CollectionSummaryData} from "@/client/rpc/types";
 import {ProfilePinMenuItem} from "@/client/components/lists/ProfilePinMenuItem";
 import {DropdownMenuGroup, DropdownMenuItem} from "@/client/components/ui/dropdown-menu";
 import {useDeleteCollectionMutation} from "@/client/rpc/mutations/collections.mutations";

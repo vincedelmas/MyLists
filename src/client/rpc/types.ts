@@ -1,5 +1,5 @@
-import type {InferRouterOutputs} from "@orpc/server";
 import type {AppRouter} from "@/server/rpc/router";
+import type {InferRouterOutputs} from "@orpc/server";
 import type {MediaType, TvMediaType} from "@/shared/utils/enums";
 
 
@@ -17,20 +17,20 @@ type ExtractEntryByMediaType<U, T extends MediaType> =
 
 // --- Inferred RPC Output Types --------------------------------------------------------
 type ProfileOutput = RouterOutputs["profile"]["get"];
-type ProfileSummaryOutput = RouterOutputs["profile"]["getSummary"];
+type HofOutput = RouterOutputs["stats"]["getHallOfFame"];
 type MediaListOutput = RouterOutputs["lists"]["getMediaList"];
 type MediaDetailsOutput = RouterOutputs["media"]["getDetails"];
-type HofOutput = RouterOutputs["stats"]["getHallOfFame"];
+type ProfileSummaryOutput = RouterOutputs["profile"]["getSummary"];
 
 export type HistoryOptionsType = RouterOutputs["userMedia"]["getHistory"];
 export type ProfileHeaderOptionsType = RouterOutputs["profile"]["getHeader"];
 
-export type AchPageData = RouterOutputs["achievements"]["getUserPage"];
-export type AchCard = AchPageData["items"][number];
 export type AchSummary = AchPageData["summary"];
+export type AchCard = AchPageData["items"][number];
+export type AchPageData = RouterOutputs["achievements"]["getUserPage"];
 
-export type HofUserData = HofOutput["items"][number];
 export type HofUserRank = HofOutput["userRanks"];
+export type HofUserData = HofOutput["items"][number];
 export type TasteMatch = NonNullable<RouterOutputs["social"]["getTasteMatches"]["featuredMatch"]>;
 
 
@@ -52,8 +52,8 @@ export type ExtractMediaDetailsByType<T extends MediaType> =
 
 
 // --- Follows List Types ---------------------------------------------------------------
-type FollowData = MediaDetailsOutput["followsData"][number];
 type FollowUserMedia = FollowData["userMedia"];
+type FollowData = MediaDetailsOutput["followsData"][number];
 export type ExtractFollowByType<T extends MediaType> = FollowData & { userMedia: ExtractEntryByMediaType<FollowUserMedia, T> };
 
 
@@ -64,27 +64,59 @@ export type ExtractListByType<T extends MediaType> = ExtractEntryByMediaType<Use
 
 
 // --- Profile Types --------------------------------------------------------------------
-export type UserDataType = ProfileHeaderOptionsType["userData"];
 export type UserFollowsType = ProfileOutput["userFollows"];
 export type AchievementsType = ProfileOutput["achievements"];
+export type UserDataType = ProfileHeaderOptionsType["userData"];
 export type PerMediaSummaryType = ProfileSummaryOutput["perMediaSummary"];
-export type MediaGlobalSummaryType = ProfileSummaryOutput["mediaGlobalSummary"];
 export type UserUpdateType = RouterOutputs["profile"]["getRecentFeed"][number];
+export type MediaGlobalSummaryType = ProfileSummaryOutput["mediaGlobalSummary"];
 
 
 // --- Stats & Recap Types --------------------------------------------------------------
 export type YearRecap = RouterOutputs["stats"]["getYearRecap"];
-export type UserStatsResult = RouterOutputs["stats"]["getUserStats"] | RouterOutputs["stats"]["getPlatformStats"];
 export type ExtractStatsByType<T extends MediaType | null> = Extract<UserStatsResult, { mediaType: T }>;
+export type UserStatsResult = RouterOutputs["stats"]["getUserStats"] | RouterOutputs["stats"]["getPlatformStats"];
+
+
+// --- List, Collections & Dynamic Lists Types ------------------------------------------
+export type CollectionDetailsReadData = RouterOutputs["collections"]["getDetails"];
+export type CollectionSummaryData = RouterOutputs["collections"]["getCommunity"]["items"][number];
+
+export type ContinueData = RouterOutputs["lists"]["getContinue"];
+export type ContinueItem = ContinueData["items"][number];
+
+export type DynamicListRecord = RouterOutputs["dynamicLists"]["getAll"][number];
+export type DynamicListSummary = RouterOutputs["dynamicLists"]["previewSummary"];
+
+export type ProfilePinsData = RouterOutputs["profile"]["getPins"];
+
+export type SharedListData = RouterOutputs["sharedLinks"]["getList"];
+export type OwnSharedLinkItem = RouterOutputs["sharedLinks"]["getOwn"][number];
+
+export type UserImportJob = RouterOutputs["imports"]["getAll"][number];
+export type ImportJobItemsData = RouterOutputs["imports"]["getItems"];
+export type ImportJobItem = ImportJobItemsData["items"][number];
 
 
 // --- Admin Types ----------------------------------------------------------------------
 type BookCurationInbox = RouterOutputs["admin"]["getBookCurationInbox"];
 
-export type AdminMissingCoverMedia = RouterOutputs["admin"]["getMissingCovers"]["items"][number];
+export type AdminBookCurationData = BookCurationInbox;
+export type AdminUser = AdminUsersData["items"][number];
+export type AdminImportJob = AdminImportsData["items"][number];
+export type AdminUsersData = RouterOutputs["admin"]["getUsers"];
+export type AdminImportsData = RouterOutputs["admin"]["getImports"];
+export type AdminLogFilesData = RouterOutputs["admin"]["listLogFiles"];
 export type AdminBookMergeResult = RouterOutputs["admin"]["mergeBooks"];
 export type AdminAuthorMergeResult = RouterOutputs["admin"]["mergeAuthors"];
-export type AdminBookMergeItem = Extract<BookCurationInbox, { kind: "catalog" }>["items"][number];
-export type AdminAuthorMergeSuggestion = Extract<BookCurationInbox, { kind: "author-merges" }>["items"][number];
+export type AdminMissingCoverMedia = AdminMissingCoversData["items"][number];
 export type AdminAuthorVariant = AdminAuthorMergeSuggestion["sources"][number];
+export type AdminMissingCoversData = RouterOutputs["admin"]["getMissingCovers"];
+export type AdminApiRequestsData = RouterOutputs["admin"]["getApiMonitoringStats"];
+export type AdminMediaRefreshData = RouterOutputs["admin"]["getMediaRefreshStats"];
+export type AdminUpdateHistoryData = RouterOutputs["admin"]["getAllUpdatesHistory"];
+export type AdminUserOverview = RouterOutputs["admin"]["getOverview"]["recentUsers"];
+export type AdminInactiveAccountsData = RouterOutputs["admin"]["getInactiveAccountDeletions"];
+export type AdminBookMergeItem = Extract<BookCurationInbox, { kind: "catalog" }>["items"][number];
 export type AdminBookCurationEditItem = Extract<BookCurationInbox, { kind: "edits" }>["items"][number];
+export type AdminAuthorMergeSuggestion = Extract<BookCurationInbox, { kind: "author-merges" }>["items"][number];

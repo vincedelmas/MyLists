@@ -1,13 +1,12 @@
-import {rpc} from "@/client/rpc/client";
+import {orpc, rpc} from "@/client/rpc/client";
 import {createMutationHook} from "@/client/rpc/mutations/create-mutation-hook";
-import {ownSharedLinksQueryKey} from "@/client/rpc/queries/shared-links.options";
 
 
 export const useEnableSharedLinkMutation = createMutationHook(
     rpc.sharedLinks.enable, {
         invalidation: "none",
         mutationKey: ["shared-links", "enable"],
-        invalidateKeys: [ownSharedLinksQueryKey],
+        invalidateKeys: [orpc.sharedLinks.getOwn.queryKey()],
         successToastMessage: "Share link enabled!",
     });
 
@@ -17,5 +16,9 @@ export const useRevokeSharedLinkMutation = createMutationHook(
         invalidation: "none",
         mutationKey: ["shared-links", "revoke"],
         successToastMessage: "Share link revoked.",
-        invalidateKeys: [ownSharedLinksQueryKey, ["shared-list"], ["shared-list-filters"]],
+        invalidateKeys: [
+            orpc.sharedLinks.getOwn.queryKey(),
+            orpc.sharedLinks.getList.key(),
+            orpc.sharedLinks.getFilters.key(),
+        ],
     });

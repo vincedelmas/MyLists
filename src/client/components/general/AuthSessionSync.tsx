@@ -1,8 +1,8 @@
+import {orpc} from "@/client/rpc/client";
 import {useRouter} from "@tanstack/react-router";
 import {useAuth} from "@/client/hooks/use-auth";
-import {useQueryClient} from "@tanstack/react-query";
+import {hashKey, useQueryClient} from "@tanstack/react-query";
 import {useEffect, useEffectEvent, useRef} from "react";
-import {authOptions} from "@/client/rpc/queries";
 
 
 const AUTH_SYNC_STORAGE_KEY = "mylists:auth-sync";
@@ -43,10 +43,13 @@ export function AuthSessionSync() {
         if (event.key !== AUTH_SYNC_STORAGE_KEY || !event.newValue) return;
         if (event.newValue === JSON.stringify({ userId: currentUserId })) return;
 
-        await queryClient.query({ ...authOptions, staleTime: 0 });
-        await queryClient.cancelQueries({ predicate: (query) => query.queryKey[0] !== authOptions.queryKey[0] });
+        const authQueryOptions = orpc.auth.getCurrentUser.queryOptions();
+        const authQueryHash = hashKey(authQueryOptions.queryKey);
 
-        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== authOptions.queryKey[0] });
+        await queryClient.query({ ...authQueryOptions, staleTime: 0 });
+        await queryClient.cancelQueries({ predicate: (query) => query.queryHash !== authQueryHash });
+
+        queryClient.removeQueries({ predicate: (query) => query.queryHash !== authQueryHash });
         await router.invalidate();
     });
 

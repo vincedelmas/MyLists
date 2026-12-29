@@ -9,15 +9,16 @@ import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {Copy, ExternalLink, Layers3, Link2, ListOrdered, Trash2} from "lucide-react";
+import {orpc} from "@/client/rpc/client";
+import type {OwnSharedLinkItem} from "@/client/rpc/types";
 import {useRevokeSharedLinkMutation} from "@/client/rpc/mutations/shared-links.mutations";
 import {buildShareUrl, copyUrlToClipboard, isSharedTargetPublic} from "@/client/components/lists/ShareListDialog";
-import {ownSharedLinksOptions, type OwnSharedLinkItem} from "@/client/rpc/queries/shared-links.options";
 import {Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 
 
 export const Route = createFileRoute("/_main/_private/settings/_layout/shared-links")({
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...ownSharedLinksOptions, staleTime: "static" });
+    loader: ({ context: { queryClient } }) => {
+        return queryClient.query({ ...orpc.sharedLinks.getOwn.queryOptions(), staleTime: "static" });
     },
     component: SharedLinksSettingsPage,
 });
@@ -33,7 +34,7 @@ const KIND_LABELS: Record<OwnSharedLinkItem["targetKind"], string> = {
 function SharedLinksSettingsPage() {
     const { currentUser } = useAuth();
     const revokeMutation = useRevokeSharedLinkMutation();
-    const links = useSuspenseQuery(ownSharedLinksOptions).data;
+    const links = useSuspenseQuery(orpc.sharedLinks.getOwn.queryOptions()).data;
 
     const username = currentUser!.name;
     const accountPrivacy = currentUser!.privacy;

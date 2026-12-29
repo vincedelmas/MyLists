@@ -7,8 +7,8 @@ import {activeTabSearch} from "@/shared/schemas/common.schema";
 import type {AchPageData} from "@/client/rpc/types";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {Pagination} from "@/client/components/general/Pagination";
+import {orpc} from "@/client/rpc/client";
 import {QuickActions} from "@/client/components/general/QuickActions";
-import {achievementOptions} from "@/client/rpc/queries";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
 import {AchievementList} from "@/client/components/achievements/AchievementList";
 import {AchievementSummary} from "@/client/components/achievements/AchievementSummary";
@@ -19,11 +19,8 @@ import {type AchievementCategoryFilter, useAchievementsPage} from "@/client/comp
 
 export const Route = createFileRoute("/_main/_viewer/achievements/$username")({
     validateSearch: activeTabSearch(["all", "pinned", ...Object.values(AchievementCategory)] as const, "all"),
-    context: ({ params: { username } }) => ({
-        achievementQueryOptions: achievementOptions(username),
-    }),
-    loader: ({ context }) => {
-        return context.queryClient.query({ ...context.achievementQueryOptions, staleTime: Infinity });
+    loader: ({ context: { queryClient }, params: { username } }) => {
+        return queryClient.query({ ...orpc.achievements.getUserPage.queryOptions({ input: { username } }), staleTime: Infinity });
     },
     component: AchievementPage,
     head: ({ params: { username } }) => ({
@@ -36,8 +33,7 @@ function AchievementPage() {
     const navigate = Route.useNavigate();
     const { username } = Route.useParams();
     const { activeTab } = Route.useSearch();
-    const { achievementQueryOptions } = Route.useRouteContext();
-    const apiData = useSuspenseQuery(achievementQueryOptions).data;
+    const apiData = useSuspenseQuery(orpc.achievements.getUserPage.queryOptions({ input: { username } })).data;
 
     return (
         <AchievementPageContent

@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {orpc} from "@/client/rpc/client";
 import authClient from "@/client/utils/auth-client";
 import {FormProvider, useForm} from "react-hook-form";
 import {useSuspenseQuery} from "@tanstack/react-query";
@@ -21,8 +22,7 @@ export const Route = createFileRoute("/_main/_public/forgot-password")({
 
 function ForgotPasswordPage() {
     const [emailSent, setEmailSent] = useState(false);
-    const { authMethodsQueryOptions } = Route.useRouteContext();
-    const authMethods = useSuspenseQuery(authMethodsQueryOptions).data;
+    const authMethods = useSuspenseQuery(orpc.auth.getMethods.queryOptions()).data;
     const form = useForm({
         defaultValues: {
             email: "",

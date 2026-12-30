@@ -1,0 +1,247 @@
+import {logger} from "@/server/core/logger";
+import {auth} from "@/server/core/auth/auth";
+import {DEFAULT_ERROR_MESSAGE} from "@/shared/utils/constants";
+import {isAdminAuthenticated} from "@/server/core/auth/admin-auth";
+import {MCP_READ_SCOPE, MCP_WRITE_SCOPE} from "@/server/mcp/config";
+import * as accountReads from "@/server/domain/account/account.reads";
+import {DenialReason, MediaType, RoleType} from "@/shared/utils/enums";
+import {rpcErrorMap, rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import * as accountMutations from "@/server/domain/account/account.mutations";
+import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
+import {decideProfile, hasRequiredRole, toActor} from "@/server/authorization";
+import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
+import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
+import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context.types";
+import {type MediaListActivationSetting, resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
+
+
+const getRequestLogPayload = (reqHeaders: Headers | undefined, issues?: readonly unknown[]) => ({
+    referer: reqHeaders?.get("referer") ?? null,
+    userAgent: reqHeaders?.get("user-agent") ?? null,
+    ...(issues ? { issues } : {}),
+});
+
+
+const base = os
+    .$context<RpcContext>()
+    .errors(rpcErrorMap);
+
+
+const errorMappingMiddleware = base.middleware(async ({ next, context }) => {
+    try {
+        return await next();
+    }
+    catch (err) {
+        if (err instanceof ORPCError) {
+            if (err.cause instanceof OrpcValidationError) {
+                logger.warn({ err, request: getRequestLogPayload(context.reqHeaders, err.cause.issues) }, "RPC input validation error");
+                throw rpcErrors.BAD_REQUEST({ message: err.cause.issues[0]?.message ?? "Invalid input" });
+            }
+            throw err;
+        }
+
+        if (err instanceof ProviderRequestError) {
+            if (err.details.statusCode && err.details.statusCode >= 500) {
+                throw rpcErrors.UPSTREAM_ERROR({ message: err.message });
+            }
+            throw rpcErrors.BAD_REQUEST({ message: err.message });
+        }
+
+        logger.error({ err, request: getRequestLogPayload(context.reqHeaders) }, "Unhandled RPC error");
+        throw new ORPCError("INTERNAL_SERVER_ERROR", { message: DEFAULT_ERROR_MESSAGE });
+    }
+});
+
+
+export const publicProcedure = base.use(errorMappingMiddleware);
+
+
+export const forwardAuthCookies = (authHeaders: Headers, resHeaders: Headers | undefined) => {
+    if (!resHeaders) return;
+    for (const cookie of authHeaders.getSetCookie()) {
+        resHeaders.append("set-cookie", cookie);
+    }
+};
+
+
+const resolveSessionUser = async (reqHeaders: Headers | undefined, resHeaders: Headers | undefined) => {
+    if (!reqHeaders) return undefined;
+
+    const { headers, response: session } = await auth.api.getSession({
+        headers: reqHeaders,
+        returnHeaders: true,
+        query: { disableCookieCache: true },
+    });
+
+    forwardAuthCookies(headers, resHeaders);
+
+    if (!session?.user) return undefined;
+
+    const currentUser: SessionUser = {
+        name: session.user.name,
+        role: session.user.role,
+        id: Number(session.user.id),
+        sessionId: session.session.id,
+        ratingSystem: session.user.ratingSystem,
+    };
+
+    void accountMutations
+        .updateUserLastSeen(currentUser.id)
+        .catch((err: unknown) => logger.warn({ err, userId: currentUser.id }, "Failed to update user last seen"));
+
+    return currentUser;
+};
+
+
+export const publicAuthProcedure = publicProcedure.use(async ({ next, context, errors }) => {
+    if (context.mcpAccess) {
+        throw errors.BAD_REQUEST({ message: "This operation is only available on the website." });
+    }
+
+    const currentUser = await resolveSessionUser(context.reqHeaders, context.resHeaders);
+
+    return next({ context: { currentUser } });
+});
+
+
+export const authedProcedure = publicAuthProcedure.use(({ next, context, errors }) => {
+    if (!context.currentUser) {
+        throw errors.SESSION_EXPIRED();
+    }
+
+    return next({
+        context: {
+            currentUser: context.currentUser,
+        },
+    });
+});
+
+
+export const managerProcedure = authedProcedure.use(({ next, context, errors }) => {
+    if (!hasRequiredRole(toActor(context.currentUser), RoleType.MANAGER)) throw errors.NOT_FOUND();
+    return next();
+});
+
+
+export const adminProcedure = managerProcedure.use(({ next, context, errors }) => {
+    if (!hasRequiredRole(toActor(context.currentUser), RoleType.ADMIN)) throw errors.NOT_FOUND();
+    return next();
+});
+
+
+export const adminTokenProcedure = adminProcedure.use(async ({ next, context, errors }) => {
+    if (!await isAdminAuthenticated(context.reqHeaders, context.currentUser.id, context.currentUser.sessionId)) {
+        throw errors.ADMIN_AUTH_REQUIRED();
+    }
+    return next();
+});
+
+
+// Only procedures using these builders accept MCP identity
+export const mediaPublicProcedure = publicProcedure.use(async ({ next, context, errors }) => {
+    const access = context.mcpAccess;
+
+    if (access) {
+        if (!access.scopes.has(MCP_READ_SCOPE)) {
+            throw errors.BAD_REQUEST({ message: "This connection does not have permission to read media." });
+        }
+
+        // An assistant acts with user normal permissions, even for admins
+        const currentUser: MediaActorUser = { id: access.userId, role: RoleType.USER };
+
+        return next({ context: { currentUser } });
+    }
+
+    const sessionUser = await resolveSessionUser(context.reqHeaders, context.resHeaders);
+    const currentUser: MediaActorUser | undefined = sessionUser;
+
+    return next({ context: { currentUser } });
+});
+
+
+export const mediaReadProcedure = mediaPublicProcedure.use(({ next, context, errors }) => {
+    if (!context.currentUser) throw errors.SESSION_EXPIRED();
+    return next({ context: { currentUser: context.currentUser } });
+});
+
+
+export const mediaWriteProcedure = mediaReadProcedure.use(({ next, context, errors }) => {
+    const access = context.mcpAccess;
+
+    if (access && !access.scopes.has(MCP_WRITE_SCOPE)) {
+        throw errors.BAD_REQUEST({ message: "This connection does not have permission to modify media." });
+    }
+
+    return next();
+});
+
+
+interface ProfileAuthContext extends RpcContext {
+    currentUser: MediaActorUser | undefined;
+}
+
+
+// Standalone base with no attached middlewares so .use() never duplicates auth middlewares
+const profileMiddlewareBase = os
+    .$context<ProfileAuthContext>()
+    .errors(rpcErrorMap);
+
+
+/**
+ * Resolves profile and media-list header preview data.
+ * Does not grant access to profile or list content.
+ */
+export const profilePreviewMiddleware = profileMiddlewareBase.middleware(
+    ({ next, errors }, input: { username: string }) => {
+        const targetUser = accountReads.findByUsername(input.username);
+        if (!targetUser) throw errors.NOT_FOUND();
+
+        return next({
+            context: { targetUser },
+        });
+    },
+);
+
+
+export const profileAuthMiddleware = profilePreviewMiddleware.use(({ next, context, errors }) => {
+    const decision = decideProfile(toActor(context.currentUser), context.targetUser);
+
+    if (!decision.allowed) {
+        throw errors.PROFILE_ACCESS_DENIED({
+            data: { visibility: decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private" },
+        });
+    }
+
+    return next({
+        context: {
+            user: context.targetUser,
+        },
+    });
+});
+
+
+/**
+ * Enforces the activated-list publication boundary for the resolved target user
+ * before any list-derived data is loaded.
+ */
+export const activeMediaListMiddleware = os
+    .$context<{ targetUser: { userMediaSettings: readonly MediaListActivationSetting[] } }>()
+    .errors(rpcErrorMap)
+    .middleware(({ next, context, errors }, input: { mediaType: MediaType }) => {
+        if (!resolveMediaTypeActive(context.targetUser.userMediaSettings, input.mediaType)) throw errors.NOT_FOUND();
+        return next();
+    });
+
+
+export const applySharedLinkHeaders = (resHeaders: Headers | undefined) => {
+    if (!resHeaders) return;
+    resHeaders.set("X-Robots-Tag", SHARED_LINK_RESPONSE_HEADERS["X-Robots-Tag"]);
+    resHeaders.set("Cache-Control", SHARED_LINK_RESPONSE_HEADERS["Cache-Control"]);
+    resHeaders.set("Referrer-Policy", SHARED_LINK_RESPONSE_HEADERS["Referrer-Policy"]);
+};
+
+
+export const sharedLinkPublicProcedure = publicProcedure.use(({ next, context }) => {
+    applySharedLinkHeaders(context.resHeaders);
+    return next();
+});

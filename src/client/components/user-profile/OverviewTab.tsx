@@ -1,0 +1,143 @@
+import {getThemeColor} from "@/client/utils/theme";
+import {RatingSystemType} from "@/shared/utils/enums";
+import {formatAvgRating} from "@/client/utils/ratings";
+import {EmptyState} from "@/client/components/general/EmptyState";
+import {ContinuePreview} from "@/client/components/continue/ContinuePreview";
+import {formatNumber, formatPercent} from "@/shared/utils/formatting/number";
+import {ProfilePinnedItems} from "@/client/components/lists/ProfilePinnedItems";
+import {CompactStatsGrid} from "@/client/components/media-stats/CompactStatsGrid";
+import {HighlightedMedia} from "@/client/components/user-profile/HighlightedMedia";
+import {MediaOfYearStrip} from "@/client/components/media-of-year/MediaOfYearStrip";
+import {ChartNoAxesColumn, Clock, ClockAlert, LibraryBig, Star} from "lucide-react";
+import {ResolvedHighlightedMediaTabConfig} from "@/shared/types/profile-custom.types";
+import {DistributionContainer} from "@/client/components/general/DistributionContainer";
+import type {MediaOfYearCardItem} from "@/client/components/media-of-year/MediaOfYearCard";
+import {SegmentedDistributionBar} from "@/client/components/general/SegmentedDistributionBar";
+import type {ContinueItem, MediaGlobalSummaryType, PerMediaSummaryType, ProfilePinsData} from "@/client/rpc/types";
+
+
+interface OverviewTabProps {
+    username: string,
+    isCurrent: boolean,
+    showContinue: boolean,
+    showMediaOfYear: boolean,
+    profilePins: ProfilePinsData,
+    perMedia: PerMediaSummaryType,
+    ratingSystem: RatingSystemType,
+    inProgressMedia: ContinueItem[],
+    globalStats: MediaGlobalSummaryType,
+    highlightedMedia: ResolvedHighlightedMediaTabConfig,
+    mediaOfYear: { year: number; items: MediaOfYearCardItem[] } | null,
+}
+
+
+export const OverviewTab = (props: OverviewTabProps) => {
+    const {
+        username, profilePins, globalStats, perMedia, ratingSystem, mediaOfYear,
+        highlightedMedia, inProgressMedia, isCurrent, showContinue, showMediaOfYear,
+    } = props;
+
+    const distributionTotalDays = perMedia.reduce((total, media) => total + media.timeSpentDays, 0);
+
+    const timeSegments = distributionTotalDays > 0
+        ? perMedia.map(({ mediaType, timeSpentDays }) => ({
+            label: mediaType,
+            color: getThemeColor(mediaType),
+            percentage: (timeSpentDays / distributionTotalDays) * 100,
+        }))
+        : [];
+
+    const ratingDisplay = formatAvgRating(ratingSystem, globalStats.avgRated);
+
+    return (
+        <div className="space-y-10">
+            <section className="overflow-hidden rounded-xl border shadow-xs">
+                <div className="p-5 sm:p-6">
+                    <CompactStatsGrid
+                        columns={4}
+                        items={[
+                            {
+                                label: "Total time",
+                                icon: <Clock className="size-4"/>,
+                                value: `${formatNumber(globalStats.totalDays, { fractionDigits: 0 })} d`,
+                            },
+                            {
+                                label: "Total entries",
+                                icon: <LibraryBig className="size-4"/>,
+                                value: formatNumber(globalStats.totalEntries),
+                            },
+                            {
+                                value: ratingDisplay,
+                                label: "Avg. rating",
+                                icon: <Star className="size-4"/>,
+                            },
+                            {
+                                label: "Rated media",
+                                icon: <ChartNoAxesColumn className="size-4"/>,
+                                value: globalStats.percentRated ? formatPercent(globalStats.percentRated) : undefined,
+                            },
+                        ]}
+                    />
+                </div>
+
+                <DistributionContainer label="Time Distribution" icon={Clock}>
+                    {distributionTotalDays === 0 ?
+                        <EmptyState
+                            icon={ClockAlert}
+                            message="No time to display yet."
+                        />
+                        :
+                        <SegmentedDistributionBar
+                            segments={timeSegments}
+                            renderSegment={({ percentage }) => percentage > 5 ?
+                                <span className="truncate px-0.5 text-xs font-medium tracking-wider text-black">
+                                {formatPercent(percentage, { fractionDigits: 0 })}
+                            </span>
+                                :
+                                null
+                            }
+                        />
+                    }
+                    <div className="flex w-full gap-1 mt-1 pb-2">
+                        {timeSegments.map(({ label, percentage }) =>
+                            <div key={label} className="basis-0 overflow-hidden" style={{ flexGrow: percentage }}>
+                                {percentage > 5 &&
+                                    <span className="block font-medium text-xs text-muted-foreground uppercase tracking-wider truncate">
+                                    {label}
+                                </span>
+                                }
+                            </div>
+                        )}
+                    </div>
+                </DistributionContainer>
+            </section>
+
+            <ProfilePinnedItems
+                pins={profilePins}
+                isCurrent={isCurrent}
+            />
+
+            {showContinue &&
+                <ContinuePreview
+                    isCurrent={isCurrent}
+                    items={inProgressMedia}
+                />
+            }
+
+            {showMediaOfYear && mediaOfYear && mediaOfYear.items.length > 0 &&
+                <MediaOfYearStrip
+                    variant="profile"
+                    username={username}
+                    year={mediaOfYear.year}
+                    items={mediaOfYear.items}
+                    ratingSystem={ratingSystem}
+                />
+            }
+
+            <HighlightedMedia
+                showMediaType={true}
+                config={highlightedMedia}
+            />
+        </div>
+    );
+};

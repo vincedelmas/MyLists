@@ -1,13 +1,4 @@
-ARG BUN_VERSION=1.4.4
-FROM oven/bun:${BUN_VERSION}-slim AS production-deps
-WORKDIR /app
-COPY package.json bun.lock ./
-# Avoid pulling optional framework peers (Next.js, Playwright) into runtime
-# Prune musl variants whose package metadata does not declare their libc.
-RUN bun install --frozen-lockfile --production --omit=peer --libc=glibc \
-    && rm -rf node_modules/lightningcss-linux-*-musl
-
-
+ARG BUN_VERSION=1.5.0
 FROM oven/bun:${BUN_VERSION} AS build
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -27,11 +18,13 @@ RUN VITE_BASE_URL="$VITE_BASE_URL" \
     bun run build
 
 
-FROM oven/bun:${BUN_VERSION}-slim AS runtime
+FROM debian:trixie-slim AS runtime
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates libsqlite3-0 libstdc++6 util-linux \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 1000 bun \
+    && useradd -u 1000 -g 1000 -m -s /bin/sh bun
 ENV NODE_ENV=production \
     PORT=3000 \
     DATABASE_URL=/data/database/site.db \
@@ -39,14 +32,14 @@ ENV NODE_ENV=production \
     UPLOADS_DIR_NAME=images \
     REDIS_URL=redis://redis:6379
 
-COPY --from=production-deps --chown=bun:bun /app/node_modules ./node_modules
-COPY --from=build --chown=bun:bun /app/dist ./dist
-COPY --chown=bun:bun package.json ./
+COPY --from=build --chown=bun:bun /app/dist/fonts ./fonts
 COPY --chown=bun:bun drizzle ./drizzle
 COPY --chown=bun:bun public/static ./public/static
+COPY --from=build --chown=bun:bun /app/dist/mylists ./mylists
+COPY --from=build --chown=bun:bun /app/dist/client ./client
 RUN mkdir -p /data/database /data/images /data/logs && chown -R bun:bun /data
 USER bun
 EXPOSE 3000
 
 
-CMD ["bun", "dist/server.js"]
+CMD ["/app/mylists"]

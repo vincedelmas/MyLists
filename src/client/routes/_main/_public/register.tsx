@@ -1,0 +1,125 @@
+import {useState} from "react";
+import {orpc} from "@/client/rpc/client";
+import {useSuspenseQuery} from "@tanstack/react-query";
+import {MailCheck, ShieldCheck, UserPlus} from "lucide-react";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {RegisterForm} from "@/client/components/auth/RegisterForm";
+import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
+import {getOAuthErrorMessage, isVerificationError} from "@/shared/utils/auth";
+import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
+import {createFileRoute, Link, useSearch} from "@tanstack/react-router";
+import {EmailVerificationPanel, VerificationStatus} from "@/client/components/auth/EmailVerificationPanel";
+
+
+export const Route = createFileRoute("/_main/_public/register")({
+    component: RegisterPage,
+    head: ({ match: { search } }) => ({
+        meta: [{ title: `${search.step === "verify" || isVerificationError(search.error) ? "Verify email" : "Register"} - MyLists` }],
+    }),
+});
+
+
+function RegisterPage() {
+    const navigate = Route.useNavigate();
+    const [verificationEmail, setVerificationEmail] = useState<string>();
+    const { redirect, error, step } = useSearch({ from: "/_main/_public" });
+
+    const oauthErrorMessage = getOAuthErrorMessage(error);
+    const authMethods = useSuspenseQuery(orpc.auth.getMethods.queryOptions()).data;
+    const verificationError = isVerificationError(error) ? error : undefined;
+
+    const verificationStatus: VerificationStatus | null = verificationError === "TOKEN_EXPIRED"
+        ? "expired"
+        : verificationError
+            ? "invalid"
+            : step === "verify"
+                ? "pending"
+                : null;
+
+    const redirectTarget = redirect || "/";
+    const isAwaitingVerification = verificationStatus !== null;
+
+    const hasSocialProvider = authMethods.google || authMethods.github;
+    const verificationCallbackURL = `/register?${new URLSearchParams({ redirect: redirectTarget })}`;
+
+    const showVerification = async (email?: string) => {
+        if (email) setVerificationEmail(email);
+        await navigate({ replace: true, to: "/register", search: { redirect, step: "verify" } });
+    };
+
+    return (
+        <div className="mb-8 flex flex-col pt-8">
+            <PageHeader
+                asideIcon={ShieldCheck}
+                eyebrowIcon={isAwaitingVerification ? MailCheck : UserPlus}
+                eyebrow={isAwaitingVerification ? "Email verification" : "New to MyLists?"}
+                asideLabel={isAwaitingVerification ? "Verification links" : "What you need"}
+                title={isAwaitingVerification ? "Verify your email" : "Create your account"}
+                asideValue={isAwaitingVerification ? "Expire after one hour" : "Just a few details"}
+                description={verificationStatus === "pending"
+                    ? "Open the verification email we just sent to finish setting up your account."
+                    : verificationStatus
+                        ? "Request a fresh verification email and finish setting up your account."
+                        : "Create an account to keep your lists, follow your progress and make MyLists your own."
+                }
+            />
+
+            <section className="mt-10 w-full max-w-md self-center rounded-xl border p-5 shadow-xs sm:p-6">
+                {verificationStatus ?
+                    <EmailVerificationPanel
+                        redirect={redirect}
+                        status={verificationStatus}
+                        defaultEmail={verificationEmail}
+                        onVerificationResent={showVerification}
+                        verificationCallbackURL={verificationCallbackURL}
+                    />
+                    :
+                    <>
+                        <h2 className="mb-4 text-xl font-semibold tracking-tight">
+                            Create your MyLists account
+                        </h2>
+
+                        {oauthErrorMessage &&
+                            <div className="mb-4">
+                                <InlineErrorContainer
+                                    onDismiss={() => void navigate({ replace: true, to: "/register", search: { redirect, step } })}
+                                >
+                                    {oauthErrorMessage}
+                                </InlineErrorContainer>
+                            </div>
+                        }
+
+                        {authMethods.email ?
+                            <RegisterForm
+                                onVerificationRequested={showVerification}
+                                verificationCallbackURL={verificationCallbackURL}
+                            />
+                            :
+                            <InlineErrorContainer>
+                                Email registration is disabled on this instance.{" "}
+                                {hasSocialProvider
+                                    ? "Use one of the options below or ask the admin to create an account."
+                                    : "Ask the admin to create an account with the `create-user` CLI."
+                                }
+                            </InlineErrorContainer>
+                        }
+
+                        <SocialAuthButtons
+                            authMethods={authMethods}
+                            errorCallbackPath="/register"
+                            redirectTarget={redirectTarget}
+                            showSeparator={authMethods.email}
+                        />
+
+                        <div className="mt-6 text-center text-sm text-muted-foreground">
+                            Already have an account?{" "}
+                            <Link to="/login" search={{ redirect }} className="text-foreground underline hover:text-brand">
+                                Sign in
+                            </Link>
+                        </div>
+                    </>
+                }
+            </section>
+        </div>
+    );
+}

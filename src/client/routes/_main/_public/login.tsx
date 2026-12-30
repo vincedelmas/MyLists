@@ -1,0 +1,72 @@
+import {orpc} from "@/client/rpc/client";
+import {LogIn, ShieldCheck} from "lucide-react";
+import {getOAuthErrorMessage} from "@/shared/utils/auth";
+import {useSuspenseQuery} from "@tanstack/react-query";
+import {LoginForm} from "@/client/components/auth/LoginForm";
+import {PageHeader} from "@/client/components/general/PageHeader";
+import {SocialAuthButtons} from "@/client/components/auth/SocialAuthButtons";
+import {createFileRoute, Link, useSearch} from "@tanstack/react-router";
+import {InlineErrorContainer} from "@/client/components/general/InlineErrorContainer";
+
+
+export const Route = createFileRoute("/_main/_public/login")({
+    component: LoginPage,
+    head: () => ({ meta: [{ title: "Login - MyLists" }] }),
+});
+
+
+function LoginPage() {
+    const navigate = Route.useNavigate();
+    const { error, redirect } = useSearch({ from: "/_main/_public" });
+
+    const redirectTarget = redirect || "/";
+    const oauthErrorMessage = getOAuthErrorMessage(error);
+    const authMethods = useSuspenseQuery(orpc.auth.getMethods.queryOptions()).data;
+
+    return (
+        <div className="mb-8 flex flex-col pt-8">
+            <PageHeader
+                eyebrow="Sign in"
+                eyebrowIcon={LogIn}
+                title="Welcome back"
+                asideIcon={ShieldCheck}
+                asideLabel="Your account"
+                asideValue="Ready when you are"
+                description="Sign in to keep tracking your media and see what the people you follow are up to."
+            />
+
+            <section className="mt-10 w-full max-w-sm self-center rounded-xl border p-5 shadow-xs sm:p-6">
+                <h2 className="mb-4 text-xl font-semibold tracking-tight">
+                    Sign in to MyLists
+                </h2>
+
+                {oauthErrorMessage &&
+                    <div className="mb-4">
+                        <InlineErrorContainer
+                            onDismiss={() => navigate({ replace: true, to: "/login", search: { redirect } })}
+                        >
+                            {oauthErrorMessage}
+                        </InlineErrorContainer>
+                    </div>
+                }
+
+                <LoginForm
+                    redirectTarget={redirectTarget}
+                    passwordResetEnabled={authMethods.email}
+                />
+                <SocialAuthButtons
+                    authMethods={authMethods}
+                    errorCallbackPath="/login"
+                    redirectTarget={redirectTarget}
+                />
+
+                <div className="mt-6 text-center text-sm text-muted-foreground">
+                    Don&apos;t have an account?{" "}
+                    <Link to="/register" search={{ redirect }} className="text-foreground underline hover:text-brand">
+                        Register
+                    </Link>
+                </div>
+            </section>
+        </div>
+    );
+}

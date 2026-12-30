@@ -6,16 +6,16 @@
     "iconLibrary": "lucide",
     "tailwind": {
         "config": "",
-        "css": "src/styles.css",
+        "css": "src/client/styles.css",
         "baseColor": "neutral",
         "cssVariables": true,
         "prefix": ""
     },
     "aliases": {
-        "components": "@/lib/client/components",
-        "utils": "@/lib/utils/classnames",
-        "ui": "@/lib/client/components/ui",
-        "lib": "@/lib",
-        "hooks": "@/lib/client/hooks"
+        "components": "@/client/components",
+        "utils": "@/client/utils/classnames",
+        "ui": "@/client/components/ui",
+        "lib": "@/client",
+        "hooks": "@/client/hooks"
     }
 }

@@ -1,0 +1,134 @@
+import {beforeEach, describe, expect, it, vi} from "bun:test";
+import {ApiProviderType} from "@/shared/utils/enums";
+
+
+const envMocks = vi.hoisted(() => ({
+    serverEnv: {
+        GOOGLE_BOOKS_API_KEY: "books-key" as string | undefined,
+        IGDB_CLIENT_ID: "igdb-client" as string | undefined,
+        IGDB_CLIENT_SECRET: "igdb-secret",
+        THEMOVIEDB_API_KEY: "tmdb-key" as string | undefined,
+    },
+}));
+
+
+const httpMocks = vi.hoisted(() => ({
+    call: vi.fn(),
+    createApiHttpClient: vi.fn(),
+}));
+
+
+const cacheGet = vi.fn();
+
+
+vi.mock("@/server/env", () => envMocks);
+vi.mock("@/server/api-providers/api/http.base", () => ({
+    createApiHttpClient: httpMocks.createApiHttpClient,
+}));
+
+
+import type {CacheManager} from "@/server/core/cache/cache-manager";
+import {createGBooksApi} from "@/server/api-providers/api/gbooks.api";
+import {createIgdbApi} from "@/server/api-providers/api/igdb.api";
+import {createTmdbApi} from "@/server/api-providers/api/tmdb.api";
+
+
+const cacheManager: CacheManager = {
+    get: cacheGet,
+    set: vi.fn(),
+    del: vi.fn(),
+    wrap: vi.fn(),
+};
+
+
+describe("advanced provider searches", () => {
+    beforeEach(() => {
+        envMocks.serverEnv.GOOGLE_BOOKS_API_KEY = "books-key";
+        envMocks.serverEnv.IGDB_CLIENT_ID = "igdb-client";
+        envMocks.serverEnv.THEMOVIEDB_API_KEY = "tmdb-key";
+        httpMocks.call.mockReset();
+        httpMocks.createApiHttpClient.mockReset();
+        httpMocks.createApiHttpClient.mockReturnValue({ call: httpMocks.call });
+        httpMocks.call.mockResolvedValue({
+            json: vi.fn().mockResolvedValue({ results: [], total_pages: 1, total_results: 0 }),
+        });
+        cacheGet.mockReset();
+        cacheGet.mockResolvedValue("cached-igdb-token");
+    });
+
+    it("builds one fielded Google Books request from the submitted form", async () => {
+        const api = createGBooksApi();
+        await api.search("The Dispossessed", 2, {
+            provider: ApiProviderType.BOOKS,
+            author: "Ursula K. Le Guin",
+            isbn: "978-0-06-105488-4",
+            language: "en",
+            printType: "books",
+            availability: "ebooks",
+            orderBy: "newest",
+        });
+
+        expect(httpMocks.call).toHaveBeenCalledTimes(1);
+        const url = new URL(httpMocks.call.mock.calls[0][0]);
+        expect(url.searchParams.get("q")).toBe(
+            "intitle:\"The Dispossessed\" inauthor:\"Ursula K. Le Guin\" isbn:9780061054884",
+        );
+        expect(url.searchParams.get("startIndex")).toBe("20");
+        expect(url.searchParams.get("langRestrict")).toBe("en");
+        expect(url.searchParams.get("printType")).toBe("books");
+        expect(url.searchParams.get("filter")).toBe("ebooks");
+        expect(url.searchParams.get("orderBy")).toBe("newest");
+        expect(url.searchParams.get("key")).toBe("books-key");
+    });
+
+    it("requires a Google Books key for searches and details without preventing application startup", async () => {
+        envMocks.serverEnv.GOOGLE_BOOKS_API_KEY = undefined;
+        const api = createGBooksApi();
+        await expect(api.search("Dune")).rejects.toMatchObject({ details: { kind: "access", reason: "missingApiKey" } });
+        await expect(api.getBooksDetails("volume-id")).rejects.toMatchObject({ details: { kind: "access" } });
+        expect(httpMocks.call).not.toHaveBeenCalled();
+    });
+
+    it("reports missing TMDB credentials as a provider access failure before sending a request", async () => {
+        envMocks.serverEnv.THEMOVIEDB_API_KEY = undefined;
+        const api = createTmdbApi(cacheManager);
+        await expect(api.getMovieDetails(1)).rejects.toMatchObject({
+            details: { provider: "tmdb-API", kind: "access", reason: "missingCredentials" },
+        });
+        expect(httpMocks.call).not.toHaveBeenCalled();
+    });
+
+    it("reports missing IGDB credentials as a provider access failure before requesting a token", async () => {
+        envMocks.serverEnv.IGDB_CLIENT_ID = undefined;
+        const api = createIgdbApi(cacheManager);
+        await expect(api.search("Final Fantasy")).rejects.toMatchObject({
+            details: { provider: "igdb-API", kind: "access", reason: "missingCredentials" },
+        });
+        expect(httpMocks.call).not.toHaveBeenCalled();
+    });
+
+    it("uses IGDB array-membership filters for platform and genre", async () => {
+        httpMocks.call.mockResolvedValue({ json: vi.fn().mockResolvedValue([]) });
+        const api = createIgdbApi(cacheManager);
+        await api.search("Final Fantasy", 1, {
+            provider: ApiProviderType.IGDB,
+            platformId: 167,
+            genreId: 12,
+            releaseYearFrom: 2020,
+            releaseYearTo: 2025,
+            minimumRating: 75,
+        });
+
+        expect(httpMocks.call).toHaveBeenCalledTimes(1);
+        const [, method, options] = httpMocks.call.mock.calls[0];
+        expect(method).toBe("post");
+        expect(options.body).toContain('search "Final Fantasy";');
+        expect(options.body).toContain("version_parent = null");
+        expect(options.body).toContain("platforms = (167)");
+        expect(options.body).toContain("genres = (12)");
+        expect(options.body).toContain("first_release_date >= 1577836800");
+        expect(options.body).toContain("first_release_date < 1767225600");
+        expect(options.body).toContain("total_rating >= 75");
+    });
+
+});

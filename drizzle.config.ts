@@ -1,4 +1,4 @@
-import {serverEnv} from "@/env/server";
+import {serverEnv} from "@/server/env";
 import {defineConfig} from "drizzle-kit";
 
 
@@ -7,7 +7,7 @@ export default defineConfig({
     out: "./drizzle",
     dialect: "sqlite",
     breakpoints: true,
-    schema: "./src/lib/server/database/schema/index.ts",
+    schema: "./src/server/database/schema/index.ts",
     dbCredentials: {
         url: serverEnv.DATABASE_URL,
     },

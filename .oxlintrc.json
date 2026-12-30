@@ -1,7 +1,8 @@
 {
     "$schema": "./node_modules/oxlint/configuration_schema.json",
     "plugins": [
-        "typescript"
+        "typescript",
+        "import"
     ],
     "jsPlugins": [
         "eslint-plugin-react-you-might-not-need-an-effect"
@@ -10,8 +11,7 @@
         "correctness": "off"
     },
     "options": {
-        "typeAware": true,
-        "typeCheck": true
+        "typeAware": true
     },
     "env": {
         "builtin": true
@@ -21,10 +21,15 @@
         "build/**",
         "node_modules/**",
         "*.config.js",
-        ".tanstack-start",
         "public"
     ],
     "rules": {
+        "import/no-cycle": [
+            "error",
+            {
+                "ignoreTypes": true
+            }
+        ],
         "no-array-constructor": "error",
         "no-unused-expressions": "error",
         "no-unused-vars": "error",
@@ -37,12 +42,25 @@
         "react-you-might-not-need-an-effect/no-pass-data-to-parent": "warn",
         "react-you-might-not-need-an-effect/no-pass-live-state-to-parent": "warn",
         "react-you-might-not-need-an-effect/no-reset-all-state-on-prop-change": "warn",
+        "typescript/await-thenable": "error",
         "typescript/ban-ts-comment": "error",
         "typescript/no-deprecated": "error",
         "typescript/no-duplicate-enum-values": "error",
         "typescript/no-empty-object-type": "error",
         "typescript/no-explicit-any": "error",
         "typescript/no-extra-non-null-assertion": "error",
+        "typescript/no-floating-promises": [
+            "error",
+            {
+                "allowForKnownSafeCalls": [
+                    {
+                        "from": "package",
+                        "package": "bun:test",
+                        "name": "mock"
+                    }
+                ]
+            }
+        ],
         "typescript/no-misused-new": "error",
         "typescript/no-namespace": "error",
         "typescript/no-non-null-asserted-optional-chain": "error",
@@ -234,6 +252,56 @@
                 "react",
                 "jsx-a11y"
             ]
+        },
+        {
+            "files": [
+                "src/server/**/*.reads.ts"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@/server/database/async-storage",
+                                "importNames": [
+                                    "withTransaction"
+                                ],
+                                "message": "Read modules must not open transactions. Move write operations to a *.mutations.ts file."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "*.mutations",
+                                    "*.service"
+                                ],
+                                "message": "Read modules must not import mutations or services."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "files": [
+                "src/server/rpc/routers/**/*.ts"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@/server/database/*"
+                                ],
+                                "message": "RPC routers must not import database modules directly. Delegate to domain *.reads.ts, *.mutations.ts, or *.service.ts modules."
+                            }
+                        ]
+                    }
+                ]
+            }
         }
     ]
 }

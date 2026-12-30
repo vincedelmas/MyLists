@@ -1,0 +1,56 @@
+import * as z from "zod";
+import {MAX_IMPORT_FILE_SIZE} from "@/shared/utils/constants";
+import {ImportItemStatus, MediaType} from "@/shared/utils/enums";
+import {coercedPositiveIntFieldSchema, searchValidator, simpleSearchSchema} from "@/shared/schemas/common.schema";
+
+
+export type ImportItemsFilter = (typeof importItemsFilterValues)[number];
+
+
+const acceptedJsonMimeTypes = new Set(["", "text/plain", "application/json"]);
+const importItemsFilterValues = [
+    "issues",
+    ImportItemStatus.COMPLETED,
+    ImportItemStatus.EXISTING,
+    ImportItemStatus.SKIPPED,
+    ImportItemStatus.FAILED,
+    "all",
+] as const;
+
+
+export const importUploadSchema = z.object({
+    file: z.file()
+        .min(1, "The JSON file is empty.")
+        .max(MAX_IMPORT_FILE_SIZE, `The JSON file must be ${MAX_IMPORT_FILE_SIZE / 1048576} MB or smaller.`)
+        .refine((file) => file.name.toLowerCase().endsWith(".json"), "The import file must use the .json extension.")
+        .refine((file) => acceptedJsonMimeTypes.has(file.type.split(";", 1)[0].trim().toLowerCase()), "The import file must be a JSON file."),
+});
+
+export const importJobItemsSchema = z.object({
+    page: simpleSearchSchema.shape.page,
+    perPage: simpleSearchSchema.shape.perPage,
+    jobId: coercedPositiveIntFieldSchema,
+    search: z.string().trim().max(200).optional(),
+    filter: z.enum(importItemsFilterValues).default("issues"),
+});
+
+export const validateImportReportSearch = searchValidator((raw) => {
+    const base = simpleSearchSchema.parse(raw);
+    const filter = typeof raw.filter === "string" && (importItemsFilterValues as readonly string[]).includes(raw.filter)
+        ? raw.filter as ImportItemsFilter
+        : undefined;
+    return { page: base.page, perPage: base.perPage, search: base.search, filter };
+});
+
+export const searchImportCandidatesSchema = z.object({
+    jobId: coercedPositiveIntFieldSchema,
+    itemId: coercedPositiveIntFieldSchema,
+    query: z.string().trim().min(1, "Enter a title to search.").max(200),
+});
+
+export const resolveImportItemSchema = z.object({
+    resolvedMediaType: z.enum(MediaType),
+    jobId: coercedPositiveIntFieldSchema,
+    itemId: coercedPositiveIntFieldSchema,
+    externalApiId: z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().min(1)),
+});

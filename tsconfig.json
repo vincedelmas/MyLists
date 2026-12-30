@@ -26,7 +26,9 @@
         "target": "ES2022",
         "allowJs": true,
         "noEmit": true,
-        "strictNullChecks": true,
+        "types": [
+            "bun"
+        ],
         "forceConsistentCasingInFileNames": true,
         "paths": {
             "@/*": [

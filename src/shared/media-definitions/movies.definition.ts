@@ -2,10 +2,19 @@ import * as z from "zod";
 import {mediaFilterNamesSchema} from "@/shared/schemas/common.schema";
 import {defineMediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
+import {createCommonUpdateSchemas, scalarRatingUpdateSchema, scalarRedoUpdateSchema} from "@/shared/media-definitions/base/media-updates";
 import {commonEditableFields, metadataTextSchema, metadataUrlSchema, nullableMetadataNumberSchema, metadataIntegerSchema} from "@/shared/media-definitions/base/media-metadata";
 
 
 export const MOVIES_FALLBACK_DURATION = 100;
+
+const MOVIE_STATUSES = [Status.COMPLETED, Status.PLANNED] as const;
+
+const movieUpdatePayloadSchema = z.discriminatedUnion("type", [
+    ...createCommonUpdateSchemas(MediaType.MOVIES, MOVIE_STATUSES),
+    scalarRatingUpdateSchema,
+    scalarRedoUpdateSchema,
+]);
 
 
 const movieMetadataSchema = z.strictObject({
@@ -23,9 +32,14 @@ const movieMetadataSchema = z.strictObject({
 
 export const moviesDefinition = defineMediaDefinition({
     continue: null,
+    alwaysActive: true,
+    supportsWcf: true,
+    supportsTrends: true,
     releaseNotifications: true,
+    redo: { verb: "Re-watched", suffix: "x" },
     metadataSchema: movieMetadataSchema,
-    statuses: [Status.COMPLETED, Status.PLANNED],
+    updatePayloadSchema: movieUpdatePayloadSchema,
+    statuses: MOVIE_STATUSES,
     filters: {
         multiValueMetadata: ["actors"],
         searchableMetadata: ["actors", "directors"],
@@ -63,6 +77,10 @@ export const moviesDefinition = defineMediaDefinition({
     },
     externalSearch: {
         provider: ApiProviderType.TMDB,
+        defaultFilters: {
+            provider: ApiProviderType.TMDB,
+            mediaType: MediaType.MOVIES,
+        },
     },
     terminology: {
         entry: {
@@ -72,6 +90,7 @@ export const moviesDefinition = defineMediaDefinition({
     },
     progress: {
         inputStep: 1,
+        activitySummary: "entries",
         unit: {
             short: "views",
             plural: "viewings",

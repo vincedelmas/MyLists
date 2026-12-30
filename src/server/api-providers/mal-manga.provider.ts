@@ -4,7 +4,7 @@ import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";
 import type {MangaMutations} from "@/server/domain/media/manga/manga.mutations";
-import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {mangaServerDefinition} from "@/server/domain/media/manga/manga.definition";
 import {malTransformer} from "@/server/api-providers/transformers/mal.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 

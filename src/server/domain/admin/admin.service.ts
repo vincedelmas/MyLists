@@ -1,17 +1,17 @@
 import {logger} from "@/server/core/logger";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import type {MediaCoverUpdate} from "@/shared/schemas/common.schema";
 import type {AdminStatsRange} from "@/shared/schemas/admin.schema";
+import type {MediaCoverUpdate} from "@/shared/schemas/common.schema";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {flushProviderApiRedisRollups} from "@/server/core/api-monitoring";
-import {saveImageFromUrl, saveUploadedImage} from "@/server/core/images/image-saver";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import * as adminCoversReads from "@/server/domain/admin/admin-covers.reads";
 import * as adminCoversMutations from "@/server/domain/admin/admin-covers.mutations";
 import * as adminMonitoringReads from "@/server/domain/admin/admin-monitoring.reads";
+import {saveImageFromUrl, saveUploadedImage} from "@/server/core/images/image-saver";
 
 
 export const updateMissingCover = async ({ mediaType, mediaId, imageUrl, imageFile }: MediaCoverUpdate) => {
-    const { coverDirectory: dirSaveName } = getServerMediaDefinition(mediaType).identity;
+    const { coverDirectory: dirSaveName } = getMediaModule(mediaType).definition.identity;
 
     if (!adminCoversReads.hasMissingCover(mediaType, mediaId)) {
         throw rpcErrors.BAD_REQUEST({ message: "This media no longer needs a cover. Refresh the queue to continue." });

@@ -7,7 +7,7 @@ import type {GamesReads} from "@/server/domain/media/games/games.reads";
 import {GameHltbData, shouldCheckGameHltb} from "@/shared/utils/media/hltb";
 import {UpsertGameWithDetails} from "@/server/domain/media/games/games.types";
 import type {GamesMutations} from "@/server/domain/media/games/games.mutations";
-import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {gamesServerDefinition} from "@/server/domain/media/games/games.definition";
 import {igdbTransformer} from "@/server/api-providers/transformers/igdb.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {ExternalMediaProvider, MediaDetailsEnricher} from "@/server/api-providers/interfaces.types";

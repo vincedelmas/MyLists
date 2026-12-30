@@ -6,12 +6,12 @@ import {getMediaDefinition} from "@/shared/media-definitions/definition.registry
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
 import {createMediaSortOrder} from "@/server/domain/media/base/media-sorting.reads";
 import {getMediaCommonFilterConditions, getMediaScopedFilterConditions} from "@/server/domain/media/base/media-filters.reads";
-import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import type {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {and, asc, eq, isNotNull, isNull, type SQL, sql} from "drizzle-orm";
 
 
 export const createMediaBrowseQueryParts = (definition: AnyServerMediaDefinition, filters: MediaBrowseFilters, viewerId?: number) => {
-    const { mediaTable, listTable } = definition.persistence.tables;
+    const { tables: { mediaTable, listTable }, expressions } = definition.persistence;
 
     const sortKey = filters.sorting && filters.sorting !== "default"
         ? filters.sorting
@@ -55,22 +55,15 @@ export const createMediaBrowseQueryParts = (definition: AnyServerMediaDefinition
             favorite: sql<boolean | null>`${listTable.favorite}`.mapWith(value => value === null ? null : Boolean(value)),
             imageCover: sql<string>`COALESCE(${listTable.customCover}, ${mediaTable.imageCover})`
                 .mapWith(value => getImageUrl(definition.identity.coverDirectory, value)),
-            mediaName: listTable.customTitle
-                ? sql<string>`COALESCE(${listTable.customTitle}, ${mediaTable.name})`
-                : sql<string>`${mediaTable.name}`,
-            releaseDate: listTable.customReleaseDate
-                ? sql<string | null>`CASE WHEN ${listTable.id} IS NOT NULL THEN ${listTable.customReleaseDate} ELSE ${mediaTable.releaseDate} END`
-                : sql<string | null>`${mediaTable.releaseDate}`,
+            mediaName: expressions.joinedTitle,
+            releaseDate: expressions.joinedReleaseDate,
         },
 
         orderBy(defaultOrder: SQL[]) {
-            const titleOrder = listTable.customTitle
-                ? sql`COALESCE(${listTable.customTitle}, ${mediaTable.name}) COLLATE NOCASE ASC`
-                : sql`${mediaTable.name} COLLATE NOCASE ASC`;
-
             return [
                 ...(sortOrder ? [sortOrder] : defaultOrder),
-                titleOrder, asc(mediaTable.id),
+                sql`${expressions.joinedTitle} COLLATE NOCASE ASC`,
+                asc(mediaTable.id),
             ];
         },
     };

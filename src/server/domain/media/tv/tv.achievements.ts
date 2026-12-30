@@ -1,7 +1,7 @@
 import {getDbClient} from "@/server/database/async-storage";
 import {AchievementCategory, MediaType, Status} from "@/shared/utils/enums";
 import {and, count, eq, isNotNull, notInArray, sql} from "drizzle-orm";
-import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {createAchievementQueries, memoizeEvaluation} from "@/server/domain/media/base/base.achievements";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
 

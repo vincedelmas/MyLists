@@ -12,6 +12,7 @@ export function getMangaContinueProgress(item: ContinueItemFor<typeof MediaType.
     return {
         value,
         total: item.chapters || null,
+        remaining: item.chapters ? remaining : null,
         update: update ? { payload: update } : null,
         actionLabel: update?.type === UpdateType.STATUS ? "Mark completed" : update ? "+ 1 chapter" : "Progress limit reached",
         label: formatContinueProgress(

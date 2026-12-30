@@ -10,7 +10,7 @@ import {orpc} from "@/client/rpc/client";
 import {TabNav} from "@/client/components/general/TabNav";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {activeTabSearch} from "@/shared/schemas/common.schema";
-import {TREND_MEDIA_TYPES} from "@/shared/schemas/search.schema";
+import {TREND_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {createMediaTabItems} from "@/client/components/general/media-type-options";
 
 
@@ -27,26 +27,14 @@ export const Route = createFileRoute("/_main/_viewer/trends")({
 function TrendsPage() {
     const { activeTab } = Route.useSearch();
     const mediaTabs = createMediaTabItems(TREND_MEDIA_TYPES, { leading: "all" });
-    const { gamesTrends, seriesTrends, moviesTrends } = useSuspenseQuery(orpc.media.getTrends.queryOptions()).data;
+    const trendsByType = useSuspenseQuery(orpc.media.getTrends.queryOptions()).data;
 
-    const allTrends = [...seriesTrends, ...moviesTrends, ...gamesTrends]
+    const allTrends = TREND_MEDIA_TYPES
+        .flatMap((mediaType) => trendsByType[mediaType])
         .sort((a, b) => compareDateInputs(b.releaseDate, a.releaseDate));
 
-    const getFilteredData = () => {
-        if (activeTab === MediaType.MOVIES) return moviesTrends;
-        if (activeTab === MediaType.SERIES) return seriesTrends;
-        if (activeTab === MediaType.GAMES) return gamesTrends;
-        return allTrends;
-    };
-
-    const getHeroMedia = () => {
-        if (activeTab === MediaType.SERIES) return seriesTrends[0];
-        if (activeTab === MediaType.GAMES) return gamesTrends[0];
-        return moviesTrends[0];
-    };
-
-    const heroMedia = getHeroMedia();
-    const filteredTrends = getFilteredData();
+    const filteredTrends = activeTab === "all" ? allTrends : trendsByType[activeTab];
+    const heroMedia = trendsByType[activeTab === "all" ? MediaType.MOVIES : activeTab][0];
 
     return (
         <div className="mb-8 flex flex-col pt-8">

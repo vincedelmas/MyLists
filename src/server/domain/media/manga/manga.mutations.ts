@@ -6,7 +6,7 @@ import type {LogPayload} from "@/server/types/user-updates.types";
 import type {MangaReads} from "@/server/domain/media/manga/manga.reads";
 import {manga, mangaAuthors, mangaGenre, mangaList} from "@/server/database/schema";
 import {ChapterPayload, RedoPayload, StatusPayload} from "@/shared/types/user-media.types";
-import {mangaServerDefinition, MangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {mangaServerDefinition, MangaServerDefinition} from "@/server/domain/media/manga/manga.definition";
 import {Manga, MangaList, UpdateMangaWithDetails, UpsertMangaWithDetails} from "@/server/domain/media/manga/manga.types";
 import {
     createMediaMutations,

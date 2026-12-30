@@ -1,13 +1,8 @@
 import * as z from "zod";
-import {MediaType} from "@/shared/utils/enums";
+import {RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
-export const RELEASE_CALENDAR_MEDIA_TYPES = [
-    MediaType.SERIES,
-    MediaType.ANIME,
-    MediaType.MOVIES,
-    MediaType.GAMES,
-] as const;
+export const RELEASE_CALENDAR_MEDIA_TYPES = RELEASE_NOTIFICATION_MEDIA_TYPES;
 
 export type ReleaseCalendarRange = z.infer<typeof releaseCalendarRangeSchema>;
 export type ReleaseCalendarSearch = z.infer<typeof releaseCalendarSearchSchema>;

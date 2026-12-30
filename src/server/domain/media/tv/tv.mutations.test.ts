@@ -4,7 +4,7 @@ import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";
 import type {TvReads} from "@/server/domain/media/tv/tv.reads";
 import {TvList, TvType} from "@/server/domain/media/tv/tv.types";
 import {RatingSystemType, Status} from "@/shared/utils/enums";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 
 
 const epsPerSeasonMock = [

@@ -1,59 +1,44 @@
-import {MediaType, Status} from "@/shared/utils/enums";
+import {Status} from "@/shared/utils/enums";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import {getDbClient} from "@/server/database/async-storage";
 import type {SelectedFieldsFlat} from "drizzle-orm/sqlite-core";
 import type {ContinueSearch} from "@/shared/schemas/media-lists.schema";
 import {and, asc, count, eq, inArray, like, not, or, sql} from "drizzle-orm";
-import type {MediaListRowByType} from "@/server/domain/media/media-list.types";
+import type {SelectResultFields} from "drizzle-orm/query-builders/select.types";
 import {createMediaSortOrder} from "@/server/domain/media/base/media-sorting.reads";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import type {ContinueMediaType} from "@/shared/media-definitions/definition.registry";
+import {getMediaModule, type MediaDefinitionFor} from "@/server/domain/media/media.registries";
 
 
-export type ContinueMediaType = Exclude<MediaType, typeof MediaType.MOVIES>;
+type ContinueExtraFieldsFor<T extends ContinueMediaType> = SelectResultFields<
+    MediaDefinitionFor<T>["persistence"]["continue"]["selectionExtras"]
+>;
 
 
-type ContinueCommonFields = "mediaId" | "mediaName" | "imageCover" | "lastUpdated" | "addedAt";
-
-type ContinueItem =
-    | (Pick<MediaListRowByType[typeof MediaType.SERIES], ContinueCommonFields | "currentSeason" | "currentEpisode" | "epsPerSeason" | "duration"> & {
-    mediaType: typeof MediaType.SERIES
-})
-    | (Pick<MediaListRowByType[typeof MediaType.ANIME], ContinueCommonFields | "currentSeason" | "currentEpisode" | "epsPerSeason" | "duration"> & {
-    mediaType: typeof MediaType.ANIME
-})
-    | (Pick<MediaListRowByType[typeof MediaType.GAMES], ContinueCommonFields | "playtime" | "hltbMainTime"> & { mediaType: typeof MediaType.GAMES })
-    | (Pick<MediaListRowByType[typeof MediaType.BOOKS], ContinueCommonFields | "actualPage" | "pages"> & { mediaType: typeof MediaType.BOOKS })
-    | (Pick<MediaListRowByType[typeof MediaType.MANGA], ContinueCommonFields | "currentChapter" | "chapters"> & { mediaType: typeof MediaType.MANGA });
+type ContinueItem = {
+    [T in ContinueMediaType]: {
+    mediaType: T;
+    mediaId: number;
+    mediaName: string;
+    imageCover: string;
+    addedAt: string | null;
+    lastUpdated: string | null;
+} & ContinueExtraFieldsFor<T>;
+}[ContinueMediaType];
 
 
 const getContinueSelection = (mediaType: ContinueMediaType): SelectedFieldsFlat => {
-    switch (mediaType) {
-        case MediaType.SERIES: {
-            const { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, duration, epsPerSeason, currentSeason, currentEpisode } =
-                getServerMediaDefinition(MediaType.SERIES).persistence.listQuery.selection;
-            return { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, duration, epsPerSeason, currentSeason, currentEpisode };
-        }
-        case MediaType.ANIME: {
-            const { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, duration, epsPerSeason, currentSeason, currentEpisode } =
-                getServerMediaDefinition(MediaType.ANIME).persistence.listQuery.selection;
-            return { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, duration, epsPerSeason, currentSeason, currentEpisode };
-        }
-        case MediaType.GAMES: {
-            const { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, playtime, hltbMainTime } =
-                getServerMediaDefinition(MediaType.GAMES).persistence.listQuery.selection;
-            return { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, playtime: playtime!, hltbMainTime };
-        }
-        case MediaType.BOOKS: {
-            const { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, pages, actualPage } =
-                getServerMediaDefinition(MediaType.BOOKS).persistence.listQuery.selection;
-            return { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, pages, actualPage };
-        }
-        case MediaType.MANGA: {
-            const { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, chapters, currentChapter } =
-                getServerMediaDefinition(MediaType.MANGA).persistence.listQuery.selection;
-            return { mediaId, addedAt, mediaName, imageCover, customCover, lastUpdated, chapters, currentChapter };
-        }
-    }
+    const { tables: { listTable, mediaTable }, expressions, continue: continueDef } = getMediaModule(mediaType).definition.persistence;
+
+    return {
+        mediaId: listTable.mediaId,
+        addedAt: listTable.addedAt,
+        mediaName: expressions.listTitle,
+        imageCover: mediaTable.imageCover,
+        customCover: listTable.customCover,
+        lastUpdated: listTable.lastUpdated,
+        ...continueDef.selectionExtras,
+    };
 };
 
 
@@ -71,27 +56,26 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
     const counts: Partial<Record<ContinueMediaType, number>> = {};
 
     const candidates = mediaTypes.map(mt => {
-        const { persistence: { tables: { listTable, mediaTable }, continuePreviewCondition } } = getServerMediaDefinition(mt);
+        const {
+            expressions,
+            tables: { listTable, mediaTable },
+            continue: { previewCondition },
+        } = getMediaModule(mt).definition.persistence;
 
-        const titleColumn = listTable.customTitle ?? mediaTable.name;
         const conditions: (ReturnType<typeof eq> | undefined)[] = [eq(listTable.userId, userId), eq(listTable.status, Status.IN_PROGRESS)];
 
         if (search) {
             const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
-            const mediaNameMatch = like(mediaTable.name, pattern).append(sql` ESCAPE '\\'`);
-            conditions.push(
-                listTable.customTitle
-                    ? or(like(listTable.customTitle, pattern).append(sql` ESCAPE '\\'`), mediaNameMatch)
-                    : mediaNameMatch,
-            );
+            const matches = expressions.titleSearchColumns.map(col => like(col, pattern).append(sql` ESCAPE '\\'`));
+            conditions.push(matches.length > 1 ? or(...matches) : matches[0]);
         }
 
         if (!preview && progress === "ready") {
-            conditions.push(continuePreviewCondition ? not(continuePreviewCondition) : sql`0`);
+            conditions.push(previewCondition ? not(previewCondition) : sql`0`);
         }
 
-        if ((preview || progress === "active") && continuePreviewCondition) {
-            conditions.push(continuePreviewCondition);
+        if ((preview || progress === "active") && previewCondition) {
+            conditions.push(previewCondition);
         }
 
         counts[mt] = getDbClient()
@@ -103,7 +87,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
 
         return getDbClient()
             .select({
-                name: titleColumn,
+                name: expressions.listTitle,
                 mediaId: listTable.mediaId,
                 mediaType: sql<ContinueMediaType>`${mt}`.as("media_type"),
                 addedAt: sql<number>`JULIANDAY(${listTable.addedAt})`.as("added_at"),
@@ -150,8 +134,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
         .orderBy(
             createMediaSortOrder(sorting, sortColumns),
             asc(combined.name), asc(combined.mediaType), asc(combined.mediaId),
-        )
-        .limit(perPage)
+        ).limit(perPage)
         .offset((page - 1) * perPage)
         .all();
 
@@ -159,7 +142,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
         const mediaIds = refs.filter(ref => ref.mediaType === mediaType).map(ref => ref.mediaId);
         if (mediaIds.length === 0) return [];
 
-        const { persistence: { tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
+        const { tables: { listTable, mediaTable } } = getMediaModule(mediaType).definition.persistence;
 
         const items = getDbClient()
             .select(getContinueSelection(mediaType))
@@ -188,7 +171,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
 
 
 export const getItem = (userId: number, mediaType: ContinueMediaType, mediaId: number): ContinueItem | null => {
-    const { persistence: { tables: { listTable, mediaTable } } } = getServerMediaDefinition(mediaType);
+    const { tables: { listTable, mediaTable } } = getMediaModule(mediaType).definition.persistence;
 
     const item = getDbClient()
         .select(getContinueSelection(mediaType))

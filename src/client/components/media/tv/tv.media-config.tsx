@@ -1,5 +1,5 @@
 import type {ExtractStatsByType} from "@/client/rpc/types";
-import {formatNumber} from "@/shared/utils/formatting/number";
+import {formatNumber, zeroPad} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {formatLocaleName} from "@/shared/utils/formatting/text";
 import {MediaCategory, MediaType, TvMediaType} from "@/shared/utils/enums";
@@ -61,6 +61,9 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T, metadataFilter
     ),
     renderRating: (props) => <TvSeasonPopover kind="rating" mediaType={mediaType} {...props}/>,
     renderRedo: (props) => <TvSeasonPopover kind="redo" mediaType={mediaType} {...props}/>,
+    formatReleaseLabel: (item) => item.seasonToAir != null && item.episodeToAir != null
+        ? `S${zeroPad(item.seasonToAir)} · E${zeroPad(item.episodeToAir)}`
+        : "Next episode",
     continue: {
         getProgress: getTvContinueProgress,
     },

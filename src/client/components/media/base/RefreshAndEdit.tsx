@@ -8,6 +8,7 @@ import {buttonVariants} from "@/client/components/ui/button";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
 import {useRefreshMediaMutation} from "@/client/rpc/mutations/media.mutations";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 
 
 interface RefreshAndEditProps {
@@ -23,7 +24,7 @@ export const RefreshAndEdit = ({ mediaType, mediaId, lastUpdate, isManual = fals
     const { currentUser } = useAuth();
     const refreshMutation = useRefreshMediaMutation();
 
-    const isBook = mediaType === MediaType.BOOKS;
+    const managerOnlyRefresh = getMediaDefinition(mediaType).refresh?.managerOnly ?? false;
     const lastUpdateDate = lastUpdate ? dateFromUTCInput(lastUpdate) : null;
 
     const isManagerOrAbove = currentUser?.capabilities.editCatalog ?? false;
@@ -31,11 +32,10 @@ export const RefreshAndEdit = ({ mediaType, mediaId, lastUpdate, isManual = fals
         ? lastUpdateDate.getTime() + 24 * 60 * 60 * 1000
         : null;
 
-    // Book refreshes require a manager, manual books have no provider metadata
-    const canRefreshThisType = !isManual && (isManagerOrAbove || !isBook);
+    const canRefreshThisType = !isManual && (isManagerOrAbove || !managerOnlyRefresh);
     const now = useNow(10_000, canRefreshThisType && !isManagerOrAbove ? nextRefreshAt : null);
 
-    if (!isManagerOrAbove && isBook) return null;
+    if (!isManagerOrAbove && managerOnlyRefresh) return null;
 
     // Cooldown only applies to users below MANAGER
     const isRefreshCooldown = !isManagerOrAbove && !!nextRefreshAt && now < nextRefreshAt;

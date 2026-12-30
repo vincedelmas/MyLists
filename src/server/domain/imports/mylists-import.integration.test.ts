@@ -4,7 +4,6 @@ import * as schema from "@/server/database/schema";
 import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {ImportItemStatus, ImportJobStatus, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {getMediaModule} from "@/server/domain/media/media.registries";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import * as importReads from "./import.reads";
 import * as importMutations from "./import.mutations";
 import {createImportMatcherRegistry} from "./import.matchers";
@@ -29,7 +28,7 @@ describe.each(Object.values(MediaType))("current MyLists %s JSON export/import",
     let matcherRegistry: ImportMatcherRegistry;
     let exported: ReturnType<ReturnType<typeof getMediaModule>["reads"]["exportMediaList"]>[number];
     let externalCall: ReturnType<typeof vi.fn>;
-    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { mediaTable, listTable } = getMediaModule(mediaType).definition.persistence.tables;
     const drain = () => drainImportJobs(() => processNextJob(matcherRegistry));
 
     beforeEach(() => {

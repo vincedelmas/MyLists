@@ -1,8 +1,8 @@
-import {and, asc, desc, eq, like, or, sql} from "drizzle-orm";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
+import {and, asc, desc, eq, like, or, sql} from "drizzle-orm";
 import {MediaType, SocialState, Status} from "@/shared/utils/enums";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {collectionItems, collections, dynamicLists, followers, user} from "@/server/database/schema";
 
 
@@ -101,30 +101,20 @@ const searchTrackedMedia = (userId: number, activeMediaTypes: MediaType[], token
     const db = getDbClient();
 
     const queries = activeMediaTypes.map(mediaType => {
-        const { persistence: { tables: { mediaTable, listTable } } } = getServerMediaDefinition(mediaType);
+        const { tables: { mediaTable, listTable }, expressions } = getMediaModule(mediaType).definition.persistence;
 
-        const displayName = listTable.customTitle ?? mediaTable.name;
         const tokenConditions = tokens.map(token => {
             const pattern = likePattern(token);
-            const fields = [like(mediaTable.name, pattern).append(sql` ESCAPE '\\'`)];
-
-            if (listTable.customTitle) {
-                fields.push(like(listTable.customTitle, pattern).append(sql` ESCAPE '\\'`));
-            }
-
-            if (mediaTable.originalName) {
-                fields.push(like(mediaTable.originalName, pattern).append(sql` ESCAPE '\\'`));
-            }
-
-            return or(...fields);
+            const fields = expressions.titleSearchColumns.map(col => like(col, pattern).append(sql` ESCAPE '\\'`));
+            return fields.length > 1 ? or(...fields) : fields[0];
         });
 
-        const rank = sql<number>`CASE WHEN ${displayName} LIKE ${prefix} ESCAPE '\\' THEN 0 ELSE 1 END`;
+        const rank = sql<number>`CASE WHEN ${expressions.listTitle} LIKE ${prefix} ESCAPE '\\' THEN 0 ELSE 1 END`;
 
         return db
             .select({
                 rank: rank.as("rank"),
-                name: displayName.as("name"),
+                name: expressions.listTitle.as("name"),
                 rating: listTable.rating.as("rating"),
                 status: listTable.status.as("status"),
                 mediaId: listTable.mediaId.as("media_id"),
@@ -144,7 +134,7 @@ const searchTrackedMedia = (userId: number, activeMediaTypes: MediaType[], token
     for (const next of otherQueries) {
         firstQuery.unionAll(next);
     }
-    
+
     const combined = firstQuery.as("command_palette_media");
 
     const rows = db
@@ -163,6 +153,6 @@ const searchTrackedMedia = (userId: number, activeMediaTypes: MediaType[], token
         ...row,
         favorite: Boolean(favorite),
         status: row.status as Status,
-        imageCover: getImageUrl(getServerMediaDefinition(row.mediaType).identity.coverDirectory, imageCover),
+        imageCover: getImageUrl(getMediaModule(row.mediaType).definition.identity.coverDirectory, imageCover),
     }));
 };

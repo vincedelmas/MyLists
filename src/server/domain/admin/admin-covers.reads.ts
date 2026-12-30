@@ -4,8 +4,8 @@ import {booksAuthors} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import type {SimpleSearch} from "@/shared/schemas/common.schema";
 import {and, asc, count, eq, inArray, like, sql} from "drizzle-orm";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 
 
 export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSearch) => {
@@ -13,7 +13,7 @@ export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSea
     const mediaTypes = mediaType ? [mediaType] : ALL_MEDIA_TYPES;
 
     const queries = mediaTypes.map(mt => {
-        const { mediaTable } = getServerMediaDefinition(mt).persistence.tables;
+        const { mediaTable } = getMediaModule(mt).definition.persistence.tables;
 
         return db
             .select({
@@ -21,13 +21,11 @@ export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSea
                 mediaId: mediaTable.id,
                 releaseDate: mediaTable.releaseDate,
                 mediaType: sql<MediaType>`${mt}`.as("media_type"),
-            })
-            .from(mediaTable)
+            }).from(mediaTable)
             .where(and(
                 eq(mediaTable.imageCover, "default.jpg"),
                 search ? like(mediaTable.name, `%${search}%`) : undefined,
-            ))
-            .$dynamic();
+            )).$dynamic();
     });
 
     const [firstQuery, ...otherQueries] = queries;
@@ -61,8 +59,7 @@ export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSea
                     .select({
                         mediaId: booksAuthors.mediaId,
                         names: sql<string | null>`group_concat(${booksAuthors.name}, ', ')`,
-                    })
-                    .from(booksAuthors)
+                    }).from(booksAuthors)
                     .where(inArray(booksAuthors.mediaId, bookIds))
                     .groupBy(booksAuthors.mediaId)
                     .all();
@@ -85,7 +82,7 @@ export const getMissingCovers = ({ mediaType, search, ...pagination }: SimpleSea
 
 
 export const hasMissingCover = (mediaType: MediaType, mediaId: number) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { mediaTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     return !!getDbClient()
         .select({ id: mediaTable.id })

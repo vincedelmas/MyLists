@@ -1,6 +1,5 @@
 import {APIError} from "better-auth/api";
 import {auth} from "@/server/core/auth/auth";
-import {MediaType} from "@/shared/utils/enums";
 import {authedProcedure} from "@/server/rpc/procedures";
 import {clearAdminCookie} from "@/server/core/auth/admin-auth";
 import {mediaTypeSchema} from "@/shared/schemas/common.schema";
@@ -59,13 +58,6 @@ export const settingsRouter = {
     updateMediaLists: authedProcedure
         .input(mediaListSettingsSchema)
         .handler(async ({ input, context: { currentUser } }) => {
-            const toUpdateInUserStats: Partial<Record<MediaType, boolean>> = {
-                anime: input.anime,
-                games: input.games,
-                books: input.books,
-                manga: input.manga,
-            };
-
             const toUpdateInUser = {
                 ratingSystem: input.ratingSystem,
                 gridListView: input.gridListView,
@@ -77,7 +69,7 @@ export const settingsRouter = {
             const { enabledMediaTypes, disabledMediaTypes } = statsMutations.updateUserAndMediaListSettings(
                 currentUser.id,
                 toUpdateInUser,
-                toUpdateInUserStats,
+                input.activeMediaTypes,
                 input.releaseNotificationsEnabled,
             );
 

@@ -2,6 +2,7 @@ import {getSqliteClient} from "@/server/database/sqlite";
 import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import type {AdvancedMediaStats} from "@/server/domain/stats/stats.types";
 import {resolvePagination, resolveSorting} from "@/server/database/pagination";
 import {getPublishedMediaSettings} from "@/shared/utils/media/list-activation";
@@ -262,14 +263,7 @@ export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) 
         const userSettings = settingsByUser.get(id);
         if (!userSettings) continue;
 
-        const scores = {
-            [MediaType.SERIES]: 0,
-            [MediaType.ANIME]: 0,
-            [MediaType.MOVIES]: 0,
-            [MediaType.BOOKS]: 0,
-            [MediaType.GAMES]: 0,
-            [MediaType.MANGA]: 0,
-        } as Record<MediaType, number>;
+        const scores = Object.fromEntries(ALL_MEDIA_TYPES.map((mt) => [mt, 0])) as Record<MediaType, number>;
 
         let totalTime = 0;
         let totalScore = 0;

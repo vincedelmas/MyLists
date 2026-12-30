@@ -1,16 +1,12 @@
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {formatMinutes, formatMs} from "@/shared/utils/formatting/number";
-import {ImportJobStatus, type ImportMediaType, MediaType} from "@/shared/utils/enums";
+import {ImportJobStatus, type ImportMediaType} from "@/shared/utils/enums";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
 export const IMPORT_MEDIA_TYPES: readonly ImportMediaType[] = [
-    MediaType.MOVIES,
-    MediaType.SERIES,
-    MediaType.ANIME,
+    ...ALL_MEDIA_TYPES,
     "tv",
-    MediaType.GAMES,
-    MediaType.BOOKS,
-    MediaType.MANGA,
 ];
 
 
@@ -49,17 +45,6 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 
-const MEDIA_TYPE_LABELS: Record<ImportMediaType, string> = {
-    [MediaType.MOVIES]: "Movies",
-    [MediaType.SERIES]: "Series",
-    [MediaType.ANIME]: "Anime",
-    tv: "TV (Auto)",
-    [MediaType.GAMES]: "Games",
-    [MediaType.BOOKS]: "Books",
-    [MediaType.MANGA]: "Manga",
-};
-
-
 export const isImportJobActive = (status: string) => ACTIVE_JOB_STATUS_SET.has(status);
 
 
@@ -76,7 +61,7 @@ export const formatImportSource = (source: string) => {
 
 export const formatImportMediaType = (mediaType: string | null | undefined) => {
     if (!mediaType) return DEFAULT_DASH_FALLBACK;
-    if (mediaType in MEDIA_TYPE_LABELS) return MEDIA_TYPE_LABELS[mediaType as ImportMediaType];
+    if (mediaType === "tv") return "TV (Auto)";
 
     return mediaType.charAt(0).toUpperCase() + mediaType.slice(1);
 };

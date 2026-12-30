@@ -1,23 +1,48 @@
 import type * as z from "zod";
 import {MediaType} from "@/shared/utils/enums";
+import {animeDefinition} from "@/shared/media-definitions/tv.definition";
+import {seriesDefinition} from "@/shared/media-definitions/tv.definition";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {booksDefinition} from "@/shared/media-definitions/books.definition";
 import {mangaDefinition} from "@/shared/media-definitions/manga.definition";
-import {animeDefinition} from "@/shared/media-definitions/tv.definition";
 import {moviesDefinition} from "@/shared/media-definitions/movies.definition";
-import {seriesDefinition} from "@/shared/media-definitions/tv.definition";
-import type {ContinueDefinition} from "@/shared/media-definitions/base/continue.definition";
 import type {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
+import type {ContinueDefinition} from "@/shared/media-definitions/base/continue.definition";
 import type {AnyMediaDefinition, MediaDefinition, MediaFilterArraySchema} from "@/shared/media-definitions/base/media.definition";
-
-
-type DeclaredMediaFilterSchemas = typeof mediaDefinitions[MediaType]["filters"]["metadata"];
-type ContinueStateByType = { [T in MediaType]: Parameters<NonNullable<MediaDefinitions[T]["continue"]>["getUpdate"]>[0] };
-type MediaDefinitions = typeof mediaDefinitions;
 
 
 export type MediaMetadataFilterKey = MediaFilterKeyFor<MediaType>;
 export type MediaMetadataFilters = { [Key in MediaMetadataFilterKey]?: z.infer<MediaMetadataFilterSchemas[Key]> };
+
+
+type MediaDefinitions = typeof mediaDefinitions;
+type DeclaredMediaFilterSchemas = typeof mediaDefinitions[MediaType]["filters"]["metadata"];
+type ContinueStateByType = { [T in MediaType]: Parameters<NonNullable<MediaDefinitions[T]["continue"]>["getUpdate"]>[0] };
+
+
+export type ContinueMediaType = {
+    [T in MediaType]: MediaDefinitions[T]["continue"] extends null ? never : T;
+}[MediaType];
+
+
+export type ReleaseNotificationMediaType = {
+    [T in MediaType]: MediaDefinitions[T]["releaseNotifications"] extends true ? T : never;
+}[MediaType];
+
+
+export type ToggleableMediaType = {
+    [T in MediaType]: MediaDefinitions[T]["alwaysActive"] extends true ? never : T;
+}[MediaType];
+
+
+export type TrendMediaType = {
+    [T in MediaType]: MediaDefinitions[T]["supportsTrends"] extends true ? T : never;
+}[MediaType];
+
+
+export type WcfMediaType = {
+    [T in MediaType]: MediaDefinitions[T]["supportsWcf"] extends true ? T : never;
+}[MediaType];
 
 
 export type MediaFilterKeyFor<T extends MediaType> = T extends MediaType
@@ -55,7 +80,42 @@ export const ALL_MEDIA_TYPES: readonly MediaType[] = [
 ];
 
 
-export const RELEASE_NOTIFICATION_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(m => mediaDefinitions[m].releaseNotifications);
+export const CONTINUE_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
+    (m): m is ContinueMediaType => mediaDefinitions[m].continue !== null,
+) as [ContinueMediaType, ...ContinueMediaType[]];
+
+
+export const RELEASE_NOTIFICATION_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
+    (m): m is ReleaseNotificationMediaType => mediaDefinitions[m].releaseNotifications,
+) as [ReleaseNotificationMediaType, ...ReleaseNotificationMediaType[]];
+
+
+export const TOGGLEABLE_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
+    (m): m is ToggleableMediaType => !mediaDefinitions[m].alwaysActive,
+) as [ToggleableMediaType, ...ToggleableMediaType[]];
+
+
+export const TREND_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
+    (m): m is TrendMediaType => mediaDefinitions[m].supportsTrends,
+) as [TrendMediaType, ...TrendMediaType[]];
+
+
+export const WCF_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
+    (m): m is WcfMediaType => mediaDefinitions[m].supportsWcf,
+) as [WcfMediaType, ...WcfMediaType[]];
+
+
+export const REDO_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(m => mediaDefinitions[m].redo !== null);
+
+
+export const supportsContinue = (mediaType: MediaType): mediaType is ContinueMediaType => {
+    return mediaDefinitions[mediaType].continue !== null;
+};
+
+
+export const isToggleableMediaType = (mediaType: MediaType): mediaType is ToggleableMediaType => {
+    return !mediaDefinitions[mediaType].alwaysActive;
+};
 
 
 export const SEARCHABLE_MEDIA_METADATA_KEYS = [...new Set(
@@ -73,13 +133,22 @@ export const isMultiValueMediaFilter = (mediaType: MediaType, field: MediaMetada
 };
 
 
-export function getMediaDefinition<T extends MediaType>(mediaType: T): Omit<MediaDefinition<T>, "filters" | "metadataSchema" | "continue"> & {
-    filters: typeof mediaDefinitions[T]["filters"];
-    metadataSchema: typeof mediaDefinitions[T]["metadataSchema"];
-    continue: ContinueDefinition<ContinueStateByType[T]> | (T extends typeof MediaType.MOVIES ? null : never);
+export function getMediaDefinition<T extends MediaType>(mediaType: T): Omit<
+    MediaDefinition<T>,
+    "filters" | "metadataSchema" | "updatePayloadSchema" | "continue" | "redo"
+> & {
+    redo: MediaDefinitions[T]["redo"];
+    filters: MediaDefinitions[T]["filters"];
+    metadataSchema: MediaDefinitions[T]["metadataSchema"];
+    updatePayloadSchema: MediaDefinitions[T]["updatePayloadSchema"];
+    continue: [T] extends [ContinueMediaType]
+        ? ContinueDefinition<ContinueStateByType[T]>
+        : [T] extends [Exclude<MediaType, ContinueMediaType>]
+            ? null
+            : ContinueDefinition<ContinueStateByType[T]> | null;
 };
 
 
-export function getMediaDefinition(mediaType: MediaType) {
+export function getMediaDefinition(mediaType: MediaType): AnyMediaDefinition {
     return mediaDefinitions[mediaType];
 }

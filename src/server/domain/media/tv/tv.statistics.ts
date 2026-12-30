@@ -1,7 +1,7 @@
 import {Status} from "@/shared/utils/enums";
 import {and, ne, notInArray, sql} from "drizzle-orm";
 import {getDbClient} from "@/server/database/async-storage";
-import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/server/domain/media/base/base.statistics";
 
 

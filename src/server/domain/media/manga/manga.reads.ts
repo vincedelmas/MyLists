@@ -5,7 +5,7 @@ import {Manga} from "@/server/domain/media/manga/manga.types";
 import {createMediaReads} from "@/server/domain/media/base/media.reads";
 import {manga, mangaAuthors, mangaGenre} from "@/server/database/schema";
 import {namedRelationArray} from "@/server/domain/media/base/media-relations.reads";
-import {mangaServerDefinition, MangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {mangaServerDefinition, MangaServerDefinition} from "@/server/domain/media/manga/manga.definition";
 
 
 export function createMangaReads(definition: MangaServerDefinition = mangaServerDefinition) {

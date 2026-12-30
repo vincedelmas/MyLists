@@ -1,10 +1,10 @@
 import {and, count, eq, sql} from "drizzle-orm";
-import {AchievementCategory, Status} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
+import {AchievementCategory, Status} from "@/shared/utils/enums";
 import {books, booksAuthors, booksList} from "@/server/database/schema";
-import {BookServerDefinition} from "@/server/media-definitions/books.definition";
-import {AchievementCalculation, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
+import {BookServerDefinition} from "@/server/domain/media/books/books.definition";
 import {createAchievementQueries, memoizeEvaluation} from "@/server/domain/media/base/base.achievements";
+import {AchievementCalculation, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
 
 
 const BOOKS_STATS_MEMO_KEY = Symbol("booksCompletedStats");

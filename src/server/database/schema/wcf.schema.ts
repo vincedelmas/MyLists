@@ -1,6 +1,6 @@
 import {sql} from "drizzle-orm";
 import {MediaType} from "@/shared/utils/enums";
-import type {WcfMediaType} from "@/shared/schemas/mini-games.schema";
+import type {WcfMediaType} from "@/shared/media-definitions/definition.registry";
 import {user} from "@/server/database/schema/auth.schema";
 import {customJson} from "@/server/database/custom-types";
 import {check, index, integer, primaryKey, snakeCase, text, uniqueIndex} from "drizzle-orm/sqlite-core";

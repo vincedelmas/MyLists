@@ -29,13 +29,13 @@ const palettes = {
     anime: { paper: "#38201f", ink: "#fff0dc", line: "#79514b", accent: "#ffab91" },
     books: { paper: "#30233c", ink: "#f5e9f8", line: "#735f7b", accent: "#e2bdf4" },
     manga: { paper: "#43263b", ink: "#ffedf1", line: "#885f75", accent: "#ffb2d3" },
-} as const;
+} as const satisfies Record<YearRecap["scope"], { paper: string; ink: string; line: string; accent: string }>;
 
 
 const mediaColors = {
     games: "#255f4f", series: "#84bcc7", movies: "#e7b858",
     anime: "#e99885", books: "#b3a5d7", manga: "#d678a4",
-} as const;
+} as const satisfies Record<MediaType, string>;
 
 
 export const isWideRecapScope = (scope: YearRecap["scope"]): scope is typeof MediaType.MOVIES | typeof MediaType.SERIES => {

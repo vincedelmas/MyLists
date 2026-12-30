@@ -4,9 +4,19 @@ import {mediaFilterNamesSchema} from "@/shared/schemas/common.schema";
 import {defineMediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {commonEditableFields, metadataTextSchema, metadataIntegerSchema} from "@/shared/media-definitions/base/media-metadata";
+import {createCommonUpdateSchemas, pageUpdateSchema, scalarRatingUpdateSchema, scalarRedoUpdateSchema} from "@/shared/media-definitions/base/media-updates";
 
+
+export const BOOK_MAX_GENRES = 4;
 
 export const BOOKS_FIXED_DURATION_MIN = 1.7;
+
+export const BOOK_GENRES = [
+    "Action & Adventure", "Biography", "Chick lit", "Children", "Classic", "Crime", "Drama",
+    "Dystopian", "Essay", "Fantastic", "Fantasy", "Historical Fiction", "History", "Humor", "Horror",
+    "Literary Novel", "Memoirs", "Mystery", "Paranormal", "Philosophy", "Poetry", "Romance", "Science",
+    "Science-Fiction", "Short story", "Suspense", "Testimony", "Thriller", "Western", "Young adult",
+] as const;
 
 
 const bookMetadataSchema = z.strictObject({
@@ -18,30 +28,40 @@ const bookMetadataSchema = z.strictObject({
 });
 
 
+const BOOK_STATUSES = [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.DROPPED, Status.PLANNED] as const;
+
+const bookUpdatePayloadSchema = z.discriminatedUnion("type", [
+    ...createCommonUpdateSchemas(MediaType.BOOKS, BOOK_STATUSES),
+    scalarRatingUpdateSchema,
+    scalarRedoUpdateSchema,
+    pageUpdateSchema,
+]);
+
+
 export const booksDefinition = defineMediaDefinition({
-    maxGenres: 4,
+    alwaysActive: false,
+    supportsWcf: false,
+    supportsTrends: false,
     releaseNotifications: false,
+    refresh: { managerOnly: true },
     metadataSchema: bookMetadataSchema,
-    statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.DROPPED, Status.PLANNED],
-    genres: [
-        "Action & Adventure", "Biography", "Chick lit", "Children", "Classic", "Crime", "Drama",
-        "Dystopian", "Essay", "Fantastic", "Fantasy", "Historical Fiction", "History", "Humor", "Horror",
-        "Literary Novel", "Memoirs", "Mystery", "Paranormal", "Philosophy", "Poetry", "Romance", "Science",
-        "Science-Fiction", "Short story", "Suspense", "Testimony", "Thriller", "Western", "Young adult",
-    ] as const,
+    updatePayloadSchema: bookUpdatePayloadSchema,
+    redo: { verb: "Re-read", suffix: "x" },
+    statuses: BOOK_STATUSES,
     filters: {
         personalMetadata: ["langs"],
         searchableMetadata: ["authors"],
         multiValueMetadata: ["authors"],
         metadata: {
-            authors: mediaFilterNamesSchema,
             langs: mediaFilterNamesSchema,
+            authors: mediaFilterNamesSchema,
         },
     },
     continue: {
         getUpdate: (state: { actualPage: number | null; pages: number }) => {
             const value = state.actualPage ?? 0;
             const nextPage = Math.min(value + 10, state.pages, PROGRESS_MAX);
+
             if (nextPage > value) {
                 return { type: UpdateType.PAGE, actualPage: nextPage };
             }
@@ -53,9 +73,8 @@ export const booksDefinition = defineMediaDefinition({
     sorting: {
         default: "title_asc",
         options: [
-            "title_asc", "title_desc", "rating_highest", "rating_lowest",
-            "release_newest", "release_oldest", "added_newest", "added_oldest",
-            "modified_newest", "modified_oldest", "redo_highest", "pages_highest", "pages_lowest",
+            "title_asc", "title_desc", "rating_highest", "rating_lowest", "release_newest", "release_oldest",
+            "added_newest", "added_oldest", "modified_newest", "modified_oldest", "redo_highest", "pages_highest", "pages_lowest",
         ],
         labels: {
             redo_highest: "Re-Read",
@@ -77,6 +96,7 @@ export const booksDefinition = defineMediaDefinition({
     },
     progress: {
         inputStep: 1,
+        activitySummary: "units",
         unit: {
             short: "p.",
             plural: "pages",

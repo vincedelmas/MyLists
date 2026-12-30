@@ -3,11 +3,11 @@ import {getDbClient} from "@/server/database/async-storage";
 import {toDateInputValue} from "@/shared/utils/formatting/date";
 import {and, eq, gte, isNotNull, notExists} from "drizzle-orm";
 import {collectionItems, dailyMediadle} from "@/server/database/schema";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 export const getCoverFilenames = (mediaType: MediaType) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { mediaTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     const coverFilenames = getDbClient()
         .select({ imageCover: mediaTable.imageCover })
@@ -19,7 +19,7 @@ export const getCoverFilenames = (mediaType: MediaType) => {
 
 
 export const getCustomCoverFilenames = (mediaType: MediaType) => {
-    const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { listTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     const coverFilenames = getDbClient()
         .select({ customCover: listTable.customCover })
@@ -34,7 +34,7 @@ export const getCustomCoverFilenames = (mediaType: MediaType) => {
 
 
 export const getOrphanedMediaIds = (mediaType: MediaType) => {
-    const { mediaTable, listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { mediaTable, listTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     const tx = getDbClient();
     const today = toDateInputValue(new Date(), { timeZone: "utc" });

@@ -4,7 +4,7 @@ import {MediaType, PrivacyType, RoleType, SocialState, Status} from "@/shared/ut
 import {toActor} from "@/server/authorization";
 import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {createTvReads} from "@/server/domain/media/tv/tv.reads";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition} from "@/server/domain/media/tv/tv.definition";
 
 
 vi.mock("@/server/database/db", () => ({ getDb: () => getActiveTestDb() }));

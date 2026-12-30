@@ -12,12 +12,13 @@ export function getBooksContinueProgress(item: ContinueItemFor<typeof MediaType.
 
     return {
         value,
+        total: item.pages || null,
+        remaining: item.pages ? remaining : null,
+        update: update ? { payload: update } : null,
         label: formatContinueProgress(
             `${value}/${item.pages || "?"} pp`,
             item.pages ? remaining * booksDefinition.progress.timing.minutesPerUnit : null,
         ),
-        total: item.pages || null,
-        update: update ? { payload: update } : null,
         actionLabel: update?.type === UpdateType.STATUS ? "Mark completed" : nextPage > value
             ? `+ ${nextPage - value} ${nextPage - value === 1 ? "page" : "pages"}`
             : item.pages ? "Progress limit reached" : "Page count unknown",

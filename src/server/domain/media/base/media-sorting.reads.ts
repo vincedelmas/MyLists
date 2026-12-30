@@ -1,24 +1,27 @@
 import {sql, type SQLWrapper} from "drizzle-orm";
-import type {BaseMediaTables} from "@/server/media-definitions/media.definition";
+import type {BaseMediaTables, MediaSqlExpressions} from "@/server/domain/media/base/media.definition";
 import {MEDIA_SORT_DEFINITIONS, type MediaSortField, type MediaSortKey} from "@/shared/media-definitions/base/media-sorting";
 
 
-type CommonMediaSortField = "title" | "rating" | "addedAt" | "lastUpdated" | "releaseDate";
+export type CommonMediaSortField = "title" | "rating" | "addedAt" | "lastUpdated" | "releaseDate";
 
 
 export type MediaSortColumns = Record<CommonMediaSortField, SQLWrapper>
     & Partial<Record<Exclude<MediaSortField, CommonMediaSortField>, SQLWrapper>>;
 
 
-export const getCommonMediaSortColumns = ({ mediaTable, listTable }: Pick<BaseMediaTables, "mediaTable" | "listTable">) => {
+export const getCommonMediaSortColumns = (
+    { listTable }: Pick<BaseMediaTables, "listTable">,
+    expressions: Pick<MediaSqlExpressions, "joinedTitle" | "joinedReleaseDate">,
+) => {
     return {
         rating: listTable.rating,
-        title: sql`${mediaTable.name} COLLATE NOCASE`,
+        title: sql`${expressions.joinedTitle} COLLATE NOCASE`,
         addedAt: sql`JULIANDAY(${listTable.addedAt})`,
         lastUpdated: sql`JULIANDAY(${listTable.lastUpdated})`,
-        releaseDate: sql`JULIANDAY(${mediaTable.releaseDate})`,
+        releaseDate: sql`JULIANDAY(${expressions.joinedReleaseDate})`,
     };
-}
+};
 
 
 export const createMediaSortOrder = <TKey extends MediaSortKey>(

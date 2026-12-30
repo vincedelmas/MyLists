@@ -1,10 +1,9 @@
 import * as z from "zod";
 import {MediaType} from "@/shared/utils/enums";
+import {WCF_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
 export const WCF_MAX_ROUNDS = 30;
-export const WCF_MEDIA_TYPES = [MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GAMES, MediaType.MANGA] as const;
-export type WcfMediaType = (typeof WCF_MEDIA_TYPES)[number];
 
 
 export const startWhichCameFirstRunSchema = z.object({

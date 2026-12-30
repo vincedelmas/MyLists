@@ -1,7 +1,7 @@
 import * as z from "zod";
 import {PROGRESS_MAX} from "@/shared/utils/constants";
-import {booksDefinition} from "@/shared/media-definitions/books.definition";
 import {coercedPositiveIntFieldSchema, HTTP_URL_PROTOCOL} from "@/shared/schemas/common.schema";
+import {BOOK_GENRES, BOOK_MAX_GENRES, booksDefinition} from "@/shared/media-definitions/books.definition";
 import {blankMetadataFieldSchema, metadataDateSchema, metadataIntegerSchema} from "@/shared/media-definitions/base/media-metadata";
 
 
@@ -24,11 +24,11 @@ export const createBookSchema = booksDefinition.metadataSchema.pick({
     imageCover: booksDefinition.metadataSchema.shape.imageCover.pipe(z.url({ protocol: HTTP_URL_PROTOCOL }).trim()),
     publishers: booksDefinition.metadataSchema.shape.publishers.pipe(requiredTextSchema),
     pages: booksDefinition.metadataSchema.shape.pages.unwrap().pipe(z.number().int().positive("Enter the number of pages.")),
-    genres: z.array(z.enum(booksDefinition.genres))
-        .min(1, "Select at least one genre.")
-        .max(booksDefinition.maxGenres),
     authors: booksDefinition.metadataSchema.shape.authors.unwrap().trim()
         .refine(value => value.split(",").some(name => name.trim()), "Add at least one author."),
+    genres: z.array(z.enum(BOOK_GENRES))
+        .min(1, "Select at least one genre.")
+        .max(BOOK_MAX_GENRES),
 });
 
 
@@ -37,9 +37,7 @@ export const updateUserBookDetailsSchema = z.object({
     customLanguage: optionalEditionTextSchema,
     customPublisher: optionalEditionTextSchema,
     customReleaseDate: metadataDateSchema.transform(v => v ?? null),
-    customTitle: z.string().trim()
-        .min(1, "Title is required.")
-        .max(300, "Title cannot exceed 300 characters."),
+    customTitle: z.string().trim().min(1, "Title is required.").max(300, "Title cannot exceed 300 characters."),
     customPages: metadataIntegerSchema.pipe(
         z.number().int("Enter a whole number of pages.")
             .min(0, "Pages cannot be negative.")

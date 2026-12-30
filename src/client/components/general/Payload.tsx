@@ -3,7 +3,7 @@ import {MoveRight} from "lucide-react";
 import {Link} from "@tanstack/react-router";
 import {UserUpdateType} from "@/client/rpc/types";
 import {zeroPad} from "@/shared/utils/formatting/number";
-import {MediaType, UpdateType} from "@/shared/utils/enums";
+import {UpdateType} from "@/shared/utils/enums";
 import {toActivityDisplayValue} from "@/shared/utils/media/activity";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 
@@ -20,7 +20,8 @@ export const Payload = ({ update, username }: PayloadProps) => {
 
     const oldValue = payload.old_value;
     const newValue = payload.new_value;
-    const progressUnit = getMediaDefinition(mediaType).progress.unit;
+    const definition = getMediaDefinition(mediaType);
+    const progressUnit = definition.progress.unit;
 
     let values: [React.ReactNode, React.ReactNode] | null = null;
 
@@ -32,9 +33,9 @@ export const Payload = ({ update, username }: PayloadProps) => {
             values = [`S${zeroPad(oldValue[0])}.E${zeroPad(oldValue[1])}`, `S${zeroPad(newValue[0])}.E${zeroPad(newValue[1])}`];
             break;
         case UpdateType.REDO: {
-            const name = mediaType === MediaType.BOOKS ? "Re-read" : "Re-watched";
-            const suffix = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME ? "x S." : "x";
-            values = [`${name} ${oldValue}${suffix}`, `${newValue}${suffix}`];
+            const redo = definition.redo;
+            if (!redo) break;
+            values = [`${redo.verb} ${oldValue}${redo.suffix}`, `${newValue}${redo.suffix}`];
             break;
         }
         case UpdateType.PLAYTIME:

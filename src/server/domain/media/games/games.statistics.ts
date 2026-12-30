@@ -4,7 +4,7 @@ import type {HistogramBin} from "@/shared/types/stats.types";
 import {and, asc, count, isNotNull, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {defineMediaStatistics, getMediaStatsUserScope} from "@/server/domain/media/base/base.statistics";
-import {gamesServerDefinition, GamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {gamesServerDefinition, GamesServerDefinition} from "@/server/domain/media/games/games.definition";
 
 
 const PLAYTIME_HOUR_BINS = [

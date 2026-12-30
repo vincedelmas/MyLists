@@ -25,8 +25,7 @@ import {Field, FieldLabel, FieldDescription} from "@/client/components/ui/field"
 import {BacklogModeSystem} from "@/client/components/media/base/BacklogModeSystem";
 import {CustomCoverTabContent} from "@/client/components/media/base/CustomCoverTab";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
-import type {MediaUserDetailsProps} from "@/client/components/media/media-config.types";
-import {BookCustomDetailsForm} from "@/client/components/media/books/BookCustomDetailsForm";
+import type {MediaCustomTabExtraProps, MediaUserDetailsProps} from "@/client/components/media/media-config.types";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger} from "@/client/components/ui/dropdown-menu";
 import {
     useRemoveMediaFromListMutation,
@@ -58,7 +57,10 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
     const [backlogDate, setBacklogDate] = useState("");
     const [backlogMode, setBacklogMode] = useState(false);
     const [activeTab, setActiveTab] = useState("progress");
-    const SpecificDetailsComponent = mediaConfig[mediaType].mediaUserDetails as ComponentType<MediaUserDetailsProps<MediaType>>;
+    const config = mediaConfig[mediaType];
+    const SpecificDetailsComponent = config.mediaUserDetails as ComponentType<MediaUserDetailsProps<MediaType>>;
+    const CustomTabExtra = config.customTabExtra as ComponentType<MediaCustomTabExtraProps<MediaType>> | undefined;
+    const displayTitle = (config.getDisplayTitle as ((m: { name?: string }, um: UserMedia) => string | undefined) | undefined)?.(media, userMedia) ?? media.name;
 
     const removeMediaFromListMutation = useRemoveMediaFromListMutation(mediaType, userMedia.mediaId);
     const notificationsMutation = useUpdateUserMediaNotificationsMutation(mediaType, userMedia.mediaId);
@@ -216,9 +218,9 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                         </Field>
                     }
 
-                    {mediaType === MediaType.BOOKS && "customTitle" in userMedia &&
+                    {CustomTabExtra &&
                         <>
-                            <BookCustomDetailsForm
+                            <CustomTabExtra
                                 disabled={preview}
                                 userMedia={userMedia}
                             />
@@ -230,9 +232,9 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
                         disabled={preview}
                         mediaType={mediaType}
                         userMedia={userMedia}
+                        mediaName={displayTitle}
                         onUpdateMutation={updateCustomCoverMutation}
                         authors={media.authors?.map(author => author.name).join(", ")}
-                        mediaName={"customTitle" in userMedia ? userMedia.customTitle : media.name}
                     />
                 </Activity>
             </TabsContent>

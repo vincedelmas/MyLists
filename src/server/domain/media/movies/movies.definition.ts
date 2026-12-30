@@ -1,11 +1,9 @@
-import {getTableColumns, ne, sql} from "drizzle-orm";
+import {ne, sql} from "drizzle-orm";
 import {moviesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
-import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/shared/media-definitions/movies.definition";
 import {movies, moviesActors, moviesGenre, moviesList, moviesTags} from "@/server/database/schema/media/movies.schema";
-import {createCommaSplitCategoryFilter, defineAffinityDefinitions, defineServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import {createCommaSplitCategoryFilter, defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 
 
 const tables = {
@@ -16,22 +14,25 @@ const tables = {
 };
 
 
-const sortColumns = {
-    ...getCommonMediaSortColumns(tables),
-    redo: moviesList.redo,
-    providerRating: movies.voteAverage,
-};
-
-
 export const moviesServerDefinition = defineServerMediaDefinition({
+    shared: moviesDefinition,
     listImport: { itemSchema: moviesImportItemSchema },
     identity: {
         mediaType: MediaType.MOVIES,
         coverDirectory: "movies-covers",
     },
     persistence: {
-        sortColumns,
-        filters: defineMediaFilterDefinitions(moviesDefinition, tables, {
+        tables,
+        continue: null,
+        overrides: {
+            originalName: movies.originalName,
+            durationColumn: movies.duration,
+        },
+        sortColumns: {
+            redo: moviesList.redo,
+            providerRating: movies.voteAverage,
+        },
+        filters: {
             actors: {
                 entityTable: moviesActors,
                 filterColumn: moviesActors.name,
@@ -42,17 +43,12 @@ export const moviesServerDefinition = defineServerMediaDefinition({
             directors: {
                 filterColumn: movies.directorName,
             },
-        }),
-        tables,
+        },
         popularity: {
             eligibility: sql`${movies.voteCount} >= 1000`,
         },
-        listQuery: {
-            selection: {
-                mediaName: movies.name,
-                imageCover: movies.imageCover,
-                ...getTableColumns(moviesList),
-            },
+        listSelectionExtras: {
+            redo: moviesList.redo,
         },
         categories: {
             [MediaCategory.LANGUAGE]: {
@@ -82,6 +78,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
     },
     statistics: {
         allUsers: {
+            needsMediaJoin: true,
             timeSpent: sql<number>`
                 COALESCE(SUM(CASE
                     WHEN ${moviesList.status} = ${Status.COMPLETED} THEN (1 + ${moviesList.redo}) * ${movies.duration}
@@ -95,7 +92,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 END), 0)
             `,
         },
-        affinity: defineAffinityDefinitions(moviesDefinition, {
+        affinity: {
             langsStats: {
                 metricTable: movies,
                 metricIdCol: movies.id,
@@ -117,7 +114,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 metricIdCol: moviesActors.mediaId,
                 filters: [ne(moviesList.status, Status.PLANNED)],
             },
-        }),
+        },
     },
     policy: {
         editableFields: [
@@ -147,6 +144,25 @@ export const moviesServerDefinition = defineServerMediaDefinition({
     attribution: {
         name: "TMDB",
         mediaUrl: "https://www.themoviedb.org/movie/",
+    },
+    snapshot: {
+        columns: {
+            redo: "l.redo",
+            budget: "m.budget",
+            revenue: "m.revenue",
+            progress_total: "l.total",
+            duration_minutes: "m.duration",
+            language: "m.original_language",
+            catalog_rating: "m.vote_average",
+            original_title: "m.original_name",
+            catalog_vote_count: "m.vote_count",
+        },
+        people: [
+            { table: "movies_actors", role: "actor" },
+            { column: "director_name", role: "director" },
+            { column: "compositor_name", role: "composer" },
+        ],
+        attributes: [],
     },
 });
 

@@ -3,15 +3,15 @@ import {Plus} from "lucide-react";
 import {MediaType} from "@/shared/utils/enums";
 import {useNavigate} from "@tanstack/react-router";
 import {zodResolver} from "@hookform/resolvers/zod";
-import {handleServerFormErrors} from "@/client/utils/forms";
 import {Textarea} from "@/client/components/ui/textarea";
+import {handleServerFormErrors} from "@/client/utils/forms";
 import {FormError} from "@/client/components/forms/FormError";
+import {createBookSchema} from "@/shared/schemas/books.schema";
 import {Controller, FormProvider, useForm} from "react-hook-form";
 import {FormTextField} from "@/client/components/forms/FormTextField";
-import {booksDefinition} from "@/shared/media-definitions/books.definition";
 import {FormSubmitButton} from "@/client/components/forms/FormSubmitButton";
 import {useCreateBookMutation} from "@/client/rpc/mutations/media.mutations";
-import {createBookSchema} from "@/shared/schemas/books.schema";
+import {BOOK_GENRES, BOOK_MAX_GENRES} from "@/shared/media-definitions/books.definition";
 import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet} from "@/client/components/ui/field";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 
@@ -31,6 +31,7 @@ export function BooksManualEntryForm({ initialTitle = "" }: { initialTitle?: str
     const id = useId();
     const navigate = useNavigate();
     const mutation = useCreateBookMutation();
+    
     const form = useForm({
         resolver: zodResolver(createBookSchema),
         defaultValues: { name: initialTitle, authors: "", pages: "", genres: [] },
@@ -81,7 +82,7 @@ export function BooksManualEntryForm({ initialTitle = "" }: { initialTitle?: str
                                         multiple={true}
                                         value={field.value}
                                         onValueChange={field.onChange}
-                                        items={booksDefinition.genres.map(value => ({ value, label: value }))}
+                                        items={BOOK_GENRES.map(value => ({ value, label: value }))}
                                     >
                                         <SelectTrigger
                                             ref={field.ref}
@@ -98,11 +99,11 @@ export function BooksManualEntryForm({ initialTitle = "" }: { initialTitle?: str
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectGroup>
-                                                {booksDefinition.genres.map(genre =>
+                                                {BOOK_GENRES.map(genre =>
                                                     <SelectItem
                                                         key={genre}
                                                         value={genre}
-                                                        disabled={field.value.length >= booksDefinition.maxGenres && !field.value.includes(genre)}
+                                                        disabled={field.value.length >= BOOK_MAX_GENRES && !field.value.includes(genre)}
                                                     >
                                                         {genre}
                                                     </SelectItem>
@@ -111,7 +112,7 @@ export function BooksManualEntryForm({ initialTitle = "" }: { initialTitle?: str
                                         </SelectContent>
                                     </Select>
                                     <FieldDescription id={`${id}-genres-description`}>
-                                        Choose up to {booksDefinition.maxGenres} genres.
+                                        Choose up to {BOOK_MAX_GENRES} genres.
                                     </FieldDescription>
                                     <FieldError
                                         id={`${id}-genres-error`}

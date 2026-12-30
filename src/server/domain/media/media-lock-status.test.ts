@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "bun:test";
 import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {createMoviesReads} from "./movies/movies.reads";
 import {createGamesReads} from "./games/games.reads";
 import {createMangaReads} from "./manga/manga.reads";

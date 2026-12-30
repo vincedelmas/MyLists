@@ -5,7 +5,7 @@ import type {LogPayload} from "@/server/types/user-updates.types";
 import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
 import {RedoPayload, StatusPayload} from "@/shared/types/user-media.types";
 import {movies, moviesActors, moviesGenre, moviesList} from "@/server/database/schema";
-import {MovieServerDefinition, moviesServerDefinition} from "@/server/media-definitions/movies.definition";
+import {MovieServerDefinition, moviesServerDefinition} from "@/server/domain/media/movies/movies.definition";
 import {Movie, MoviesList, UpdateMovieWithDetails, UpsertMovieWithDetails} from "@/server/domain/media/movies/movies.types";
 import {
     createMediaMutations,

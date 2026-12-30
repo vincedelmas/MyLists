@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {ALL_MEDIA_TYPES, TOGGLEABLE_MEDIA_TYPES, type ToggleableMediaType} from "@/shared/media-definitions/definition.registry";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
 import {mediaCoverUpdateSchema, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, usernameSchema} from "@/shared/schemas/common.schema";
 
@@ -33,14 +33,13 @@ const highlightedTabFieldSchema = z.object({
     title: HIGHLIGHTED_MEDIA_DEFAULT_TITLE,
 }));
 
+const mediaHighlightedTabFields = Object.fromEntries(
+    ALL_MEDIA_TYPES.map((mt) => [mt, highlightedTabFieldSchema]),
+) as Record<MediaType, typeof highlightedTabFieldSchema>;
+
 export const profileCustomizationSettingsSchema = z.object({
     overview: highlightedTabFieldSchema,
-    [MediaType.SERIES]: highlightedTabFieldSchema,
-    [MediaType.ANIME]: highlightedTabFieldSchema,
-    [MediaType.MOVIES]: highlightedTabFieldSchema,
-    [MediaType.BOOKS]: highlightedTabFieldSchema,
-    [MediaType.GAMES]: highlightedTabFieldSchema,
-    [MediaType.MANGA]: highlightedTabFieldSchema,
+    ...mediaHighlightedTabFields,
     showContinue: z.boolean(),
     showMediaOfYear: z.boolean(),
 }).superRefine((settings, ctx) => {
@@ -76,11 +75,12 @@ export const generalSettingsSchema = z.object({
     username: usernameSchema,
 });
 
+const toggleableActiveFields = Object.fromEntries(
+    TOGGLEABLE_MEDIA_TYPES.map((mt) => [mt, z.boolean()]),
+) as Record<ToggleableMediaType, z.ZodBoolean>;
+
 export const mediaListSettingsSchema = z.object({
-    anime: z.boolean(),
-    games: z.boolean(),
-    manga: z.boolean(),
-    books: z.boolean(),
+    activeMediaTypes: z.object(toggleableActiveFields),
     gridListView: z.boolean(),
     hideAggregateRatings: z.boolean(),
     ratingSystem: z.enum(RatingSystemType),

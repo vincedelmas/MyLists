@@ -19,12 +19,18 @@ import {SectionHeader} from "@/client/components/general/SectionHeader";
 import {Controller, FormProvider, useForm, useWatch} from "react-hook-form";
 import {FormSwitchField} from "@/client/components/forms/FormSwitchField";
 import {RadioOptionCard} from "@/client/components/forms/RadioOptionCard";
-import {ApiProviderType, MediaType, RatingSystemType} from "@/shared/utils/enums";
+import {ApiProviderType, type MediaType, RatingSystemType} from "@/shared/utils/enums";
 import {SEARCH_PROVIDERS} from "@/client/components/navbar/navbar-search";
 import {ToggleGroup, ToggleGroupItem} from "@/client/components/ui/toggle-group";
 import {SettingsUnsavedBar} from "@/client/components/user-settings/SettingsUnsavedBar";
 import {useListSettingsMutation} from "@/client/rpc/mutations/user.mutations";
-import {ALL_MEDIA_TYPES, RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {
+    ALL_MEDIA_TYPES,
+    isToggleableMediaType,
+    RELEASE_NOTIFICATION_MEDIA_TYPES,
+    TOGGLEABLE_MEDIA_TYPES,
+    type ToggleableMediaType,
+} from "@/shared/media-definitions/definition.registry";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/client/components/ui/select";
 import {Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet, FieldTitle} from "@/client/components/ui/field";
 
@@ -36,11 +42,7 @@ export const Route = createFileRoute("/_main/_private/settings/_layout/lists")({
 
 const FEELING_PREVIEW_ITEMS = getFeelingList({ size: 13 }).slice(1);
 const NOTIFICATION_TYPES = new Set<MediaType>(RELEASE_NOTIFICATION_MEDIA_TYPES);
-const TOGGLEABLE_MEDIA_TYPES = [MediaType.ANIME, MediaType.GAMES, MediaType.BOOKS, MediaType.MANGA] as const;
 const MATRIX_GRID_CLASS = "grid grid-cols-[minmax(0,1fr)_5.75rem_5rem] items-center px-4 sm:grid-cols-[minmax(0,1fr)_7.5rem_6.5rem]";
-
-type ToggleableMediaType = (typeof TOGGLEABLE_MEDIA_TYPES)[number];
-const isToggleableMediaType = (mt: MediaType): mt is ToggleableMediaType => (TOGGLEABLE_MEDIA_TYPES as readonly MediaType[]).includes(mt);
 
 
 function ListsDisplaySettingsPage() {
@@ -56,32 +58,24 @@ function ListsDisplaySettingsPage() {
             searchSelector: currentUser!.searchSelector,
             hideAggregateRatings: currentUser!.hideAggregateRatings,
             autoMoveCompletedTvToOnHold: currentUser!.autoMoveCompletedTvToOnHold,
-            [MediaType.ANIME]: resolveMediaTypeActive(currentUser!.settings, MediaType.ANIME),
-            [MediaType.GAMES]: resolveMediaTypeActive(currentUser!.settings, MediaType.GAMES),
-            [MediaType.BOOKS]: resolveMediaTypeActive(currentUser!.settings, MediaType.BOOKS),
-            [MediaType.MANGA]: resolveMediaTypeActive(currentUser!.settings, MediaType.MANGA),
+            activeMediaTypes: Object.fromEntries(TOGGLEABLE_MEDIA_TYPES.map((mt) => [
+                mt, resolveMediaTypeActive(currentUser!.settings, mt),
+            ])) as Record<ToggleableMediaType, boolean>,
             releaseNotificationsEnabled: Object.fromEntries(ALL_MEDIA_TYPES.map((mt) => [
                 mt, currentUser!.settings.find((s) => s.mediaType === mt)?.releaseNotificationsEnabled ?? true,
             ])) as Record<MediaType, boolean>,
         },
     });
 
-    const [isAnimeActive, isGamesActive, isBooksActive, isMangaActive] = useWatch({
+    const activeMediaTypes = useWatch({
         control: form.control,
-        name: [MediaType.ANIME, MediaType.GAMES, MediaType.BOOKS, MediaType.MANGA],
+        name: "activeMediaTypes",
     });
 
-    const activeStateByType: Record<MediaType, boolean> = {
-        [MediaType.SERIES]: true,
-        [MediaType.MOVIES]: true,
-        [MediaType.ANIME]: isAnimeActive,
-        [MediaType.GAMES]: isGamesActive,
-        [MediaType.BOOKS]: isBooksActive,
-        [MediaType.MANGA]: isMangaActive,
-    };
+    const isMediaTypeActive = (mt: MediaType) => isToggleableMediaType(mt) ? activeMediaTypes[mt] : true;
 
     const searchSelectorItems = SEARCH_PROVIDERS.map(({ value, label, mediaType }) => {
-        const disabled = Boolean(mediaType && !activeStateByType[mediaType]);
+        const disabled = Boolean(mediaType && !isMediaTypeActive(mediaType));
 
         return {
             value,
@@ -137,7 +131,7 @@ function ListsDisplaySettingsPage() {
                             <div className="divide-y">
                                 {ALL_MEDIA_TYPES.map((mt) => {
                                     const hasAlerts = NOTIFICATION_TYPES.has(mt);
-                                    const isTypeActive = activeStateByType[mt];
+                                    const isTypeActive = isMediaTypeActive(mt);
 
                                     return (
                                         <div key={mt} className={cn(MATRIX_GRID_CLASS, "py-3")}>
@@ -151,7 +145,7 @@ function ListsDisplaySettingsPage() {
                                             <div className="flex justify-center">
                                                 {isToggleableMediaType(mt) ?
                                                     <Controller
-                                                        name={mt}
+                                                        name={`activeMediaTypes.${mt}`}
                                                         control={form.control}
                                                         render={({ field, fieldState }) => (
                                                             <Switch

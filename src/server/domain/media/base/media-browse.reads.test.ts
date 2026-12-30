@@ -9,9 +9,9 @@ import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {toActor} from "@/server/authorization";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as collectionMutations from "@/server/domain/collections/collections.mutations";
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
+import {moviesServerDefinition} from "@/server/domain/media/movies/movies.definition";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {createMediaReads} from "./media.reads";
 import {createMediaListReads} from "./media-list.reads";
 import {createMediaBrowseQueryParts} from "./media-browse.reads";
@@ -64,7 +64,7 @@ describe("collection and category media browsing", () => {
     });
 
     it.each(Object.values(MediaType))("supports every stats category for %s", (mediaType) => {
-        const definition = getServerMediaDefinition(mediaType);
+        const definition = getMediaModule(mediaType).definition;
         const reads = createMediaReads(definition);
         for (const { category } of getMediaDefinition(mediaType).statistics.affinities) {
             if (!category) continue;
@@ -120,12 +120,12 @@ describe("collection and category media browsing", () => {
             [MediaType.GAMES, MediaCategory.PERSPECTIVE, "First person"],
         ] as const;
         for (const [mediaType, category, name] of cases) {
-            const reads = createMediaReads(getServerMediaDefinition(mediaType));
+            const reads = createMediaReads(getMediaModule(mediaType).definition);
             const result = reads.getMediaCategoryDetails(category, name, {});
             expect(result).toMatchObject({ total: 1, items: [{ mediaId: 1, inUserList: false }] });
         }
 
-        const books = createMediaReads(getServerMediaDefinition(MediaType.BOOKS));
+        const books = createMediaReads(getMediaModule(MediaType.BOOKS).definition);
         expect(() => books.getMediaCategoryDetails(MediaCategory.LANGUAGE, "fr", {}))
             .toThrow(RpcNotFoundError);
         expect(() => books.getMediaCategoryDetails(MediaCategory.PUBLISHER, "Publisher", {}))
@@ -144,7 +144,7 @@ describe("collection and category media browsing", () => {
         dbContext.db.insert(schema.gamesList).values({
             mediaId: 2, userId: 1, status: Status.COMPLETED, platform: GamesPlatformsEnum.PC,
         }).run();
-        const games = createMediaReads(getServerMediaDefinition(MediaType.GAMES));
+        const games = createMediaReads(getMediaModule(MediaType.GAMES).definition);
 
         const fromStats = games.getMediaCategoryDetails(MediaCategory.PLATFORM, GamesPlatformsEnum.PC, {});
         const fromDetails = games.getMediaCategoryDetails(MediaCategory.PLATFORM, "PC (Microsoft Windows)", {});
@@ -195,7 +195,7 @@ describe("collection and category media browsing", () => {
         expect(options.mediaFilters.movies?.genres).toEqual(["Drama", "Rare", "Science fiction"]);
         expect(options.mediaFilters.movies?.tags).toEqual([]);
         expect(collectionReads.getById(collectionId)!.viewCount).toBe(before);
-        expect(() => createMediaBrowseQueryParts(getServerMediaDefinition(MediaType.GAMES), {
+        expect(() => createMediaBrowseQueryParts(getMediaModule(MediaType.GAMES).definition, {
             mediaFilters: { games: { platforms: [GamesPlatformsEnum.PC] } },
         })).toThrow("Sign in");
     });

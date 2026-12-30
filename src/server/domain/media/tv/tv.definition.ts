@@ -1,11 +1,9 @@
-import {getTableColumns, not, notInArray, sql} from "drizzle-orm";
+import {not, notInArray, sql} from "drizzle-orm";
 import type {EpsPerSeasonType} from "@/shared/types/media-common.types";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
-import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
 import {animeImportItemSchema, seriesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
 import {ANIME_FALLBACK_DURATION, SERIES_FALLBACK_DURATION, animeDefinition, seriesDefinition} from "@/shared/media-definitions/tv.definition";
-import {createCommaSplitCategoryFilter, defineAffinityDefinitions, defineServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import {createCommaSplitCategoryFilter, defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {
     anime, animeActors, animeEpisodesPerSeason, animeGenre, animeList, animeListSeasons, animeNetwork, animeTags,
     series, seriesActors, seriesEpisodesPerSeason, seriesGenre, seriesList, seriesListSeasons, seriesNetwork, seriesTags,
@@ -39,6 +37,22 @@ const TV_EDITABLE_FIELDS = [
     "duration", "originCountry", "originalLanguage", "prodStatus", "synopsis", "lockStatus", "imageCover",
 ] as const;
 
+const TV_EXPORT_OMIT_KEYS = ["redo", "total", "rating", "currentSeason", "currentEpisode"] as const;
+
+const TV_SNAPSHOT_COLUMNS = {
+    redo: "l.redo",
+    progress_total: "l.total",
+    duration_minutes: "m.duration",
+    language: "m.original_language",
+    catalog_rating: "m.vote_average",
+    total_seasons: "m.total_seasons",
+    original_title: "m.original_name",
+    catalog_vote_count: "m.vote_count",
+    total_episodes: "m.total_episodes",
+    current_season: "l.current_season",
+    current_episode: "l.current_episode",
+} as const;
+
 
 const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesTables>(
     mediaType: typeof MediaType.ANIME | typeof MediaType.SERIES,
@@ -47,14 +61,16 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
     minPopularityVotes: number,
 ) => {
     const { mediaTable, listTable, actorTable, networkTable, epsPerSeasonTable } = tables;
-    const sortColumns = {
-        ...getCommonMediaSortColumns(tables),
-        redo: listTable.redo,
-        providerRating: mediaTable.voteAverage,
-    };
 
     return {
-        sortColumns,
+        overrides: {
+            originalName: mediaTable.originalName,
+            durationColumn: mediaTable.duration,
+        },
+        sortColumns: {
+            redo: listTable.redo,
+            providerRating: mediaTable.voteAverage,
+        },
         baseFilters: {
             actors: {
                 entityTable: actorTable,
@@ -87,31 +103,37 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
                 filters: [notInArray(listTable.status, [Status.RANDOM, Status.PLANNED])],
             },
         },
-        continuePreviewCondition: not(sql`EXISTS (
-            SELECT 1 FROM ${epsPerSeasonTable}
-            WHERE ${epsPerSeasonTable.mediaId} = ${mediaTable.id}
-                AND ${epsPerSeasonTable.season} = (SELECT MAX(s.season) FROM ${epsPerSeasonTable} s WHERE s.media_id = ${mediaTable.id})
-                AND ${epsPerSeasonTable.season} = ${listTable.currentSeason}
-                AND ${epsPerSeasonTable.episodes} > 0
-                AND ${epsPerSeasonTable.episodes} = ${listTable.currentEpisode}
-        )`),
         popularity: {
             eligibility: sql`${mediaTable.voteCount} >= ${minPopularityVotes}`,
         },
-        listSelection: {
-            mediaName: mediaTable.name,
-            duration: mediaTable.duration,
-            imageCover: mediaTable.imageCover,
-            epsPerSeason: sql`(
-                SELECT
-                    json_group_array(json_object(
-                        'season', ${epsPerSeasonTable.season},
-                        'episodes', ${epsPerSeasonTable.episodes}
-                    ))
-                FROM ${epsPerSeasonTable}
+        listSelectionExtras: {
+            redo: listTable.redo,
+            currentSeason: listTable.currentSeason,
+            currentEpisode: listTable.currentEpisode,
+        },
+        continue: {
+            previewCondition: not(sql`EXISTS (
+                SELECT 1 FROM ${epsPerSeasonTable}
                 WHERE ${epsPerSeasonTable.mediaId} = ${mediaTable.id}
-            )`.mapWith((value): EpsPerSeasonType[] => JSON.parse(String(value))),
-            ...getTableColumns(listTable),
+                    AND ${epsPerSeasonTable.season} = (SELECT MAX(s.season) FROM ${epsPerSeasonTable} s WHERE s.media_id = ${mediaTable.id})
+                    AND ${epsPerSeasonTable.season} = ${listTable.currentSeason}
+                    AND ${epsPerSeasonTable.episodes} > 0
+                    AND ${epsPerSeasonTable.episodes} = ${listTable.currentEpisode}
+            )`),
+            selectionExtras: {
+                duration: mediaTable.duration,
+                currentSeason: listTable.currentSeason,
+                currentEpisode: listTable.currentEpisode,
+                epsPerSeason: sql`(
+                    SELECT
+                        json_group_array(json_object(
+                            'season', ${epsPerSeasonTable.season},
+                            'episodes', ${epsPerSeasonTable.episodes}
+                        ))
+                    FROM ${epsPerSeasonTable}
+                    WHERE ${epsPerSeasonTable.mediaId} = ${mediaTable.id}
+                )`.mapWith((value): EpsPerSeasonType[] => JSON.parse(String(value))),
+            },
         },
         categories: {
             [MediaCategory.COUNTRY]: {
@@ -146,11 +168,13 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
             },
         },
         allUsersStats: {
+            needsMediaJoin: true,
             totalSpecific: sql<number>`COALESCE(SUM(${listTable.total}), 0)`,
             timeSpent: sql<number>`COALESCE(SUM(${listTable.total} * ${mediaTable.duration}), 0)`,
         },
         policy: {
             editableFields: TV_EDITABLE_FIELDS,
+            exportOmitKeys: TV_EXPORT_OMIT_KEYS,
             progressTotals: (state: { redo?: number; total?: number } | null, media: { duration: number }) => ({
                 totalRedo: state?.redo ?? 0,
                 totalSpecific: state?.total ?? 0,
@@ -167,6 +191,27 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
             name: "TMDB",
             mediaUrl: "https://www.themoviedb.org/tv/",
         } as const,
+        snapshot: {
+            columns: TV_SNAPSHOT_COLUMNS,
+            people: [
+                { table: `${mediaType}_actors`, role: "actor" },
+                { column: "created_by", role: "creator" },
+            ],
+            attributes: [
+                { table: `${mediaType}_network`, role: "network" },
+                { column: "origin_country", role: "country" },
+                { column: "prod_status", role: "production_status" },
+            ],
+            extraTables: [{
+                table: "seasons" as const,
+                sql: `SELECT l.user_id AS profile_id, '${mediaType}' AS media_type, l.media_id,
+                    r.season, r.rating, r.redo, e.episodes AS episode_count
+                    FROM src.${mediaType}_list l
+                    JOIN src.${mediaType}_list_seasons r ON r.list_id = l.id
+                    LEFT JOIN src.${mediaType}_episodes_per_season e ON e.media_id = l.media_id AND e.season = r.season
+                    WHERE l.user_id = $userId`,
+            }],
+        },
     };
 };
 
@@ -174,24 +219,25 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
 const animeParts = createTvSharedParts(MediaType.ANIME, animeTables, ANIME_FALLBACK_DURATION, 50);
 
 export const animeServerDefinition = defineServerMediaDefinition({
+    shared: animeDefinition,
     listImport: { itemSchema: animeImportItemSchema },
     identity: { mediaType: MediaType.ANIME, coverDirectory: "anime-covers" },
     persistence: {
         tables: animeTables,
-        sortColumns: animeParts.sortColumns,
+        continue: animeParts.continue,
+        overrides: animeParts.overrides,
+        filters: animeParts.baseFilters,
         popularity: animeParts.popularity,
         categories: animeParts.categories,
-        continuePreviewCondition: animeParts.continuePreviewCondition,
-        filters: defineMediaFilterDefinitions(animeDefinition, animeTables, animeParts.baseFilters),
-        listQuery: {
-            selection: animeParts.listSelection,
-        },
+        sortColumns: animeParts.sortColumns,
+        listSelectionExtras: animeParts.listSelectionExtras,
     },
     statistics: {
         allUsers: animeParts.allUsersStats,
-        affinity: defineAffinityDefinitions(animeDefinition, animeParts.baseAffinities),
+        affinity: animeParts.baseAffinities,
     },
     policy: animeParts.policy,
+    snapshot: animeParts.snapshot,
     ingestion: animeParts.ingestion,
     attribution: animeParts.attribution,
 });
@@ -200,26 +246,26 @@ export const animeServerDefinition = defineServerMediaDefinition({
 const seriesParts = createTvSharedParts(MediaType.SERIES, seriesTables, SERIES_FALLBACK_DURATION, 300);
 
 export const seriesServerDefinition = defineServerMediaDefinition({
+    shared: seriesDefinition,
     listImport: { itemSchema: seriesImportItemSchema },
     identity: { mediaType: MediaType.SERIES, coverDirectory: "series-covers" },
     persistence: {
         tables: seriesTables,
-        sortColumns: seriesParts.sortColumns,
+        continue: seriesParts.continue,
+        overrides: seriesParts.overrides,
         popularity: seriesParts.popularity,
         categories: seriesParts.categories,
-        continuePreviewCondition: seriesParts.continuePreviewCondition,
-        filters: defineMediaFilterDefinitions(seriesDefinition, seriesTables, {
+        sortColumns: seriesParts.sortColumns,
+        listSelectionExtras: seriesParts.listSelectionExtras,
+        filters: {
             ...seriesParts.baseFilters,
             langs: { filterColumn: series.originalLanguage },
             countries: { filterColumn: series.originCountry },
-        }),
-        listQuery: {
-            selection: seriesParts.listSelection,
         },
     },
     statistics: {
         allUsers: seriesParts.allUsersStats,
-        affinity: defineAffinityDefinitions(seriesDefinition, {
+        affinity: {
             ...seriesParts.baseAffinities,
             langsStats: {
                 metricTable: series,
@@ -228,9 +274,10 @@ export const seriesServerDefinition = defineServerMediaDefinition({
                 metricNameCol: series.originalLanguage,
                 filters: [notInArray(seriesList.status, [Status.RANDOM, Status.PLANNED])],
             },
-        }),
+        },
     },
     policy: seriesParts.policy,
+    snapshot: seriesParts.snapshot,
     ingestion: seriesParts.ingestion,
     attribution: seriesParts.attribution,
 });

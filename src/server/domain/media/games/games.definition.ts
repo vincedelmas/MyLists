@@ -1,12 +1,10 @@
+import {eq, inArray, ne, sql} from "drizzle-orm";
 import {getDbClient} from "@/server/database/async-storage";
-import {and, eq, getTableColumns, inArray, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {normalizeGamePlatform} from "@/server/domain/media/games/platforms";
 import {gamesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
-import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
+import {defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
-import {defineAffinityDefinitions, defineServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms, gamesTags} from "@/server/database/schema/media/games.schema";
 
 
@@ -18,27 +16,31 @@ const tables = {
 };
 
 
-const sortColumns = {
-    ...getCommonMediaSortColumns(tables),
-    playtime: gamesList.playtime,
-    providerRating: games.voteAverage,
-    achievements: sql`CASE
-        WHEN ${gamesList.achievementsUnlocked} IS NOT NULL AND ${gamesList.achievementsTotal} > 0
-        THEN CAST(${gamesList.achievementsUnlocked} AS REAL) / ${gamesList.achievementsTotal}
-        ELSE NULL
-    END`,
-};
-
-
 export const gamesServerDefinition = defineServerMediaDefinition({
+    shared: gamesDefinition,
     listImport: { itemSchema: gamesImportItemSchema },
     identity: {
         mediaType: MediaType.GAMES,
         coverDirectory: "games-covers",
     },
     persistence: {
-        sortColumns,
-        filters: defineMediaFilterDefinitions(gamesDefinition, tables, {
+        tables,
+        sortColumns: {
+            playtime: gamesList.playtime,
+            providerRating: games.voteAverage,
+            achievements: sql`CASE
+                WHEN ${gamesList.achievementsUnlocked} IS NOT NULL AND ${gamesList.achievementsTotal} > 0
+                THEN CAST(${gamesList.achievementsUnlocked} AS REAL) / ${gamesList.achievementsTotal}
+                ELSE NULL
+            END`,
+        },
+        continue: {
+            selectionExtras: {
+                playtime: gamesList.playtime,
+                hltbMainTime: games.hltbMainTime,
+            },
+        },
+        filters: {
             platforms: {
                 filterColumn: gamesList.platform,
                 optionsTable: gamesList,
@@ -47,18 +49,14 @@ export const gamesServerDefinition = defineServerMediaDefinition({
                 entityTable: gamesCompanies,
                 filterColumn: gamesCompanies.name,
             },
-        }),
-        tables,
+        },
         popularity: {
             eligibility: sql`${games.voteCount} >= 100`,
         },
-        listQuery: {
-            selection: {
-                mediaName: games.name,
-                imageCover: games.imageCover,
-                hltbMainTime: games.hltbMainTime,
-                ...getTableColumns(gamesList),
-            },
+        listSelectionExtras: {
+            playtime: gamesList.playtime,
+            achievementsTotal: gamesList.achievementsTotal,
+            achievementsUnlocked: gamesList.achievementsUnlocked,
         },
         categories: {
             [MediaCategory.PLATFORM]: {
@@ -92,20 +90,18 @@ export const gamesServerDefinition = defineServerMediaDefinition({
                 nameColumn: games.playerPerspective,
             },
             [MediaCategory.CREATOR]: {
+                matchExact: true,
                 sourceTable: gamesCompanies,
                 nameColumn: gamesCompanies.name,
                 mediaIdColumn: gamesCompanies.mediaId,
-                getFilter: (name) => {
-                    return and(eq(gamesCompanies.name, name), eq(gamesCompanies.developer, true))!;
-                },
+                extraFilter: eq(gamesCompanies.developer, true),
             },
             [MediaCategory.PUBLISHER]: {
+                matchExact: true,
                 sourceTable: gamesCompanies,
                 nameColumn: gamesCompanies.name,
                 mediaIdColumn: gamesCompanies.mediaId,
-                getFilter: (name) => {
-                    return and(eq(gamesCompanies.name, name), eq(gamesCompanies.publisher, true))!;
-                },
+                extraFilter: eq(gamesCompanies.publisher, true),
             },
         },
     },
@@ -114,7 +110,7 @@ export const gamesServerDefinition = defineServerMediaDefinition({
             totalSpecific: sql<number>`0`,
             timeSpent: sql<number>`COALESCE(SUM(${gamesList.playtime}), 0)`,
         },
-        affinity: defineAffinityDefinitions(gamesDefinition, {
+        affinity: {
             developersStats: {
                 minRatingCount: 3,
                 metricIdCol: games.id,
@@ -152,7 +148,7 @@ export const gamesServerDefinition = defineServerMediaDefinition({
                 metricNameCol: games.playerPerspective,
                 filters: [ne(gamesList.status, Status.PLANNED)],
             },
-        }),
+        },
     },
     policy: {
         editableFields: [
@@ -177,6 +173,29 @@ export const gamesServerDefinition = defineServerMediaDefinition({
     },
     attribution: {
         name: "IGDB",
+    },
+    snapshot: {
+        columns: {
+            platform: "l.platform",
+            playtime_minutes: "l.playtime",
+            catalog_rating: "m.vote_average",
+            catalog_vote_count: "m.vote_count",
+            hltb_main_hours: "m.hltb_main_time",
+            achievements_total: "l.achievements_total",
+            achievements_unlocked: "l.achievements_unlocked",
+            hltb_main_extra_hours: "m.hltb_main_and_extra_time",
+            hltb_completionist_hours: "m.hltb_total_complete_time",
+        },
+        people: [
+            { table: "games_companies", role: "developer", condition: "f.developer = 1" },
+            { table: "games_companies", role: "publisher", condition: "f.publisher = 1" },
+        ],
+        attributes: [
+            { column: "game_modes", role: "game_mode" },
+            { column: "game_engine", role: "game_engine" },
+            { table: "games_platforms", role: "available_platform" },
+            { column: "player_perspective", role: "player_perspective" },
+        ],
     },
 });
 

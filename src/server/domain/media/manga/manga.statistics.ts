@@ -1,7 +1,7 @@
 import {Status} from "@/shared/utils/enums";
 import {isNotNull, ne, sql} from "drizzle-orm";
 import {defineMediaStatistics} from "@/server/domain/media/base/base.statistics";
-import {mangaServerDefinition, MangaServerDefinition} from "@/server/media-definitions/manga.definition";
+import {mangaServerDefinition, MangaServerDefinition} from "@/server/domain/media/manga/manga.definition";
 
 
 export const createMangaStatistics = (definition: MangaServerDefinition = mangaServerDefinition) => {

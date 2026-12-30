@@ -1,13 +1,14 @@
 import {lazy} from "@/server/core/lazy";
-import {MediaType} from "@/shared/utils/enums";
+import {ApiProviderType, MediaType} from "@/shared/utils/enums";
 import {createTvModule} from "@/server/domain/media/tv/tv.module";
 import {createBooksModule} from "@/server/domain/media/books/books.module";
 import {createGamesModule} from "@/server/domain/media/games/games.module";
 import {createMangaModule} from "@/server/domain/media/manga/manga.module";
 import {createMoviesModule} from "@/server/domain/media/movies/movies.module";
 import type {HighlightedMediaRef} from "@/shared/schemas/user-settings.schema";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import type {MonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 
 
 const mediaModuleGetters = {
@@ -25,8 +26,17 @@ export type MediaModuleByType = {
 };
 
 
+export type MediaDefinitionFor<T extends MediaType> = MediaModuleByType[T]["definition"];
+
+
 export function getMediaModule<T extends MediaType>(mediaType: T): MediaModuleByType[T] {
     return mediaModuleGetters[mediaType]() as MediaModuleByType[T];
+}
+
+
+export function getMediaModuleForProvider(provider: Exclude<ApiProviderType, typeof ApiProviderType.USERS>) {
+    const mediaType = ALL_MEDIA_TYPES.find(mt => getMediaModule(mt).definition.ingestion.externalApiSource === provider)!;
+    return getMediaModule(mediaType);
 }
 
 

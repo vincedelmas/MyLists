@@ -4,7 +4,8 @@ import {and, eq, inArray, isNull, sql} from "drizzle-orm";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
-import {WCF_MAX_ROUNDS, WCF_MEDIA_TYPES, type WcfMediaType} from "@/shared/schemas/mini-games.schema";
+import {WCF_MAX_ROUNDS} from "@/shared/schemas/mini-games.schema";
+import {WCF_MEDIA_TYPES, type WcfMediaType} from "@/shared/media-definitions/definition.registry";
 import {whichCameFirstMedia, whichCameFirstRounds, whichCameFirstRuns} from "@/server/database/schema";
 
 

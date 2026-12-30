@@ -1,13 +1,13 @@
 import {eq, getTableColumns} from "drizzle-orm";
 import {pick} from "@/shared/utils/arrays-objects";
-import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getDbClient} from "@/server/database/async-storage";
-import {AddedMediaDetails} from "@/shared/types/media-common.types";
 import {Book} from "@/server/domain/media/books/books.types";
-import {books, booksAuthors, booksGenre} from "@/server/database/schema";
+import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {AddedMediaDetails} from "@/shared/types/media-common.types";
 import {createMediaReads} from "@/server/domain/media/base/media.reads";
+import {books, booksAuthors, booksGenre} from "@/server/database/schema";
 import {namedRelationArray} from "@/server/domain/media/base/media-relations.reads";
-import {BookServerDefinition, booksServerDefinition, isManualBookId} from "@/server/media-definitions/books.definition";
+import {BookServerDefinition, booksServerDefinition, isManualBookId} from "@/server/domain/media/books/books.definition";
 
 
 export function createBooksReads(definition: BookServerDefinition = booksServerDefinition) {

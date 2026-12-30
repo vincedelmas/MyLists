@@ -1,7 +1,8 @@
 import * as z from "zod";
 import {ApiProviderType, GamesPlatformsEnum, MediaType, type TvMediaType} from "@/shared/utils/enums";
 import {myListsImportBaseItemSchema, refineImportIdentity} from "@/server/domain/imports/mylists-format";
-import {mediaStatusSchema, refineGameAchievementsPair} from "@/shared/schemas/user-media.schema";
+import {mediaStatusSchema} from "@/shared/schemas/user-media.schema";
+import {refineGameAchievementsPair} from "@/shared/media-definitions/base/media-updates";
 import {
     COMMENT_MAX_LENGTH,
     MEDIA_RATING_MAX,

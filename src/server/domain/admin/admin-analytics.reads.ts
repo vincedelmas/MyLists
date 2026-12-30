@@ -1,18 +1,18 @@
 import {getDbClient} from "@/server/database/async-storage";
 import {MediaType, PrivacyType} from "@/shared/utils/enums";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {paginate, resolveSorting} from "@/server/database/pagination";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import type {AdminListsSearch, SearchType} from "@/shared/schemas/admin.schema";
-import {asc, count, countDistinct, desc, eq, gte, like, or, sql} from "drizzle-orm";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
+import {asc, count, countDistinct, desc, eq, gte, like, or, sql} from "drizzle-orm";
 import {collectionItems, collections, dynamicLists, user, userMediaUpdate} from "@/server/database/schema";
 
 
 const getMonthlyMediaAdded = (windowStart: string) => {
     return ALL_MEDIA_TYPES.flatMap((mediaType) => {
-        const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+        const { listTable } = getMediaModule(mediaType).definition.persistence.tables;
         const monthExpr = sql<string>`strftime('%Y-%m', ${listTable.addedAt})`;
 
         return getDbClient()
@@ -49,7 +49,7 @@ const getMonthlyActiveMediaUsers = (windowStart: string) => {
             FROM ${userMediaUpdate}
             WHERE ${userMediaUpdate.timestamp} >= ${windowStart}`,
         ...ALL_MEDIA_TYPES.map((mediaType) => {
-            const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+            const { listTable } = getMediaModule(mediaType).definition.persistence.tables;
             return sql`SELECT strftime('%Y-%m', ${listTable.addedAt}) AS month, ${listTable.userId} AS user_id
                 FROM ${listTable}
                 WHERE ${listTable.addedAt} >= ${windowStart}`;

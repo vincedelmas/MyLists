@@ -3,6 +3,7 @@ import {PROGRESS_MAX} from "@/shared/utils/constants";
 import {mediaFilterNamesSchema} from "@/shared/schemas/common.schema";
 import {defineMediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import {chapterUpdateSchema, createCommonUpdateSchemas, scalarRatingUpdateSchema, scalarRedoUpdateSchema} from "@/shared/media-definitions/base/media-updates";
 import {commonEditableFields, metadataTextSchema, metadataIntegerSchema, blankMetadataFieldSchema} from "@/shared/media-definitions/base/media-metadata";
 
 
@@ -20,10 +21,25 @@ const mangaMetadataSchema = z.strictObject({
 });
 
 
+const MANGA_STATUSES = [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.DROPPED, Status.PLANNED] as const;
+
+const mangaUpdatePayloadSchema = z.discriminatedUnion("type", [
+    ...createCommonUpdateSchemas(MediaType.MANGA, MANGA_STATUSES),
+    scalarRatingUpdateSchema,
+    scalarRedoUpdateSchema,
+    chapterUpdateSchema,
+]);
+
+
 export const mangaDefinition = defineMediaDefinition({
+    alwaysActive: false,
+    supportsWcf: true,
+    supportsTrends: false,
     releaseNotifications: false,
+    redo: { verb: "Re-read", suffix: "x" },
     metadataSchema: mangaMetadataSchema,
-    statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ON_HOLD, Status.DROPPED, Status.PLANNED],
+    updatePayloadSchema: mangaUpdatePayloadSchema,
+    statuses: MANGA_STATUSES,
     filters: {
         multiValueMetadata: ["authors"],
         searchableMetadata: ["authors", "publishers"],
@@ -70,6 +86,7 @@ export const mangaDefinition = defineMediaDefinition({
     },
     progress: {
         inputStep: 1,
+        activitySummary: "units",
         unit: {
             short: "ch.",
             plural: "chapters",

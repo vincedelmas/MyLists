@@ -1,18 +1,15 @@
 import {inArray} from "drizzle-orm";
 import {MediaType} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {reconcileBookCurationOnBookRemoval} from "@/server/domain/maintenance/book-curation-reconciliation";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 export const removeMediaByIds = (mediaType: MediaType, mediaIds: number[]) => {
     if (mediaIds.length === 0) return;
 
-    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { persistence: { tables: { mediaTable } }, policy } = getMediaModule(mediaType).definition;
 
-    if (mediaType === MediaType.BOOKS) {
-        reconcileBookCurationOnBookRemoval(mediaIds);
-    }
+    policy.onBeforeCatalogDelete?.(mediaIds);
 
     getDbClient()
         .delete(mediaTable)

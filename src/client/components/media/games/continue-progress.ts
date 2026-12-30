@@ -16,6 +16,7 @@ export function getGamesContinueProgress(item: ContinueItemFor<typeof MediaType.
     return {
         value,
         total,
+        remaining: null,
         update: update ? { payload: update } : null,
         actionLabel: update ? `+ ${update.playtime - value} min` : "Playtime limit reached",
         label: formatContinueProgress(`${hours}h${minutes > 0 ? ` ${minutes}m` : ""} played`, total !== null ? remaining : null),

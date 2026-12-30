@@ -7,16 +7,19 @@ import {booksDefinition} from "@/shared/media-definitions/books.definition";
 import {defineMediaConfig} from "@/client/components/media/media-config.types";
 import {BooksUserDetails} from "@/client/components/media/books/BookUserDetails";
 import {getBooksContinueProgress} from "@/client/components/media/books/continue-progress";
+import {BookCustomDetailsForm} from "@/client/components/media/books/BookCustomDetailsForm";
 import {bookSearchFilterDefinition} from "@/client/components/media/books/BookSearchFilters";
 import {BooksInfoGrid, BooksOverTitle, BooksUnderTitle} from "@/client/components/media/books/BooksDetails";
 
 
 export const booksMediaConfig = defineMediaConfig({
-    mediaType: MediaType.BOOKS,
     infoGrid: BooksInfoGrid,
     overTitle: BooksOverTitle,
+    mediaType: MediaType.BOOKS,
     underTitle: BooksUnderTitle,
     mediaUserDetails: BooksUserDetails,
+    customTabExtra: BookCustomDetailsForm,
+    getDisplayTitle: (_media, userMedia) => userMedia.customTitle,
     renderProgress: (item) => {
         const total = "pages" in item ? item.pages : item.customPages;
         return (

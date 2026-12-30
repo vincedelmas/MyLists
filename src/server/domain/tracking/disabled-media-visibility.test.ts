@@ -10,7 +10,7 @@ import * as statsReads from "@/server/domain/stats/stats.reads";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
 import * as tasteSimilarityReads from "@/server/domain/social/taste-similarity.reads";
 import * as monthlyActivityReads from "@/server/domain/tracking/monthly-activity.reads";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import * as achievementReads from "@/server/domain/achievements/achievements.reads";
 
 

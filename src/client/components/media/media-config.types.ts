@@ -2,7 +2,8 @@ import {Tags, type LucideIcon} from "lucide-react";
 import type {ComponentType, ReactNode} from "react";
 import type {ExtractStatsByType} from "@/client/rpc/types";
 import type {MediaCommunityActivityStats} from "@/shared/types/user-media.types";
-import type {MediaFilterKeyFor} from "@/shared/media-definitions/definition.registry";
+import type {ReleaseCalendarItem} from "@/shared/types/release-calendar.types";
+import type {ContinueMediaType, MediaFilterKeyFor} from "@/shared/media-definitions/definition.registry";
 import type {ContinueConfig} from "@/client/components/continue/continue.utils";
 import type {AdvancedSearchFilterDefinition} from "@/client/components/search/advanced-search.types";
 import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/shared/utils/enums";
@@ -75,6 +76,12 @@ interface MediaFilterPresentation {
 }
 
 
+export interface MediaCustomTabExtraProps<T extends MediaType> {
+    disabled?: boolean;
+    userMedia: ExtractUserMediaByType<T>;
+}
+
+
 export interface MediaClientConfig<T extends MediaType> {
     mediaType: T;
     advancedSearch?: AdvancedSearchConfig;
@@ -83,13 +90,16 @@ export interface MediaClientConfig<T extends MediaType> {
     underTitle: ComponentType<MediaDetailsProps<T>>;
     upComingAlert?: ComponentType<MediaDetailsProps<T>>;
     extraSections?: ComponentType<MediaDetailsProps<T>>;
+    customTabExtra?: ComponentType<MediaCustomTabExtraProps<T>>;
     renderRedo?: (props: MediaRedoSlotProps) => ReactNode;
     mediaUserDetails: ComponentType<MediaUserDetailsProps<T>>;
     renderRating?: (props: MediaRatingSlotProps) => ReactNode;
     renderProgress: ((item: MediaProgressItem<T>) => ReactNode) | null;
+    formatReleaseLabel?: (item: ReleaseCalendarItem) => string;
+    getDisplayTitle?: (media: { name?: string }, userMedia: ExtractUserMediaByType<T>) => string | undefined;
     categories: Partial<Record<MediaCategory, MediaCategoryPresentation>>;
     metadataFilters: Readonly<Record<MediaFilterKeyFor<T>, MediaFilterPresentation>>;
-    continue: ContinueConfig<T> | (T extends typeof MediaType.MOVIES ? null : never);
+    continue: ContinueConfig<T> | ([T] extends [ContinueMediaType] ? never : null);
     communityActivity: {
         countLabel: string;
         extraLabel: string;

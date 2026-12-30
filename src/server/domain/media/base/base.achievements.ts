@@ -1,20 +1,20 @@
 import {Status} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
 import type {AnySQLiteColumn, AnySQLiteTable} from "drizzle-orm/sqlite-core";
-import type {AnyMediaPersistenceDefinition} from "@/server/media-definitions/media.definition";
+import type {AnyMediaPersistenceDefinition} from "@/server/domain/media/base/media.definition";
 import {and, asc, count, countDistinct, desc, eq, getTableName, notInArray, sql, type SQL} from "drizzle-orm";
 import type {AchievementCalculation, AchievementCalculationRow, AchievementEvaluationScope} from "@/server/domain/achievements/achievement-catalog";
 
 
 type NamedEntityTable = AnySQLiteTable & {
-    mediaId: AnySQLiteColumn<{ data: number }>;
     name: AnySQLiteColumn<{ data: string }>;
+    mediaId: AnySQLiteColumn<{ data: number }>;
 };
 
 type TopEntityCountOptions = {
-    entityTable: NamedEntityTable;
     distinct?: boolean;
     excludeStatuses?: Status[];
+    entityTable: NamedEntityTable;
     entityFilter?: { column: AnySQLiteColumn; value: boolean | number | string };
 };
 
@@ -138,18 +138,15 @@ export const createAchievementQueries = <T extends AnyMediaPersistenceDefinition
         };
     };
 
-    const topEntityCount = ({
-        entityTable,
-        distinct = false,
-        excludeStatuses,
-        entityFilter,
-    }: TopEntityCountOptions): AchievementCalculation => {
-        const entityTableSql = sql.raw(getTableName(entityTable));
+    const topEntityCount = ({ entityTable, distinct = false, excludeStatuses, entityFilter }: TopEntityCountOptions): AchievementCalculation => {
         const listTableSql = sql.raw(getTableName(listTable));
+        const entityTableSql = sql.raw(getTableName(entityTable));
         const rawCountSql = distinct ? sql.raw("COUNT(DISTINCT l.media_id)") : sql.raw("COUNT(l.media_id)");
+
         const statusCondition = excludeStatuses?.length
             ? notInArray(listTable.status, excludeStatuses)
             : eq(listTable.status, Status.COMPLETED);
+
         const rawStatusSql = excludeStatuses?.length
             ? sql`l.status NOT IN (${sql.join(excludeStatuses.map((status) => sql`${status}`), sql`, `)})`
             : sql`l.status = ${Status.COMPLETED}`;
@@ -157,9 +154,10 @@ export const createAchievementQueries = <T extends AnyMediaPersistenceDefinition
         const rawFilterValue = entityFilter
             ? (typeof entityFilter.value === "boolean" ? (entityFilter.value ? 1 : 0) : entityFilter.value)
             : undefined;
+
+        const entityCondition = entityFilter ? eq(entityFilter.column, entityFilter.value) : undefined;
         const rawEntityFilter = entityFilter ? sql`AND e.${sql.raw(entityFilter.column.name)} = ${rawFilterValue}` : sql``;
         const rawTargetFilter = entityFilter ? sql`AND target_e.${sql.raw(entityFilter.column.name)} = ${rawFilterValue}` : sql``;
-        const entityCondition = entityFilter ? eq(entityFilter.column, entityFilter.value) : undefined;
 
         return (userId, scope) => {
             if (userId !== undefined && scope?.mediaId !== undefined) {
@@ -182,11 +180,10 @@ export const createAchievementQueries = <T extends AnyMediaPersistenceDefinition
             const countCol = distinct ? countDistinct(listTable.mediaId) : count(listTable.mediaId);
             const base = getDbClient()
                 .select({
-                    userId: listTable.userId,
-                    label: entityTable.name,
                     count: countCol,
-                })
-                .from(listTable)
+                    label: entityTable.name,
+                    userId: listTable.userId,
+                }).from(listTable)
                 .innerJoin(entityTable, eq(listTable.mediaId, entityTable.mediaId))
                 .where(and(statusCondition, entityCondition, userFilter(userId, scope)))
                 .groupBy(listTable.userId, entityTable.name);

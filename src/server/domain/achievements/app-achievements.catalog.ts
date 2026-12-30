@@ -1,35 +1,18 @@
 import {getDbClient} from "@/server/database/async-storage";
-import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import type {BaseMediaTables} from "@/server/media-definitions/media.definition";
-import {booksServerDefinition} from "@/server/media-definitions/books.definition";
-import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {getMediaModule} from "@/server/domain/media/media.registries";
+import type {BaseMediaTables} from "@/server/domain/media/base/media.definition";
+import {booksServerDefinition} from "@/server/domain/media/books/books.definition";
+import {mangaServerDefinition} from "@/server/domain/media/manga/manga.definition";
+import {ALL_MEDIA_TYPES, REDO_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {memoizeEvaluation, summarizeLabeledRows} from "@/server/domain/media/base/base.achievements";
 import {AchievementCategory, MediaType, PrivacyType, SocialState, Status, UpdateType} from "@/shared/utils/enums";
 import {and, asc, count, countDistinct, desc, eq, gt, gte, inArray, lte, max, ne, notInArray, or, SQL, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementCatalog, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
 import {
-    collectionItems,
-    collectionLikes,
-    collections,
-    dailyMediadle,
-    dynamicLists,
-    featureRequests,
-    featureVotes,
-    followers,
-    games,
-    gamesList,
-    mediadleStats,
-    mediaTags,
-    movies,
-    user,
-    userMediaMonthlyActivity,
-    userMediadleProgress,
-    userMediaSettings,
-    userMediaUpdate,
-    whichCameFirstRounds,
-    whichCameFirstRuns,
+    collectionItems, collectionLikes, collections, dailyMediadle, dynamicLists, featureRequests, featureVotes, followers, games,
+    gamesList, mediadleStats, mediaTags, movies, user, userMediaMonthlyActivity, userMediadleProgress, userMediaSettings, userMediaUpdate,
+    whichCameFirstRounds, whichCameFirstRuns,
 } from "@/server/database/schema";
 
 
@@ -37,23 +20,8 @@ const VETERAN_MIN_UPDATES_PER_YEAR = 12;
 const GAMES_HLTB_SECRETS_MEMO_KEY = Symbol("gamesHltbSecrets");
 const ACTIVE_MEDIA_TYPES_MEMO_KEY = Symbol("userActiveMediaTypes");
 const USER_MEDIA_SETTINGS_MEMO_KEY = Symbol("userMediaSettingsSummary");
-const REDO_MEDIA_TYPES = ALL_MEDIA_TYPES.filter((mt) => Boolean(getServerMediaDefinition(mt).persistence.tables.listTable.redo));
 
 export const WCF_PHOTO_FINISH_MAX_DAYS = 180;
-
-
-const getMediaTitleExpr = (mediaTable: BaseMediaTables["mediaTable"], listTable: BaseMediaTables["listTable"]) => {
-    return listTable.customTitle
-        ? sql`COALESCE(NULLIF(trim(${listTable.customTitle}), ''), ${mediaTable.name})`
-        : sql`${mediaTable.name}`;
-};
-
-
-const getMediaReleaseDateExpr = (mediaTable: BaseMediaTables["mediaTable"], listTable: BaseMediaTables["listTable"]) => {
-    return listTable.customReleaseDate
-        ? sql`COALESCE(NULLIF(trim(${listTable.customReleaseDate}), ''), NULLIF(trim(${mediaTable.releaseDate}), ''))`
-        : sql`${mediaTable.releaseDate}`;
-};
 
 
 type ActiveMediaBranchFilter = (tables: BaseMediaTables) => SQL;
@@ -77,21 +45,21 @@ const buildActiveMediaBranch = (
     branchFilter?: ActiveMediaBranchFilter,
     excludeUserIds?: ReadonlySet<number>,
 ): SQL => {
-    const tables = getServerMediaDefinition(mediaType).persistence.tables;
+    const { tables, expressions } = getMediaModule(mediaType).definition.persistence;
 
     const { mediaTable, listTable } = tables;
     const userClause = buildUserExclusionClause(listTable.userId, userId, excludeUserIds);
 
     const extraClause = branchFilter ? branchFilter(tables) : sql``;
-    const redoExpr = listTable.redo ? sql`${listTable.redo}` : sql`0`;
+    const redoExpr = expressions.redoColumn ? sql`${expressions.redoColumn}` : sql`0`;
     const mediaClause = mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${mediaId}` : sql``;
 
     return sql`
         SELECT ${listTable.userId} AS user_id,
                ${mediaType} AS media_type,
                ${listTable.mediaId} AS media_id,
-               ${getMediaTitleExpr(mediaTable, listTable)} AS title,
-               ${getMediaReleaseDateExpr(mediaTable, listTable)} AS release_date,
+               ${expressions.nonBlankListTitle} AS title,
+               ${expressions.nonBlankListReleaseDate} AS release_date,
                ${listTable.status} AS status,
                ${listTable.rating} AS rating,
                ${listTable.favorite} AS favorite,
@@ -297,9 +265,9 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
         if (mediaTypes.length === 0) return [];
 
         const branches = mediaTypes.map((mt) => {
-            const { mediaTable, listTable } = getServerMediaDefinition(mt).persistence.tables;
+            const { tables: { mediaTable, listTable }, expressions } = getMediaModule(mt).definition.persistence;
 
-            const releaseDateExpr = getMediaReleaseDateExpr(mediaTable, listTable);
+            const releaseDateExpr = expressions.nonBlankListReleaseDate;
             const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
 
             return sql`
@@ -1071,18 +1039,19 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                 `;
             }
 
-            const { mediaTable, listTable } = getServerMediaDefinition(mt).persistence.tables;
+            const { tables: { mediaTable, listTable }, expressions } = getMediaModule(mt).definition.persistence;
 
-            const titleExpr = getMediaTitleExpr(mediaTable, listTable);
+            const redoColumn = expressions.redoColumn!;
+            const titleExpr = expressions.nonBlankListTitle;
             const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
             const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
             return sql`
                 SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${titleExpr} AS title,
-                       ${listTable.redo} AS max_redo, ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
+                       ${redoColumn} AS max_redo, ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
                 FROM ${listTable}
                 INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}
-                WHERE ${listTable.redo} >= 3 ${userClause} ${mediaClause}
+                WHERE ${redoColumn} >= 3 ${userClause} ${mediaClause}
             `;
         });
 
@@ -1154,12 +1123,12 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
             }
 
             if (mt === MediaType.BOOKS) {
-                const { mediaTable, listTable } = booksServerDefinition.persistence.tables;
+                const { tables: { mediaTable, listTable }, expressions } = booksServerDefinition.persistence;
                 const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
                 return sql`
-                    SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${getMediaTitleExpr(mediaTable, listTable)} AS title,
+                    SELECT ${listTable.userId} AS user_id, ${mt} AS media_type, ${expressions.nonBlankListTitle} AS title,
                            ${listTable.addedAt} AS added_at, ${listTable.lastUpdated} AS last_updated
                     FROM ${listTable}
                     INNER JOIN ${mediaTable} ON ${mediaTable.id} = ${listTable.mediaId}

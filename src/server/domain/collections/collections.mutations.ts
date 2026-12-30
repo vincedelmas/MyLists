@@ -1,19 +1,19 @@
 import {uniqueBy} from "@/shared/utils/arrays-objects";
-import * as collectionReads from "@/server/domain/collections/collections.reads";
 import {toItemKey} from "@/shared/utils/media/item-key";
 import {and, count, eq, inArray, sql} from "drizzle-orm";
 import {MediaType, PrivacyType} from "@/shared/utils/enums";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import type {CollectionItemInput} from "@/shared/types/collections.types";
 import {createCollectionSchema} from "@/shared/schemas/collections.schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
+import * as collectionReads from "@/server/domain/collections/collections.reads";
 import {collectionItems, collectionLikes, collections} from "@/server/database/schema";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import {type Actor, type CollectionAction, collectionPolicy, decideCollection} from "@/server/authorization";
 
 
 const assertMediaExists = (mediaType: MediaType, mediaIds: number[]) => {
-    const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { mediaTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     const result = getDbClient()
         .select({ count: count() })

@@ -28,9 +28,9 @@ type TvMatcherTarget = {
 
 export const createTvMatcher = (
     targetMediaType: TvMediaType | "tv",
-    tvModules: Record<TvMediaType, TvMatcherTarget>,
+    tvModules: Partial<Record<TvMediaType, TvMatcherTarget>>,
     tvProvider: Pick<TmdbTvProvider, "search" | "findTvByImdbId" | "classifyTvByApiId">,
-    ingestions: Record<TvMediaType, MediaIngestionService>,
+    ingestions: Partial<Record<TvMediaType, MediaIngestionService>>,
 ): MediaMatcher => {
     const targetTypes: readonly TvMediaType[] = targetMediaType === "tv"
         ? [MediaType.SERIES, MediaType.ANIME]
@@ -42,7 +42,7 @@ export const createTvMatcher = (
         for (const mediaType of targetTypes) {
             const group = matches.filter(match => match.mediaType === mediaType);
             if (group.length > 0) {
-                outcomes.push(...writeTvMatches(tvModules[mediaType], userId, group, mediaType));
+                outcomes.push(...writeTvMatches(tvModules[mediaType]!, userId, group, mediaType));
             }
         }
         return outcomes;
@@ -58,7 +58,7 @@ export const createTvMatcher = (
             const uniqueIds = [...new Set(apiIdCandidates.map(item => item.externalApiId!))];
             const rowsByType = targetTypes.map(mediaType => [
                 mediaType,
-                new Map(tvModules[mediaType].reads.findByApiIds(uniqueIds).map(row => [String(row.apiId), row.id])),
+                new Map(tvModules[mediaType]!.reads.findByApiIds(uniqueIds).map(row => [String(row.apiId), row.id])),
             ] as const);
 
             const next: ImportItemsSelect[] = [];
@@ -83,7 +83,7 @@ export const createTvMatcher = (
             const byName = new Map<string, { id: number; releaseDate: string | null; mediaType: TvMediaType }[]>();
 
             for (const mediaType of targetTypes) {
-                for (const row of tvModules[mediaType].reads.findByNames(uniqueNames)) {
+                for (const row of tvModules[mediaType]!.reads.findByNames(uniqueNames)) {
                     const key = row.name.trim().toLowerCase();
                     const list = byName.get(key) ?? [];
                     list.push({ id: row.id, releaseDate: row.releaseDate, mediaType });
@@ -115,7 +115,7 @@ export const createTvMatcher = (
             const mediaType = targetMediaType === "tv"
                 ? await tvProvider.classifyTvByApiId(item.externalApiId)
                 : targetMediaType;
-            return { mediaType, mediaId: await ingestions[mediaType].storeFromExternal(item.externalApiId, false, true) };
+            return { mediaType, mediaId: await ingestions[mediaType]!.storeFromExternal(item.externalApiId, false, true) };
         }
 
         const imdbId: string | undefined = item.payload.imdbId;
@@ -125,7 +125,7 @@ export const createTvMatcher = (
             if (matches.length > 1) return { statusReason: `Multiple TMDB ${label} found for IMDb ID ${imdbId}` };
 
             const { id, mediaType } = matches[0];
-            return { mediaType, mediaId: await ingestions[mediaType].storeFromExternal(id, true, true) };
+            return { mediaType, mediaId: await ingestions[mediaType]!.storeFromExternal(id, true, true) };
         }
 
         if (!item.name) return { statusReason: "TV API match not found" };
@@ -142,13 +142,13 @@ export const createTvMatcher = (
         if (candidates.length > 1) return { statusReason: "TV API match is ambiguous" };
 
         const mediaType = candidates[0].itemType as TvMediaType;
-        return { mediaType, mediaId: await ingestions[mediaType].storeFromExternal(candidates[0].id, true, true) };
+        return { mediaType, mediaId: await ingestions[mediaType]!.storeFromExternal(candidates[0].id, true, true) };
     };
 
     return {
         writeMatched(userId, match, resolvedMediaType) {
             const tvType = (resolvedMediaType ?? (targetMediaType === "tv" ? MediaType.SERIES : targetMediaType)) as TvMediaType;
-            const [outcome] = writeTvMatches(tvModules[tvType], userId, [match], tvType);
+            const [outcome] = writeTvMatches(tvModules[tvType]!, userId, [match], tvType);
             return outcome;
         },
 

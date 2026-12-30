@@ -15,7 +15,6 @@ const COMMON_IMPORT_OMIT = {
 
 
 type CommonImportOmitKey = keyof typeof COMMON_IMPORT_OMIT;
-type TvExportOmitKey = "redo" | "total" | "rating" | "currentSeason" | "currentEpisode";
 
 export type MyListsImportItemBase = z.infer<typeof myListsImportBaseItemSchema> & {
     mediaType: ImportMediaType;
@@ -62,24 +61,21 @@ export const refineImportIdentity = (expectedProvider: ApiProviderType) => {
     };
 };
 
-const TV_EXPORT_OMIT_KEYS = new Set<string>(["redo", "total", "rating", "currentSeason", "currentEpisode"]);
-
 export const formatMyListsExportItems = <TRow extends { externalApiId: string | number }>(
     rows: TRow[],
     mediaType: MediaType,
     extApiSource: ApiProviderType,
+    extraOmitKeys?: readonly string[],
 ) => {
-    const isTv = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
+    const omitKeys = extraOmitKeys?.length ? new Set(extraOmitKeys) : null;
 
     return rows.map((row) => {
         const cleaned = Object.fromEntries(
-            Object.entries(row).filter(([key]) => !Object.hasOwn(COMMON_IMPORT_OMIT, key) && (!isTv || !TV_EXPORT_OMIT_KEYS.has(key))),
+            Object.entries(row).filter(([key]) => !Object.hasOwn(COMMON_IMPORT_OMIT, key) && !omitKeys?.has(key)),
         );
         const base = { mediaType, externalApiSource: extApiSource, externalApiId: String(row.externalApiId) };
 
-        return isTv
-            ? { ...(cleaned as Omit<TRow, CommonImportOmitKey | TvExportOmitKey | "externalApiId">), ...base }
-            : { ...(cleaned as Omit<TRow, CommonImportOmitKey | "externalApiId">), ...base };
+        return { ...(cleaned as Omit<TRow, CommonImportOmitKey | "externalApiId">), ...base };
     });
 };
 

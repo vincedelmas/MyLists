@@ -1,7 +1,7 @@
 import {eq} from "drizzle-orm";
 import * as schema from "@/server/database/schema";
 import {beforeEach, describe, expect, it, vi} from "bun:test";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {createGamesReads} from "@/server/domain/media/games/games.reads";
 import {createGamesMutations} from "@/server/domain/media/games/games.mutations";

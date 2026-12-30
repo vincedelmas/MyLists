@@ -6,7 +6,7 @@ import {Status, UpdateType} from "@/shared/utils/enums";
 import {createTvReads, type TvReads} from "./tv.reads";
 import {createTvMutations, type TvMutations} from "./tv.mutations";
 import {writeTvMatches} from "./tv.matcher";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
 import {withTransaction} from "@/server/database/async-storage";
 import {parseMyListsJson} from "@/server/domain/imports/mylists.parser";

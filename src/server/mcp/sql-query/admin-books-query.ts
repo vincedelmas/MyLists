@@ -1,7 +1,7 @@
 import type Database from "bun:sqlite";
 import * as queryService from "@/server/mcp/sql-query/query.service";
 import {buildSqliteSnapshot} from "@/server/mcp/sql-query/query-snapshot";
-import {booksDefinition} from "@/shared/media-definitions/books.definition";
+import {BOOK_GENRES, BOOK_MAX_GENRES} from "@/shared/media-definitions/books.definition";
 
 
 const adminBooksSnapshotTables = {
@@ -63,7 +63,7 @@ export const ADMIN_BOOKS_QUERY_SCHEMA = [
     ),
     "books.image_cover = 'default.jpg' means the book has no cover yet.",
     "book_curation_suggestion.kind is 'book_merge' | 'author_merge'; status is 'pending' | 'dismissed'; payload is JSON (use json_extract(payload, '$.targetBookId') etc.).",
-    `Allowed book genres (max ${booksDefinition.maxGenres} per book): ${booksDefinition.genres.join(", ")}.`,
+    `Allowed book genres (max ${BOOK_MAX_GENRES} per book): ${BOOK_GENRES.join(", ")}.`,
 ].join("\n");
 
 

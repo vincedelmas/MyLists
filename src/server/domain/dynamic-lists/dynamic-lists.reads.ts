@@ -10,7 +10,7 @@ import {createDynamicListSources} from "./dynamic-list-sources";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
 import {getMediaListSelection} from "@/server/domain/media/base/media-list.reads";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {ALL_MEDIA_TYPES, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
 import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.reads";
@@ -216,7 +216,7 @@ export const getResults = (userId: number, spec: DynamicListSpec, options: Dynam
     const listItems = new Map<string, DynamicListItem>();
 
     for (const mediaType of new Set(rows.map(row => row.mediaType))) {
-        const definition = getServerMediaDefinition(mediaType);
+        const definition = getMediaModule(mediaType).definition;
         const { listTable, mediaTable } = definition.persistence.tables;
 
         const mediaIds = rows.filter(row => row.mediaType === mediaType).map(row => row.mediaId);
@@ -234,7 +234,7 @@ export const getResults = (userId: number, spec: DynamicListSpec, options: Dynam
                 ...item,
                 mediaType,
                 imageCover: getImageUrl(definition.identity.coverDirectory, customCover ?? item.imageCover),
-            } as DynamicListItem);
+            } as unknown as DynamicListItem);
         }
     }
 
@@ -301,7 +301,7 @@ export const getSummaries = (userId: number, views: { id: number; spec: DynamicL
 
             for (const { viewId, ...cover } of covers) {
                 summaries.get(viewId)!.covers.push({
-                    ...cover, imageCover: getImageUrl(getServerMediaDefinition(cover.mediaType).identity.coverDirectory, cover.imageCover),
+                    ...cover, imageCover: getImageUrl(getMediaModule(cover.mediaType).definition.identity.coverDirectory, cover.imageCover),
                 });
             }
         }
@@ -332,7 +332,7 @@ export const getEditorFilterOptions = (userId: number, selectedTypes: DynamicLis
         allUserTags: true,
         includeActivityYears: true,
         sources: mediaTypes.map(mediaType => {
-            const definition = getServerMediaDefinition(mediaType).persistence;
+            const definition = getMediaModule(mediaType).definition.persistence;
             const { listTable } = definition.tables;
             return {
                 mediaType,

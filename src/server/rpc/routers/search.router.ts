@@ -4,13 +4,12 @@ import {navbarSearchSchema} from "@/shared/schemas/search.schema";
 import {getCacheManager} from "@/server/core/cache/cache-manager";
 import * as accountReads from "@/server/domain/account/account.reads";
 import * as profileReads from "@/server/domain/profile/profile.reads";
-import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import type {ProviderSearchResults} from "@/shared/types/provider.types";
 import * as commandPaletteReads from "@/server/domain/search/command-palette.reads";
+import {enrichSearchResultsWithMembership} from "@/server/domain/search/media-search";
+import {getMediaModule, getMediaModuleForProvider} from "@/server/domain/media/media.registries";
 import {authedProcedure, mediaPublicProcedure, publicProcedure} from "@/server/rpc/procedures";
 import {IGDB_ADVANCED_SEARCH_OPTIONS_CACHE_KEY, ONE_DAY_CACHE_TTL_MS} from "@/server/core/cache/cache-keys";
-import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/server/domain/search/media-search";
 
 
 export const searchRouter = {
@@ -51,22 +50,7 @@ export const searchRouter = {
                 throw errors.AUTH_REQUIRED({ message: "Log-in or register to search for media." });
             }
 
-            let searchResults: ProviderSearchResults;
-
-            switch (apiProvider) {
-                case ApiProviderType.TMDB:
-                    searchResults = await getMediaModule(MediaType.SERIES).getExternalProvider().search(query, page, advancedFilters);
-                    break;
-                case ApiProviderType.IGDB:
-                    searchResults = await getMediaModule(MediaType.GAMES).getExternalProvider().search(query, page, advancedFilters);
-                    break;
-                case ApiProviderType.MANGA:
-                    searchResults = await getMediaModule(MediaType.MANGA).getExternalProvider().search(query, page);
-                    break;
-                case ApiProviderType.BOOKS:
-                    searchResults = await searchBooksWithLocalFallback(query, page, advancedFilters);
-                    break;
-            }
+            const searchResults = await getMediaModuleForProvider(apiProvider).searchCatalog(query, page, advancedFilters);
 
             return {
                 ...searchResults,

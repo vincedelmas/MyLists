@@ -7,6 +7,7 @@ import {capitalize} from "@/shared/utils/formatting/text";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {MainThemeIcon} from "@/client/components/general/MainIcons";
 import {orpc} from "@/client/rpc/client";
+import {supportsContinue} from "@/shared/media-definitions/definition.registry";
 import {SharedLinkIcon} from "@/client/components/lists/ShareListDialog";
 import {NavigationArrow, navigationCardClassName} from "@/client/components/general/NavigationArrow";
 import {Card, CardAction, CardDescription, CardHeader, CardTitle} from "@/client/components/ui/card";
@@ -62,7 +63,7 @@ export const TrackingListsSection = ({ isOwner = false, username, mediaType, pre
                         <Link
                             aria-label="Continue list"
                             to="/lists/continue/$username" params={{ username }}
-                            search={{ activeTab: mediaType === MediaType.MOVIES ? undefined : mediaType }}
+                            search={{ activeTab: mediaType && supportsContinue(mediaType) ? mediaType : undefined }}
                             className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                         <CardHeader className="pointer-events-none">

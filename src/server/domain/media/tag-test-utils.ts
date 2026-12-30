@@ -2,7 +2,7 @@ import {and, eq} from "drizzle-orm";
 import type {MediaType} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
 import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 type TagSeed = {
@@ -13,7 +13,7 @@ type TagSeed = {
 
 
 export const seedMediaTags = (db: SQLiteBunDatabase, mediaType: MediaType, rows: TagSeed | TagSeed[]) => {
-    const { listTable, tagTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { listTable, tagTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     for (const { name, userId, mediaId } of Array.isArray(rows) ? rows : [rows]) {
         const tag = db

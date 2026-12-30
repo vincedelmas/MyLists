@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {MediaCategory, MediaType} from "@/shared/utils/enums";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MEDIA_CATALOG_SORT_KEYS} from "@/shared/media-definitions/base/media-sorting";
 import {mediaBrowseFiltersBaseSchema, safeBrowseSearch} from "@/shared/schemas/media-filters.schema";
 import {isMediaType, mediaTypeMediaIdSchema, simpleSearchSchema} from "@/shared/schemas/common.schema";
@@ -23,14 +23,14 @@ const createEditBranch = <T extends MediaType>(mediaType: T) => mediaTypeMediaId
     payload: getMediaDefinition(mediaType).metadataSchema,
 });
 
-export const editMediaDetailsSchema = z.discriminatedUnion("mediaType", [
-    createEditBranch(MediaType.SERIES),
-    createEditBranch(MediaType.ANIME),
-    createEditBranch(MediaType.MOVIES),
-    createEditBranch(MediaType.GAMES),
-    createEditBranch(MediaType.BOOKS),
-    createEditBranch(MediaType.MANGA),
-]);
+type EditMediaBranch<T extends MediaType = MediaType> = T extends MediaType
+    ? ReturnType<typeof createEditBranch<T>>
+    : never;
+
+export const editMediaDetailsSchema = z.discriminatedUnion(
+    "mediaType",
+    ALL_MEDIA_TYPES.map(createEditBranch) as [EditMediaBranch, ...EditMediaBranch[]],
+);
 
 
 export const mediaCategoryDetailsSchema = z.object({

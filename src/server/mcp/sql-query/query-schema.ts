@@ -39,6 +39,8 @@ const entryColumns = {
 };
 
 
+export type QuerySnapshotEntryColumn = keyof typeof querySnapshotTables.entries.columns;
+
 export const querySnapshotTables = {
     profiles: {
         key: "profile_id",

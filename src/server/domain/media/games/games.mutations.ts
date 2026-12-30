@@ -6,7 +6,7 @@ import type {LogPayload} from "@/server/types/user-updates.types";
 import type {GamesReads} from "@/server/domain/media/games/games.reads";
 import {AchievementsPayload, PlaytimePayload, StatusPayload} from "@/shared/types/user-media.types";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms} from "@/server/database/schema";
-import {gamesServerDefinition, GamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {gamesServerDefinition, GamesServerDefinition} from "@/server/domain/media/games/games.definition";
 import {Game, GamesList, UpdateGameWithDetails, UpsertGameWithDetails} from "@/server/domain/media/games/games.types";
 import {
     createMediaMutations,

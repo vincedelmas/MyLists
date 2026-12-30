@@ -8,7 +8,7 @@ import {ReleaseCalendarItem} from "@/shared/types/release-calendar.types";
 import {createMediaReads} from "@/server/domain/media/base/media.reads";
 import type {ReleaseCalendarRange} from "@/shared/schemas/release-calendar.schema";
 import {TvType} from "@/server/domain/media/tv/tv.types";
-import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {and, asc, eq, getTableColumns, gte, inArray, isNotNull, lte, notInArray, or, sql} from "drizzle-orm";
 import {mediaRelationArray, namedRelationArray} from "@/server/domain/media/base/media-relations.reads";
 

@@ -6,7 +6,6 @@ import {ActivityKind, MediaType} from "@/shared/utils/enums";
 import {resolvePagination} from "@/server/database/pagination";
 import {getActivityMonthRange} from "@/shared/utils/media/activity";
 import {fillMonthlyActivityTimeline} from "@/server/domain/tracking/activity-timeline";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import {user, userMediaMonthlyActivity, userMediaSettings} from "@/server/database/schema";
 import {getMediaModule, resolveMonthlyActivityMedia} from "@/server/domain/media/media.registries";
 import {getMediaDefinition, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
@@ -84,7 +83,7 @@ const getFilteredActivityConditions = (userId: number, filters: PaginatedMonthly
 
     const mediaTypes = filters.mediaType ? [filters.mediaType] : Object.values(MediaType);
     const perTypeMatches = mediaTypes.map((mediaType) => {
-        const definition = getServerMediaDefinition(mediaType).persistence;
+        const definition = getMediaModule(mediaType).definition.persistence;
         const { mediaTable, listTable } = definition.tables;
         const mediaConditions = [
             ...getMediaCommonFilterConditions(definition, filters, userId),
@@ -140,21 +139,9 @@ const getActivitySort = (sort: ActivitySort, grouped = false): { value: SQL; dir
 
     if (sort === "title_asc" || sort === "title_desc") {
         const names = Object.values(MediaType).map(mediaType => {
-            const { mediaTable, listTable } = getServerMediaDefinition(mediaType).persistence.tables;
-
-            const mediaNameSubquery = sql`(SELECT ${mediaTable.name}
-                FROM ${mediaTable}
-                WHERE ${mediaTable.id} = ${userMediaMonthlyActivity.mediaId})`;
-
-            return listTable.customTitle
-                ? sql`WHEN ${mediaType}
-                    THEN COALESCE((SELECT ${listTable.customTitle}
-                        FROM ${listTable}
-                        WHERE ${listTable.userId} = ${userMediaMonthlyActivity.userId}
-                            AND ${listTable.mediaId} = ${userMediaMonthlyActivity.mediaId}),
-                        ${mediaNameSubquery}) COLLATE NOCASE`
-                : sql`WHEN ${mediaType}
-                    THEN ${mediaNameSubquery} COLLATE NOCASE`;
+            const { expressions } = getMediaModule(mediaType).definition.persistence;
+            return sql`WHEN ${mediaType}
+                THEN ${expressions.activityTitleSubquery(userMediaMonthlyActivity.userId, userMediaMonthlyActivity.mediaId)} COLLATE NOCASE`;
         });
 
         value = sql`CASE ${userMediaMonthlyActivity.mediaType} ${sql.join(names, sql` `)} END COLLATE NOCASE`;
@@ -173,10 +160,9 @@ const getActivitySort = (sort: ActivitySort, grouped = false): { value: SQL; dir
                 perUnit = sql`1`;
             }
             else {
-                const { mediaTable } = getServerMediaDefinition(mediaType).persistence.tables;
-                const duration = getTableColumns(mediaTable).duration;
+                const { tables: { mediaTable }, expressions } = getMediaModule(mediaType).definition.persistence;
 
-                perUnit = sql`COALESCE((SELECT ${duration}
+                perUnit = sql`COALESCE((SELECT ${expressions.durationColumn!}
                     FROM ${mediaTable}
                     WHERE ${mediaTable.id} = ${userMediaMonthlyActivity.mediaId}), ${timing.fallbackMinutes})`;
             }
@@ -582,7 +568,7 @@ export const getMonthlyActivityFilterOptions = (userId: number, filters: Monthly
         includeActivityYears: false,
         sources: mediaTypes.map(mediaType => ({
             mediaType,
-            definition: getServerMediaDefinition(mediaType).persistence,
+            definition: getMediaModule(mediaType).definition.persistence,
             mediaIds: getActivityMediaIdsSql(userId, scope, mediaType),
         })),
     });
@@ -595,7 +581,7 @@ export const searchMonthlyActivityFilters = (userId: number, filters: MonthlyAct
     }
 
     const range = getActivityMonthRange(filters.year, filters.month, filters.view);
-    const definition = getServerMediaDefinition(filters.mediaType).persistence;
+    const definition = getMediaModule(filters.mediaType).definition.persistence;
     const mediaIds = getActivityMediaIdsSql(userId, { ...range, hiddenOnly: filters.hiddenOnly }, filters.mediaType);
 
     return searchMediaMetadataFilterOptions(definition, { mediaIds, userId }, filters.field as MediaMetadataFilterKey, filters.query);

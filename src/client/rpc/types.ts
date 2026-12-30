@@ -1,18 +1,9 @@
 import type {AppRouter} from "@/server/rpc/router";
 import type {InferRouterOutputs} from "@orpc/server";
-import type {MediaType, TvMediaType} from "@/shared/utils/enums";
+import type {MediaType} from "@/shared/utils/enums";
 
 
 export type RouterOutputs = InferRouterOutputs<AppRouter>;
-
-
-type ExtractEntryByMediaType<U, T extends MediaType> =
-    T extends typeof MediaType.GAMES ? Extract<U, { playtime: unknown }> :
-        T extends TvMediaType ? Extract<U, { currentSeason: unknown }> :
-            T extends typeof MediaType.BOOKS ? Extract<U, { actualPage: unknown }> :
-                T extends typeof MediaType.MANGA ? Extract<U, { currentChapter: unknown }> :
-                    T extends typeof MediaType.MOVIES ? Exclude<U, { playtime: unknown } | { currentSeason: unknown } | { actualPage: unknown } | { currentChapter: unknown }> :
-                        never;
 
 
 // --- Inferred RPC Output Types --------------------------------------------------------
@@ -21,6 +12,12 @@ type HofOutput = RouterOutputs["stats"]["getHallOfFame"];
 type MediaListOutput = RouterOutputs["lists"]["getMediaList"];
 type MediaDetailsOutput = RouterOutputs["media"]["getDetails"];
 type ProfileSummaryOutput = RouterOutputs["profile"]["getSummary"];
+type MediaListMap = {
+    [T in MediaType]: Extract<MediaListOutput, { mediaType: T }>;
+};
+type MediaDetailsMap = {
+    [T in MediaType]: Extract<MediaDetailsOutput, { mediaType: T }>;
+};
 
 export type HistoryOptionsType = RouterOutputs["userMedia"]["getHistory"];
 export type ProfileHeaderOptionsType = RouterOutputs["profile"]["getHeader"];
@@ -36,31 +33,23 @@ export type TasteMatch = NonNullable<RouterOutputs["social"]["getTasteMatches"][
 
 // --- User Media Details Types ---------------------------------------------------------
 export type UserMedia = NonNullable<MediaDetailsOutput["userMedia"]>;
-export type ExtractUserMediaByType<T extends MediaType> = ExtractEntryByMediaType<UserMedia, T>;
+export type ExtractUserMediaByType<T extends MediaType> = NonNullable<MediaDetailsMap[T]["userMedia"]>;
 
 
 // --- Media Details Types --------------------------------------------------------------
 export type MediaDetails = MediaDetailsOutput["media"];
 export type MediaFollowsDetails = MediaDetailsOutput["followsData"];
-export type ExtractMediaDetailsByType<T extends MediaType> =
-    T extends typeof MediaType.GAMES ? Extract<MediaDetails, { gameEngine: unknown }> :
-        T extends TvMediaType ? Extract<MediaDetails, { totalEpisodes: unknown }> :
-            T extends typeof MediaType.BOOKS ? Extract<MediaDetails, { pages: unknown }> :
-                T extends typeof MediaType.MANGA ? Extract<MediaDetails, { chapters: unknown }> :
-                    T extends typeof MediaType.MOVIES ? Extract<MediaDetails, { tagline: unknown }> :
-                        never;
+export type ExtractMediaDetailsByType<T extends MediaType> = MediaDetailsMap[T]["media"];
 
 
 // --- Follows List Types ---------------------------------------------------------------
-type FollowUserMedia = FollowData["userMedia"];
-type FollowData = MediaDetailsOutput["followsData"][number];
-export type ExtractFollowByType<T extends MediaType> = FollowData & { userMedia: ExtractEntryByMediaType<FollowUserMedia, T> };
+export type ExtractFollowByType<T extends MediaType> = MediaDetailsMap[T]["followsData"][number];
 
 
 // --- Media List Types -----------------------------------------------------------------
 export type ListPagination = MediaListOutput["results"]["pagination"];
 export type UserMediaItem = MediaListOutput["results"]["items"][number];
-export type ExtractListByType<T extends MediaType> = ExtractEntryByMediaType<UserMediaItem, T>;
+export type ExtractListByType<T extends MediaType> = MediaListMap[T]["results"]["items"][number];
 
 
 // --- Profile Types --------------------------------------------------------------------

@@ -10,7 +10,7 @@ import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import {saveImageFromUrl, saveUploadedImage} from "@/server/core/images/image-saver";
 import type {MediaReads} from "@/server/domain/media/base/media.reads";
-import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
 import {UpdateHandlerFn, UpdateUserMediaDetails, UserMediaWithTags} from "@/shared/types/user-media.types";
 import {createMediaEditPayloadSchema, type EditMediaDetailsPayloadByType} from "@/shared/schemas/media-details.schema";

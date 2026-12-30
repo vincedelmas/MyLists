@@ -1,29 +1,6 @@
 import {MediaType} from "@/shared/utils/enums";
 import {getMediaModule} from "@/server/domain/media/media.registries";
-import type {AdvancedSearchFilters} from "@/shared/schemas/search.schema";
-import type {ProviderSearchResult, ProviderSearchResults} from "@/shared/types/provider.types";
-
-
-export const searchBooksWithLocalFallback = async (
-    query: string,
-    page: number,
-    advancedFilters?: AdvancedSearchFilters,
-): Promise<ProviderSearchResults> => {
-    const booksModule = getMediaModule(MediaType.BOOKS);
-    const booksProvider = booksModule.getExternalProvider();
-    if (advancedFilters || page !== 1) {
-        return booksProvider.search(query, page, advancedFilters);
-    }
-
-    const dbResults = booksModule.reads.searchByName(query);
-    const apiResults = await booksProvider.search(query, page, advancedFilters);
-
-    const dbApiIds = new Set(dbResults.map((result) => String(result.id)));
-    return {
-        hasNextPage: apiResults.hasNextPage,
-        data: [...dbResults, ...apiResults.data.filter((result) => !dbApiIds.has(String(result.id)))],
-    };
-};
+import type {ProviderSearchResult} from "@/shared/types/provider.types";
 
 
 export const enrichSearchResultsWithMembership = (userId: number, items: ProviderSearchResult[]) => {

@@ -5,9 +5,9 @@ import type {MoviesReads} from "@/server/domain/media/movies/movies.reads";
 import {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
 import {UpsertMovieWithDetails} from "@/server/domain/media/movies/movies.types";
 import type {MoviesMutations} from "@/server/domain/media/movies/movies.mutations";
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
+import {moviesServerDefinition} from "@/server/domain/media/movies/movies.definition";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {TmdbMediaIdentities, tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 
 

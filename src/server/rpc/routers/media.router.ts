@@ -5,9 +5,9 @@ import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {hasRequiredRole, toActor} from "@/server/authorization";
 import {getCacheManager} from "@/server/core/cache/cache-manager";
 import * as accountReads from "@/server/domain/account/account.reads";
-import {getMediaModule} from "@/server/domain/media/media.registries";
+import {getMediaModule, type MediaModuleByType} from "@/server/domain/media/media.registries";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
-import {isManualBookId} from "@/server/media-definitions/books.definition";
+import {getMediaDefinition, TREND_MEDIA_TYPES, type TrendMediaType} from "@/shared/media-definitions/definition.registry";
 import {ONE_DAY_CACHE_TTL_MS, TRENDS_CACHE_KEY} from "@/server/core/cache/cache-keys";
 import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
@@ -26,12 +26,21 @@ import {
 } from "@/server/rpc/procedures";
 
 
+type MediaDetailsOutput = {
+    [T in MediaType]: Omit<ReturnType<MediaModuleByType[T]["reads"]["getMediaAndUserDetails"]>, "mediaType"> & {
+        mediaType: T;
+    };
+}[MediaType];
+
+
+type TrendsItem = Awaited<ReturnType<ReturnType<MediaModuleByType[TrendMediaType]["getExternalProvider"]>["getTrends"]>>[number];
+
+
 export const mediaRouter = {
     getDetails: mediaPublicProcedure
         .input(mediaTypeMediaIdSchema)
         .handler(({ input: { mediaType, mediaId }, context: { currentUser } }) => {
-            const { media, userMedia, followsData, similarMedia } = getMediaModule(mediaType).reads.getMediaAndUserDetails(currentUser?.id, mediaId);
-            return { media, userMedia, followsData, similarMedia };
+            return getMediaModule(mediaType).reads.getMediaAndUserDetails(currentUser?.id, mediaId) as MediaDetailsOutput;
         }),
 
     getCommunityActivity: publicAuthProcedure
@@ -60,8 +69,8 @@ export const mediaRouter = {
             const ingestionService = mediaModule.getIngestionService();
             const isManagerOrAbove = hasRequiredRole(toActor(currentUser), RoleType.MANAGER);
 
-            if (!isManagerOrAbove && mediaType === MediaType.BOOKS) {
-                throw errors.BAD_REQUEST({ message: "Unauthorized to refresh book metadata." });
+            if (!isManagerOrAbove && getMediaDefinition(mediaType).refresh?.managerOnly) {
+                throw errors.BAD_REQUEST({ message: `Unauthorized to refresh ${getMediaDefinition(mediaType).terminology.entry.singular} metadata.` });
             }
 
             const media = mediaModule.reads.findById(mediaId);
@@ -69,8 +78,9 @@ export const mediaRouter = {
                 throw errors.BAD_REQUEST({ message: "Media not found, cannot refresh metadata." });
             }
 
-            if (mediaType === MediaType.BOOKS && isManualBookId(media.apiId)) {
-                throw errors.BAD_REQUEST({ message: "Manually added books do not have Google Books metadata to refresh." });
+            const refreshBlockReason = mediaModule.definition.policy.canRefresh?.(media as never);
+            if (refreshBlockReason) {
+                throw errors.BAD_REQUEST({ message: refreshBlockReason });
             }
 
             if (!isManagerOrAbove && media.lastApiUpdate) {
@@ -144,13 +154,14 @@ export const mediaRouter = {
         return getCacheManager().wrap(
             TRENDS_CACHE_KEY,
             async () => {
-                const [gamesTrends, seriesTrends, moviesTrends] = await Promise.all([
-                    getMediaModule(MediaType.GAMES).getExternalProvider().getTrends(),
-                    getMediaModule(MediaType.SERIES).getExternalProvider().getTrends(),
-                    getMediaModule(MediaType.MOVIES).getExternalProvider().getTrends(),
-                ]);
+                const entries = await Promise.all(
+                    TREND_MEDIA_TYPES.map(async (mediaType) => [
+                        mediaType,
+                        await getMediaModule(mediaType).getExternalProvider().getTrends(),
+                    ] as const),
+                );
 
-                return { gamesTrends, seriesTrends, moviesTrends };
+                return Object.fromEntries(entries) as Record<TrendMediaType, TrendsItem[]>;
             },
             { ttl: ONE_DAY_CACHE_TTL_MS },
         );

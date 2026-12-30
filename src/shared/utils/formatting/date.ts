@@ -1,4 +1,4 @@
-import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
+import {DEFAULT_DASH_FALLBACK, MIN_ACTIVITY_DATE} from "@/shared/utils/constants";
 
 
 interface DateInputValueOptions {
@@ -298,6 +298,14 @@ function readCalendarDate(input: string) {
 
     return { day, epochDay: Math.floor(utcMs / MS_PER_DAY), month, utcMs, year };
 }
+
+
+export const isValidActivityDate = (value: string) => {
+    const date = toDateInputValue(value, { timeZone: "utc" });
+    const today = toDateInputValue(new Date(), { timeZone: "utc" });
+
+    return date >= MIN_ACTIVITY_DATE && date <= today;
+};
 
 
 function getDateTimeFormatter(opts: Intl.DateTimeFormatOptions) {

@@ -46,6 +46,7 @@ type MediaStatsDefinition = Readonly<{
 type MediaProgressDefinition = Readonly<{
     inputStep: number;
     timing: MediaProgressTiming;
+    activitySummary: "units" | "entries" | "count";
     unit: Readonly<{
         long: string;
         short: string;
@@ -55,18 +56,36 @@ type MediaProgressDefinition = Readonly<{
 }>;
 
 
+type MediaRedoDefinition = Readonly<{
+    verb: string;
+    suffix: string;
+}>;
+
+
 export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly<{
+    alwaysActive: boolean;
+    supportsWcf: boolean;
+    supportsTrends: boolean;
     statuses: readonly Status[];
     releaseNotifications: boolean;
+    redo: MediaRedoDefinition | null;
     statistics: MediaStatsDefinition;
     progress: MediaProgressDefinition;
+    refresh?: Readonly<{
+        managerOnly?: boolean;
+    }>;
     metadataSchema: z.ZodObject<z.core.$ZodShape, z.core.$strict>;
-    continue: ContinueDefinition<never> | (TMediaType extends typeof MediaType.MOVIES ? null : never);
+    updatePayloadSchema: z.ZodType;
+    continue: ContinueDefinition<never> | null;
     identity: Readonly<{
         mediaType: TMediaType;
     }>;
     externalSearch?: Readonly<{
         provider: ApiProviderType;
+        defaultFilters?: Readonly<{
+            provider: typeof ApiProviderType.TMDB;
+            mediaType: typeof MediaType.MOVIES | typeof MediaType.SERIES;
+        }>;
     }>;
     filters: Readonly<{
         metadata: MediaFilterSchemas;
@@ -88,9 +107,7 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
 }>;
 
 
-export type AnyMediaDefinition =
-    | MediaDefinition<typeof MediaType.MOVIES>
-    | MediaDefinition<Exclude<MediaType, typeof MediaType.MOVIES>>;
+export type AnyMediaDefinition = MediaDefinition;
 
 
 export const defineMediaDefinition = <const TDefinition extends AnyMediaDefinition>(definition: TDefinition) => {

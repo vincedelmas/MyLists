@@ -18,6 +18,7 @@ export function getTvContinueProgress(item: ContinueItemFor<TvMediaType>): Conti
     return {
         value,
         total,
+        remaining,
         update: update ? { payload: update } : null,
         actionLabel: update?.type === UpdateType.STATUS ? "Mark completed" : update ? "+ 1 episode" : "Up to date",
         label: formatContinueProgress(

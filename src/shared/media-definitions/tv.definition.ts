@@ -4,6 +4,7 @@ import {mediaFilterNamesSchema} from "@/shared/schemas/common.schema";
 import {defineMediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import type {ContinueDefinition} from "@/shared/media-definitions/base/continue.definition";
 import {ApiProviderType, MediaCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import {createCommonUpdateSchemas, tvProgressUpdateSchema, tvRatingUpdateSchema, tvRedoUpdateSchema} from "@/shared/media-definitions/base/media-updates";
 import {commonEditableFields, metadataDateSchema, metadataIntegerSchema, metadataTextSchema, metadataUrlSchema} from "@/shared/media-definitions/base/media-metadata";
 
 
@@ -93,13 +94,35 @@ export const ANIME_FALLBACK_DURATION = 24;
 export const SERIES_FALLBACK_DURATION = 40;
 
 
+const TV_REDO = { verb: "Re-watched", suffix: "x S." } as const;
+
+const TV_EXTERNAL_SEARCH = {
+    provider: ApiProviderType.TMDB,
+    defaultFilters: {
+        provider: ApiProviderType.TMDB,
+        mediaType: MediaType.SERIES,
+    },
+} as const;
+
+const createTvUpdatePayloadSchema = (mediaType: typeof MediaType.SERIES | typeof MediaType.ANIME) => z.discriminatedUnion("type", [
+    ...createCommonUpdateSchemas(mediaType, TV_STATUSES),
+    tvRatingUpdateSchema,
+    tvRedoUpdateSchema,
+    tvProgressUpdateSchema,
+]);
+
 export const animeDefinition = defineMediaDefinition({
+    alwaysActive: false,
+    supportsWcf: true,
+    supportsTrends: false,
     releaseNotifications: true,
+    redo: TV_REDO,
     continue: tvContinueDefinition,
     metadataSchema: tvMetadataSchema,
+    updatePayloadSchema: createTvUpdatePayloadSchema(MediaType.ANIME),
     statuses: TV_STATUSES,
     sorting: TV_SORTING,
-    externalSearch: { provider: ApiProviderType.TMDB },
+    externalSearch: TV_EXTERNAL_SEARCH,
     identity: { mediaType: MediaType.ANIME },
     terminology: { entry: { plural: "anime", singular: "anime" } },
     filters: {
@@ -109,6 +132,7 @@ export const animeDefinition = defineMediaDefinition({
     },
     progress: {
         inputStep: 1,
+        activitySummary: "units",
         unit: TV_PROGRESS_UNIT,
         timing: { kind: "media-duration", fallbackMinutes: ANIME_FALLBACK_DURATION },
     },
@@ -135,12 +159,17 @@ export const animeDefinition = defineMediaDefinition({
 
 
 export const seriesDefinition = defineMediaDefinition({
+    alwaysActive: true,
+    supportsWcf: true,
+    supportsTrends: true,
     releaseNotifications: true,
+    redo: TV_REDO,
     continue: tvContinueDefinition,
     metadataSchema: tvMetadataSchema,
+    updatePayloadSchema: createTvUpdatePayloadSchema(MediaType.SERIES),
     statuses: TV_STATUSES,
     sorting: TV_SORTING,
-    externalSearch: { provider: ApiProviderType.TMDB },
+    externalSearch: TV_EXTERNAL_SEARCH,
     identity: { mediaType: MediaType.SERIES },
     terminology: { entry: { plural: "series", singular: "series" } },
     filters: {
@@ -154,6 +183,7 @@ export const seriesDefinition = defineMediaDefinition({
     },
     progress: {
         inputStep: 1,
+        activitySummary: "units",
         unit: TV_PROGRESS_UNIT,
         timing: { kind: "media-duration", fallbackMinutes: SERIES_FALLBACK_DURATION },
     },

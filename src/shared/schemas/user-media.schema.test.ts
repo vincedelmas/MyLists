@@ -140,6 +140,14 @@ describe("user media schemas", () => {
         expect(parse(MediaType.MOVIES, { type: UpdateType.ACHIEVEMENTS, achievementsUnlocked: 1, achievementsTotal: 10 }).success).toBe(false);
     });
 
+    it("rejects update payload types unsupported by a media type", () => {
+        const parse = (mediaType: MediaType, payload: unknown) => updateUserMediaSchema.safeParse({ mediaId: 1, mediaType, payload });
+
+        expect(parse(MediaType.MOVIES, { type: UpdateType.PAGE, actualPage: 10 }).success).toBe(false);
+        expect(parse(MediaType.BOOKS, { type: UpdateType.PLAYTIME, playtime: 60 }).success).toBe(false);
+        expect(parse(MediaType.GAMES, { type: UpdateType.REDO, redo: 1 }).success).toBe(false);
+    });
+
     it("applies shared update limits", () => {
         const result = updateUserMediaSchema.safeParse({
             mediaId: 1,

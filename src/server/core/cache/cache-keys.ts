@@ -1,7 +1,7 @@
 import type {StatsActiveTab} from "@/shared/schemas/stats.schema";
 
 
-export const TRENDS_CACHE_KEY = "$trends:v4:null";
+export const TRENDS_CACHE_KEY = "$trends:v5:null";
 
 export const ONE_HOUR_CACHE_TTL_MS = 60 * 60 * 1000;
 

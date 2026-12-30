@@ -1,4 +1,4 @@
-import {MediaType, RatingSystemType} from "@/shared/utils/enums";
+import {MediaType} from "@/shared/utils/enums";
 import type {ActivityPeriod} from "@/shared/schemas/activity.schema";
 import type {MediaSortKey} from "@/shared/media-definitions/base/media-sorting";
 import type {MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
@@ -22,38 +22,14 @@ export type MediaFilterSearchSource =
     | { type: "activity"; username: string; year: string; month: string; view: ActivityPeriod; hiddenOnly?: boolean };
 
 
-export type MediaListData<TList> = {
-    items: (Omit<
-        TList,
-        | "id"
-        | "total"
-        | "addedAt"
-        | "duration"
-        | "platform"
-        | "lastUpdated"
-        | "customCover"
-        | "customTitle"
-        | "customPages"
-        | "epsPerSeason"
-        | "hltbMainTime"
-        | "customLanguage"
-        | "customPublisher"
-        | "customReleaseDate"
-        | "releaseNotificationsEnabled"
-    > & {
-        pages?: number;
-        common?: boolean;
-        mediaName: string;
-        imageCover: string;
-        chapters?: number | null;
-        ratingSystem: RatingSystemType;
-    })[];
+export type MediaListData<TItem> = {
+    items: TItem[];
     pagination: {
         page: number;
         perPage: number;
-        sorting: MediaSortKey;
         totalPages: number;
         totalItems: number;
+        sorting: MediaSortKey;
         availableSorting: MediaSortKey[];
     };
 };

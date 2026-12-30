@@ -12,6 +12,7 @@ export type ContinueProgress = {
     label: string;
     actionLabel: string;
     total: number | null;
+    remaining: number | null;
     update: UpdatePayload | null;
 };
 

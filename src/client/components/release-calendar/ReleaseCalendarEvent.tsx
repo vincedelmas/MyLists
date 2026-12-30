@@ -1,21 +1,17 @@
 import {cn} from "@/client/utils/classnames";
 import {Link} from "@tanstack/react-router";
-import {MediaType} from "@/shared/utils/enums";
 import {getThemeColor} from "@/client/utils/theme";
 import {Badge} from "@/client/components/ui/badge";
-import {zeroPad} from "@/shared/utils/formatting/number";
+import {capitalize} from "@/shared/utils/formatting/text";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {ReleaseCalendarItem} from "@/shared/types/release-calendar.types";
 import {MediaTypeIcon} from "@/client/components/media/base/MediaTypeIndicator";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 
 
 export function ReleaseCalendarEvent({ item, compact = false }: { item: ReleaseCalendarItem; compact?: boolean }) {
-    const isTv = item.mediaType === MediaType.SERIES || item.mediaType === MediaType.ANIME;
-
-    const releaseLabel = isTv
-        ? item.seasonToAir != null && item.episodeToAir != null
-            ? `S${zeroPad(item.seasonToAir)} · E${zeroPad(item.episodeToAir)}`
-            : "Next episode"
-        : item.mediaType === MediaType.GAMES ? "Game release" : "Movie release";
+    const releaseLabel = getMediaConfig(item.mediaType).formatReleaseLabel?.(item)
+        ?? `${capitalize(getMediaDefinition(item.mediaType).terminology.entry.singular)} release`;
 
     return (
         <Link

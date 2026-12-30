@@ -2,10 +2,7 @@ import {lazy} from "@/server/core/lazy";
 import {createTvMatcher} from "@/server/domain/media/tv/tv.matcher";
 import {type ImportMediaType, MediaType} from "@/shared/utils/enums";
 import type {MediaMatcher} from "@/server/domain/imports/media.matcher";
-import {createGamesMatcher} from "@/server/domain/media/games/games.matcher";
-import {createBooksMatcher} from "@/server/domain/media/books/books.matcher";
-import {createMangaMatcher} from "@/server/domain/media/manga/manga.matcher";
-import {createMoviesMatcher} from "@/server/domain/media/movies/movies.matcher";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {getMediaModule, type MediaModuleByType} from "@/server/domain/media/media.registries";
 
 
@@ -24,41 +21,28 @@ const defaultMatcherDeps: ImportMatcherDeps = {
 
 
 export const createImportMatcherRegistry = (deps: ImportMatcherDeps = defaultMatcherDeps) => {
-    const getTvModules = lazy(() => ({
-        [MediaType.ANIME]: getMediaModule(MediaType.ANIME),
-        [MediaType.SERIES]: getMediaModule(MediaType.SERIES),
-    }));
+    const matchers = Object.fromEntries(
+        ALL_MEDIA_TYPES.map((mediaType) => [
+            mediaType,
+            lazy(() => getMediaModule(mediaType).createImportMatcher(
+                deps.getExternalProvider(mediaType) as never,
+                deps.getIngestionService(mediaType),
+            )),
+        ]),
+    ) as Record<ImportMediaType, () => MediaMatcher>;
 
-    const getTvIngestion = lazy(() => ({
-        [MediaType.ANIME]: deps.getIngestionService(MediaType.ANIME),
-        [MediaType.SERIES]: deps.getIngestionService(MediaType.SERIES),
-    }));
-
-    const matchers: Record<ImportMediaType, () => MediaMatcher> = {
-        series: lazy(() => createTvMatcher(MediaType.SERIES, getTvModules(), deps.getExternalProvider(MediaType.SERIES), getTvIngestion())),
-        anime: lazy(() => createTvMatcher(MediaType.ANIME, getTvModules(), deps.getExternalProvider(MediaType.ANIME), getTvIngestion())),
-        tv: lazy(() => createTvMatcher("tv", getTvModules(), deps.getExternalProvider(MediaType.SERIES), getTvIngestion())),
-        movies: lazy(() => createMoviesMatcher(
-            getMediaModule(MediaType.MOVIES),
-            deps.getExternalProvider(MediaType.MOVIES),
-            deps.getIngestionService(MediaType.MOVIES),
-        )),
-        games: lazy(() => createGamesMatcher(
-            getMediaModule(MediaType.GAMES),
-            deps.getExternalProvider(MediaType.GAMES),
-            deps.getIngestionService(MediaType.GAMES),
-        )),
-        books: lazy(() => createBooksMatcher(
-            getMediaModule(MediaType.BOOKS),
-            deps.getExternalProvider(MediaType.BOOKS),
-            deps.getIngestionService(MediaType.BOOKS),
-        )),
-        manga: lazy(() => createMangaMatcher(
-            getMediaModule(MediaType.MANGA),
-            deps.getExternalProvider(MediaType.MANGA),
-            deps.getIngestionService(MediaType.MANGA),
-        )),
-    };
+    matchers.tv = lazy(() => createTvMatcher(
+        "tv",
+        {
+            [MediaType.ANIME]: getMediaModule(MediaType.ANIME),
+            [MediaType.SERIES]: getMediaModule(MediaType.SERIES),
+        },
+        deps.getExternalProvider(MediaType.SERIES),
+        {
+            [MediaType.ANIME]: deps.getIngestionService(MediaType.ANIME),
+            [MediaType.SERIES]: deps.getIngestionService(MediaType.SERIES),
+        },
+    ));
 
     return {
         get: (mediaType: ImportMediaType) => matchers[mediaType](),

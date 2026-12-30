@@ -10,12 +10,7 @@ import {books, booksAuthors, booksGenre, booksList} from "@/server/database/sche
 import {PagePayload, RedoPayload, StatusPayload} from "@/shared/types/user-media.types";
 import {Book, BooksList, UpdateBooksWithDetails, UpsertBooksWithDetails} from "@/server/domain/media/books/books.types";
 import {createBookSchema, type CreateBookPayload, type UpdateUserBookDetailsPayload} from "@/shared/schemas/books.schema";
-import {
-    BookServerDefinition,
-    booksServerDefinition,
-    isManualBookId,
-    MANUAL_BOOK_ID_PREFIX,
-} from "@/server/media-definitions/books.definition";
+import {BookServerDefinition, booksServerDefinition, isManualBookId, MANUAL_BOOK_ID_PREFIX} from "@/server/domain/media/books/books.definition";
 import {
     createMediaMutations,
     insertMediaRelations,
@@ -65,8 +60,7 @@ export function createBooksMutations(
                 mediaId: media.id,
                 actualPage: newTotal,
                 ...snapshot,
-            })
-            .returning()
+            }).returning()
             .all();
 
         return newMedia;
@@ -74,12 +68,7 @@ export function createBooksMutations(
 
     function storeMediaWithDetails({ mediaData, authorsData, genresData }: UpsertBooksWithDetails) {
         const tx = getDbClient();
-        const mediaId = upsertMediaRecord(
-            tx,
-            books,
-            mediaData,
-            isManualBookId(mediaData.apiId) ? null : sql`datetime('now')`,
-        );
+        const mediaId = upsertMediaRecord(tx, books, mediaData, isManualBookId(mediaData.apiId) ? null : sql`datetime('now')`);
 
         insertMediaRelations(tx, booksGenre, mediaId, genresData);
         insertMediaRelations(tx, booksAuthors, mediaId, authorsData);
@@ -89,12 +78,7 @@ export function createBooksMutations(
 
     function updateMediaWithDetails({ mediaData, authorsData, genresData }: UpdateBooksWithDetails) {
         const tx = getDbClient();
-        const media = updateMediaRecord(
-            tx,
-            books,
-            mediaData,
-            isManualBookId(mediaData.apiId) ? null : sql`datetime('now')`,
-        );
+        const media = updateMediaRecord(tx, books, mediaData, isManualBookId(mediaData.apiId) ? null : sql`datetime('now')`);
 
         if (!media) return false;
 
@@ -238,13 +222,13 @@ export function createBooksMutations(
 
     return {
         ...baseMutations,
-        storeMediaWithDetails,
-        updateMediaWithDetails,
         prepareManualBook,
-        updateUserCustomDetails,
         updateRedoHandler,
         updatePageHandler,
         updateStatusHandler,
+        storeMediaWithDetails,
+        updateMediaWithDetails,
+        updateUserCustomDetails,
     };
 }
 

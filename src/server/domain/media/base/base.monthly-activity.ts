@@ -1,11 +1,10 @@
 import {and, eq, inArray, sql} from "drizzle-orm";
 import {DeltaStats} from "@/shared/types/stats.types";
-import {AnySQLiteColumn} from "drizzle-orm/sqlite-core";
-import {getDbClient} from "@/server/database/async-storage";
 import {Status, UpdateType} from "@/shared/utils/enums";
+import {getDbClient} from "@/server/database/async-storage";
 import type {MediaReads} from "@/server/domain/media/base/media.reads";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 
 
 type Contributions = {
@@ -36,10 +35,8 @@ export const createMediaMonthlyActivity = ({ definition, reads }: CreateMonthlyA
     const progressDefinition = getMediaDefinition(mediaType).progress;
 
     const timing = progressDefinition.timing;
-    const mediaTable = definition.persistence.tables.mediaTable;
-    const durationColumn = "duration" in mediaTable
-        ? mediaTable.duration as AnySQLiteColumn<{ data: number; notNull: true }>
-        : undefined;
+    const { expressions } = definition.persistence;
+
     const progressFromDelta = timing.kind === "stored-minutes"
         ? (delta: DeltaStats) => delta.timeSpent ?? 0
         : (delta: DeltaStats) => delta.totalSpecific ?? 0;
@@ -68,49 +65,41 @@ export const createMediaMonthlyActivity = ({ definition, reads }: CreateMonthlyA
             const uniqueMediaIds = [...new Set(mediaIds)];
             if (uniqueMediaIds.length === 0) return [];
 
-            const selection = {
-                id: mediaTable.id,
-                name: mediaTable.name,
-                imageCover: mediaTable.imageCover,
-                releaseDate: mediaTable.releaseDate,
-                duration: durationColumn ? durationColumn : sql<null>`NULL`,
-            };
+            const duration = expressions.durationColumn ?? sql<null>`NULL`;
 
             if (!userId) {
                 const media = getDbClient()
-                    .select(selection)
-                    .from(mediaTable)
+                    .select({
+                        id: mediaTable.id,
+                        name: mediaTable.name,
+                        imageCover: mediaTable.imageCover,
+                        releaseDate: mediaTable.releaseDate,
+                        duration,
+                    }).from(mediaTable)
                     .where(inArray(mediaTable.id, uniqueMediaIds))
                     .all();
 
-                return media.map((item) => ({ ...item, rating: null, favorite: null }));
+                return media.map(item => ({ ...item, rating: null, favorite: null }));
             }
 
-            const media: Array<MonthlyActivityMedia & {
-                hasListEntry: number | null;
-                customCover: string | null;
-                customTitle: string | null;
-                customReleaseDate: string | null;
-            }> = getDbClient()
+            const media = getDbClient()
                 .select({
-                    ...selection,
+                    duration,
+                    id: mediaTable.id,
                     rating: listTable.rating,
-                    hasListEntry: listTable.id,
                     favorite: listTable.favorite,
+                    name: expressions.joinedTitle,
+                    imageCover: mediaTable.imageCover,
                     customCover: listTable.customCover,
-                    customTitle: listTable.customTitle ? listTable.customTitle : sql<string | null>`NULL`,
-                    customReleaseDate: listTable.customReleaseDate ? listTable.customReleaseDate : sql<string | null>`NULL`,
-                })
-                .from(mediaTable)
+                    releaseDate: expressions.joinedReleaseDate,
+                }).from(mediaTable)
                 .leftJoin(listTable, and(eq(listTable.mediaId, mediaTable.id), eq(listTable.userId, userId)))
                 .where(inArray(mediaTable.id, uniqueMediaIds))
                 .all();
 
-            return media.map(({ customCover, customTitle, customReleaseDate, hasListEntry, ...item }) => ({
+            return media.map(({ customCover, ...item }) => ({
                 ...item,
-                name: customTitle ?? item.name,
                 imageCover: customCover ?? item.imageCover,
-                releaseDate: (hasListEntry && listTable.customReleaseDate) ? customReleaseDate : item.releaseDate,
             }));
         },
 

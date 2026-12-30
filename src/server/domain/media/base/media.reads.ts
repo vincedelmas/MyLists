@@ -20,7 +20,7 @@ import {formatMyListsExportItems} from "@/server/domain/imports/mylists-format";
 import {createMediaListReads} from "@/server/domain/media/base/media-list.reads";
 import type {AddedMediaDetails, MediaInfo} from "@/shared/types/media-common.types";
 import type {MediaCatalogBrowseFilters} from "@/shared/schemas/media-filters.schema";
-import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {createMediaBrowseQueryParts} from "@/server/domain/media/base/media-browse.reads";
 import {createMediaCommunityReads} from "@/server/domain/media/base/media-community.reads";
 import {and, asc, count, eq, getTableColumns, gte, inArray, isNotNull, isNull, like, lte, ne, notInArray, or, sql} from "drizzle-orm";
@@ -130,7 +130,7 @@ export function createMediaReads<
     }
 
     function getMediaDetailsByIds(mediaIds: number[], userId?: number): MediaInfo[] {
-        const { mediaTable, listTable } = persistence.tables;
+        const { tables: { mediaTable, listTable }, expressions } = persistence;
 
         const uniqueMediaIds = [...new Set(mediaIds)];
         if (uniqueMediaIds.length === 0) return [];
@@ -138,13 +138,9 @@ export function createMediaReads<
         return getDbClient()
             .select({
                 id: mediaTable.id,
-                name: listTable.customTitle
-                    ? sql<string>`COALESCE(${listTable.customTitle}, ${mediaTable.name})`
-                    : mediaTable.name,
+                name: expressions.joinedTitle,
                 imageCover: mediaTable.imageCover,
-                releaseDate: listTable.customReleaseDate
-                    ? sql<string | null>`CASE WHEN ${listTable.id} IS NOT NULL THEN ${listTable.customReleaseDate} ELSE ${mediaTable.releaseDate} END`
-                    : mediaTable.releaseDate,
+                releaseDate: expressions.joinedReleaseDate,
                 customCover: listTable.customCover,
                 inUserList: isNotNull(listTable.userId).mapWith(Boolean).as("inUserList"),
             })
@@ -255,13 +251,13 @@ export function createMediaReads<
     }
 
     function defaultExportMediaListRows(userId: number): (TListTableSelect & ExportMediaList)[] {
-        const { mediaTable, listTable } = persistence.tables;
+        const { tables: { mediaTable, listTable }, expressions } = persistence;
 
         return getDbClient()
             .select({
                 externalApiId: sql<string>`${mediaTable.apiId}`,
-                mediaName: sql<string>`${listTable.customTitle ?? mediaTable.name}`,
-                releaseDate: sql<string | null>`${listTable.customReleaseDate ?? mediaTable.releaseDate}`,
+                mediaName: sql<string>`${expressions.listTitle}`,
+                releaseDate: sql<string | null>`${expressions.listReleaseDate}`,
                 ...getTableColumns(listTable),
             })
             .from(listTable)
@@ -272,7 +268,7 @@ export function createMediaReads<
 
     function exportMediaList(userId: number) {
         const rows = (options?.exportMediaListRows ?? defaultExportMediaListRows)(userId);
-        return formatMyListsExportItems(rows, identity.mediaType, ingestion.externalApiSource);
+        return formatMyListsExportItems(rows, identity.mediaType, ingestion.externalApiSource, policy.exportOmitKeys);
     }
 
     function getUpcomingMedia(userId?: number, maxAWeek?: boolean): UpComingMedia[] {
@@ -352,11 +348,14 @@ export function createMediaReads<
 
         const { sourceTable, nameColumn, mediaIdColumn } = categoryDefinition;
 
-        const filterCondition = categoryDefinition.getFilter?.(name) ?? (
+        const baseFilter = categoryDefinition.getFilter?.(name) ?? (
             categoryDefinition.matchExact
                 ? eq(nameColumn, name)
                 : like(nameColumn, `%${name}%`)
         );
+        const filterCondition = categoryDefinition.extraFilter
+            ? and(baseFilter, categoryDefinition.extraFilter)!
+            : baseFilter;
 
         const sourceCondition = (sourceTable === mediaTable)
             ? filterCondition
@@ -424,6 +423,7 @@ export function createMediaReads<
             followsData,
             similarMedia,
             media: mediaWithDetails,
+            mediaType: identity.mediaType,
         };
     }
 

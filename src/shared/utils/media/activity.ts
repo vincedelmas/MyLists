@@ -1,6 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
 import {zeroPad} from "@/shared/utils/formatting/number";
-import {MIN_ACTIVITY_DATE} from "@/shared/utils/constants";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {shiftDateInputValue, toDateInputValue} from "@/shared/utils/formatting/date";
 import type {ActivityCorrectionAllocation, ActivityCorrectionPreview} from "@/shared/types/activity.types";
@@ -64,14 +63,6 @@ export const allocateActivityCorrection = (preview: ActivityCorrectionPreview, s
 };
 
 
-export const isValidActivityDate = (value: string) => {
-    const date = toDateInputValue(value, { timeZone: "utc" });
-    const today = toDateInputValue(new Date(), { timeZone: "utc" });
-
-    return date >= MIN_ACTIVITY_DATE && date <= today;
-};
-
-
 export const toActivityDisplayValue = (mediaType: MediaType, value: number) => {
     const timing = getMediaDefinition(mediaType).progress.timing;
     if (timing.kind !== "stored-minutes") return value;
@@ -108,17 +99,18 @@ export const getActivityMonthRange = (year: string | number, month: string | num
 export const getMonthlyActivityStatSummary = (mediaType: MediaType, progressTotal: number, count: number) => {
     const definition = getMediaDefinition(mediaType);
 
-    if (mediaType === MediaType.GAMES) {
-        const entry = definition.terminology.entry;
+    const entry = definition.terminology.entry;
+    const { activitySummary, unit } = definition.progress;
+
+    if (activitySummary === "count") {
         return count > 0 ? `${count} ${count === 1 ? entry.singular : entry.plural}` : null;
     }
 
-    if (mediaType === MediaType.MOVIES) {
-        const entry = definition.terminology.entry;
+    if (activitySummary === "entries") {
         return progressTotal > 0 ? `${progressTotal} ${progressTotal === 1 ? entry.singular : entry.plural}` : null;
     }
 
     if (progressTotal <= 0) return null;
 
-    return `${toActivityDisplayValue(mediaType, progressTotal)} ${definition.progress.unit.short}`;
+    return `${toActivityDisplayValue(mediaType, progressTotal)} ${unit.short}`;
 };

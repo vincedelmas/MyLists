@@ -6,7 +6,7 @@ import {MediaType, Status} from "@/shared/utils/enums";
 import * as schema from "@/server/database/schema";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 
 
 // This script can reset data only in test runner temp dir
@@ -34,7 +34,7 @@ db.transaction(() => {
 
     // Clear titles and their attached details between tests.
     for (const mediaType of Object.values(MediaType)) {
-        const { tables } = getServerMediaDefinition(mediaType).persistence;
+        const { tables } = getMediaModule(mediaType).definition.persistence;
         db.delete(tables.mediaTable).run();
     }
 
@@ -68,7 +68,7 @@ db.transaction(() => {
                     mediaType,
                     userId: user.id,
                     totalEntries: seededList ? 1 : 0,
-                    active: mediaType === MediaType.MOVIES || mediaType === MediaType.SERIES,
+                    active: getMediaDefinition(mediaType).alwaysActive,
                     statusCounts: Object.fromEntries(statuses.map(status => [
                         status, seededList && status === Status.PLANNED ? 1 : 0,
                     ])) as Record<Status, number>,

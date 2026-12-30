@@ -7,7 +7,7 @@ import type {ScopedMediaFilters} from "@/shared/schemas/media-filters.schema";
 import * as schema from "@/server/database/schema";
 import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
+import type {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {createMediaListReads} from "@/server/domain/media/base/media-list.reads";
 import * as dynamicListReads from "./dynamic-lists.reads";
@@ -52,7 +52,7 @@ describe("dynamic list live queries", () => {
             addedAt: options.addedAt === undefined ? "2026-01-01 00:00:00" : options.addedAt,
             lastUpdated: options.lastUpdated, rating: options.rating, favorite: options.favorite, customCover: options.customCover, comment: options.comment,
         };
-        const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+        const { listTable } = (getMediaModule(mediaType).definition as AnyServerMediaDefinition).persistence.tables;
         dbContext.db.insert(listTable).values({
             ...listData,
             currentSeason: 1,
@@ -323,7 +323,7 @@ describe("dynamic list live queries", () => {
         } }).total).toBe(0);
 
         for (const mediaType of ALL_MEDIA_TYPES) {
-            const list = createMediaListReads(getServerMediaDefinition(mediaType))
+            const list = createMediaListReads(getMediaModule(mediaType).definition)
                 .getMediaList(undefined, 1, { mediaFilters: { [mediaType]: mediaFilters[mediaType]! } });
             expect(list.items.map(item => item.mediaId)).toEqual([1]);
         }
@@ -343,7 +343,7 @@ describe("dynamic list live queries", () => {
         const editorOptions = dynamicListReads.getEditorFilterOptions(1, [MediaType.MOVIES]);
         expect(editorOptions.mediaFilters.movies).not.toHaveProperty("actors");
         expect(editorOptions.mediaFilters.movies?.langs).toEqual(["en"]);
-        const listReads = createMediaListReads(getServerMediaDefinition(MediaType.MOVIES));
+        const listReads = createMediaListReads(getMediaModule(MediaType.MOVIES).definition);
         const ordinary = listReads.getListFilters(1);
         expect(ordinary.mediaFilters.movies).not.toHaveProperty("actors");
         expect(ordinary.mediaFilters.movies?.langs).toEqual(["en"]);
@@ -441,7 +441,7 @@ describe("dynamic list live queries", () => {
         expect(tagId(mediaType, "Temporary")).toBe(id);
         expect(reads.getTagNames(1)).toEqual([{ name: "Temporary" }]);
         expect(dbContext.db.select().from(schema.moviesTags).all()).toEqual([]);
-        expect(createMediaListReads(getServerMediaDefinition(mediaType)).getListFilters(1).mediaFilters.movies?.tags)
+        expect(createMediaListReads(getMediaModule(mediaType).definition).getListFilters(1).mediaFilters.movies?.tags)
             .toEqual(["Temporary"]);
         expect(dynamicListReads.getResults(1, saved.spec).total).toBe(0);
 

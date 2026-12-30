@@ -1,11 +1,9 @@
-import {getTableColumns, ne, not, sql} from "drizzle-orm";
+import {ne, not, sql} from "drizzle-orm";
 import {mangaImportItemSchema} from "@/server/domain/imports/media-import.schemas";
 import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
-import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
+import {defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {MANGA_FIXED_DURATION_MIN, mangaDefinition} from "@/shared/media-definitions/manga.definition";
 import {manga, mangaAuthors, mangaGenre, mangaList, mangaTags} from "@/server/database/schema/media/manga.schema";
-import {defineAffinityDefinitions, defineServerMediaDefinition} from "@/server/media-definitions/media.definition";
 
 
 const tables = {
@@ -16,24 +14,31 @@ const tables = {
 };
 
 
-const sortColumns = {
-    ...getCommonMediaSortColumns(tables),
-    redo: mangaList.redo,
-    chapters: manga.chapters,
-    providerRating: manga.voteAverage,
-};
-
-
 export const mangaServerDefinition = defineServerMediaDefinition({
+    shared: mangaDefinition,
     listImport: { itemSchema: mangaImportItemSchema },
     identity: {
         mediaType: MediaType.MANGA,
         coverDirectory: "manga-covers",
     },
     persistence: {
-        sortColumns,
-        continuePreviewCondition: not(sql`COALESCE(${manga.chapters} > 0 AND ${mangaList.currentChapter} = ${manga.chapters}, 0)`),
-        filters: defineMediaFilterDefinitions(mangaDefinition, tables, {
+        tables,
+        overrides: {
+            originalName: manga.originalName,
+        },
+        sortColumns: {
+            redo: mangaList.redo,
+            chapters: manga.chapters,
+            providerRating: manga.voteAverage,
+        },
+        continue: {
+            previewCondition: not(sql`COALESCE(${manga.chapters} > 0 AND ${mangaList.currentChapter} = ${manga.chapters}, 0)`),
+            selectionExtras: {
+                chapters: manga.chapters,
+                currentChapter: mangaList.currentChapter,
+            },
+        },
+        filters: {
             authors: {
                 entityTable: mangaAuthors,
                 filterColumn: mangaAuthors.name,
@@ -41,18 +46,14 @@ export const mangaServerDefinition = defineServerMediaDefinition({
             publishers: {
                 filterColumn: manga.publishers,
             },
-        }),
-        tables,
+        },
         popularity: {
             eligibility: sql`${manga.voteCount} >= 5000`,
         },
-        listQuery: {
-            selection: {
-                mediaName: manga.name,
-                chapters: manga.chapters,
-                imageCover: manga.imageCover,
-                ...getTableColumns(mangaList),
-            },
+        listSelectionExtras: {
+            redo: mangaList.redo,
+            chapters: manga.chapters,
+            currentChapter: mangaList.currentChapter,
         },
         categories: {
             [MediaCategory.CREATOR]: {
@@ -73,7 +74,7 @@ export const mangaServerDefinition = defineServerMediaDefinition({
             timeSpent: sql<number>`COALESCE(SUM(${mangaList.total} * ${MANGA_FIXED_DURATION_MIN}), 0)`,
             totalSpecific: sql<number>`COALESCE(SUM(${mangaList.total}), 0)`,
         },
-        affinity: defineAffinityDefinitions(mangaDefinition, {
+        affinity: {
             publishersStats: {
                 metricTable: manga,
                 metricNameCol: manga.publishers,
@@ -88,7 +89,7 @@ export const mangaServerDefinition = defineServerMediaDefinition({
                 mediaLinkCol: mangaList.mediaId,
                 filters: [ne(mangaList.status, Status.PLANNED)],
             },
-        }),
+        },
     },
     policy: {
         editableFields: [
@@ -114,6 +115,23 @@ export const mangaServerDefinition = defineServerMediaDefinition({
     attribution: {
         name: "MyAnimeList",
         mediaUrl: "https://myanimelist.net/manga/",
+    },
+    snapshot: {
+        columns: {
+            redo: "l.redo",
+            volume_count: "m.volumes",
+            progress_total: "l.total",
+            chapter_count: "m.chapters",
+            catalog_rating: "m.vote_average",
+            original_title: "m.original_name",
+            catalog_vote_count: "m.vote_count",
+            current_chapter: "l.current_chapter",
+        },
+        people: [{ table: "manga_authors", role: "author" }],
+        attributes: [
+            { column: "publishers", role: "publisher" },
+            { column: "prod_status", role: "production_status" },
+        ],
     },
 });
 

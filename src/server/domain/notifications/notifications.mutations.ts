@@ -56,47 +56,33 @@ export const createMediaNotifications = (mediaType: MediaType, mediaArray: UpCom
     withTransaction(() => {
         for (const item of mediaArray) {
             const notification = notificationReads.findLatestMedia(item.userId, mediaType, item.mediaId);
+            const season = item.seasonToAir ?? null;
+            const episode = item.episodeToAir ?? null;
 
-            if (mediaType === MediaType.SERIES || mediaType === MediaType.ANIME) {
-                if (
-                    notification
-                    && compareCalendarDates(notification.releaseDate, item.date) === 0
-                    && notification.episode === item.episodeToAir
-                    && notification.season === item.seasonToAir
-                ) {
-                    continue;
-                }
-
-                getDbClient()
-                    .insert(mediaNotifications)
-                    .values({
-                        userId: item.userId,
-                        name: item.mediaName,
-                        mediaType,
-                        mediaId: item.mediaId,
-                        releaseDate: item.date,
-                        season: item.seasonToAir,
-                        episode: item.episodeToAir,
-                        isSeasonFinale: item.lastEpisode != null && item.lastEpisode === item.episodeToAir && item.episodeToAir !== 1,
-                    })
-                    .run();
+            if (
+                notification
+                && compareCalendarDates(notification.releaseDate, item.date) === 0
+                && (notification.season ?? null) === season
+                && (notification.episode ?? null) === episode
+            ) {
+                continue;
             }
-            else {
-                if (notification && compareCalendarDates(notification.releaseDate, item.date) === 0) {
-                    continue;
-                }
 
-                getDbClient()
-                    .insert(mediaNotifications)
-                    .values({
-                        userId: item.userId,
-                        name: item.mediaName,
-                        mediaType,
-                        mediaId: item.mediaId,
-                        releaseDate: item.date,
-                    })
-                    .run();
-            }
+            getDbClient()
+                .insert(mediaNotifications)
+                .values({
+                    userId: item.userId,
+                    name: item.mediaName,
+                    mediaType,
+                    mediaId: item.mediaId,
+                    releaseDate: item.date,
+                    ...(season !== null ? { season } : {}),
+                    ...(episode !== null ? {
+                        episode,
+                        isSeasonFinale: item.lastEpisode != null && item.lastEpisode === episode && episode !== 1,
+                    } : {}),
+                })
+                .run();
         }
     });
 };

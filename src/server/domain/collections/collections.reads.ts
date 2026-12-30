@@ -13,19 +13,12 @@ import type {UserListViewsSearch} from "@/shared/schemas/media-lists.schema";
 import type {MediaBrowseFilters} from "@/shared/schemas/media-filters.schema";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {MEDIA_SORT_DEFINITIONS} from "@/shared/media-definitions/base/media-sorting";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import {createMediaBrowseQueryParts} from "@/server/domain/media/base/media-browse.reads";
 import {collectionItems, collectionLikes, collections, user} from "@/server/database/schema";
 import type {CollectionFilterSearch, CommunitySearch} from "@/shared/schemas/collections.schema";
 import {and, asc, count, desc, eq, getTableColumns, isNotNull, isNull, like, max, or, sql, type SQL} from "drizzle-orm";
 import {collectStaticMediaFilterOptions, searchMediaMetadataFilterOptions} from "@/server/domain/media/base/media-filters.reads";
-import {
-    type Actor,
-    collectionPolicy,
-    decideCollection,
-    getCollectionCapabilities,
-    profileCollectionVisibilityCondition,
-} from "@/server/authorization";
+import {type Actor, collectionPolicy, decideCollection, getCollectionCapabilities, profileCollectionVisibilityCondition} from "@/server/authorization";
 
 
 const communityCollectionOrder = [desc(collections.likeCount), desc(collections.viewCount), desc(collections.id)];
@@ -54,7 +47,7 @@ const getCollectionFilterMediaIds = (collectionId: number, mediaType: MediaType,
         throw rpcErrors.BAD_REQUEST({ message: "Sign in to filter by your own list." });
     }
 
-    const { listTable } = getServerMediaDefinition(mediaType).persistence.tables;
+    const { listTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     return getDbClient()
         .select({ mediaId: collectionItems.mediaId })
@@ -162,7 +155,7 @@ const enrichWithPreviews = (rows: ReturnType<typeof getCollectionPage>, actor: A
                 return {
                     mediaId: media.id,
                     mediaType: item.mediaType,
-                    mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, media.imageCover),
+                    mediaCover: getImageUrl(getMediaModule(item.mediaType).definition.identity.coverDirectory, media.imageCover),
                 };
             }).filter((item): item is NonNullable<typeof item> => item !== null),
         };
@@ -234,7 +227,7 @@ export const getPaginatedItems = (collectionId: number, mediaTypes: MediaType[],
 
     const db = getDbClient();
     const queries = selectedTypes.map(mediaType => {
-        const definition = getServerMediaDefinition(mediaType);
+        const definition = getMediaModule(mediaType).definition;
         const { mediaTable, listTable } = definition.persistence.tables;
         const browse = createMediaBrowseQueryParts(definition, filters, viewerId);
 
@@ -296,7 +289,7 @@ export const getPaginatedItems = (collectionId: number, mediaTypes: MediaType[],
         ...result,
         items: result.items.map(({ imageCover, sortValue: _sortValue, ...item }) => ({
             ...item,
-            mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, imageCover),
+            mediaCover: getImageUrl(getMediaModule(item.mediaType).definition.identity.coverDirectory, imageCover),
         })),
     };
 };
@@ -364,7 +357,7 @@ export const getEditDetails = (collectionId: number, actor: Actor) => {
                 mediaName: media.name,
                 mediaType: item.mediaType,
                 annotation: item.annotation,
-                mediaCover: getImageUrl(getServerMediaDefinition(item.mediaType).identity.coverDirectory, media.customCover ?? media.imageCover),
+                mediaCover: getImageUrl(getMediaModule(item.mediaType).definition.identity.coverDirectory, media.customCover ?? media.imageCover),
             };
         }),
     };
@@ -378,7 +371,7 @@ export const getFilterOptionsForCollection = (collectionId: number, mediaTypes: 
         includePersonal: viewerId !== undefined && library !== "out",
         sources: mediaTypes.map(mediaType => ({
             mediaType,
-            definition: getServerMediaDefinition(mediaType).persistence,
+            definition: getMediaModule(mediaType).definition.persistence,
             mediaIds: getCollectionFilterMediaIds(collectionId, mediaType, viewerId, library).getSQL(),
         })),
     });
@@ -397,7 +390,7 @@ export const getFilterOptions = (collectionId: number, actor: Actor, library?: M
 
 
 export const searchFiltersForCollection = ({ collectionId, mediaType, field, query, library }: CollectionFilterSearch, viewerId?: number) => {
-    const definition = getServerMediaDefinition(mediaType).persistence;
+    const definition = getMediaModule(mediaType).definition.persistence;
     const mediaIds = getCollectionFilterMediaIds(collectionId, mediaType, viewerId, library).getSQL();
     return searchMediaMetadataFilterOptions(definition, { mediaIds, userId: viewerId }, field, query);
 };

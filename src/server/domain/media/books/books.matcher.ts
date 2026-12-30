@@ -1,16 +1,19 @@
 import {ApiProviderType, MediaType, Status} from "@/shared/utils/enums";
 import type {BooksReads} from "@/server/domain/media/books/books.reads";
-import {isManualBookId} from "@/server/media-definitions/books.definition";
-import {type BooksMutations, toBookEditionSnapshot} from "@/server/domain/media/books/books.mutations";
+import {isManualBookId} from "@/server/domain/media/books/books.definition";
 import type {ExternalMediaProvider} from "@/server/api-providers/interfaces.types";
-import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
-import {createMediaMatcher, filterImportCandidates} from "@/server/domain/imports/media.matcher";
 import type {UpsertBooksWithDetails} from "@/server/domain/media/books/books.types";
 import {booksImportPayloadSchema} from "@/server/domain/imports/media-import.schemas";
+import type {MediaIngestionService} from "@/server/api-providers/media-ingestion.service";
+import {createMediaMatcher, filterImportCandidates} from "@/server/domain/imports/media.matcher";
+import {type BooksMutations, toBookEditionSnapshot} from "@/server/domain/media/books/books.mutations";
 
 
 export const createBooksMatcher = (
-    books: { reads: Pick<BooksReads, "findById" | "findByApiIds" | "findByNames">; mutations: Pick<BooksMutations, "bulkInsertUserMedia"> },
+    books: {
+        mutations: Pick<BooksMutations, "bulkInsertUserMedia">;
+        reads: Pick<BooksReads, "findById" | "findByApiIds" | "findByNames">;
+    },
     booksProvider: ExternalMediaProvider<UpsertBooksWithDetails>,
     booksIngestion: MediaIngestionService,
 ) => {

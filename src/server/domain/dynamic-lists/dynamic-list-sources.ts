@@ -2,8 +2,8 @@ import {eq, notInArray, sql} from "drizzle-orm";
 import {userMediaSettings} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
-import {getServerMediaDefinition} from "@/server/media-definitions/definition.registry";
 import type {DynamicListRuntimeFilters, DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
 import {getMediaCommonFilterConditions, getMediaScopedFilterConditions} from "@/server/domain/media/base/media-filters.reads";
 
@@ -19,11 +19,8 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
     }
 
     return mediaTypes.map(mediaType => {
-        const definition = getServerMediaDefinition(mediaType).persistence;
-        const { tables: { mediaTable, listTable }, sortColumns } = definition;
-
-        const titleColumn = listTable.customTitle ?? mediaTable.name;
-        const releaseDateColumn = listTable.customReleaseDate ?? mediaTable.releaseDate;
+        const definition = getMediaModule(mediaType).definition.persistence;
+        const { tables: { mediaTable, listTable }, expressions, sortColumns } = definition;
 
         const conditions = [
             sql`${listTable.userId} = ${userId}`,
@@ -33,10 +30,10 @@ export const createDynamicListSources = (userId: number, spec: DynamicListSpec, 
         ];
 
         const selection = sql`
-            ${titleColumn} AS "title",
+            ${expressions.listTitle} AS "title",
             ${mediaType} AS "mediaType",
             ${listTable.mediaId} AS "mediaId",
-            ${releaseDateColumn} AS "releaseDate",
+            ${expressions.listReleaseDate} AS "releaseDate",
             COALESCE(${listTable.customCover}, ${mediaTable.imageCover}) AS "imageCover"`;
 
         const from = sql`FROM ${listTable}

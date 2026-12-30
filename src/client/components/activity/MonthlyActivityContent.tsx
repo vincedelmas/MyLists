@@ -4,7 +4,7 @@ import {useAuth} from "@/client/hooks/use-auth";
 import {Label} from "@/client/components/ui/label";
 import {Switch} from "@/client/components/ui/switch";
 import {Button} from "@/client/components/ui/button";
-import {ActivityKind, MediaType} from "@/shared/utils/enums";
+import {ActivityKind} from "@/shared/utils/enums";
 import {useQuery, useSuspenseQuery} from "@tanstack/react-query";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {EmptyState} from "@/client/components/general/EmptyState";
@@ -294,13 +294,15 @@ export function MonthlyActivityContent({ username, filters }: MonthlyActivityCon
 
                 {apiData.items.length > 0 && display === "grid" &&
                     <MediaListGrid className="pt-5">
-                        {apiData.items.map((row) =>
-                            <MediaCard key={row.id} mediaType={row.mediaType} item={row}>
-                                {row.mediaType !== MediaType.MOVIES && row.mediaType !== MediaType.GAMES &&
-                                    <MediaCardLeftCorner>
-                                        {formatNumber(row.progressGained)} {getMediaDefinition(row.mediaType).progress.unit.short}
-                                    </MediaCardLeftCorner>
-                                }
+                        {apiData.items.map((row) => {
+                            const progressDef = getMediaDefinition(row.mediaType).progress;
+                            return (
+                                <MediaCard key={row.id} mediaType={row.mediaType} item={row}>
+                                    {progressDef.activitySummary === "units" &&
+                                        <MediaCardLeftCorner>
+                                            {formatNumber(row.progressGained)} {progressDef.unit.short}
+                                        </MediaCardLeftCorner>
+                                    }
 
                                 <MediaCardType mediaType={row.mediaType}/>
 
@@ -346,8 +348,9 @@ export function MonthlyActivityContent({ username, filters }: MonthlyActivityCon
                                         </MediaCardDetails>
                                     </MediaCardMeta>
                                 </MediaCardFooter>
-                            </MediaCard>
-                        )}
+                                </MediaCard>
+                            );
+                        })}
                     </MediaListGrid>
                 }
 

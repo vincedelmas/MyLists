@@ -1,7 +1,6 @@
 import * as z from "zod";
 import {ActivityKind, MediaType} from "@/shared/utils/enums";
-import {isValidActivityDate} from "@/shared/utils/media/activity";
-import {calendarDateRangeToISOString} from "@/shared/utils/formatting/date";
+import {calendarDateRangeToISOString, isValidActivityDate} from "@/shared/utils/formatting/date";
 import {MAX_ACTIVITY_YEAR, MAX_PAGINATION_PAGE, MIN_ACTIVITY_DATE, MIN_ACTIVITY_YEAR} from "@/shared/utils/constants";
 import {
     coercedBooleanFieldSchema,

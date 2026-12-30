@@ -1,9 +1,9 @@
+import {orpc} from "@/client/rpc/client";
 import {MediaType} from "@/shared/utils/enums";
-import {formatNumber} from "@/shared/utils/formatting/number";
-import {listsSearchSchema} from "@/shared/schemas/media-lists.schema";
-import {createFileRoute, Link} from "@tanstack/react-router";
-import {buttonVariants} from "@/client/components/ui/button";
 import {useSuspenseQuery} from "@tanstack/react-query";
+import {buttonVariants} from "@/client/components/ui/button";
+import {createFileRoute, Link} from "@tanstack/react-router";
+import {formatNumber} from "@/shared/utils/formatting/number";
 import {PageHeader} from "@/client/components/general/PageHeader";
 import {Pagination} from "@/client/components/general/Pagination";
 import {InfoPopover} from "@/client/components/general/InfoPopover";
@@ -11,12 +11,13 @@ import {SearchInput} from "@/client/components/general/SearchInput";
 import {useSearchNavigate} from "@/client/hooks/use-search-navigate";
 import {QuickActions} from "@/client/components/general/QuickActions";
 import {FilterSelect} from "@/client/components/general/FilterSelect";
-import {Layers3, LibraryBig, ListOrdered, LockKeyhole, Plus} from "lucide-react";
+import {listsSearchSchema} from "@/shared/schemas/media-lists.schema";
 import {CollectionCard} from "@/client/components/collections/CollectionCard";
+import {supportsContinue} from "@/shared/media-definitions/definition.registry";
+import {Layers3, LibraryBig, ListOrdered, LockKeyhole, Plus} from "lucide-react";
 import {DynamicListCard} from "@/client/components/dynamic-lists/DynamicListCard";
 import {TrackingListsSection} from "@/client/components/lists/TrackingListsSection";
 import {createMediaSelectItems} from "@/client/components/general/media-type-options";
-import {orpc} from "@/client/rpc/client";
 import {Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle} from "@/client/components/ui/empty";
 
 
@@ -69,7 +70,7 @@ function ListsPage() {
     const visiblePresets = presets.filter(p => (!filters.mediaType || p.mediaType === filters.mediaType) && matchesTitle(p.mediaType));
 
     const showContinue = canReadTracking && matchesTitle("Continue")
-        && (!filters.mediaType || (filters.mediaType !== MediaType.MOVIES && presets.some(p => p.mediaType === filters.mediaType)));
+        && (!filters.mediaType || (supportsContinue(filters.mediaType) && presets.some(p => p.mediaType === filters.mediaType)));
 
     const showPresets = canReadTracking && (!filters.kind || filters.kind === "presets");
     const showDynamic = canReadTracking && (!filters.kind || filters.kind === "dynamic" || filters.kind === "pinned");

@@ -5,7 +5,7 @@ import {ChevronLeft, ChevronRight} from "lucide-react";
 import {Button} from "@/client/components/ui/button";
 import {useDebounce} from "@/client/hooks/use-debounce";
 import type {DraftItem} from "@/shared/types/collections.types";
-import {ApiProviderType, MediaType} from "@/shared/utils/enums";
+import {MediaType} from "@/shared/utils/enums";
 import {ButtonGroup} from "@/client/components/ui/button-group";
 import type {ProviderSearchResult} from "@/shared/types/provider.types";
 import {navSearchOptions} from "@/client/rpc/queries";
@@ -30,17 +30,10 @@ export const CollectionSearch = ({ initialMediaType = MediaType.MOVIES, onAdd, d
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search, 400);
     const [mediaType, setMediaType] = useState(initialMediaType);
-    const apiProvider = getMediaDefinition(mediaType).externalSearch!.provider;
-
-    const advancedFilters = apiProvider === ApiProviderType.TMDB
-        ? {
-            provider: ApiProviderType.TMDB,
-            mediaType: mediaType === MediaType.MOVIES ? MediaType.MOVIES : MediaType.SERIES,
-        } as const
-        : undefined;
+    const externalSearch = getMediaDefinition(mediaType).externalSearch!;
 
     const { data: searchResults, isFetching, error } = useQuery({
-        ...navSearchOptions(debouncedSearch, page, apiProvider, advancedFilters),
+        ...navSearchOptions(debouncedSearch, page, externalSearch.provider, externalSearch.defaultFilters),
         enabled: !disabled && debouncedSearch.trim().length >= 2,
     });
 

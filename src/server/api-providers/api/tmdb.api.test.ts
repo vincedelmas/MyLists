@@ -17,7 +17,7 @@ import type {CacheManager} from "@/server/core/cache/cache-manager";
 import {createTmdbApi} from "./tmdb.api";
 
 import {createTmdbTvProvider} from "@/server/api-providers/tmdb-tv.provider";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {ApiProviderType, MediaType} from "@/shared/utils/enums";
 
 

@@ -2,7 +2,7 @@ import {getDbClient} from "@/server/database/async-storage";
 import {AchievementCategory, Status} from "@/shared/utils/enums";
 import {games, gamesCompanies, gamesList} from "@/server/database/schema";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
-import {GamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {GamesServerDefinition} from "@/server/domain/media/games/games.definition";
 import {and, asc, desc, eq, gte, inArray, isNotNull, notInArray, sql} from "drizzle-orm";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
 import {createAchievementQueries, memoizeEvaluation, summarizeLabeledRows} from "@/server/domain/media/base/base.achievements";

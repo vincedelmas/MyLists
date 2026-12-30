@@ -1,9 +1,9 @@
 import {useId} from "react";
-import {MediaType, UpdateType} from "@/shared/utils/enums";
+import {UpdateType} from "@/shared/utils/enums";
+import type {ContinueItem} from "@/client/rpc/types";
 import {getMediaConfig} from "@/client/components/media/media-config";
 import {ContinueAction} from "@/client/components/continue/ContinueAction";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
-import type {ContinueItem} from "@/client/rpc/types";
 import {MediaCard, MediaCardFooter, MediaCardRightCorner, MediaCardStatus, MediaCardTitle, MediaCardType} from "@/client/components/media/base/MediaCard";
 
 
@@ -15,10 +15,7 @@ export const ContinueCard = ({ item, readOnly = false }: { item: ContinueItem; r
     const unit = definition.progress.unit;
     const progress = config.getProgress(item);
 
-    const remaining = item.mediaType !== MediaType.GAMES && progress.total !== null
-        ? Math.max(0, progress.total - progress.value)
-        : null;
-
+    const remaining = progress.remaining;
     const remainingLabel = remaining === null ? null : `${remaining} ${remaining === 1 ? unit.singular : unit.plural} left`;
 
     return (

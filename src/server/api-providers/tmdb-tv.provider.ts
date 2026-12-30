@@ -8,7 +8,7 @@ import {MediaDetailsEnricher} from "@/server/api-providers/interfaces.types";
 import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 import {createMediaIngestionService} from "@/server/api-providers/media-ingestion.service";
 import {createTmdbSearch, TMDB_IDENTITIES} from "@/server/api-providers/tmdb-movies.provider";
-import {animeServerDefinition, AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, AnimeServerDefinition, SeriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 
 
 type TvDefinition = AnimeServerDefinition | SeriesServerDefinition;

@@ -4,6 +4,13 @@ import {mediaFilterNamesSchema} from "@/shared/schemas/common.schema";
 import {defineMediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import {commonEditableFields, metadataTextSchema, nullableMetadataNumberSchema} from "@/shared/media-definitions/base/media-metadata";
+import {
+    achievementsUpdateSchema,
+    createCommonUpdateSchemas,
+    platformUpdateSchema,
+    playtimeUpdateSchema,
+    scalarRatingUpdateSchema,
+} from "@/shared/media-definitions/base/media-updates";
 
 
 const gameMetadataSchema = z.strictObject({
@@ -17,10 +24,26 @@ const gameMetadataSchema = z.strictObject({
 });
 
 
+const GAME_STATUSES = [Status.IN_PROGRESS, Status.COMPLETED, Status.ENDLESS, Status.MULTIPLAYER, Status.ON_HOLD, Status.DROPPED, Status.PLANNED] as const;
+
+const gameUpdatePayloadSchema = z.discriminatedUnion("type", [
+    ...createCommonUpdateSchemas(MediaType.GAMES, GAME_STATUSES),
+    scalarRatingUpdateSchema,
+    playtimeUpdateSchema,
+    platformUpdateSchema,
+    achievementsUpdateSchema,
+]);
+
+
 export const gamesDefinition = defineMediaDefinition({
+    redo: null,
+    alwaysActive: false,
+    supportsWcf: true,
+    supportsTrends: true,
     releaseNotifications: true,
     metadataSchema: gameMetadataSchema,
-    statuses: [Status.IN_PROGRESS, Status.COMPLETED, Status.ENDLESS, Status.MULTIPLAYER, Status.ON_HOLD, Status.DROPPED, Status.PLANNED],
+    updatePayloadSchema: gameUpdatePayloadSchema,
+    statuses: GAME_STATUSES,
     filters: {
         personalMetadata: ["platforms"],
         searchableMetadata: ["companies"],
@@ -64,6 +87,7 @@ export const gamesDefinition = defineMediaDefinition({
     },
     progress: {
         inputStep: 0.25,
+        activitySummary: "count",
         unit: {
             short: "h.",
             plural: "hours",

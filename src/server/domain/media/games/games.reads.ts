@@ -6,7 +6,7 @@ import {Game} from "@/server/domain/media/games/games.types";
 import {normalizeGamePlatforms} from "@/server/domain/media/games/platforms";
 import {createMediaReads, queryInChunks} from "@/server/domain/media/base/media.reads";
 import {games, gamesCompanies, gamesGenre, gamesPlatforms} from "@/server/database/schema";
-import {gamesServerDefinition, GamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {gamesServerDefinition, GamesServerDefinition} from "@/server/domain/media/games/games.definition";
 import {mediaCollectionArray, mediaRelationArray, namedRelationArray} from "@/server/domain/media/base/media-relations.reads";
 
 

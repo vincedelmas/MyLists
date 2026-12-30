@@ -1,11 +1,13 @@
 import * as z from "zod";
-import {MediaType} from "@/shared/utils/enums";
 import {defineTask} from "@/server/tasks/define-task";
+import type {ApiProviderType, MediaType} from "@/shared/utils/enums";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
-const TMDB_TYPES = new Set<MediaType>([MediaType.MOVIES, MediaType.SERIES, MediaType.ANIME]);
-const REFRESHABLE_TYPES = [MediaType.SERIES, MediaType.ANIME, MediaType.MOVIES, MediaType.GAMES, MediaType.MANGA] as const;
+const REFRESHABLE_TYPES = ALL_MEDIA_TYPES.filter(
+    (mt) => Boolean(getMediaModule(mt).definition.ingestion.refresh),
+) as [MediaType, ...MediaType[]];
 
 
 export const bulkMediaRefreshTask = defineTask({
@@ -48,16 +50,22 @@ export const bulkMediaRefreshTask = defineTask({
             ctx.metric(`${mediaType}.rps`, rps.toFixed(2));
         });
 
-        const tmdbTypes = typesToProcess.filter(t => TMDB_TYPES.has(t));
-        const otherTypes = typesToProcess.filter(t => !TMDB_TYPES.has(t));
+        // Run types sharing an external API provider sequentially to respect provider rate limits.
+        const typesByProvider = new Map<ApiProviderType, MediaType[]>();
+        for (const mediaType of typesToProcess) {
+            const provider = getMediaModule(mediaType).definition.ingestion.externalApiSource;
+            const group = typesByProvider.get(provider) ?? [];
+            
+            group.push(mediaType);
+            typesByProvider.set(provider, group);
+        }
 
-        await Promise.all([
-            (async () => {
-                for (const mediaType of tmdbTypes) {
+        await Promise.all(
+            [...typesByProvider.values()].map(async (group) => {
+                for (const mediaType of group) {
                     await refreshMediaType(mediaType);
                 }
-            })(),
-            ...otherTypes.map(refreshMediaType),
-        ]);
+            }),
+        );
     },
 });

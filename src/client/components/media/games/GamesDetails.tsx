@@ -68,7 +68,7 @@ export const GamesInfoGrid = ({ mediaType, media }: GamesDetailsProps) => {
             const data = await rpc.media.checkGameHltb({ mediaType: MediaType.GAMES, mediaId: media.id }, { signal });
             client.setQueryData(
                 orpc.media.getDetails.queryKey({ input: { mediaType: MediaType.GAMES, mediaId: media.id } }),
-                (oldData) => (oldData ? { ...oldData, media: { ...oldData.media, ...data } } : oldData),
+                (oldData) => (oldData?.mediaType === MediaType.GAMES ? { ...oldData, media: { ...oldData.media, ...data } } : oldData),
             );
             return data;
         },

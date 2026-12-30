@@ -1,14 +1,15 @@
 import {user} from "@/server/database/schema";
-import type {InferSelectModel} from "drizzle-orm";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
+import type {SelectResultFields} from "drizzle-orm/query-builders/select.types";
 import {and, asc, count, eq, inArray, notInArray, sql} from "drizzle-orm";
 import {resolvePagination, resolveSorting} from "@/server/database/pagination";
+import type {MediaListBaseRow} from "@/server/domain/media/media-list.types";
 import {createMediaSortOrder} from "@/server/domain/media/base/media-sorting.reads";
 import type {BrowseFilterOptions, MediaListData} from "@/shared/types/media-list.types";
 import {getMediaDefinition, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
-import type {AnyMediaPersistenceDefinition, AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import type {AnyMediaPersistenceDefinition, AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {
     collectStaticMediaFilterOptions,
     getMediaCommonFilterConditions,
@@ -18,17 +19,20 @@ import {
 } from "@/server/domain/media/base/media-filters.reads";
 
 
-export const getMediaListSelection = <TPersistenceDef extends AnyMediaPersistenceDefinition>(definition: TPersistenceDef) => {
-    const { listQuery } = definition;
-
-    const {
-        id: _id, addedAt: _aa, lastUpdated: _lu, total: _t, releaseNotificationsEnabled: _rne, platform: _p, epsPerSeason: _s,
-        duration: _dn, hltbMainTime: _hmt, customTitle: _ct, customPages: _cp, customLanguage: _cl, customPublisher: _cpu,
-        customReleaseDate: _crd, ...selection
-    } = listQuery.selection;
+export const getMediaListSelection = (definition: AnyMediaPersistenceDefinition) => {
+    const { tables: { listTable, mediaTable }, expressions, listSelectionExtras } = definition;
 
     return {
-        ...selection,
+        userId: listTable.userId,
+        mediaId: listTable.mediaId,
+        status: listTable.status,
+        rating: listTable.rating,
+        comment: listTable.comment,
+        favorite: listTable.favorite,
+        customCover: listTable.customCover,
+        imageCover: mediaTable.imageCover,
+        mediaName: expressions.listTitle,
+        ...listSelectionExtras,
         ratingSystem: user.ratingSystem,
     };
 };
@@ -36,7 +40,9 @@ export const getMediaListSelection = <TPersistenceDef extends AnyMediaPersistenc
 
 export const createMediaListReads = <TDef extends AnyServerMediaDefinition>(serverDefinition: TDef) => {
     const { persistence: definition, identity: { mediaType } } = serverDefinition;
-    const { tables: { listTable, mediaTable } } = definition;
+    const { tables: { listTable, mediaTable }, expressions } = definition;
+
+    type TListItem = MediaListBaseRow & SelectResultFields<TDef["persistence"]["listSelectionExtras"]>;
 
     const getUserMediaIdsSql = (userId: number) => getDbClient()
         .select({ mediaId: listTable.mediaId })
@@ -68,8 +74,8 @@ export const createMediaListReads = <TDef extends AnyServerMediaDefinition>(serv
                     mediaId: mediaTable.id,
                     mediaCover: mediaTable.imageCover,
                     customCover: listTable.customCover,
-                    mediaName: listTable.customTitle ?? mediaTable.name,
-                    releaseDate: listTable.customReleaseDate ?? mediaTable.releaseDate,
+                    mediaName: expressions.listTitle,
+                    releaseDate: expressions.listReleaseDate,
                 }).from(listTable)
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
                 .where(and(eq(listTable.userId, userId), eq(listTable.favorite, true)))
@@ -78,24 +84,22 @@ export const createMediaListReads = <TDef extends AnyServerMediaDefinition>(serv
         },
 
         searchUserListByName(userId: number, query: string, limit = 10) {
-            const titleColumn = listTable.customTitle ?? mediaTable.name;
-
             return getDbClient()
                 .selectDistinct({
                     mediaId: mediaTable.id,
-                    mediaName: titleColumn,
+                    mediaName: expressions.listTitle,
                     mediaCover: mediaTable.imageCover,
                     customCover: listTable.customCover,
-                    releaseDate: listTable.customReleaseDate ?? mediaTable.releaseDate,
+                    releaseDate: expressions.listReleaseDate,
                 }).from(listTable)
                 .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
-                .where(and(eq(listTable.userId, userId), getMediaNameSearchCondition(mediaTable, query, listTable.customTitle)))
-                .orderBy(asc(titleColumn))
+                .where(and(eq(listTable.userId, userId), getMediaNameSearchCondition(expressions.titleSearchColumns, query)))
+                .orderBy(asc(expressions.listTitle))
                 .limit(limit)
                 .all();
         },
 
-        getMediaList(currentUserId: number | undefined, userId: number, args: MediaListArgs): MediaListData<InferSelectModel<TDef["persistence"]["tables"]["listTable"]>> {
+        getMediaList(currentUserId: number | undefined, userId: number, args: MediaListArgs): MediaListData<TListItem> {
             const { sorting: { options: availableSorting, default: defaultSort } } = getMediaDefinition(mediaType);
             const { page, perPage, offset, limit } = resolvePagination({ page: args.page, perPage: args.perPage, defaultPerPage: 24 });
             const sortKeyName = resolveSorting(args.sorting, availableSorting, defaultSort);
@@ -164,7 +168,7 @@ export const createMediaListReads = <TDef extends AnyServerMediaDefinition>(serv
             }));
 
             return {
-                items: processedResults as MediaListData<InferSelectModel<TDef["persistence"]["tables"]["listTable"]>>["items"],
+                items: processedResults as TListItem[],
                 pagination: {
                     page,
                     perPage,

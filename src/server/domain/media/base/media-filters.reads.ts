@@ -7,7 +7,11 @@ import type {BrowseFilterOptions} from "@/shared/types/media-list.types";
 import {mediaTags, userMediaMonthlyActivity} from "@/server/database/schema";
 import type {MediaDefinition} from "@/shared/media-definitions/base/media.definition";
 import type {MediaMetadataFilterKey, MediaMetadataFilters} from "@/shared/media-definitions/definition.registry";
-import type {AnyMediaPersistenceDefinition, BaseMediaTables} from "@/server/media-definitions/media.definition";
+import type {
+    AnyMediaPersistenceDefinition,
+    BaseMediaTables,
+    MediaSqlExpressions,
+} from "@/server/domain/media/base/media.definition";
 import {and, asc, eq, exists, gte, inArray, isNotNull, lte, or, type SQL, sql} from "drizzle-orm";
 import type {
     MediaActivityFilter,
@@ -28,7 +32,7 @@ export const getMediaTagNames = (mediaType: MediaType, userId: number) => {
 
 
 type MediaFilterOptionsScope = { mediaIds: SQL; userId?: number; query?: string };
-type MediaFilterSource = Omit<ArrayFilterSpec, "mediaTable" | "searchable">;
+export type MediaFilterSource = Omit<ArrayFilterSpec, "mediaTable" | "searchable">;
 type MediaFilterArgs = MediaCommonFilters & MediaMetadataFilters & { userId?: number; now: Date };
 
 
@@ -85,17 +89,9 @@ type StaticMediaFilterSource = {
 };
 
 
-export const getMediaNameSearchCondition = (mediaTable: BaseMediaTables["mediaTable"], query: string, listTitleColumn?: SQLiteColumn) => {
+export const getMediaNameSearchCondition = (titleSearchColumns: readonly SQLiteColumn[], query: string) => {
     const trimmed = query.trim();
-    const conditions: SQL[] = [sql`INSTR(LOWER(${mediaTable.name}), LOWER(${trimmed})) > 0`];
-
-    if (mediaTable.originalName) {
-        conditions.push(sql`INSTR(LOWER(${mediaTable.originalName}), LOWER(${trimmed})) > 0`);
-    }
-
-    if (listTitleColumn) {
-        conditions.push(sql`INSTR(LOWER(${listTitleColumn}), LOWER(${trimmed})) > 0`);
-    }
+    const conditions = titleSearchColumns.map(col => sql`INSTR(LOWER(${col}), LOWER(${trimmed})) > 0`);
 
     return conditions.length > 1 ? or(...conditions)! : conditions[0];
 };
@@ -248,18 +244,16 @@ const createArrayFilter = (spec: ArrayFilterSpec): ArrayFilterRuntime => {
 export const defineMediaFilterDefinitions = <const TDef extends Pick<MediaDefinition, "filters" | "identity">>(
     definition: TDef,
     { mediaTable, listTable, genreTable }: Pick<BaseMediaTables, "mediaTable" | "listTable" | "tagTable" | "genreTable">,
+    expressions: Pick<MediaSqlExpressions, "joinedReleaseDate" | "titleSearchColumns">,
     metadata: Readonly<Record<NoInfer<Extract<keyof TDef["filters"]["metadata"], string>>, MediaFilterSource>>,
 ): MediaFilterDefinitions => {
-    const releaseDateColumn = listTable.customReleaseDate
-        ? sql`CASE WHEN ${listTable.id} IS NOT NULL THEN ${listTable.customReleaseDate} ELSE ${mediaTable.releaseDate} END`
-        : mediaTable.releaseDate;
-    const releaseYear = sql`CAST(STRFTIME('%Y', ${releaseDateColumn}) AS INTEGER)`;
+    const releaseYear = sql`CAST(STRFTIME('%Y', ${expressions.joinedReleaseDate}) AS INTEGER)`;
     const searchableSet = new Set(definition.filters.searchableMetadata ?? []);
 
     const common: Record<keyof MediaCommonFilters, CommonFilterDefinition> = {
         search: {
             isActive: args => Boolean(args.search?.trim()),
-            getCondition: args => getMediaNameSearchCondition(mediaTable, args.search!, listTable.customTitle),
+            getCondition: args => getMediaNameSearchCondition(expressions.titleSearchColumns, args.search!),
         },
         status: {
             personal: true,

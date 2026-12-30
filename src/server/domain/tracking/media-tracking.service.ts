@@ -4,8 +4,7 @@ import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import type {UpdateUserMedia} from "@/shared/schemas/user-media.schema";
 import * as continueReads from "@/server/domain/continue/continue.reads";
-import type {ContinueMediaType} from "@/server/domain/continue/continue.reads";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {type ContinueMediaType, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import * as updateHistoryMutations from "@/server/domain/tracking/update-history.mutations";
 import * as mediaOfYearMutations from "@/server/domain/media-of-year/media-of-year.mutations";
 import * as notificationMutations from "@/server/domain/notifications/notifications.mutations";
@@ -20,11 +19,13 @@ type MediaAction = {
 };
 
 
-const toLoggedMedia = <TMedia extends { id: number; name: string }>(media: TMedia, state: object): TMedia => {
-    if ("customTitle" in state && typeof state.customTitle === "string") {
-        return { ...media, name: state.customTitle };
-    }
-    return media;
+const toLoggedMedia = <TMedia extends { id: number; name: string }>(
+    mediaType: MediaType,
+    media: TMedia,
+    state: Record<string, unknown>,
+): TMedia => {
+    const name = getMediaModule(mediaType).definition.persistence.expressions.getLoggedTitle(media, state);
+    return name === media.name ? media : { ...media, name };
 };
 
 
@@ -47,7 +48,7 @@ export const addMediaToList = ({ userId, mediaType, mediaId, status }: MediaActi
 
         monthlyActivityMutations.logActivityFromDelta({ userId, mediaType, mediaId, delta, updateType: UpdateType.STATUS });
         updateHistoryMutations.logUpdate({
-            media: toLoggedMedia(media, newState),
+            media: toLoggedMedia(mediaType, media, newState),
             userId,
             mediaType,
             updateType: UpdateType.STATUS,
@@ -97,7 +98,7 @@ export const updateUserMedia = ({ userId, mediaType, mediaId, payload, activityC
             });
         }
 
-        const loggedMedia = toLoggedMedia(media, newState);
+        const loggedMedia = toLoggedMedia(mediaType, media, newState);
 
         if (logPayload) {
             updateHistoryMutations.logUpdate({

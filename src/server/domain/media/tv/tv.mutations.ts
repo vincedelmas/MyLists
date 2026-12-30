@@ -7,7 +7,7 @@ import {EpsPerSeasonType} from "@/shared/types/media-common.types";
 import type {TvSeasonState} from "@/shared/schemas/user-media.schema";
 import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
-import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {AnimeServerDefinition, SeriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {EpsSeasonPayload, RatingPayload, RedoTvPayload, StatusPayload} from "@/shared/types/user-media.types";
 import {attachTvSeasonEpisodes, getTvSeasonPosition, getTvSeasonTotals} from "@/shared/utils/media/tv-seasons";
 import {TvList, TvListUpdate, TvType, UpdateTvWithDetails, UpsertTvWithDetails} from "@/server/domain/media/tv/tv.types";

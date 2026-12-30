@@ -1,12 +1,12 @@
+import {SQLiteColumn} from "drizzle-orm/sqlite-core";
 import {TopAffinity} from "@/shared/types/stats.types";
 import {MediaType, Status} from "@/shared/utils/enums";
-import {SQLiteColumn} from "drizzle-orm/sqlite-core";
-import {toHistogramBins} from "@/shared/utils/stats/histogram";
 import {getDbClient} from "@/server/database/async-storage";
+import {toHistogramBins} from "@/shared/utils/stats/histogram";
 import {mediaTags, userMediaSettings} from "@/server/database/schema";
 import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {and, asc, count, desc, eq, gte, inArray, isNotNull, ne, type SQL, sql} from "drizzle-orm";
-import {AnyServerMediaDefinition, type TopAffinityDefinition} from "@/server/media-definitions/media.definition";
+import {AnyServerMediaDefinition, type TopAffinityDef} from "@/server/domain/media/base/media.definition";
 
 
 type AffinityResults<TDefinition extends AnyServerMediaDefinition> = {
@@ -14,16 +14,9 @@ type AffinityResults<TDefinition extends AnyServerMediaDefinition> = {
 };
 
 
-type DefineMediaStatsOptions<
-    TDefinition extends AnyServerMediaDefinition,
-    TSpecificStats extends Record<string, unknown>,
-> = {
-    definition: TDefinition;
-    calculateSpecific: (context: {
-        userId?: number;
-        definition: TDefinition;
-        queries: ReturnType<typeof createMediaStatsQueries<TDefinition>>;
-    }) => TSpecificStats;
+type DefineMediaStatsOptions<U extends AnyServerMediaDefinition, V extends Record<string, unknown>> = {
+    definition: U;
+    calculateSpecific: (context: { userId?: number; definition: U; queries: ReturnType<typeof createMediaStatsQueries<U>> }) => V;
 };
 
 
@@ -44,10 +37,7 @@ export const getMediaStatsUserScope = (listUserId: SQLiteColumn, mediaType: Medi
 };
 
 
-const MEDIA_TYPES_WITHOUT_MEDIA_JOIN = new Set<MediaType>([MediaType.BOOKS, MediaType.GAMES, MediaType.MANGA]);
-
-
-const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinition>(definition: TDefinition) => {
+const createMediaStatsQueries = <const TDef extends AnyServerMediaDefinition>(definition: TDef) => {
     const baseDefinition: AnyServerMediaDefinition = definition;
 
     const computeTotalTags = (userId?: number) => {
@@ -66,10 +56,11 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     const computeAllUsersStats = (userIds?: number[]) => {
         const { mediaType } = baseDefinition.identity;
         const { listTable, mediaTable } = baseDefinition.persistence.tables;
-        const { timeSpent, totalSpecific } = baseDefinition.statistics.allUsers;
+        const { redoColumn } = baseDefinition.persistence.expressions;
+        const { timeSpent, totalSpecific, needsMediaJoin } = baseDefinition.statistics.allUsers;
 
         const expectedStatuses = getMediaDefinition(mediaType).statuses;
-        const redoStat = listTable.redo ? sql`COALESCE(SUM(${listTable.redo}), 0)` : sql`0`;
+        const redoStat = redoColumn ? sql`COALESCE(SUM(${redoColumn}), 0)` : sql`0`;
 
         const db = getDbClient();
 
@@ -95,7 +86,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             }).from(listTable)
             .$dynamic();
 
-        if (!MEDIA_TYPES_WITHOUT_MEDIA_JOIN.has(mediaType)) {
+        if (needsMediaJoin) {
             aggBuilder.leftJoin(mediaTable, eq(listTable.mediaId, mediaTable.id));
         }
 
@@ -204,7 +195,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     const computeTopGenresStats = (mediaAvgRating: number | null, userId?: number) => {
         const { genreTable, listTable } = baseDefinition.persistence.tables;
 
-        const metricDefinition: TopAffinityDefinition = {
+        const metricDefinition: TopAffinityDef = {
             metricTable: genreTable,
             metricNameCol: genreTable.name,
             metricIdCol: genreTable.mediaId,
@@ -220,12 +211,13 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
             return [name, computeTopAffinityStats(affinityDefinition, mediaAvgRating, userId)] as const;
         });
 
-        return Object.fromEntries(entries) as AffinityResults<TDefinition>;
+        return Object.fromEntries(entries) as AffinityResults<TDef>;
     };
 
     const calculateCommonAdvancedStats = (mediaAvgRating: number | null, userId?: number) => {
         const totalTags = computeTotalTags(userId);
         const ratings = computeRatingStats(userId);
+
         const releaseDates = computeReleaseDateStats(userId);
         const genresStats = computeTopGenresStats(mediaAvgRating, userId);
 
@@ -237,7 +229,7 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
         };
     };
 
-    const computeTopAffinityStats = (affinityDefinition: TopAffinityDefinition, mediaAvgRating: number | null, userId?: number): TopAffinity => {
+    const computeTopAffinityStats = (affinityDefinition: TopAffinityDef, mediaAvgRating: number | null, userId?: number): TopAffinity => {
         const { mediaTable, listTable } = baseDefinition.persistence.tables;
 
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
@@ -312,13 +304,13 @@ const createMediaStatsQueries = <const TDefinition extends AnyServerMediaDefinit
     };
 
     const computeFixedBucketDistribution = ({
-        bucketExpr,
-        labelExpr,
-        binWidth,
-        extraFilters,
-        joinMedia = true,
-        userId,
-    }: {
+                                                bucketExpr,
+                                                labelExpr,
+                                                binWidth,
+                                                extraFilters,
+                                                joinMedia = true,
+                                                userId,
+                                            }: {
         bucketExpr: SQL<number>;
         labelExpr?: SQL;
         binWidth: number;

@@ -9,8 +9,6 @@ export type BookAdvancedSearchFilters = Extract<AdvancedSearchFilters, { provide
 export type GameAdvancedSearchFilters = Extract<AdvancedSearchFilters, { provider: typeof ApiProviderType.IGDB }>;
 export type TmdbAdvancedSearchFilters = Extract<AdvancedSearchFilters, { provider: typeof ApiProviderType.TMDB }>;
 
-export const TREND_MEDIA_TYPES = [MediaType.SERIES, MediaType.MOVIES, MediaType.GAMES] as const;
-
 const ADVANCED_SEARCH_PROVIDERS = new Set<ApiProviderType>([
     ApiProviderType.TMDB,
     ApiProviderType.BOOKS,

@@ -31,7 +31,7 @@ export const createUserMediaCache = (queryClient: QueryClient, username: string,
 
     const updateDetailsUserMedia = (updater: (userMedia: UserMedia) => UserMedia) => {
         queryClient.setQueryData(detailsKey, (oldData) => oldData?.userMedia
-            ? { ...oldData, userMedia: updater(oldData.userMedia) }
+            ? { ...oldData, userMedia: updater(oldData.userMedia) } as typeof oldData
             : oldData);
     };
 

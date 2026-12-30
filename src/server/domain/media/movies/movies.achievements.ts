@@ -2,7 +2,7 @@ import {AchievementCategory, Status} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
 import {movies, moviesActors, moviesList} from "@/server/database/schema";
 import {and, asc, count, desc, eq, gt, isNotNull, ne, sql} from "drizzle-orm";
-import {MovieServerDefinition} from "@/server/media-definitions/movies.definition";
+import {MovieServerDefinition} from "@/server/domain/media/movies/movies.definition";
 import {createAchievementQueries, memoizeEvaluation, pickTopPerUser} from "@/server/domain/media/base/base.achievements";
 import {AchievementCalculation, AchievementEvaluationScope, defineAchievementCatalog} from "@/server/domain/achievements/achievement-catalog";
 

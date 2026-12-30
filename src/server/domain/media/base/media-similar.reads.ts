@@ -1,8 +1,8 @@
 import {alias} from "drizzle-orm/sqlite-core";
 import {MediaCategory} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
-import {and, count, desc, eq, inArray, isNull, ne, or, sql, type SQL} from "drizzle-orm";
-import {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import {and, count, desc, eq, inArray, isNull, ne, or, sql} from "drizzle-orm";
+import {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 
 
 const SIMILAR_LIMIT = 10;
@@ -142,13 +142,12 @@ export const findSimilarMedia = <TDef extends AnyServerMediaDefinition>(definiti
             }
         }
         else {
-            const { sourceTable, nameColumn, mediaIdColumn } = creatorCategory;
-            const devCol = "developer" in sourceTable ? (sourceTable as unknown as { developer: SQL }).developer : undefined;
+            const { sourceTable, nameColumn, mediaIdColumn, extraFilter } = creatorCategory;
 
             const targetNames = db
                 .select({ name: nameColumn })
                 .from(sourceTable)
-                .where(and(eq(mediaIdColumn, mediaId), devCol ? eq(devCol, true) : undefined))
+                .where(and(eq(mediaIdColumn, mediaId), extraFilter))
                 .all()
                 .map(row => row.name)
                 .filter((name): name is string => Boolean(name));
@@ -162,7 +161,7 @@ export const findSimilarMedia = <TDef extends AnyServerMediaDefinition>(definiti
                         ne(mediaIdColumn, mediaId),
                         excludeSameCollection,
                         inArray(nameColumn, targetNames),
-                        devCol ? eq(devCol, true) : undefined,
+                        extraFilter,
                     ))
                     .orderBy(desc(qualityScore), mediaTable.name, mediaTable.id)
                     .limit(MAX_CREATOR_CANDIDATES)

@@ -7,12 +7,13 @@
   `*.reads.ts` for pure read queries, `*.mutations.ts` for writes/transactions/state validation, and `*.service.ts` only for complex
   orchestration (multi-domain workflows, external APIs, caching, emails, image generation). Callers use namespace imports (e.g.
   `import * as fooReads from "..."`) instead of barrel `index.ts` files.
-- Polymorphic media modules under `/src/server/domain/media/*` expose `reads` / `mutations` / `statistics` / `achievements` /
-  `monthlyActivity` behind `getMediaModule()`.
+- Polymorphic media modules under `/src/server/domain/media/*` expose `definition` / `reads` / `mutations` / `statistics` /
+  `achievements` / `monthlyActivity` / `searchCatalog` / `createImportMatcher` behind `getMediaModule()`.
 - Reserve `lazy()`(`src/server/core/lazy.ts`) for initialized infrastructure singletons (cache, API clients, providers, media modules,
   matcher/catalog indexes).
-- Shared media definitions live in `/src/shared/media-definitions` and own media characteristics and allowed statuses;
-- Server media definitions live in `/src/server/media-definitions` and own persistence, ingestion, and editable-field policy.
+- Shared media definitions live in `/src/shared/media-definitions` and own media characteristics, capabilities, and allowed statuses.
+- Server media definitions live beside their media modules in `/src/server/domain/media/*/*.definition.ts` (with base types in
+  `/src/server/domain/media/base/media.definition.ts`) and own persistence, SQL expressions, ingestion, snapshot projections, and policies.
 - Keep tests beside their modules and use direct imports when moving code; do not leave forwarding modules at the old paths.
 - Do not build the project unless explicitly asked.
 - Create tests only when they are truly necessary.

@@ -3,7 +3,7 @@ import {Status} from "@/shared/utils/enums";
 import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {getActiveTestDb, sqliteError, setupTestDb} from "@/server/database/test-db";
 import {shiftDateInputValue, toDateInputValue} from "@/shared/utils/formatting/date";
-import {animeServerDefinition, seriesServerDefinition} from "@/server/media-definitions/tv.definition";
+import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 import {series, seriesEpisodesPerSeason, seriesList, user} from "@/server/database/schema";
 import {createTvReads} from "@/server/domain/media/tv/tv.reads";
 import {createTvMutations} from "@/server/domain/media/tv/tv.mutations";

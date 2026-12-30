@@ -1,5 +1,7 @@
-import {DenialReason, MediaType} from "@/shared/utils/enums";
+import * as z from "zod";
+import {DenialReason, type MediaType} from "@/shared/utils/enums";
 import {decideProfile, toActor} from "@/server/authorization";
+import {CONTINUE_MEDIA_TYPES, supportsContinue} from "@/shared/media-definitions/definition.registry";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as accountReads from "@/server/domain/account/account.reads";
 import * as continueReads from "@/server/domain/continue/continue.reads";
@@ -27,6 +29,15 @@ import {
 } from "@/server/rpc/procedures";
 
 
+type MediaListOutput = {
+    [T in MediaType]: {
+        mediaType: T;
+        userData: { id: number };
+        results: MediaListDataByType[T];
+    };
+}[MediaType];
+
+
 export const listsRouter = {
     getHeader: publicAuthProcedure
         .input(mediaTypeSchema.extend(usernameParamSchema.shape))
@@ -45,13 +56,13 @@ export const listsRouter = {
         .use(profileAuthMiddleware)
         .use(activeMediaListMiddleware)
         .handler(({ input: { mediaType, args }, context: { currentUser, user } }) => {
-            const results = getMediaModule(mediaType).reads.getMediaList(currentUser?.id, user.id, args) as MediaListDataByType[typeof mediaType];
+            const results = getMediaModule(mediaType).reads.getMediaList(currentUser?.id, user.id, args);
 
             return {
                 results,
                 mediaType,
                 userData: { id: user.id },
-            };
+            } as MediaListOutput;
         }),
 
     getFilters: mediaPublicProcedure
@@ -175,7 +186,7 @@ export const listsRouter = {
         .input(continueSearchSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(({ input: { username: _username, ...data }, context: { user } }) => {
-            const mediaTypes = getActiveMediaTypes(user.userMediaSettings).filter(mt => mt !== MediaType.MOVIES);
+            const mediaTypes = getActiveMediaTypes(user.userMediaSettings).filter(supportsContinue);
 
             return {
                 mediaTypes,
@@ -184,7 +195,7 @@ export const listsRouter = {
         }),
 
     continueMedia: authedProcedure
-        .input(mediaTypeMediaIdSchema.extend({ mediaType: mediaTypeMediaIdSchema.shape.mediaType.exclude(["MOVIES"]) }))
+        .input(mediaTypeMediaIdSchema.extend({ mediaType: z.enum(CONTINUE_MEDIA_TYPES) }))
         .handler(async ({ input, context: { currentUser } }) => {
             const result = mediaTrackingService.continueUserMedia({ ...input, userId: currentUser.id });
 

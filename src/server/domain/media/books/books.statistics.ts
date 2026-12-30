@@ -1,7 +1,7 @@
 import {ne, sql} from "drizzle-orm";
 import {Status} from "@/shared/utils/enums";
 import {defineMediaStatistics} from "@/server/domain/media/base/base.statistics";
-import {BookServerDefinition, booksServerDefinition} from "@/server/media-definitions/books.definition";
+import {BookServerDefinition, booksServerDefinition} from "@/server/domain/media/books/books.definition";
 
 
 export const createBooksStatistics = (definition: BookServerDefinition = booksServerDefinition) => {

@@ -3,8 +3,8 @@ import {Status} from "@/shared/utils/enums";
 import {shiftDateInputValue, toDateInputValue} from "@/shared/utils/formatting/date";
 import * as schema from "@/server/database/schema";
 import {getActiveTestDb, setupTestDb} from "@/server/database/test-db";
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
-import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
+import {moviesServerDefinition} from "@/server/domain/media/movies/movies.definition";
+import {gamesServerDefinition} from "@/server/domain/media/games/games.definition";
 import {createMediaReads} from "./media.reads";
 
 

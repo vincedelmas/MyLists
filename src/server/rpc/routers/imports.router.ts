@@ -5,12 +5,12 @@ import {strictIdSchema} from "@/shared/schemas/common.schema";
 import * as importReads from "@/server/domain/imports/import.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as statsMutations from "@/server/domain/stats/stats.mutations";
-import type {ProviderSearchResult} from "@/shared/types/provider.types";
 import {getImportMatcher} from "@/server/domain/imports/import.matchers";
 import * as importMutations from "@/server/domain/imports/import.mutations";
 import type {ImportItemsSelect} from "@/server/domain/imports/imports.types";
-import {ApiProviderType, ImportItemStatus, type ImportMediaType, MediaType} from "@/shared/utils/enums";
-import {enrichSearchResultsWithMembership, searchBooksWithLocalFallback} from "@/server/domain/search/media-search";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {ImportItemStatus, type ImportMediaType, MediaType} from "@/shared/utils/enums";
+import {enrichSearchResultsWithMembership} from "@/server/domain/search/media-search";
 import {importJobItemsSchema, importUploadSchema, resolveImportItemSchema, searchImportCandidatesSchema} from "@/shared/schemas/imports.schema";
 
 
@@ -92,27 +92,10 @@ export const importsRouter = {
                 throw errors.BAD_REQUEST({ message: "This item has an invalid media type and cannot be searched." });
             }
 
-            let rawResults: ProviderSearchResult[];
             const allowedTypes = getAllowedResolvedMediaTypes(item.mediaType);
-
-            if (item.mediaType === MediaType.MOVIES) {
-                rawResults = (await getMediaModule(MediaType.MOVIES).getExternalProvider().search(query, 1, {
-                    mediaType: MediaType.MOVIES,
-                    provider: ApiProviderType.TMDB,
-                })).data;
-            }
-            else if (item.mediaType === MediaType.SERIES || item.mediaType === MediaType.ANIME || item.mediaType === "tv") {
-                rawResults = (await getMediaModule(MediaType.SERIES).getExternalProvider().search(query, 1, {
-                    mediaType: MediaType.SERIES,
-                    provider: ApiProviderType.TMDB,
-                })).data;
-            }
-            else if (item.mediaType === MediaType.BOOKS) {
-                rawResults = (await searchBooksWithLocalFallback(query, 1)).data;
-            }
-            else {
-                rawResults = (await getMediaModule(item.mediaType).getExternalProvider().search(query, 1)).data;
-            }
+            const searchMediaType = item.mediaType === "tv" ? MediaType.SERIES : item.mediaType;
+            const defaultFilters = getMediaDefinition(searchMediaType).externalSearch?.defaultFilters;
+            const rawResults = (await getMediaModule(searchMediaType).searchCatalog(query, 1, defaultFilters)).data;
 
             const candidates = rawResults.filter(c => allowedTypes.includes(c.itemType as MediaType)).slice(0, 12);
             const enriched = enrichSearchResultsWithMembership(currentUser.id, candidates);

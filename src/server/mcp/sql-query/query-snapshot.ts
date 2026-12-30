@@ -1,27 +1,9 @@
 import Database, {SQLiteError} from "bun:sqlite";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
-import {querySnapshotTables} from "@/server/mcp/sql-query/query-schema";
+import {getMediaModule} from "@/server/domain/media/media.registries";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {QUERY_SNAPSHOT_LIMITS} from "@/server/mcp/sql-query/query-limits";
-
-
-type EntryColumn = keyof typeof querySnapshotTables.entries.columns;
-
-
-type Facet = {
-    role: string;
-    table?: string;
-    column?: string;
-    fromList?: boolean;
-    condition?: string;
-};
-
-
-type MediaProjection = {
-    type: string;
-    people: Facet[];
-    attributes: Facet[];
-    columns: Partial<Record<EntryColumn, string>>;
-};
+import {type QuerySnapshotEntryColumn, querySnapshotTables} from "@/server/mcp/sql-query/query-schema";
 
 
 export type SnapshotTableSchema = {
@@ -38,7 +20,7 @@ export type QuerySnapshot = {
 };
 
 
-const commonProjection: Partial<Record<EntryColumn, string>> = {
+const commonProjection: Partial<Record<QuerySnapshotEntryColumn, string>> = {
     title: "m.name",
     status: "l.status",
     rating: "l.rating",
@@ -51,113 +33,6 @@ const commonProjection: Partial<Record<EntryColumn, string>> = {
     last_updated: "l.last_updated",
     release_date: "m.release_date",
 };
-
-
-const tvProjection: Partial<Record<EntryColumn, string>> = {
-    redo: "l.redo",
-    progress_total: "l.total",
-    duration_minutes: "m.duration",
-    language: "m.original_language",
-    catalog_rating: "m.vote_average",
-    total_seasons: "m.total_seasons",
-    original_title: "m.original_name",
-    catalog_vote_count: "m.vote_count",
-    total_episodes: "m.total_episodes",
-    current_season: "l.current_season",
-    current_episode: "l.current_episode",
-};
-
-
-const mediaProjections: MediaProjection[] = [
-    {
-        type: "movies",
-        columns: {
-            redo: "l.redo",
-            budget: "m.budget",
-            revenue: "m.revenue",
-            progress_total: "l.total",
-            duration_minutes: "m.duration",
-            language: "m.original_language",
-            catalog_rating: "m.vote_average",
-            original_title: "m.original_name",
-            catalog_vote_count: "m.vote_count",
-        },
-        people: [
-            { table: "movies_actors", role: "actor" },
-            { column: "director_name", role: "director" },
-            { column: "compositor_name", role: "composer" },
-        ],
-        attributes: [],
-    },
-    ...["series", "anime"].map(type => ({
-        type, columns: tvProjection,
-        people: [
-            { table: `${type}_actors`, role: "actor" },
-            { column: "created_by", role: "creator" },
-        ],
-        attributes: [
-            { table: `${type}_network`, role: "network" },
-            { column: "origin_country", role: "country" },
-            { column: "prod_status", role: "production_status" },
-        ],
-    })),
-    {
-        type: "games",
-        columns: {
-            platform: "l.platform",
-            playtime_minutes: "l.playtime",
-            catalog_rating: "m.vote_average",
-            catalog_vote_count: "m.vote_count",
-            hltb_main_hours: "m.hltb_main_time",
-            achievements_total: "l.achievements_total",
-            achievements_unlocked: "l.achievements_unlocked",
-            hltb_main_extra_hours: "m.hltb_main_and_extra_time",
-            hltb_completionist_hours: "m.hltb_total_complete_time",
-        },
-        people: [
-            { table: "games_companies", role: "developer", condition: "f.developer = 1" },
-            { table: "games_companies", role: "publisher", condition: "f.publisher = 1" },
-        ],
-        attributes: [
-            { column: "game_modes", role: "game_mode" },
-            { column: "game_engine", role: "game_engine" },
-            { table: "games_platforms", role: "available_platform" },
-            { column: "player_perspective", role: "player_perspective" },
-        ],
-    },
-    {
-        type: "books",
-        columns: {
-            redo: "l.redo",
-            title: "l.custom_title",
-            progress_total: "l.total",
-            page_count: "l.custom_pages",
-            language: "l.custom_language",
-            current_page: "l.actual_page",
-            release_date: "l.custom_release_date",
-        },
-        people: [{ table: "books_authors", role: "author" }],
-        attributes: [{ column: "custom_publisher", role: "publisher", fromList: true }],
-    },
-    {
-        type: "manga",
-        columns: {
-            redo: "l.redo",
-            volume_count: "m.volumes",
-            progress_total: "l.total",
-            chapter_count: "m.chapters",
-            catalog_rating: "m.vote_average",
-            original_title: "m.original_name",
-            catalog_vote_count: "m.vote_count",
-            current_chapter: "l.current_chapter"
-        },
-        people: [{ table: "manga_authors", role: "author" }],
-        attributes: [
-            { column: "publishers", role: "publisher" },
-            { column: "prod_status", role: "production_status" },
-        ],
-    },
-];
 
 
 export function buildSqliteSnapshot<TTables extends Record<string, SnapshotTableSchema>>({
@@ -289,9 +164,10 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
 
             copyRows("profiles", `${ownerProfileCte} SELECT * FROM owner_profile`);
 
-            for (const { type, columns, people, attributes } of mediaProjections) {
+            for (const type of ALL_MEDIA_TYPES) {
                 if (!activeTypes.has(type)) continue;
 
+                const { columns, people, attributes, activityTitleSql, extraTables } = getMediaModule(type).definition.snapshot;
                 const activeLists = `FROM src.${type}_list l WHERE l.user_id = $userId`;
                 const activeActivity = `FROM src.user_media_monthly_activity a
                     WHERE a.user_id = $userId AND a.media_type = '${type}' AND a.hidden = 0`;
@@ -303,7 +179,7 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
 
                 const projection = { ...commonProjection, ...columns, media_type: `'${type}'` };
 
-                copyRows("entries", `SELECT ${Object.keys(querySnapshotTables.entries.columns).map(column => `${projection[column as EntryColumn] ?? "NULL"} AS ${column}`).join(", ")}
+                copyRows("entries", `SELECT ${Object.keys(querySnapshotTables.entries.columns).map(column => `${projection[column as QuerySnapshotEntryColumn] ?? "NULL"} AS ${column}`).join(", ")}
                     FROM src.${type}_list l JOIN src.${type} m ON m.id = l.media_id WHERE l.user_id = $userId`);
 
                 copyRows("labels", `SELECT l.user_id AS profile_id, '${type}' AS media_type, l.media_id, tag.name
@@ -313,18 +189,11 @@ export function buildQuerySnapshot(source: Database, userId: number, limits = QU
                     WHERE l.user_id = $userId`);
 
                 copyRows("activity", `SELECT a.user_id AS profile_id, a.media_type, a.media_id,
-                    ${type === "books"
-                    ? "COALESCE((SELECT custom_title FROM src.books_list WHERE user_id = a.user_id AND media_id = a.media_id), (SELECT name FROM src.books WHERE id = a.media_id))"
-                    : `(SELECT name FROM src.${type} WHERE id = a.media_id)`} AS title,
+                    ${activityTitleSql ?? `(SELECT name FROM src.${type} WHERE id = a.media_id)`} AS title,
                     a.month_bucket, a.progress_gained, a.redo_gained, a.had_completion, a.last_activity_at ${activeActivity}`);
 
-                if (type === "series" || type === "anime") {
-                    copyRows("seasons", `SELECT l.user_id AS profile_id, '${type}' AS media_type, l.media_id,
-                        r.season, r.rating, r.redo, e.episodes AS episode_count
-                        FROM src.${type}_list l
-                        JOIN src.${type}_list_seasons r ON r.list_id = l.id
-                        LEFT JOIN src.${type}_episodes_per_season e ON e.media_id = l.media_id AND e.season = r.season
-                        WHERE l.user_id = $userId`);
+                for (const extra of extraTables ?? []) {
+                    copyRows(extra.table, extra.sql);
                 }
 
                 copyRows("media_genres", `${scopedMedia} SELECT '${type}' AS media_type, f.media_id, f.name

@@ -6,7 +6,7 @@ import {resolvePagination} from "@/server/database/pagination";
 import {followers, user, userMediaSettings} from "@/server/database/schema";
 import {and, asc, count, desc, eq, getTableColumns, like, sql} from "drizzle-orm";
 import {type Actor, profileVisibilityCondition} from "@/server/authorization";
-import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
+import type {AnyServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import type {MediaCommunityActivityStats, UserFollowsMediaData} from "@/shared/types/user-media.types";
 
 

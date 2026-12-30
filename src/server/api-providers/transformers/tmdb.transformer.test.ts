@@ -2,8 +2,8 @@ import type {MalAnimeSearchResponse, TmdbMovieDetails, TmdbTvDetails} from "@/se
 import {beforeEach, describe, expect, it, vi} from "bun:test";
 import {tmdbTransformer} from "@/server/api-providers/transformers/tmdb.transformer";
 
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
-import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
+import {seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
+import {moviesServerDefinition} from "@/server/domain/media/movies/movies.definition";
 
 
 const imageMocks = vi.hoisted(() => ({

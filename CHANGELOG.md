@@ -1,5 +1,30 @@
 # Changelog
 
+## [5.0.0](https://github.com/vincedelmas/MyLists/compare/v4.15.2...v5.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **server:** replaces TanStack Start server functions and SSR runtime with a native Bun HTTP server, oRPC v2 RPC API, and Vite SPA build.
+
+### Bug Fixes
+
+* **client:** preserve recap media order, root 404 boundaries, achievement toasts, auth transitions, and SPA meta tags ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+* **security:** harden RPC CSRF/origin checks, session cookie forwarding, admin step-up binding, impersonation expiry, and privacy boundaries ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+
+
+### Performance Improvements
+
+* **build:** adopt Bun 1.5 AOT binary build, sync SQLite queries, and trimmed RPC payloads ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+
+
+### Code Refactoring
+
+* **client:** adopt @orpc/tanstack-query with meta-based invalidation and consolidated Zod schemas ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+* **media:** unify media plugin architecture across shared definitions, server modules, client configs, and discriminated RPC outputs ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+* **server:** migrate from TanStack Start to Bun HTTP server, oRPC v2, and Vite SPA ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+* **server:** migrate server domains to reads/mutations modules, remove DI container, and upgrade MCP to v2 ([64a7f42](https://github.com/vincedelmas/MyLists/commit/64a7f426649f3eb675f5253baa097e3cfba1d7e1))
+
 ## [4.15.2](https://github.com/vincedelmas/MyLists/compare/v4.15.1...v4.15.2) (2026-12-25)
 
 

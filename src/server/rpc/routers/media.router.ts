@@ -8,17 +8,13 @@ import * as accountReads from "@/server/domain/account/account.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {isManualBookId} from "@/server/media-definitions/books.definition";
+import {ONE_DAY_CACHE_TTL_MS, TRENDS_CACHE_KEY} from "@/server/core/cache/cache-keys";
 import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.service";
-import * as adminMonitoringMutations from "@/server/domain/admin/admin-monitoring.mutations";
-import {ONE_DAY_CACHE_TTL_MS, TRENDS_CACHE_KEY} from "@/server/core/cache/cache-keys";
 import {mediaTypeApiIdSchema, mediaTypeMediaIdSchema} from "@/shared/schemas/common.schema";
+import * as adminMonitoringMutations from "@/server/domain/admin/admin-monitoring.mutations";
 import {RELEASE_CALENDAR_MEDIA_TYPES, releaseCalendarRangeSchema} from "@/shared/schemas/release-calendar.schema";
-import {
-    editMediaDetailsSchema,
-    mediaCategoryDetailsSchema,
-    mediaCommunityActivitySchema,
-} from "@/shared/schemas/media-details.schema";
+import {editMediaDetailsSchema, mediaCategoryDetailsSchema, mediaCommunityActivitySchema} from "@/shared/schemas/media-details.schema";
 import {
     authedProcedure,
     managerProcedure,

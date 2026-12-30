@@ -14,10 +14,7 @@ export const loggingConfig = {
 };
 
 
-const usePrettyLogs = process.env.NODE_ENV !== "production"
-    && process.env.NODE_ENV !== "test"
-    && process.stdout.isTTY;
-
+const usePrettyLogs = process.env.NODE_ENV !== "production" && process.env.NODE_ENV !== "test" && process.stdout.isTTY;
 
 const fileStream = loggingConfig.writeFiles
     ? createStream(`${loggingConfig.filePrefix}app.log`, {

@@ -16,7 +16,6 @@ export const recordProviderCall = async (consumeKey: string, params: RecordCallP
     if (!serverEnv.REDIS_ENABLED) return;
 
     try {
-
         const calledAtMs = Date.now();
         const redis = getRedisConnection();
         const bucketStartMs = Math.floor(calledAtMs / 60_000) * 60_000;
@@ -88,11 +87,7 @@ export const flushProviderApiRedisRollups = async (cutoffMinuteMs?: number) => {
                 })
                 .onConflictDoUpdate({
                     target: [apiCallRollup.bucketStartMs, apiCallRollup.provider],
-                    set: {
-                        total,
-                        errors,
-                        durationMsTotal,
-                    },
+                    set: { total, errors, durationMsTotal },
                 });
 
             await redis

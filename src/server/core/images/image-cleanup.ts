@@ -43,14 +43,7 @@ export const getUnusedImageFiles = async (dirPath: string, getDbFilenames: () =>
 };
 
 
-export const runImageCleanupStep = async ({
-    ctx,
-    label,
-    dirName,
-    dryRun,
-    getDbFilenames,
-    baseUploadsLocation,
-}: {
+export const runImageCleanupStep = async ({ ctx, label, dirName, dryRun, getDbFilenames, baseUploadsLocation }: {
     label: string;
     dirName: string;
     ctx: TaskContext;

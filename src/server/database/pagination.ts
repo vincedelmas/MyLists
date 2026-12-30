@@ -6,7 +6,7 @@ type PaginationOptions = {
 };
 
 
-type PaginationParams = {
+type PaginateParams = {
     page: number;
     limit: number;
     offset: number;
@@ -14,23 +14,16 @@ type PaginationParams = {
 };
 
 
-type PaginatedResult<T> = {
-    items: T[];
-    page: number;
-    total: number;
-    pages: number;
-    perPage: number;
-};
-
-
 const DEFAULT_PER_PAGE = 25;
 
 
-export const resolvePagination = (options: PaginationOptions): PaginationParams => {
+export const resolvePagination = (options: PaginationOptions) => {
     const page = Math.max(1, Math.floor(options.page ?? 1));
     const defaultPerPage = options.defaultPerPage ?? DEFAULT_PER_PAGE;
+
     const perPage = Math.max(1, Math.floor(options.perPage ?? defaultPerPage));
     const limitedPerPage = options.maxPerPage ? Math.min(perPage, options.maxPerPage) : perPage;
+
     const offset = (page - 1) * limitedPerPage;
 
     return { page, perPage: limitedPerPage, offset, limit: limitedPerPage };
@@ -38,18 +31,14 @@ export const resolvePagination = (options: PaginationOptions): PaginationParams 
 
 
 export const resolveSorting = <T extends string>(value: string | undefined, allowed: readonly T[], fallback: T) => {
-    if (value && allowed.includes(value as T)) {
-        return value as T;
-    }
+    if (value && allowed.includes(value as T)) return value as T;
     return fallback;
 };
 
 
-export const paginate = <T>(options: PaginationOptions & {
-    getTotal: () => number;
-    getItems: (params: PaginationParams) => T[];
-}): PaginatedResult<T> => {
+export const paginate = <T>(options: PaginationOptions & { getTotal: () => number; getItems: (params: PaginateParams) => T[] }) => {
     const pagination = resolvePagination(options);
+
     const total = options.getTotal();
     const items = options.getItems(pagination);
 

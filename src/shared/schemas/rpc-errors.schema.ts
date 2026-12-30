@@ -1,7 +1,7 @@
 import * as z from "zod";
-import {createORPCErrorConstructorMap, error} from "@orpc/contract";
-import {COMMON_ERROR_STATUSES} from "@orpc/client";
 import {MediaType} from "@/shared/utils/enums";
+import {COMMON_ERROR_STATUSES} from "@orpc/client";
+import {createORPCErrorConstructorMap, error} from "@orpc/contract";
 
 
 export const SessionExpiredError = error("SESSION_EXPIRED", {
@@ -38,21 +38,25 @@ export const InactiveMediaTypeRpcError = error("INACTIVE_MEDIA_TYPE", {
     }),
 });
 
+export const isAuthRedirectError = (err: unknown) => {
+    return err instanceof SessionExpiredError || err instanceof AdminAuthRequiredError;
+};
+
 export const BadRequestError = error("BAD_REQUEST");
 
 export const UpstreamError = error("UPSTREAM_ERROR");
 
 
 export const rpcErrorMap = {
-    SESSION_EXPIRED: SessionExpiredError,
-    AUTH_REQUIRED: AuthRequiredError,
-    ADMIN_AUTH_REQUIRED: AdminAuthRequiredError,
-    PROFILE_ACCESS_DENIED: ProfileAccessDeniedError,
     NOT_FOUND: RpcNotFoundError,
-    VALIDATION_ERROR: RpcValidationError,
-    INACTIVE_MEDIA_TYPE: InactiveMediaTypeRpcError,
     BAD_REQUEST: BadRequestError,
     UPSTREAM_ERROR: UpstreamError,
+    AUTH_REQUIRED: AuthRequiredError,
+    SESSION_EXPIRED: SessionExpiredError,
+    VALIDATION_ERROR: RpcValidationError,
+    ADMIN_AUTH_REQUIRED: AdminAuthRequiredError,
+    INACTIVE_MEDIA_TYPE: InactiveMediaTypeRpcError,
+    PROFILE_ACCESS_DENIED: ProfileAccessDeniedError,
 } as const;
 
 
@@ -61,16 +65,11 @@ export const rpcErrors = createORPCErrorConstructorMap(rpcErrorMap);
 
 export const RPC_ERROR_STATUSES = {
     ...COMMON_ERROR_STATUSES,
-    SESSION_EXPIRED: 401,
     AUTH_REQUIRED: 401,
-    ADMIN_AUTH_REQUIRED: 401,
-    PROFILE_ACCESS_DENIED: 403,
-    VALIDATION_ERROR: 422,
-    INACTIVE_MEDIA_TYPE: 409,
     UPSTREAM_ERROR: 502,
+    SESSION_EXPIRED: 401,
+    VALIDATION_ERROR: 422,
+    ADMIN_AUTH_REQUIRED: 401,
+    INACTIVE_MEDIA_TYPE: 409,
+    PROFILE_ACCESS_DENIED: 403,
 } as const;
-
-
-export const isAuthRedirectError = (err: unknown) => {
-    return err instanceof SessionExpiredError || err instanceof AdminAuthRequiredError;
-};

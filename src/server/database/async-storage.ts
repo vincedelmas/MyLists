@@ -40,7 +40,7 @@ export const withTransaction = <T>(action: ActionType<T>) => {
         return run(existingTransaction);
     }
 
-    // Acquire the write lock before reading to avoid snapshot upgrade failures.
+    // Acquire write lock before reading to avoid snapshot upgrade failures.
     return getDb()
         .transaction((tx) => {
             return { value: dbTransactionLocalStorage.run(tx, () => run(tx)) };

@@ -4,6 +4,7 @@ import {strictIdSchema, usernameParamSchema} from "@/shared/schemas/common.schem
 import * as achievementService from "@/server/domain/achievements/achievements.service";
 import * as monthlyActivityReads from "@/server/domain/tracking/monthly-activity.reads";
 import * as monthlyActivityMutations from "@/server/domain/tracking/monthly-activity.mutations";
+import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
 import {
     addMonthlyActivitySchema,
     bulkHideActivitySchema,
@@ -11,7 +12,6 @@ import {
     monthlyActivitySchema,
     updateMonthlyActivitySchema,
 } from "@/shared/schemas/activity.schema";
-import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
 
 
 const userMonthlyActivitySchema = z.intersection(usernameParamSchema, monthlyActivitySchema);

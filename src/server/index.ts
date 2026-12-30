@@ -5,9 +5,9 @@
 
 import path from "node:path";
 import {serverEnv} from "@/server/env";
-import {closeDb} from "@/server/database/db";
 import {logger} from "@/server/core/logger";
 import {auth} from "@/server/core/auth/auth";
+import {closeDb} from "@/server/database/db";
 import {rpcHandler} from "@/server/rpc/handler";
 import {handleMcpRequest} from "@/server/mcp/handler";
 import {closeRedisConnection} from "@/server/core/cache/redis-client";
@@ -21,9 +21,7 @@ const allowedOrigin = new URL(serverEnv.VITE_BASE_URL).origin;
 
 const getStaticCacheControl = (pathname: string) => {
     // Vite fingerprints built assets; image-saver gives each saved image a new random filename.
-    const isVersioned = /^\/assets\/[^/]+-[\w-]{8,}\.[^/]+$/.test(pathname)
-        || /(?:^|\/)[a-f0-9]{32}\.(?:jpg|webp)$/.test(pathname);
-
+    const isVersioned = /^\/assets\/[^/]+-[\w-]{8,}\.[^/]+$/.test(pathname) || /(?:^|\/)[a-f0-9]{32}\.(?:jpg|webp)$/.test(pathname);
     return isVersioned ? "public, max-age=31536000, immutable" : "no-cache";
 };
 
@@ -31,16 +29,16 @@ const getStaticCacheControl = (pathname: string) => {
 const checkRpcOrigin = (request: Request) => {
     const origin = request.headers.get("origin");
     const secFetchSite = request.headers.get("sec-fetch-site");
-    return (!origin || origin === allowedOrigin)
-        && (!secFetchSite || secFetchSite === "same-origin" || secFetchSite === "none");
+    return (!origin || origin === allowedOrigin) && (!secFetchSite || secFetchSite === "same-origin" || secFetchSite === "none");
 };
 
 
 const createUploadsHandler = () => {
     const uploadsDirName = serverEnv.UPLOADS_DIR_NAME;
     const baseUploadsLocation = serverEnv.BASE_UPLOADS_LOCATION;
-    const uploadsRoot = path.resolve(baseUploadsLocation);
+
     const routePrefix = `/${uploadsDirName}/`;
+    const uploadsRoot = path.resolve(baseUploadsLocation);
 
     return async (req: Request) => {
         let relativePath: string;
@@ -88,19 +86,23 @@ const createApiRoutes = () => {
 
             return matched && response ? response : new Response("Not Found", { status: 404 });
         },
+
         "/api/auth/*": (req: Request) => auth.handler(req),
+
         "/api/mcp": (req: Request) => {
             if (req.method !== "GET" && req.method !== "POST" && req.method !== "DELETE") {
                 return new Response("Method Not Allowed", { status: 405 });
             }
             return handleMcpRequest(req);
         },
+
         "/.well-known/*": (req: Request) => {
             if (req.method !== "GET" && req.method !== "HEAD") {
                 return new Response("Method Not Allowed", { status: 405 });
             }
             return auth.handler(req);
         },
+
         [uploadsRoute]: createUploadsHandler(),
     } as Record<string, (req: Request) => Response | Promise<Response>>;
 };
@@ -150,17 +152,18 @@ export const createApiServer = (options?: { port?: number; hostname?: string }) 
     installProcessErrorHandlers();
 
     const server = Bun.serve<undefined, string>({
+        error: handleServerError,
+        idleTimeout: IDLE_TIMEOUT_SECONDS,
         hostname: options?.hostname ?? "127.0.0.1",
         port: options?.port ?? Number(process.env.API_PORT ?? 3001),
-        idleTimeout: IDLE_TIMEOUT_SECONDS,
         routes: {
             ...createApiRoutes(),
             "/*": () => new Response("Not Found", { status: 404 }),
         },
-        error: handleServerError,
     });
 
     logger.info({ port: server.port, hostname: server.hostname }, "API server running");
+
     return server;
 };
 
@@ -170,6 +173,7 @@ export async function startServer() {
 
     const port = Number(process.env.PORT ?? 3000);
     const isCompiled = import.meta.url.startsWith("file:///$bunfs/");
+
     const clientDir = path.resolve(
         isCompiled ? path.dirname(process.execPath) : path.resolve(import.meta.dirname, "../../dist"),
         "client",
@@ -180,9 +184,10 @@ export async function startServer() {
     if (!await indexFile.exists()) {
         throw new Error(`Missing SPA entry at ${indexPath}`);
     }
-    const indexHtml = await indexFile.bytes();
 
     const glob = new Bun.Glob("**/*");
+    const indexHtml = await indexFile.bytes();
+
     const uploadsPrefix = `${serverEnv.UPLOADS_DIR_NAME}/`;
     const routes: Record<string, (req: Request) => Response | Promise<Response>> = {};
 
@@ -230,8 +235,8 @@ export async function startServer() {
     const server = Bun.serve<undefined, string>({
         port,
         routes,
-        idleTimeout: IDLE_TIMEOUT_SECONDS,
         error: handleServerError,
+        idleTimeout: IDLE_TIMEOUT_SECONDS,
     });
 
     registerShutdown(server);

@@ -2,13 +2,13 @@ import * as z from "zod";
 import {serverEnv} from "@/server/env";
 import {auth} from "@/server/core/auth/auth";
 import {makeSignature} from "better-auth/crypto";
+import * as mcpReads from "@/server/mcp/mcp.reads";
 import {tokenSchema} from "@/shared/schemas/common.schema";
+import * as mcpMutations from "@/server/mcp/mcp.mutations";
 import * as accountReads from "@/server/domain/account/account.reads";
 import {getGlobalCapabilities, toActor} from "@/server/authorization";
 import {authedProcedure, publicProcedure} from "@/server/rpc/procedures";
 import * as accountMutations from "@/server/domain/account/account.mutations";
-import * as mcpReads from "@/server/mcp/mcp.reads";
-import * as mcpMutations from "@/server/mcp/mcp.mutations";
 import * as inactiveAccountReads from "@/server/domain/account/inactive-account.reads";
 import {ApiProviderType, MediaType, PrivacyType, RatingSystemType} from "@/shared/utils/enums";
 

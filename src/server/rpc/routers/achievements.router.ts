@@ -2,10 +2,10 @@ import * as z from "zod";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
 import * as profileReads from "@/server/domain/profile/profile.reads";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
-import * as achievementReads from "@/server/domain/achievements/achievements.reads";
-import * as achievementService from "@/server/domain/achievements/achievements.service";
 import {CLIENT_EVENT_ACHIEVEMENT_CODES} from "@/shared/types/achievements.types";
+import * as achievementReads from "@/server/domain/achievements/achievements.reads";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
+import * as achievementService from "@/server/domain/achievements/achievements.service";
 import {authedProcedure, profileAuthMiddleware, publicAuthProcedure} from "@/server/rpc/procedures";
 
 

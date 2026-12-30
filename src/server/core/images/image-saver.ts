@@ -14,11 +14,10 @@ import {get as httpGet, type IncomingMessage} from "node:http";
 
 
 type ResizeOptions = { width?: number; height: number };
-
 const DEFAULT_RESIZE: ResizeOptions = { width: 300, height: 450 };
 
 
-interface SaveImageFromUrlOptions {
+interface FromUrlOptions {
     defaultName?: string;
     dirSaveName: CoverType;
     resize?: ResizeOptions;
@@ -113,12 +112,7 @@ export const fetchSafeImageBuffer = async (imageUrl: string): Promise<Buffer | n
 };
 
 
-export const saveImageFromUrl = async ({
-    imageUrl,
-    dirSaveName,
-    resize = DEFAULT_RESIZE,
-    defaultName = "default.jpg",
-}: SaveImageFromUrlOptions) => {
+export const saveImageFromUrl = async ({ imageUrl, dirSaveName, resize = DEFAULT_RESIZE, defaultName = "default.jpg" }: FromUrlOptions) => {
     try {
         if (!imageUrl) return defaultName;
 

@@ -1,8 +1,8 @@
 import Database from "bun:sqlite";
 import {serverEnv} from "@/server/env";
 import {lazy} from "@/server/core/lazy";
-import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient} from "@/server/database/sqlite";
+import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 
 
 let sqlite: Database | undefined;

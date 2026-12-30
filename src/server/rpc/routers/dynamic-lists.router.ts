@@ -1,20 +1,15 @@
 import {strictIdSchema} from "@/shared/schemas/common.schema";
-import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
 import * as achievementService from "@/server/domain/achievements/achievements.service";
+import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import * as dynamicListMutations from "@/server/domain/dynamic-lists/dynamic-lists.mutations";
+import {authedProcedure, mediaPublicProcedure, mediaReadProcedure, mediaWriteProcedure} from "@/server/rpc/procedures";
 import {
     dynamicListDetailsSchema,
     dynamicListPreviewSchema,
     dynamicListSpecSchema,
     dynamicListUpdateSchema,
 } from "@/shared/schemas/dynamic-lists.schema";
-import {
-    authedProcedure,
-    mediaPublicProcedure,
-    mediaReadProcedure,
-    mediaWriteProcedure,
-} from "@/server/rpc/procedures";
 
 
 export const dynamicListsRouter = {

@@ -1,10 +1,10 @@
 import {MediaType} from "@/shared/utils/enums";
+import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
+import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import {booksServerDefinition} from "@/server/media-definitions/books.definition";
 import {gamesServerDefinition} from "@/server/media-definitions/games.definition";
 import {mangaServerDefinition} from "@/server/media-definitions/manga.definition";
-import {animeServerDefinition} from "@/server/media-definitions/tv.definition";
 import {moviesServerDefinition} from "@/server/media-definitions/movies.definition";
-import {seriesServerDefinition} from "@/server/media-definitions/tv.definition";
 import type {AnyServerMediaDefinition} from "@/server/media-definitions/media.definition";
 
 

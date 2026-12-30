@@ -1,4 +1,5 @@
 import {toActor} from "@/server/authorization";
+import {authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
 import type {UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as achievementService from "@/server/domain/achievements/achievements.service";
@@ -10,7 +11,6 @@ import {
     createCollectionSchema,
     updateCollectionSchema,
 } from "@/shared/schemas/collections.schema";
-import {authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
 
 
 export const collectionsRouter = {

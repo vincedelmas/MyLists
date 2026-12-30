@@ -1,8 +1,8 @@
 import {DenialReason, MediaType} from "@/shared/utils/enums";
 import {decideProfile, toActor} from "@/server/authorization";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import * as accountReads from "@/server/domain/account/account.reads";
 import * as continueReads from "@/server/domain/continue/continue.reads";
-import {getMediaModule} from "@/server/domain/media/media.registries";
 import {MediaListDataByType} from "@/server/domain/media/media-list.types";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
@@ -14,8 +14,8 @@ import * as mediaTrackingService from "@/server/domain/tracking/media-tracking.s
 import {resolveDynamicListAccess} from "@/server/domain/dynamic-lists/dynamic-list-access";
 import {getActiveMediaSettings, getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import {mediaTypeMediaIdSchema, mediaTypeSchema, usernameParamSchema} from "@/shared/schemas/common.schema";
-import {continueSearchSchema, listsSearchSchema, mediaListSchema} from "@/shared/schemas/media-lists.schema";
 import {mediaFilterAutocompleteSchema, mediaFilterSearchSchema} from "@/shared/schemas/media-filters.schema";
+import {continueSearchSchema, listsSearchSchema, mediaListSchema} from "@/shared/schemas/media-lists.schema";
 import {
     activeMediaListMiddleware,
     applySharedLinkHeaders,

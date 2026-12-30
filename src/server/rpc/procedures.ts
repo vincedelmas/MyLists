@@ -10,8 +10,8 @@ import * as accountMutations from "@/server/domain/account/account.mutations";
 import {ProviderRequestError} from "@/server/api-providers/api/provider-error";
 import {decideProfile, hasRequiredRole, toActor} from "@/server/authorization";
 import {SHARED_LINK_RESPONSE_HEADERS} from "@/shared/schemas/shared-links.schema";
-import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context";
 import {os, ORPCError, ValidationError as OrpcValidationError} from "@orpc/server";
+import type {MediaActorUser, RpcContext, SessionUser} from "@/server/rpc/context.types";
 import {type MediaListActivationSetting, resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 
 
@@ -56,16 +56,10 @@ const errorMappingMiddleware = base.middleware(async ({ next, context }) => {
 export const publicProcedure = base.use(errorMappingMiddleware);
 
 
-const resolveSessionUser = async (
-    reqHeaders: Headers | undefined,
-): Promise<SessionUser | undefined> => {
+const resolveSessionUser = async (reqHeaders: Headers | undefined) => {
     if (!reqHeaders) return undefined;
 
-    const session = await auth.api.getSession({
-        headers: reqHeaders,
-        query: { disableCookieCache: true },
-    });
-
+    const session = await auth.api.getSession({ headers: reqHeaders, query: { disableCookieCache: true } });
     if (!session?.user) return undefined;
 
     const currentUser: SessionUser = {
@@ -108,28 +102,19 @@ export const authedProcedure = publicAuthProcedure.use(({ next, context, errors 
 
 
 export const managerProcedure = authedProcedure.use(({ next, context, errors }) => {
-    if (!hasRequiredRole(toActor(context.currentUser), RoleType.MANAGER)) {
-        throw errors.NOT_FOUND();
-    }
-
+    if (!hasRequiredRole(toActor(context.currentUser), RoleType.MANAGER)) throw errors.NOT_FOUND();
     return next();
 });
 
 
 export const adminProcedure = managerProcedure.use(({ next, context, errors }) => {
-    if (!hasRequiredRole(toActor(context.currentUser), RoleType.ADMIN)) {
-        throw errors.NOT_FOUND();
-    }
-
+    if (!hasRequiredRole(toActor(context.currentUser), RoleType.ADMIN)) throw errors.NOT_FOUND();
     return next();
 });
 
 
 export const adminTokenProcedure = adminProcedure.use(async ({ next, context, errors }) => {
-    if (!await isAdminAuthenticated(context.reqHeaders, context.currentUser.id)) {
-        throw errors.ADMIN_AUTH_REQUIRED();
-    }
-
+    if (!await isAdminAuthenticated(context.reqHeaders, context.currentUser.id)) throw errors.ADMIN_AUTH_REQUIRED();
     return next();
 });
 
@@ -143,8 +128,9 @@ export const mediaPublicProcedure = publicProcedure.use(async ({ next, context, 
             throw errors.BAD_REQUEST({ message: "This connection does not have permission to read media." });
         }
 
-        // An assistant acts with user's normal permissions, even for admins
+        // An assistant acts with user normal permissions, even for admins
         const currentUser: MediaActorUser = { id: access.userId, role: RoleType.USER };
+
         return next({ context: { currentUser } });
     }
 
@@ -156,10 +142,7 @@ export const mediaPublicProcedure = publicProcedure.use(async ({ next, context, 
 
 
 export const mediaReadProcedure = mediaPublicProcedure.use(({ next, context, errors }) => {
-    if (!context.currentUser) {
-        throw errors.SESSION_EXPIRED();
-    }
-
+    if (!context.currentUser) throw errors.SESSION_EXPIRED();
     return next({ context: { currentUser: context.currentUser } });
 });
 
@@ -196,36 +179,27 @@ export const profilePreviewMiddleware = profileMiddlewareBase.middleware(
         if (!targetUser) throw errors.NOT_FOUND();
 
         return next({
-            context: {
-                targetUser,
-            },
+            context: { targetUser },
         });
     },
 );
 
 
-export const profileAuthMiddleware = profilePreviewMiddleware.use(
-    ({ next, context, errors }) => {
-        const decision = decideProfile(
-            toActor(context.currentUser),
-            context.targetUser,
-        );
+export const profileAuthMiddleware = profilePreviewMiddleware.use(({ next, context, errors }) => {
+    const decision = decideProfile(toActor(context.currentUser), context.targetUser);
 
-        if (!decision.allowed) {
-            throw errors.PROFILE_ACCESS_DENIED({
-                data: {
-                    visibility: decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private",
-                },
-            });
-        }
-
-        return next({
-            context: {
-                user: context.targetUser,
-            },
+    if (!decision.allowed) {
+        throw errors.PROFILE_ACCESS_DENIED({
+            data: { visibility: decision.reason === DenialReason.PROFILE_RESTRICTED ? "restricted" : "private" },
         });
-    },
-);
+    }
+
+    return next({
+        context: {
+            user: context.targetUser,
+        },
+    });
+});
 
 
 /**
@@ -236,10 +210,7 @@ export const activeMediaListMiddleware = os
     .$context<{ targetUser: { userMediaSettings: readonly MediaListActivationSetting[] } }>()
     .errors(rpcErrorMap)
     .middleware(({ next, context, errors }, input: { mediaType: MediaType }) => {
-        if (!resolveMediaTypeActive(context.targetUser.userMediaSettings, input.mediaType)) {
-            throw errors.NOT_FOUND();
-        }
-
+        if (!resolveMediaTypeActive(context.targetUser.userMediaSettings, input.mediaType)) throw errors.NOT_FOUND();
         return next();
     });
 

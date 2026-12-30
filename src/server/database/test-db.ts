@@ -4,8 +4,8 @@ import type {SQLiteBunDatabase} from "drizzle-orm/bun-sqlite";
 import {createDrizzleClient, migrateDatabase} from "@/server/database/sqlite";
 
 
-let migratedTemplate: Uint8Array | undefined;
 let activeDb: SQLiteBunDatabase | undefined;
+let migratedTemplate: Uint8Array | undefined;
 
 
 export const getMigratedTemplateBytes = () => {
@@ -21,8 +21,8 @@ export const getMigratedTemplateBytes = () => {
 
 export interface TestDb {
     sqlite: Database;
-    db: SQLiteBunDatabase;
     close: () => void;
+    db: SQLiteBunDatabase;
 }
 
 

@@ -1,9 +1,9 @@
 import {strictIdSchema} from "@/shared/schemas/common.schema";
 import * as featureVoteReads from "@/server/domain/feature-votes/feature-votes.reads";
 import * as achievementService from "@/server/domain/achievements/achievements.service";
+import {adminProcedure, authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
 import * as featureVoteMutations from "@/server/domain/feature-votes/feature-votes.mutations";
 import {postFeatureRequestSchema, postFeatureStatusSchema} from "@/shared/schemas/feature-votes.schema";
-import {adminProcedure, authedProcedure, publicAuthProcedure} from "@/server/rpc/procedures";
 
 
 export const featureVotesRouter = {

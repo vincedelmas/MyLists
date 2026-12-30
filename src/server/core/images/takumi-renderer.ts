@@ -15,18 +15,13 @@ export const displayFont = `Fira Sans Condensed, ${bodyFont}`;
 
 const fontWeights = [400, 700] as const;
 const resolveDependency = createRequire(import.meta.url).resolve;
-
-const fontSubsets = [
-    "latin", "latin-ext", "cyrillic", "cyrillic-ext", "greek",
-    "greek-ext", "hebrew", "vietnamese", "symbols", "math",
-] as const;
+const fontSubsets = ["latin", "latin-ext", "cyrillic", "cyrillic-ext", "greek", "greek-ext", "hebrew", "vietnamese", "symbols", "math"] as const;
 
 
 const resolveFontFile = (file: string) => {
     if (import.meta.url.startsWith("file:///$bunfs/")) {
         return path.join(path.dirname(process.execPath), "fonts", file);
     }
-
     return resolveDependency(file);
 };
 
@@ -74,6 +69,7 @@ export const getTakumiRenderer = lazy(async () => {
 
     const renderer = new Renderer();
     await Promise.all(fonts.map(font => renderer.registerFont(font)));
+
     return renderer;
 });
 

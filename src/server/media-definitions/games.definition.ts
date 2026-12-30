@@ -3,9 +3,9 @@ import {and, eq, getTableColumns, inArray, ne, sql} from "drizzle-orm";
 import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {normalizeGamePlatform} from "@/server/domain/media/games/platforms";
 import {gamesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
+import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
 import {defineMediaFilterDefinitions} from "@/server/domain/media/base/media-filters.reads";
 import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
-import {getCommonMediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
 import {defineAffinityDefinitions, defineServerMediaDefinition} from "@/server/media-definitions/media.definition";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms, gamesTags} from "@/server/database/schema/media/games.schema";
 

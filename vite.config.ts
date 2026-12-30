@@ -48,6 +48,11 @@ export default defineConfig(({ mode }) => {
                                 test: /[\\/]node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/,
                             },
                             {
+                                name: "base-ui",
+                                priority: 15,
+                                test: /[\\/]node_modules[\\/]@base-ui[\\/]/,
+                            },
+                            {
                                 name: "achievement-icons",
                                 priority: 15,
                                 test: /[\\/]node_modules[\\/]react-icons[\\/]gi[\\/]/,

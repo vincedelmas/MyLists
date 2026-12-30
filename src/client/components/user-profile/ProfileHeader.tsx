@@ -34,6 +34,7 @@ export const ProfileHeader = ({ profileUser, social, showUsernameNotice, onDismi
                 <div className="absolute inset-0 z-10 bg-linear-to-t from-black to-transparent opacity-20"/>
                 <img
                     alt="Cover"
+                    fetchPriority="high"
                     src={profileUser.backgroundImage}
                     className="w-full h-full object-cover opacity-80"
                 />

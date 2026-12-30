@@ -15,7 +15,7 @@ export const Footer = () => {
                 <div className="mb-8 grid grid-cols-1 gap-8 sm:mb-0 sm:grid-cols-2 sm:gap-12 md:grid-cols-12">
                     <div className="flex flex-col gap-4 sm:col-span-2 md:col-span-6">
                         <div className="flex items-center gap-2 text-xl font-bold">
-                            <img width={20} alt="MyLists logo" src="/favicon.ico"/>
+                            <img width={20} height={20} alt="MyLists logo" src="/favicon.ico"/>
                             <span>MyLists.info</span>
                         </div>
                         <p className="text-muted-foreground text-sm max-w-md leading-relaxed">

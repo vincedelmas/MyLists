@@ -248,7 +248,7 @@ export async function startServer() {
         }
 
         const pathname = new URL(req.url).pathname;
-        if (pathname.startsWith("/assets/") || pathname.startsWith("/api/")) {
+        if (pathname.startsWith("/assets/") || pathname.startsWith("/api/") || /\.(?:txt|xml|ico|json)$/.test(pathname)) {
             return new Response("Not Found", { status: 404 });
         }
 

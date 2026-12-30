@@ -1,7 +1,7 @@
 /// <reference types="vite/client"/>
 import {QueryClient} from "@tanstack/react-query";
 import {Toaster} from "@/client/components/ui/toast";
-import {addSeo, addSeoLinks} from "@/client/utils/seo";
+import {addSeo} from "@/client/utils/seo";
 import {Navbar} from "@/client/components/navbar/Navbar";
 import {useNProgress} from "@/client/hooks/use-nprogress";
 import {NotFound} from "@/client/components/general/NotFound";
@@ -15,9 +15,7 @@ import {createRootRouteWithContext, HeadContent, Outlet} from "@tanstack/react-r
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     head: () => ({
-        links: addSeoLinks({ canonical: "/" }),
         meta: addSeo({
-            canonical: "/",
             image: "/logo512.png",
             title: "MyLists - Track movies, series, anime, games, books and manga",
             description: "MyLists is your all-in-one platform to organize your favorite series, movies, games, anime, books and manga.",

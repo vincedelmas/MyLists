@@ -65,7 +65,7 @@ const mobileMoreLinks = [
 
 const brandLogo = (
     <div className="flex shrink-0 items-center gap-2">
-        <img alt="MyLists logo" className="size-5" src="/logo192.png"/>
+        <img width={20} height={20} alt="MyLists logo" className="size-5" src="/logo192.png"/>
         <span className="text-xl font-bold text-foreground block tracking-tight max-sm:hidden">
             MyLists
         </span>

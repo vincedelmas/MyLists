@@ -1,0 +1,14 @@
+# MyLists
+
+> MyLists is a web platform for tracking, rating, and organizing TV series, anime, movies, books, games, and manga, with personal statistics, achievements, dynamic lists, and community collections.
+
+## Public Pages
+
+- [Home](https://mylists.info/): Overview of MyLists and account sign-up
+- [Features](https://mylists.info/features): Full overview of tracking lists, stats, year recaps, dynamic lists, and MCP integration
+- [Weekly Trends](https://mylists.info/trends): Popular movies, series, and games this week
+- [Community Collections](https://mylists.info/collections/discover): Curated media collections shared by the community
+- [Platform Statistics](https://mylists.info/platform-stats): Aggregate media statistics across the platform
+- [Hall of Fame](https://mylists.info/hall-of-fame): Community rankings by time tracked and achievements
+- [About](https://mylists.info/about): About the MyLists project
+- [Privacy Policy](https://mylists.info/privacy-policy): Data handling and privacy policy

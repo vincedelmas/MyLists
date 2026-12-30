@@ -191,10 +191,11 @@ const selectDistinctActivityMediaTypes = (conditions: SQL[]) => {
         .from(userMediaMonthlyActivity)
         .innerJoin(userMediaSettings, activeMediaSettingsJoin)
         .where(and(...conditions))
-        .orderBy(asc(userMediaMonthlyActivity.mediaType))
         .all();
 
-    return rows.map((row) => row.mediaType);
+    const present = new Set(rows.map((row) => row.mediaType));
+
+    return ALL_MEDIA_TYPES.filter((mediaType) => present.has(mediaType));
 };
 
 

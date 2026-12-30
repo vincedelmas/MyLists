@@ -258,6 +258,31 @@ describe("monthly activity reads & mutations", () => {
         expect(mediaTypes).toEqual([]);
     });
 
+    it("returns recap media types in canonical ALL_MEDIA_TYPES display order", () => {
+        const { db } = dbContext;
+        db.insert(userMediaSettings).values([
+            { userId: 1, active: true, mediaType: MediaType.ANIME },
+            { userId: 1, active: true, mediaType: MediaType.GAMES },
+            { userId: 1, active: true, mediaType: MediaType.MOVIES },
+            { userId: 1, active: true, mediaType: MediaType.SERIES },
+        ]).run();
+        db.insert(userMediaMonthlyActivity).values([
+            { userId: 1, mediaId: 1, mediaType: MediaType.GAMES, monthBucket: "2026-01", progressGained: 60 },
+            { userId: 1, mediaId: 2, mediaType: MediaType.ANIME, monthBucket: "2026-02", progressGained: 1 },
+            { userId: 1, mediaId: 3, mediaType: MediaType.SERIES, monthBucket: "2026-03", progressGained: 1 },
+            { userId: 1, mediaId: 4, mediaType: MediaType.BOOKS, monthBucket: "2026-04", progressGained: 50 },
+            { userId: 1, mediaId: 5, mediaType: MediaType.MOVIES, monthBucket: "2026-05", progressGained: 1 },
+        ]).run();
+
+        expect(monthlyActivityReads.getYearRecapMediaTypes(1, 2026)).toEqual([
+            MediaType.SERIES,
+            MediaType.ANIME,
+            MediaType.MOVIES,
+            MediaType.BOOKS,
+            MediaType.GAMES,
+        ]);
+    });
+
     it("filters monthly activity by shared browse filters and exposes static filter options", () => {
         const { db } = dbContext;
         db.insert(books).values([

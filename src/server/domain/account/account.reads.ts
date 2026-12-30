@@ -13,18 +13,17 @@ const orderByMediaType = sql`
 `;
 
 
-const findWithMediaSettings = (where: SQL, orderBy?: SQL) => {
-    const query = getDbClient()
+const findWithMediaSettings = (where: SQL) => {
+    const rows = getDbClient()
         .select({
             user,
             settings: userMediaSettings,
-        })
-        .from(user)
+        }).from(user)
         .leftJoin(userMediaSettings, eq(userMediaSettings.userId, user.id))
         .where(where)
-        .$dynamic();
+        .orderBy(orderByMediaType)
+        .all();
 
-    const rows = (orderBy ? query.orderBy(orderBy) : query).all();
     if (!rows.length) return undefined;
 
     return {
@@ -72,6 +71,7 @@ export const getActiveMediaTypes = (userId: number) => {
         .select({ mediaType: userMediaSettings.mediaType })
         .from(userMediaSettings)
         .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+        .orderBy(orderByMediaType)
         .all()
         .map((row) => row.mediaType);
 };
@@ -92,7 +92,7 @@ export const getMinimalUserSettings = (userId: number) => {
 
 
 export const findByUsername = (username: string) => {
-    return findWithMediaSettings(eq(user.name, username), orderByMediaType) ?? null;
+    return findWithMediaSettings(eq(user.name, username)) ?? null;
 };
 
 

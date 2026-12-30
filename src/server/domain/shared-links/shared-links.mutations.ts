@@ -1,18 +1,19 @@
 import {and, eq} from "drizzle-orm";
 import {randomBytes} from "node:crypto";
 import {sharedLinks} from "@/server/database/schema";
-import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
+import * as accountReads from "@/server/domain/account/account.reads";
 import type {SharedLinkTarget} from "@/shared/schemas/shared-links.schema";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
+import * as sharedLinkReads from "@/server/domain/shared-links/shared-links.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
 
 
 const assertOwnerTarget = (userId: number, target: SharedLinkTarget) => {
     if (target.targetKind === "tracking") {
-        if (!resolveMediaTypeActive(sharedLinkReads.getOwnerMediaSettings(userId), target.mediaType)) {
+        if (!resolveMediaTypeActive(accountReads.getMinimalUserSettings(userId), target.mediaType)) {
             throw rpcErrors.BAD_REQUEST({ message: "Activate this media list before sharing it." });
         }
         return;

@@ -5,12 +5,13 @@ import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import * as accountReads from "@/server/domain/account/account.reads";
 import type {MediaListArgs} from "@/shared/schemas/media-lists.schema";
 import type {DynamicListSpec} from "@/shared/schemas/dynamic-lists.schema";
+import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
 import * as collectionReads from "@/server/domain/collections/collections.reads";
 import * as dynamicListReads from "@/server/domain/dynamic-lists/dynamic-lists.reads";
-import {getActiveMediaTypes, resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {collections, dynamicLists, sharedLinks, user, userMediaSettings} from "@/server/database/schema";
 import {CLEARED_PERSONAL_COMMON_FILTERS, stripPersonalScopedFilters} from "@/shared/schemas/media-filters.schema";
 import type {SharedLinkTarget, SharedListFilterSearch, SharedListSearch} from "@/shared/schemas/shared-links.schema";
@@ -52,13 +53,6 @@ export const targetCondition = (userId: number, target: SharedLinkTarget) => {
 };
 
 
-export const getOwnerMediaSettings = (userId: number) => getDbClient()
-    .select({ active: userMediaSettings.active, mediaType: userMediaSettings.mediaType })
-    .from(userMediaSettings)
-    .where(eq(userMediaSettings.userId, userId))
-    .all();
-
-
 const resolveLink = (token: string) => {
     const link = getDbClient()
         .select({ ...linkSelection, ownerName: user.name, userId: sharedLinks.userId })
@@ -71,7 +65,7 @@ const resolveLink = (token: string) => {
 
     if (link.targetKind === "tracking") {
         const mediaType = link.mediaType!;
-        if (!resolveMediaTypeActive(getOwnerMediaSettings(link.userId), mediaType)) throw rpcErrors.NOT_FOUND();
+        if (!resolveMediaTypeActive(accountReads.getMinimalUserSettings(link.userId), mediaType)) throw rpcErrors.NOT_FOUND();
 
         return {
             mediaType,
@@ -85,7 +79,7 @@ const resolveLink = (token: string) => {
             kind: "dynamic" as const,
             owner: { id: link.userId, username: link.ownerName },
             view: dynamicListReads.get(link.userId, link.dynamicListId!),
-            activeMediaTypes: getActiveMediaTypes(getOwnerMediaSettings(link.userId)),
+            activeMediaTypes: accountReads.getActiveMediaTypes(link.userId),
         };
     }
 
@@ -202,7 +196,7 @@ export const getList = (token: string, filters: SharedListSearch) => {
         : resolved.collection.mediaTypes;
 
     const validSort = filters.sorting && filters.sorting !== "default"
-        && getMediaSortOptions(selectedTypes, false).some(option => option.value === filters.sorting)
+    && getMediaSortOptions(selectedTypes, false).some(option => option.value === filters.sorting)
         ? filters.sorting
         : undefined;
 

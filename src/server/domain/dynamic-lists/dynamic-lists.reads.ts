@@ -117,11 +117,17 @@ const getDynamicListResultPage = (userId: number, spec: DynamicListSpec, {
     filters: runtimeFilters,
 }: DynamicListQueryOptions & { perPage?: number } = {}) => {
     const browseFilters = runtimeFilters ?? {};
-    const mediaTypes = spec.mediaTypes === "all" ? ALL_MEDIA_TYPES : spec.mediaTypes;
+
+    const mediaTypes = spec.mediaTypes === "all"
+        ? ALL_MEDIA_TYPES
+        : ALL_MEDIA_TYPES.filter(type => spec.mediaTypes.includes(type));
+    
     assertDynamicListTagsOwned(userId, [spec]);
+
     const sources = createDynamicListSources(userId, spec, {
         now: new Date(), viewerId, filters: runtimeFilters,
     });
+
     let sortKey = browseFilters.sorting && browseFilters.sorting !== "default" ? browseFilters.sorting : undefined;
 
     const db = getDbClient();

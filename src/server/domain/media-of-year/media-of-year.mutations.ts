@@ -5,7 +5,7 @@ import {userMediaOfYear} from "@/server/database/schema";
 import * as mediaOfYearReads from "@/server/domain/media-of-year/media-of-year.reads";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {getMediaModule} from "@/server/domain/media/media.registries";
-import * as profileReads from "@/server/domain/profile/profile.reads";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {MEDIA_OF_YEAR_MIN_YEAR} from "@/shared/types/media-of-year.types";
 import type {MediaOfYearPick} from "@/shared/schemas/media-of-year.schema";
 import {getDbClient, withTransaction} from "@/server/database/async-storage";
@@ -54,7 +54,7 @@ export const saveYearPicks = (userId: number, year: number, items: MediaOfYearPi
         throw rpcErrors.BAD_REQUEST({ message: `Media of ${year} unlocks alongside the ${year} Year Recap.` });
     }
 
-    const activeMediaTypes = new Set(profileReads.getActiveMediaTypes(userId));
+    const activeMediaTypes = new Set(accountReads.getActiveMediaTypes(userId));
     const existingKeys = new Set(mediaOfYearReads.getUserPicks(userId, year).map(toItemKey));
 
     for (const item of items) {

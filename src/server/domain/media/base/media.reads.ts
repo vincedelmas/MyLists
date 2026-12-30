@@ -89,8 +89,8 @@ export function createMediaReads<
                 ne(mediaTable.releaseDate, ""),
                 lte(mediaTable.releaseDate, sql`date('now')`),
             )).all().map((row) => ({
-                id: row.id as number,
-                releaseDate: row.releaseDate! as string,
+                id: row.id,
+                releaseDate: row.releaseDate!,
             }));
     }
 

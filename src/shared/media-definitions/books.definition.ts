@@ -43,7 +43,7 @@ export const booksDefinition = defineMediaDefinition({
     supportsWcf: false,
     supportsTrends: false,
     releaseNotifications: false,
-    refresh: { managerOnly: true },
+    refresh: { managerOnly: true, bulk: false },
     metadataSchema: bookMetadataSchema,
     updatePayloadSchema: bookUpdatePayloadSchema,
     redo: { verb: "Re-read", suffix: "x" },

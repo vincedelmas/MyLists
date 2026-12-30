@@ -393,6 +393,7 @@ export function createMediaMutations<TDef extends AnyServerMediaDefinition, TUpd
                 if (listEntry) {
                     db.insert(tagTable)
                         .values({ listId: listEntry.id, tagId: tagIdentity.id })
+                        .onConflictDoNothing()
                         .run();
                 }
 

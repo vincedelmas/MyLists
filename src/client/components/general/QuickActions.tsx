@@ -3,6 +3,7 @@ import {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {Link, useLocation} from "@tanstack/react-router";
 import {ActionsMenu} from "@/client/components/general/ActionsMenu";
+import {supportsContinue} from "@/shared/media-definitions/definition.registry";
 import {Award, CalendarDays, ChartNoAxesColumn, Crown, LibraryBig, Play, User, Zap} from "lucide-react";
 import {DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator} from "@/client/components/ui/dropdown-menu";
 
@@ -15,7 +16,7 @@ export const QuickActions = ({ username, mediaType, children }: { username: stri
     const actions = [
         {
             params: { username },
-            search: { mediaType },
+            search: { activeTab: mediaType },
             to: "/stats/$username",
             icon: ChartNoAxesColumn,
             match: `/stats/${username}`,
@@ -27,7 +28,7 @@ export const QuickActions = ({ username, mediaType, children }: { username: stri
                 label: "Continue",
                 params: { username },
                 to: "/lists/continue/$username",
-                search: { activeTab: mediaType },
+                search: { activeTab: mediaType && supportsContinue(mediaType) ? mediaType : undefined },
                 match: `/lists/continue/${username}`,
             },
             {

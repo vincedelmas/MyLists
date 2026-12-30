@@ -6,7 +6,7 @@ import {createGamesModule} from "@/server/domain/media/games/games.module";
 import {createMangaModule} from "@/server/domain/media/manga/manga.module";
 import {createMoviesModule} from "@/server/domain/media/movies/movies.module";
 import type {HighlightedMediaRef} from "@/shared/schemas/user-settings.schema";
-import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
+import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import type {MonthlyActivityMedia} from "@/server/domain/media/base/base.monthly-activity";
 import {animeServerDefinition, seriesServerDefinition} from "@/server/domain/media/tv/tv.definition";
 
@@ -35,7 +35,7 @@ export function getMediaModule<T extends MediaType>(mediaType: T): MediaModuleBy
 
 
 export function getMediaModuleForProvider(provider: Exclude<ApiProviderType, typeof ApiProviderType.USERS>) {
-    const mediaType = ALL_MEDIA_TYPES.find(mt => getMediaModule(mt).definition.ingestion.externalApiSource === provider)!;
+    const mediaType = ALL_MEDIA_TYPES.find(mt => getMediaDefinition(mt).externalSearch.provider === provider)!;
     return getMediaModule(mediaType);
 }
 

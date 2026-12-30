@@ -71,7 +71,6 @@ const createTvMediaConfig = <T extends TvMediaType>(mediaType: T, metadataFilter
         getStatCards: getTvStatCards,
     },
     communityActivity: {
-        countLabel: "Watched",
         extraMetric: "totalRedo",
         extraLabel: "Rewatched seasons",
     },

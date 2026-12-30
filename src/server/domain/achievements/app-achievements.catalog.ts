@@ -1,4 +1,5 @@
 import {getDbClient} from "@/server/database/async-storage";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import type {BaseMediaTables} from "@/server/domain/media/base/media.definition";
 import {booksServerDefinition} from "@/server/domain/media/books/books.definition";
@@ -78,14 +79,7 @@ const buildActiveMediaBranch = (
 const getUserActiveMediaTypes = (userId: number, scope?: AchievementEvaluationScope): readonly MediaType[] => {
     if (scope?.activeMediaTypes) return scope.activeMediaTypes;
 
-    return memoizeEvaluation(scope, ACTIVE_MEDIA_TYPES_MEMO_KEY, () => {
-        return getDbClient()
-            .select({ mediaType: userMediaSettings.mediaType })
-            .from(userMediaSettings)
-            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-            .all()
-            .map((row) => row.mediaType);
-    });
+    return memoizeEvaluation(scope, ACTIVE_MEDIA_TYPES_MEMO_KEY, () => accountReads.getActiveMediaTypes(userId));
 };
 
 
@@ -776,11 +770,10 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
         const userClause = userId !== undefined ? sql`WHERE l.user_id = ${userId}` : sql``;
         const branches = mediaTypes.map((mt) => {
-            const tagsTable = sql.raw(`${mt}_tags`);
-            const listTable = sql.raw(`${mt}_list`);
+            const { tagTable, listTable } = getMediaModule(mt).definition.persistence.tables;
             return sql`
                 SELECT DISTINCT l.user_id, ${mt} AS media_type, t.list_id
-                FROM ${tagsTable} t INNER JOIN ${listTable} l ON l.id = t.list_id ${userClause}
+                FROM ${tagTable} t INNER JOIN ${listTable} l ON l.id = t.list_id ${userClause}
             `;
         });
 
@@ -1096,7 +1089,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
                     mt === MediaType.SERIES ? seriesServerDefinition : animeServerDefinition
                 ).persistence.tables;
 
-                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
                 return sql`
@@ -1124,7 +1117,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
             if (mt === MediaType.BOOKS) {
                 const { tables: { mediaTable, listTable }, expressions } = booksServerDefinition.persistence;
-                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
                 return sql`
@@ -1143,7 +1136,7 @@ export const createAppAchievementCatalogs = (): AchievementCatalog[] => {
 
             if (mt === MediaType.MANGA) {
                 const { mediaTable, listTable } = mangaServerDefinition.persistence.tables;
-                const userClause = userId !== undefined ? sql`AND ${listTable.userId} = ${userId}` : sql``;
+                const userClause = buildUserExclusionClause(listTable.userId, userId, scope?.excludeUserIds);
                 const mediaClause = scope?.mediaId !== undefined ? sql`AND ${listTable.mediaId} = ${scope.mediaId}` : sql``;
 
                 return sql`

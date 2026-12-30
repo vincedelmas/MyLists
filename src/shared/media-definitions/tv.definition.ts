@@ -71,7 +71,8 @@ export const tvContinueDefinition: ContinueDefinition<{
 }> = {
     getUpdate: (state) => {
         const seasons = [...state.epsPerSeason].sort((a, b) => a.season - b.season);
-        const current = seasons.find(season => season.season === state.currentSeason)!;
+        const current = seasons.find(season => season.season === state.currentSeason);
+        if (!current) return null;
 
         if (state.currentEpisode < current.episodes) {
             return { type: UpdateType.TV, currentEpisode: state.currentEpisode + 1 };
@@ -82,8 +83,9 @@ export const tvContinueDefinition: ContinueDefinition<{
             return { type: UpdateType.TV, currentSeason: nextSeason.season, currentEpisode: 1 };
         }
 
-        return state.currentSeason === seasons.at(-1)!.season
-        && state.currentEpisode === current.episodes && current.episodes > 0
+        const lastSeason = seasons.at(-1);
+        return lastSeason && state.currentSeason === lastSeason.season
+            && state.currentEpisode === current.episodes && current.episodes > 0
             ? { type: UpdateType.STATUS, status: Status.COMPLETED }
             : null;
     },

@@ -140,7 +140,7 @@ function ExportDataSection() {
                                 value={selectedListForExport}
                                 disabled={downloadListAsCSVMutation.isPending}
                                 onValueChange={(value) => {
-                                    if (value !== null) setSelectedListForExport(value as MediaType);
+                                    if (value !== null) setSelectedListForExport(value);
                                 }}
                             >
                                 <SelectTrigger size="sm" aria-label="List to export" className="w-32 text-xs">

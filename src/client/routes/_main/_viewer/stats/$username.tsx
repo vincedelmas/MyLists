@@ -1,4 +1,3 @@
-import {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {capitalize} from "@/shared/utils/formatting/text";
@@ -95,7 +94,7 @@ function AllTimeStatsPage({ releases }: { releases: YearRecapReleaseStatus[] }) 
     const { activeTab } = Route.useSearch();
 
     const apiData = useSuspenseQuery(orpc.stats.getUserStats.queryOptions({ input: { username, activeTab } })).data;
-    const mediaTabs = createMediaTabItems(apiData.activatedMediaTypes, { leading: "overview" }) as TabItem<StatsActiveTab>[];
+    const mediaTabs = createMediaTabItems(apiData.activatedMediaTypes, { leading: "overview" });
     const isOverview = apiData.kind === "overview";
     const trackedHours = isOverview ? apiData.totalHours : apiData.timeSpentHours;
 
@@ -143,7 +142,7 @@ function RecapStatsPage({ year, releases }: { year: number; releases: YearRecapR
     const recap = useSuspenseQuery(orpc.stats.getYearRecap.queryOptions({
         input: { username, year, mediaType: activeTab === "overview" ? undefined : activeTab },
     })).data;
-    const mediaTabs = createMediaTabItems(recap.availableMediaTypes, { leading: "overview" }) as TabItem<StatsActiveTab>[];
+    const mediaTabs = createMediaTabItems(recap.availableMediaTypes, { leading: "overview" });
 
     return (
         <div className="mb-8 flex flex-col pt-8">
@@ -224,7 +223,7 @@ function StatsNavigation({ mediaTabs, releases }: StatsNavigationProps) {
                         </Select>
                         <QuickActions
                             username={username}
-                            mediaType={activeTab === "overview" ? undefined : activeTab as MediaType}
+                            mediaType={activeTab === "overview" ? undefined : activeTab}
                         />
                     </div>
                 }

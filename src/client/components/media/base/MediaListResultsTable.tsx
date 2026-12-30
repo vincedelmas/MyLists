@@ -1,6 +1,6 @@
+import {useState} from "react";
 import {Link} from "@tanstack/react-router";
-import {useState, type ReactNode} from "react";
-import {formatRating} from "@/client/utils/ratings";
+import type {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {CircleCheck, Settings2} from "lucide-react";
 import {toItemKey} from "@/shared/utils/media/item-key";
@@ -8,16 +8,13 @@ import {Button} from "@/client/components/ui/button";
 import {canShowProgress} from "@/shared/utils/media/status";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {useTable, type ColumnDef} from "@tanstack/react-table";
-import type {UserMediaItem} from "@/client/rpc/types";
+import type {ExtractListByType} from "@/client/rpc/types";
 import {DataTable} from "@/client/components/general/DataTable";
-import {mediaConfig} from "@/client/components/media/media-config";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {QuickAddMedia} from "@/client/components/media/base/QuickAddMedia";
-import {DisplayRating} from "@/client/components/media/base/DisplayRating";
 import {DisplayComment} from "@/client/components/media/base/DisplayComment";
 import {DisplayFavorite} from "@/client/components/media/base/DisplayFavorite";
-import {DisplayRedoValue} from "@/client/components/media/base/DisplayRedoValue";
 import {mediaTableFeatures} from "@/client/components/media/media-table-features";
 import {UserMediaEditDialog} from "@/client/components/media/base/UserMediaEditDialog";
 import {MediaTypeIcon, MediaTypeText} from "@/client/components/media/base/MediaTypeIndicator";
@@ -30,10 +27,9 @@ const columnWidths: Record<string, string> = {
 };
 
 
-const renderProgressCell = (item: MediaListResultItem) => {
+const renderProgressCell = <T extends MediaType>(mediaType: T, item: ExtractListByType<T>) => {
     if (!canShowProgress(item.status)) return DEFAULT_DASH_FALLBACK;
-    const render = mediaConfig[item.mediaType].renderProgress as ((item: UserMediaItem) => ReactNode) | null;
-    return render?.(item) ?? DEFAULT_DASH_FALLBACK;
+    return getMediaConfig(mediaType).renderProgress?.(item) ?? DEFAULT_DASH_FALLBACK;
 };
 
 
@@ -42,7 +38,7 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited 
     const [editingItem, setEditingItem] = useState<MediaListResultItem | null>(null);
 
     const mediaTypes = [...new Set(items.map(item => item.mediaType))];
-    const showProgress = mediaTypes.some(type => mediaConfig[type].renderProgress !== null);
+    const showProgress = mediaTypes.some(type => getMediaConfig(type).renderProgress !== null);
 
     const isActiveFor = (item: MediaListResultItem) => {
         return isCurrent || resolveMediaTypeActive(currentUser?.settings, item.mediaType);
@@ -80,26 +76,22 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited 
         ...(showProgress ? [{
             id: "progress",
             header: "Progress",
-            cell: ({ row: { original } }) => renderProgressCell(original),
+            cell: ({ row: { original } }) => renderProgressCell(original.mediaType, original),
         } satisfies ColumnDef<typeof mediaTableFeatures, MediaListResultItem>] : []),
         {
             id: "information",
             header: "Information",
             cell: ({ row: { original } }) => {
-                const config = mediaConfig[original.mediaType];
-                const rating = original.rating !== null ? formatRating(original.ratingSystem, original.rating, true) : null;
+                const config = getMediaConfig(original.mediaType);
 
                 return (
                     <div className="flex items-center gap-3">
-                        {original.rating !== null && (config.renderRating ?
-                                config.renderRating({
-                                    value: original.rating,
-                                    userId: original.userId,
-                                    mediaId: original.mediaId,
-                                    ratingSystem: original.ratingSystem,
-                                })
-                                : rating && <DisplayRating rating={rating}/>
-                        )}
+                        {original.rating !== null && config.renderRating({
+                            value: original.rating,
+                            userId: original.userId,
+                            mediaId: original.mediaId,
+                            ratingSystem: original.ratingSystem,
+                        })}
 
                         {original.favorite &&
                             <DisplayFavorite size={16} isFavorite={original.favorite}/>
@@ -109,16 +101,12 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited 
                             <DisplayComment content={original.comment}/>
                         }
 
-                        {"redo" in original && original.redo > 0 && (config.renderRedo ?
-                                config.renderRedo({
-                                    value: original.redo,
-                                    userId: original.userId,
-                                    mediaId: original.mediaId,
-                                    ratingSystem: original.ratingSystem,
-                                })
-                                :
-                                <DisplayRedoValue redoValue={original.redo}/>
-                        )}
+                        {"redo" in original && original.redo > 0 && config.renderRedo({
+                            value: original.redo,
+                            userId: original.userId,
+                            mediaId: original.mediaId,
+                            ratingSystem: original.ratingSystem,
+                        })}
                     </div>
                 );
             },
@@ -150,7 +138,6 @@ export const MediaListResultsTable = ({ items, isCurrent, isConnected, onEdited 
                                 isMediaTypeActive={active}
                                 mediaId={original.mediaId}
                                 mediaType={original.mediaType}
-                                allStatuses={getMediaDefinition(original.mediaType).statuses}
                             />
                         </div>
                     );

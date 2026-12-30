@@ -2,7 +2,7 @@ import {Tag} from "@/shared/types/media-common.types";
 import {useAuth} from "@/client/hooks/use-auth";
 import {captureEvent} from "@/client/utils/analytics";
 import {toast} from "@/client/components/ui/toast";
-import {MediaType, TagAction} from "@/shared/utils/enums";
+import {isTvMediaType, MediaType, TagAction} from "@/shared/utils/enums";
 import {UpdatePayload} from "@/shared/types/user-media.types";
 import {formatMonthYear} from "@/shared/utils/formatting/date";
 import {toActivityDisplayValue} from "@/shared/utils/media/activity";
@@ -153,7 +153,7 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
         onMutate: () => Promise.all([
             createUserMediaCache(queryClient, currentUser!.name, mediaType, mediaId).cancel(),
             queryClient.cancelQueries({ queryKey: orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId } }) }),
-            ...(mediaType === MediaType.SERIES || mediaType === MediaType.ANIME
+            ...(isTvMediaType(mediaType)
                 ? [queryClient.cancelQueries({ queryKey: orpc.userMedia.getTvSeasons.queryKey({ input: { mediaType, mediaId, userId: currentUser!.id } }) })]
                 : []),
         ]),
@@ -164,7 +164,7 @@ export const useUpdateUserMediaMutation = (mediaType: MediaType, mediaId: number
             maybeTriggerNightOwl(queryClient, currentUser?.id);
 
             const historyKey = orpc.userMedia.getHistory.queryKey({ input: { mediaType, mediaId } });
-            const tvSeasonsKey = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME
+            const tvSeasonsKey = isTvMediaType(mediaType)
                 ? orpc.userMedia.getTvSeasons.queryKey({ input: { mediaType, mediaId, userId: currentUser!.id } })
                 : null;
 

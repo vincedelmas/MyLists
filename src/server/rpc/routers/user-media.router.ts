@@ -1,7 +1,7 @@
 import {decideProfile, toActor} from "@/server/authorization";
 import * as accountReads from "@/server/domain/account/account.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
-import {MediaType, TagAction, UpdateType} from "@/shared/utils/enums";
+import {isTvMediaType, MediaType, TagAction, UpdateType} from "@/shared/utils/enums";
 import {updateUserBookDetailsSchema} from "@/shared/schemas/books.schema";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import * as updateHistoryReads from "@/server/domain/tracking/update-history.reads";
@@ -57,7 +57,7 @@ export const userMediaRouter = {
                     || input.payload.type === UpdateType.REDO
                     || input.payload.type === UpdateType.STATUS;
 
-                const seasons = seasonsChanged && (input.mediaType === MediaType.SERIES || input.mediaType === MediaType.ANIME)
+                const seasons = seasonsChanged && isTvMediaType(input.mediaType)
                     ? getMediaModule(input.mediaType).reads.getUserSeasons(currentUser.id, input.mediaId)
                     : undefined;
 

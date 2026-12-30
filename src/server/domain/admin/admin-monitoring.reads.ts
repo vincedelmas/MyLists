@@ -1,4 +1,4 @@
-import {MediaType} from "@/shared/utils/enums";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {paginate} from "@/server/database/pagination";
 import {getDbClient} from "@/server/database/async-storage";
 import type {AdminStatsRange} from "@/shared/schemas/admin.schema";
@@ -216,7 +216,7 @@ const getRecentMediaRefreshes = (page: number) => {
 
 
 export const getMediaRefreshStats = ({ dailyRange = "30d", topRange = "all", recentPage = 1 }: AdminStatsRange = {}) => {
-    const mediaTypes = Object.values(MediaType);
+    const mediaTypes = ALL_MEDIA_TYPES;
     const topDays = ADMIN_STATS_RANGE_DAYS[topRange];
     const dailyDays = ADMIN_STATS_RANGE_DAYS[dailyRange];
     const today = new Date(new Date().setUTCHours(0, 0, 0, 0));

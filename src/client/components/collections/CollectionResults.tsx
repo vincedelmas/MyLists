@@ -5,7 +5,7 @@ import {QuickAddMedia} from "@/client/components/media/base/QuickAddMedia";
 import {DisplayComment} from "@/client/components/media/base/DisplayComment";
 import {MediaReleaseDate} from "@/client/components/media/base/MediaReleaseDate";
 import {MediaListIndicator} from "@/client/components/media/base/MediaListIndicator";
-import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {CollectionResultsTable} from "@/client/components/collections/CollectionResultsTable";
 import {
     MediaCard,
@@ -68,7 +68,6 @@ export const CollectionResults = ({ display, ...tableProps }: CollectionResultsP
                                 onAdded={onEdited}
                                 mediaId={item.mediaId}
                                 mediaType={item.mediaType}
-                                allStatuses={getMediaDefinition(item.mediaType).statuses}
                                 isMediaTypeActive={activeMediaTypes.includes(item.mediaType)}
                             />
                         </MediaCardRightCorner>

@@ -1,12 +1,14 @@
 import {Tags, type LucideIcon} from "lucide-react";
-import type {ComponentType, ReactNode} from "react";
+import {createElement, type ComponentType, type ReactNode} from "react";
+import {formatRating} from "@/client/utils/ratings";
 import type {ExtractStatsByType} from "@/client/rpc/types";
 import type {MediaCommunityActivityStats} from "@/shared/types/user-media.types";
 import type {ReleaseCalendarItem} from "@/shared/types/release-calendar.types";
 import type {ContinueMediaType, MediaFilterKeyFor} from "@/shared/media-definitions/definition.registry";
 import type {ContinueConfig} from "@/client/components/continue/continue.utils";
-import type {AdvancedSearchFilterDefinition} from "@/client/components/search/advanced-search.types";
-import {MediaCategory, type ApiProviderType, type MediaType, type RatingSystemType} from "@/shared/utils/enums";
+import {MediaCategory, type MediaType, type RatingSystemType} from "@/shared/utils/enums";
+import {DisplayRating} from "@/client/components/media/base/DisplayRating";
+import {DisplayRedoValue} from "@/client/components/media/base/DisplayRedoValue";
 import type {useUpdateUserMediaMutation} from "@/client/rpc/mutations/user-media.mutations";
 import type {ExtractFollowByType, ExtractListByType, ExtractMediaDetailsByType, ExtractUserMediaByType} from "@/client/rpc/types";
 
@@ -48,11 +50,6 @@ interface MediaRedoSlotProps {
 }
 
 
-export interface AdvancedSearchConfig extends AdvancedSearchFilterDefinition {
-    provider: ApiProviderType;
-}
-
-
 export interface MediaStatCardDefinition {
     title: string;
     value: ReactNode;
@@ -76,15 +73,14 @@ interface MediaFilterPresentation {
 }
 
 
-export interface MediaCustomTabExtraProps<T extends MediaType> {
+interface MediaCustomTabExtraProps<T extends MediaType> {
     disabled?: boolean;
     userMedia: ExtractUserMediaByType<T>;
 }
 
 
-export interface MediaClientConfig<T extends MediaType> {
+interface MediaClientConfigInput<T extends MediaType> {
     mediaType: T;
-    advancedSearch?: AdvancedSearchConfig;
     infoGrid: ComponentType<MediaDetailsProps<T>>;
     overTitle: ComponentType<MediaDetailsProps<T>>;
     underTitle: ComponentType<MediaDetailsProps<T>>;
@@ -96,12 +92,10 @@ export interface MediaClientConfig<T extends MediaType> {
     renderRating?: (props: MediaRatingSlotProps) => ReactNode;
     renderProgress: ((item: MediaProgressItem<T>) => ReactNode) | null;
     formatReleaseLabel?: (item: ReleaseCalendarItem) => string;
-    getDisplayTitle?: (media: { name?: string }, userMedia: ExtractUserMediaByType<T>) => string | undefined;
     categories: Partial<Record<MediaCategory, MediaCategoryPresentation>>;
     metadataFilters: Readonly<Record<MediaFilterKeyFor<T>, MediaFilterPresentation>>;
     continue: ContinueConfig<T> | ([T] extends [ContinueMediaType] ? never : null);
     communityActivity: {
-        countLabel: string;
         extraLabel: string;
         extraMetric: keyof Pick<MediaCommunityActivityStats, "totalRedo" | "totalPlaytime">;
     };
@@ -111,14 +105,32 @@ export interface MediaClientConfig<T extends MediaType> {
 }
 
 
+export interface MediaClientConfig<T extends MediaType> extends Omit<MediaClientConfigInput<T>, "renderRating" | "renderRedo"> {
+    renderRedo: (props: MediaRedoSlotProps) => ReactNode;
+    renderRating: (props: MediaRatingSlotProps) => ReactNode;
+}
+
+
 export type MediaConfigRegistry = {
     [T in MediaType]: MediaClientConfig<T>;
 };
 
 
-export const defineMediaConfig = <T extends MediaType>(config: MediaClientConfig<T>) => {
+const defaultRenderRating = ({ value, ratingSystem }: MediaRatingSlotProps) => {
+    return createElement(DisplayRating, { rating: formatRating(ratingSystem, value) });
+};
+
+
+const defaultRenderRedo = ({ value }: MediaRedoSlotProps) => {
+    return createElement(DisplayRedoValue, { redoValue: value });
+};
+
+
+export const defineMediaConfig = <T extends MediaType>(config: MediaClientConfigInput<T>): MediaClientConfig<T> => {
     return {
         ...config,
+        renderRedo: config.renderRedo ?? defaultRenderRedo,
+        renderRating: config.renderRating ?? defaultRenderRating,
         categories: {
             [MediaCategory.GENRE]: {
                 label: "Genre",
@@ -130,4 +142,4 @@ export const defineMediaConfig = <T extends MediaType>(config: MediaClientConfig
             ...config.categories,
         },
     };
-}
+};

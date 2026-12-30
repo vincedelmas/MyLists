@@ -1,7 +1,7 @@
 import {and, asc, desc, eq} from "drizzle-orm";
 import {userMediaOfYear} from "@/server/database/schema";
 import {getDbClient} from "@/server/database/async-storage";
-import * as profileReads from "@/server/domain/profile/profile.reads";
+import * as accountReads from "@/server/domain/account/account.reads";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
 import {resolveMonthlyActivityMedia} from "@/server/domain/media/media.registries";
 import type {MediaOfYearGroup, MediaOfYearItem} from "@/shared/types/media-of-year.types";
@@ -62,7 +62,7 @@ export const getUserPicks = (userId: number, year?: number): MediaOfYearRow[] =>
 export const getUserYears = (userId: number, now = new Date()) => {
     const currentYear = now.getUTCFullYear();
     const rows = getUserPicks(userId);
-    const activeMediaTypes = profileReads.getActiveMediaTypes(userId);
+    const activeMediaTypes = accountReads.getActiveMediaTypes(userId);
     const release = yearRecapReads.getReleaseStatus(currentYear, now);
     const years = resolveRowsGroupedByYear(userId, rows);
 

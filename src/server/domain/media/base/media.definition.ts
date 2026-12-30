@@ -3,11 +3,11 @@ import type {CoverType} from "@/shared/types/media-common.types";
 import type {MediaEditFieldByType} from "@/shared/schemas/media-details.schema";
 import type {MyListsImportItemBase} from "@/server/domain/imports/mylists-format";
 import type {QuerySnapshotEntryColumn} from "@/server/mcp/sql-query/query-schema";
-import {sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
+import {getTableName, sql, type InferSelectModel, type SQL, type SQLWrapper} from "drizzle-orm";
 import {MediaCategory, type ApiProviderType, type MediaType, type Status} from "@/shared/utils/enums";
 import type {ContinueMediaType, MediaSortFieldFor} from "@/shared/media-definitions/definition.registry";
 import type {AnyMediaDefinition, MediaDefinition} from "@/shared/media-definitions/base/media.definition";
-import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat, SQLiteColumn, SQLiteTable} from "drizzle-orm/sqlite-core";
+import type {AnySQLiteColumn, AnySQLiteTable, SelectedFieldsFlat, SQLiteColumn} from "drizzle-orm/sqlite-core";
 import {type CommonMediaSortField, getCommonMediaSortColumns, type MediaSortColumns} from "@/server/domain/media/base/media-sorting.reads";
 import {defineMediaFilterDefinitions, type MediaFilterDefinitions, type MediaFilterSource} from "@/server/domain/media/base/media-filters.reads";
 
@@ -27,10 +27,8 @@ export type TopAffinityDef = {
     limit?: number;
     filters: SQL[];
     minRatingCount?: number;
-    metricTable: SQLiteTable;
-    metricIdCol: SQLiteColumn;
-    mediaLinkCol: SQLiteColumn;
     metricNameCol: SQLiteColumn;
+    joinTable?: AnySQLiteTable & { mediaId: NotNullColumn<number> };
 };
 
 
@@ -39,6 +37,7 @@ type MediaTableColumns = {
     name: NotNullColumn<string>;
     addedAt: NullableColumn<string>;
     synopsis: NullableColumn<string>;
+    lockStatus: NotNullColumn<boolean>;
     imageCover: NotNullColumn<string>;
     voteCount?: NullableColumn<number>;
     voteAverage?: NullableColumn<number>;
@@ -311,7 +310,7 @@ export const defineServerMediaDefinition = <
     const TSharedDef extends AnyMediaDefinition,
     const TImportSchema extends ImportItemSchema,
     const TListExtras extends SelectedFieldsFlat,
-    const TIngestion extends MediaIngestionPolicy,
+    const TIngestion extends Omit<MediaIngestionPolicy, "externalApiSource">,
     const TAffinityDefs extends Readonly<Record<SpecificAffinityKey<TSharedDef>, TopAffinityDef>>,
     const TContinue extends (TSharedDef["identity"]["mediaType"] extends ContinueMediaType ? MediaContinuePersistence : null),
     const TSpeSortColumns extends Record<Exclude<MediaSortFieldFor<TSharedDef["identity"]["mediaType"]>, CommonMediaSortField>, SQLWrapper>,
@@ -321,7 +320,6 @@ export const defineServerMediaDefinition = <
     readonly attribution: ProviderAttribution;
     readonly snapshot: MediaSnapshotProjection;
     readonly statistics: MediaStatisticsDefinition<TAffinityDefs>;
-    readonly identity: MediaIdentity<TSharedDef["identity"]["mediaType"]>;
     readonly policy: MediaPolicy<TTables, TSharedDef["identity"]["mediaType"]>;
     readonly listImport: {
         readonly itemSchema: TImportSchema;
@@ -337,6 +335,16 @@ export const defineServerMediaDefinition = <
         readonly filters: Readonly<Record<NoInfer<Extract<keyof TSharedDef["filters"]["metadata"], string>>, MediaFilterSource>>;
     };
 }) => {
+    const mediaType = definition.shared.identity.mediaType as TSharedDef["identity"]["mediaType"];
+    const identity: MediaIdentity<TSharedDef["identity"]["mediaType"]> = {
+        mediaType,
+        coverDirectory: `${mediaType}-covers` as Extract<CoverType, `${TSharedDef["identity"]["mediaType"]}-covers`>,
+    };
+    const ingestion = {
+        externalApiSource: definition.shared.externalSearch.provider,
+        ...definition.ingestion,
+    };
+
     const expressions = createMediaExpressions(definition.persistence.tables, definition.persistence.overrides);
 
     const sortColumns: MediaSortColumns & TSpeSortColumns = {
@@ -355,13 +363,13 @@ export const defineServerMediaDefinition = <
         : null;
 
     return {
+        identity,
+        ingestion,
         policy: definition.policy,
-        identity: definition.identity,
         snapshot: definition.snapshot,
         statistics: definition.statistics,
         listImport: definition.listImport,
         attribution: definition.attribution,
-        ingestion: definition.ingestion as TIngestion & MediaIngestionPolicy,
         persistence: {
             filters,
             expressions,
@@ -384,13 +392,16 @@ export const defineServerMediaDefinition = <
 };
 
 
-export const createCommaSplitCategoryFilter = (mediaIdColumn: SQLiteColumn, tableName: string, columnName: string) => {
-    const col = sql.raw(columnName);
-    const table = sql.raw(tableName);
+export const createCommaSplitCategoryFilter = (mediaIdColumn: SQLiteColumn, table: AnySQLiteTable, column: SQLiteColumn) => {
+    const col = sql.raw(column.name);
+    const tableSql = sql.raw(getTableName(table));
 
-    return (name: string) => sql`${mediaIdColumn} IN (
-        SELECT id FROM ${table} WHERE ${col} = ${name}
-        UNION ALL
-        SELECT id FROM ${table} WHERE instr(${col}, ',') > 0 AND ${col} LIKE ${`%${name}%`}
-    )`;
+    return (name: string) => {
+        const escaped = name.replace(/[\\%_]/g, "\\$&");
+        return sql`${mediaIdColumn} IN (
+            SELECT id FROM ${tableSql} WHERE ${col} = ${name}
+            UNION ALL
+            SELECT id FROM ${tableSql} WHERE instr(${col}, ',') > 0 AND (',' || REPLACE(${col}, ', ', ',') || ',') LIKE ${`%,${escaped},%`} ESCAPE '\\'
+        )`;
+    };
 };

@@ -142,7 +142,7 @@ function ReleaseCalendarPage() {
                             value={currentMediaType}
                             label="Filter by media type"
                             onChange={value => updateCalendar({
-                                mediaType: value === "all" ? undefined : value as ReleaseCalendarSearch["mediaType"],
+                                mediaType: value === "all" ? undefined : value,
                             })}
                         />
 

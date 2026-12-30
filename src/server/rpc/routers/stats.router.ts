@@ -4,6 +4,7 @@ import {getCacheManager} from "@/server/core/cache/cache-manager";
 import {getTmdbBackdropUrl} from "@/server/core/images/image-url";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import type {AdvancedMediaStats} from "@/server/domain/stats/stats.types";
 import {saveMediaOfYearSchema} from "@/shared/schemas/media-of-year.schema";
 import * as yearRecapReads from "@/server/domain/year-recap/year-recap.reads";
@@ -19,7 +20,7 @@ export const statsRouter = {
         .input(statsActiveTabSchema.extend(usernameParamSchema.shape))
         .use(profileAuthMiddleware)
         .handler(async ({ input: { activeTab }, context: { user }, errors }) => {
-            const activatedMediaTypes = user.userMediaSettings.filter(s => s.active).map(s => s.mediaType);
+            const activatedMediaTypes = getActiveMediaTypes(user.userMediaSettings);
 
             if (activeTab !== "overview" && !activatedMediaTypes.includes(activeTab)) {
                 throw errors.INACTIVE_MEDIA_TYPE({
@@ -139,7 +140,7 @@ export const statsRouter = {
         }),
 
     generateMediaOfYearImage: authedProcedure
-        .input(yearRecapInputSchema)
+        .input(yearRecapInputSchema.pick({ year: true }))
         .handler(async ({ input: { year }, context: { currentUser }, errors }) => {
             const { renderMediaOfYearImage } = await import("@/server/domain/media-of-year/media-of-year-image");
             const items = mediaOfYearReads.getYearPicks(currentUser.id, year);

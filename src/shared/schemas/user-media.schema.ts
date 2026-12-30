@@ -1,8 +1,8 @@
 import * as z from "zod";
-import {MediaType, Status, TagAction} from "@/shared/utils/enums";
+import {isTvMediaType, MediaType, Status, TagAction, UpdateType} from "@/shared/utils/enums";
 import {MEDIA_FILTER_NAME_MAX_LENGTH} from "@/shared/utils/constants";
 import {allMediaUpdatePayloadSchema, createMediaStatusSchema} from "@/shared/media-definitions/base/media-updates";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {getMediaDefinition, RELEASE_NOTIFICATION_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {
     coercedBooleanFieldSchema,
     coercedPositiveIntFieldSchema,
@@ -30,6 +30,7 @@ export const tvSeasonsQuerySchema = z.object({
 
 
 export const updateUserMediaNotificationsSchema = mediaTypeMediaIdSchema.extend({
+    mediaType: z.enum(RELEASE_NOTIFICATION_MEDIA_TYPES),
     releaseNotificationsEnabled: z.boolean(),
 });
 
@@ -61,6 +62,17 @@ export const updateUserMediaSchema = z.strictObject({
 
     const result = getMediaDefinition(mediaType).updatePayloadSchema.safeParse(payload);
     if (result.success) return;
+
+    if (!isTvMediaType(mediaType)) {
+        if (payload.type === UpdateType.RATING && "seasonRating" in payload) {
+            ctx.addIssue({ code: "custom", path: ["payload", "seasonRating"], message: "Season updates are only available for TV." });
+            return;
+        }
+        if (payload.type === UpdateType.REDO && "seasonRedos" in payload) {
+            ctx.addIssue({ code: "custom", path: ["payload", "seasonRedos"], message: "Season updates are only available for TV." });
+            return;
+        }
+    }
 
     for (const issue of result.error.issues) {
         ctx.addIssue({

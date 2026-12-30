@@ -127,7 +127,7 @@ export const getUserStats = (userId: number) => {
     return getDbClient()
         .select(userStatsSelection)
         .from(mediadleStats)
-        .where(eq(mediadleStats.userId, userId))
+        .where(and(eq(mediadleStats.userId, userId), eq(mediadleStats.mediaType, MediaType.MOVIES)))
         .get();
 };
 

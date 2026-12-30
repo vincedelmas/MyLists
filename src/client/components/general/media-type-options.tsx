@@ -33,10 +33,26 @@ export const createMediaTabItems = <T extends MediaType, L extends MediaAgg>(med
 };
 
 
-export const createMediaSelectItems = (mediaTypes: readonly MediaType[], opts: { leading?: MediaAgg, leadingLabel?: ReactNode } = {}) => {
+interface MediaSelectItem<T extends string> {
+    value: T;
+    label: ReactNode;
+}
+
+
+export function createMediaSelectItems<T extends MediaType>(
+    mediaTypes: readonly T[],
+): MediaSelectItem<T>[];
+export function createMediaSelectItems<T extends MediaType, L extends MediaAgg>(
+    mediaTypes: readonly T[],
+    opts: { leading: L; leadingLabel?: ReactNode },
+): MediaSelectItem<T | L>[];
+export function createMediaSelectItems<T extends MediaType, L extends MediaAgg>(
+    mediaTypes: readonly T[],
+    opts: { leading?: L; leadingLabel?: ReactNode } = {},
+): MediaSelectItem<T | L>[] {
     const { leading, leadingLabel } = opts;
 
-    const mediaItems = mediaTypes.map((mediaType) => ({
+    const mediaItems: MediaSelectItem<T>[] = mediaTypes.map((mediaType) => ({
         value: mediaType,
         label: (
             <span className="flex items-center gap-2 capitalize">
@@ -62,4 +78,4 @@ export const createMediaSelectItems = (mediaTypes: readonly MediaType[], opts: {
         },
         ...mediaItems,
     ];
-};
+}

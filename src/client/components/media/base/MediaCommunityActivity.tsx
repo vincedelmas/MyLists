@@ -6,8 +6,8 @@ import {useSuspenseQuery} from "@tanstack/react-query";
 import {useBreakpoint} from "@/client/hooks/use-breakpoint";
 import {buttonVariants} from "@/client/components/ui/button";
 import {orpc} from "@/client/rpc/client";
-import {ExtractFollowByType, type RouterOutputs} from "@/client/rpc/types";
-import {mediaConfig} from "@/client/components/media/media-config";
+import {type RouterOutputs} from "@/client/rpc/types";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {InfoPopover} from "@/client/components/general/InfoPopover";
 import {MediaCommunityActivityStats} from "@/shared/types/user-media.types";
 import {formatMinutes, formatNumber} from "@/shared/utils/formatting/number";
@@ -87,7 +87,7 @@ interface CommunityActivityStatsProps {
 export const CommunityActivityStats = ({ stats, mediaType }: CommunityActivityStatsProps) => {
     if (!stats.total) return null;
 
-    const activityConfig = mediaConfig[mediaType].communityActivity;
+    const activityConfig = getMediaConfig(mediaType).communityActivity;
     const extraValue = stats[activityConfig.extraMetric];
 
     const formattedExtraValue = activityConfig.extraMetric === "totalPlaytime"
@@ -147,7 +147,7 @@ export const CommunityActivityList = ({ items, mediaType, variant = "details" }:
                     <MediaFollowCard
                         showComment={false}
                         mediaType={mediaType}
-                        followData={follow as ExtractFollowByType<MediaType>}
+                        followData={follow}
                     />
                 </div>
             )}

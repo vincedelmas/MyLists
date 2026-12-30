@@ -1,5 +1,4 @@
 import {cn} from "@/client/utils/classnames";
-import {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {formatNumber} from "@/shared/utils/formatting/number";
@@ -67,7 +66,7 @@ function CollectionsDiscoverPage() {
                         value={mediaType ?? "all"}
                         label="Filter by media type"
                         className="w-full capitalize max-sm:h-10"
-                        onChange={v => void updateFilters({ page: 1, mediaType: v === "all" ? undefined : v as MediaType })}
+                        onChange={v => void updateFilters({ page: 1, mediaType: v === "all" ? undefined : v })}
                     />
                 </div>
 

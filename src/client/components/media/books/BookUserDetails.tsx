@@ -20,14 +20,11 @@ export const BooksUserDetails = ({ userMedia, backlogMode, updateUserMediaMutati
                     updateInput={updateUserMediaMutation}
                 />
             </div>
-            <div className="flex justify-between items-center">
-                <div>Rating</div>
-                <UpdateRating
-                    disabled={backlogMode}
-                    rating={userMedia.rating}
-                    onUpdateMutation={updateUserMediaMutation}
-                />
-            </div>
+            <UpdateRating
+                disabled={backlogMode}
+                rating={userMedia.rating}
+                onUpdateMutation={updateUserMediaMutation}
+            />
             <UpdateRedo
                 name={"Re-read"}
                 redo={userMedia.redo}

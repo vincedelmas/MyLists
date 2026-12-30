@@ -1,12 +1,14 @@
 import {lazy} from "@/server/core/lazy";
 import {logger} from "@/server/core/logger";
 import {withTransaction} from "@/server/database/async-storage";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {getUserStatsCacheKey} from "@/server/core/cache/cache-keys";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {isMediaAchievementCategory} from "@/shared/utils/achievements";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import * as achievementReads from "@/server/domain/achievements/achievements.reads";
 import {type CacheManager, getCacheManager} from "@/server/core/cache/cache-manager";
-import {AchievementCategory, MediaType, Status, UpdateType} from "@/shared/utils/enums";
+import {AchievementCategory, isTvMediaType, MediaType, Status, UpdateType} from "@/shared/utils/enums";
 import * as achievementMutations from "@/server/domain/achievements/achievements.mutations";
 import type {Achievement, AchievementMetadata, UnlockedAchievementToast} from "@/shared/types/achievements.types";
 import {createAppAchievementCatalogs, WCF_PHOTO_FINISH_MAX_DAYS} from "@/server/domain/achievements/app-achievements.catalog";
@@ -57,7 +59,7 @@ const getCatalogIndex = lazy(() => {
         }
     };
 
-    for (const mediaType of Object.values(MediaType)) {
+    for (const mediaType of ALL_MEDIA_TYPES) {
         registerCatalog(getMediaModule(mediaType).achievements);
     }
 
@@ -80,7 +82,7 @@ const invalidateOverviewStatsCache = async (userId: number, cacheManager?: Pick<
 
 
 const getTriggersForStatus = (status?: Status, mediaType?: MediaType): AchievementTrigger[] => {
-    const isTv = mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
+    const isTv = mediaType !== undefined && isTvMediaType(mediaType);
 
     if (status === Status.COMPLETED) return isTv ? ["completed", "active-status", "progress"] : ["completed", "active-status"];
     if (status === Status.PLANNED) return ["planned"];
@@ -237,7 +239,7 @@ export const evaluateUserCategories = async (
         const hasMediaCategories = uniqueCategories.some(isMediaAchievementCategory);
 
         const activeMediaTypes = hasMediaCategories
-            ? achievementReads.getActiveMediaTypesForUser(userId)
+            ? accountReads.getActiveMediaTypes(userId)
             : undefined;
 
         const activeMediaSet = activeMediaTypes ? new Set(activeMediaTypes) : null;

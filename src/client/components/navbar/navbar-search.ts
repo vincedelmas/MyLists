@@ -35,6 +35,6 @@ export const getSearchResultLink = (item: ProviderSearchResult) => {
         })
         : linkOptions({
             to: "/details/$mediaType/external/$apiId",
-            params: { mediaType: item.itemType as MediaType, apiId: String(item.id) },
+            params: { mediaType: item.itemType, apiId: String(item.id) },
         });
 };

@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {MediaType} from "@/shared/utils/enums";
+import {isMediaType} from "@/shared/schemas/common.schema";
 import {WCF_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
@@ -8,7 +8,7 @@ export const WCF_MAX_ROUNDS = 30;
 
 export const startWhichCameFirstRunSchema = z.object({
     mediaTypes: z.array(z.enum(WCF_MEDIA_TYPES, {
-        error: (issue) => issue.input === MediaType.BOOKS ? "BOOKS is not a permitted media type for this game." : undefined,
+        error: (issue) => isMediaType(issue.input) ? `${issue.input.toUpperCase()} is not a permitted media type for this game.` : undefined,
     })).min(1).max(WCF_MEDIA_TYPES.length).transform((types) => [...new Set(types)]),
 });
 

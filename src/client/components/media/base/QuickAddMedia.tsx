@@ -4,6 +4,7 @@ import {captureEvent} from "@/client/utils/analytics";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {useDelayedLoading} from "@/client/hooks/use-delayed-loading";
 import {LoadingButton} from "@/client/components/general/LoadingButton";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {Popover, PopoverContent, PopoverTrigger} from "@/client/components/ui/popover";
 import {DisabledMediaListNotice} from "@/client/components/media/base/DisabledMediaListNotice";
 import {useAddMediaToListMutation} from "@/client/rpc/mutations/user-media.mutations";
@@ -15,12 +16,12 @@ interface QuickAddMediaProps {
     mediaType: MediaType;
     isMediaTypeActive: boolean;
     onAdded?: () => Promise<void>;
-    allStatuses: readonly Status[];
 }
 
 
-export const QuickAddMedia = ({ mediaType, mediaId, isMediaTypeActive, allStatuses, onAdded, rounded = false }: QuickAddMediaProps) => {
+export const QuickAddMedia = ({ mediaType, mediaId, isMediaTypeActive, onAdded, rounded = false }: QuickAddMediaProps) => {
     const addToListMutation = useAddMediaToListMutation("quick_add");
+    const allStatuses = getMediaDefinition(mediaType).statuses;
 
     const loading = useDelayedLoading(addToListMutation.isPending);
     const pending = addToListMutation.isPending || loading;

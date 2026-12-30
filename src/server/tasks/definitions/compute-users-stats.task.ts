@@ -1,8 +1,8 @@
 import * as z from "zod";
-import {MediaType} from "@/shared/utils/enums";
 import {defineTask} from "@/server/tasks/define-task";
 import * as statsMutations from "@/server/domain/stats/stats.mutations";
 import {getMediaModule} from "@/server/domain/media/media.registries";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
 export const computeUsersStatsTask = defineTask({
@@ -12,9 +12,7 @@ export const computeUsersStatsTask = defineTask({
         userIds: z.array(z.number().int().positive()).optional().describe("User IDs to recompute (all users if omitted)"),
     }),
     handler: async (ctx, { userIds }) => {
-        const mediaTypes = Object.values(MediaType);
-
-        for (const mediaType of mediaTypes) {
+        for (const mediaType of ALL_MEDIA_TYPES) {
             await ctx.step(`stats-${mediaType}`, async () => {
                 const mediaStatistics = getMediaModule(mediaType).statistics;
 

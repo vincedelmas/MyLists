@@ -1,6 +1,6 @@
 import {not, notInArray, sql} from "drizzle-orm";
 import type {EpsPerSeasonType} from "@/shared/types/media-common.types";
-import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
+import {MediaCategory, MediaType, Status} from "@/shared/utils/enums";
 import {animeImportItemSchema, seriesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
 import {ANIME_FALLBACK_DURATION, SERIES_FALLBACK_DURATION, animeDefinition, seriesDefinition} from "@/shared/media-definitions/tv.definition";
 import {createCommaSplitCategoryFilter, defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
@@ -87,19 +87,13 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
         },
         baseAffinities: {
             networksStats: {
-                minRatingCount: 3,
-                metricTable: networkTable,
-                mediaLinkCol: listTable.mediaId,
+                joinTable: networkTable,
                 metricNameCol: networkTable.name,
-                metricIdCol: networkTable.mediaId,
                 filters: [notInArray(listTable.status, [Status.RANDOM, Status.PLANNED])],
             },
             actorsStats: {
-                minRatingCount: 3,
-                metricTable: actorTable,
+                joinTable: actorTable,
                 metricNameCol: actorTable.name,
-                metricIdCol: actorTable.mediaId,
-                mediaLinkCol: listTable.mediaId,
                 filters: [notInArray(listTable.status, [Status.RANDOM, Status.PLANNED])],
             },
         },
@@ -164,7 +158,7 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
                 sourceTable: mediaTable,
                 mediaIdColumn: mediaTable.id,
                 nameColumn: mediaTable.createdBy,
-                getFilter: createCommaSplitCategoryFilter(mediaTable.id, mediaType, "created_by"),
+                getFilter: createCommaSplitCategoryFilter(mediaTable.id, mediaTable, mediaTable.createdBy),
             },
         },
         allUsersStats: {
@@ -183,7 +177,6 @@ const createTvSharedParts = <TTables extends typeof animeTables | typeof seriesT
         },
         ingestion: {
             defaultDuration,
-            externalApiSource: ApiProviderType.TMDB,
             limits: { genres: 5, actors: 5, writers: 2, networks: 2 },
             refresh: { staleAfterDays: 1 },
         } as const,
@@ -221,7 +214,6 @@ const animeParts = createTvSharedParts(MediaType.ANIME, animeTables, ANIME_FALLB
 export const animeServerDefinition = defineServerMediaDefinition({
     shared: animeDefinition,
     listImport: { itemSchema: animeImportItemSchema },
-    identity: { mediaType: MediaType.ANIME, coverDirectory: "anime-covers" },
     persistence: {
         tables: animeTables,
         continue: animeParts.continue,
@@ -248,7 +240,6 @@ const seriesParts = createTvSharedParts(MediaType.SERIES, seriesTables, SERIES_F
 export const seriesServerDefinition = defineServerMediaDefinition({
     shared: seriesDefinition,
     listImport: { itemSchema: seriesImportItemSchema },
-    identity: { mediaType: MediaType.SERIES, coverDirectory: "series-covers" },
     persistence: {
         tables: seriesTables,
         continue: seriesParts.continue,
@@ -268,9 +259,6 @@ export const seriesServerDefinition = defineServerMediaDefinition({
         affinity: {
             ...seriesParts.baseAffinities,
             langsStats: {
-                metricTable: series,
-                metricIdCol: series.id,
-                mediaLinkCol: seriesList.mediaId,
                 metricNameCol: series.originalLanguage,
                 filters: [notInArray(seriesList.status, [Status.RANDOM, Status.PLANNED])],
             },

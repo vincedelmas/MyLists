@@ -1,6 +1,7 @@
 import {MediaType, SocialState} from "@/shared/utils/enums";
 import {AuthenticatedActor} from "@/server/authorization/utils";
 import type {TasteMatchesSearch} from "@/shared/schemas/social.schema";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {profilePolicy} from "@/server/authorization/policies/profile.policy";
 import * as tasteSimilarityReads from "@/server/domain/social/taste-similarity.reads";
 import {calculateTasteSimilarity, emptyRatingAggregate, mergeRatingAggregates, RatingAggregate} from "@/server/domain/social/taste-similarity";
@@ -14,7 +15,7 @@ const MINIMUM_PER_MEDIA_RATINGS = 3;
 export const getTasteMatches = (
     actor: AuthenticatedActor,
     filters: TasteMatchesSearch,
-    activeMediaTypes: MediaType[] = Object.values(MediaType),
+    activeMediaTypes: readonly MediaType[] = ALL_MEDIA_TYPES,
 ) => {
     const currentUserId = actor.id;
     const search = filters.search?.toLocaleLowerCase() ?? "";
@@ -75,7 +76,7 @@ export const getTasteMatches = (
                 totalRatings: profile.totalRatings ?? 0,
                 similarity: calculateTasteSimilarity(stats.overall),
                 followStatus: profile.followStatus ? { status: profile.followStatus } : null,
-                perMedia: Object.values(MediaType).map((mediaType) => {
+                perMedia: ALL_MEDIA_TYPES.map((mediaType) => {
                     const aggregate = stats.perMedia[mediaType];
                     if (!aggregate || aggregate.count < MINIMUM_PER_MEDIA_RATINGS) return null;
 

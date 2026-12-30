@@ -2,13 +2,11 @@ import {MediaCategory, MediaType} from "@/shared/utils/enums";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {Building2, Cpu, Eye, Gamepad2, XLineTop} from "lucide-react";
-import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {defineMediaConfig} from "@/client/components/media/media-config.types";
 import {DisplayPlaytime} from "@/client/components/media/games/DisplayPlaytime";
 import {GamesUserDetails} from "@/client/components/media/games/GamesUserDetails";
 import {GamesExtraSections} from "@/client/components/media/games/GamesExtraSections";
 import {getGamesContinueProgress} from "@/client/components/media/games/continue-progress";
-import {gameSearchFilterDefinition} from "@/client/components/media/games/GameSearchFilters";
 import {GamesInfoGrid, GamesOverTitle, GamesUnderTitle, GamesUpComingAlert} from "@/client/components/media/games/GamesDetails";
 
 
@@ -73,7 +71,6 @@ export const gamesMediaConfig = defineMediaConfig({
         getProgress: getGamesContinueProgress,
     },
     communityActivity: {
-        countLabel: "Played",
         extraLabel: "Playtime",
         extraMetric: "totalPlaytime",
     },
@@ -88,9 +85,5 @@ export const gamesMediaConfig = defineMediaConfig({
                     : `${formatNumber(stats.specificMediaStats.avgDuration, { fractionDigits: 1 })} hours`,
             },
         ],
-    },
-    advancedSearch: {
-        provider: gamesDefinition.externalSearch.provider,
-        ...gameSearchFilterDefinition,
     },
 });

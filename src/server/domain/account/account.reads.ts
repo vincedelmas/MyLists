@@ -1,18 +1,14 @@
-import {eq, sql, type SQL} from "drizzle-orm";
+import {and, eq, sql, type SQL} from "drizzle-orm";
 import {getDbClient} from "@/server/database/async-storage";
 import {rpcErrors} from "@/shared/schemas/rpc-errors.schema";
 import {account, user, userMediaSettings} from "@/server/database/schema";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 
 
 const orderByMediaType = sql`
     CASE ${userMediaSettings.mediaType}
-        WHEN 'series' THEN 1
-        WHEN 'anime' THEN 2
-        WHEN 'movies' THEN 3
-        WHEN 'books' THEN 4
-        WHEN 'games' THEN 5
-        WHEN 'manga' THEN 6
-        ELSE 7
+        ${sql.join(ALL_MEDIA_TYPES.map((mt, idx) => sql`WHEN ${mt} THEN ${idx + 1}`), sql` `)}
+        ELSE ${ALL_MEDIA_TYPES.length + 1}
     END
 `;
 
@@ -68,6 +64,16 @@ export const getAccountSecurity = (userId: number) => {
         hasPassword: accounts.some(({ provider, password }) => provider === "credential" && !!password),
         providers: [...new Set(accounts.flatMap(({ provider }) => provider === "google" || provider === "github" ? [provider] : []))],
     };
+};
+
+
+export const getActiveMediaTypes = (userId: number) => {
+    return getDbClient()
+        .select({ mediaType: userMediaSettings.mediaType })
+        .from(userMediaSettings)
+        .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
+        .all()
+        .map((row) => row.mediaType);
 };
 
 

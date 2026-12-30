@@ -4,7 +4,7 @@ import {gamesDefinition} from "@/shared/media-definitions/games.definition";
 import {normalizeGamePlatform} from "@/server/domain/media/games/platforms";
 import {gamesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
 import {defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
-import {ApiProviderType, GamesPlatformsEnum, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
+import {GamesPlatformsEnum, MediaCategory, Status} from "@/shared/utils/enums";
 import {games, gamesCompanies, gamesGenre, gamesList, gamesPlatforms, gamesTags} from "@/server/database/schema/media/games.schema";
 
 
@@ -19,10 +19,6 @@ const tables = {
 export const gamesServerDefinition = defineServerMediaDefinition({
     shared: gamesDefinition,
     listImport: { itemSchema: gamesImportItemSchema },
-    identity: {
-        mediaType: MediaType.GAMES,
-        coverDirectory: "games-covers",
-    },
     persistence: {
         tables,
         sortColumns: {
@@ -112,39 +108,24 @@ export const gamesServerDefinition = defineServerMediaDefinition({
         },
         affinity: {
             developersStats: {
-                minRatingCount: 3,
-                metricIdCol: games.id,
-                metricTable: gamesCompanies,
+                joinTable: gamesCompanies,
                 metricNameCol: gamesCompanies.name,
-                mediaLinkCol: gamesCompanies.mediaId,
                 filters: [ne(gamesList.status, Status.PLANNED), eq(gamesCompanies.developer, true)],
             },
             publishersStats: {
-                minRatingCount: 3,
-                metricIdCol: games.id,
-                metricTable: gamesCompanies,
+                joinTable: gamesCompanies,
                 metricNameCol: gamesCompanies.name,
-                mediaLinkCol: gamesCompanies.mediaId,
                 filters: [ne(gamesList.status, Status.PLANNED), eq(gamesCompanies.publisher, true)],
             },
             platformsStats: {
-                metricIdCol: games.id,
-                metricTable: gamesList,
-                mediaLinkCol: gamesList.mediaId,
                 metricNameCol: gamesList.platform,
                 filters: [ne(gamesList.status, Status.PLANNED)],
             },
             enginesStats: {
-                metricTable: games,
-                metricIdCol: games.id,
                 metricNameCol: games.gameEngine,
-                mediaLinkCol: gamesList.mediaId,
                 filters: [ne(gamesList.status, Status.PLANNED)],
             },
             perspectivesStats: {
-                metricTable: games,
-                metricIdCol: games.id,
-                mediaLinkCol: gamesList.mediaId,
                 metricNameCol: games.playerPerspective,
                 filters: [ne(gamesList.status, Status.PLANNED)],
             },
@@ -162,7 +143,6 @@ export const gamesServerDefinition = defineServerMediaDefinition({
         }),
     },
     ingestion: {
-        externalApiSource: ApiProviderType.IGDB,
         limits: {
             genres: 5,
         },

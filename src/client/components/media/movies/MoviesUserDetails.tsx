@@ -9,14 +9,11 @@ export const MoviesUserDetails = ({ userMedia, backlogMode, updateUserMediaMutat
 
     return (
         <>
-            <div className="flex justify-between items-center">
-                <div>Rating</div>
-                <UpdateRating
-                    disabled={backlogMode}
-                    rating={userMedia.rating}
-                    onUpdateMutation={updateUserMediaMutation}
-                />
-            </div>
+            <UpdateRating
+                disabled={backlogMode}
+                rating={userMedia.rating}
+                onUpdateMutation={updateUserMediaMutation}
+            />
             <UpdateRedo
                 name={"Re-watched"}
                 redo={userMedia.redo}

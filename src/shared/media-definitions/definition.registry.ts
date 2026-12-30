@@ -45,6 +45,11 @@ export type WcfMediaType = {
 }[MediaType];
 
 
+export type RefreshableMediaType = {
+    [T in MediaType]: MediaDefinitions[T] extends { refresh: { bulk: false } } ? never : T;
+}[MediaType];
+
+
 export type MediaFilterKeyFor<T extends MediaType> = T extends MediaType
     ? Extract<keyof typeof mediaDefinitions[T]["filters"]["metadata"], string>
     : never;
@@ -105,11 +110,21 @@ export const WCF_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
 ) as [WcfMediaType, ...WcfMediaType[]];
 
 
+export const REFRESHABLE_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(
+    (m): m is RefreshableMediaType => (mediaDefinitions[m] as AnyMediaDefinition).refresh?.bulk !== false,
+) as [RefreshableMediaType, ...RefreshableMediaType[]];
+
+
 export const REDO_MEDIA_TYPES = ALL_MEDIA_TYPES.filter(m => mediaDefinitions[m].redo !== null);
 
 
 export const supportsContinue = (mediaType: MediaType): mediaType is ContinueMediaType => {
     return mediaDefinitions[mediaType].continue !== null;
+};
+
+
+export const supportsReleaseNotifications = (mediaType: MediaType): mediaType is ReleaseNotificationMediaType => {
+    return mediaDefinitions[mediaType].releaseNotifications;
 };
 
 
@@ -121,6 +136,12 @@ export const isToggleableMediaType = (mediaType: MediaType): mediaType is Toggle
 export const SEARCHABLE_MEDIA_METADATA_KEYS = [...new Set(
     ALL_MEDIA_TYPES.flatMap(mediaType => mediaDefinitions[mediaType].filters.searchableMetadata as readonly MediaMetadataFilterKey[]),
 )] as [MediaMetadataFilterKey, ...MediaMetadataFilterKey[]];
+
+
+export const getPersonalMetadataKeys = (mediaType: MediaType): Set<string> => {
+    const filters = mediaDefinitions[mediaType].filters;
+    return new Set<string>("personalMetadata" in filters ? filters.personalMetadata : []);
+};
 
 
 export const getMultiValueMediaFilterKeys = (mediaType: MediaType): MediaMetadataFilterKey[] => {

@@ -53,9 +53,11 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
     const { search, progress, activeTab, preview = false, page: requestedPage = 1, sorting = "modified_newest" } = data;
 
     const perPage = preview ? 5 : 12;
+    const selectedType = mediaTypes.find(type => type === activeTab);
+    const queryTypes = selectedType ? [selectedType] : mediaTypes;
     const counts: Partial<Record<ContinueMediaType, number>> = {};
 
-    const candidates = mediaTypes.map(mt => {
+    const candidates = queryTypes.map(mt => {
         const {
             expressions,
             tables: { listTable, mediaTable },
@@ -98,17 +100,13 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
             .$dynamic();
     });
 
-    const selectedType = mediaTypes.find(type => type === activeTab);
-
-    const totalItems = selectedType
-        ? counts[selectedType]!
-        : Object.values(counts).reduce((sum, value) => sum + value, 0);
+    const totalItems = Object.values(counts).reduce((sum, value) => sum + value, 0);
 
     const totalPages = Math.ceil(totalItems / perPage);
     const page = Math.min(requestedPage, Math.max(1, totalPages));
 
     const pagination = { page, totalItems, totalPages };
-    if (candidates.length === 0) {
+    if (candidates.length === 0 || totalItems === 0) {
         return {
             pagination,
             items: [] as ContinueItem[],
@@ -130,7 +128,6 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
     const refs = getDbClient()
         .select()
         .from(combined)
-        .where(selectedType ? eq(combined.mediaType, selectedType) : undefined)
         .orderBy(
             createMediaSortOrder(sorting, sortColumns),
             asc(combined.name), asc(combined.mediaType), asc(combined.mediaId),
@@ -138,7 +135,7 @@ export const getItems = ({ userId, mediaTypes, data }: ContinueItemsProps) => {
         .offset((page - 1) * perPage)
         .all();
 
-    const groups = mediaTypes.map(mediaType => {
+    const groups = queryTypes.map(mediaType => {
         const mediaIds = refs.filter(ref => ref.mediaType === mediaType).map(ref => ref.mediaId);
         if (mediaIds.length === 0) return [];
 

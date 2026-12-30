@@ -5,7 +5,6 @@ import type {UserMediaItem} from "@/client/rpc/types";
 import {resolveMediaTypeActive} from "@/shared/utils/media/list-activation";
 import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
 import {MediaListItem} from "@/client/components/media/base/MediaListItem";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {MediaListResultsTable} from "@/client/components/media/base/MediaListResultsTable";
 
 
@@ -47,7 +46,6 @@ export const MediaListResults = ({ display, showMediaType = false, ...rest }: Me
                     isConnected={isConnected}
                     mediaType={item.mediaType}
                     showMediaType={showMediaType}
-                    allStatuses={getMediaDefinition(item.mediaType).statuses}
                     isMediaTypeActive={isCurrent || resolveMediaTypeActive(currentUser?.settings, item.mediaType)}
                 />
             )}

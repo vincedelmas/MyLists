@@ -1,5 +1,4 @@
 import {orpc} from "@/client/rpc/client";
-import {MediaType} from "@/shared/utils/enums";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {buttonVariants} from "@/client/components/ui/button";
 import {createFileRoute, Link} from "@tanstack/react-router";
@@ -115,7 +114,7 @@ function ListsPage() {
                     label="Filter by media type"
                     className="w-37.5 max-sm:h-10 max-sm:grow"
                     value={filters.mediaType ?? "all"}
-                    onChange={v => updateFilters({ mediaType: v === "all" ? undefined : v as MediaType, page: 1, dynamicPage: 1 })}
+                    onChange={v => updateFilters({ mediaType: v === "all" ? undefined : v, page: 1, dynamicPage: 1 })}
                 />
 
                 <QuickActions

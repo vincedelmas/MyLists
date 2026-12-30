@@ -1,17 +1,14 @@
 import React from "react";
 import {Link} from "@tanstack/react-router";
 import {MediaType} from "@/shared/utils/enums";
-import {formatRating} from "@/client/utils/ratings";
 import {Badge} from "@/client/components/ui/badge";
 import {canShowProgress} from "@/shared/utils/media/status";
-import {mediaConfig} from "@/client/components/media/media-config";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import type {ExtractFollowByType} from "@/client/rpc/types";
 import {RelativeTime} from "@/client/components/general/RelativeTime";
-import {DisplayRating} from "@/client/components/media/base/DisplayRating";
 import {DisplayComment} from "@/client/components/media/base/DisplayComment";
 import {DisplayFavorite} from "@/client/components/media/base/DisplayFavorite";
-import {DisplayRedoValue} from "@/client/components/media/base/DisplayRedoValue";
 
 
 interface MediaFollowCardProps<T extends MediaType> {
@@ -22,8 +19,7 @@ interface MediaFollowCardProps<T extends MediaType> {
 
 
 export const MediaFollowCard = <T extends MediaType>({ followData, mediaType, showComment = true }: MediaFollowCardProps<T>) => {
-    const config = mediaConfig[mediaType];
-    const rating = formatRating(followData.ratingSystem, followData.userMedia.rating);
+    const config = getMediaConfig(mediaType);
     const activityDate = followData.userMedia.lastUpdated ?? followData.userMedia.addedAt;
 
     const progressDisplay = canShowProgress(followData.userMedia.status)
@@ -33,16 +29,12 @@ export const MediaFollowCard = <T extends MediaType>({ followData, mediaType, sh
     const indicators = [
         {
             key: "rating",
-            content: followData.userMedia.rating !== null && (config.renderRating ?
-                    config.renderRating({
-                        userId: followData.id,
-                        value: followData.userMedia.rating,
-                        mediaId: followData.userMedia.mediaId,
-                        ratingSystem: followData.ratingSystem,
-                    })
-                    :
-                    <DisplayRating rating={rating}/>
-            ),
+            content: followData.userMedia.rating !== null && config.renderRating({
+                userId: followData.id,
+                value: followData.userMedia.rating,
+                mediaId: followData.userMedia.mediaId,
+                ratingSystem: followData.ratingSystem,
+            }),
         },
         {
             key: "favorite",
@@ -54,16 +46,12 @@ export const MediaFollowCard = <T extends MediaType>({ followData, mediaType, sh
         },
         {
             key: "redo",
-            content: "redo" in followData.userMedia && followData.userMedia.redo > 0 && (config.renderRedo ?
-                    config.renderRedo({
-                        userId: followData.id,
-                        value: followData.userMedia.redo,
-                        mediaId: followData.userMedia.mediaId,
-                        ratingSystem: followData.ratingSystem,
-                    })
-                    :
-                    <DisplayRedoValue redoValue={followData.userMedia.redo}/>
-            ),
+            content: "redo" in followData.userMedia && followData.userMedia.redo > 0 && config.renderRedo({
+                userId: followData.id,
+                value: followData.userMedia.redo,
+                mediaId: followData.userMedia.mediaId,
+                ratingSystem: followData.ratingSystem,
+            }),
         },
         {
             key: "comment",

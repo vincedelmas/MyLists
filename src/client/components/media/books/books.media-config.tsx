@@ -3,12 +3,10 @@ import {MediaCategory, MediaType} from "@/shared/utils/enums";
 import {formatNumber} from "@/shared/utils/formatting/number";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {formatLocaleName} from "@/shared/utils/formatting/text";
-import {booksDefinition} from "@/shared/media-definitions/books.definition";
 import {defineMediaConfig} from "@/client/components/media/media-config.types";
 import {BooksUserDetails} from "@/client/components/media/books/BookUserDetails";
 import {getBooksContinueProgress} from "@/client/components/media/books/continue-progress";
 import {BookCustomDetailsForm} from "@/client/components/media/books/BookCustomDetailsForm";
-import {bookSearchFilterDefinition} from "@/client/components/media/books/BookSearchFilters";
 import {BooksInfoGrid, BooksOverTitle, BooksUnderTitle} from "@/client/components/media/books/BooksDetails";
 
 
@@ -19,7 +17,6 @@ export const booksMediaConfig = defineMediaConfig({
     underTitle: BooksUnderTitle,
     mediaUserDetails: BooksUserDetails,
     customTabExtra: BookCustomDetailsForm,
-    getDisplayTitle: (_media, userMedia) => userMedia.customTitle,
     renderProgress: (item) => {
         const total = "pages" in item ? item.pages : item.customPages;
         return (
@@ -36,7 +33,6 @@ export const booksMediaConfig = defineMediaConfig({
         getProgress: getBooksContinueProgress,
     },
     communityActivity: {
-        countLabel: "Read",
         extraLabel: "Rereads",
         extraMetric: "totalRedo",
     },
@@ -59,9 +55,5 @@ export const booksMediaConfig = defineMediaConfig({
                     : `${formatNumber(stats.specificMediaStats.avgDuration)} pages`,
             },
         ],
-    },
-    advancedSearch: {
-        provider: booksDefinition.externalSearch.provider,
-        ...bookSearchFilterDefinition,
     },
 });

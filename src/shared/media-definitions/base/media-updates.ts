@@ -78,9 +78,7 @@ export const createCommonUpdateSchemas = (mediaType: MediaType, allowedStatuses:
 
 export const scalarRatingUpdateSchema = z.strictObject({
     type: z.literal(UpdateType.RATING),
-    rating: z.number({
-        error: (issue) => issue.input === undefined ? "Season updates are only available for TV." : undefined,
-    }).min(MEDIA_RATING_MIN).max(MEDIA_RATING_MAX).nullable(),
+    rating: ratingFieldSchema.nullable(),
 });
 
 export const scalarRedoUpdateSchema = z.strictObject({

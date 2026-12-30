@@ -1,7 +1,9 @@
 import {alias} from "drizzle-orm/sqlite-core";
 import {getDbClient} from "@/server/database/async-storage";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {getMediaModule} from "@/server/domain/media/media.registries";
 import {ApiProviderType, MediaType, PrivacyType} from "@/shared/utils/enums";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {and, asc, count, eq, gte, isNotNull, like, sql, sum} from "drizzle-orm";
 import {ProviderSearchResult, ProviderSearchResults} from "@/shared/types/provider.types";
 import {followers, profileCustom, user, userMediaSettings} from "@/server/database/schema";
@@ -172,16 +174,6 @@ export const getBackgroundImageFilenames = () => {
 };
 
 
-export const getActiveMediaTypes = (userId: number) => {
-    return getDbClient()
-        .select({ mediaType: userMediaSettings.mediaType })
-        .from(userMediaSettings)
-        .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-        .all()
-        .map((row) => row.mediaType);
-};
-
-
 export const getHighlightedMediaSettings = (userId: number) => {
     const savedSettings = getProfileCustomSetting(userId, "highlightedMedia");
     return resolveHighlightedMediaDefaults(savedSettings);
@@ -234,18 +226,17 @@ export const resolveCuratedMediaPreviews = (userId: number, settings: Highlighte
 
 
 export const resolveHighlightedMedia = (userId: number) => {
-    const mediaTypes = Object.values(MediaType);
     const settings = getHighlightedMediaSettings(userId);
     const overviewPool: HighlightedMediaResolvedItem[] = [];
 
-    const activeMediaTypes = new Set(getActiveMediaTypes(userId));
+    const activeMediaTypes = new Set(accountReads.getActiveMediaTypes(userId));
     const resolvedTabs: Partial<HighlightedMediaResolvedSettings> = {};
 
     const randomLimit = settings.overview.mode === "random"
         ? 3 * PROFILE_MAX_HIGHLIGHTED_MEDIA
         : PROFILE_MAX_HIGHLIGHTED_MEDIA;
 
-    for (const mediaType of mediaTypes) {
+    for (const mediaType of ALL_MEDIA_TYPES) {
         const tabConfig = settings[mediaType];
         let tabItems: HighlightedMediaResolvedItem[] = [];
         let poolItems: HighlightedMediaResolvedItem[] = [];
@@ -304,9 +295,9 @@ export const resolveHighlightedMedia = (userId: number) => {
 
 
 export const searchHighlightedMedia = (userId: number, tab: HighlightedMediaTab, query: string, activeOnly = false): HighlightedMediaResolvedItem[] => {
-    const activeTypes = activeOnly ? getActiveMediaTypes(userId) : null;
+    const activeTypes = activeOnly ? accountReads.getActiveMediaTypes(userId) : null;
     const targetMediaTypes = tab === "overview"
-        ? (activeTypes ?? Object.values(MediaType))
+        ? (activeTypes ?? ALL_MEDIA_TYPES)
         : (!activeTypes || activeTypes.includes(tab) ? [tab] : []);
 
     if (targetMediaTypes.length === 0) return [];

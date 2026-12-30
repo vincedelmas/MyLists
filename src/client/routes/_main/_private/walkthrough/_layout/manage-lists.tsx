@@ -95,7 +95,6 @@ function ListsOnboarding() {
                     <div inert className="w-48 sm:w-56">
                         <MediaListItem
                             isCurrent={true}
-                            allStatuses={[]}
                             isConnected={true}
                             isMediaTypeActive={true}
                             mediaType={MediaType.MOVIES}

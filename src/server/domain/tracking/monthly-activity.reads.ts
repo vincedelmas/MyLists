@@ -8,7 +8,7 @@ import {getActivityMonthRange} from "@/shared/utils/media/activity";
 import {fillMonthlyActivityTimeline} from "@/server/domain/tracking/activity-timeline";
 import {user, userMediaMonthlyActivity, userMediaSettings} from "@/server/database/schema";
 import {getMediaModule, resolveMonthlyActivityMedia} from "@/server/domain/media/media.registries";
-import {getMediaDefinition, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
+import {ALL_MEDIA_TYPES, getMediaDefinition, type MediaMetadataFilterKey} from "@/shared/media-definitions/definition.registry";
 import {and, asc, count, desc, eq, exists, getTableColumns, gt, gte, inArray, isNull, lte, or, SQL, sql, sum} from "drizzle-orm";
 import type {
     MonthlyActivityChartDatum,
@@ -81,7 +81,7 @@ const getFilteredActivityConditions = (userId: number, filters: PaginatedMonthly
         }
     }
 
-    const mediaTypes = filters.mediaType ? [filters.mediaType] : Object.values(MediaType);
+    const mediaTypes = filters.mediaType ? [filters.mediaType] : ALL_MEDIA_TYPES;
     const perTypeMatches = mediaTypes.map((mediaType) => {
         const definition = getMediaModule(mediaType).definition.persistence;
         const { mediaTable, listTable } = definition.tables;
@@ -138,7 +138,7 @@ const getActivitySort = (sort: ActivitySort, grouped = false): { value: SQL; dir
     let value: SQL;
 
     if (sort === "title_asc" || sort === "title_desc") {
-        const names = Object.values(MediaType).map(mediaType => {
+        const names = ALL_MEDIA_TYPES.map(mediaType => {
             const { expressions } = getMediaModule(mediaType).definition.persistence;
             return sql`WHEN ${mediaType}
                 THEN ${expressions.activityTitleSubquery(userMediaMonthlyActivity.userId, userMediaMonthlyActivity.mediaId)} COLLATE NOCASE`;
@@ -149,7 +149,7 @@ const getActivitySort = (sort: ActivitySort, grouped = false): { value: SQL; dir
     else if (sort === "time_asc" || sort === "time_desc") {
         const progress = grouped ? sum(userMediaMonthlyActivity.progressGained) : userMediaMonthlyActivity.progressGained;
 
-        const minutes = Object.values(MediaType).map(mediaType => {
+        const minutes = ALL_MEDIA_TYPES.map(mediaType => {
             let perUnit: SQL;
             const timing = getMediaDefinition(mediaType).progress.timing;
 
@@ -463,7 +463,7 @@ export const getPaginatedYearlyActivities = (userId: number, filters: PaginatedM
 
 export const getMonthlyActivityStats = (userId: number, filters: MonthlyActivityStatsFilters) => {
     const range = getActivityMonthRange(filters.year, filters.month, filters.view);
-    const mediaTypes = Object.values(MediaType);
+    const mediaTypes = [...ALL_MEDIA_TYPES];
 
     const activities = getMonthlyStatsContributions(userId, mediaTypes, range.startMonth, range.endMonth);
     const mediaDetailsByType = resolveMonthlyActivityMedia(activities);
@@ -593,7 +593,7 @@ export const getActivityStatsByMonth = (filters: { userId?: number; mediaType?: 
     const currentYear = now.getUTCFullYear();
 
     const selectedYear = filters.startYear ?? currentYear;
-    const mediaTypes = filters.mediaType ? [filters.mediaType] : Object.values(MediaType);
+    const mediaTypes = filters.mediaType ? [filters.mediaType] : [...ALL_MEDIA_TYPES];
 
     const endMonth = `${selectedYear}-12`;
     const startMonth = `${selectedYear}-01`;

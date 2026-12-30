@@ -54,6 +54,10 @@ export type ImportMediaType = MediaType | "tv";
 export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 export type TvMediaType = typeof MediaType.SERIES | typeof MediaType.ANIME;
 
+export const isTvMediaType = (mediaType: MediaType): mediaType is TvMediaType => {
+    return mediaType === MediaType.SERIES || mediaType === MediaType.ANIME;
+};
+
 
 export const ActivityKind = {
     ALL: "all",

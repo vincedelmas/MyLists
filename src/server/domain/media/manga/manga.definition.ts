@@ -1,6 +1,6 @@
 import {ne, not, sql} from "drizzle-orm";
 import {mangaImportItemSchema} from "@/server/domain/imports/media-import.schemas";
-import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
+import {MediaCategory, Status} from "@/shared/utils/enums";
 import {defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {MANGA_FIXED_DURATION_MIN, mangaDefinition} from "@/shared/media-definitions/manga.definition";
 import {manga, mangaAuthors, mangaGenre, mangaList, mangaTags} from "@/server/database/schema/media/manga.schema";
@@ -17,10 +17,6 @@ const tables = {
 export const mangaServerDefinition = defineServerMediaDefinition({
     shared: mangaDefinition,
     listImport: { itemSchema: mangaImportItemSchema },
-    identity: {
-        mediaType: MediaType.MANGA,
-        coverDirectory: "manga-covers",
-    },
     persistence: {
         tables,
         overrides: {
@@ -29,7 +25,6 @@ export const mangaServerDefinition = defineServerMediaDefinition({
         sortColumns: {
             redo: mangaList.redo,
             chapters: manga.chapters,
-            providerRating: manga.voteAverage,
         },
         continue: {
             previewCondition: not(sql`COALESCE(${manga.chapters} > 0 AND ${mangaList.currentChapter} = ${manga.chapters}, 0)`),
@@ -76,17 +71,12 @@ export const mangaServerDefinition = defineServerMediaDefinition({
         },
         affinity: {
             publishersStats: {
-                metricTable: manga,
                 metricNameCol: manga.publishers,
-                metricIdCol: manga.id,
-                mediaLinkCol: mangaList.mediaId,
                 filters: [ne(mangaList.status, Status.PLANNED)],
             },
             authorsStats: {
-                metricTable: mangaAuthors,
+                joinTable: mangaAuthors,
                 metricNameCol: mangaAuthors.name,
-                metricIdCol: mangaAuthors.mediaId,
-                mediaLinkCol: mangaList.mediaId,
                 filters: [ne(mangaList.status, Status.PLANNED)],
             },
         },
@@ -103,7 +93,6 @@ export const mangaServerDefinition = defineServerMediaDefinition({
         }),
     },
     ingestion: {
-        externalApiSource: ApiProviderType.MANGA,
         limits: {
             authors: 2,
         },

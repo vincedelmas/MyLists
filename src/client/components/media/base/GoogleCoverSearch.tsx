@@ -3,6 +3,7 @@ import {ExternalLink} from "lucide-react";
 import type {MediaType} from "@/shared/utils/enums";
 import {Button} from "@/client/components/ui/button";
 import {useEffect, useEffectEvent, useRef, useState} from "react";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 
 
 interface GoogleCoverSearchProps {
@@ -100,7 +101,7 @@ export function GoogleCoverSearch(props: GoogleCoverSearchProps) {
                 className="justify-start"
                 disabled={disabled || !enabled}
                 onClick={() => {
-                    const query = [mediaName, authors, mediaType === "books" ? "book" : mediaType, "cover"]
+                    const query = [mediaName, authors, getMediaDefinition(mediaType).terminology.entry.singular, "cover"]
                         .filter(Boolean).join(" ");
 
                     if (!connected) {

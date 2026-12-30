@@ -30,7 +30,6 @@ export const mangaMediaConfig = defineMediaConfig({
         getProgress: getMangaContinueProgress,
     },
     communityActivity: {
-        countLabel: "Read",
         extraLabel: "Rereads",
         extraMetric: "totalRedo",
     },

@@ -1,6 +1,7 @@
 import {createFileRoute, Link} from "@tanstack/react-router";
 import {Card, CardContent} from "@/client/components/ui/card";
 import {MediaType, RatingSystemType, Status} from "@/shared/utils/enums";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {Button, buttonVariants} from "@/client/components/ui/button";
 import {UserMediaDetails} from "@/client/components/media/base/UserMediaDetails";
 import {ExternalLink, Heart, List, MessageCircle, Plus, RotateCcw, Star, Tags} from "lucide-react";
@@ -58,7 +59,7 @@ function RouteComponent() {
                                             Are you interested in this?
                                         </h3>
                                         <p className="text-sm text-muted-foreground">
-                                            Add this {MediaType.MOVIES} to your list to track your progress.
+                                            Add this {getMediaDefinition(MediaType.MOVIES).terminology.entry.singular} to your list to track your progress.
                                         </p>
                                     </div>
                                     <Button className="w-full">

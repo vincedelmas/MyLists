@@ -1,5 +1,5 @@
 import {MediaType} from "@/shared/utils/enums";
-import {mediaConfig} from "@/client/components/media/media-config";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {ExtractMediaDetailsByType} from "@/client/rpc/types";
 
 
@@ -11,7 +11,7 @@ interface MediaComponentProps<T extends MediaType> {
 
 
 export const MediaComponent = <T extends MediaType>({ mediaType, media, name }: MediaComponentProps<T>) => {
-    const MediaComponent = mediaConfig[mediaType][name];
+    const MediaComponent = getMediaConfig(mediaType)[name];
 
     return (
         <>

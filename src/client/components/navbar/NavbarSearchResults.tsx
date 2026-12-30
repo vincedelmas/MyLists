@@ -58,6 +58,7 @@ export const NavbarSearchResults = (props: NavbarSearchResultsProps) => {
                     :
                     <MediaResult
                         item={item}
+                        mediaType={item.itemType}
                         onNavigate={onNavigate}
                         key={`${item.itemType}-${item.id}`}
                     />
@@ -174,13 +175,13 @@ const UserResult = ({ item, currentUserId, onNavigate }: UserResultProps) => {
 
 
 interface MediaResultProps {
+    mediaType: MediaType;
     onNavigate: () => void;
     item: ProviderSearchResult;
 }
 
 
-const MediaResult = ({ item, onNavigate }: MediaResultProps) => {
-    const mediaType = item.itemType as MediaType;
+const MediaResult = ({ item, mediaType, onNavigate }: MediaResultProps) => {
 
     return (
         <div role="listitem" className="group/result flex items-center gap-2 rounded-xl border border-transparent p-1.5

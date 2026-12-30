@@ -1,6 +1,6 @@
 import {ne, sql} from "drizzle-orm";
 import {moviesImportItemSchema} from "@/server/domain/imports/media-import.schemas";
-import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
+import {MediaCategory, Status} from "@/shared/utils/enums";
 import {MOVIES_FALLBACK_DURATION, moviesDefinition} from "@/shared/media-definitions/movies.definition";
 import {movies, moviesActors, moviesGenre, moviesList, moviesTags} from "@/server/database/schema/media/movies.schema";
 import {createCommaSplitCategoryFilter, defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
@@ -17,10 +17,6 @@ const tables = {
 export const moviesServerDefinition = defineServerMediaDefinition({
     shared: moviesDefinition,
     listImport: { itemSchema: moviesImportItemSchema },
-    identity: {
-        mediaType: MediaType.MOVIES,
-        coverDirectory: "movies-covers",
-    },
     persistence: {
         tables,
         continue: null,
@@ -67,7 +63,7 @@ export const moviesServerDefinition = defineServerMediaDefinition({
                 sourceTable: movies,
                 mediaIdColumn: movies.id,
                 nameColumn: movies.directorName,
-                getFilter: createCommaSplitCategoryFilter(movies.id, "movies", "director_name"),
+                getFilter: createCommaSplitCategoryFilter(movies.id, movies, movies.directorName),
             },
             [MediaCategory.COMPOSITOR]: {
                 sourceTable: movies,
@@ -94,24 +90,16 @@ export const moviesServerDefinition = defineServerMediaDefinition({
         },
         affinity: {
             langsStats: {
-                metricTable: movies,
-                metricIdCol: movies.id,
-                mediaLinkCol: moviesList.mediaId,
                 metricNameCol: movies.originalLanguage,
                 filters: [ne(moviesList.status, Status.PLANNED)],
             },
             directorsStats: {
-                metricTable: movies,
-                metricIdCol: movies.id,
-                mediaLinkCol: moviesList.mediaId,
                 metricNameCol: movies.directorName,
                 filters: [ne(moviesList.status, Status.PLANNED)],
             },
             actorsStats: {
-                metricTable: moviesActors,
+                joinTable: moviesActors,
                 metricNameCol: moviesActors.name,
-                mediaLinkCol: moviesList.mediaId,
-                metricIdCol: moviesActors.mediaId,
                 filters: [ne(moviesList.status, Status.PLANNED)],
             },
         },
@@ -130,7 +118,6 @@ export const moviesServerDefinition = defineServerMediaDefinition({
     },
     ingestion: {
         defaultDuration: MOVIES_FALLBACK_DURATION,
-        externalApiSource: ApiProviderType.TMDB,
         limits: {
             genres: 5,
             actors: 5,

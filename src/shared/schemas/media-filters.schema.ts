@@ -23,6 +23,7 @@ import {
     ALL_MEDIA_TYPES,
     getMediaDefinition,
     getMultiValueMediaFilterKeys,
+    getPersonalMetadataKeys,
     SEARCHABLE_MEDIA_METADATA_KEYS,
     type MediaMetadataFilterKey,
     type MediaMetadataFilters,
@@ -246,11 +247,6 @@ export const safeBrowseSearch = <
     return sanitizeMediaRangeFilters(result) as SafeBrowseOutput<TShape, TExtra>;
 });
 
-
-export const getPersonalMetadataKeys = (mediaType: MediaType): Set<string> => {
-    const filters = getMediaDefinition(mediaType).filters;
-    return new Set<string>("personalMetadata" in filters ? filters.personalMetadata : []);
-};
 
 export const stripPersonalScopedFilters = (mediaFilters: ScopedMediaFilters | undefined): ScopedMediaFilters | undefined => {
     if (!mediaFilters) return undefined;

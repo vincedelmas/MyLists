@@ -7,7 +7,7 @@ import {QuickAddMedia} from "@/client/components/media/base/QuickAddMedia";
 import {DisplayComment} from "@/client/components/media/base/DisplayComment";
 import {mediaTableFeatures} from "@/client/components/media/media-table-features";
 import {MediaListIndicator} from "@/client/components/media/base/MediaListIndicator";
-import {ALL_MEDIA_TYPES, getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import type {CollectionResultsProps} from "@/client/components/collections/CollectionResults";
 import {MediaTypeIcon, MediaTypeText} from "@/client/components/media/base/MediaTypeIndicator";
 
@@ -67,7 +67,6 @@ export const CollectionResultsTable = ({ items, isConnected, onEdited, activeMed
                     onAdded={onEdited}
                     mediaId={original.mediaId}
                     mediaType={original.mediaType}
-                    allStatuses={getMediaDefinition(original.mediaType).statuses}
                     isMediaTypeActive={activeMediaTypes.includes(original.mediaType)}
                 />,
         });

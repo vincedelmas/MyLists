@@ -1,6 +1,7 @@
 import * as z from "zod";
 import {usernameParamSchema} from "@/shared/schemas/common.schema";
 import * as profileReads from "@/server/domain/profile/profile.reads";
+import {getActiveMediaTypes} from "@/shared/utils/media/list-activation";
 import * as profileMutations from "@/server/domain/profile/profile.mutations";
 import {CLIENT_EVENT_ACHIEVEMENT_CODES} from "@/shared/types/achievements.types";
 import * as achievementReads from "@/server/domain/achievements/achievements.reads";
@@ -20,7 +21,7 @@ export const achievementsRouter = {
             return {
                 ...pageData,
                 isOwner: currentUser?.id === user.id,
-                userActivatedMediaTypes: user.userMediaSettings.filter((s) => s.active).map((s) => s.mediaType),
+                userActivatedMediaTypes: getActiveMediaTypes(user.userMediaSettings),
             };
         }),
 

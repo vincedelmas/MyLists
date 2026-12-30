@@ -2,7 +2,7 @@ import {pick} from "@/shared/utils/arrays-objects";
 import {MediaType, Status} from "@/shared/utils/enums";
 import {isActivityFilterActive} from "@/shared/utils/media/activity";
 import {getMediaConfig} from "@/client/components/media/media-config";
-import {getMediaDefinition, type MediaFilterKeyFor} from "@/shared/media-definitions/definition.registry";
+import {getMediaDefinition, getPersonalMetadataKeys, type MediaFilterKeyFor} from "@/shared/media-definitions/definition.registry";
 import {
     getAvailableMediaStatuses,
     PERSONAL_FLAG_FILTERS,
@@ -10,7 +10,6 @@ import {
 } from "@/client/components/media/browse/media-browse.config";
 import {
     mediaBrowseFiltersBaseSchema,
-    getPersonalMetadataKeys,
     stripPersonalScopedFilters,
     type MediaBrowseFilters,
     type ScopedMediaFilters,

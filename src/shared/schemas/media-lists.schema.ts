@@ -1,6 +1,7 @@
 import * as z from "zod";
 import {MediaType} from "@/shared/utils/enums";
 import {MAX_PAGINATION_PAGE} from "@/shared/utils/constants";
+import {CONTINUE_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {MEDIA_SORT_KEYS, type MediaSortKey} from "@/shared/media-definitions/base/media-sorting";
 import {coercedBooleanFieldSchema, coercedPositiveIntFieldSchema, simpleSearchSchema} from "@/shared/schemas/common.schema";
 import {mediaBrowseFiltersBaseSchema, safeBrowseSearch, withMediaRangeRefinements} from "@/shared/schemas/media-filters.schema";
@@ -45,7 +46,7 @@ export const continueSearchSchema = z.object({
     display: z.enum(["grid", "table"]).optional().catch(undefined),
     sorting: z.enum(CONTINUE_SORT_KEYS).optional().catch(undefined),
     progress: z.enum(["all", "active", "ready"]).optional().catch(undefined),
-    activeTab: z.union([z.literal("all"), z.enum(MediaType)]).default("all").catch("all"),
+    activeTab: z.union([z.literal("all"), z.enum(CONTINUE_MEDIA_TYPES)]).default("all").catch("all"),
 });
 
 export const listsSearchSchema = simpleSearchSchema.extend({

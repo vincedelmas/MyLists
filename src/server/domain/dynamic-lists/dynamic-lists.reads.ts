@@ -4,7 +4,8 @@ import {getImageUrl} from "@/server/core/images/image-url";
 import {getDbClient} from "@/server/database/async-storage";
 import {and, asc, desc, eq, inArray, isNotNull, sql, type SQL} from "drizzle-orm";
 import {getMediaSortOptions} from "@/shared/utils/media/sorting";
-import {dynamicLists, user, userMediaSettings} from "@/server/database/schema";
+import {dynamicLists, user} from "@/server/database/schema";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {assertDynamicListTagsOwned} from "./dynamic-list-tags";
 import {createDynamicListSources} from "./dynamic-list-sources";
 import type {MediaListDataByType} from "@/server/domain/media/media-list.types";
@@ -43,11 +44,7 @@ export const getOwner = (id: number) => {
 
     return {
         ...owner,
-        activeMediaTypes: getDbClient()
-            .select({ mediaType: userMediaSettings.mediaType })
-            .from(userMediaSettings)
-            .where(and(eq(userMediaSettings.userId, owner.id), eq(userMediaSettings.active, true)))
-            .all().map(setting => setting.mediaType),
+        activeMediaTypes: accountReads.getActiveMediaTypes(owner.id),
     };
 };
 
@@ -289,7 +286,7 @@ export const getSummaries = (userId: number, views: { id: number; spec: DynamicL
                     SELECT ${view.id} AS "viewId", "mediaType", "mediaId", "title", "imageCover"
                     FROM (
                         ${sql.join(view.sources.map(source => sql`
-                            SELECT ${source.selection}, ${source.sortColumns[sort.field]} AS "sortValue"
+                            SELECT ${source.selection}, ${source.sortColumns[sort.field] ?? sql`NULL`} AS "sortValue"
                             ${source.from}
                         `), sql` UNION ALL `)}
                         ORDER BY "sortValue" ${direction} NULLS LAST, "title" COLLATE NOCASE ASC, "mediaType" ASC, "mediaId" ASC
@@ -317,15 +314,8 @@ export const getSummary = (userId: number, spec: DynamicListSpec) => {
 
 
 export const getEditorFilterOptions = (userId: number, selectedTypes: DynamicListSpec["mediaTypes"]) => {
-    const db = getDbClient();
     const mediaTypes = selectedTypes === "all" ? ALL_MEDIA_TYPES : selectedTypes;
-    const activeTypes = new Set(
-        db.select({ mediaType: userMediaSettings.mediaType })
-            .from(userMediaSettings)
-            .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-            .all()
-            .map(row => row.mediaType),
-    );
+    const activeTypes = new Set(accountReads.getActiveMediaTypes(userId));
 
     return collectStaticMediaFilterOptions({
         userId,

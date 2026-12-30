@@ -1,14 +1,11 @@
 import {useState} from "react";
-import {MediaType, Status} from "@/shared/utils/enums";
-import {formatRating} from "@/client/utils/ratings";
+import {MediaType} from "@/shared/utils/enums";
 import {canShowProgress} from "@/shared/utils/media/status";
 import type {ExtractListByType} from "@/client/rpc/types";
-import {mediaConfig} from "@/client/components/media/media-config";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {QuickAddMedia} from "@/client/components/media/base/QuickAddMedia";
-import {DisplayRating} from "@/client/components/media/base/DisplayRating";
 import {DisplayComment} from "@/client/components/media/base/DisplayComment";
 import {DisplayFavorite} from "@/client/components/media/base/DisplayFavorite";
-import {DisplayRedoValue} from "@/client/components/media/base/DisplayRedoValue";
 import {MediaListIndicator} from "@/client/components/media/base/MediaListIndicator";
 import {UserMediaEditDialog} from "@/client/components/media/base/UserMediaEditDialog";
 import {MediaCardEditAction} from "@/client/components/media/base/MediaCardEditAction";
@@ -31,7 +28,6 @@ interface MediaListItemProps<T extends MediaType> {
     isConnected: boolean;
     showMediaType?: boolean;
     isMediaTypeActive: boolean;
-    allStatuses: readonly Status[];
     onEdited?: () => Promise<void>;
     userMedia: ExtractListByType<T>;
 }
@@ -39,12 +35,11 @@ interface MediaListItemProps<T extends MediaType> {
 
 export const MediaListItem = <T extends MediaType>(props: MediaListItemProps<T>) => {
     const [dialogOpen, setDialogOpen] = useState(false);
-    const { onEdited, mediaType, userMedia, isCurrent, isConnected, allStatuses, showMediaType, isMediaTypeActive } = props;
+    const { onEdited, mediaType, userMedia, isCurrent, isConnected, showMediaType, isMediaTypeActive } = props;
 
-    const config = mediaConfig[mediaType];
+    const config = getMediaConfig(mediaType);
     const isCommon = isMediaTypeActive && userMedia.common;
 
-    const rating = formatRating(userMedia.ratingSystem, userMedia.rating);
     const progressDisplay = canShowProgress(userMedia.status) ? config.renderProgress?.(userMedia) : null;
 
     const hasRedo = "redo" in userMedia && userMedia.redo > 0;
@@ -71,7 +66,6 @@ export const MediaListItem = <T extends MediaType>(props: MediaListItemProps<T>)
                                 rounded={true}
                                 onAdded={onEdited}
                                 mediaType={mediaType}
-                                allStatuses={allStatuses}
                                 mediaId={userMedia.mediaId}
                                 isMediaTypeActive={isMediaTypeActive}
                             />
@@ -102,15 +96,12 @@ export const MediaListItem = <T extends MediaType>(props: MediaListItemProps<T>)
                         <MediaCardMeta className="min-h-4">
                             <div className="pointer-events-auto shrink-0 font-semibold tabular-nums text-foreground [&>div]:text-xs
                             [&>button]:text-xs [&_svg]:size-3! @min-[128px]/media-card:[&_svg]:size-3! @min-[200px]/media-card:[&_svg]:size-3!">
-                                {config.renderRating ?
-                                    config.renderRating({
-                                        value: userMedia.rating,
-                                        userId: userMedia.userId,
-                                        mediaId: userMedia.mediaId,
-                                        ratingSystem: userMedia.ratingSystem,
-                                    })
-                                    : rating && <DisplayRating rating={rating}/>
-                                }
+                                {userMedia.rating !== null && config.renderRating({
+                                    value: userMedia.rating,
+                                    userId: userMedia.userId,
+                                    mediaId: userMedia.mediaId,
+                                    ratingSystem: userMedia.ratingSystem,
+                                })}
                             </div>
                             <MediaCardSignals className="gap-2 @min-[128px]/media-card:gap-2 @min-[200px]/media-card:gap-2 [&_svg]:size-3!
                             @min-[128px]/media-card:[&_svg]:size-3! @min-[200px]/media-card:[&_svg]:size-3!">
@@ -126,17 +117,13 @@ export const MediaListItem = <T extends MediaType>(props: MediaListItemProps<T>)
                                 }
                                 {hasRedo &&
                                     <div className="flex items-center text-xs text-muted-foreground [&>button]:text-xs [&>div]:text-xs">
-                                        {config.renderRedo ?
-                                            config.renderRedo({
-                                                compact: true,
-                                                value: userMedia.redo,
-                                                userId: userMedia.userId,
-                                                mediaId: userMedia.mediaId,
-                                                ratingSystem: userMedia.ratingSystem,
-                                            })
-                                            :
-                                            <DisplayRedoValue redoValue={userMedia.redo}/>
-                                        }
+                                        {config.renderRedo({
+                                            compact: true,
+                                            value: userMedia.redo,
+                                            userId: userMedia.userId,
+                                            mediaId: userMedia.mediaId,
+                                            ratingSystem: userMedia.ratingSystem,
+                                        })}
                                     </div>
                                 }
                             </MediaCardSignals>

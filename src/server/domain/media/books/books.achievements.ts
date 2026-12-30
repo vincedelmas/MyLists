@@ -18,7 +18,7 @@ export const createBooksAchievementCatalog = (definition: BookServerDefinition) 
         return (userId, scope) => {
             return memoizeEvaluation(scope, BOOKS_STATS_MEMO_KEY, () => {
                 const langExpr = sql`lower(COALESCE(NULLIF(trim(${booksList.customLanguage}), ''), NULLIF(trim(${books.language}), '')))`;
-                const releaseDateExpr = sql`COALESCE(NULLIF(trim(${booksList.customReleaseDate}), ''), NULLIF(trim(${books.releaseDate}), ''))`;
+                const releaseDateExpr = persistence.expressions.nonBlankListReleaseDate;
 
                 return getDbClient()
                     .select({

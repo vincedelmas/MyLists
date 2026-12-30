@@ -79,7 +79,7 @@ export function MissingCoverDirectory({ data, filters, isRefreshing, isRefreshEr
                             value={filters.mediaType ?? "all"}
                             onChange={value => updateFilters({
                                 page: 1,
-                                mediaType: value === "all" ? undefined : value as SimpleSearch["mediaType"],
+                                mediaType: value === "all" ? undefined : value,
                             })}
                         />
                     </Field>

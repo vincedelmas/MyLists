@@ -1,5 +1,6 @@
 import * as z from "zod";
 import {MediaType} from "@/shared/utils/enums";
+import {ALL_MEDIA_TYPES} from "@/shared/media-definitions/definition.registry";
 import {MEDIA_OF_YEAR_MAX_YEAR, MEDIA_OF_YEAR_MIN_YEAR} from "@/shared/types/media-of-year.types";
 import {YEAR_RECAP_FIRST_YEAR} from "@/shared/types/year-recap.types";
 import {simpleSearchSchema} from "@/shared/schemas/common.schema";
@@ -15,7 +16,7 @@ export const HALL_OF_FAME_SORT_KEYS = [
     "achievements",
     "rare",
     "ultra",
-    ...Object.values(MediaType),
+    ...ALL_MEDIA_TYPES,
 ] as const;
 
 

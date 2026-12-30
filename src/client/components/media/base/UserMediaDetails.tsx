@@ -1,4 +1,4 @@
-import {Activity, type ComponentType, useId, useState} from "react";
+import {Activity, useId, useState} from "react";
 import {MediaType} from "@/shared/utils/enums";
 import {useAuth} from "@/client/hooks/use-auth";
 import {Ellipsis, Image, Trash} from "lucide-react";
@@ -10,14 +10,14 @@ import {requestConfirm} from "@/client/hooks/use-confirm";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {dateFromUTCInput} from "@/shared/utils/formatting/date";
 import {Separator} from "@/client/components/ui/separator";
-import type {UserMedia} from "@/client/rpc/types";
+import type {ExtractUserMediaByType} from "@/client/rpc/types";
 import {orpc} from "@/client/rpc/client";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
-import {mediaConfig} from "@/client/components/media/media-config";
+import {getMediaConfig} from "@/client/components/media/media-config";
 import {TagsLists} from "@/client/components/media/base/TagsLists";
 import {UpdateStatus} from "@/client/components/media/base/UpdateStatus";
 import {UpdateComment} from "@/client/components/media/base/UpdateComment";
-import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
+import {getMediaDefinition, supportsReleaseNotifications} from "@/shared/media-definitions/definition.registry";
 import {HistoryDetails} from "@/client/components/media/base/HistoryDetails";
 import {UpdateFavorite} from "@/client/components/media/base/UpdateFavorite";
 import {AutoSaveFeedback} from "@/client/components/general/AutoSaveFeedback";
@@ -25,7 +25,7 @@ import {Field, FieldLabel, FieldDescription} from "@/client/components/ui/field"
 import {BacklogModeSystem} from "@/client/components/media/base/BacklogModeSystem";
 import {CustomCoverTabContent} from "@/client/components/media/base/CustomCoverTab";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/client/components/ui/tabs";
-import type {MediaCustomTabExtraProps, MediaUserDetailsProps} from "@/client/components/media/media-config.types";
+import type {MediaUserDetailsProps} from "@/client/components/media/media-config.types";
 import {DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger} from "@/client/components/ui/dropdown-menu";
 import {
     useRemoveMediaFromListMutation,
@@ -38,29 +38,30 @@ import {
 const addedDateFormatter = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 
-interface UserMediaDetailsProps {
+interface UserMediaDetailsProps<T extends MediaType> {
     preview?: boolean;
-    mediaType: MediaType;
-    userMedia: UserMedia;
+    mediaType: T;
+    userMedia: ExtractUserMediaByType<T>;
     source?: "list_dialog" | "details";
-    media: MediaUserDetailsProps<MediaType>["media"] & {
+    media: MediaUserDetailsProps<T>["media"] & {
         name?: string;
         authors?: { name: string }[];
     };
 }
 
 
-export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false, source = "details" }: UserMediaDetailsProps) => {
+export const UserMediaDetails = <T extends MediaType>({ userMedia, mediaType, media, preview = false, source = "details" }: UserMediaDetailsProps<T>) => {
     const notificationId = useId();
     const { currentUser } = useAuth();
     const queryClient = useQueryClient();
     const [backlogDate, setBacklogDate] = useState("");
     const [backlogMode, setBacklogMode] = useState(false);
     const [activeTab, setActiveTab] = useState("progress");
-    const config = mediaConfig[mediaType];
-    const SpecificDetailsComponent = config.mediaUserDetails as ComponentType<MediaUserDetailsProps<MediaType>>;
-    const CustomTabExtra = config.customTabExtra as ComponentType<MediaCustomTabExtraProps<MediaType>> | undefined;
-    const displayTitle = (config.getDisplayTitle as ((m: { name?: string }, um: UserMedia) => string | undefined) | undefined)?.(media, userMedia) ?? media.name;
+    const config = getMediaConfig(mediaType);
+    const SpecificDetailsComponent = config.mediaUserDetails;
+    const CustomTabExtra = config.customTabExtra;
+    const displayTitle = ("customTitle" in userMedia ? userMedia.customTitle : undefined) ?? media.name;
+    const singularEntry = getMediaDefinition(mediaType).terminology.entry.singular;
 
     const removeMediaFromListMutation = useRemoveMediaFromListMutation(mediaType, userMedia.mediaId);
     const notificationsMutation = useUpdateUserMediaNotificationsMutation(mediaType, userMedia.mediaId);
@@ -80,8 +81,8 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
         if (!await requestConfirm({
             variant: "destructive",
             confirmLabel: "Remove",
-            title: `Remove this ${mediaType}?`,
-            description: `This ${mediaType} will be removed from your list.`,
+            title: `Remove this ${singularEntry}?`,
+            description: `This ${singularEntry} will be removed from your list.`,
         })) return;
 
         removeMediaFromListMutation.mutate({ mediaType, mediaId: userMedia.mediaId }, {
@@ -188,7 +189,7 @@ export const UserMediaDetails = ({ userMedia, mediaType, media, preview = false,
 
             <TabsContent value="custom" keepMounted className="flex flex-col gap-4 overflow-y-auto scrollbar-thin max-h-120 py-1">
                 <Activity mode={activeTab === "custom" ? "visible" : "hidden"}>
-                    {getMediaDefinition(mediaType).releaseNotifications &&
+                    {supportsReleaseNotifications(mediaType) &&
                         <Field orientation="horizontal" data-disabled={preview}>
                             <div className="flex flex-col gap-1">
                                 <FieldLabel htmlFor={notificationId}>

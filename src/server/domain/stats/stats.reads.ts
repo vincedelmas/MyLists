@@ -154,7 +154,7 @@ export const getPreComputedStatsSummary = ({ userId }: { userId?: number }) => {
 
 export const queryHallOfFameData = (filters: HallOfFameSearch, userId?: number) => {
     const search = (filters.search ?? "").toLowerCase();
-    const mediaTypes = Object.values(MediaType);
+    const mediaTypes = ALL_MEDIA_TYPES;
 
     const sorting = resolveSorting(filters.sorting, HALL_OF_FAME_SORT_KEYS, "normalized");
 
@@ -568,7 +568,7 @@ export const getPlatformStatsData = (activeTab: StatsActiveTab) => {
             kind: "overview" as const,
             scope: "platform" as const,
             ratingSystem: RatingSystemType.SCORE,
-            activatedMediaTypes: Object.values(MediaType),
+            activatedMediaTypes: [...ALL_MEDIA_TYPES],
         };
     }
 
@@ -579,6 +579,6 @@ export const getPlatformStatsData = (activeTab: StatsActiveTab) => {
         kind: "media" as const,
         scope: "platform" as const,
         ratingSystem: RatingSystemType.SCORE,
-        activatedMediaTypes: Object.values(MediaType),
+        activatedMediaTypes: [...ALL_MEDIA_TYPES],
     } as AdvancedMediaStats;
 };

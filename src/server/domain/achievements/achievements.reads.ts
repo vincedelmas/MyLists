@@ -1,4 +1,5 @@
 import {getDbClient} from "@/server/database/async-storage";
+import * as accountReads from "@/server/domain/account/account.reads";
 import {AchievementCategory, MediaType} from "@/shared/utils/enums";
 import {PROFILE_MAX_PINNED_ACHIEVEMENTS} from "@/shared/types/profile-custom.types";
 import {achievement, userAchievement, userMediaSettings} from "@/server/database/schema";
@@ -52,7 +53,7 @@ const computePerfectCategories = (items: UserAchievementItem[]): AchievementCate
 
 
 const getVisibilityConditionForUser = (userId: number) => {
-    const activeMediaTypes = getActiveMediaTypesForUser(userId);
+    const activeMediaTypes = accountReads.getActiveMediaTypes(userId);
     return activeMediaTypes.length > 0
         ? or(isNull(achievement.mediaType), inArray(achievement.mediaType, activeMediaTypes))
         : isNull(achievement.mediaType);
@@ -88,16 +89,6 @@ export const getAchievementByCodeName = (codeName: string): Achievement | undefi
 };
 
 
-export const getActiveMediaTypesForUser = (userId: number): MediaType[] => {
-    return getDbClient()
-        .select({ mediaType: userMediaSettings.mediaType })
-        .from(userMediaSettings)
-        .where(and(eq(userMediaSettings.userId, userId), eq(userMediaSettings.active, true)))
-        .all()
-        .map((row) => row.mediaType);
-};
-
-
 export const getActiveUserIdsForMediaType = (mediaType: MediaType): Set<number> => {
     const rows = getDbClient()
         .select({ userId: userMediaSettings.userId })
@@ -110,7 +101,7 @@ export const getActiveUserIdsForMediaType = (mediaType: MediaType): Set<number> 
 
 
 export const getUserUnlockedCodeNames = (userId: number): { active: Set<string>; all: Set<string> } => {
-    const activeMediaTypes = new Set(getActiveMediaTypesForUser(userId));
+    const activeMediaTypes = new Set(accountReads.getActiveMediaTypes(userId));
     const rows = getDbClient()
         .select({
             codeName: achievement.codeName,
@@ -375,7 +366,7 @@ export const getUserAchievementsPageData = (targetUserId: number, viewerUserId?:
         ? getUserProgressMap(viewerUserId)
         : null;
     const viewerActiveMediaTypes = viewerProgressMap && viewerUserId
-        ? new Set(getActiveMediaTypesForUser(viewerUserId))
+        ? new Set(accountReads.getActiveMediaTypes(viewerUserId))
         : null;
 
     const itemsWithComparison = items.map((item) => {

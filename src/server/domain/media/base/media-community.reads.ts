@@ -78,7 +78,7 @@ export const createMediaCommunityReads = <TDef extends AnyServerMediaDefinition>
 
             return {
                 page,
-                items,
+                items: items as UserFollowsMediaData<InferSelectModel<TDef["persistence"]["tables"]["listTable"]>>[],
                 total,
                 perPage,
                 pages: Math.ceil(total / perPage),

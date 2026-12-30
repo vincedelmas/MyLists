@@ -72,6 +72,7 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
     statistics: MediaStatsDefinition;
     progress: MediaProgressDefinition;
     refresh?: Readonly<{
+        bulk?: boolean;
         managerOnly?: boolean;
     }>;
     metadataSchema: z.ZodObject<z.core.$ZodShape, z.core.$strict>;
@@ -80,7 +81,7 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
     identity: Readonly<{
         mediaType: TMediaType;
     }>;
-    externalSearch?: Readonly<{
+    externalSearch: Readonly<{
         provider: ApiProviderType;
         defaultFilters?: Readonly<{
             provider: typeof ApiProviderType.TMDB;
@@ -90,8 +91,8 @@ export type MediaDefinition<TMediaType extends MediaType = MediaType> = Readonly
     filters: Readonly<{
         metadata: MediaFilterSchemas;
         personalMetadata?: readonly string[];
-        searchableMetadata?: readonly string[];
-        multiValueMetadata?: readonly string[];
+        searchableMetadata: readonly string[];
+        multiValueMetadata: readonly string[];
     }>;
     sorting: Readonly<{
         default: MediaSortKey;

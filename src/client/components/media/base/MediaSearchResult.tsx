@@ -1,6 +1,6 @@
 import {cn} from "@/client/utils/classnames";
 import {Spinner} from "@/client/components/ui/spinner";
-import {ApiProviderType, MediaType} from "@/shared/utils/enums";
+import {ApiProviderType} from "@/shared/utils/enums";
 import {ProviderSearchResult} from "@/shared/types/provider.types";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {MediaTypeText} from "@/client/components/media/base/MediaTypeIndicator";
@@ -47,7 +47,7 @@ export const MediaSearchResult = ({ item, isPending = false }: MediaSearchResult
                 <h3 className="line-clamp-2 font-semibold leading-snug">
                     {item.name}
                 </h3>
-                {isUser ?
+                {item.itemType === ApiProviderType.USERS ?
                     <span className="text-xs text-muted-foreground">
                         User profile
                     </span>
@@ -55,7 +55,7 @@ export const MediaSearchResult = ({ item, isPending = false }: MediaSearchResult
                     <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <MediaReleaseDate date={item.date}/>
                         <span aria-hidden="true">•</span>
-                        <MediaTypeText mediaType={item.itemType as MediaType}/>
+                        <MediaTypeText mediaType={item.itemType}/>
                     </div>
                 }
             </div>

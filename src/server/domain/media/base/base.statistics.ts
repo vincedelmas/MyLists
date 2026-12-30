@@ -196,10 +196,8 @@ const createMediaStatsQueries = <const TDef extends AnyServerMediaDefinition>(de
         const { genreTable, listTable } = baseDefinition.persistence.tables;
 
         const metricDefinition: TopAffinityDef = {
-            metricTable: genreTable,
+            joinTable: genreTable,
             metricNameCol: genreTable.name,
-            metricIdCol: genreTable.mediaId,
-            mediaLinkCol: listTable.mediaId,
             filters: [ne(listTable.status, Status.PLANNED)],
         };
 
@@ -233,10 +231,9 @@ const createMediaStatsQueries = <const TDef extends AnyServerMediaDefinition>(de
         const { mediaTable, listTable } = baseDefinition.persistence.tables;
 
         const forUser = getMediaStatsUserScope(listTable.userId, baseDefinition.identity.mediaType, userId);
-        const { metricTable, metricIdCol, metricNameCol, mediaLinkCol, filters, limit = 10, minRatingCount = 3 } = affinityDefinition;
+        const { joinTable, metricNameCol, filters, limit = 10, minRatingCount = 3 } = affinityDefinition;
 
         const userAvg = mediaAvgRating ?? 5;
-        const isDifferentTable = metricTable !== mediaTable && metricTable !== listTable;
 
         const entriesCountSql = sql<number>`CAST(COUNT(${metricNameCol}) AS FLOAT)`;
         const avgRatingSql = sql<number>`COALESCE(AVG(${listTable.rating}), ${userAvg})`;
@@ -262,8 +259,8 @@ const createMediaStatsQueries = <const TDef extends AnyServerMediaDefinition>(de
             .innerJoin(mediaTable, eq(listTable.mediaId, mediaTable.id))
             .$dynamic();
 
-        if (isDifferentTable) {
-            builder.innerJoin(metricTable, eq(mediaLinkCol, metricIdCol));
+        if (joinTable) {
+            builder.innerJoin(joinTable, eq(listTable.mediaId, joinTable.mediaId));
         }
 
         const results = builder

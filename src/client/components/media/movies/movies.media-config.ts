@@ -2,10 +2,8 @@ import {MediaCategory, MediaType} from "@/shared/utils/enums";
 import {DEFAULT_DASH_FALLBACK} from "@/shared/utils/constants";
 import {formatLocaleName} from "@/shared/utils/formatting/text";
 import {formatCurrency, formatNumber} from "@/shared/utils/formatting/number";
-import {moviesDefinition} from "@/shared/media-definitions/movies.definition";
 import {defineMediaConfig} from "@/client/components/media/media-config.types";
 import {MoviesUserDetails} from "@/client/components/media/movies/MoviesUserDetails";
-import {tmdbSearchFilterDefinition} from "@/client/components/search/TmdbSearchFilters";
 import {MoviesExtraSections} from "@/client/components/media/movies/MoviesExtraSections";
 import {Clapperboard, DollarSign, Languages, Music2, UserRound, XLineTop} from "lucide-react";
 import {MoviesInfoGrid, MoviesOverTitle, MoviesUnderTitle, MoviesUpComingAlert} from "@/client/components/media/movies/MoviesDetails";
@@ -57,7 +55,6 @@ export const moviesMediaConfig = defineMediaConfig({
         },
     },
     communityActivity: {
-        countLabel: "Watched",
         extraLabel: "Rewatches",
         extraMetric: "totalRedo",
     },
@@ -81,9 +78,5 @@ export const moviesMediaConfig = defineMediaConfig({
                 value: formatCurrency(stats.specificMediaStats.totalRevenue),
             },
         ],
-    },
-    advancedSearch: {
-        provider: moviesDefinition.externalSearch.provider,
-        ...tmdbSearchFilterDefinition,
     },
 });

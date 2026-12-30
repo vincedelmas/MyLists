@@ -1,6 +1,7 @@
 import {and, eq, inArray, sql, sum} from "drizzle-orm";
 import {MediaType, SocialState} from "@/shared/utils/enums";
 import {getDbClient} from "@/server/database/async-storage";
+import {getMediaModule} from "@/server/domain/media/media.registries";
 import {followers, user, userMediaSettings} from "@/server/database/schema";
 
 
@@ -26,7 +27,7 @@ type CandidateAggregateRow = {
 
 
 const sharedRatingsBranch = (mediaType: MediaType, currentUserId: number) => {
-    const listTable = sql.raw(`${mediaType}_list`);
+    const { listTable } = getMediaModule(mediaType).definition.persistence.tables;
 
     return sql`
         SELECT
@@ -52,8 +53,7 @@ const sharedRatingsBranch = (mediaType: MediaType, currentUserId: number) => {
 
 
 const sharedLovedMediaBranch = (mediaType: MediaType, currentUserId: number, candidateIds: number[]) => {
-    const mediaTable = sql.raw(mediaType);
-    const listTable = sql.raw(`${mediaType}_list`);
+    const { mediaTable, listTable } = getMediaModule(mediaType).definition.persistence.tables;
     const idList = sql.join(candidateIds.map((id) => sql`${id}`), sql`, `);
 
     return sql`
@@ -80,7 +80,7 @@ const sharedLovedMediaBranch = (mediaType: MediaType, currentUserId: number, can
 };
 
 
-export const findCandidateAggregates = (currentUserId: number, mediaTypes: MediaType[]) => {
+export const findCandidateAggregates = (currentUserId: number, mediaTypes: readonly MediaType[]) => {
     const sharedRatings = mediaTypes.map((mediaType) => sharedRatingsBranch(mediaType, currentUserId));
 
     return getDbClient().all<CandidateAggregateRow>(sql`
@@ -129,7 +129,7 @@ export const getCandidateProfiles = (candidateIds: number[], currentUserId: numb
 };
 
 
-export const getSharedFavMedia = (currentUserId: number, candidateIds: number[], mediaTypes: MediaType[]) => {
+export const getSharedFavMedia = (currentUserId: number, candidateIds: number[], mediaTypes: readonly MediaType[]) => {
     if (candidateIds.length === 0) return [];
 
     const sharedLovedMedia = mediaTypes.map((mediaType) => sharedLovedMediaBranch(mediaType, currentUserId, candidateIds));

@@ -1,6 +1,6 @@
 import {ne, not, sql} from "drizzle-orm";
 import {booksImportItemSchema} from "@/server/domain/imports/media-import.schemas";
-import {ApiProviderType, MediaCategory, MediaType, Status} from "@/shared/utils/enums";
+import {MediaCategory, Status} from "@/shared/utils/enums";
 import {defineServerMediaDefinition} from "@/server/domain/media/base/media.definition";
 import {BOOKS_FIXED_DURATION_MIN, booksDefinition} from "@/shared/media-definitions/books.definition";
 import {books, booksAuthors, booksGenre, booksList, booksTags} from "@/server/database/schema/media/books.schema";
@@ -26,10 +26,6 @@ const tables = {
 export const booksServerDefinition = defineServerMediaDefinition({
     shared: booksDefinition,
     listImport: { itemSchema: booksImportItemSchema },
-    identity: {
-        mediaType: MediaType.BOOKS,
-        coverDirectory: "books-covers",
-    },
     persistence: {
         tables,
         overrides: {
@@ -79,24 +75,16 @@ export const booksServerDefinition = defineServerMediaDefinition({
         },
         affinity: {
             langsStats: {
-                metricIdCol: books.id,
-                metricTable: booksList,
-                mediaLinkCol: booksList.mediaId,
                 metricNameCol: booksList.customLanguage,
                 filters: [ne(booksList.status, Status.PLANNED)],
             },
             publishersStats: {
-                metricIdCol: books.id,
-                metricTable: booksList,
-                mediaLinkCol: booksList.mediaId,
                 metricNameCol: booksList.customPublisher,
                 filters: [ne(booksList.status, Status.PLANNED)],
             },
             authorsStats: {
-                metricTable: booksAuthors,
-                mediaLinkCol: booksList.mediaId,
+                joinTable: booksAuthors,
                 metricNameCol: booksAuthors.name,
-                metricIdCol: booksAuthors.mediaId,
                 filters: [ne(booksList.status, Status.PLANNED)],
             },
         },
@@ -115,7 +103,6 @@ export const booksServerDefinition = defineServerMediaDefinition({
     },
     ingestion: {
         defaultPages: 250,
-        externalApiSource: ApiProviderType.BOOKS,
     },
     attribution: {
         name: "GoogleBooks",

@@ -4,7 +4,7 @@ import {formatDate} from "@/shared/utils/formatting/date";
 import {useSuspenseQuery} from "@tanstack/react-query";
 import {Button} from "@/client/components/ui/button";
 import {createFileRoute, Link} from "@tanstack/react-router";
-import {ApiProviderType, MediaType} from "@/shared/utils/enums";
+import {ApiProviderType} from "@/shared/utils/enums";
 import {ProviderSearchResult} from "@/shared/types/provider.types";
 import {Field, FieldError} from "@/client/components/ui/field";
 import {ButtonGroup} from "@/client/components/ui/button-group";
@@ -23,7 +23,7 @@ import {useSearchAnalytics} from "@/client/hooks/use-search-analytics";
 import {Controller, FormProvider, useForm, useWatch} from "react-hook-form";
 import {MediaListGrid} from "@/client/components/media/base/MediaListGrid";
 import {getSearchProviderItems} from "@/client/components/navbar/navbar-search";
-import {getAdvancedSearchConfig} from "@/client/components/media/media-config";
+import {getAdvancedSearchConfig} from "@/client/components/search/advanced-search.config";
 import {MediaListIndicator} from "@/client/components/media/base/MediaListIndicator";
 import {countAdvancedSearchFilters, hasSearchCriteria} from "@/shared/utils/media/advanced-search";
 import {ChevronLeft, ChevronRight, Database, PencilLine, ScanSearch, Search, SearchX} from "lucide-react";
@@ -361,7 +361,7 @@ const SearchResults = ({ page, onPageChange }: SearchResultsProps) => {
 
 const SearchResultCard = ({ item }: { item: ProviderSearchResult }) => {
     if (item.itemType !== ApiProviderType.USERS) {
-        const mediaType = item.itemType as MediaType;
+        const mediaType = item.itemType;
 
         return (
             <MediaCard

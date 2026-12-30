@@ -54,11 +54,22 @@ export const follow = (followerId: number, followedId: number, isPrivate: boolea
     return withTransaction(() => {
         const status = isPrivate ? SocialState.REQUESTED : SocialState.ACCEPTED;
 
-        getDbClient()
+        const inserted = getDbClient()
             .insert(followers)
             .values({ followerId, followedId, status })
             .onConflictDoNothing()
-            .run();
+            .returning({ status: followers.status })
+            .get();
+
+        if (!inserted) {
+            const existing = getDbClient()
+                .select({ status: followers.status })
+                .from(followers)
+                .where(and(eq(followers.followerId, followerId), eq(followers.followedId, followedId)))
+                .get();
+
+            return existing?.status ?? status;
+        }
 
         notificationMutations.deleteSocialBetweenUsers(followerId, followedId, [SocialNotifType.FOLLOW_DECLINED]);
         notificationMutations.deleteSocialBetweenUsers(followedId, followerId, [
@@ -70,7 +81,7 @@ export const follow = (followerId: number, followedId: number, isPrivate: boolea
             type: isPrivate ? SocialNotifType.FOLLOW_REQUESTED : SocialNotifType.NEW_FOLLOWER,
         });
 
-        return status;
+        return inserted.status;
     });
 };
 

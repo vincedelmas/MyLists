@@ -30,7 +30,7 @@ export const CollectionSearch = ({ initialMediaType = MediaType.MOVIES, onAdd, d
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search, 400);
     const [mediaType, setMediaType] = useState(initialMediaType);
-    const externalSearch = getMediaDefinition(mediaType).externalSearch!;
+    const externalSearch = getMediaDefinition(mediaType).externalSearch;
 
     const { data: searchResults, isFetching, error } = useQuery({
         ...navSearchOptions(debouncedSearch, page, externalSearch.provider, externalSearch.defaultFilters),
@@ -60,7 +60,7 @@ export const CollectionSearch = ({ initialMediaType = MediaType.MOVIES, onAdd, d
                 onValueChange={value => {
                     if (value === null) return;
                     handleSearchChange("");
-                    setMediaType(value as MediaType);
+                    setMediaType(value);
                 }}
             >
                 <SelectTrigger className="w-40 shrink-0 max-sm:w-full" aria-label="Search media type">

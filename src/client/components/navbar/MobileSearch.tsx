@@ -14,7 +14,7 @@ import {SearchInput} from "@/client/components/general/SearchInput";
 import {ProfileIcon} from "@/client/components/general/ProfileIcon";
 import {navSearchOptions} from "@/client/rpc/queries";
 import {Button, buttonVariants} from "@/client/components/ui/button";
-import {ApiProviderType, MediaType, PrivacyType} from "@/shared/utils/enums";
+import {ApiProviderType, PrivacyType} from "@/shared/utils/enums";
 import {useSearchAnalytics} from "@/client/hooks/use-search-analytics";
 import {MediaTypeText} from "@/client/components/media/base/MediaTypeIndicator";
 import {MediaReleaseDate} from "@/client/components/media/base/MediaReleaseDate";
@@ -185,10 +185,10 @@ export const MobileSearch = () => {
                                                             {item.name}
                                                         </span>
                                                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                                                            {isUser ?
+                                                            {item.itemType === ApiProviderType.USERS ?
                                                                 `${capitalize(item.privacy ?? PrivacyType.RESTRICTED)} profile`
                                                                 : <>
-                                                                    <MediaTypeText mediaType={item.itemType as MediaType}/>
+                                                                    <MediaTypeText mediaType={item.itemType}/>
                                                                     <MediaReleaseDate date={item.date} precision="year"/>
                                                                 </>
                                                             }

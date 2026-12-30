@@ -22,6 +22,7 @@ import {MediaCommunityActivity} from "@/client/components/media/base/MediaCommun
 import {DisabledMediaListNotice} from "@/client/components/media/base/DisabledMediaListNotice";
 import {MediaCommunityCollections} from "@/client/components/media/base/MediaCommunityCollections";
 import {orpc} from "@/client/rpc/client";
+import {getMediaDefinition} from "@/shared/media-definitions/definition.registry";
 import {useAddMediaToListMutation} from "@/client/rpc/mutations/user-media.mutations";
 
 
@@ -88,14 +89,14 @@ function MediaDetailsPage() {
 
                     <MediaComponent
                         media={media}
-                        key={mediaKey}
+                        key={`extra-${mediaKey}`}
                         name="extraSections"
                         mediaType={mediaType}
                     />
 
                     <MediaCardShelf
                         step={5}
-                        key={mediaKey}
+                        key={`similar-${mediaKey}`}
                         items={similarMedia}
                         mediaType={mediaType}
                         title={`Similar ${capitalize(mediaType)}`}
@@ -120,7 +121,7 @@ function MediaDetailsPage() {
                         <div className="space-y-6 max-lg:mb-0">
                             {!isAnonymous &&
                                 <RefreshAndEdit
-                                    key={mediaKey}
+                                    key={`refresh-${mediaKey}`}
                                     mediaId={media.id}
                                     mediaType={mediaType}
                                     isManual={!media.providerData}
@@ -152,7 +153,7 @@ function MediaDetailsPage() {
                             {userMedia && isMediaTypeActive ?
                                 <UserMediaDetails
                                     media={media}
-                                    key={mediaKey}
+                                    key={`user-media-${mediaKey}`}
                                     mediaType={mediaType}
                                     userMedia={userMedia}
                                 />
@@ -179,7 +180,7 @@ function MediaDetailsPage() {
                                                         Are you interested in this?
                                                     </h3>
                                                     <p className="text-sm text-muted-foreground">
-                                                        Add this {mediaType} to your list to track your progress.
+                                                        Add this {getMediaDefinition(mediaType).terminology.entry.singular} to your list to track your progress.
                                                     </p>
                                                 </div>
                                                 <LoadingButton

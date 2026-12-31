@@ -21,6 +21,7 @@ export const Route = createFileRoute("/_main")({
     },
     component: MainLayout,
     pendingComponent: AppShellSkeleton,
+    pendingMs: 0,
 });
 
 

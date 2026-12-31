@@ -17,6 +17,7 @@ export const Route = createFileRoute("/_admin")({
     },
     head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
     component: AdminLayout,
+    pendingMs: 0,
 });
 
 

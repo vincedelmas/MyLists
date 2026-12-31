@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.0.1](https://github.com/vincedelmas/MyLists/compare/v5.0.0...v5.0.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **client:** fix browser CSP error, subpage canonical links, llms.txt, and asset bundling ([b8eb5fc](https://github.com/vincedelmas/MyLists/commit/b8eb5fc8f215b35b5337fc1b12e537e51147d27a))
+* **client:** show initial loading skeleton immediately on SPA boot ([f732ac4](https://github.com/vincedelmas/MyLists/commit/f732ac4109fb47967162615c7b2cec5d62415f29))
+
 ## [5.0.0](https://github.com/vincedelmas/MyLists/compare/v4.15.2...v5.0.0) (2026-12-30)
 
 
